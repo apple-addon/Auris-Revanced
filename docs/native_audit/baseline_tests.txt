@@ -1,0 +1,439 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+[Incubating] Problems report is available at: file:///root/Auris%20Revanced/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Cannot locate tasks that match ':app:testDebugUnitTest' as task 'testDebugUnitTest' is ambiguous in project ':app'. Candidates are: 'testDevDebugUnitTest', 'testProdDebugUnitTest'.
+
+* Try:
+> Run gradlew tasks to get a list of available tasks.
+> For more on name expansion, please refer to https://docs.gradle.org/8.11.1/userguide/command_line_interface.html#sec:name_abbreviation in the Gradle documentation.
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 47s
+
+Requested alias unavailable; running existing dev variant :app:testDevDebugUnitTest.
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+WARNING: We recommend using a newer Android Gradle plugin to use compile SDK version 37.0
+
+This Android Gradle plugin (8.10.1) was tested up to compile SDK version 36.
+
+You are strongly encouraged to update your project to use a newer
+Android Gradle plugin that has been tested with compile SDK version 37.0.
+
+If you are already using the latest version of the Android Gradle plugin,
+you may need to wait until a newer version with support for compile SDK version 37.0 is available.
+
+For more information refer to the compatibility table:
+https://d.android.com/r/tools/api-level-support
+
+To suppress this warning, add/update
+    android.suppressUnsupportedCompileSdk=36,37.0
+to this project's gradle.properties.
+Configuration 'newPipeExtractorRaw' was resolved during configuration time.
+This is a build performance and scalability issue.
+See https://github.com/gradle/gradle/issues/2298
+Run with --info for a stacktrace.
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDevDebugBuild UP-TO-DATE
+> Task :app:generateDevDebugBuildConfig
+> Task :app:stripNewPipeExtractorUtils UP-TO-DATE
+> Task :shared:preBuild UP-TO-DATE
+> Task :shared:preDebugBuild UP-TO-DATE
+> Task :shared:writeDebugAarMetadata
+> Task :sharedUi:preBuild UP-TO-DATE
+> Task :sharedUi:preDebugBuild UP-TO-DATE
+> Task :sharedUi:writeDebugAarMetadata
+> Task :audio:decent-usb-audio-driver:preBuild UP-TO-DATE
+> Task :audio:decent-usb-audio-driver:preDebugBuild UP-TO-DATE
+> Task :audio:decent-usb-audio-driver:writeDebugAarMetadata
+> Task :app:checkDevDebugAarMetadata
+> Task :app:generateDevDebugResValues
+> Task :shared:generateDebugResValues
+> Task :shared:generateDebugResources
+> Task :shared:packageDebugResources
+> Task :sharedUi:convertXmlValueResourcesForAndroidDebug NO-SOURCE
+> Task :sharedUi:copyNonXmlValueResourcesForAndroidDebug NO-SOURCE
+> Task :sharedUi:prepareComposeResourcesTaskForAndroidDebug NO-SOURCE
+> Task :sharedUi:convertXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :sharedUi:copyNonXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :sharedUi:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
+> Task :sharedUi:convertXmlValueResourcesForCommonMain UP-TO-DATE
+> Task :sharedUi:copyNonXmlValueResourcesForCommonMain UP-TO-DATE
+> Task :sharedUi:prepareComposeResourcesTaskForCommonMain UP-TO-DATE
+> Task :sharedUi:convertXmlValueResourcesForJvmSharedMain NO-SOURCE
+> Task :sharedUi:copyNonXmlValueResourcesForJvmSharedMain NO-SOURCE
+> Task :sharedUi:prepareComposeResourcesTaskForJvmSharedMain NO-SOURCE
+> Task :sharedUi:copyDebugComposeResourcesToAndroidAssets
+> Task :sharedUi:generateDebugResValues
+> Task :sharedUi:generateDebugResources
+> Task :sharedUi:packageDebugResources
+> Task :audio:decent-usb-audio-driver:generateDebugResValues
+> Task :audio:decent-usb-audio-driver:generateDebugResources
+> Task :audio:decent-usb-audio-driver:packageDebugResources
+> Task :app:mapDevDebugSourceSetPaths
+> Task :app:generateDevDebugResources
+> Task :app:mergeDevDebugResources
+> Task :app:packageDevDebugResources
+> Task :app:parseDevDebugLocalResources
+> Task :app:createDevDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDevDebug
+> Task :shared:extractDeepLinksDebug
+> Task :shared:processDebugManifest
+> Task :sharedUi:extractDeepLinksDebug
+> Task :sharedUi:processDebugManifest
+> Task :audio:decent-usb-audio-driver:extractDeepLinksDebug
+> Task :audio:decent-usb-audio-driver:processDebugManifest
+> Task :app:processDevDebugMainManifest
+> Task :app:processDevDebugManifest
+> Task :app:processDevDebugManifestForPackage
+> Task :shared:compileDebugLibraryResources
+> Task :shared:parseDebugLocalResources
+> Task :shared:generateDebugRFile
+> Task :sharedUi:compileDebugLibraryResources
+> Task :sharedUi:parseDebugLocalResources
+> Task :sharedUi:generateDebugRFile
+> Task :audio:decent-usb-audio-driver:compileDebugLibraryResources
+> Task :audio:decent-usb-audio-driver:parseDebugLocalResources
+> Task :audio:decent-usb-audio-driver:generateDebugRFile
+> Task :app:processDevDebugResources
+> Task :shared:kmpPartiallyResolvedDependenciesChecker
+> Task :shared:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :shared:compileDebugKotlinAndroid
+w: file:///root/Auris%20Revanced/shared/src/commonMain/kotlin/com/music/bitchord/playback/smart/TransitionPlanner.kt:1481:13 Condition is always 'true'.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/Http.kt:94:13 Condition is always 'false'.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/audiobook/LibriVox.kt:148:68 Redundant call of conversion method.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/audiobook/LibriVox.kt:166:53 Redundant call of conversion method.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/audiobook/LibriVox.kt:187:49 Redundant call of conversion method.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/innertube/StreamResolver.kt:172:30 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/innertube/StreamResolver.kt:790:34 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/Genius.kt:335:53 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/LrcLib.kt:80:33 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/LyricsHttp.kt:50:49 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/LyricsHttp.kt:63:49 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/LyricsHttp.kt:81:49 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/LyricsTranslation.kt:494:48 The corresponding parameter in the supertype 'Callback' is named 'e'. This may cause problems when calling this function with named arguments.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/LyricsTranslation.kt:500:60 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/lyrics/Musixmatch.kt:291:53 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/podcast/ItunesPodcasts.kt:324:76 Redundant call of conversion method.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/music/bitchord/data/presence/Presence.kt:106:41 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/shared/src/jvmSharedMain/kotlin/com/my/kizzy/rpc/KizzyRPC.kt:186:24 Redundant creation of Json format. Creating instances for each usage can be slow.
+
+> Task :shared:javaPreCompileDebug
+> Task :shared:compileDebugJavaWithJavac NO-SOURCE
+> Task :shared:bundleLibCompileToJarDebug
+> Task :sharedUi:kmpPartiallyResolvedDependenciesChecker
+> Task :sharedUi:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :sharedUi:generateResourceAccessorsForAndroidMain NO-SOURCE
+> Task :sharedUi:generateResourceAccessorsForCommonMain UP-TO-DATE
+> Task :sharedUi:generateResourceAccessorsForJvmSharedMain NO-SOURCE
+> Task :sharedUi:generateActualResourceCollectorsForAndroidMain UP-TO-DATE
+> Task :sharedUi:generateComposeResClass UP-TO-DATE
+> Task :sharedUi:generateExpectResourceCollectorsForCommonMain UP-TO-DATE
+> Task :sharedUi:generateResourceAccessorsForAndroidDebug NO-SOURCE
+> Task :sharedUi:compileDebugKotlinAndroid
+w: file:///root/Auris%20Revanced/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/ArtworkFlight.kt:251:28 Unnecessary safe call on a non-null receiver of type 'Flight'.
+w: file:///root/Auris%20Revanced/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/ArtworkFlight.kt:254:29 Unnecessary safe call on a non-null receiver of type 'Flight'.
+w: file:///root/Auris%20Revanced/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/ArtworkFlight.kt:260:28 Unnecessary safe call on a non-null receiver of type 'Flight'.
+w: file:///root/Auris%20Revanced/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/ArtworkFlight.kt:261:28 Unnecessary safe call on a non-null receiver of type 'Flight'.
+w: file:///root/Auris%20Revanced/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/Common.kt:460:41 'val Icons.Rounded.PlaylistPlay: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.PlaylistPlay.
+w: file:///root/Auris%20Revanced/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/components/Common.kt:460:73 'val Icons.Rounded.PlaylistAdd: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.PlaylistAdd.
+w: file:///root/Auris%20Revanced/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/NowPlayingBackdrop.kt:290:29 Experimental Haze API
+w: file:///root/Auris%20Revanced/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/NowPlayingBackdrop.kt:290:42 Experimental Haze API
+w: file:///root/Auris%20Revanced/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/NowPlayingBackdrop.kt:290:57 Experimental Haze API
+w: file:///root/Auris%20Revanced/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/NowPlayingBackdrop.kt:291:29 Experimental Haze API
+w: file:///root/Auris%20Revanced/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/PlayerControls.kt:569:44 Unnecessary safe call on a non-null receiver of type '(Boolean) -> Unit'.
+w: file:///root/Auris%20Revanced/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/PlayerInkContrast.kt:221:45 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Side'.
+w: file:///root/Auris%20Revanced/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/PlayerQueueSearch.kt:576:34 'val Icons.Rounded.PlaylistAdd: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.PlaylistAdd.
+w: file:///root/Auris%20Revanced/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/PlayerQueueSearch.kt:581:34 'val Icons.Rounded.PlaylistPlay: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.PlaylistPlay.
+w: file:///root/Auris%20Revanced/sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/player/ThinSlider.kt:447:42 Condition is always 'true'.
+
+> Task :sharedUi:javaPreCompileDebug
+> Task :sharedUi:compileDebugJavaWithJavac NO-SOURCE
+
+> Task :sharedUi:checkConstructorWidthsDebugKotlinAndroid
+constructors: all within dex's argument limit
+
+> Task :sharedUi:checkMethodSizesDebugKotlinAndroid
+methods: all within 32000 bytes
+
+> Task :sharedUi:bundleLibCompileToJarDebug
+> Task :audio:decent-usb-audio-driver:checkKotlinGradlePluginConfigurationErrors SKIPPED
+
+> Task :audio:decent-usb-audio-driver:compileDebugKotlin
+w: file:///root/Auris%20Revanced/audio/decent-usb-audio-driver/src/main/kotlin/com/decent/usbaudio/UsbAudioPermissionHelper.kt:38:29 'fun <T : Parcelable!> getParcelableExtra(p0: String!): T?' is deprecated. Deprecated in Java.
+
+> Task :audio:decent-usb-audio-driver:javaPreCompileDebug
+> Task :audio:decent-usb-audio-driver:compileDebugJavaWithJavac NO-SOURCE
+> Task :audio:decent-usb-audio-driver:bundleLibCompileToJarDebug
+> Task :app:compileDevDebugKotlin
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/MainActivity.kt:3395:25 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/MainActivity.kt:3620:25 Condition is always 'false'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/MainActivity.kt:3812:35 Unnecessary safe call on a non-null receiver of type 'MediaController'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/MainActivity.kt:3865:58 Unnecessary safe call on a non-null receiver of type 'MediaController'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/MainActivity.kt:4611:59 'val Icons.Rounded.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Sort.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/MainActivity.kt:4651:55 'val Icons.Rounded.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Sort.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/MainActivity.kt:6274:40 Elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/AppAnnouncements.kt:81:68 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/AppUpdateChecker.kt:80:68 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/AppUpdateChecker.kt:172:42 Elvis operator (?:) always returns the left operand of non-nullable type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/AppUpdateChecker.kt:244:27 'static field ACTION_INSTALL_PACKAGE: String' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/apple/AppleCatalogue.kt:551:41 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/apple/AppleCatalogue.kt:576:41 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/apple/AppleCatalogue.kt:599:41 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/apple/AppleCatalogue.kt:622:41 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/apple/AppleLiveKeys.kt:59:45 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/artwork/ArtworkDownload.kt:108:37 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/canvas/AppleArtistArt.kt:209:33 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/canvas/AppleMusicCanvas.kt:402:59 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/canvas/CanvasHttp.kt:20:53 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/canvas/CanvasHttp.kt:36:70 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/canvas/SpotifyCanvas.kt:329:74 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/canvas/SpotifyCanvas.kt:363:57 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/canvas/SpotifyToken.kt:616:57 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/canvas/SpotifyToken.kt:712:41 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/innertube/potoken/PoTokenWebView.kt:387:77 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/remote/EmbeddedArt.kt:226:31 Redundant call of conversion method.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/remote/EmbeddedArt.kt:230:31 Redundant call of conversion method.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/remote/EmbeddedArt.kt:236:48 Redundant call of conversion method.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/remote/EmbeddedArt.kt:237:34 Redundant call of conversion method.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/remote/EmbeddedArt.kt:404:31 Redundant call of conversion method.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/remote/EmbeddedArt.kt:408:31 Redundant call of conversion method.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/remote/EmbeddedArt.kt:413:65 Redundant call of conversion method.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/remote/RemoteArtReader.kt:41:42 Elvis operator (?:) always returns the left operand of non-nullable type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/scrobbling/ListenBrainzManager.kt:50:55 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/scrobbling/ListenBrainzManager.kt:100:55 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/AddonSource.kt:301:87 Unnecessary safe call on a non-null receiver of type 'SourceStream'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/AddonSource.kt:314:83 Unnecessary safe call on a non-null receiver of type 'SourceStream'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/DeviceCodecs.kt:287:47 Elvis operator (?:) always returns the left operand of non-nullable type 'Spatializer'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/SourceRegistry.kt:115:25 Unnecessary safe call on a non-null receiver of type 'String'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/addon/AddonClient.kt:363:57 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/addon/SourceFormats.kt:231:26 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/module/ModuleManager.kt:146:45 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/module/ModuleManager.kt:237:26 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/module/ModuleStorage.kt:128:18 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'File?'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/module/ModuleStorage.kt:128:50 Only safe (?.) or non-null asserted (!!.) calls are allowed on a nullable receiver of type 'File?'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/module/QuickJsExecutor.kt:886:45 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/mornye/SflxHost.kt:74:61 Elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/mornye/SflxHost.kt:1080:45 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/mornye/SflxHost.kt:1084:42 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/mornye/SflxSegments.kt:224:42 Elvis operator (?:) always returns the left operand of non-nullable type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/mornye/SflxSignedSession.kt:82:39 This class is not recommended for use in Kotlin. Use 'kotlin.Any' instead.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/mornye/SflxSignedSession.kt:692:37 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/sources/mornye/SflxVerify.kt:170:22 'var databaseEnabled: Boolean' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/spotify/LocalPlaylistStore.kt:59:71 Java type mismatch: inferred type is 'Nothing?', but 'String' was expected.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/spotify/LocalPlaylistStore.kt:60:71 Java type mismatch: inferred type is 'Nothing?', but 'String' was expected.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/spotify/LocalPlaylistStore.kt:61:63 Java type mismatch: inferred type is 'Nothing?', but 'String' was expected.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/spotify/LocalPlaylistStore.kt:62:61 Java type mismatch: inferred type is 'Nothing?', but 'String' was expected.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/spotify/LocalPlaylistStore.kt:63:65 Java type mismatch: inferred type is 'Nothing?', but 'String' was expected.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/spotify/SpotifyArtistStats.kt:60:37 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/spotify/SpotifyArtistStats.kt:81:37 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/spotify/SpotifyArtistStats.kt:95:37 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/spotify/SpotifyGraphQL.kt:188:34 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/spotify/SpotifyImporter.kt:101:41 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/spotify/SpotifyOps.kt:282:26 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/spotify/SpotifyWebApi.kt:263:62 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/stats/ArtistFacts.kt:256:26 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/data/webdav/WebDavClient.kt:223:41 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/diagnostics/SystemLog.kt:51:45 'field versionCode: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/download/Downloader.kt:116:36 Elvis operator (?:) always returns the left operand of non-nullable type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/download/Downloader.kt:189:38 Elvis operator (?:) always returns the left operand of non-nullable type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/download/Downloader.kt:271:41 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/download/ManifestFile.kt:66:30 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/download/MediaTagger.kt:488:40 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/download/OfflineDash.kt:89:30 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/download/OfflineDash.kt:103:45 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/download/OfflineHls.kt:39:30 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/download/OfflineHls.kt:60:34 Unnecessary safe call on a non-null receiver of type 'ResponseBody'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/perf/PerfMonitor.kt:109:59 Redundant call of conversion method.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/AudioCache.kt:1499:70 Condition is always 'true'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/AudioCache.kt:1923:17 Condition is always 'true'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/AudioCache.kt:3776:53 Redundant call of conversion method.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/AudioCache.kt:3778:40 Redundant call of conversion method.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/CrossfadeController.kt:912:41 Elvis operator (?:) always returns the left operand of non-nullable type 'Long'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/EqualizerProcessor.kt:175:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:2194:38 Condition is always 'false'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:5907:40 Unnecessary safe call on a non-null receiver of type 'ExoPlayer'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:5914:41 Elvis operator (?:) always returns the left operand of non-nullable type 'ExoPlayer'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:7152:28 Condition is always 'true'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:7154:28 Condition is always 'true'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:7165:28 Condition is always 'true'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:7167:28 Condition is always 'true'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:7948:18 'fun setEnableAudioTrackPlaybackParams(p0: Boolean): DefaultAudioSink.Builder' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9127:48 'field value: String' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9968:22 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9977:22 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9986:22 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:9995:22 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10407:50 'constructor(p0: MediaSession): MediaSession.ConnectionResult.AcceptedResultBuilder' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10499:26 'fun setFolderType(p0: Int?): MediaMetadata.Builder' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10499:54 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10527:125 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10528:117 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10529:116 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10530:113 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10531:106 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10534:116 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10535:120 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10732:30 'fun setFolderType(p0: Int?): MediaMetadata.Builder' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10732:58 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10735:133 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10736:145 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10737:134 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10738:119 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10739:127 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10758:92 'static field FOLDER_TYPE_ALBUMS: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10758:130 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:10773:22 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:11104:41 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:11114:18 'fun setFolderType(p0: Int?): MediaMetadata.Builder' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:11169:76 'static field FOLDER_TYPE_ALBUMS: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:11169:114 'static field FOLDER_TYPE_PLAYLISTS: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:11197:41 'static field FOLDER_TYPE_MIXED: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:11210:22 'fun setFolderType(p0: Int?): MediaMetadata.Builder' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:11238:22 'fun setFolderType(p0: Int?): MediaMetadata.Builder' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:11238:50 'static field FOLDER_TYPE_ALBUMS: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:11268:26 'fun setFolderType(p0: Int?): MediaMetadata.Builder' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackService.kt:11268:54 'static field FOLDER_TYPE_ALBUMS: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackStreamResolver.kt:218:54 Elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlaybackStreamResolver.kt:219:21 Condition is always 'true'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/PlayerConnection.kt:216:43 Unnecessary safe call on a non-null receiver of type 'Bundle'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/SpatialAudioProcessor.kt:154:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/TransitionFilterProcessor.kt:347:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/VocalCutProcessor.kt:142:18 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/audio/PrecisionAudioSink.kt:285:22 'fun setPreferredBufferSizeOverride(p0: Int): AudioSink.AudioSinkConfig.Builder' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/audio/PrecisionAudioSink.kt:285:69 'field preferredBufferSizeOverride: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/audio/PrecisionAudioSink.kt:319:34 'fun setPreferredBufferSizeOverride(p0: Int): AudioSink.AudioSinkConfig.Builder' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/audio/PrecisionAudioSink.kt:319:81 'field preferredBufferSizeOverride: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/audio/bluetooth/BluetoothAudioTracker.kt:171:44 'static fun getDefaultAdapter(): BluetoothAdapter!' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/audio/bluetooth/BluetoothAudioTracker.kt:196:34 'static fun getDefaultAdapter(): BluetoothAdapter!' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/audio/bluetooth/BluetoothAudioTracker.kt:307:29 'fun get(p0: String!): Any?' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/audio/bluetooth/BluetoothAudioTracker.kt:340:37 'val codecType: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/reference/paws/PawsHostRuntime.kt:458:16 Java type mismatch: inferred type is 'Any?', but 'Any' was expected.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/reference/paws/PawsNativeProcessor.kt:25:28 The corresponding parameter in the supertype 'FloatAudioProcessor' is named 'sampleRate'. This may cause problems when calling this function with named arguments.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/smart/AudioDecoder.kt:264:65 'static field INFO_OUTPUT_BUFFERS_CHANGED: Int' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/smart/TrackAnalyzer.kt:538:17 Condition is always 'false'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/smart/TrackAnalyzer.kt:858:85 Unnecessary non-null assertion (!!) on a non-null receiver of type 'AudioCache.Rendition'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/usb/ExclusiveUsbOutput.kt:1:13 Annotation 'androidx.media3.common.util.UnstableApi' is not annotated with '@RequiresOptIn'. '@OptIn' has no effect.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/usb/ExclusiveUsbOutput.kt:98:27 This class is not recommended for use in Kotlin. Use 'kotlin.Any' instead.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/usb/ExclusiveUsbOutput.kt:758:40 Unnecessary safe call on a non-null receiver of type 'UsbInterface'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/usb/UsbDacMonitor.kt:123:63 Unnecessary safe call on a non-null receiver of type 'IntArray'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/usb/UsbDacMonitor.kt:124:65 Unnecessary safe call on a non-null receiver of type 'IntArray'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/usb/UsbDacMonitor.kt:138:64 Unnecessary safe call on a non-null receiver of type 'UsbDacInfo'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/usb/UsbDacMonitor.kt:139:64 Unnecessary safe call on a non-null receiver of type 'UsbDacInfo'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/playback/usb/UsbDacMonitor.kt:150:32 Unnecessary safe call on a non-null receiver of type 'UsbDacInfo'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/MainViewModel.kt:1907:24 'fun CoroutineScope.launch(context: Job, start: CoroutineStart = ..., block: suspend CoroutineScope.() -> Unit): Job' is deprecated. Passing a Job to coroutine builders breaks structured concurrency, leading to hard-to-diagnose errors. This pattern should be avoided. This overload will be deprecated with an error in the future.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/MainViewModel.kt:1918:81 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/MainViewModel.kt:1922:60 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/MainViewModel.kt:1931:32 Condition is always 'true'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/MainViewModel.kt:2870:18 This declaration is in a preview state and can be changed in a backwards-incompatible manner with a best-effort migration. Its usage should be marked with '@kotlinx.coroutines.FlowPreview' or '@OptIn(kotlinx.coroutines.FlowPreview::class)' if you accept the drawback of relying on preview API
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/classipod/ClassipodHost.kt:734:56 Elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/classipod/ClassipodHost.kt:738:56 Elvis operator (?:) always returns the left operand of non-nullable type 'String'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/components/GlassFoldingNavBar.kt:338:45 'val Icons.Rounded.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.ArrowBack.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/components/GlassFoldingNavBar.kt:430:45 'val Icons.Rounded.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.ArrowBack.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/components/MiniPlayer.kt:333:33 Elvis operator (?:) always returns the left operand of non-nullable type 'PointerInputChange'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/onboarding/OnboardingDesign.kt:588:22 'val defaultDisplay: Display!' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/onboarding/OnboardingFlow.kt:492:39 'val Icons.Rounded.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.ArrowBack.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/player/AndroidLyricsShareSheet.kt:140:49 'val Icons.Rounded.Undo: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Undo.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/player/CanvasArtworkPlayer.kt:159:8 Annotation 'androidx.media3.common.util.UnstableApi' is not annotated with '@RequiresOptIn'. '@OptIn' has no effect.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/player/CanvasArtworkPlayer.kt:631:41 Unnecessary safe call on a non-null receiver of type 'TextureView'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/player/LyricsShareCard.kt:191:61 Redundant call of conversion method.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/DetailScreen.kt:702:43 Unnecessary safe call on a non-null receiver of type 'String'.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/DetailScreen.kt:1240:47 'val Icons.Rounded.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Sort.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/DetailScreen.kt:2864:49 'val Icons.Rounded.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Sort.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/LibraryPhoneParts.kt:101:31 'val Icons.Rounded.MenuBook: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.MenuBook.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/ListenTogetherScreen.kt:148:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/ListenTogetherScreen.kt:492:42 'val Icons.Rounded.Login: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Login.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/ListenTogetherScreen.kt:936:34 'val Icons.Rounded.Logout: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Logout.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/LocalMusicScreen.kt:1250:36 'val Icons.Rounded.ArrowBack: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.ArrowBack.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/LocalMusicScreen.kt:1618:35 'val Icons.Rounded.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Sort.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/SettingsAudio.kt:220:38 'val Icons.Rounded.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeUp.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/SettingsCatalog.kt:27:5 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/SettingsHomeLibrary.kt:107:38 'val Icons.Rounded.ViewList: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.ViewList.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/SettingsHomeLibrary.kt:130:46 'val Icons.Rounded.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Sort.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/SettingsNowPlaying.kt:454:38 'val Icons.Rounded.VolumeOff: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeOff.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/SettingsPlayback.kt:228:38 'val Icons.Rounded.PlaylistPlay: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.PlaylistPlay.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/SettingsSheet.kt:470:14 This declaration is in a preview state and can be changed in a backwards-incompatible manner with a best-effort migration. Its usage should be marked with '@kotlinx.coroutines.FlowPreview' or '@OptIn(kotlinx.coroutines.FlowPreview::class)' if you accept the drawback of relying on preview API
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/ui/screens/SystemLogSheet.kt:51:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+w: file:///root/Auris%20Revanced/app/src/main/java/com/music/bitchord/util/MemoryPressure.kt:49:26 This declaration overrides a deprecated member but is not marked as deprecated itself. Add the '@Deprecated' annotation or suppress the diagnostic.
+
+> Task :app:javaPreCompileDevDebug
+> Task :app:compileDevDebugJavaWithJavac
+
+> Task :app:checkConstructorWidthsDevDebugKotlin
+constructors: all within dex's argument limit
+
+> Task :app:checkMethodSizesDevDebugKotlin
+methods: all within 32000 bytes
+
+> Task :app:bundleDevDebugClassesToRuntimeJar
+> Task :app:bundleDevDebugClassesToCompileJar
+> Task :app:compileDevDebugUnitTestKotlin
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/EqualizerProcessorTest.kt:173:19 'fun flush(): Unit' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/EqualizerProcessorTest.kt:271:19 'fun flush(): Unit' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/QueueCoordinatorTest.kt:497:44 Unchecked cast of 'Any!' to 'List<MediaItem>'.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/QueueShuffleTierTest.kt:98:44 Unchecked cast of 'Any!' to 'List<MediaItem>'.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/playback/LiveRadioGuardTest.kt:81:42 'field uuid: UUID' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/playback/LiveRadioPlaybackTest.kt:56:42 'field uuid: UUID' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/playback/audio/AudioPipelineTelemetryTest.kt:270:43 Condition is always 'true'.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/playback/audio/AudioPipelineTelemetryTest.kt:272:13 Condition is always 'true'.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/playback/audio/FloatDspChainTest.kt:40:12 'fun flush(): Unit' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/playback/audio/FloatDspChainTest.kt:69:12 'fun flush(): Unit' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/playback/audio/FloatDspChainTest.kt:107:12 'fun flush(): Unit' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/playback/audio/FloatDspChainTest.kt:135:12 'fun flush(): Unit' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/playback/audio/FloatDspChainTest.kt:159:12 'fun flush(): Unit' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/playback/audio/FloatDspChainTest.kt:188:12 'fun flush(): Unit' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/playback/audio/FloatDspChainTest.kt:263:20 'fun flush(): Unit' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/playback/audio/FloatDspChainTest.kt:292:20 'fun flush(): Unit' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/playback/audio/FloatDspChainTest.kt:320:20 'fun flush(): Unit' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/playback/audio/PrecisionAudioSinkTest.kt:248:23 'fun flush(): Unit' is deprecated. Deprecated in Java.
+w: file:///root/Auris%20Revanced/app/src/test/java/com/music/bitchord/ui/components/MediaDownloadButtonRecomposeTest.kt:88:43 No cast needed.
+
+> Task :app:preDevDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDevDebugUnitTest
+> Task :app:compileDevDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:mergeDevDebugShaders
+> Task :app:compileDevDebugShaders NO-SOURCE
+> Task :app:generateDevDebugAssets UP-TO-DATE
+> Task :shared:mergeDebugShaders
+> Task :shared:compileDebugShaders NO-SOURCE
+> Task :shared:debugAssetsCopyForAGP NO-SOURCE
+> Task :shared:generateDebugAssets UP-TO-DATE
+> Task :shared:mergeDebugAssets
+> Task :sharedUi:mergeDebugShaders
+> Task :sharedUi:compileDebugShaders NO-SOURCE
+> Task :sharedUi:debugAssetsCopyForAGP NO-SOURCE
+> Task :sharedUi:generateDebugAssets UP-TO-DATE
+> Task :sharedUi:mergeDebugAssets
+> Task :audio:decent-usb-audio-driver:mergeDebugShaders
+> Task :audio:decent-usb-audio-driver:compileDebugShaders NO-SOURCE
+> Task :audio:decent-usb-audio-driver:generateDebugAssets UP-TO-DATE
+> Task :audio:decent-usb-audio-driver:mergeDebugAssets
+> Task :app:mergeDevDebugAssets
+> Task :app:packageDevDebugUnitTestForUnitTest
+> Task :app:generateDevDebugUnitTestConfig
+> Task :app:processDevDebugJavaRes
+> Task :app:processDevDebugUnitTestJavaRes
+> Task :shared:bundleLibRuntimeToJarDebug
+> Task :shared:processDebugJavaRes
+> Task :sharedUi:bundleLibRuntimeToJarDebug
+> Task :sharedUi:processDebugJavaRes
+> Task :audio:decent-usb-audio-driver:bundleLibRuntimeToJarDebug
+> Task :audio:decent-usb-audio-driver:processDebugJavaRes
+> Task :app:testDevDebugUnitTest
+
+BUILD SUCCESSFUL in 10m 36s
+91 actionable tasks: 83 executed, 8 up-to-date
+
+BASELINE_EXIT_CODE=0

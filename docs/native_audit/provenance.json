@@ -1,0 +1,1975 @@
+{
+  "schemaVersion": 1,
+  "generatedAtUtc": "2026-11-29T13:21:41.118772+00:00",
+  "project": {
+    "repository": "apple-addon/Auris-Revanced",
+    "branch": "Exclusive-V2",
+    "head": "2da3a15fd3bc05c0af7ee30f3371c9a199305afe",
+    "safetyTag": "pre-v6-upgrade-baseline",
+    "baselineTests": {
+      "task": ":app:testDevDebugUnitTest",
+      "requestedTaskAlias": ":app:testDebugUnitTest",
+      "total": 1817,
+      "passed": 1816,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "exitCode": 0,
+      "log": "docs/native_audit/baseline_tests.txt"
+    },
+    "resourceCeiling": {
+      "cpuPercent": 200,
+      "cpuMax": "200000 100000",
+      "memoryMaxBytes": 12884901888,
+      "cgroup": "/system.slice/auris-v6-budget.service"
+    }
+  },
+  "references": {
+    "paws_v2_decoded": {
+      "repository": "https://github.com/apple-addon/Apks.git",
+      "branch": "paws_v2_decoded",
+      "head": "1159d1e89e1f4ae6ad29ee264948d707d375f19a"
+    },
+    "hibs_rebranded": {
+      "repository": "https://github.com/apple-addon/Apks.git",
+      "branch": "hibs_rebranded",
+      "head": "f0b1f469a9e67df072c455f2064c0e4a03dcd5b8"
+    }
+  },
+  "vaProfile": {
+    "name": "v2_arm64",
+    "abi": "arm64-v8a",
+    "entries": [
+      {
+        "library": "libauriscore.so",
+        "sha256": "b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524",
+        "nativeGetSamplesOffset": "0x31b488",
+        "anchor": "JNI_OnLoad dli_fbase",
+        "validation": "static_RegisterNatives_audit_confirmed_at_0x31b280; runtime_device_probe_required"
+      }
+    ],
+    "otherAbisVerified": false
+  },
+  "hibyPluginFileNames": {
+    "Balance.so": "libhiby_plugin_balance.so",
+    "EFOSVirtualizer V1.86.so": "libhiby_plugin_efos_virtualizer.so",
+    "EFOSpatializer V1.62.so": "libhiby_plugin_efos_spatializer.so",
+    "Sound Field.so": "libhiby_plugin_sound_field.so"
+  },
+  "artifacts": [
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/arm64-v8a/libauriscore.so",
+      "sizeBytes": 4664344,
+      "sha256": "b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libauriscore.so",
+        "needed": [
+          "libffmpeg_neon.so",
+          "libandroid.so",
+          "liblog.so",
+          "libz.so",
+          "libdl.so",
+          "libc.so",
+          "libOpenSLES.so",
+          "libmediandk.so",
+          "libjnigraphics.so",
+          "libEGL.so",
+          "libGLESv2.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 17
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/arm64-v8a/libffmpegJNI.so",
+      "sizeBytes": 2106008,
+      "sha256": "1842d2b3c6c7ca0333fe58f36da7862289076acac3e1523405f86f5c2c043360",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libffmpegJNI.so",
+        "needed": [
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 10
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/arm64-v8a/libffmpeg_neon.so",
+      "sizeBytes": 2218504,
+      "sha256": "207a33359e2358e9cdd276f286faebf13c48f938a0e3f0cc723b0950fa456f07",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libffmpeg_neon.so",
+        "needed": [
+          "libm.so",
+          "liblog.so",
+          "libz.so",
+          "libc.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 79
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/arm64-v8a/libhibyaudioutils.so",
+      "sizeBytes": 4904,
+      "sha256": "4d742f45b0076686731a530340d4aa44e73799cfc7d87469c20056dadebaaf1f",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libhibyaudioutils.so",
+        "needed": [
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 2
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/arm64-v8a/libhibyservice.so",
+      "sizeBytes": 4989808,
+      "sha256": "dce9a1a682dfc76b682a69eb75226019cbe2d1a827bad038b0a4c8ca81b931fe",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libhibyservice.so",
+        "needed": [
+          "libz.so",
+          "libhibyaudioutils.so",
+          "libsmartusb_jni.so",
+          "libusb.so",
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 42
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/arm64-v8a/liblhdc.so",
+      "sizeBytes": 112480,
+      "sha256": "f0982785f10e145dc46b7de96c69968a81f8eaeffca49fa6774bb4879f61c9f3",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "liblhdc.so",
+        "needed": [
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 178
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/arm64-v8a/libsmartusb_jni.so",
+      "sizeBytes": 15480,
+      "sha256": "09f4a4b3fd7e1a745f640988f6e32efa6bc759cc21540ab956f77e00cf55a0d7",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libsmartusb_jni.so",
+        "needed": [
+          "liblog.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 14
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/arm64-v8a/libusb.so",
+      "sizeBytes": 99728,
+      "sha256": "a6f280c7c0c5034d64e602628fe9992c9678e58dc9ce0caf236507cbb9cd1e5c",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libusb.so",
+        "needed": [
+          "libsmartusb_jni.so",
+          "liblog.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 100
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/armeabi-v7a/libauriscore.so",
+      "sizeBytes": 3798648,
+      "sha256": "5f8631b1352bcb7a3b1942fce03a59fd1ca38604efc6b5fdafc8332ca85f779f",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libauriscore.so",
+        "needed": [
+          "libffmpeg_neon.so",
+          "libandroid.so",
+          "liblog.so",
+          "libz.so",
+          "libdl.so",
+          "libc.so",
+          "libOpenSLES.so",
+          "libmediandk.so",
+          "libjnigraphics.so",
+          "libEGL.so",
+          "libGLESv2.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x1000",
+          "0x1000",
+          "0x1000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 17
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/armeabi-v7a/libffmpegJNI.so",
+      "sizeBytes": 1925812,
+      "sha256": "1550837c670232cd706cb308dc7f3d63f49563ec35376600d459d50060eff5f6",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libffmpegJNI.so",
+        "needed": [
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 10
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/armeabi-v7a/libffmpeg_neon.so",
+      "sizeBytes": 2484304,
+      "sha256": "47d6f40e8a2550425777d457250626bf0d68822f96a8d3ae308c4a7a7bb99fe9",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libffmpeg_neon.so",
+        "needed": [
+          "libm.so",
+          "liblog.so",
+          "libz.so",
+          "libc.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x1000",
+          "0x1000",
+          "0x1000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 79
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/armeabi-v7a/libhibyaudioutils.so",
+      "sizeBytes": 3300,
+      "sha256": "0405db373ac7c75ce43dfc2070e03f18007c20293cd48e2790b8ad0bd4dea2e5",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libhibyaudioutils.so",
+        "needed": [
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x1000",
+          "0x1000",
+          "0x1000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 2
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/armeabi-v7a/libhibyservice.so",
+      "sizeBytes": 3610104,
+      "sha256": "7067c83245ddbe16fe5f8e3873eca66717aba229c7b8f93d3bc6ecb534899567",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libhibyservice.so",
+        "needed": [
+          "libz.so",
+          "libhibyaudioutils.so",
+          "libsmartusb_jni.so",
+          "libusb.so",
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 42
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/armeabi-v7a/liblhdc.so",
+      "sizeBytes": 83512,
+      "sha256": "3cfcba57d7ca78d13e8f840513d84bde1bdd19d206a96b7ff44cb27bb3773650",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "liblhdc.so",
+        "needed": [
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x1000",
+          "0x1000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 231
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/armeabi-v7a/libsmartusb_jni.so",
+      "sizeBytes": 10196,
+      "sha256": "6166c42e934c94a7bf9328bc350bd7a220c1f393fa364fb5da3efd0c4eb5093a",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libsmartusb_jni.so",
+        "needed": [
+          "liblog.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 14
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/armeabi-v7a/libusb.so",
+      "sizeBytes": 69488,
+      "sha256": "74702847a9ce16d8d91e29f27eb764f2fa43d30daefda6ce767d2e3851be7c6a",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libusb.so",
+        "needed": [
+          "libsmartusb_jni.so",
+          "liblog.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 100
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/x86_64/libffmpegJNI.so",
+      "sizeBytes": 2291544,
+      "sha256": "893c1cd07133ade8c91cc871501eed84e4f2e89b76a748d37170815165558530",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_X86_64",
+        "soname": "libffmpegJNI.so",
+        "needed": [
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 10
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/assets/Plugins/arm64-v8a/Balance.so",
+      "sizeBytes": 9296,
+      "sha256": "96422655a31d8fc5c6c119bc32425f040171d655bb5a246c85104f717af4a296",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libBalance.so",
+        "needed": [
+          "libc.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 0
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/assets/Plugins/arm64-v8a/EFOSVirtualizer V1.86.so",
+      "sizeBytes": 190528,
+      "sha256": "d53e084032c132a84b42d7856a6b1c3d196b57f2cca67ccffed21f6e13209093",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libEFOSVirtualizer.so",
+        "needed": [
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 0
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/assets/Plugins/arm64-v8a/EFOSpatializer V1.62.so",
+      "sizeBytes": 458072,
+      "sha256": "d78e105bcd6e51828a6193df647f408cc9092c4d58ec5b39a0a46137a6df84ac",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libEFOSpatializer.so",
+        "needed": [
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 0
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/assets/Plugins/arm64-v8a/Sound Field.so",
+      "sizeBytes": 8304,
+      "sha256": "1f8b83198bbdecb12d2f693e99ebfcd97f1f69259623efc46b943f8239b7c2e0",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libSound_field.so",
+        "needed": [
+          "libc.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 0
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/assets/Plugins/armeabi-v7a/Balance.so",
+      "sizeBytes": 6200,
+      "sha256": "9088cb52c0703d5a5bce894919284d50d16d7e4238086e7f07fb53ece603cfd7",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libBalance.so",
+        "needed": [
+          "libc.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 0
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/assets/Plugins/armeabi-v7a/EFOSVirtualizer V1.86.so",
+      "sizeBytes": 187720,
+      "sha256": "da56c1dd46f2c9b9ec346ab13eacff8d9f1866a01591218b373c1ce2cd5825a6",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libEFOSVirtualizer.so",
+        "needed": [
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 0
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/assets/Plugins/armeabi-v7a/EFOSpatializer V1.62.so",
+      "sizeBytes": 449440,
+      "sha256": "e970b2a11d1be6ca9e85d05700fab6d4f4545f099fd8420fa3ca6ef3a3b57064",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libEFOSpatializer.so",
+        "needed": [
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 0
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/assets/Plugins/armeabi-v7a/Sound field.so",
+      "sizeBytes": 5828,
+      "sha256": "dc355b7b55d9365e9b75357f50c3896be621d78893c11b36889a86bd2b75f310",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libSound_field.so",
+        "needed": [
+          "libc.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 0
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/assets/reference/hiby_host.apk",
+      "sizeBytes": 17226674,
+      "sha256": "a4a0c0fb37712eded49ec324ce5e0ad43f4e927345031a85ab1de36cab4a6cc6",
+      "kind": "apk"
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/assets/reference/paws_host.apk",
+      "sizeBytes": 3166609,
+      "sha256": "bd1d879d6a21913ba2067ce09fdb65550f8e56e2fb04179dd9fea0537cdd763c",
+      "kind": "apk"
+    },
+    {
+      "scope": "paws_v2_decoded",
+      "path": "paws_v2_decoded/lib/arm64-v8a/libffmpeg_neon.so",
+      "sizeBytes": 2223880,
+      "sha256": "391e30e11b1d4844cd986afdba3330994c74266412f6a5c3ea3541ff4473f007",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libffmpeg_neon.so",
+        "needed": [
+          "libm.so",
+          "liblog.so",
+          "libz.so",
+          "libc.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 87
+      }
+    },
+    {
+      "scope": "paws_v2_decoded",
+      "path": "paws_v2_decoded/lib/arm64-v8a/libpowerampcore.so",
+      "sizeBytes": 4674456,
+      "sha256": "0f7b78c47aa315a5f0d4712c849d296e01cd4d599ef811799f84b59638542dc9",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libpowerampcore.so",
+        "needed": [
+          "libffmpeg_neon.so",
+          "libandroid.so",
+          "liblog.so",
+          "libz.so",
+          "libdl.so",
+          "libc.so",
+          "libOpenSLES.so",
+          "libmediandk.so",
+          "libjnigraphics.so",
+          "libEGL.so",
+          "libGLESv2.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 17
+      }
+    },
+    {
+      "scope": "paws_v2_decoded",
+      "path": "paws_v2_decoded/lib/armeabi-v7a/libffmpeg_neon.so",
+      "sizeBytes": 2489336,
+      "sha256": "52aec6bbf7c6fb61d9bdd04692f037545e369a9e95f180d1802270eea259dd40",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libffmpeg_neon.so",
+        "needed": [
+          "libm.so",
+          "liblog.so",
+          "libz.so",
+          "libc.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x1000",
+          "0x1000",
+          "0x1000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 87
+      }
+    },
+    {
+      "scope": "paws_v2_decoded",
+      "path": "paws_v2_decoded/lib/armeabi-v7a/libpowerampcore.so",
+      "sizeBytes": 3771672,
+      "sha256": "ca40787f5a7f45f80310a57637e55831ae643a2690b667106e3c157805b5fdea",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libpowerampcore.so",
+        "needed": [
+          "libffmpeg_neon.so",
+          "libandroid.so",
+          "liblog.so",
+          "libz.so",
+          "libdl.so",
+          "libc.so",
+          "libOpenSLES.so",
+          "libmediandk.so",
+          "libjnigraphics.so",
+          "libEGL.so",
+          "libGLESv2.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x1000",
+          "0x1000",
+          "0x1000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 17
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libBreakpad.so",
+      "sizeBytes": 555152,
+      "sha256": "ac7350b239db0b05dba6fff3bc89193b1f99d31aefd8dbfabe2a7ac4f2c01f7d",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libBreakpad.so",
+        "needed": [
+          "liblog.so",
+          "libc.so",
+          "libm.so",
+          "libstdc++.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x10000",
+          "0x10000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 1185
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libdlnaserver.so",
+      "sizeBytes": 886216,
+      "sha256": "fadb908bde534419374e21e222dbdfe02b08c8f1ac8b74d5ea7434b3e77dd1b5",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libdlnaserver.so",
+        "needed": [
+          "libandroid.so",
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 1390
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libhibyaudioutils.so",
+      "sizeBytes": 4904,
+      "sha256": "4d742f45b0076686731a530340d4aa44e73799cfc7d87469c20056dadebaaf1f",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libhibyaudioutils.so",
+        "needed": [
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 2
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libhibylink.so",
+      "sizeBytes": 77880,
+      "sha256": "a4b568d7a834a64a63bba4a9601614faff3b8421c6bfbadf0ece54b667f13495",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libhibylink.so",
+        "needed": [
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 119
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libhibylinkServer.so",
+      "sizeBytes": 116232,
+      "sha256": "7ee052b7c2f115ddafef97d77eaaeb9d2a8f965cdd5115b077890974e5e0d18a",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libhibylinkServer.so",
+        "needed": [
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 211
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libhibyservice.so",
+      "sizeBytes": 4989808,
+      "sha256": "dce9a1a682dfc76b682a69eb75226019cbe2d1a827bad038b0a4c8ca81b931fe",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libhibyservice.so",
+        "needed": [
+          "libz.so",
+          "libhibyaudioutils.so",
+          "libsmartusb_jni.so",
+          "libusb.so",
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 42
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/liblhdc.so",
+      "sizeBytes": 112480,
+      "sha256": "b77a7e3b5ab0657f23da740ce148639ff22134a290c43a2ae499ae51e7b34fda",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "liblhdc.so",
+        "needed": [
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x10000",
+          "0x10000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 178
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libobjectbox-jni.so",
+      "sizeBytes": 2525472,
+      "sha256": "e4ffc87673be652e70d868ae58abb4e6cb91e3255e7315d7f299c6e2709ac215",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libobjectbox-jni.so",
+        "needed": [
+          "libc.so",
+          "liblog.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 1124
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libraat-hiby-app.so",
+      "sizeBytes": 723096,
+      "sha256": "c75063abd1fa37371feaf12621c10f71a18afce33e8fc4530d5d5e4a1cb389af",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libraat-hiby-app.so",
+        "needed": [
+          "libhibyaudioutils.so",
+          "libsmartusb_jni.so",
+          "libusb.so",
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libstdc++.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x10000",
+          "0x10000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 887
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libroonmanager.so",
+      "sizeBytes": 4592,
+      "sha256": "f01cb2395b508cfc77934a2b28ffdda71c3f15fc44784095847569a73a9c2c84",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libroonmanager.so",
+        "needed": [
+          "libraat-hiby-app.so",
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 2
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libsmartusb_jni.so",
+      "sizeBytes": 15480,
+      "sha256": "0f1df5ef64696dcf8ea0b9c446bd04e7ada0f58a57ea982cf10e0dfe0e698c74",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libsmartusb_jni.so",
+        "needed": [
+          "liblog.so",
+          "libc.so",
+          "libm.so",
+          "libstdc++.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 14
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libtiff.so",
+      "sizeBytes": 671728,
+      "sha256": "c8fe28104cb5b83f5a83ff2b3764b614c8efe50952980758b15cc2e67f3c0eed",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libtiff.so",
+        "needed": [
+          "libz.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 367
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libtiffconverter.so",
+      "sizeBytes": 732392,
+      "sha256": "2526ad223c5e6c4158ff6ae91f429c72f743e3752dec677c39d6b9548ab765cc",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libtiffconverter.so",
+        "needed": [
+          "libtiff.so",
+          "libjnigraphics.so",
+          "libz.so",
+          "libdl.so",
+          "liblog.so",
+          "libc.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 643
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libtifffactory.so",
+      "sizeBytes": 308344,
+      "sha256": "e25c62be62a99f4d3dee338af0a6b9d92c1664929bf8c50add48b8ad4ff74967",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libtifffactory.so",
+        "needed": [
+          "libtiff.so",
+          "libjnigraphics.so",
+          "libdl.so",
+          "liblog.so",
+          "libc.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 136
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libtiffsaver.so",
+      "sizeBytes": 14616,
+      "sha256": "8ecc72a6df1f559c642923d2c32c5e1b34b15abdf69eaad58984175f9799eae9",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libtiffsaver.so",
+        "needed": [
+          "libtiff.so",
+          "libjnigraphics.so",
+          "libdl.so",
+          "liblog.so",
+          "libc.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 12
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libuatlib.so",
+      "sizeBytes": 63608,
+      "sha256": "f538ba12ea16867850426d9836f5a2c44498420ee21077621a3bfb5d3b6f656b",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libuatlib.so",
+        "needed": [
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x10000",
+          "0x10000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 54
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libusb.so",
+      "sizeBytes": 99728,
+      "sha256": "747bcb485a536b7d32cc1ebaacaff8efd26d44710a64c1e96874e13569979731",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libusb.so",
+        "needed": [
+          "libsmartusb_jni.so",
+          "liblog.so",
+          "libc.so",
+          "libm.so",
+          "libstdc++.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 100
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/arm64-v8a/libweibosdkcore.so",
+      "sizeBytes": 26136,
+      "sha256": "429962088341620e99c6fb22f617f0fd9a196042ca4e60db219ff18ecea385d9",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libweibosdkcore.so",
+        "needed": [
+          "liblog.so",
+          "libstdc++.so",
+          "libm.so",
+          "libc.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x10000",
+          "0x10000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 11
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libbreakpad.so",
+      "sizeBytes": 120272,
+      "sha256": "d949ac38fe302b6db25fc0ddf0e1db3da31a94da44f20a049c51958b07f64f55",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libbreakpad.so",
+        "needed": [
+          "liblog.so",
+          "libstdc++.so",
+          "libm.so",
+          "libc.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x1000",
+          "0x1000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 276
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libdlnaserver.so",
+      "sizeBytes": 596772,
+      "sha256": "bb26474bc4612706241eda485787cc947d29228bb19e5a8c19b61d053a69f351",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libdlnaserver.so",
+        "needed": [
+          "libandroid.so",
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 1422
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libhibyaudioutils.so",
+      "sizeBytes": 3300,
+      "sha256": "870328d274021bd7c8d6a7bb25cb7e5af4cfeb17aa22107c04f41683bef3ac81",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libhibyaudioutils.so",
+        "needed": [
+          "libc.so",
+          "libm.so",
+          "libstdc++.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x1000",
+          "0x1000",
+          "0x1000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 2
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libhibylink.so",
+      "sizeBytes": 53472,
+      "sha256": "30de9239d2d3c8ce1ebdcc0af7ab650ac1057323ede4d9d126c43887f10066aa",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libhibylink.so",
+        "needed": [
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 119
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libhibylinkServer.so",
+      "sizeBytes": 78268,
+      "sha256": "72865069306cbd0d26e5d4dc09980390ee3e15dd787a4d9e9ab2efd69249c092",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libhibylinkServer.so",
+        "needed": [
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 211
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libhibyservice.so",
+      "sizeBytes": 3610104,
+      "sha256": "7067c83245ddbe16fe5f8e3873eca66717aba229c7b8f93d3bc6ecb534899567",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libhibyservice.so",
+        "needed": [
+          "libz.so",
+          "libhibyaudioutils.so",
+          "libsmartusb_jni.so",
+          "libusb.so",
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 42
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/liblhdc.so",
+      "sizeBytes": 83512,
+      "sha256": "3cfcba57d7ca78d13e8f840513d84bde1bdd19d206a96b7ff44cb27bb3773650",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "liblhdc.so",
+        "needed": [
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x1000",
+          "0x1000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 231
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libobjectbox-jni.so",
+      "sizeBytes": 1667260,
+      "sha256": "b90edca48b98c5a30159254d696eb33a0999194fe730b8da6c85e60016a16728",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libobjectbox-jni.so",
+        "needed": [
+          "libc.so",
+          "liblog.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x1000",
+          "0x1000",
+          "0x1000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 1126
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libraat-hiby-app.so",
+      "sizeBytes": 448168,
+      "sha256": "61cf3bdd682d170ade07f42a5e0ab81b2ce196a3265b62bf60d7a4023fd3ca9c",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libraat-hiby-app.so",
+        "needed": [
+          "libhibyaudioutils.so",
+          "libsmartusb_jni.so",
+          "libusb.so",
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libstdc++.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x1000",
+          "0x1000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 987
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libroonmanager.so",
+      "sizeBytes": 3316,
+      "sha256": "c717d5fd0c5ab1697dff71ad3e8cce65b490ed2f11f94be4ebc7c464447d3731",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libroonmanager.so",
+        "needed": [
+          "libraat-hiby-app.so",
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 2
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libsmartusb_jni.so",
+      "sizeBytes": 10196,
+      "sha256": "53c4ee25dbb86f15afc86f28b0a873d82284b966765adc0e93dc3d90c28425d6",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libsmartusb_jni.so",
+        "needed": [
+          "liblog.so",
+          "libc.so",
+          "libm.so",
+          "libstdc++.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 14
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libtiff.so",
+      "sizeBytes": 506644,
+      "sha256": "e9cfc757d7cc0bd19fb41fe3557828bd771e8cb13e070d2721deaa6d84d19b33",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libtiff.so",
+        "needed": [
+          "libz.so",
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 367
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libtiffconverter.so",
+      "sizeBytes": 406320,
+      "sha256": "5df294807676b20c088fc8f1f002d48519a33d3891ec8bffa15b0ddc12c0e3b7",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libtiffconverter.so",
+        "needed": [
+          "libtiff.so",
+          "libjnigraphics.so",
+          "libz.so",
+          "libdl.so",
+          "liblog.so",
+          "libc.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 645
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libtifffactory.so",
+      "sizeBytes": 234888,
+      "sha256": "8deab1f5e639827726e36937a0aa3c66d41064cc4d33fc35d7f71e3a2e21bc22",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libtifffactory.so",
+        "needed": [
+          "libtiff.so",
+          "libjnigraphics.so",
+          "libdl.so",
+          "liblog.so",
+          "libc.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 321
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libtiffsaver.so",
+      "sizeBytes": 9836,
+      "sha256": "58805e8b65a2e7989e70e9494a8bc0730321a70bea459fcb642a29b37aaa74b7",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libtiffsaver.so",
+        "needed": [
+          "libtiff.so",
+          "libjnigraphics.so",
+          "libdl.so",
+          "liblog.so",
+          "libc.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 12
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libuatlib.so",
+      "sizeBytes": 46876,
+      "sha256": "2a5bb00dd0b5b05c79b417c92c3696033a4269fd0a943c40d18b8e8b66ea3364",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libuatlib.so",
+        "needed": [
+          "liblog.so",
+          "libm.so",
+          "libdl.so",
+          "libc.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x1000",
+          "0x1000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 54
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libusb.so",
+      "sizeBytes": 69488,
+      "sha256": "6cf2ecfa0ddb13ea43c49819d9b65edb50828edc4a57668fd04c277f7d70b302",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libusb.so",
+        "needed": [
+          "libsmartusb_jni.so",
+          "liblog.so",
+          "libc.so",
+          "libm.so",
+          "libstdc++.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 100
+      }
+    },
+    {
+      "scope": "hibs_rebranded",
+      "path": "hibs_rebranded/lib/armeabi-v7a/libweibosdkcore.so",
+      "sizeBytes": 21752,
+      "sha256": "635cac2811002521a3f12fe6a1a2f18fbb89df1f7ec0e2a19e6411a69652e8ea",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libweibosdkcore.so",
+        "needed": [
+          "liblog.so",
+          "libstdc++.so",
+          "libm.so",
+          "libc.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x1000",
+          "0x1000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 53
+      }
+    }
+  ],
+  "dataAssets": [
+    {
+      "scope": "app",
+      "path": "app/src/main/assets/auto_eq.db",
+      "sizeBytes": 7294976,
+      "sha256": "34d816301f2e7894fdc9434c1860790f1e78665f8c12c4bd64b206bcc9f4de19"
+    },
+    {
+      "scope": "paws_v2_decoded",
+      "path": "paws_v2_decoded/assets/auto_eq.db",
+      "sizeBytes": 8458240,
+      "sha256": "a446c0223ff9d89013ca6d05bd3e54ee80347dd2ae5492011351856e50e85eae"
+    }
+  ]
+}

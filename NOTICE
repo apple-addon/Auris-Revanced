@@ -121,3 +121,30 @@ combined into a GPLv3 work. This engine is included in early-access test
 artifacts while that gate is resolved; see OVERHAUL_PLAN.md Workstream A1.
 Do not treat the integration as cleared for a public release.
 See app/src/main/cpp/jamesdsp/NOTICE.md for scope and update notes.
+
+================================================================================
+Poweramp/AurAudio and HiBy native reference payloads — third-party binaries
+================================================================================
+Decoded reference source: https://github.com/apple-addon/Apks
+Branches/revisions:
+  paws_v2_decoded  1159d1e89e1f4ae6ad29ee264948d707d375f19a
+  hibs_rebranded   f0b1f469a9e67df072c455f2064c0e4a03dcd5b8
+
+The application contains third-party native reference payloads and host APKs,
+including libauriscore.so, libhibyservice.so, their dependencies, HiBy spatial
+plugins, and auto_eq.db. These are not clean-room replacement DSP engines.
+Exact artifact identities, sizes, ELF metadata, and source revisions are recorded
+in docs/native_audit/provenance.json. In particular:
+  libauriscore.so (arm64-v8a)
+    SHA-256 b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524
+  libhibyservice.so (arm64-v8a)
+    SHA-256 dce9a1a682dfc76b682a69eb75226019cbe2d1a827bad038b0a4c8ca81b931fe
+  paws_host.apk
+    SHA-256 bd1d879d6a21913ba2067ce09fdb65550f8e56e2fb04179dd9fea0537cdd763c
+  hiby_host.apk
+    SHA-256 a4a0c0fb37712eded49ec324ce5e0ad43f4e927345031a85ab1de36cab4a6cc6
+
+This provenance notice does not grant rights beyond those supplied with the
+original third-party payloads and does not represent those payloads as original
+BitChord/Auris code. Distribution and licensing clearance remain separate release
+gates.

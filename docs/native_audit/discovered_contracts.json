@@ -1,0 +1,1146 @@
+{
+  "schemaVersion": 1,
+  "status": "phase0_static_discovery_complete_runtime_gates_open",
+  "project": {
+    "branch": "Exclusive-V2",
+    "head": "2da3a15fd3bc05c0af7ee30f3371c9a199305afe",
+    "baseline": {
+      "total": 1817,
+      "passed": 1816,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 1
+    },
+    "physicalDeviceAttached": false
+  },
+  "references": {
+    "pawsOriginal": {
+      "path": "/tmp/apks_ref/paws_v2_decoded/paws_v2_decoded",
+      "revision": "1159d1e89e1f4ae6ad29ee264948d707d375f19a",
+      "applicationId": "com.maxmpz.audioplayer",
+      "localIdenticalMirror": "/root/apks/paws_v2_decoded"
+    },
+    "pawsRebrandedSupplement": {
+      "path": "/root/apks/paws_auris_v2",
+      "applicationId": "com.auris.audioplayer",
+      "coreSha256": "2591f8f662ebd19c1184df6b4f678aecdce0165b5427ec63533ec8718c0152d6",
+      "nativeGetSamplesOffset": "0x31a8f4",
+      "offsetTransferToAppAllowed": false
+    },
+    "hiby": {
+      "path": "/tmp/apks_ref/hibs_rebranded/hibs_rebranded",
+      "revision": "f0b1f469a9e67df072c455f2064c0e4a03dcd5b8",
+      "applicationId": "com.auraudio.music",
+      "sdkClassNamespace": "com.hiby.music.sdk"
+    }
+  },
+  "coreIdentity": {
+    "verdict": "RULE_B_SHIP_ONLY_LIBAURISCORE",
+    "appSha256": "b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524",
+    "originalPowerampCoreSha256": "0f7b78c47aa315a5f0d4712c849d296e01cd4d599ef811799f84b59638542dc9",
+    "hashesMatch": false,
+    "definedDynamicFunctionNamesMatch": true,
+    "definedDynamicFunctionNameCount": 17,
+    "dtNeededLibpowerampcoreFound": false,
+    "fp64ConfigurationBit": null,
+    "fp64ConfigurationBitStatus": "UNRESOLVED_PCM_FLOAT64_4_IS_FORMAT_NOT_DSP_FLAG_AND_CC_REJECTS_IT"
+  },
+  "paws": {
+    "appCoreRegisteredMethodCount": 130,
+    "appCoreRegisterNativesCallSites": 20,
+    "ccPluginService": {
+      "class": "com/auris/audioplayer/output/cc/CcPluginService",
+      "nativeGetSamplesSignature": "(J[B)I",
+      "nativeGetSamplesOffset": "0x31b488",
+      "nativeGetSamplesCallSite": "0x31b280",
+      "nativeRegisterSignature": "(JLcom/auris/audioplayer/output/cc/CcPluginService;)V",
+      "nativeRegisterOffset": "0x31b67c",
+      "anchor": "dladdr(JNI_OnLoad).dli_fbase",
+      "runtimePostDspFloatTapProven": false
+    },
+    "pipeline2": {
+      "declarationSource": "/tmp/apks_ref/paws_v2_decoded/paws_v2_decoded/smali/com/maxmpz/audioplayer/processing/Pipeline2.smali:586-653",
+      "rebrandedDeclarationSource": "/root/apks/paws_auris_v2/smali/com/auris/audioplayer/processing/Pipeline2.smali:586-653",
+      "registrationCallSiteApp": "0x2e4838",
+      "methods": {
+        "native_create()J": {
+          "originalVa": "0x2e1f1c",
+          "appVa": "0x2e4d08"
+        },
+        "native_build(JLjava/nio/ByteBuffer;Ljava/nio/ByteBuffer;I)I": {
+          "originalVa": "0x2e222c",
+          "appVa": "0x2e4fa8"
+        },
+        "native_request_open(JLjava/lang/String;I[BIII)I": {
+          "originalVa": "0x2e29bc",
+          "appVa": "0x2e5608"
+        },
+        "native_route_msg(J[BI)Z": {
+          "originalVa": "0x2e33bc",
+          "appVa": "0x2e5e44"
+        },
+        "native_route_msg(J[II)Z": {
+          "originalVa": "0x2e3580",
+          "appVa": "0x2e5f78"
+        },
+        "native_route_msg(JIIII)Z": {
+          "originalVa": "0x2e3748",
+          "appVa": "0x2e60b0"
+        },
+        "native_route_msg(JIIIII)Z": {
+          "originalVa": "0x2e37ec",
+          "appVa": "0x2e6100"
+        },
+        "native_route_msg(JIIIIIII)Z": {
+          "originalVa": "0x2e3894",
+          "appVa": "0x2e6154"
+        },
+        "native_route_msg(JIIIIIIII)Z": {
+          "originalVa": "0x2e3948",
+          "appVa": "0x2e61d4",
+          "decodedSmaliInvocationFound": false
+        },
+        "native_route_msg(JIIIIIIIII)Z": {
+          "originalVa": "0x2e3a00",
+          "appVa": "0x2e622c"
+        }
+      },
+      "appOpenUriForm": "pipe:$inputFd",
+      "appOpenSource": "app/src/main/java/com/music/bitchord/playback/reference/paws/PawsHostRuntime.kt:238-249"
+    },
+    "peqNativeUtilsSetParameter": {
+      "classOriginal": "com/maxmpz/equalizer/eq/PeqNativeUtils",
+      "classApp": "com/auris/equalizer/eq/PeqNativeUtils",
+      "declarations": {
+        "command": "(Ljava/lang/Object;I[B[B)I",
+        "getConfigSampleRate": "(Ljava/lang/Object;)I",
+        "getParameter": "(Ljava/lang/Object;[B[B)I",
+        "poke_fx": "(Ljava/lang/Object;)I",
+        "setEnabled": "(Ljava/lang/Object;Z)I",
+        "setParameter": "(Ljava/lang/Object;[B)I",
+        "setParameterCommit": "(Ljava/lang/Object;)I",
+        "setParameterDeferred": "(Ljava/lang/Object;[B)I"
+      },
+      "appRegistrationCallSite": "0x2dde88",
+      "appRegisteredMethods": {
+        "command": "0x2ddf2c",
+        "setEnabled": "0x2ddf44",
+        "poke_fx": "0x2ddf60",
+        "setParameterDeferred": "0x2ddf98",
+        "setParameterCommit": "0x2de018",
+        "setParameter": "0x2de050"
+      },
+      "getConfigSampleRateRegisteredInOriginalButNotApp": true,
+      "directSetParameterStructLayout": null,
+      "directSetParameterStructStatus": "UNRESOLVED_NO_JAVA_CALLER_OR_UNIVERSAL_NATIVE_FIELD_PARSE",
+      "provenCommandBufferLayouts": {
+        "channelCountQueryCommand8": {
+          "inputWords": [
+            0,
+            4,
+            4,
+            16
+          ],
+          "replyInitialWords": [
+            0,
+            4,
+            4,
+            16,
+            0
+          ],
+          "channelCountByteOffset": 16
+        },
+        "inputGainCommand5": {
+          "byteLength": 24,
+          "words": [
+            0,
+            8,
+            4,
+            32,
+            "channelIndex",
+            "floatGainBits"
+          ]
+        },
+        "configurationCommand5": {
+          "byteLength": 52,
+          "words": [
+            0,
+            0,
+            36,
+            48,
+            "variant",
+            "preferredFrameDurationBits",
+            "preEqInUse",
+            "preEqBandCount",
+            "mbcInUse",
+            "mbcBandCount",
+            "postEqInUse",
+            "postEqBandCount",
+            "limiterInUse"
+          ]
+        },
+        "endianness": "native",
+        "source": "/tmp/apks_ref/paws_v2_decoded/paws_v2_decoded/smali/ׅ/c31.smali:106-313,901-993,1036-1136,1173-1324"
+      }
+    },
+    "reverb": {
+      "parameterIds": {
+        "Size": 1,
+        "Filter": 2,
+        "Fade": 3,
+        "PreDelay": 4,
+        "Mix": 5,
+        "PreDelayMix": 6,
+        "Damp": 7
+      },
+      "visualOrder": [
+        "Damp",
+        "Filter",
+        "Fade",
+        "PreDelay",
+        "PreDelayMix",
+        "Size",
+        "Mix"
+      ],
+      "visualOrderIds": [
+        7,
+        2,
+        3,
+        4,
+        6,
+        1,
+        5
+      ],
+      "enableRoute": "route(pluginId,1,0,enabled,0,0,0)",
+      "parameterRoute": "route(pluginId,2,0,parameterId,floatBits,0,0)",
+      "presetExtraKey8Value": 1.0,
+      "presetExtraKey8Semantics": "UNRESOLVED_NOT_AN_EIGHTH_KNOB",
+      "builtIns": [
+        {
+          "id": 1000,
+          "name": "Auditorium",
+          "valuesById1Through7": [
+            0.99273175,
+            0.6207867,
+            0.8282098,
+            0.44543958,
+            0.3755351,
+            0.7394479,
+            0.8401153
+          ]
+        },
+        {
+          "id": 999,
+          "name": "Great Hall",
+          "valuesById1Through7": [
+            0.02965866,
+            0.109779954,
+            1.0,
+            0.03626263,
+            0.47,
+            0.43655583,
+            0.98939615
+          ]
+        },
+        {
+          "id": 998,
+          "name": "Small Room",
+          "valuesById1Through7": [
+            0.0,
+            0.6970213,
+            0.81444156,
+            0.0,
+            0.5,
+            0.0,
+            0.89834315
+          ]
+        },
+        {
+          "id": 997,
+          "name": "Echo",
+          "valuesById1Through7": [
+            0.51898223,
+            0.7093144,
+            0.0,
+            0.94572,
+            0.44,
+            0.5255431,
+            0.2586396
+          ]
+        },
+        {
+          "id": 996,
+          "name": "Light Reverb",
+          "valuesById1Through7": [
+            0.0,
+            1.0,
+            1.0,
+            0.0,
+            0.32,
+            0.62293524,
+            0.5294075
+          ]
+        },
+        {
+          "id": 995,
+          "name": "Scene",
+          "valuesById1Through7": [
+            0.7267943,
+            0.905343,
+            0.27195704,
+            0.54128265,
+            0.37,
+            0.5830082,
+            0.36289334
+          ]
+        },
+        {
+          "id": 994,
+          "name": "Stadium",
+          "valuesById1Through7": [
+            0.6020329,
+            0.801616,
+            0.3168983,
+            0.25056827,
+            0.3750593,
+            0.34842435,
+            0.44140986
+          ]
+        },
+        {
+          "id": 993,
+          "name": "Studio",
+          "valuesById1Through7": [
+            0.24476308,
+            0.7045222,
+            0.5030038,
+            0.12124112,
+            0.45,
+            0.42505726,
+            0.41231552
+          ]
+        }
+      ],
+      "sources": [
+        "res/layout-sw2dp/merge_eq_reverb_tab.xml:5-24",
+        "res/values/arrays.xml:1086-1095",
+        "smali/ׅ/tt0.smali:9253-9429"
+      ]
+    },
+    "autoEq": {
+      "referenceAsset": {
+        "path": "assets/auto_eq.db",
+        "sha256": "a446c0223ff9d89013ca6d05bd3e54ee80347dd2ae5492011351856e50e85eae",
+        "sizeBytes": 8458240,
+        "integrityCheck": "ok",
+        "userVersion": 1032,
+        "rows": 20531,
+        "graphicRows": 10267,
+        "parametricRows": 10264,
+        "distinctNames": 7267,
+        "distinctNameMetaPairs": 10267,
+        "graphicBlobBytes": 420,
+        "parametricBlobBytes": 236,
+        "nullOrEmptyRequiredFields": 0,
+        "schema": "CREATE TABLE eq_presets (_id INTEGER PRIMARY KEY, name TEXT, meta TEXT, parametric INTEGER, data_blob BLOB)"
+      },
+      "appAsset": {
+        "sha256": "34d816301f2e7894fdc9434c1860790f1e78665f8c12c4bd64b206bcc9f4de19",
+        "userVersion": 1001,
+        "rows": 17703,
+        "graphicRows": 8853,
+        "parametricRows": 8850
+      },
+      "referenceImportedMainTableType": 20,
+      "assetHasTypeColumn": false,
+      "referenceSearchColumns": [
+        "name"
+      ],
+      "appDirectReaderSearchColumns": [
+        "name",
+        "meta"
+      ],
+      "referenceSearchTokenSemantics": "whitespace split; ANDed LIKE with backslash escape; >64 tokens appends 0",
+      "crinacle711InEarExample": {
+        "nameMatches": 0,
+        "metadataRows": 2914
+      },
+      "builtInNormalEq": {
+        "labelArrayNamedCount": 22,
+        "constructionOrUpsertPaths": 25,
+        "persistedRuntimeCountProven": false
+      },
+      "emptySearchCandidates": [
+        "asset migration/import not complete",
+        "type=20 predicate applied to wrong table",
+        "name-only reference search excludes metadata",
+        "parametric variant absent for three device pairs"
+      ],
+      "runtimeUiResultProven": false
+    },
+    "nativeLoader": {
+      "source": "native/reference_hosts/paws/com/auris/bridge/NativeLoader.smali:11-18",
+      "currentSequence": [
+        "System.loadLibrary(\"ffmpeg_neon\")",
+        "System.loadLibrary(\"auriscore\")"
+      ],
+      "hostApkSha256": "bd1d879d6a21913ba2067ce09fdb65550f8e56e2fb04179dd9fea0537cdd763c",
+      "hostClassesDexSha256": "a38395d2a99981f7654558ea6bbb731f88a2ade87329a8a13bdd3d22923d1ead",
+      "currentCppAnchor": "pa_register_decoder",
+      "requiredCppAnchor": "JNI_OnLoad",
+      "currentRuntimeSha256Comparison": false,
+      "currentHandleAcquisitionUsesRtldNoLoad": false
+    },
+    "ccOutput": {
+      "plugin": "output.cc",
+      "requestedPcmFormat": "PCM_FLOAT32=3",
+      "pcmFloat64Value": 4,
+      "ccAcceptsFloat64": false,
+      "selectors": {
+        "0x1000": "output context",
+        "0x1001": "NativeRef",
+        "0x1003": "packet frames",
+        "0x1004": "packet bytes",
+        "0x1005": "output buffer milliseconds"
+      },
+      "literalSinkTapSymbolFound": false,
+      "staticIntendedPcmPath": true,
+      "runtimePostDspFloatTapProven": false
+    }
+  },
+  "hiby": {
+    "appCoreSha256": "dce9a1a682dfc76b682a69eb75226019cbe2d1a827bad038b0a4c8ca81b931fe",
+    "appCoreRegisteredMethodCount": 58,
+    "appCoreRegisterNativesCallSites": 7,
+    "mseb": {
+      "nativeDescriptor": "lib/arm64-v8a/libhibyservice.so@0x87450",
+      "moduleName": "MSEB",
+      "controlSurfaces": {
+        "DspUtil": {
+          "keys": "unprefixed",
+          "intSetter": "SetDspInfoInt(index,key,value)",
+          "floatSetter": "SetDspInfoFloat(index,key,value)",
+          "readback": [
+            "GetDspInfoInt",
+            "GetDspInfoFloat"
+          ]
+        },
+        "SmartAv": {
+          "keys": "mseb_ prefixed",
+          "intSetter": "native_setIntAttr(prefixedKey,value)",
+          "prefixBehavior": "native strips five-byte mseb_ prefix before forwarding"
+        }
+      },
+      "dimensions": [
+        {
+          "index": 0,
+          "dspUtilKey": "master_temp",
+          "smartAvKey": "mseb_master_temp",
+          "label": "Overall temperature",
+          "endpoints": [
+            "Cool / Bright",
+            "Warm / Dark"
+          ]
+        },
+        {
+          "index": 1,
+          "dspUtilKey": "bass0",
+          "smartAvKey": "mseb_bass0",
+          "label": "Bass extension",
+          "endpoints": [
+            "Light",
+            "Deep"
+          ]
+        },
+        {
+          "index": 2,
+          "dspUtilKey": "bass1",
+          "smartAvKey": "mseb_bass1",
+          "label": "Bass texture",
+          "endpoints": [
+            "Fast",
+            "Thumpy"
+          ]
+        },
+        {
+          "index": 3,
+          "dspUtilKey": "thickness",
+          "smartAvKey": "mseb_thickness",
+          "label": "Note thickness",
+          "endpoints": [
+            "Crisp",
+            "Thick"
+          ]
+        },
+        {
+          "index": 4,
+          "dspUtilKey": "vocal",
+          "smartAvKey": "mseb_vocal",
+          "label": "Voice",
+          "endpoints": [
+            "Recessed / Crisp",
+            "Forward / Radio Edit"
+          ]
+        },
+        {
+          "index": 5,
+          "dspUtilKey": "female",
+          "smartAvKey": "mseb_female",
+          "label": "Female overtones",
+          "endpoints": [
+            "Detoxed",
+            "Intoxicating"
+          ]
+        },
+        {
+          "index": 6,
+          "dspUtilKey": "male_vocal",
+          "smartAvKey": "mseb_male_vocal",
+          "label": "Sibilance LF",
+          "endpoints": [
+            "Soft",
+            "Crisp"
+          ]
+        },
+        {
+          "index": 7,
+          "dspUtilKey": "female_vocal",
+          "smartAvKey": "mseb_female_vocal",
+          "label": "Sibilance HF",
+          "endpoints": [
+            "Soft",
+            "Crisp"
+          ]
+        },
+        {
+          "index": 8,
+          "dspUtilKey": "instruments",
+          "smartAvKey": "mseb_instruments",
+          "label": "Impulse response",
+          "endpoints": [
+            "Slow / Musical",
+            "Fast / Hard"
+          ]
+        },
+        {
+          "index": 9,
+          "dspUtilKey": "air",
+          "smartAvKey": "mseb_air",
+          "label": "Air",
+          "endpoints": [
+            "Soft",
+            "Crisp"
+          ]
+        }
+      ],
+      "dimensionType": "int",
+      "dimensionRange": [
+        -100,
+        100
+      ],
+      "dimensionStep": 1,
+      "preamp": {
+        "dspUtilKey": "preamp",
+        "type": "float",
+        "range": [
+          -45.0,
+          45.0
+        ],
+        "step": 0.1
+      },
+      "slideRodRange": {
+        "isDspValue": false,
+        "preferenceMap": {
+          "0": 100,
+          "1": 20,
+          "2": 40,
+          "3": 100
+        },
+        "changeBehavior": "clamp without rescaling"
+      },
+      "standaloneMasterEnableKey": null,
+      "standaloneMasterEnableStatus": "UNRESOLVED_DO_NOT_INVENT",
+      "setterReturnType": "void",
+      "setterInvocationIsAcceptanceProof": false
+    },
+    "createTrackFormats": {
+      "class": "com/hiby/music/sdk/util/OtHiByTrackUtils",
+      "signature": "createTrack(IIII)I",
+      "argumentOrder": [
+        "sampleRate",
+        "channels",
+        "sampleSize",
+        "formatType"
+      ],
+      "formats": {
+        "PCM16": {
+          "sampleSize": 16,
+          "formatType": 1,
+          "status": "VERIFIED_OFFICIAL_ROON_CALL_PATH"
+        },
+        "PCM24_PACKED": {
+          "sampleSize": 24,
+          "formatType": 1,
+          "status": "VERIFIED_OFFICIAL_ROON_CALL_PATH"
+        },
+        "PCM32_INTEGER": {
+          "sampleSize": 32,
+          "formatType": 1,
+          "status": "VERIFIED_OFFICIAL_ROON_CALL_PATH"
+        },
+        "PCM_FLOAT32": {
+          "sampleSize": null,
+          "formatType": null,
+          "status": "UNRESOLVED_NO_OFFICIAL_FLOAT_CALL_SITE"
+        },
+        "DSD": {
+          "sampleSize": "source-defined",
+          "formatType": 54736,
+          "formatTypeHex": "0xd5d0",
+          "status": "VERIFIED_FORMAT_TYPE"
+        },
+        "DOP_DISTINCT_TYPE": {
+          "sampleSize": null,
+          "formatType": null,
+          "status": "UNRESOLVED_DOP_IS_OUTPUT_MODE_NOT_DISTINCT_ROON_CREATE_TYPE"
+        }
+      },
+      "currentAppPcmCall": {
+        "sampleSize": 16,
+        "formatType": 0,
+        "matchesOfficialPcmPath": false
+      },
+      "returnZeroMeansSuccess": false,
+      "successEvidenceRequired": [
+        "backend creation",
+        "positive whole-frame write progress",
+        "monotonic nowConsumed",
+        "audible intended output"
+      ],
+      "writeResultIsMeaningful": true
+    },
+    "peq": {
+      "bandArrayKey": "peq_param",
+      "alternateBandArrayKey": "peq_param_peq",
+      "bandArrayOrder": [
+        "index",
+        "on",
+        "frequencyHz",
+        "Q",
+        "gainDb",
+        "filterType"
+      ],
+      "bandArrayFloatCount": 6,
+      "indexedReadbackKeyFormat": "peq_param<index>",
+      "filterEnums": {
+        "0": "Low Shelf (LSC)",
+        "1": "Peaking (PK)",
+        "2": "High Shelf (HSC)"
+      },
+      "unverifiedFilterTypesMustNotBeInvented": [
+        "Low Pass",
+        "High Pass",
+        "Notch",
+        "Band Pass"
+      ],
+      "nativeRanges": {
+        "frequencyHz": {
+          "type": "float",
+          "min": 30.0,
+          "max": 20000.0,
+          "step": 0.1
+        },
+        "Q": {
+          "type": "float",
+          "min": 0.2,
+          "max": 20.0,
+          "step": 0.01
+        },
+        "gainDb": {
+          "nativeName": "boost",
+          "type": "float",
+          "min": -9.0,
+          "max": 9.0,
+          "step": 0.1
+        },
+        "preampDb": {
+          "type": "float",
+          "min": -9.0,
+          "max": 2.0,
+          "step": 0.1
+        },
+        "index": {
+          "type": "int",
+          "min": 0,
+          "max": 31
+        }
+      },
+      "typedGranularSetter": {
+        "method": "native_setPeqValue",
+        "integerKeys": [
+          "enable",
+          "en_preamp",
+          "index",
+          "on",
+          "mode"
+        ],
+        "floatKeys": [
+          "preamp",
+          "freq",
+          "Q",
+          "boost"
+        ],
+        "officialBandApplySequence": [
+          "index",
+          "on",
+          "freq",
+          "Q",
+          "boost",
+          "mode"
+        ]
+      },
+      "specialPeqParamSetNames": {
+        "names": [
+          "peq_param_set_pregain",
+          "peq_param_set_qvalue",
+          "peq_param_set_gvalue",
+          "peq_param_set_fvalue",
+          "peq_param_set_channel"
+        ],
+        "areVerifiedGranularDspSetters": false,
+        "warning": "native command/authorization handlers, not substitutes for typed native_setPeqValue"
+      },
+      "globalParameters": {
+        "peq_global_param": {
+          "javaThreeElementConstructionExists": true,
+          "arm64HandlerReadsOnlyElementZero": true,
+          "writes": [
+            "enable"
+          ],
+          "threeElementPreampApplicationProven": false
+        },
+        "peq_global_param_peq": {
+          "layout": [
+            "enable",
+            "preampDb",
+            "en_preamp"
+          ],
+          "handlerReadsOffsets": [
+            0,
+            4,
+            8
+          ],
+          "smaliCallSiteFound": false
+        }
+      },
+      "response": {
+        "key": "peq_response",
+        "layout": "two contiguous planes, not interleaved",
+        "planeCount": 2,
+        "floatsPerPlane": "PEQ_ViewWidth",
+        "planes": [
+          "native X/grid values",
+          "response/gain values"
+        ],
+        "selectedBandCurveProven": false,
+        "PEQ_ViewWidthIsBandCount": false
+      },
+      "dedicatedBandCountQueryFound": false,
+      "nativeMetadataIndices": [
+        0,
+        31
+      ],
+      "officialActivityBandCount": 10
+    },
+    "outputArchitecture": {
+      "directiveStaticCandidate": "H_OUT_B",
+      "candidateReason": "OtHiByTrackUtils is a terminal PCM output sink; no arbitrary-PCM post-DSP pull/transform API was found",
+      "hOutANullSinkPlusPostDspPullProven": false,
+      "hOutBTerminalSinkCandidate": true,
+      "smartAvOnDataDirection": "native output copy-out to listeners, not PCM input/transform",
+      "arbitraryPcmTransformExportFound": false,
+      "genericOutputSelection": {
+        "withoutProprietaryServiceLibrary": "0xdf",
+        "withProprietaryServiceLibrary": "0xe4",
+        "libraryPaths": [
+          "/system/lib/libsmartaudioservice.so",
+          "/system/lib64/libsmartaudioservice.so"
+        ],
+        "fileExistsIsBinderSuccessProof": false
+      },
+      "libsmartaudioservicePackaged": false,
+      "runtimeVerdict": "UNVERIFIED_NO_DEVICE"
+    },
+    "pluginScan": {
+      "directiveStaticCandidate": "P1_SYMLINK_CANDIDATE",
+      "pluginDirectory": "<context.filesDir.absolutePath>/Plugins/",
+      "scanner": [
+        "opendir",
+        "readdir",
+        "read d_type offset 0x12",
+        "skip entries with bit 2 set",
+        "case-insensitive .so suffix",
+        "dlopen(path,2)",
+        "resolve HiByModule"
+      ],
+      "dtDirSkipped": true,
+      "dtLnkExplicitlyRejected": false,
+      "unknownDTypeExplicitlyRejected": false,
+      "basenameAllowlist": false,
+      "directPathLoader": "DspUtil.onLoadPlugin(String) accepts caller-provided path",
+      "runtimeDlopenAndVendorScanProven": false
+    },
+    "hibyAudioUtilsExports": {
+      "arm64Sha256": "4d742f45b0076686731a530340d4aa44e73799cfc7d87469c20056dadebaaf1f",
+      "definedFunctions": [
+        "java_hibyaudiodevice_util_init",
+        "notifyEvent"
+      ],
+      "exactDefinedFunctionCount": 2,
+      "jniOnLoadExported": false,
+      "genericPcmTransformExported": false
+    },
+    "libhibyserviceExports": {
+      "jniOnLoad": true,
+      "otHiByTrackUtilsFunctionCount": 8,
+      "dspUtilFunctionCount": 21,
+      "pinyinUtilFunctionCount": 4,
+      "saImageParserFunctionCount": 8,
+      "arbitraryPcmTransformOrProcessExport": false
+    },
+    "loaderAndServiceChecks": {
+      "smartAvStaticLoadAttemptOrder": [
+        "hibyaudioutils",
+        "smartusb_jni",
+        "usb",
+        "hibyservice"
+      ],
+      "smartAvCatchCoversUnsatisfiedLinkError": false,
+      "proprietaryServiceFileCheckIsSuccessfulBinderConnection": false
+    }
+  },
+  "bannedSymbols": {
+    "com/auris/equalizer/eq/PeqNativeUtils.getParameter(Ljava/lang/Object;[B[B)I": {
+      "declaredInSmali": true,
+      "presentInAppCoreRegistration": false,
+      "usageAllowed": false
+    },
+    "com/hiby/music/sdk/SmartAv.native_getLyric(Ljava/lang/String;)Ljava/lang/String;": {
+      "declaredInSmali": true,
+      "presentInAppCoreRegistration": false,
+      "usageAllowed": false
+    },
+    "com/hiby/music/sdk/SmartAv.native_get_usbdevice_type(II)I": {
+      "declaredInSmali": true,
+      "presentInAppCoreRegistration": false,
+      "usageAllowed": false
+    }
+  },
+  "gates": {
+    "H_OUT": {
+      "staticVerdict": "H_OUT_B_CANDIDATE",
+      "runtimeVerdict": "UNVERIFIED_NO_DEVICE",
+      "paWsPostDspToneProbePassed": false,
+      "hibyWrittenPcmDspProbePassed": false,
+      "hOutANullSinkPlusPostDspPullProven": false,
+      "hOutBTerminalSinkCandidate": true,
+      "note": "Verdict normalized to directive terminology: OtHiByTrackUtils terminal sink is H-OUT-B."
+    },
+    "P_SCAN": {
+      "staticVerdict": "P1_SYMLINK_CANDIDATE",
+      "runtimeVerdict": "UNVERIFIED_NO_DEVICE",
+      "dtLnkExplicitlyRejected": false
+    }
+  },
+  "media3": {
+    "version": "1.11.0",
+    "apiJarSha256": "a92fe287851c10dcbecf72318db2a75ddec5c38d7fc1fab0128c81d356437a7a",
+    "apiJar": "/root/.gradle/caches/8.11.1/transforms/b7d531e3fe165bda2c71c91a2ef7c4e7/transformed/media3-exoplayer-1.11.0-api.jar",
+    "verifiedWith": "javap 21; captured in /tmp/opencode/auris-v6-phase0/media3-signatures.txt",
+    "audioOutputProvider": {
+      "getFormatSupport": "FormatSupport getFormatSupport(FormatConfig)",
+      "getOutputConfig": "OutputConfig getOutputConfig(FormatConfig) throws ConfigurationException",
+      "getAudioOutput": "AudioOutput getAudioOutput(OutputConfig) throws InitializationException",
+      "otherMethods": [
+        "addListener(Listener)",
+        "removeListener(Listener)",
+        "default setClock(Clock)",
+        "release()"
+      ],
+      "listenerMethods": [
+        "onFormatSupportChanged()"
+      ],
+      "configurationExceptionConstructors": [
+        "(String)"
+      ],
+      "initializationExceptionConstructors": [
+        "()",
+        "(Throwable)"
+      ]
+    },
+    "formatConfigFields": [
+      "format",
+      "audioAttributes",
+      "preferredDevice",
+      "enableHighResolutionPcmOutput",
+      "enablePlaybackParameters",
+      "enableOffload",
+      "audioSessionId",
+      "virtualDeviceId",
+      "enableTunneling",
+      "preferredBufferSize"
+    ],
+    "outputConfigFields": [
+      "encoding",
+      "sampleRate",
+      "channelMask",
+      "isTunneling",
+      "isOffload",
+      "bufferSize",
+      "audioAttributes",
+      "audioSessionId",
+      "virtualDeviceId",
+      "usePlaybackParameters",
+      "useOffloadGapless"
+    ],
+    "formatSupport": {
+      "staticFields": [
+        "UNSUPPORTED"
+      ],
+      "fields": [
+        "isFormatSupportedForOffload",
+        "isGaplessSupportedForOffload",
+        "isSpeedChangeSupportedForOffload",
+        "supportLevel"
+      ],
+      "builderMethods": [
+        "setIsFormatSupportedForOffload",
+        "setIsGaplessSupportedForOffload",
+        "setIsSpeedChangeSupportedForOffload",
+        "setFormatSupportLevel",
+        "build"
+      ]
+    },
+    "audioOutputMethods": [
+      "play()",
+      "pause()",
+      "write(ByteBuffer,int,long) throws WriteException",
+      "flush()",
+      "stop()",
+      "release()",
+      "setVolume(float)",
+      "isOffloadedPlayback()",
+      "getAudioSessionId()",
+      "getSampleRate()",
+      "getBufferSizeInFrames()",
+      "getPositionUs()",
+      "getPlaybackParameters()",
+      "isStalled()",
+      "addListener(Listener)",
+      "removeListener(Listener)",
+      "setPlaybackParameters(PlaybackParameters)",
+      "setOffloadDelayPadding(int,int)",
+      "setOffloadEndOfStream()",
+      "default setPlayerId(PlayerId)",
+      "default canReuseAudioOutput(OutputConfig,FormatConfig,OutputConfig)",
+      "attachAuxEffect(int)",
+      "setAuxEffectSendLevel(float)",
+      "setPreferredDevice(AudioDeviceInfo)"
+    ],
+    "writeExceptionFields": [
+      "errorCode",
+      "isRecoverable"
+    ],
+    "outputReuseDefault": "otherConfig.equals(config)"
+  },
+  "currentArchitecture": {
+    "build": {
+      "gradleWrapper": "8.11.1",
+      "agp": "8.10.1",
+      "kotlin": "2.3.20",
+      "r8": "8.13.23",
+      "compileSdk": 37,
+      "targetSdk": 36,
+      "minSdk": 26,
+      "requiredMinSdk": 29,
+      "defaultAbis": [
+        "arm64-v8a"
+      ],
+      "abiOverrideProperty": "auris.abis",
+      "unverifiedAbiOverridePossible": true,
+      "jniLegacyPackaging": true
+    },
+    "hostBootstrap": {
+      "loaderFile": "app/src/main/java/com/music/bitchord/playback/reference/ReferenceEngineLoader.kt",
+      "hostApkStagerExists": false,
+      "engineClassLoaderHolderExists": false,
+      "processLifetimeClassLoaderRetention": false,
+      "stagedDirectory": "codeCacheDir/reference-engines",
+      "expectedSha256Enforced": false,
+      "stagedReadOnlyEnforced": false,
+      "hostLoadMethod": "System.loadLibrary",
+      "requiredOrderedAbsoluteLoadMethod": "System.load(absPath)",
+      "pawsLoadOrder": [
+        "libffmpeg_neon.so",
+        "libauriscore.so"
+      ],
+      "hibyLoadOrder": [
+        "libusb.so",
+        "libsmartusb_jni.so",
+        "libhibyaudioutils.so",
+        "libhibyservice.so"
+      ],
+      "pluginStaging": "ordinary writable files under filesDir/Plugins",
+      "verifiedSymlinkStrategy": false
+    },
+    "paws": {
+      "inputRingBytes": 1048576,
+      "requiredInputRingBytes": 4194304,
+      "outputBufferBytes": 262144,
+      "requiredOutputBufferCapBytes": 1048576,
+      "generationTokenFence": false,
+      "closesOldInputBeforeReplacement": true,
+      "explicitSinkModeModel": false,
+      "effectiveMode": "tap-only",
+      "positiveWholeFramePromotesActive": true,
+      "offlineRenderer": false
+    },
+    "hiby": {
+      "writer": "process-global HibyNativeTrackWriter",
+      "createTrackSampleBits": 16,
+      "createTrackFormatType": 0,
+      "pcm16OnlyRefusalsPresent": true,
+      "preferredDeviceNonNullThrows": true,
+      "flushReconfiguresTrack": true,
+      "singleWriteAttemptNoBoundedRetry": true,
+      "setVolumeNoOp": true,
+      "pauseNoOp": true,
+      "bufferFallback": "sampleRate/20",
+      "peqArrayOrder": [
+        "index",
+        "enabled",
+        "frequencyHz",
+        "gainDb",
+        "q",
+        "type"
+      ],
+      "peqQGainTranspositionFound": true,
+      "peqResponseParser": false,
+      "granularPeqSettersUsed": false,
+      "hardcodedBandCount": 10,
+      "savedOnlyTextPresent": true,
+      "nativeSettingStateExists": false,
+      "currentCodeArrayOrder": [
+        "index",
+        "enabled",
+        "frequencyHz",
+        "gainDb",
+        "q",
+        "type"
+      ],
+      "nativeRequiredArrayOrder": [
+        "index",
+        "enabled",
+        "frequencyHz",
+        "q",
+        "gainDb",
+        "type"
+      ],
+      "officialPcmFormatType": 1,
+      "currentPcmFormatTypeMatchesOfficial": false,
+      "officialPcm24And32FormatType": 1,
+      "floatCreateTrackContractResolved": false,
+      "msebDspUtilKeysCurrentlyPrefixed": true,
+      "msebDspUtilKeysRequiredUnprefixed": true,
+      "peqGlobalPreampKeyCurrentlyOnlyEnableConsumed": true,
+      "peqGlobalThreeFieldAlternateKey": "peq_global_param_peq"
+    },
+    "presetAndEditors": {
+      "autoEqDatabaseImplementation": true,
+      "autoEqProductionOpenCall": false,
+      "autoEqRows": 17703,
+      "productionPresetSources": [
+        "userPoweramp",
+        "flatPoweramp"
+      ],
+      "miniFrPreview": "straight gain-point polylines, not decoded FR response",
+      "parametricFixedBandCount": 10,
+      "parametricBandCards": false,
+      "addDeleteBands": false,
+      "channelSelector": false,
+      "filterShapeUi": false,
+      "hibyGraphFrequencySorted": true,
+      "hibyGraphStraightPolylines": true,
+      "hibyGraphNativeDualResponse": false
+    },
+    "settings": {
+      "duplicateAudioControls": true,
+      "qualityOptionsAndFourWayPickerPresent": true,
+      "statusUnknownDefaultsPresent": true,
+      "resamplerSavedRequestOnlyText": true,
+      "pipeline64PlaybackConsumer": false,
+      "followTrackPlaybackConsumer": false,
+      "perOutputBufferPlaybackConsumer": false,
+      "profileDefaultBufferMs": 100,
+      "reportedLiteral500msDefaultConfirmed": false
+    },
+    "outputAndUsb": {
+      "precisionAudioSinkType": "ForwardingAudioSink",
+      "exclusiveUsbStealsBuffersBeforeDelegateProvider": true,
+      "decentUsbAudioOutputClassExists": false,
+      "usbExclusiveArbiterExists": false,
+      "nativeAAudioAndOpenSLOutputsExist": true,
+      "android14MixerPreferenceReadbackExists": true,
+      "preferredMixerChangeListenerExists": false,
+      "sameFormatDecentUsbFlushRetainsSession": true,
+      "fixedUrbCount": 80,
+      "continuousAsyncFeedbackCompiled": false,
+      "positionUsesSubmittedFrames": true,
+      "nativeFlacFastPathBuilt": false,
+      "rawDescriptorFingerprint": false,
+      "threeStrikeRecovery": false,
+      "exactConsumedFrameResume": false,
+      "schedFifoMlock": false
+    },
+    "testCoverageHoles": [
+      "HostApkStager/EngineClassLoaderHolder/bootstrap",
+      "VA drift/generation/WAV variants",
+      "USB arbitration/detach/Media3 USB output",
+      "HiBy PCM24/32/float/flush/preferredDevice/peq_response",
+      "production AutoEq browser",
+      "two-mode router/cascade/toggle transitions",
+      "Profile A/B/C/D",
+      "physical device validation"
+    ]
+  },
+  "nativeSmoothing": {
+    "status": "NOT_MEASURED_NO_DEVICE"
+  },
+  "nativePackagingBaseline": {
+    "provenanceRecords": 69,
+    "sharedObjectsAcrossAppAndReferences": 65,
+    "appArm64SharedObjectsAudited": 12,
+    "appArm64Non16k": 0,
+    "appArm64MissingRelro": 0,
+    "appArm64MissingBindNow": 0,
+    "appStaleLibstdcppNeeded": 0,
+    "referenceStaleLibstdcppNeeded": 11,
+    "referenceStaleLibstdcppPaths": [
+      "hibs_rebranded/lib/arm64-v8a/libBreakpad.so",
+      "hibs_rebranded/lib/arm64-v8a/libraat-hiby-app.so",
+      "hibs_rebranded/lib/arm64-v8a/libsmartusb_jni.so",
+      "hibs_rebranded/lib/arm64-v8a/libusb.so",
+      "hibs_rebranded/lib/arm64-v8a/libweibosdkcore.so",
+      "hibs_rebranded/lib/armeabi-v7a/libbreakpad.so",
+      "hibs_rebranded/lib/armeabi-v7a/libhibyaudioutils.so",
+      "hibs_rebranded/lib/armeabi-v7a/libraat-hiby-app.so",
+      "hibs_rebranded/lib/armeabi-v7a/libsmartusb_jni.so",
+      "hibs_rebranded/lib/armeabi-v7a/libusb.so",
+      "hibs_rebranded/lib/armeabi-v7a/libweibosdkcore.so"
+    ],
+    "invalidCurrentJniLibFileNames": [],
+    "existingPackagingReportMatchesFresh": true,
+    "note": "Reference-only stale dependencies are provenance facts, not current app failures; do not patch libauriscore.so."
+  },
+  "staticDiscoveryCompletedAtUtc": "2026-11-29T21:10:25.631290+00:00"
+}
