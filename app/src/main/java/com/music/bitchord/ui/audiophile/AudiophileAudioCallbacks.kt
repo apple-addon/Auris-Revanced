@@ -118,7 +118,8 @@ data class BitPerfectSettingsCallbacks(
 )
 
 data class OutputSettingsCallbacks(
-    val onRouteEnabledChange: (AudioOutputRouteId, Boolean) -> Unit,
+    val onRouteSelected: (AudioOutputRouteId) -> Unit,
+    val onChromecastEnabledChange: (Boolean) -> Unit,
     val onProfileEnabledChange: (AudioOutputRouteId, String, Boolean) -> Unit,
     val onSampleRateHzChange: (AudioOutputRouteId, String, Int) -> Unit,
     val onSampleFormatChange: (AudioOutputRouteId, String, OutputSampleFormat) -> Unit,

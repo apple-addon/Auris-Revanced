@@ -70,6 +70,7 @@ private fun OutputDeviceFormatSection(
     AudiophileSection(title = "Sample rate & format") {
         AudiophileChoiceChips(
             label = "Sample Rate",
+            subtitle = "The sample rate Auris uses for the output",
             options = profile.supportedSampleRatesHz,
             selected = profile.sampleRateHz,
             onSelect = { callbacks.onSampleRateHzChange(routeId, profile.id, it) },
@@ -78,6 +79,7 @@ private fun OutputDeviceFormatSection(
         )
         AudiophileChoiceChips(
             label = "Sample Format",
+            subtitle = "The sample format Auris uses for the output",
             options = OutputSampleFormat.entries,
             selected = profile.sampleFormat,
             onSelect = { callbacks.onSampleFormatChange(routeId, profile.id, it) },
@@ -96,6 +98,7 @@ private fun OutputDeviceBufferSection(
     AudiophileSection(title = "Buffer & delay") {
         AudiophileChoiceChips(
             label = "Buffer Size",
+            subtitle = "Tweak if audio skips",
             options = OutputBufferPreset.entries,
             selected = profile.bufferPreset,
             onSelect = { callbacks.onBufferPresetChange(routeId, profile.id, it) },
@@ -194,7 +197,7 @@ private fun OutputDeviceEqualizerPresetSection(
             value = (assigned ?: customAssigned)?.name ?: "No preset assigned",
         )
         if (profile.availableEqualizerPresets.isNotEmpty()) {
-            AudiophileChoiceChips<EqualizerPresetOption?>(
+            AudiophileSelectionGroup<EqualizerPresetOption?>(
                 label = "Preset for this output",
                 options = listOf(null) + profile.availableEqualizerPresets + listOfNotNull(customAssigned),
                 selected = assigned ?: customAssigned,

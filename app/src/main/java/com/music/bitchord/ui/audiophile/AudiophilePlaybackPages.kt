@@ -145,8 +145,8 @@ fun ReplayGainSettingsPage(
 @Composable
 private fun ReplayGainModeSection(settings: ReplayGainState, callbacks: ReplayGainCallbacks) {
     AudiophileSection(title = "Replay Gain") {
-        AudiophileChoiceChips(
-            label = "Replay Gain",
+        AudiophileSelectionGroup(
+            label = "Mode",
             options = ReplayGainMode.entries,
             selected = settings.mode,
             onSelect = callbacks.onModeChange,

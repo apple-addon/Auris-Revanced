@@ -171,7 +171,7 @@ private fun ResamplerFilterSection(settings: ResamplerSettingsState, callbacks: 
 @Composable
 private fun ResamplerDitherSection(settings: ResamplerSettingsState, callbacks: ResamplerSettingsCallbacks) {
     AudiophileSection(title = "Dither") {
-        AudiophileChoiceChips(
+        AudiophileSelectionGroup(
             label = "Dither mode",
             options = DitherMode.entries,
             selected = settings.dither,

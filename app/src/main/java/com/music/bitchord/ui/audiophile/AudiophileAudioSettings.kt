@@ -83,7 +83,13 @@ fun AudiophileAudioSettingsScreen(
         AudiophileAudioPage.RESAMPLER -> "Resampler"
         AudiophileAudioPage.DIRECT_VOLUME_CONTROL -> "Direct Volume Control"
         AudiophileAudioPage.OUTPUTS -> "Audio Outputs"
-        AudiophileAudioPage.OUTPUT_ROUTE -> route?.id?.label ?: "Audio Output"
+        AudiophileAudioPage.OUTPUT_ROUTE -> when {
+            route == null -> "Audio Output"
+            route.id == AudioOutputRouteId.USB_EXCLUSIVE &&
+                settings.outputDriver == com.music.bitchord.playback.audio.drivers.OutputDriver.USB_SYSTEM_BIT_PERFECT ->
+                settings.outputDriver.label
+            else -> route.id.label
+        }
         AudiophileAudioPage.OUTPUT_PROFILE -> profile?.name ?: "Output Device"
         AudiophileAudioPage.BIT_PERFECT -> "Bit Perfect"
         AudiophileAudioPage.ADVANCED_TWEAKS -> "Advanced Tweaks"
@@ -95,7 +101,7 @@ fun AudiophileAudioSettingsScreen(
     ) { contentPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(contentPadding)) {
             when (uiState.page) {
-                AudiophileAudioPage.HOME -> AudiophileHomePage(settings, audioInfo, callbacks)
+                AudiophileAudioPage.HOME -> AudiophileHomePage(callbacks.navigation)
                 AudiophileAudioPage.AUDIO_INFO -> AudioInfoPage(
                     info = audioInfo,
                     qualityOptionsEnabled = settings.qualityOptionsEnabled,
@@ -125,13 +131,14 @@ fun AudiophileAudioSettingsScreen(
                     callbacks = callbacks.directVolumeControl,
                 )
                 AudiophileAudioPage.OUTPUTS -> AudioOutputsSettingsPage(
-                    routes = settings.outputs,
+                    settings = settings,
                     navigation = callbacks.navigation,
                     callbacks = callbacks.outputs,
                 )
                 AudiophileAudioPage.OUTPUT_ROUTE -> if (route != null) {
                     AudioOutputRouteSettingsPage(
                         route = route,
+                        selectedDriver = settings.outputDriver,
                         namedDeviceName = uiState.namedDeviceName,
                         navigation = callbacks.navigation,
                         callbacks = callbacks.outputs,
@@ -157,6 +164,8 @@ fun AudiophileAudioSettingsScreen(
                 AudiophileAudioPage.ADVANCED_TWEAKS -> AdvancedTweaksSettingsPage(
                     settings = settings.advancedTweaks,
                     callbacks = callbacks.advancedTweaks,
+                    qualityOptionsEnabled = settings.qualityOptionsEnabled,
+                    qualityCallbacks = callbacks.qualityOptions,
                 )
             }
         }
@@ -185,136 +194,62 @@ private fun AudiophileTopBar(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun AudiophileHomePage(
-    settings: AudiophileAudioState,
-    audioInfo: AudioInfoState,
-    callbacks: AudiophileAudioCallbacks,
-) {
+internal fun AudiophileHomePage(navigation: AudiophileNavigationCallbacks) {
     AudiophilePageList(modifier = Modifier.fillMaxSize()) {
         item {
-            AudiophileHomeQuality(
-                enabled = settings.qualityOptionsEnabled,
-                audioInfo = audioInfo,
-                qualityCallbacks = callbacks.qualityOptions,
-                navigation = callbacks.navigation,
-            )
+            AudiophileSection {
+                AudiophileNavigationRow(
+                    title = "Audio Info",
+                    subtitle = "Detailed info about the audio processing",
+                    onClick = navigation.onOpenAudioInfo,
+                )
+                AudiophileNavigationRow(
+                    title = "Crossfade, Fade, and Gapless",
+                    subtitle = "Crossfade options, fade type and length, gapless",
+                    onClick = navigation.onOpenCrossfadeFadeGapless,
+                )
+                AudiophileNavigationRow(
+                    title = "Replay Gain",
+                    subtitle = "Enable RG, set source, preamp values",
+                    onClick = navigation.onOpenReplayGain,
+                )
+                AudiophileNavigationRow(
+                    title = "Audio Focus",
+                    subtitle = "Pause/Resume/Duck volume on calls/notifications/start",
+                    onClick = navigation.onOpenAudioFocus,
+                )
+                AudiophileNavigationRow(
+                    title = "Equalizer",
+                    subtitle = "Equalizer settings, number of bands, frequencies",
+                    onClick = navigation.onOpenEqualizer,
+                )
+                AudiophileNavigationRow(
+                    title = "Resampler",
+                    subtitle = "Resampling/dither settings",
+                    onClick = navigation.onOpenResampler,
+                )
+                AudiophileNavigationRow(
+                    title = "Direct Volume Control (DVC)",
+                    subtitle = "DVC options, DVC for Bluetooth",
+                    onClick = navigation.onOpenDirectVolumeControl,
+                )
+                AudiophileNavigationRow(
+                    title = "Audio Outputs",
+                    subtitle = "Wired Headset, Bluetooth, USB, Chromecast, and other outputs",
+                    onClick = navigation.onOpenOutputs,
+                )
+                AudiophileNavigationRow(
+                    title = "Bit Perfect",
+                    subtitle = "64-bit audio pipeline, Perfect Bit Perfect",
+                    onClick = navigation.onOpenBitPerfect,
+                )
+                AudiophileNavigationRow(
+                    title = "Advanced Tweaks",
+                    subtitle = "Volume levels, MusicFX, equalizer/reverb presets reset",
+                    onClick = navigation.onOpenAdvancedTweaks,
+                )
+            }
         }
-        item { AudiophileHomePlayback(settings, callbacks.navigation) }
-        item { AudiophileHomeProcessing(settings, callbacks.navigation) }
-        item { AudiophileHomeOutput(settings, callbacks.navigation) }
-    }
-}
-
-@Composable
-private fun AudiophileHomeQuality(
-    enabled: Boolean,
-    audioInfo: AudioInfoState,
-    qualityCallbacks: QualityOptionsCallbacks,
-    navigation: AudiophileNavigationCallbacks,
-) {
-    AudiophileSection(title = "Audiophile") {
-        AudiophileSwitchRow(
-            label = "Quality Options",
-            subtitle = "Enable the reference audio processing chain. Saved choices remain intact while off.",
-            checked = enabled,
-            onCheckedChange = qualityCallbacks.onQualityOptionsEnabledChange,
-        )
-        AudiophileNavigationRow(
-            title = "Audio Info",
-            subtitle = audioInfo.trackTitle,
-            value = audioInfo.badges.firstOrNull()?.label,
-            onClick = navigation.onOpenAudioInfo,
-        )
-    }
-}
-
-@Composable
-private fun AudiophileHomePlayback(
-    settings: AudiophileAudioState,
-    navigation: AudiophileNavigationCallbacks,
-) {
-    AudiophileSection(title = "Playback") {
-        AudiophileNavigationRow(
-            title = "Crossfade, Fade, and Gapless",
-            value = if (settings.crossfadeFadeGapless.autoAdvanceFading == AutoAdvanceFading.NO_FADING) {
-                "No auto crossfade"
-            } else {
-                formatMilliseconds(settings.crossfadeFadeGapless.crossfadeLengthMs)
-            },
-            onClick = navigation.onOpenCrossfadeFadeGapless,
-        )
-        AudiophileNavigationRow(
-            title = "Replay Gain",
-            value = settings.replayGain.mode.label,
-            onClick = navigation.onOpenReplayGain,
-        )
-        AudiophileNavigationRow(
-            title = "Audio Focus",
-            value = if (settings.audioFocus.duckVolumeEnabled) "Duck enabled" else "Duck disabled",
-            onClick = navigation.onOpenAudioFocus,
-        )
-    }
-}
-
-@Composable
-private fun AudiophileHomeProcessing(
-    settings: AudiophileAudioState,
-    navigation: AudiophileNavigationCallbacks,
-) {
-    AudiophileSection(title = "Processing") {
-        AudiophileNavigationRow(
-            title = "Equalizer",
-            subtitle = "Band count, mode, frequencies, and layout",
-            value = "${settings.equalizer.effectiveBandCount} bands · ${settings.equalizer.mode.label}",
-            onClick = navigation.onOpenEqualizer,
-        )
-        AudiophileNavigationRow(
-            title = "Resampler",
-            value = settings.resampler.type.label,
-            onClick = navigation.onOpenResampler,
-        )
-        AudiophileNavigationRow(
-            title = "Direct Volume Control (DVC)",
-            value = if (settings.directVolumeControl.dvcEnabled) "Enabled" else "Disabled",
-            onClick = navigation.onOpenDirectVolumeControl,
-        )
-        AudiophileNavigationRow(
-            title = "Bit Perfect",
-            subtitle = "64-bit pipeline, sample-rate following, DSD, and status",
-            value = when {
-                settings.bitPerfect.perfectBitPerfectEnabled -> "Perfect"
-                settings.bitPerfect != BitPerfectSettingsState() -> "Custom"
-                else -> "Off"
-            },
-            onClick = navigation.onOpenBitPerfect,
-        )
-    }
-}
-
-@Composable
-private fun AudiophileHomeOutput(
-    settings: AudiophileAudioState,
-    navigation: AudiophileNavigationCallbacks,
-) {
-    val activeOutputs = settings.outputs.count { route ->
-        route.status == OutputConnectionStatus.ACTIVE ||
-            route.profiles.any { it.connectionStatus == OutputConnectionStatus.ACTIVE }
-    }
-    AudiophileSection(title = "Output & device") {
-        AudiophileNavigationRow(
-            title = "Output",
-            subtitle = "Routes and independent per-device profiles",
-            value = if (activeOutputs == 0) "${settings.outputs.size} routes" else "$activeOutputs active",
-            onClick = navigation.onOpenOutputs,
-        )
-        AudiophileNavigationRow(
-            title = "Advanced Tweaks",
-            subtitle = "Reference Mode, USB volume, gain compensation, and system workarounds",
-            value = settings.advancedTweaks.referenceMode.label.takeIf {
-                settings.advancedTweaks.referenceModeEnabled
-            },
-            onClick = navigation.onOpenAdvancedTweaks,
-        )
     }
 }
 

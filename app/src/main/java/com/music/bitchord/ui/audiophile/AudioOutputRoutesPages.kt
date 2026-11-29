@@ -7,18 +7,19 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.music.bitchord.playback.audio.drivers.OutputDriver
 
 @Composable
 fun AudioOutputsSettingsPage(
-    routes: List<AudioOutputRouteState>,
+    settings: AudiophileAudioState,
     navigation: AudiophileNavigationCallbacks,
     callbacks: OutputSettingsCallbacks,
     modifier: Modifier = Modifier,
 ) {
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
-        routes.forEach { route ->
+        settings.outputs.forEach { route ->
             item(key = route.id.name) {
-                AudioOutputRouteSummary(route, navigation, callbacks)
+                AudioOutputRouteSummary(route, settings.outputDriver, navigation, callbacks)
             }
         }
         item {
@@ -33,17 +34,34 @@ fun AudioOutputsSettingsPage(
 @Composable
 private fun AudioOutputRouteSummary(
     route: AudioOutputRouteState,
+    selectedDriver: OutputDriver,
     navigation: AudiophileNavigationCallbacks,
     callbacks: OutputSettingsCallbacks,
 ) {
-    AudiophileSection(title = route.id.label) {
-        AudiophileSwitchRow(
-            label = "Use ${route.id.label}",
-            subtitle = route.id.description,
-            checked = route.enabled,
-            enabled = route.available,
-            onCheckedChange = { callbacks.onRouteEnabledChange(route.id, it) },
-        )
+    AudiophileSection(
+        title = if (route.id == AudioOutputRouteId.CHROMECAST) {
+            route.id.label
+        } else {
+            outputRouteDriverLabel(route, selectedDriver)
+        },
+    ) {
+        if (route.id == AudioOutputRouteId.CHROMECAST) {
+            AudiophileSwitchRow(
+                label = "Use ${route.id.label}",
+                subtitle = "Independent Cast route; does not change the local output driver.",
+                checked = route.enabled,
+                enabled = route.available,
+                onCheckedChange = callbacks.onChromecastEnabledChange,
+            )
+        } else {
+            AudiophileSelectionRow(
+                label = "Use ${outputRouteDriverLabel(route, selectedDriver)}",
+                subtitle = outputRouteDriverDescription(route, selectedDriver),
+                selected = route.enabled,
+                enabled = route.available,
+                onSelect = { callbacks.onRouteSelected(route.id) },
+            )
+        }
         AudiophileBadges(listOf(outputStatusBadge(route.status)))
         if (route.statusDetail.isNotBlank()) {
             AudiophileValueRow(label = "Status", value = route.statusDetail)
@@ -61,13 +79,14 @@ private fun AudioOutputRouteSummary(
 @Composable
 fun AudioOutputRouteSettingsPage(
     route: AudioOutputRouteState,
+    selectedDriver: OutputDriver,
     namedDeviceName: String,
     navigation: AudiophileNavigationCallbacks,
     callbacks: OutputSettingsCallbacks,
     modifier: Modifier = Modifier,
 ) {
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
-        item { OutputRouteStatusSection(route, callbacks) }
+        item { OutputRouteStatusSection(route, selectedDriver, callbacks) }
         route.profiles.forEach { profile ->
             item(key = "${route.id.name}:${profile.id}") {
                 OutputDeviceSummary(route.id, profile, navigation, callbacks)
@@ -84,16 +103,33 @@ fun AudioOutputRouteSettingsPage(
 }
 
 @Composable
-private fun OutputRouteStatusSection(route: AudioOutputRouteState, callbacks: OutputSettingsCallbacks) {
+private fun OutputRouteStatusSection(
+    route: AudioOutputRouteState,
+    selectedDriver: OutputDriver,
+    callbacks: OutputSettingsCallbacks,
+) {
     AudiophileSection(title = "Output status") {
         AudiophileBadges(listOf(outputStatusBadge(route.status)))
-        AudiophileSwitchRow(
-            label = "Output enabled",
-            checked = route.enabled,
-            enabled = route.available,
-            onCheckedChange = { callbacks.onRouteEnabledChange(route.id, it) },
-        )
+        if (route.id == AudioOutputRouteId.CHROMECAST) {
+            AudiophileSwitchRow(
+                label = "Chromecast enabled",
+                subtitle = "Independent Cast route; not a local OutputDriver.",
+                checked = route.enabled,
+                enabled = route.available,
+                onCheckedChange = callbacks.onChromecastEnabledChange,
+            )
+        } else {
+            AudiophileSelectionRow(
+                label = "Use ${outputRouteDriverLabel(route, selectedDriver)}",
+                selected = route.enabled,
+                enabled = route.available,
+                onSelect = { callbacks.onRouteSelected(route.id) },
+            )
+        }
         AudiophileValueRow(label = "Method", value = route.id.description)
+        if (route.enabled && route.id != AudioOutputRouteId.CHROMECAST) {
+            AudiophileValueRow(label = "Canonical driver", value = selectedDriver.label)
+        }
         if (route.statusDetail.isNotBlank()) {
             AudiophileValueRow(label = "Detail", value = route.statusDetail)
         }
@@ -150,6 +186,32 @@ private fun NamedDeviceSection(
             Text("+ Named device")
         }
     }
+}
+
+private fun outputRouteDriverLabel(
+    route: AudioOutputRouteState,
+    selectedDriver: OutputDriver,
+): String = if (
+    route.id == AudioOutputRouteId.USB_EXCLUSIVE &&
+    route.enabled &&
+    selectedDriver == OutputDriver.USB_SYSTEM_BIT_PERFECT
+) {
+    selectedDriver.label
+} else {
+    route.id.label
+}
+
+private fun outputRouteDriverDescription(
+    route: AudioOutputRouteState,
+    selectedDriver: OutputDriver,
+): String = if (
+    route.id == AudioOutputRouteId.USB_EXCLUSIVE &&
+    route.enabled &&
+    selectedDriver == OutputDriver.USB_SYSTEM_BIT_PERFECT
+) {
+    "Android system direct USB output; userspace USB Exclusive is not active."
+} else {
+    route.id.description
 }
 
 internal fun outputStatusBadge(status: OutputConnectionStatus): AudioStatusBadge = AudioStatusBadge(

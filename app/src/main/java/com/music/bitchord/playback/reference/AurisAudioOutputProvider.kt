@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import androidx.annotation.OptIn
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioOutput
@@ -52,6 +53,19 @@ class AurisAudioOutputProvider(
                         .build()
                 }
             }
+            OutputDriver.AUDIO_TRACK -> {
+                if (!hibySelected()) {
+                    super.getFormatSupport(formatConfig)
+                } else if (!isHibyPcm16(formatConfig)) {
+                    AudioOutputProvider.FormatSupport.UNSUPPORTED
+                } else {
+                    super.getFormatSupport(formatConfig).buildUpon()
+                        .setIsFormatSupportedForOffload(false)
+                        .setIsGaplessSupportedForOffload(false)
+                        .setIsSpeedChangeSupportedForOffload(false)
+                        .build()
+                }
+            }
             else -> super.getFormatSupport(formatConfig)
         }
 
@@ -65,6 +79,23 @@ class AurisAudioOutputProvider(
                     throw AudioOutputProvider.ConfigurationException(problem)
                 }
                 config
+            }
+            OutputDriver.AUDIO_TRACK -> {
+                if (!hibySelected()) {
+                    super.getOutputConfig(formatConfig)
+                } else {
+                    if (!isHibyPcm16(formatConfig)) {
+                        throw AudioOutputProvider.ConfigurationException(
+                            "HiBy native output accepts only raw PCM16 input",
+                        )
+                    }
+                    super.getOutputConfig(formatConfig).buildUpon()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setIsOffload(false)
+                        .setIsTunneling(false)
+                        .setUseOffloadGapless(false)
+                        .build()
+                }
             }
             else -> super.getOutputConfig(formatConfig)
         }
@@ -124,20 +155,32 @@ class AurisAudioOutputProvider(
             else -> Unit
         }
 
-        val hibyRequested = AppSettings.qualityOptions.value &&
-            selectedDriver() == OutputDriver.AUDIO_TRACK &&
-            AppSettings.referenceEngineMode.value == ReferenceEngineMode.HIBY &&
-            ReferenceEngineLoader.status.value.hiby.state == NativeLoadState.LOADED_ACTIVE &&
-            isAudible() &&
-            outputConfig.encoding == AudioFormat.ENCODING_PCM_16BIT &&
-            !outputConfig.isOffload &&
-            !outputConfig.isTunneling
+        val hibyRequested = hibySelected() && isAudible()
         if (hibyRequested) {
             val owner = System.identityHashCode(this)
             val channels = Integer.bitCount(outputConfig.channelMask).coerceAtLeast(1)
-            if (HibyNativeTrackWriter.configure(outputConfig.sampleRate, channels, owner)) {
-                ReferenceEngineLoader.markDriver(telemetry(outputConfig, "HiBy Native", "Native"))
-                return HibyAudioOutput(outputConfig, owner)
+            try {
+                check(ReferenceEngineLoader.status.value.hiby.state == NativeLoadState.LOADED_ACTIVE) {
+                    ReferenceEngineLoader.status.value.hiby.detail
+                }
+                check(outputConfig.encoding == AudioFormat.ENCODING_PCM_16BIT) {
+                    "HiBy native output requires the Media3 PCM16 path"
+                }
+                check(!outputConfig.isOffload && !outputConfig.isTunneling) {
+                    "HiBy native output does not support offload or tunneling"
+                }
+                if (HibyNativeTrackWriter.configure(outputConfig.sampleRate, channels, owner)) {
+                    ReferenceEngineLoader.markDriver(telemetry(outputConfig, "HiBy Native", "Native"))
+                    return HibyAudioOutput(outputConfig, owner)
+                }
+                error("HiBy native endpoint is busy by another sink")
+            } catch (error: Exception) {
+                val detail = ReferenceEngineLoader.status.value.hibyOutput.detail
+                    ?.takeIf { ReferenceEngineLoader.status.value.hibyOutput.state == NativeStreamState.FAILED }
+                    ?: "INIT FAILED: HiBy output: ${error.message ?: error.javaClass.simpleName}"
+                ReferenceEngineLoader.markHibyOutput(NativeStreamState.FAILED, detail)
+                ReferenceEngineLoader.markDriver(telemetry(outputConfig, "HiBy Native", "Unavailable", detail))
+                throw AudioOutputProvider.InitializationException(error)
             }
         }
         return super.getAudioOutput(outputConfig).also {
@@ -146,6 +189,15 @@ class AurisAudioOutputProvider(
     }
 
     private fun selectedDriver(): OutputDriver = AppSettings.outputDriver.value
+
+    private fun hibySelected(): Boolean = AppSettings.qualityOptions.value &&
+        selectedDriver() == OutputDriver.AUDIO_TRACK &&
+        (AppSettings.referenceEngineMode.value == ReferenceEngineMode.HIBY ||
+            AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID)
+
+    private fun isHibyPcm16(formatConfig: AudioOutputProvider.FormatConfig): Boolean =
+        formatConfig.format.sampleMimeType == MimeTypes.AUDIO_RAW &&
+            formatConfig.format.pcmEncoding == AudioFormat.ENCODING_PCM_16BIT
 
     private fun nativeConfigurationProblem(config: AudioOutputProvider.OutputConfig): String? = when {
         AppSettings.playbackSpeed.value != 1f ->
@@ -258,9 +310,10 @@ class AurisAudioOutputProvider(
 
 /** HiBy native output with frame accounting in the emitted PCM16 clock domain. */
 @OptIn(UnstableApi::class)
-private class HibyAudioOutput(
+internal class HibyAudioOutput(
     private val config: AudioOutputProvider.OutputConfig,
     private val owner: Int,
+    private val writeNative: (ByteBuffer, Int) -> Int = HibyNativeTrackWriter::write,
 ) : AudioOutput {
     private val listeners = CopyOnWriteArrayList<AudioOutput.Listener>()
     private var playbackParameters = PlaybackParameters.DEFAULT
@@ -274,22 +327,33 @@ private class HibyAudioOutput(
         // pre-roll; stop() is the transport-level endpoint operation.
     }
 
-    override fun write(buffer: ByteBuffer, bytes: Int, presentationTimeUs: Long): Boolean {
+    override fun write(
+        buffer: ByteBuffer,
+        encodedAccessUnitCount: Int,
+        presentationTimeUs: Long,
+    ): Boolean {
         if (released) return false
-        val writable = bytes.coerceAtMost(buffer.remaining())
+        // PCM16 uses the remaining bytes; the second Media3 argument is an
+        // encoded access-unit count (normally one), not a byte count.
+        val writable = buffer.remaining()
         val initialPosition = buffer.position()
         val slice = buffer.slice().apply { limit(writable) }
         // Keep the Media3 buffer's position in lockstep with native consumption.
-        val result = HibyNativeTrackWriter.write(slice, owner)
+        val result = writeNative(slice, owner)
         buffer.position(initialPosition + slice.position())
-        stalled = result > 0
-        if (result < 0) throw AudioOutput.WriteException(result, true)
-        return result == 0 && !buffer.hasRemaining()
+        if (result < 0) {
+            stalled = false
+            throw AudioOutput.WriteException(result, true)
+        }
+        stalled = buffer.hasRemaining()
+        return !stalled
     }
 
     override fun flush() {
         val channels = Integer.bitCount(config.channelMask).coerceAtLeast(1)
-        HibyNativeTrackWriter.configure(config.sampleRate, channels, owner)
+        check(HibyNativeTrackWriter.configure(config.sampleRate, channels, owner)) {
+            "HiBy native output could not be reconfigured after flush"
+        }
         stalled = false
     }
 
@@ -335,7 +399,13 @@ private class HibyAudioOutput(
     override fun setOffloadEndOfStream() = stop()
     override fun attachAuxEffect(effectId: Int) = Unit
     override fun setAuxEffectSendLevel(level: Float) = Unit
-    override fun setPreferredDevice(device: AudioDeviceInfo?) = Unit
+    override fun setPreferredDevice(device: AudioDeviceInfo?) {
+        if (device != null) {
+            throw UnsupportedOperationException(
+                "HiBy native output does not support preferred-device routing",
+            )
+        }
+    }
 
     override fun canReuseAudioOutput(
         outputConfig: AudioOutputProvider.OutputConfig,

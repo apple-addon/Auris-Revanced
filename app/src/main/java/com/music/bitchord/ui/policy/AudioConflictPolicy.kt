@@ -36,7 +36,8 @@ data class AudioPolicySettings(
             outputDriver == OutputDriver.USB_EXCLUSIVE || bitPerfect ->
                 ExclusiveUsbSink.AURIS_USBDEVFS
             qualityOptions &&
-                referenceEngineMode == ReferenceEngineMode.HIBY &&
+                (referenceEngineMode == ReferenceEngineMode.HIBY ||
+                    referenceEngineMode == ReferenceEngineMode.HYBRID) &&
                 outputDriver == OutputDriver.AUDIO_TRACK ->
                 ExclusiveUsbSink.HIBY_NATIVE
             else -> null
@@ -208,7 +209,9 @@ object AudioConflictPolicy {
                 is AudioPolicyChange.SetReferenceEngineMode -> true
                 else -> false
             }
-        val activatesHiby = activatesDsp && after.referenceEngineMode == ReferenceEngineMode.HIBY
+        val activatesHiby = activatesDsp &&
+            (after.referenceEngineMode == ReferenceEngineMode.HIBY ||
+                after.referenceEngineMode == ReferenceEngineMode.HYBRID)
 
         return when {
             // Enabling either direct path must first retire a genuinely active

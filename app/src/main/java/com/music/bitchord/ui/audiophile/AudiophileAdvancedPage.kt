@@ -8,14 +8,32 @@ import androidx.compose.ui.Modifier
 fun AdvancedTweaksSettingsPage(
     settings: AdvancedTweaksState,
     callbacks: AdvancedTweaksCallbacks,
+    qualityOptionsEnabled: Boolean,
+    qualityCallbacks: QualityOptionsCallbacks,
     modifier: Modifier = Modifier,
 ) {
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
+        item { QualityOptionsSection(qualityOptionsEnabled, qualityCallbacks) }
         item { ReferenceModeSection(settings, callbacks) }
         item { UsbAdvancedSection(settings, callbacks) }
         item { SystemWorkaroundsSection(settings, callbacks) }
         item { PresetResetSection(callbacks) }
         item { AudiophileRestoreButton(callbacks.onRestoreDefaults) }
+    }
+}
+
+@Composable
+private fun QualityOptionsSection(
+    enabled: Boolean,
+    callbacks: QualityOptionsCallbacks,
+) {
+    AudiophileSection {
+        AudiophileSwitchRow(
+            label = "Quality Options",
+            subtitle = "Enable the reference audio processing chain. Saved choices remain intact while off.",
+            checked = enabled,
+            onCheckedChange = callbacks.onQualityOptionsEnabledChange,
+        )
     }
 }
 

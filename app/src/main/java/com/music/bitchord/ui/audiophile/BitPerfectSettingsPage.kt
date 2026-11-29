@@ -104,7 +104,7 @@ internal fun BitPerfectControls(
     onDsdRemasterGainDbChange: (Float) -> Unit,
     onPerfectBitPerfectEnabledChange: (Boolean) -> Unit,
 ) {
-    AudiophileSwitchRow(
+    AudiophileBooleanChoiceRow(
         label = "64-bit Pipeline",
         subtitle = "Extend the internal processing format to Float64 where supported.",
         checked = settings.pipeline64Enabled,
@@ -116,7 +116,7 @@ internal fun BitPerfectControls(
         checked = settings.followTrackSampleRate,
         onCheckedChange = onFollowTrackSampleRateChange,
     )
-    AudiophileSwitchRow(
+    AudiophileBooleanChoiceRow(
         label = "DSD Remastering",
         subtitle = "Convert PCM-domain audio to a DSD stream for a compatible output.",
         checked = settings.dsdRemasteringEnabled,
@@ -147,7 +147,7 @@ internal fun BitPerfectControls(
         subtitle = "Factory default: -2.0 dB.",
         onValueChange = onDsdRemasterGainDbChange,
     )
-    AudiophileSwitchRow(
+    AudiophileBooleanChoiceRow(
         label = "Perfect Bit Perfect",
         subtitle = "Temporarily bypass DSP, gains, and crossfade. Saved settings are not changed and can be combined with DSD Remastering.",
         checked = settings.perfectBitPerfectEnabled,
