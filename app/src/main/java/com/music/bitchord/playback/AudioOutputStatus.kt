@@ -38,6 +38,23 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * - Downstream system mixer sample rate (e.g. 48 kHz AudioFlinger)
  */
 object AudioOutputStatus {
+    /** Frozen four-stage signal-path contract used by the unified audio hub. */
+    enum class StageStatus { UNKNOWN, BYPASSED, READY, ACTIVE, FAILED }
+
+    data class Stage(
+        val label: String,
+        val status: StageStatus = StageStatus.UNKNOWN,
+        val format: String? = null,
+        val detail: String? = null,
+    )
+
+    data class Stages(
+        val source: Stage = Stage("Source"),
+        val decoder: Stage = Stage("Decoder"),
+        val engine: Stage = Stage("Native engine"),
+        val sink: Stage = Stage("Final sink"),
+    )
+
     data class Snapshot(
         val sink: String = "AudioTrack",
         val requestedPcmMode: OutputPcmMode = OutputPcmMode.PCM_16,
