@@ -53,4 +53,33 @@ class HibyConsumptionContractTest {
         assertTrue(HibyConsumptionContract.hasPendingData(100, 200))
         assertFalse(HibyConsumptionContract.hasPendingData(200, 200))
     }
+
+    @Test
+    fun `previous consumption beyond written is clamped before comparison`() {
+        // After a same-format flush resets the write domain, a stale higher
+        // previous value must not fabricate or reject valid evidence.
+        assertEquals(
+            50L,
+            HibyConsumptionContract.monotonicFrames(
+                nativeResult = 50,
+                previousConsumed = 999,
+                framesWritten = 50,
+            ),
+        )
+        // A zero reading after real consumption is a regression, not "idle".
+        assertNull(
+            HibyConsumptionContract.monotonicFrames(
+                nativeResult = 0,
+                previousConsumed = 10,
+                framesWritten = 50,
+            ),
+        )
+    }
+
+    @Test
+    fun `a positive monotonic nowConsumed is the only ACTIVE evidence`() {
+        // createTrack==0 alone never promotes: zero consumed stays zero.
+        assertEquals(0L, HibyConsumptionContract.monotonicFrames(0, 0, 0))
+        assertEquals(1L, HibyConsumptionContract.monotonicFrames(1, 0, 48_000))
+    }
 }

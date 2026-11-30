@@ -56,7 +56,9 @@ class AurisAudioOutputProvider(
             OutputDriver.AUDIO_TRACK -> {
                 if (!hibySelected()) {
                     super.getFormatSupport(formatConfig)
-                } else if (!isHibyPcm16(formatConfig)) {
+                } else if (hibyPcmFormat(formatConfig) == null) {
+                    // PCM_FLOAT stays unsupported: the official float formatType
+                    // is UNRESOLVED_NO_OFFICIAL_FLOAT_CALL_SITE.
                     AudioOutputProvider.FormatSupport.UNSUPPORTED
                 } else {
                     super.getFormatSupport(formatConfig).buildUpon()
@@ -84,13 +86,12 @@ class AurisAudioOutputProvider(
                 if (!hibySelected()) {
                     super.getOutputConfig(formatConfig)
                 } else {
-                    if (!isHibyPcm16(formatConfig)) {
-                        throw AudioOutputProvider.ConfigurationException(
-                            "HiBy native output accepts only raw PCM16 input",
-                        )
-                    }
+                    val pcm = hibyPcmFormat(formatConfig)
+                        ?: throw AudioOutputProvider.ConfigurationException(hibyUnsupportedReason(formatConfig))
+                    // Keep the negotiated PCM16/24-packed/32 encoding so the writer
+                    // can map it to createTrack(sampleSize=16/24/32, formatType=1).
                     super.getOutputConfig(formatConfig).buildUpon()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setEncoding(formatConfig.format.pcmEncoding)
                         .setIsOffload(false)
                         .setIsTunneling(false)
                         .setUseOffloadGapless(false)
@@ -163,13 +164,19 @@ class AurisAudioOutputProvider(
                 check(ReferenceEngineLoader.status.value.hiby.state == NativeLoadState.LOADED_ACTIVE) {
                     ReferenceEngineLoader.status.value.hiby.detail
                 }
-                check(outputConfig.encoding == AudioFormat.ENCODING_PCM_16BIT) {
-                    "HiBy native output requires the Media3 PCM16 path"
-                }
+                val pcm = HibyPcmFormat.fromMedia3Encoding(outputConfig.encoding)
+                    ?: throw IllegalStateException(hibyUnsupportedReason(outputConfig.encoding))
                 check(!outputConfig.isOffload && !outputConfig.isTunneling) {
                     "HiBy native output does not support offload or tunneling"
                 }
-                if (HibyNativeTrackWriter.configure(outputConfig.sampleRate, channels, owner)) {
+                if (HibyNativeTrackWriter.configure(
+                        outputConfig.sampleRate,
+                        channels,
+                        pcm.sampleBits,
+                        pcm.formatType,
+                        owner,
+                    )
+                ) {
                     ReferenceEngineLoader.markDriver(telemetry(outputConfig, "HiBy Native", "Native"))
                     return HibyAudioOutput(outputConfig, owner)
                 }
@@ -195,9 +202,39 @@ class AurisAudioOutputProvider(
         (AppSettings.referenceEngineMode.value == ReferenceEngineMode.HIBY ||
             AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID)
 
-    private fun isHibyPcm16(formatConfig: AudioOutputProvider.FormatConfig): Boolean =
+    /**
+     * Maps a raw Media3 PCM format to the verified OtHiByTrackUtils.createTrack
+     * arguments (sampleSize 16/24/32, formatType=1). PCM_FLOAT returns null: the
+     * official float formatType is unresolved, so float is never accepted.
+     */
+    private fun hibyPcmFormat(formatConfig: AudioOutputProvider.FormatConfig): HibyPcmFormat? {
+        if (formatConfig.format.sampleMimeType != MimeTypes.AUDIO_RAW) return null
+        return HibyPcmFormat.fromMedia3Encoding(formatConfig.format.pcmEncoding)
+    }
+
+    private fun hibyUnsupportedReason(formatConfig: AudioOutputProvider.FormatConfig): String = when {
         formatConfig.format.sampleMimeType == MimeTypes.AUDIO_RAW &&
-            formatConfig.format.pcmEncoding == AudioFormat.ENCODING_PCM_16BIT
+            formatConfig.format.pcmEncoding == AudioFormat.ENCODING_PCM_FLOAT ->
+            "HiBy native output cannot accept PCM_FLOAT: the official OtHiByTrackUtils float " +
+                "formatType is UNRESOLVED_NO_OFFICIAL_FLOAT_CALL_SITE " +
+                "(docs/native_audit/discovered_contracts.json); only PCM16/PCM24_PACKED/PCM32 " +
+                "with formatType=1 are verified"
+        formatConfig.format.sampleMimeType == MimeTypes.AUDIO_RAW ->
+            "HiBy native output accepts only raw PCM16/PCM24_PACKED/PCM32 with formatType=1, " +
+                "got pcmEncoding=${formatConfig.format.pcmEncoding}"
+        else ->
+            "HiBy native output accepts only raw PCM (AUDIO_RAW) input, got ${formatConfig.format.sampleMimeType}"
+    }
+
+    private fun hibyUnsupportedReason(encoding: Int): String = when (encoding) {
+        AudioFormat.ENCODING_PCM_FLOAT ->
+            "HiBy native output cannot accept PCM_FLOAT: the official OtHiByTrackUtils float " +
+                "formatType is UNRESOLVED_NO_OFFICIAL_FLOAT_CALL_SITE " +
+                "(docs/native_audit/discovered_contracts.json); only PCM16/PCM24_PACKED/PCM32 " +
+                "with formatType=1 are verified"
+        else ->
+            "HiBy native output requires raw PCM16/PCM24_PACKED/PCM32, got encoding=$encoding"
+    }
 
     private fun nativeConfigurationProblem(config: AudioOutputProvider.OutputConfig): String? = when {
         AppSettings.playbackSpeed.value != 1f ->
@@ -308,24 +345,37 @@ class AurisAudioOutputProvider(
     }
 }
 
-/** HiBy native output with frame accounting in the emitted PCM16 clock domain. */
+/** HiBy native output with frame accounting in the emitted PCM clock domain. */
 @OptIn(UnstableApi::class)
 internal class HibyAudioOutput(
     private val config: AudioOutputProvider.OutputConfig,
     private val owner: Int,
+    private val flushNative: (owner: Int, sampleRate: Int, channels: Int, sampleBits: Int, formatType: Int) -> Boolean =
+        HibyNativeTrackWriter::flush,
+    private val startNative: (Int) -> Unit = HibyNativeTrackWriter::start,
+    private val pauseNative: (Int) -> Unit = HibyNativeTrackWriter::pause,
+    private val stopNative: (Int) -> Unit = HibyNativeTrackWriter::stop,
+    private val closeNative: (Int) -> Unit = HibyNativeTrackWriter::close,
+    private val positionUsNative: () -> Long = HibyNativeTrackWriter::positionUs,
+    private val volumeNative: (Int, Float) -> Unit = HibyNativeTrackWriter::setVolume,
+    private val preferredDeviceNative: (Int, Int) -> Boolean = HibyNativeTrackWriter::setPreferredDevice,
     private val writeNative: (ByteBuffer, Int) -> Int = HibyNativeTrackWriter::write,
 ) : AudioOutput {
     private val listeners = CopyOnWriteArrayList<AudioOutput.Listener>()
     private var playbackParameters = PlaybackParameters.DEFAULT
     private var stalled = false
     private var released = false
+    private var pendingDevice: AudioDeviceInfo? = null
+    private var pendingDeviceId = 0
 
-    override fun play() = HibyNativeTrackWriter.start(owner)
+    private val channels: Int get() = Integer.bitCount(config.channelMask).coerceAtLeast(1)
+    private val pcm: HibyPcmFormat
+        get() = HibyPcmFormat.fromMedia3Encoding(config.encoding)
+            ?: HibyPcmFormat(16, HibyPcmFormat.OFFICIAL_PCM_FORMAT_TYPE)
 
-    override fun pause() {
-        // Media3 also pauses for buffering. OtHiByTrackUtils must keep accepting
-        // pre-roll; stop() is the transport-level endpoint operation.
-    }
+    override fun play() = startNative(owner)
+
+    override fun pause() = pauseNative(owner)
 
     override fun write(
         buffer: ByteBuffer,
@@ -333,12 +383,14 @@ internal class HibyAudioOutput(
         presentationTimeUs: Long,
     ): Boolean {
         if (released) return false
-        // PCM16 uses the remaining bytes; the second Media3 argument is an
+        // PCM uses the remaining bytes; the second Media3 argument is an
         // encoded access-unit count (normally one), not a byte count.
         val writable = buffer.remaining()
         val initialPosition = buffer.position()
         val slice = buffer.slice().apply { limit(writable) }
         // Keep the Media3 buffer's position in lockstep with native consumption.
+        // The writer bounds its own retry (2000ms ceiling, 1ms backoff) and only
+        // returns a negative result after that ceiling.
         val result = writeNative(slice, owner)
         buffer.position(initialPosition + slice.position())
         if (result < 0) {
@@ -350,36 +402,40 @@ internal class HibyAudioOutput(
     }
 
     override fun flush() {
-        val channels = Integer.bitCount(config.channelMask).coerceAtLeast(1)
-        check(HibyNativeTrackWriter.configure(config.sampleRate, channels, owner)) {
-            "HiBy native output could not be reconfigured after flush"
+        // Same-format flush drains + ring reset + streamStart inside the writer
+        // (no configure/createTrack); a different format reconfigures there.
+        check(flushNative(owner, config.sampleRate, channels, pcm.sampleBits, pcm.formatType)) {
+            "HiBy native output could not be flushed for the current format"
         }
         stalled = false
     }
 
-    override fun stop() = HibyNativeTrackWriter.stop(owner)
+    override fun stop() = stopNative(owner)
 
     override fun release() {
         if (released) return
         released = true
-        HibyNativeTrackWriter.close(owner)
+        closeNative(owner)
         listeners.forEach { it.onReleased() }
     }
 
     override fun setVolume(volume: Float) {
-        // HiBy USB volume lock and crossfade gain live upstream; never stack a
-        // second software gain on the native writer.
+        // Routed to the HiBy hardware/digital volume rule by the writer; never
+        // stack a second software gain on the native PCM.
+        volumeNative(owner, volume)
     }
 
     override fun isOffloadedPlayback(): Boolean = false
     override fun getAudioSessionId(): Int = config.audioSessionId
     override fun getSampleRate(): Int = config.sampleRate
     override fun getBufferSizeInFrames(): Long {
-        val frameBytes = Integer.bitCount(config.channelMask).coerceAtLeast(1) * 2
-        return (config.bufferSize.takeIf { it > 0 } ?: (config.sampleRate / 20)).toLong() / frameBytes
+        val frameBytes = channels * pcm.bytesPerSample
+        // Fallback is 10ms of audio (sampleRate/100 frames), not 50ms.
+        val bufferBytes = config.bufferSize.takeIf { it > 0 } ?: (config.sampleRate / 100) * frameBytes
+        return bufferBytes.toLong() / frameBytes
     }
 
-    override fun getPositionUs(): Long = HibyNativeTrackWriter.positionUs()
+    override fun getPositionUs(): Long = positionUsNative()
     override fun getPlaybackParameters(): PlaybackParameters = playbackParameters
     override fun isStalled(): Boolean = stalled
 
@@ -396,14 +452,18 @@ internal class HibyAudioOutput(
     }
 
     override fun setOffloadDelayPadding(delayFrames: Int, paddingFrames: Int) = Unit
-    override fun setOffloadEndOfStream() = stop()
+    // Offload is never enabled for this output; end-of-stream must not stop it.
+    override fun setOffloadEndOfStream() = Unit
     override fun attachAuxEffect(effectId: Int) = Unit
     override fun setAuxEffectSendLevel(level: Float) = Unit
     override fun setPreferredDevice(device: AudioDeviceInfo?) {
-        if (device != null) {
-            throw UnsupportedOperationException(
-                "HiBy native output does not support preferred-device routing",
-            )
+        // Stores the pending device and schedules a reconfigure only when the
+        // device id actually changed; never throws.
+        val id = device?.id ?: 0
+        if (id != pendingDeviceId) {
+            pendingDevice = device
+            pendingDeviceId = id
+            preferredDeviceNative(owner, id)
         }
     }
 
@@ -411,9 +471,16 @@ internal class HibyAudioOutput(
         outputConfig: AudioOutputProvider.OutputConfig,
         formatConfig: AudioOutputProvider.FormatConfig,
         otherOutputConfig: AudioOutputProvider.OutputConfig,
-    ): Boolean = outputConfig.encoding == otherOutputConfig.encoding &&
-        outputConfig.sampleRate == otherOutputConfig.sampleRate &&
-        outputConfig.channelMask == otherOutputConfig.channelMask &&
-        !otherOutputConfig.isOffload &&
-        !otherOutputConfig.isTunneling
+    ): Boolean {
+        val fixedRate = AppSettings.hibyFixedOutputRateHz.value
+        return outputConfig.encoding == otherOutputConfig.encoding &&
+            HibyPcmFormat.fromMedia3Encoding(outputConfig.encoding) ==
+            HibyPcmFormat.fromMedia3Encoding(otherOutputConfig.encoding) &&
+            outputConfig.sampleRate == otherOutputConfig.sampleRate &&
+            outputConfig.channelMask == otherOutputConfig.channelMask &&
+            !otherOutputConfig.isOffload &&
+            !otherOutputConfig.isTunneling &&
+            // With a forced output rate, reuse only when both streams sit at it.
+            (fixedRate <= 0 || (outputConfig.sampleRate == fixedRate && otherOutputConfig.sampleRate == fixedRate))
+    }
 }

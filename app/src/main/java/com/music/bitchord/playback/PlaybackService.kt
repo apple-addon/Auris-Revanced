@@ -118,9 +118,12 @@ import com.music.bitchord.ui.audiophile.ReplayGainSource as UiReplayGainSource
 import com.music.bitchord.playback.reference.AurisAudioOutputProvider
 import com.music.bitchord.playback.reference.HibyNativeTrackWriter
 import com.music.bitchord.playback.reference.NativeLoadState
+import com.music.bitchord.playback.reference.NativeSettingState
 import com.music.bitchord.playback.reference.NativeStreamState
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
+import com.music.bitchord.playback.reference.describe
 import com.music.bitchord.playback.reference.isNativeLoadFailure
+import com.music.bitchord.playback.reference.toHibyNativeFilterValue
 import com.music.bitchord.playback.reference.paws.PawsControlState
 import com.music.bitchord.playback.reference.paws.PawsEqBand
 import com.music.bitchord.data.settings.ReferenceEngineMode
@@ -8564,8 +8567,18 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.hibyUsbVolumeLock,
             ) { _, _, _ -> Unit }.collect {
                 withContext(Dispatchers.IO) {
-                    runCatching { ReferenceEngineLoader.hibyHost?.applyOutputRules() }
-                        .onFailure { ReferenceEngineLoader.markHibyOutput(NativeStreamState.FAILED, "INIT FAILED: ${it.message}") }
+                    val outcome = runCatching { ReferenceEngineLoader.hibyHost?.applyOutputRules() }
+                    // Per-key states: a readback mismatch or error is surfaced as
+                    // failure text, never thrown into playback.
+                    val failedRule = outcome.getOrNull()?.values?.firstOrNull { it !is NativeSettingState.Verified }
+                    val detail = when {
+                        outcome.isFailure -> "INIT FAILED: ${outcome.exceptionOrNull()?.message}"
+                        failedRule != null -> "INIT FAILED: HiBy output rule ${failedRule.describe()}"
+                        else -> null
+                    }
+                    if (detail != null) {
+                        ReferenceEngineLoader.markHibyOutput(NativeStreamState.FAILED, detail)
+                    }
                 }
                 requestOutputReconfiguration()
             }
@@ -8581,33 +8594,38 @@ class PlaybackService : MediaLibraryService() {
                     withContext(Dispatchers.IO) {
                         runCatching {
                             val host = ReferenceEngineLoader.hibyHost ?: return@runCatching
-                            host.setMseb(
+                            val msebResult = host.setMseb(
                                 mseb.enabled,
                                 IntArray(mseb.values.size) { index -> mseb.values[index].roundToInt() },
                                 mseb.preampDb,
                             )
-                            host.setPeq(
+                            val peqResult = host.setPeq(
                                 peq.enabled,
                                 peq.preampDb,
                                 peq.bands.map { band ->
-                                    // SmartAv wire order: on, Hz, gain dB, Q, filter.
+                                    // HiBy peq_param caller order: on, Hz, Q, gain dB, filter.
+                                    // The runtime prepends the band index, so the native
+                                    // array is [index, on, Hz, Q, gain, type] — Q before gain.
+                                    // Only filter values 0..2 are verified; unverified UI
+                                    // types fall back to Peaking via toHibyNativeFilterValue.
                                     floatArrayOf(
                                         if (band.enabled) 1f else 0f,
                                         band.frequencyHz,
-                                        band.gainDb,
                                         band.q,
-                                        when (band.type) {
-                                            com.music.bitchord.ui.reference.PeqFilterType.PEAK -> 0f
-                                            com.music.bitchord.ui.reference.PeqFilterType.LOW_SHELF -> 1f
-                                            com.music.bitchord.ui.reference.PeqFilterType.HIGH_SHELF -> 2f
-                                            com.music.bitchord.ui.reference.PeqFilterType.LOW_PASS -> 3f
-                                            com.music.bitchord.ui.reference.PeqFilterType.HIGH_PASS -> 4f
-                                            com.music.bitchord.ui.reference.PeqFilterType.NOTCH -> 5f
-                                            com.music.bitchord.ui.reference.PeqFilterType.BAND_PASS -> 6f
-                                        },
+                                        band.gainDb,
+                                        band.type.toHibyNativeFilterValue().toFloat(),
                                     )
                                 }.toTypedArray(),
                             )
+                            // Readback mismatches and errors come back as states,
+                            // not exceptions: surface them as failure text only.
+                            val failure = msebResult.failureText() ?: peqResult.failureText()
+                            if (failure != null) {
+                                ReferenceEngineLoader.markHibyOutput(
+                                    NativeStreamState.FAILED,
+                                    "INIT FAILED: $failure",
+                                )
+                            }
                         }.onFailure {
                             ReferenceEngineLoader.markHibyOutput(NativeStreamState.FAILED, "INIT FAILED: ${it.message}")
                         }

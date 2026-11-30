@@ -1,11 +1,13 @@
 package com.music.bitchord.playback.reference
 
 import android.app.Application
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import androidx.annotation.OptIn
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.audio.AudioOutput
 import androidx.media3.exoplayer.audio.AudioOutputProvider
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.ReferenceEngineMode
@@ -30,14 +32,17 @@ class AurisAudioOutputProviderTest {
     private var previousQualityOptions = false
     private lateinit var previousMode: ReferenceEngineMode
     private lateinit var previousDriver: OutputDriver
+    private var previousFixedRate = 0
 
     @Before
     fun saveSettings() {
         previousQualityOptions = AppSettings.qualityOptions.value
         previousMode = AppSettings.referenceEngineMode.value
         previousDriver = AppSettings.outputDriver.value
+        previousFixedRate = AppSettings.hibyFixedOutputRateHz.value
         AppSettings.qualityOptions.value = true
         AppSettings.outputDriver.value = OutputDriver.AUDIO_TRACK
+        AppSettings.hibyFixedOutputRateHz.value = 0
     }
 
     @After
@@ -45,34 +50,43 @@ class AurisAudioOutputProviderTest {
         AppSettings.qualityOptions.value = previousQualityOptions
         AppSettings.referenceEngineMode.value = previousMode
         AppSettings.outputDriver.value = previousDriver
+        AppSettings.hibyFixedOutputRateHz.value = previousFixedRate
     }
 
     @Test
-    fun `HiBy and Hybrid negotiate PCM16 without offload or tunneling`() {
+    fun `HiBy and Hybrid negotiate PCM16 PCM24 and PCM32 without offload or tunneling`() {
         for (mode in listOf(ReferenceEngineMode.HIBY, ReferenceEngineMode.HYBRID)) {
-            AppSettings.referenceEngineMode.value = mode
-            val provider = AurisAudioOutputProvider(RuntimeEnvironment.getApplication())
-            try {
-                val formatConfig = formatConfig(AudioFormat.ENCODING_PCM_16BIT)
-                val support = provider.getFormatSupport(formatConfig)
-                assertEquals("$mode", AudioOutputProvider.FORMAT_SUPPORTED_DIRECTLY, support.supportLevel)
-                assertFalse(support.isFormatSupportedForOffload)
-                assertFalse(support.isGaplessSupportedForOffload)
-                assertFalse(support.isSpeedChangeSupportedForOffload)
+            for (encoding in listOf(
+                AudioFormat.ENCODING_PCM_16BIT,
+                AudioFormat.ENCODING_PCM_24BIT_PACKED,
+                AudioFormat.ENCODING_PCM_32BIT,
+            )) {
+                AppSettings.referenceEngineMode.value = mode
+                val provider = AurisAudioOutputProvider(RuntimeEnvironment.getApplication())
+                try {
+                    val formatConfig = formatConfig(encoding)
+                    val support = provider.getFormatSupport(formatConfig)
+                    assertEquals("$mode encoding=$encoding", AudioOutputProvider.FORMAT_SUPPORTED_DIRECTLY, support.supportLevel)
+                    assertFalse(support.isFormatSupportedForOffload)
+                    assertFalse(support.isGaplessSupportedForOffload)
+                    assertFalse(support.isSpeedChangeSupportedForOffload)
 
-                val outputConfig = provider.getOutputConfig(formatConfig)
-                assertEquals("$mode", AudioFormat.ENCODING_PCM_16BIT, outputConfig.encoding)
-                assertFalse("$mode", outputConfig.isOffload)
-                assertFalse("$mode", outputConfig.isTunneling)
-                assertFalse("$mode", outputConfig.useOffloadGapless)
-            } finally {
-                provider.release()
+                    val outputConfig = provider.getOutputConfig(formatConfig)
+                    // The negotiated encoding is kept so the writer can map it to
+                    // createTrack(sampleSize=16/24/32, formatType=1).
+                    assertEquals("$mode encoding=$encoding", encoding, outputConfig.encoding)
+                    assertFalse("$mode", outputConfig.isOffload)
+                    assertFalse("$mode", outputConfig.isTunneling)
+                    assertFalse("$mode", outputConfig.useOffloadGapless)
+                } finally {
+                    provider.release()
+                }
             }
         }
     }
 
     @Test
-    fun `HiBy and Hybrid reject non-PCM16 negotiation before output creation`() {
+    fun `HiBy and Hybrid reject PCM float with the unresolved formatType reason`() {
         for (mode in listOf(ReferenceEngineMode.HIBY, ReferenceEngineMode.HYBRID)) {
             AppSettings.referenceEngineMode.value = mode
             val provider = AurisAudioOutputProvider(RuntimeEnvironment.getApplication())
@@ -86,12 +100,39 @@ class AurisAudioOutputProviderTest {
                 try {
                     provider.getOutputConfig(floatConfig)
                     fail("$mode must reject float PCM during configuration")
-                } catch (_: AudioOutputProvider.ConfigurationException) {
-                    // Expected: getAudioOutput must never receive an advertised float config.
+                } catch (expected: AudioOutputProvider.ConfigurationException) {
+                    // The official float formatType is UNRESOLVED_NO_OFFICIAL_FLOAT_CALL_SITE.
+                    assertTrue(expected.message.orEmpty(), expected.message.orEmpty().contains("UNRESOLVED_NO_OFFICIAL_FLOAT_CALL_SITE"))
                 }
             } finally {
                 provider.release()
             }
+        }
+    }
+
+    @Test
+    fun `HiBy rejects non-raw formats before output creation`() {
+        AppSettings.referenceEngineMode.value = ReferenceEngineMode.HIBY
+        val provider = AurisAudioOutputProvider(RuntimeEnvironment.getApplication())
+        try {
+            val aac = Format.Builder()
+                .setSampleMimeType(MimeTypes.AUDIO_AAC)
+                .setSampleRate(48_000)
+                .setChannelCount(2)
+                .build()
+            val formatConfig = AudioOutputProvider.FormatConfig.Builder(aac).build()
+            assertEquals(
+                AudioOutputProvider.FORMAT_UNSUPPORTED,
+                provider.getFormatSupport(formatConfig).supportLevel,
+            )
+            try {
+                provider.getOutputConfig(formatConfig)
+                fail("HiBy must reject non-raw formats during configuration")
+            } catch (_: AudioOutputProvider.ConfigurationException) {
+                // Expected: getAudioOutput must never receive an advertised non-raw config.
+            }
+        } finally {
+            provider.release()
         }
     }
 
@@ -128,19 +169,130 @@ class AurisAudioOutputProviderTest {
         assertFalse(output.isStalled)
     }
 
-    private fun outputConfig(): AudioOutputProvider.OutputConfig =
+    @Test
+    fun `negative native result after the retry ceiling is thrown as WriteException`() {
+        val output = HibyAudioOutput(outputConfig(), owner = 7) { _, _ -> -7 }
+        val buffer = ByteBuffer.allocateDirect(64)
+        try {
+            output.write(buffer, 1, 0)
+            fail("a negative writer result must surface as WriteException")
+        } catch (expected: AudioOutput.WriteException) {
+            assertEquals(-7, expected.errorCode)
+        }
+    }
+
+    @Test
+    fun `flush delegates the full format and a same-format flush never reconfigures`() {
+        var flushCalls = 0
+        var lastArgs: List<Int> = emptyList()
+        val output = HibyAudioOutput(
+            outputConfig(AudioFormat.ENCODING_PCM_24BIT_PACKED),
+            owner = 7,
+            flushNative = { owner, rate, ch, bits, fmt ->
+                flushCalls++
+                lastArgs = listOf(owner, rate, ch, bits, fmt)
+                true
+            },
+        )
+        output.flush()
+        output.flush()
+        assertEquals(2, flushCalls)
+        // PCM24_PACKED maps to createTrack(sampleSize=24, formatType=1).
+        assertEquals(listOf(7, 48_000, 2, 24, 1), lastArgs)
+    }
+
+    @Test
+    fun `preferred device never throws and reschedules only on a changed id`() {
+        val routed = mutableListOf<Int>()
+        val output = HibyAudioOutput(
+            outputConfig(),
+            owner = 7,
+            preferredDeviceNative = { _, id -> routed.add(id); true },
+        )
+        val dac = deviceInfo(31)
+        output.setPreferredDevice(dac)
+        output.setPreferredDevice(dac) // same id: no reschedule
+        output.setPreferredDevice(null) // id 0: changed from 31
+        assertEquals(listOf(31, 0), routed)
+        output.setPreferredDevice(deviceInfo(32))
+        assertEquals(listOf(31, 0, 32), routed)
+    }
+
+    @Test
+    fun `buffer size fallback is 10ms and frame math uses the configured sample size`() {
+        val stereo16 = HibyAudioOutput(outputConfig(bufferSize = 0), owner = 7)
+        assertEquals(480L, stereo16.getBufferSizeInFrames()) // 48000 / 100
+
+        val stereo24 = HibyAudioOutput(
+            outputConfig(AudioFormat.ENCODING_PCM_24BIT_PACKED, bufferSize = 0),
+            owner = 7,
+        )
+        assertEquals(480L, stereo24.getBufferSizeInFrames()) // 10ms regardless of bit depth
+
+        val sized24 = HibyAudioOutput(
+            outputConfig(AudioFormat.ENCODING_PCM_24BIT_PACKED, bufferSize = 4096),
+            owner = 7,
+        )
+        assertEquals(4096L / 6, sized24.getBufferSizeInFrames()) // 3 bytes per sample
+    }
+
+    @Test
+    fun `canReuse requires matching format and honours the forced output rate`() {
+        val output = HibyAudioOutput(outputConfig(), owner = 7)
+        val same = outputConfig()
+        val otherRate = outputConfig().buildUpon().setSampleRate(96_000).build()
+        val pcm24 = outputConfig(AudioFormat.ENCODING_PCM_24BIT_PACKED)
+
+        assertTrue(output.canReuseAudioOutput(outputConfig(), formatConfig(AudioFormat.ENCODING_PCM_16BIT), same))
+        assertFalse(output.canReuseAudioOutput(outputConfig(), formatConfig(AudioFormat.ENCODING_PCM_16BIT), otherRate))
+        assertFalse(output.canReuseAudioOutput(outputConfig(), formatConfig(AudioFormat.ENCODING_PCM_16BIT), pcm24))
+
+        // Forced rate: reuse only when both streams sit at the forced rate.
+        AppSettings.hibyFixedOutputRateHz.value = 44_100
+        assertFalse(output.canReuseAudioOutput(outputConfig(), formatConfig(AudioFormat.ENCODING_PCM_16BIT), same))
+        val forced = outputConfig().buildUpon().setSampleRate(44_100).build()
+        val forcedFormat = formatConfig(AudioFormat.ENCODING_PCM_16BIT, sampleRate = 44_100)
+        assertTrue(output.canReuseAudioOutput(forced, forcedFormat, forced))
+    }
+
+    @Test
+    fun `setOffloadEndOfStream does not stop the stream`() {
+        var stopped = false
+        val output = HibyAudioOutput(outputConfig(), owner = 7, stopNative = { stopped = true })
+        output.setOffloadEndOfStream()
+        assertFalse(stopped)
+    }
+
+    @Test
+    fun `setVolume routes through the native volume path without software gain`() {
+        var routedOwner = -1
+        var routedVolume = -1f
+        val output = HibyAudioOutput(
+            outputConfig(),
+            owner = 7,
+            volumeNative = { owner, volume -> routedOwner = owner; routedVolume = volume },
+        )
+        output.setVolume(0.25f)
+        assertEquals(7, routedOwner)
+        assertEquals(0.25f, routedVolume)
+    }
+
+    private fun outputConfig(
+        encoding: Int = AudioFormat.ENCODING_PCM_16BIT,
+        bufferSize: Int = 4096,
+    ): AudioOutputProvider.OutputConfig =
         AudioOutputProvider.OutputConfig.Builder()
-            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setEncoding(encoding)
             .setSampleRate(48_000)
             .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-            .setBufferSize(4096)
+            .setBufferSize(bufferSize)
             .build()
 
-    private fun formatConfig(encoding: Int): AudioOutputProvider.FormatConfig {
+    private fun formatConfig(encoding: Int, sampleRate: Int = 48_000): AudioOutputProvider.FormatConfig {
         val format = Format.Builder()
             .setSampleMimeType(MimeTypes.AUDIO_RAW)
             .setPcmEncoding(encoding)
-            .setSampleRate(48_000)
+            .setSampleRate(sampleRate)
             .setChannelCount(2)
             .build()
         return AudioOutputProvider.FormatConfig.Builder(format)
@@ -149,5 +301,39 @@ class AurisAudioOutputProviderTest {
             .setEnableTunneling(true)
             .setPreferredBufferSize(4096)
             .build()
+    }
+
+    private fun deviceInfo(id: Int): AudioDeviceInfo {
+        // AudioDeviceInfo is final with a package-private constructor in the
+        // compile-time stub; under Robolectric the instrumented class exposes
+        // the public constructor and the id chain mPort.mHandle.mId.
+        val handleCtor = Class.forName("android.media.AudioHandle")
+            .getDeclaredConstructor(Int::class.javaPrimitiveType)
+        handleCtor.isAccessible = true
+        val handle = handleCtor.newInstance(id)
+        val portCtor = Class.forName("android.media.AudioDevicePort").getDeclaredConstructor()
+        portCtor.isAccessible = true
+        val port = portCtor.newInstance()
+        setField(port, "mHandle", handle)
+        val infoCtor = AudioDeviceInfo::class.java.getDeclaredConstructor()
+        infoCtor.isAccessible = true
+        val info = infoCtor.newInstance()
+        setField(info, "mPort", port)
+        return info
+    }
+
+    private fun setField(target: Any, name: String, value: Any?) {
+        var cls: Class<*>? = target.javaClass
+        while (cls != null) {
+            try {
+                val field = cls.getDeclaredField(name)
+                field.isAccessible = true
+                field.set(target, value)
+                return
+            } catch (_: NoSuchFieldException) {
+                cls = cls.superclass
+            }
+        }
+        throw NoSuchFieldException(name)
     }
 }

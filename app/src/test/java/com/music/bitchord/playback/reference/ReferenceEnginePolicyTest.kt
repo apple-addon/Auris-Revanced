@@ -130,13 +130,25 @@ class ReferenceEnginePolicyTest {
     }
 
     @Test
-    fun `MSEB keys preserve native HiBy order`() {
+    fun `MSEB DspUtil keys are unprefixed and preserve native HiBy order`() {
+        assertEquals(
+            listOf(
+                "master_temp", "bass0", "bass1", "thickness", "vocal", "female",
+                "male_vocal", "female_vocal", "instruments", "air",
+            ),
+            HibyHostRuntime.MSEB_KEYS,
+        )
+        assertEquals(HibyHostRuntime.MSEB_DSP_KEYS, HibyHostRuntime.MSEB_KEYS)
+    }
+
+    @Test
+    fun `MSEB SmartAv surface keeps the separate mseb_ prefixed keys`() {
         assertEquals(
             listOf(
                 "mseb_master_temp", "mseb_bass0", "mseb_bass1", "mseb_thickness", "mseb_vocal", "mseb_female",
                 "mseb_male_vocal", "mseb_female_vocal", "mseb_instruments", "mseb_air",
             ),
-            HibyHostRuntime.MSEB_KEYS,
+            HibyHostRuntime.MSEB_SMART_AV_KEYS,
         )
     }
 

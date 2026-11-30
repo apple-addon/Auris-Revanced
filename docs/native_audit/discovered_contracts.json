@@ -1186,5 +1186,96 @@
         }
       }
     }
+  },
+  "bindingUpdates": {
+    "cascadeTransport": "S32_LE between PAWS tap and HiBy OtHiByTrackUtils.write; sampleBits=32, formatType=1. Float32 stays fail-closed for HiBy. PAWS side may quantize Float32 to S32 only after one-way <=0 dB headroom and limiter proof peak<=1.0f. Disable cascade only if S32_LE/S24 are unavailable, not merely because HiBy Float32 is unsupported.",
+    "hOutRoutingLock": {
+      "PURE_BIT_PERFECT": "DECENT_UAC2_DRIVER via DecentUsbAudioOutput",
+      "UNIFIED_MASTER_PAWS_ONLY": "PAWS SINK_TAP -> DECENT_UAC2_DRIVER",
+      "UNIFIED_MASTER_HIBY_ONLY": "UsbExclusiveArbiter releases DECENT_UAC2_DRIVER and grants HIBY_SMART_USB",
+      "UNIFIED_MASTER_CASCADE": "PAWS SINK_TAP -> S32_LE bridge -> HiBy OtHiByTrackUtils.write(sampleBits=32,formatType=1) -> HIBY_SMART_USB; all HiBy OFF returns USB to DECENT_UAC2_DRIVER"
+    },
+    "autoEqDatabase": "KEEP packaged auto_eq.db SHA-256 34d816301f2e7894fdc9434c1860790f1e78665f8c12c4bd64b206bcc9f4de19, 17703 rows, user_version 1001. Do not replace with reference user_version 1032 DB; fix UI/query layer for all 17703 rows in Phase 6.",
+    "phase4CommitEvidenceRequired": [
+      "exact smali/binary proof of native peq_param order [index,on,freq,Q,gain,type]",
+      "Gate P-SCAN symlink verdict and any on-device adjustment",
+      "MSEB unprefixed DspUtil vs prefixed SmartAv split",
+      "HiBy PCM formatType=1 for PCM16/24/32 and unresolved float"
+    ]
+  },
+  "phase4": {
+    "implemented": true,
+    "mseb": "DspUtil unprefixed keys; SmartAv prefixed list retained separately; OnDspAdd/Remove master; per-key NativeSettingState readback",
+    "peq": {
+      "bandArrayOrder": [
+        "index",
+        "on",
+        "frequencyHz",
+        "Q",
+        "gainDb",
+        "filterType"
+      ],
+      "globalKey": "peq_global_param_peq",
+      "filterEnums": {
+        "0": "Low Shelf",
+        "1": "Peaking",
+        "2": "High Shelf"
+      },
+      "response": "two contiguous planes; composite only, selected-band unsupported",
+      "granularSetters": "typed native_setPeqValue in index,on,freq,Q,boost,mode order; peq_param_set_* not used"
+    },
+    "output": {
+      "verifiedPcm": {
+        "PCM16": {
+          "sampleBits": 16,
+          "formatType": 1
+        },
+        "PCM24_PACKED": {
+          "sampleBits": 24,
+          "formatType": 1
+        },
+        "PCM32": {
+          "sampleBits": 32,
+          "formatType": 1
+        }
+      },
+      "float": "UNSUPPORTED/UNRESOLVED_NO_OFFICIAL_FLOAT_CALL_SITE",
+      "lifecycle": "same-format flush retains track, bounded 2000ms writes, 250ms pause watchdog, preferred-device no-throw, 10ms buffer fallback, force-rate-aware reuse, volume domain readback"
+    },
+    "evidence": {
+      "peqOrder": [
+        "hibs_rebranded/smali_classes4/com/auraudio/music/tools/PeakingMixerTools.smali:857-968",
+        "libhibyservice.so@0x171f44-0x1720c0 native log index/on/freq/q/boost/mode"
+      ],
+      "pScan": [
+        "libhibyservice.so@0x1715cc-0x17166c: opendir/readdir, skips bit 2 DT_DIR, accepts case-insensitive .so, does not explicitly reject DT_LNK, dlopen path",
+        "SmartAv.smali:301-328 passes filesDir/Plugins/ to native_init",
+        "runtime SELinux/dlopen gate remains open"
+      ],
+      "msebSplit": [
+        "libhibyservice.so@0x87450 native descriptor unprefixed",
+        "PeakingMixerTools.smali:65-126 prefixed SmartAv array",
+        "native_setIntAttr@0x1687f8-0x168aa8 strips mseb_"
+      ]
+    },
+    "verification": {
+      "tests": {
+        "suites": 213,
+        "total": 1883,
+        "passed": 1882,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1
+      },
+      "sourceAudit": {
+        "objects": 42,
+        "failures": []
+      },
+      "apkAudit": {
+        "objects": 23,
+        "failures": [],
+        "extractNativeLibs": true
+      }
+    }
   }
 }
