@@ -1,23 +1,21 @@
 package com.music.bitchord.playback.reference
 
 import android.content.Context
-import android.os.Build
 import android.util.Log
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.playback.audio.drivers.OutputDriverTelemetry
 import com.music.bitchord.playback.reference.paws.PawsHostRuntime
-import dalvik.system.DexClassLoader
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
-import java.io.IOException
 import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Modifier
 
 /** Exact live state of one native engine, including the real failure cause. */
-enum class NativeLoadState { LOADED_ACTIVE, FAILED, BYPASSED }
+enum class NativeLoadState { LOADED_ACTIVE, LOADED_DEGRADED, FAILED, BYPASSED }
 
 data class NativeEngineStatus(
     val state: NativeLoadState,
@@ -50,15 +48,12 @@ data class ReferenceEngineSnapshot(
 /** Ordered, fail-closed loader for the exact rebranded JNI host DEX archives. */
 object ReferenceEngineLoader {
     private const val TAG = "ReferenceEngineLoader"
-    private const val PAWS_ASSET = "reference/paws_host.apk"
-    private const val HIBY_ASSET = "reference/hiby_host.apk"
 
     private val lock = Any()
     private val mutableStatus = MutableStateFlow(ReferenceEngineSnapshot())
     val status: StateFlow<ReferenceEngineSnapshot> = mutableStatus.asStateFlow()
 
     private var appContext: Context? = null
-    private var pawsLoader: DexClassLoader? = null
     private var pawsRuntime: PawsHostRuntime? = null
     private var hibyRuntime: HibyHostRuntime? = null
     private var loadedMode: ReferenceEngineMode? = null
@@ -89,7 +84,6 @@ object ReferenceEngineLoader {
             closeWriterOnly()
             runCatching { pawsRuntime?.close() }
             pawsRuntime = null
-            pawsLoader = null
             hibyRuntime = null
             loadedMode = mode
             mutableStatus.value = ReferenceEngineSnapshot()
@@ -106,18 +100,28 @@ object ReferenceEngineLoader {
         mutableStatus.value = mutableStatus.value.copy(
             paws = NativeEngineStatus(NativeLoadState.BYPASSED, "Loading libauriscore.so"),
         )
+        var postLoadValidation = false
         try {
             ReferenceNativeBridge.ensureLoaded()
-            val loader = openHost(context, PAWS_ASSET, "paws")
-            loader.loadClass("com.auris.bridge.NativeLoader").getMethod("load").invoke(null)
-            val probe = ReferenceNativeBridge.nativeProbe("auriscore")
-            check(probe == "OK") { probe }
-            pawsLoader = loader
-            pawsRuntime = PawsHostRuntime(loader).also { it.initialize(context) }
+            val apk = HostApkStager(context).stagePaws()
+            val host = EngineClassLoaderHolder.load(context, ReferenceHostSpec.PAWS, apk)
+            postLoadValidation = true
+            val core = verifyCoreLibrary(context, ReferenceHostSpec.PAWS)
+            requireProbeOk(
+                ReferenceNativeBridge.nativeProbeLibrary(
+                    ReferenceHostSpec.PAWS.probeEngine,
+                    core.absolutePath,
+                ),
+                ReferenceHostSpec.PAWS.coreLibraryName,
+            )
+            validatePawsDeclaredMethods(host)
+            val runtime = PawsHostRuntime(host.classLoader)
+            pawsRuntime = runtime
+            runtime.initialize(context)
             mutableStatus.value = mutableStatus.value.copy(
                 paws = NativeEngineStatus(
                     NativeLoadState.LOADED_ACTIVE,
-                    "libauriscore.so and exact com.auris JNI hosts loaded",
+                    "libauriscore.so identity/probe and exact com.auris JNI hosts verified",
                     setOf("Pipeline2", "DSPI", "Reverb", "Resampler", "output.cc"),
                 ),
             )
@@ -126,10 +130,11 @@ object ReferenceEngineLoader {
             val reason = rootCause(error)
             runCatching { pawsRuntime?.close() }
             pawsRuntime = null
+            val state = if (postLoadValidation) NativeLoadState.LOADED_DEGRADED else NativeLoadState.FAILED
             mutableStatus.update {
-                it.copy(paws = NativeEngineStatus(NativeLoadState.FAILED, reason))
+                it.copy(paws = NativeEngineStatus(state, reason))
             }
-            Log.e(TAG, "PAWS INIT FAILED: $reason", error)
+            Log.e(TAG, "PAWS ${if (postLoadValidation) "POST-LOAD DEGRADED" else "INIT FAILED"}: $reason", error)
         }
     }
 
@@ -137,21 +142,38 @@ object ReferenceEngineLoader {
         mutableStatus.value = mutableStatus.value.copy(
             hiby = NativeEngineStatus(NativeLoadState.BYPASSED, "Loading libhibyservice.so"),
         )
+        var postLoadValidation = false
         try {
             ReferenceNativeBridge.ensureLoaded()
-            extractPlugins(context)
-            val loader = openHost(context, HIBY_ASSET, "hiby")
-            loader.loadClass("com.hiby.music.sdk.bridge.NativeLoader").getMethod("load").invoke(null)
-            val probe = ReferenceNativeBridge.nativeProbe("hibyservice")
-            check(probe == "OK") { probe }
-            hibyRuntime = HibyHostRuntime(loader).also {
-                it.initialize(context)
-                it.applyOutputRules()
-            }
+            val pluginLinks = HibyPluginSymlinker(context).linkPlugins()
+            val apk = HostApkStager(context).stageHiby()
+            val host = EngineClassLoaderHolder.load(context, ReferenceHostSpec.HIBY, apk)
+            postLoadValidation = true
+            val core = verifyCoreLibrary(context, ReferenceHostSpec.HIBY)
+            requireProbeOk(
+                ReferenceNativeBridge.nativeProbeLibrary(
+                    ReferenceHostSpec.HIBY.probeEngine,
+                    core.absolutePath,
+                ),
+                ReferenceHostSpec.HIBY.coreLibraryName,
+            )
+            validateHibyDeclaredMethods(host)
+            // Static P-SCAN evidence only permits this candidate. ACTIVE requires
+            // all four actual link paths to dlopen/close in the runtime probe.
+            requireProbeOk(
+                ReferenceNativeBridge.nativeProbeHibyPlugins(
+                    pluginLinks.map { it.absolutePath }.toTypedArray(),
+                ),
+                "HiBy plugin symlinks",
+            )
+            val runtime = HibyHostRuntime(host.classLoader)
+            hibyRuntime = runtime
+            runtime.initialize(context)
+            runtime.applyOutputRules()
             mutableStatus.value = mutableStatus.value.copy(
                 hiby = NativeEngineStatus(
                     NativeLoadState.LOADED_ACTIVE,
-                    "libhibyservice.so, SmartAv, DspUtil and OtHiByTrackUtils ready",
+                    "libhibyservice.so, exact JNI hosts and four plugin links verified",
                     setOf("MSEB", "PEQ Combined", "OtHiByTrackUtils", "DSD", "USB"),
                 ),
             )
@@ -159,54 +181,74 @@ object ReferenceEngineLoader {
         } catch (error: Throwable) {
             val reason = rootCause(error)
             hibyRuntime = null
+            val state = if (postLoadValidation) NativeLoadState.LOADED_DEGRADED else NativeLoadState.FAILED
             mutableStatus.value = mutableStatus.value.copy(
-                hiby = NativeEngineStatus(NativeLoadState.FAILED, reason),
+                hiby = NativeEngineStatus(state, reason),
             )
-            Log.e(TAG, "HIBY INIT FAILED: $reason", error)
+            Log.e(TAG, "HIBY ${if (postLoadValidation) "POST-LOAD DEGRADED" else "INIT FAILED"}: $reason", error)
         }
     }
 
-    private fun openHost(context: Context, assetName: String, id: String): DexClassLoader {
-        val directory = File(context.codeCacheDir, "reference-engines").apply { mkdirs() }
-        val host = File(directory, "$id-host.apk")
-        copyAssetAtomic(context, assetName, host)
-        val optimized = File(directory, "$id-dex").apply { mkdirs() }
-        return DexClassLoader(
-            host.absolutePath,
-            optimized.absolutePath,
-            context.applicationInfo.nativeLibraryDir,
-            ReferenceEngineLoader::class.java.classLoader,
+    private fun verifyCoreLibrary(context: Context, spec: ReferenceHostSpec): File {
+        val core = File(context.applicationInfo.nativeLibraryDir, spec.coreLibraryName).absoluteFile
+        val actualSha256 = sha256Hex(core)
+        check(actualSha256 == spec.coreLibrarySha256) {
+            "${core.absolutePath} SHA-256 mismatch: expected=${spec.coreLibrarySha256} actual=$actualSha256"
+        }
+        return core
+    }
+
+    private fun requireProbeOk(result: String, label: String) {
+        check(result == "OK" || result.startsWith("OK|")) { "$label probe failed: $result" }
+    }
+
+    private fun validatePawsDeclaredMethods(host: LoadedHost) {
+        requireDeclaredNativeMethod(
+            host,
+            "com.auris.audioplayer.processing.Pipeline2",
+            "native_create",
+            emptyArray(),
+            java.lang.Long.TYPE,
+        )
+        requireDeclaredNativeMethod(
+            host,
+            "com.auris.equalizer.eq.PeqNativeUtils",
+            "setParameter",
+            arrayOf(Any::class.java, ByteArray::class.java),
+            Integer.TYPE,
         )
     }
 
-    private fun extractPlugins(context: Context) {
-        val abi = Build.SUPPORTED_ABIS.firstOrNull { it == "arm64-v8a" || it == "armeabi-v7a" }
-            ?: throw IOException("No supported PAWS/HiBy ABI in ${Build.SUPPORTED_ABIS.joinToString()}")
-        val destination = File(context.filesDir, "Plugins").apply { mkdirs() }
-        context.assets.list("Plugins/$abi").orEmpty().forEach { name ->
-            copyAssetAtomic(context, "Plugins/$abi/$name", File(destination, name))
-        }
+    private fun validateHibyDeclaredMethods(host: LoadedHost) {
+        requireDeclaredNativeMethod(
+            host,
+            "com.hiby.music.sdk.SmartAv",
+            "native_setObjectAttr",
+            arrayOf(String::class.java, Any::class.java),
+            Void.TYPE,
+        )
+        requireDeclaredNativeMethod(
+            host,
+            "com.hiby.music.sdk.util.OtHiByTrackUtils",
+            "createTrack",
+            arrayOf(Integer.TYPE, Integer.TYPE, Integer.TYPE, Integer.TYPE),
+            Integer.TYPE,
+        )
     }
 
-    private fun copyAssetAtomic(context: Context, assetName: String, destination: File) {
-        destination.parentFile?.mkdirs()
-        val temporary = File(destination.parentFile, "${destination.name}.tmp")
-        try {
-            context.assets.open(assetName).use { input ->
-                temporary.outputStream().use { output -> input.copyTo(output) }
-            }
-            if (destination.exists() && destination.length() == temporary.length() && destination.readBytes().contentEquals(temporary.readBytes())) {
-                temporary.delete()
-                return
-            }
-            if (!temporary.renameTo(destination)) {
-                temporary.copyTo(destination, overwrite = true)
-                temporary.delete()
-            }
-        } catch (error: Throwable) {
-            temporary.delete()
-            throw IOException("Unable to extract $assetName: ${rootCause(error)}", error)
+    private fun requireDeclaredNativeMethod(
+        host: LoadedHost,
+        className: String,
+        methodName: String,
+        parameterTypes: Array<Class<*>>,
+        returnType: Class<*>,
+    ) {
+        val method = host.classLoader.loadClass(className)
+            .getDeclaredMethod(methodName, *parameterTypes)
+        check(method.returnType == returnType) {
+            "$className.$methodName return type ${method.returnType.name}, expected ${returnType.name}"
         }
+        check(Modifier.isNative(method.modifiers)) { "$className.$methodName is not native" }
     }
 
     fun markHibyOutput(
@@ -246,7 +288,6 @@ object ReferenceEngineLoader {
             runCatching { pawsRuntime?.close() }
             pawsRuntime = null
             hibyRuntime = null
-            pawsLoader = null
             val detail = if (bitPerfect) "BIT-PERFECT DIRECT" else "Quality Options OFF"
             mutableStatus.value = ReferenceEngineSnapshot(
                 paws = NativeEngineStatus(NativeLoadState.BYPASSED, detail),

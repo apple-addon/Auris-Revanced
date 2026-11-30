@@ -2,6 +2,9 @@ package com.music.bitchord.playback.reference
 
 import com.music.bitchord.data.settings.ReferenceEngineMode
 
+fun NativeLoadState.isNativeLoadFailure(): Boolean =
+    this == NativeLoadState.FAILED || this == NativeLoadState.LOADED_DEGRADED
+
 /** Pure state labels used by both the pipeline UI and JVM contract tests. */
 fun referenceTelemetrySummary(
     qualityOptions: Boolean,
@@ -12,7 +15,7 @@ fun referenceTelemetrySummary(
     return when (mode) {
         ReferenceEngineMode.BIT_PERFECT -> "BIT-PERFECT DIRECT"
         ReferenceEngineMode.POWERAMP -> when {
-            snapshot.paws.state == NativeLoadState.FAILED -> "INIT FAILED: ${snapshot.paws.detail}"
+            snapshot.paws.state.isNativeLoadFailure() -> "INIT FAILED: ${snapshot.paws.detail}"
             snapshot.pawsOutput.failure != null -> snapshot.pawsOutput.failure!!
             snapshot.pawsOutputActive -> "PAWS NATIVE ACTIVE"
             snapshot.pawsOutput.state == NativeStreamState.OPEN -> "PAWS GRAPH READY / WAITING FOR PCM"
@@ -20,7 +23,7 @@ fun referenceTelemetrySummary(
             else -> "PAWS BYPASSED: ${snapshot.paws.detail}"
         }
         ReferenceEngineMode.HIBY -> when {
-            snapshot.hiby.state == NativeLoadState.FAILED -> "INIT FAILED: ${snapshot.hiby.detail}"
+            snapshot.hiby.state.isNativeLoadFailure() -> "INIT FAILED: ${snapshot.hiby.detail}"
             snapshot.hibyOutput.failure != null -> snapshot.hibyOutput.failure!!
             snapshot.hibyOutputActive -> "HIBY NATIVE ACTIVE"
             snapshot.hibyOutput.state == NativeStreamState.OPEN -> "HIBY OUTPUT READY / WAITING FOR PCM"
@@ -29,7 +32,7 @@ fun referenceTelemetrySummary(
         }
         ReferenceEngineMode.HYBRID -> {
             val engineFailure = listOf(snapshot.paws, snapshot.hiby)
-                .firstOrNull { it.state == NativeLoadState.FAILED }
+                .firstOrNull { it.state.isNativeLoadFailure() }
             val streamFailure = snapshot.pawsOutput.failure ?: snapshot.hibyOutput.failure
             when {
                 engineFailure != null -> "INIT FAILED: ${engineFailure.detail}"

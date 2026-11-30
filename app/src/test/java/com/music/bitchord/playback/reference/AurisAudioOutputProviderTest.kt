@@ -25,7 +25,7 @@ import java.nio.ByteBuffer
 
 @OptIn(UnstableApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], application = Application::class)
+@Config(sdk = [34], application = Application::class)
 class AurisAudioOutputProviderTest {
     private var previousQualityOptions = false
     private lateinit var previousMode: ReferenceEngineMode

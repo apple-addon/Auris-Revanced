@@ -15,6 +15,8 @@ object ReferenceNativeBridge {
     }
 
     external fun nativeProbe(engine: String): String
+    external fun nativeProbeLibrary(engine: String, absolutePath: String): String
+    external fun nativeProbeHibyPlugins(pluginAbsolutePaths: Array<String>): String
     external fun nativePrepareHibyBuffer(capacityBytes: Int): Int
     external fun nativeCreateHibyTrack(sampleRate: Int, channels: Int, sampleBits: Int, formatType: Int): Int
     external fun nativeWriteHibyPcm(buffer: ByteBuffer, byteCount: Int): Int

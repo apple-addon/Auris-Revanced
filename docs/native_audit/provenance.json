@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAtUtc": "2026-11-29T13:21:41.118772+00:00",
+  "generatedAtUtc": "2026-11-30T05:20:53.283446+00:00",
   "project": {
     "repository": "apple-addon/Auris-Revanced",
     "branch": "Exclusive-V2",
@@ -57,6 +57,20 @@
     "Sound Field.so": "libhiby_plugin_sound_field.so"
   },
   "artifacts": [
+    {
+      "scope": "app",
+      "path": "app/src/main/assets/reference/hiby_host.apk",
+      "sizeBytes": 17226424,
+      "sha256": "0efb9a381ee3e003328d240c59d5b4e6ed15b872aae7d397e75b6b02baa077c3",
+      "kind": "apk"
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/assets/reference/paws_host.apk",
+      "sizeBytes": 3166815,
+      "sha256": "94b419babea5ad7bf6b94803bc7fb2a595e7d5dff52ccb7e3ca6be73a96cc69a",
+      "kind": "apk"
+    },
     {
       "scope": "app",
       "path": "app/src/main/jniLibs/arm64-v8a/libauriscore.so",
@@ -149,6 +163,112 @@
         ],
         "gnuRelro": true,
         "exportedFuncCount": 79
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/arm64-v8a/libhiby_plugin_balance.so",
+      "sizeBytes": 9296,
+      "sha256": "96422655a31d8fc5c6c119bc32425f040171d655bb5a246c85104f717af4a296",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libBalance.so",
+        "needed": [
+          "libc.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 0
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/arm64-v8a/libhiby_plugin_efos_spatializer.so",
+      "sizeBytes": 458072,
+      "sha256": "d78e105bcd6e51828a6193df647f408cc9092c4d58ec5b39a0a46137a6df84ac",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libEFOSpatializer.so",
+        "needed": [
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 0
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/arm64-v8a/libhiby_plugin_efos_virtualizer.so",
+      "sizeBytes": 190528,
+      "sha256": "d53e084032c132a84b42d7856a6b1c3d196b57f2cca67ccffed21f6e13209093",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libEFOSVirtualizer.so",
+        "needed": [
+          "libc.so",
+          "libm.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 0
+      }
+    },
+    {
+      "scope": "app",
+      "path": "app/src/main/jniLibs/arm64-v8a/libhiby_plugin_sound_field.so",
+      "sizeBytes": 8304,
+      "sha256": "1f8b83198bbdecb12d2f693e99ebfcd97f1f69259623efc46b943f8239b7c2e0",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libSound_field.so",
+        "needed": [
+          "libc.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 0
       }
     },
     {
@@ -559,362 +679,6 @@
         ],
         "gnuRelro": true,
         "exportedFuncCount": 10
-      }
-    },
-    {
-      "scope": "app",
-      "path": "app/src/main/assets/Plugins/arm64-v8a/Balance.so",
-      "sizeBytes": 9296,
-      "sha256": "96422655a31d8fc5c6c119bc32425f040171d655bb5a246c85104f717af4a296",
-      "kind": "sharedObject",
-      "elf": {
-        "elfClass": 64,
-        "endianness": "little",
-        "machine": "EM_AARCH64",
-        "soname": "libBalance.so",
-        "needed": [
-          "libc.so",
-          "libm.so"
-        ],
-        "bindNow": true,
-        "flags1Now": true,
-        "loadAlignments": [
-          "0x4000",
-          "0x4000",
-          "0x4000"
-        ],
-        "gnuRelro": true,
-        "exportedFuncCount": 0
-      }
-    },
-    {
-      "scope": "app",
-      "path": "app/src/main/assets/Plugins/arm64-v8a/EFOSVirtualizer V1.86.so",
-      "sizeBytes": 190528,
-      "sha256": "d53e084032c132a84b42d7856a6b1c3d196b57f2cca67ccffed21f6e13209093",
-      "kind": "sharedObject",
-      "elf": {
-        "elfClass": 64,
-        "endianness": "little",
-        "machine": "EM_AARCH64",
-        "soname": "libEFOSVirtualizer.so",
-        "needed": [
-          "libc.so",
-          "libm.so",
-          "libdl.so"
-        ],
-        "bindNow": true,
-        "flags1Now": true,
-        "loadAlignments": [
-          "0x4000",
-          "0x4000",
-          "0x4000"
-        ],
-        "gnuRelro": true,
-        "exportedFuncCount": 0
-      }
-    },
-    {
-      "scope": "app",
-      "path": "app/src/main/assets/Plugins/arm64-v8a/EFOSpatializer V1.62.so",
-      "sizeBytes": 458072,
-      "sha256": "d78e105bcd6e51828a6193df647f408cc9092c4d58ec5b39a0a46137a6df84ac",
-      "kind": "sharedObject",
-      "elf": {
-        "elfClass": 64,
-        "endianness": "little",
-        "machine": "EM_AARCH64",
-        "soname": "libEFOSpatializer.so",
-        "needed": [
-          "libc.so",
-          "libm.so",
-          "libdl.so"
-        ],
-        "bindNow": true,
-        "flags1Now": true,
-        "loadAlignments": [
-          "0x4000",
-          "0x4000",
-          "0x4000"
-        ],
-        "gnuRelro": true,
-        "exportedFuncCount": 0
-      }
-    },
-    {
-      "scope": "app",
-      "path": "app/src/main/assets/Plugins/arm64-v8a/Sound Field.so",
-      "sizeBytes": 8304,
-      "sha256": "1f8b83198bbdecb12d2f693e99ebfcd97f1f69259623efc46b943f8239b7c2e0",
-      "kind": "sharedObject",
-      "elf": {
-        "elfClass": 64,
-        "endianness": "little",
-        "machine": "EM_AARCH64",
-        "soname": "libSound_field.so",
-        "needed": [
-          "libc.so",
-          "libm.so"
-        ],
-        "bindNow": true,
-        "flags1Now": true,
-        "loadAlignments": [
-          "0x4000",
-          "0x4000",
-          "0x4000"
-        ],
-        "gnuRelro": true,
-        "exportedFuncCount": 0
-      }
-    },
-    {
-      "scope": "app",
-      "path": "app/src/main/assets/Plugins/armeabi-v7a/Balance.so",
-      "sizeBytes": 6200,
-      "sha256": "9088cb52c0703d5a5bce894919284d50d16d7e4238086e7f07fb53ece603cfd7",
-      "kind": "sharedObject",
-      "elf": {
-        "elfClass": 32,
-        "endianness": "little",
-        "machine": "EM_ARM",
-        "soname": "libBalance.so",
-        "needed": [
-          "libc.so",
-          "libm.so"
-        ],
-        "bindNow": true,
-        "flags1Now": true,
-        "loadAlignments": [
-          "0x4000",
-          "0x4000",
-          "0x4000"
-        ],
-        "gnuRelro": true,
-        "exportedFuncCount": 0
-      }
-    },
-    {
-      "scope": "app",
-      "path": "app/src/main/assets/Plugins/armeabi-v7a/EFOSVirtualizer V1.86.so",
-      "sizeBytes": 187720,
-      "sha256": "da56c1dd46f2c9b9ec346ab13eacff8d9f1866a01591218b373c1ce2cd5825a6",
-      "kind": "sharedObject",
-      "elf": {
-        "elfClass": 32,
-        "endianness": "little",
-        "machine": "EM_ARM",
-        "soname": "libEFOSVirtualizer.so",
-        "needed": [
-          "libc.so",
-          "libm.so",
-          "libdl.so"
-        ],
-        "bindNow": true,
-        "flags1Now": true,
-        "loadAlignments": [
-          "0x4000",
-          "0x4000",
-          "0x4000"
-        ],
-        "gnuRelro": true,
-        "exportedFuncCount": 0
-      }
-    },
-    {
-      "scope": "app",
-      "path": "app/src/main/assets/Plugins/armeabi-v7a/EFOSpatializer V1.62.so",
-      "sizeBytes": 449440,
-      "sha256": "e970b2a11d1be6ca9e85d05700fab6d4f4545f099fd8420fa3ca6ef3a3b57064",
-      "kind": "sharedObject",
-      "elf": {
-        "elfClass": 32,
-        "endianness": "little",
-        "machine": "EM_ARM",
-        "soname": "libEFOSpatializer.so",
-        "needed": [
-          "libc.so",
-          "libm.so",
-          "libdl.so"
-        ],
-        "bindNow": true,
-        "flags1Now": true,
-        "loadAlignments": [
-          "0x4000",
-          "0x4000",
-          "0x4000"
-        ],
-        "gnuRelro": true,
-        "exportedFuncCount": 0
-      }
-    },
-    {
-      "scope": "app",
-      "path": "app/src/main/assets/Plugins/armeabi-v7a/Sound field.so",
-      "sizeBytes": 5828,
-      "sha256": "dc355b7b55d9365e9b75357f50c3896be621d78893c11b36889a86bd2b75f310",
-      "kind": "sharedObject",
-      "elf": {
-        "elfClass": 32,
-        "endianness": "little",
-        "machine": "EM_ARM",
-        "soname": "libSound_field.so",
-        "needed": [
-          "libc.so",
-          "libm.so"
-        ],
-        "bindNow": true,
-        "flags1Now": true,
-        "loadAlignments": [
-          "0x4000",
-          "0x4000",
-          "0x4000"
-        ],
-        "gnuRelro": true,
-        "exportedFuncCount": 0
-      }
-    },
-    {
-      "scope": "app",
-      "path": "app/src/main/assets/reference/hiby_host.apk",
-      "sizeBytes": 17226674,
-      "sha256": "a4a0c0fb37712eded49ec324ce5e0ad43f4e927345031a85ab1de36cab4a6cc6",
-      "kind": "apk"
-    },
-    {
-      "scope": "app",
-      "path": "app/src/main/assets/reference/paws_host.apk",
-      "sizeBytes": 3166609,
-      "sha256": "bd1d879d6a21913ba2067ce09fdb65550f8e56e2fb04179dd9fea0537cdd763c",
-      "kind": "apk"
-    },
-    {
-      "scope": "paws_v2_decoded",
-      "path": "paws_v2_decoded/lib/arm64-v8a/libffmpeg_neon.so",
-      "sizeBytes": 2223880,
-      "sha256": "391e30e11b1d4844cd986afdba3330994c74266412f6a5c3ea3541ff4473f007",
-      "kind": "sharedObject",
-      "elf": {
-        "elfClass": 64,
-        "endianness": "little",
-        "machine": "EM_AARCH64",
-        "soname": "libffmpeg_neon.so",
-        "needed": [
-          "libm.so",
-          "liblog.so",
-          "libz.so",
-          "libc.so",
-          "libdl.so"
-        ],
-        "bindNow": true,
-        "flags1Now": true,
-        "loadAlignments": [
-          "0x4000",
-          "0x4000",
-          "0x4000"
-        ],
-        "gnuRelro": true,
-        "exportedFuncCount": 87
-      }
-    },
-    {
-      "scope": "paws_v2_decoded",
-      "path": "paws_v2_decoded/lib/arm64-v8a/libpowerampcore.so",
-      "sizeBytes": 4674456,
-      "sha256": "0f7b78c47aa315a5f0d4712c849d296e01cd4d599ef811799f84b59638542dc9",
-      "kind": "sharedObject",
-      "elf": {
-        "elfClass": 64,
-        "endianness": "little",
-        "machine": "EM_AARCH64",
-        "soname": "libpowerampcore.so",
-        "needed": [
-          "libffmpeg_neon.so",
-          "libandroid.so",
-          "liblog.so",
-          "libz.so",
-          "libdl.so",
-          "libc.so",
-          "libOpenSLES.so",
-          "libmediandk.so",
-          "libjnigraphics.so",
-          "libEGL.so",
-          "libGLESv2.so",
-          "libm.so"
-        ],
-        "bindNow": true,
-        "flags1Now": true,
-        "loadAlignments": [
-          "0x4000",
-          "0x4000",
-          "0x4000"
-        ],
-        "gnuRelro": true,
-        "exportedFuncCount": 17
-      }
-    },
-    {
-      "scope": "paws_v2_decoded",
-      "path": "paws_v2_decoded/lib/armeabi-v7a/libffmpeg_neon.so",
-      "sizeBytes": 2489336,
-      "sha256": "52aec6bbf7c6fb61d9bdd04692f037545e369a9e95f180d1802270eea259dd40",
-      "kind": "sharedObject",
-      "elf": {
-        "elfClass": 32,
-        "endianness": "little",
-        "machine": "EM_ARM",
-        "soname": "libffmpeg_neon.so",
-        "needed": [
-          "libm.so",
-          "liblog.so",
-          "libz.so",
-          "libc.so",
-          "libdl.so"
-        ],
-        "bindNow": true,
-        "flags1Now": true,
-        "loadAlignments": [
-          "0x1000",
-          "0x1000",
-          "0x1000"
-        ],
-        "gnuRelro": true,
-        "exportedFuncCount": 87
-      }
-    },
-    {
-      "scope": "paws_v2_decoded",
-      "path": "paws_v2_decoded/lib/armeabi-v7a/libpowerampcore.so",
-      "sizeBytes": 3771672,
-      "sha256": "ca40787f5a7f45f80310a57637e55831ae643a2690b667106e3c157805b5fdea",
-      "kind": "sharedObject",
-      "elf": {
-        "elfClass": 32,
-        "endianness": "little",
-        "machine": "EM_ARM",
-        "soname": "libpowerampcore.so",
-        "needed": [
-          "libffmpeg_neon.so",
-          "libandroid.so",
-          "liblog.so",
-          "libz.so",
-          "libdl.so",
-          "libc.so",
-          "libOpenSLES.so",
-          "libmediandk.so",
-          "libjnigraphics.so",
-          "libEGL.so",
-          "libGLESv2.so",
-          "libm.so"
-        ],
-        "bindNow": true,
-        "flags1Now": true,
-        "loadAlignments": [
-          "0x1000",
-          "0x1000",
-          "0x1000"
-        ],
-        "gnuRelro": true,
-        "exportedFuncCount": 17
       }
     },
     {
@@ -1956,6 +1720,136 @@
         "gnuRelro": true,
         "exportedFuncCount": 53
       }
+    },
+    {
+      "scope": "paws_v2_decoded",
+      "path": "paws_v2_decoded/lib/arm64-v8a/libffmpeg_neon.so",
+      "sizeBytes": 2223880,
+      "sha256": "391e30e11b1d4844cd986afdba3330994c74266412f6a5c3ea3541ff4473f007",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libffmpeg_neon.so",
+        "needed": [
+          "libm.so",
+          "liblog.so",
+          "libz.so",
+          "libc.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 87
+      }
+    },
+    {
+      "scope": "paws_v2_decoded",
+      "path": "paws_v2_decoded/lib/arm64-v8a/libpowerampcore.so",
+      "sizeBytes": 4674456,
+      "sha256": "0f7b78c47aa315a5f0d4712c849d296e01cd4d599ef811799f84b59638542dc9",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 64,
+        "endianness": "little",
+        "machine": "EM_AARCH64",
+        "soname": "libpowerampcore.so",
+        "needed": [
+          "libffmpeg_neon.so",
+          "libandroid.so",
+          "liblog.so",
+          "libz.so",
+          "libdl.so",
+          "libc.so",
+          "libOpenSLES.so",
+          "libmediandk.so",
+          "libjnigraphics.so",
+          "libEGL.so",
+          "libGLESv2.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x4000",
+          "0x4000",
+          "0x4000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 17
+      }
+    },
+    {
+      "scope": "paws_v2_decoded",
+      "path": "paws_v2_decoded/lib/armeabi-v7a/libffmpeg_neon.so",
+      "sizeBytes": 2489336,
+      "sha256": "52aec6bbf7c6fb61d9bdd04692f037545e369a9e95f180d1802270eea259dd40",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libffmpeg_neon.so",
+        "needed": [
+          "libm.so",
+          "liblog.so",
+          "libz.so",
+          "libc.so",
+          "libdl.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x1000",
+          "0x1000",
+          "0x1000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 87
+      }
+    },
+    {
+      "scope": "paws_v2_decoded",
+      "path": "paws_v2_decoded/lib/armeabi-v7a/libpowerampcore.so",
+      "sizeBytes": 3771672,
+      "sha256": "ca40787f5a7f45f80310a57637e55831ae643a2690b667106e3c157805b5fdea",
+      "kind": "sharedObject",
+      "elf": {
+        "elfClass": 32,
+        "endianness": "little",
+        "machine": "EM_ARM",
+        "soname": "libpowerampcore.so",
+        "needed": [
+          "libffmpeg_neon.so",
+          "libandroid.so",
+          "liblog.so",
+          "libz.so",
+          "libdl.so",
+          "libc.so",
+          "libOpenSLES.so",
+          "libmediandk.so",
+          "libjnigraphics.so",
+          "libEGL.so",
+          "libGLESv2.so",
+          "libm.so"
+        ],
+        "bindNow": true,
+        "flags1Now": true,
+        "loadAlignments": [
+          "0x1000",
+          "0x1000",
+          "0x1000"
+        ],
+        "gnuRelro": true,
+        "exportedFuncCount": 17
+      }
     }
   ],
   "dataAssets": [
@@ -1971,5 +1865,11 @@
       "sizeBytes": 8458240,
       "sha256": "a446c0223ff9d89013ca6d05bd3e54ee80347dd2ae5492011351856e50e85eae"
     }
-  ]
+  ],
+  "phase1Packaging": {
+    "abi": "arm64-v8a",
+    "minSdk": 29,
+    "writableAssetPluginsRemoved": true,
+    "hostLoadersRebuiltWithLoadOrdered": true
+  }
 }

@@ -54,6 +54,20 @@ class ReferenceEnginePolicyTest {
     }
 
     @Test
+    fun `post load validation failure remains visible and fail closed`() {
+        val reason = "SHA-256 mismatch: loaded core is not proven"
+        val snapshot = ReferenceEngineSnapshot(
+            paws = NativeEngineStatus(NativeLoadState.LOADED_DEGRADED, reason),
+            pawsOutput = activeStream(),
+        )
+        assertEquals(
+            "INIT FAILED: $reason",
+            referenceTelemetrySummary(true, ReferenceEngineMode.POWERAMP, snapshot),
+        )
+        assertTrue(snapshot.paws.state.isNativeLoadFailure())
+    }
+
+    @Test
     fun `PAWS open primes silently and first PCM frame activates`() {
         val snapshot = ReferenceEngineSnapshot(paws = loadedPaws())
         assertEquals("PAWS NATIVE READY", referenceTelemetrySummary(true, ReferenceEngineMode.POWERAMP, snapshot))

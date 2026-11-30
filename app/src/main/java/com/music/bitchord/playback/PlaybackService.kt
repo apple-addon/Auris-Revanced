@@ -120,6 +120,7 @@ import com.music.bitchord.playback.reference.HibyNativeTrackWriter
 import com.music.bitchord.playback.reference.NativeLoadState
 import com.music.bitchord.playback.reference.NativeStreamState
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
+import com.music.bitchord.playback.reference.isNativeLoadFailure
 import com.music.bitchord.playback.reference.paws.PawsControlState
 import com.music.bitchord.playback.reference.paws.PawsEqBand
 import com.music.bitchord.data.settings.ReferenceEngineMode
@@ -1182,11 +1183,11 @@ class PlaybackService : MediaLibraryService() {
             val snapshot = ReferenceEngineLoader.status.value
             val nativeFailure = AppSettings.qualityOptions.value && when (AppSettings.referenceEngineMode.value) {
                 ReferenceEngineMode.POWERAMP ->
-                    snapshot.paws.state == NativeLoadState.FAILED || snapshot.pawsOutput.state == NativeStreamState.FAILED
+                    snapshot.paws.state.isNativeLoadFailure() || snapshot.pawsOutput.state == NativeStreamState.FAILED
                 ReferenceEngineMode.HIBY ->
-                    snapshot.hiby.state == NativeLoadState.FAILED || snapshot.hibyOutput.state == NativeStreamState.FAILED
+                    snapshot.hiby.state.isNativeLoadFailure() || snapshot.hibyOutput.state == NativeStreamState.FAILED
                 ReferenceEngineMode.HYBRID ->
-                    snapshot.paws.state == NativeLoadState.FAILED || snapshot.hiby.state == NativeLoadState.FAILED ||
+                    snapshot.paws.state.isNativeLoadFailure() || snapshot.hiby.state.isNativeLoadFailure() ||
                         snapshot.pawsOutput.state == NativeStreamState.FAILED || snapshot.hibyOutput.state == NativeStreamState.FAILED
                 ReferenceEngineMode.BIT_PERFECT -> false
             }

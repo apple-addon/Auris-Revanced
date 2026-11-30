@@ -63,6 +63,24 @@ class AudioPipelineExtensionModelTest {
     }
 
     @Test
+    fun `degraded engine cannot show active PCM or hide validation reason`() {
+        val reason = "plugin symlink dlopen denied"
+        val model = buildAudioPipelineExtension(
+            qualityOptions = true,
+            mode = ReferenceEngineMode.HIBY,
+            engines = ReferenceEngineSnapshot(
+                hiby = NativeEngineStatus(NativeLoadState.LOADED_DEGRADED, reason),
+                hibyOutput = activeStream(),
+            ),
+        )
+
+        assertEquals("INIT FAILED: $reason", model.summary)
+        assertEquals(AudioPipelineStatus.FAILED, model.summaryStatus)
+        assertTrue(model.badges.none { it.status == AudioPipelineStatus.ACTIVE })
+        assertEquals(reason, model.badges.single { it.owner == NativeEngineBadgeOwner.HIBY }.detail)
+    }
+
+    @Test
     fun `PAWS active badge requires real PCM evidence`() {
         val engines = ReferenceEngineSnapshot(
             paws = NativeEngineStatus(NativeLoadState.LOADED_ACTIVE, "libauriscore.so loaded"),

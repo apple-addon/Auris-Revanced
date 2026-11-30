@@ -16,6 +16,13 @@ list(APPEND JAMESDSP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/cpthread.c")
 
 add_library(jamesdsp STATIC ${JAMESDSP_SOURCES})
 set_target_properties(jamesdsp PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# A static archive has no final link step; propagate the required hardening to
+# the shared JNI target that consumes this target.
+target_link_options(jamesdsp INTERFACE
+    "-Wl,-z,max-page-size=16384"
+    "-Wl,-z,common-page-size=16384"
+    "-Wl,-z,relro"
+    "-Wl,-z,now")
 target_compile_options(jamesdsp PRIVATE
     -O3
     -ffast-math
@@ -40,7 +47,10 @@ target_compile_options(bitchord_jamesdsp PRIVATE
     -ffast-math
     -fvisibility=hidden)
 target_link_options(bitchord_jamesdsp PRIVATE
-    "-Wl,-z,max-page-size=16384")
+    "-Wl,-z,max-page-size=16384"
+    "-Wl,-z,common-page-size=16384"
+    "-Wl,-z,relro"
+    "-Wl,-z,now")
 
 find_library(jamesdsp_log-lib log)
 target_link_libraries(bitchord_jamesdsp jamesdsp ${jamesdsp_log-lib})

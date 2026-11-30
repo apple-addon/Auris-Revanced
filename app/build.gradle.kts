@@ -71,25 +71,12 @@ val listenTogetherServer: String = (
 val betaSuffix = ""
 
 /*
- * Which ABIs this build produces. arm64-v8a only by default: the drafts
- * are sideloaded on modern phones, and the other splits were most of the
- * native build and packaging time for architectures nobody installs here.
- * The universal APK is off for the same reason — with one ABI it is a
- * second copy of the same bytes.
- *
- * Nothing is lost from the APK itself: dex, resources and R8 output are
- * per-variant, and the only per-ABI payload is the .so set, which is the
- * same code for every arm64 phone. A build that needs the other ABIs asks
- * for them:
- *
- *   ./gradlew :app:assembleDevRelease \
- *     -Pauris.abis=armeabi-v7a,arm64-v8a,x86_64 -Pauris.universal=true
+ * The PAWS/HiBy reference engines and plugins are verified on ARM64 only.
+ * Do not accept ABI/universal overrides: an unverified split could otherwise
+ * re-enable native payloads whose contracts have never been audited.
  */
-val targetAbis = (providers.gradleProperty("auris.abis").orNull ?: "arm64-v8a")
-    .split(',')
-    .map(String::trim)
-    .filter { it.isNotEmpty() }
-val universalApk = providers.gradleProperty("auris.universal").orNull?.toBoolean() ?: false
+val targetAbis = listOf("arm64-v8a")
+val universalApk = false
 
 /* Optional compile-time shortcut; release builds are optimized by default. */
 val fastApk = providers.gradleProperty("auris.fastApk").orNull == "true"
@@ -116,9 +103,8 @@ android {
 
     defaultConfig {
         applicationId = "com.music.bitchord"
-        // 26 keeps reach wide; real-time blur (RenderEffect) kicks in on API 31+,
-        // Haze falls back to a translucent scrim below that.
-        minSdk = 26
+        // The verified ARM64 native packaging contract starts at API 29.
+        minSdk = 29
         targetSdk = 36
         versionCode = 164
         versionName = "3.1.7"
@@ -271,6 +257,7 @@ android {
             // download is far smaller; they are extracted once at install.
             // The big win is libonnxruntime.so (~27 MB stored -> ~10 MB).
             useLegacyPackaging = true
+            keepDebugSymbols += setOf("**/libauriscore.so", "**/libhibyservice.so")
         }
     }
     androidResources {
@@ -611,3 +598,72 @@ val verifyDevInstall = tasks.register("verifyDevInstall") {
     }
 }
 tasks.matching { it.name == "installDevDebug" }.configureEach { finalizedBy(verifyDevInstall) }
+
+/*
+ * Host-only native contract audit. The script parses ELF/APK structures with the
+ * Python standard library, so the default python3 works without pyelftools and
+ * without a venv; no ARM .so is ever loaded or executed. The source audit needs
+ * no APK and no clean native rebuild.
+ */
+val verifyNativeContracts = tasks.register<org.gradle.api.tasks.Exec>("verifyNativeContracts") {
+    group = "verification"
+    description = "Audits checked-in ARM64 native prebuilts, filenames and provenance without packaging an APK."
+    val script = rootProject.file("scripts/verify_native_packaging.py")
+    val report = layout.buildDirectory.file("reports/native_packaging/source-contracts.json")
+    workingDir = rootProject.projectDir
+    environment("PYTHONDONTWRITEBYTECODE", "1")
+    inputs.file(script)
+    inputs.files(rootProject.fileTree("app/src/main/jniLibs") { include("**/*.so") })
+    inputs.files(rootProject.fileTree("app/src/main/assets") { include("Plugins/**/*.so", "reference/*.apk") })
+    inputs.files(rootProject.fileTree("app/src/main/cpp") { include("**/CMakeLists.txt") })
+    inputs.file(rootProject.file("audio/decent-usb-audio-driver/src/main/jni/CMakeLists.txt"))
+    inputs.file(rootProject.file("docs/native_audit/provenance.json"))
+    outputs.file(report)
+    commandLine(
+        "python3",
+        script.absolutePath,
+        "--project",
+        rootProject.projectDir.absolutePath,
+        "--output",
+        report.get().asFile.absolutePath,
+    )
+}
+
+/*
+ * APK-side audit after the dev/debug package variant exists. This is separate
+ * from verifyNativeContracts so a source-only check never requires packaging.
+ */
+tasks.register("verifyDevDebugNativePackaging") {
+    group = "verification"
+    description = "Audits the packaged devDebug APK, merged manifest, provenance and zip alignment."
+    dependsOn("packageDevDebug")
+    doLast {
+        val script = rootProject.file("scripts/verify_native_packaging.py")
+        val apkDir = layout.buildDirectory.dir("outputs/apk/dev/debug").get().asFile
+        val apks = apkDir.walkTopDown()
+            .filter { it.isFile && it.extension == "apk" && !it.name.endsWith(".idsig") }
+            .sortedBy { it.name }
+            .toList()
+        val candidates = apks.filter { "arm64-v8a" in it.name }.ifEmpty { apks }
+        if (candidates.size != 1) {
+            throw GradleException("expected exactly one devDebug ARM64 APK, found: ${candidates.map { it.name }}")
+        }
+        val apk = candidates.single()
+        val report = layout.buildDirectory.file("reports/native_packaging/dev-debug-apk.json").get().asFile
+        report.parentFile.mkdirs()
+        logger.lifecycle("verifyDevDebugNativePackaging: auditing ${apk.name}")
+        val process = ProcessBuilder(
+            "python3",
+            script.absolutePath,
+            "--project",
+            rootProject.projectDir.absolutePath,
+            "--apk",
+            apk.absolutePath,
+            "--output",
+            report.absolutePath,
+        ).apply { environment()["PYTHONDONTWRITEBYTECODE"] = "1" }.inheritIO().start()
+        if (process.waitFor() != 0) {
+            throw GradleException("APK native packaging audit failed; see $report")
+        }
+    }
+}

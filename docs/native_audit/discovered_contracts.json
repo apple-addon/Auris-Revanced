@@ -381,15 +381,16 @@
     "nativeLoader": {
       "source": "native/reference_hosts/paws/com/auris/bridge/NativeLoader.smali:11-18",
       "currentSequence": [
-        "System.loadLibrary(\"ffmpeg_neon\")",
-        "System.loadLibrary(\"auriscore\")"
+        "System.load(absolute libffmpeg_neon.so)",
+        "System.load(absolute libauriscore.so)"
       ],
-      "hostApkSha256": "bd1d879d6a21913ba2067ce09fdb65550f8e56e2fb04179dd9fea0537cdd763c",
-      "hostClassesDexSha256": "a38395d2a99981f7654558ea6bbb731f88a2ade87329a8a13bdd3d22923d1ead",
+      "hostApkSha256": "94b419babea5ad7bf6b94803bc7fb2a595e7d5dff52ccb7e3ca6be73a96cc69a",
+      "hostClassesDexSha256": "13e2070d6dd627231b37b2bcfa2f83b4030897eae84af8be14829b449a0ddffb",
       "currentCppAnchor": "pa_register_decoder",
       "requiredCppAnchor": "JNI_OnLoad",
       "currentRuntimeSha256Comparison": false,
-      "currentHandleAcquisitionUsesRtldNoLoad": false
+      "currentHandleAcquisitionUsesRtldNoLoad": false,
+      "phase1HostRebuiltWithLoadOrdered": true
     },
     "ccOutput": {
       "plugin": "output.cc",
@@ -1142,5 +1143,48 @@
     "existingPackagingReportMatchesFresh": true,
     "note": "Reference-only stale dependencies are provenance facts, not current app failures; do not patch libauriscore.so."
   },
-  "staticDiscoveryCompletedAtUtc": "2026-11-29T21:10:25.631290+00:00"
+  "staticDiscoveryCompletedAtUtc": "2026-11-29T21:10:25.631290+00:00",
+  "phase1": {
+    "implemented": true,
+    "minSdk": 29,
+    "arm64Only": true,
+    "hostStaging": "filesDir/reference SHA-256 + read-only 0444",
+    "classLoaders": "process-lifetime per engine; NativeLoader.loadOrdered uses System.load absolute paths",
+    "probes": "nativeProbeLibrary core handles via RTLD_NOLOAD; four plugin links smoke dlopen/dlclose at init only",
+    "packaging": "useLegacyPackaging=true, plugin lib*.so in jniLibs, original names as verified symlinks in files/Plugins",
+    "cmake": "all first-party targets use 16384 max/common page size, relro, now",
+    "runtimeGatesStillOpen": [
+      "ART host JNI registrations on API 29-36",
+      "vendor DspUtil symlink scan and SELinux execution",
+      "PAWS post-DSP tap",
+      "HiBy terminal output and nowConsumed",
+      "physical USB/audio behavior"
+    ],
+    "verification": {
+      "tests": {
+        "suites": 208,
+        "total": 1832,
+        "passed": 1831,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1
+      },
+      "sourceAudit": {
+        "objects": 42,
+        "failures": [],
+        "firstPartyObjects": 30
+      },
+      "apkAudit": {
+        "objects": 23,
+        "failures": [],
+        "firstPartyObjects": 7,
+        "extractNativeLibs": true,
+        "zipalign": {
+          "zipalign": "/tmp/opencode/android-sdk/build-tools/37.0.0/zipalign",
+          "zipalign_4": "pass",
+          "zipalign_16k_uncompressed_so": "skipped_no_uncompressed_so"
+        }
+      }
+    }
+  }
 }

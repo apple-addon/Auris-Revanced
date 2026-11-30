@@ -10,6 +10,7 @@ import com.music.bitchord.playback.reference.NativeEngineStatus
 import com.music.bitchord.playback.reference.NativeStreamState
 import com.music.bitchord.playback.reference.NativeStreamStatus
 import com.music.bitchord.playback.reference.ReferenceEngineSnapshot
+import com.music.bitchord.playback.reference.isNativeLoadFailure
 import com.music.bitchord.playback.reference.referenceTelemetrySummary
 import java.util.Locale
 
@@ -230,7 +231,7 @@ private fun nativeEngineBadge(
             detail = "Not selected by ${mode.label}",
         )
     }
-    if (stream.state == NativeStreamState.FAILED && status.state != NativeLoadState.FAILED) {
+    if (stream.state == NativeStreamState.FAILED && !status.state.isNativeLoadFailure()) {
         val failure = stream.detail?.takeIf { it.isNativeFailure() } ?: "PCM FAILED: native stream failed"
         return NativeEngineBadge(
             owner = owner,
@@ -241,7 +242,7 @@ private fun nativeEngineBadge(
         )
     }
     return when (status.state) {
-        NativeLoadState.FAILED -> NativeEngineBadge(
+        NativeLoadState.FAILED, NativeLoadState.LOADED_DEGRADED -> NativeEngineBadge(
             owner = owner,
             label = "INIT FAILED: ${status.detail}",
             status = AudioPipelineStatus.FAILED,
