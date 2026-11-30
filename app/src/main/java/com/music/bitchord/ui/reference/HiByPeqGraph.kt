@@ -37,6 +37,7 @@ internal fun PeqResponseGraph(
     selectedBand: Int,
     onBandSelected: (Int) -> Unit,
     onStateChange: (PeqState) -> Unit,
+    response: PeqResponsePlanes? = null,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -45,9 +46,9 @@ internal fun PeqResponseGraph(
                 modifier = Modifier.height(220.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text("+12", style = MaterialTheme.typography.labelSmall)
+                Text("+9", style = MaterialTheme.typography.labelSmall)
                 Text("0", style = MaterialTheme.typography.labelSmall)
-                Text("−12", style = MaterialTheme.typography.labelSmall)
+                Text("−9", style = MaterialTheme.typography.labelSmall)
             }
             Box(
                 modifier = Modifier
@@ -60,6 +61,7 @@ internal fun PeqResponseGraph(
                     selectedBand = selectedBand,
                     onBandSelected = onBandSelected,
                     onStateChange = onStateChange,
+                    response = response,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -75,7 +77,7 @@ internal fun PeqResponseGraph(
 
 @Composable
 private fun PeqFrequencyAxis(modifier: Modifier = Modifier) {
-    val labels = listOf(20f to "20", 100f to "100", 1_000f to "1k", 10_000f to "10k", 20_000f to "20k")
+    val labels = listOf(30f to "30", 100f to "100", 1_000f to "1k", 10_000f to "10k", 20_000f to "20k")
     Layout(
         modifier = modifier.fillMaxWidth(),
         content = {
@@ -114,6 +116,7 @@ private fun PeqGraphCanvas(
     selectedBand: Int,
     onBandSelected: (Int) -> Unit,
     onStateChange: (PeqState) -> Unit,
+    response: PeqResponsePlanes? = null,
     modifier: Modifier = Modifier,
 ) {
     val latestState by rememberUpdatedState(state)
@@ -131,7 +134,10 @@ private fun PeqGraphCanvas(
                 val band = state.bands[selectedIndex]
                 contentDescription = "Parametric EQ graph, band ${selectedIndex + 1}"
                 stateDescription = "${formatFrequency(band.frequencyHz)}, ${formatDb(band.gainDb)}"
-                progressBarRangeInfo = ProgressBarRangeInfo(band.gainDb, -12f..12f)
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    band.gainDb,
+                    PeqDefaults.MIN_GAIN_DB..PeqDefaults.MAX_GAIN_DB,
+                )
                 setProgress { gain ->
                     if (state.enabled && band.enabled) {
                         latestOnStateChange(
@@ -183,12 +189,12 @@ private fun PeqGraphCanvas(
                 }
             },
     ) {
-        val frequencies = listOf(20f, 50f, 100f, 200f, 500f, 1_000f, 2_000f, 5_000f, 10_000f, 20_000f)
+        val frequencies = listOf(30f, 50f, 100f, 200f, 500f, 1_000f, 2_000f, 5_000f, 10_000f, 20_000f)
         frequencies.forEach { frequency ->
             val x = peqFrequencyToFraction(frequency) * size.width
             drawLine(color = grid, start = Offset(x, 0f), end = Offset(x, size.height))
         }
-        listOf(-12f, -6f, 0f, 6f, 12f).forEach { gain ->
+        listOf(-9f, -4.5f, 0f, 4.5f, 9f).forEach { gain ->
             val y = peqGainToFraction(gain) * size.height
             drawLine(color = if (gain == 0f) zero else grid, start = Offset(0f, y), end = Offset(size.width, y))
         }
@@ -198,17 +204,36 @@ private fun PeqGraphCanvas(
                 peqGainToFraction(band.gainDb) * size.height,
             )
         }
-        val ordered = state.bands.indices.sortedBy { state.bands[it].frequencyHz }
-        for (position in 1 until ordered.size) {
-            val previous = ordered[position - 1]
-            val current = ordered[position]
-            if (state.bands[previous].enabled && state.bands[current].enabled) {
-                drawLine(
-                    color = curve,
-                    start = points[previous],
-                    end = points[current],
-                    strokeWidth = 2.dp.toPx(),
+        val composite = response
+        if (composite != null && composite.planeWidth >= 2) {
+            // peq_response: two contiguous planes (grid X values, composite
+            // response gains). Composite curve only — no selected-band plane.
+            var previous = Offset(
+                peqFrequencyToFraction(composite.grid.first()) * size.width,
+                peqGainToFraction(composite.gains.first()) * size.height,
+            )
+            for (i in 1 until composite.planeWidth) {
+                val current = Offset(
+                    peqFrequencyToFraction(composite.grid[i]) * size.width,
+                    peqGainToFraction(composite.gains[i]) * size.height,
                 )
+                drawLine(color = curve, start = previous, end = current, strokeWidth = 2.dp.toPx())
+                previous = current
+            }
+        } else {
+            // Codec-neutral fallback: polyline through the enabled band points.
+            val ordered = state.bands.indices.sortedBy { state.bands[it].frequencyHz }
+            for (position in 1 until ordered.size) {
+                val previous = ordered[position - 1]
+                val current = ordered[position]
+                if (state.bands[previous].enabled && state.bands[current].enabled) {
+                    drawLine(
+                        color = curve,
+                        start = points[previous],
+                        end = points[current],
+                        strokeWidth = 2.dp.toPx(),
+                    )
+                }
             }
         }
         state.bands.indices.forEach { index ->

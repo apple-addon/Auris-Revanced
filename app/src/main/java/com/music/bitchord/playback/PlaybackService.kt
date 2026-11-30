@@ -102,6 +102,7 @@ import com.music.bitchord.playback.audio.LocalBitrateReading
 import com.music.bitchord.playback.audio.MeasuredBitrateMeter
 import com.music.bitchord.playback.usb.ExclusiveUsbOutput
 import com.music.bitchord.playback.usb.UsbDacMonitor
+import com.music.bitchord.playback.usb.UsbExclusiveArbiter
 import com.music.bitchord.playback.policy.AbsoluteVolumeProbe
 import com.music.bitchord.playback.policy.DvcSettings
 import com.music.bitchord.playback.policy.DvcVolumePolicy
@@ -121,11 +122,13 @@ import com.music.bitchord.playback.reference.NativeLoadState
 import com.music.bitchord.playback.reference.NativeSettingState
 import com.music.bitchord.playback.reference.NativeStreamState
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
+import com.music.bitchord.playback.reference.UnifiedAudioGraphRouter
 import com.music.bitchord.playback.reference.describe
 import com.music.bitchord.playback.reference.isNativeLoadFailure
 import com.music.bitchord.playback.reference.toHibyNativeFilterValue
 import com.music.bitchord.playback.reference.paws.PawsControlState
 import com.music.bitchord.playback.reference.paws.PawsEqBand
+import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.playback.cast.CastController
 import com.music.bitchord.playback.cast.CastPlayback
@@ -633,6 +636,24 @@ class PlaybackService : MediaLibraryService() {
      * both players' sinks.
      */
     private val exclusiveUsb by lazy { ExclusiveUsbOutput(this) }
+
+    /** Single arbiter for the exclusive USB path; the graph router owns the handoff. */
+    private val usbArbiter by lazy { UsbExclusiveArbiter() }
+
+    /**
+     * Phase 2/4.5/5 unified graph router: resolves the one active route from
+     * the 2-mode schema, performs the UsbExclusiveArbiter handoff (H-OUT-B
+     * lock), and runs 30 ms equal-power transitions on topology changes.
+     */
+    private val graphRouter by lazy {
+        UnifiedAudioGraphRouter(
+            arbiter = usbArbiter,
+            usbPresent = {
+                val dac = usbDacMonitor.state.value.dac
+                dac?.hasUsbPeripheral == true && dac.usbPermissionGranted
+            },
+        )
+    }
     private val usbDacMonitor by lazy { UsbDacMonitor(this, scope) }
     /** Last availability line this service put in the signal-path row. */
     private var lastUsbAvailabilityDetail: String? = null
@@ -7951,8 +7972,18 @@ class PlaybackService : MediaLibraryService() {
                 // [PrecisionAudioSink], not here.
                 .setEnableAudioTrackPlaybackParams(
                     enableAudioTrackPlaybackParams ||
-                        (enableFloatOutput && AppSettings.outputDriver.value !in NATIVE_PCM_DRIVERS),
+                        (enableFloatOutput && AppSettings.outputDriver.value !in NATIVE_PCM_DRIVERS) ||
+                        // Stage-1: in PURE_BIT_PERFECT the AudioTrack owns the
+                        // playback params, so Sonic is strictly bypassed.
+                        AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT,
                 )
+                // Stage-1 legacy isolation: the custom processor array is EMPTY —
+                // legacy built-in EQ, the DspChain DSP processors and JamesDSP are
+                // hard-disconnected from the active DefaultAudioSink chain and only
+                // live in the isolated DspChain upstream of this sink. The only
+                // processors that may touch audio here are SilenceSkipping and
+                // Sonic, strictly gated: silence skipping is forced off and Sonic
+                // bypassed in PURE_BIT_PERFECT (params owned by the AudioTrack).
                 .setAudioProcessorChain(
                     DefaultAudioSink.DefaultAudioProcessorChain(
                         emptyArray<AudioProcessor>(),
@@ -7966,13 +7997,17 @@ class PlaybackService : MediaLibraryService() {
                         SonicAudioProcessor(),
                     ),
                 )
-                // Media3 1.11 hands every decoded PCM write to this provider;
-                // the HiBy branch is real OtHiByTrackUtils output, not a DSP label.
+                // Media3 1.11 hands every decoded PCM write to this single-layer
+                // provider; it dispatches on the unified graph route: decent UAC2
+                // (PURE_BIT_PERFECT / PAWS->USB), HiBy native, or the S32_LE
+                // cascade. The HiBy/cascade branches are real
+                // OtHiByTrackUtils output, not a DSP label.
                 .setAudioOutputProvider(
                     AurisAudioOutputProvider(
                         context = context,
                         isAudible = { transition === activeFilter },
                         activeDevice = ::resolveActiveOutputDevice,
+                        router = graphRouter,
                     ),
                 )
                 .build()
@@ -7985,13 +8020,23 @@ class PlaybackService : MediaLibraryService() {
             // them for the same reason: it belongs to the listener and
             // the whole session, while the transition filter belongs to
             // one handoff and has to have the last word on it.
-            val dspChain = DspChain(sing, spatial, simAtmos, equalizer, jamesDsp, transition, loudness)
+            // Stage-1: the legacy EQ/DSP/JamesDSP stages are hard-disconnected
+            // from this active chain; only the unified graph's PAWS tap runs.
+            val dspChain = DspChain(
+                sing, spatial, simAtmos, equalizer, jamesDsp, transition, loudness,
+                isolateLegacy = true,
+            )
             return PrecisionAudioSink(
                 delegate = defaultSink,
                 dspChain = dspChain,
                 enableFloatOutput = enableFloatOutput,
+                graphRouter = graphRouter,
                 preferredOutputEncodingProvider = { format ->
-                    if (AppSettings.outputDriver.value in NATIVE_PCM_DRIVERS) {
+                    if (graphRouter.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.CASCADE) {
+                        // S32_LE cascade: the delegate carries PCM32 to the HiBy
+                        // terminal (sampleBits=32, formatType=1).
+                        PcmEncoding.PCM_32BIT
+                    } else if (AppSettings.outputDriver.value in NATIVE_PCM_DRIVERS) {
                         // The native endpoints accept interleaved Float32 only.
                         PcmEncoding.PCM_FLOAT
                     } else if (AppSettings.qualityOptions.value &&
@@ -8009,7 +8054,8 @@ class PlaybackService : MediaLibraryService() {
                 // takes effect on the next decoder buffer and needs no rebuild
                 // of the player when the output encoding itself is unchanged.
                 bitPerfect = {
-                    AppSettings.bitPerfect.value ||
+                    AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT ||
+                        AppSettings.bitPerfect.value ||
                         AppSettings.outputDriver.value == OutputDriver.USB_EXCLUSIVE ||
                         AppSettings.outputDriver.value == OutputDriver.USB_SYSTEM_BIT_PERFECT ||
                         (AppSettings.qualityOptions.value &&
@@ -8022,7 +8068,14 @@ class PlaybackService : MediaLibraryService() {
                 // Do not attempt a claim until there is a DAC on the bus and
                 // the listener has granted direct access. The sink re-reads
                 // this per buffer, so a grant while a track plays is adopted.
-                exclusiveWanted = { exclusiveUsbWanted() },
+                // The legacy sink-level usbdevfs session only engages when the
+                // unified router has NO USB route — in the 2-mode schema the
+                // provider-level decent/HiBy terminal owns the DAC via the
+                // UsbExclusiveArbiter, and two owners must never coexist.
+                exclusiveWanted = {
+                    exclusiveUsbWanted() &&
+                        graphRouter.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK
+                },
                 // A decoded Float32 buffer cannot name the source's depth on
                 // its own; the stream's own figure is the honest hint for the
                 // wire format (otherwise the DAC alt falls back to 16-bit).
@@ -8047,6 +8100,9 @@ class PlaybackService : MediaLibraryService() {
      */
     /** PAWS tempo runs in its real TempoPluginService; never apply it twice through Media3. */
     private fun playbackSpeedForCurrentEngine(): Float {
+        // PURE_BIT_PERFECT never resamples or time-stretches: speed stays 1.0x
+        // and Sonic is bypassed (params owned by the AudioTrack).
+        if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) return 1f
         val nativeTempo = AppSettings.qualityOptions.value &&
             (AppSettings.referenceEngineMode.value == ReferenceEngineMode.POWERAMP ||
                 AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID)
@@ -8054,7 +8110,10 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun applySettings(player: ExoPlayer) {
-        player.skipSilenceEnabled = AppSettings.skipSilence.value
+        // Stage-1 gating: in PURE_BIT_PERFECT SilenceSkippingAudioProcessor is
+        // bypassed — silence is part of the recording and must not be cut.
+        player.skipSilenceEnabled = AppSettings.skipSilence.value &&
+            AppSettings.audioEngineMode.value != AudioEngineMode.PURE_BIT_PERFECT
         player.setPlaybackSpeed(playbackSpeedForCurrentEngine())
         // Restore persisted shuffle and repeat states on startup. Assign both
         // values: Android can destroy and recreate the service while retaining
@@ -8563,6 +8622,25 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         scope.launch {
+            // The frozen 2-mode schema drives the unified graph: engine load,
+            // the UsbExclusiveArbiter handoff (with its 30 ms equal-power
+            // cross-topology transition) and a renderer rebuild so the
+            // single-layer provider re-dispatches on the new route.
+            combine(AppSettings.audioEngineMode, AppSettings.unifiedMasterTopology) { mode, topology ->
+                mode to topology
+            }.collect { (mode, _) ->
+                withContext(Dispatchers.IO) {
+                    if (mode == AudioEngineMode.UNIFIED_MASTER) {
+                        ReferenceEngineLoader.ensureLoaded(this@PlaybackService)
+                    } else {
+                        ReferenceEngineLoader.bypass(bitPerfect = true)
+                    }
+                }
+                graphRouter.currentRoute()
+                requestOutputReconfiguration(forceRebuild = true)
+            }
+        }
+        scope.launch {
             combine(
                 AppSettings.hibyFixedOutputRateHz,
                 AppSettings.dsdOutputMode,
@@ -8658,7 +8736,9 @@ class PlaybackService : MediaLibraryService() {
                                             parametric = eq.parametricMode,
                                         )
                                     },
-                                    preampLinear = 10f.pow(eq.preampDb / 20f).coerceIn(0f, 2f),
+                                    // One-way <=0 dB headroom on the PAWS preamp:
+                                    // linear gain may only attenuate (<=1), never boost.
+                                    preampLinear = 10f.pow(eq.preampDb / 20f).coerceIn(0f, 1f),
                                     equEnabled = eq.equEnabled,
                                     toneEnabled = eq.toneEnabled,
                                     limiterEnabled = eq.limiterEnabled,

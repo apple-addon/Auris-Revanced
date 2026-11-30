@@ -1401,5 +1401,37 @@
         "extractNativeLibs": true
       }
     }
+  },
+  "wave2WiringAndPhase6Ui": {
+    "implemented": true,
+    "wiring": "single-layer provider, DecentUsbAudioOutput, UnifiedAudioGraphRouter, ToggleTransitionController, S32_LE cascade, H-OUT-B arbiter handoff, legacy DSP/UI isolation, one-way mode migration, strict plugin pruning",
+    "ui": "AudioSettingsHub 2-mode + 4-stage signal path + NativeSettingState badges; Poweramp 3-tab hub with 5-32 bands/parametric cards/reverb/AutoEq; HiBy MSEB/PEQ native ranges and peq_global_param_peq",
+    "verification": {
+      "appTests": {
+        "files": 236,
+        "tests": 2044,
+        "passed": 2043,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1
+      },
+      "usbTests": {
+        "files": 7,
+        "tests": 39,
+        "passed": 39,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "sourceAudit": {
+        "objects": 42,
+        "failures": []
+      },
+      "apkAudit": {
+        "objects": 23,
+        "failures": [],
+        "extractNativeLibs": true
+      }
+    }
   }
 }

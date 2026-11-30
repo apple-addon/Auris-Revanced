@@ -102,6 +102,7 @@ fun PowerampEqHub(
                 onStateChange = onStateChange,
                 onSelectedBandChange = { onUiStateChange(ui.copy(selectedBand = it)) },
                 onOpenPresets = { onUiStateChange(ui.copy(presetsVisible = true)) },
+                onOpenBandEditor = { onUiStateChange(ui.copy(bandEditorIndex = it)) },
                 onPresetAction = onPresetAction,
             )
             PowerampEqPage.PLAYBACK -> PowerampPlaybackPage(model, onStateChange)
@@ -118,6 +119,17 @@ fun PowerampEqHub(
             onPresetSelected = onPresetSelected,
             onPresetAction = onPresetAction,
             onDismiss = { onUiStateChange(ui.copy(presetsVisible = false, contextPresetId = null)) },
+        )
+    }
+
+    // Parametric band detail is a full-window dialog, never an inline expansion of the page.
+    val editorIndex = ui.bandEditorIndex
+    if (editorIndex != null) {
+        PowerampBandEditorDialog(
+            state = model,
+            bandIndex = editorIndex,
+            onStateChange = onStateChange,
+            onDismiss = { onUiStateChange(ui.copy(bandEditorIndex = null)) },
         )
     }
 }
@@ -145,6 +157,17 @@ fun PowerampCompactStrip(
             size = Size(size.width, 1.dp.toPx()),
             cornerRadius = CornerRadius(1.dp.toPx()),
         )
+        // Faint +/-6 dB and +/-12 dB FR grid lines.
+        listOf(6f, 12f).forEach { db ->
+            listOf(1f, -1f).forEach { sign ->
+                drawLine(
+                    color = grid.copy(alpha = if (db == 12f) 0.35f else 0.18f),
+                    start = Offset(0f, size.height / 2f - sign * db / 12f * size.height * 0.42f),
+                    end = Offset(size.width, size.height / 2f - sign * db / 12f * size.height * 0.42f),
+                    strokeWidth = 1.dp.toPx(),
+                )
+            }
+        }
         val step = if (model.bands.size <= 1) size.width else size.width / (model.bands.size - 1)
         val usableHeight = size.height * 0.42f
         val points = model.bands.mapIndexed { index, band ->
@@ -206,6 +229,10 @@ fun PowerampEqLauncherTile(
                         append(if (model.toneEnabled) "on" else "off")
                         append(" · Limit ")
                         append(if (model.limiterEnabled) "on" else "off")
+                        append(" · ")
+                        append(model.bands.size)
+                        append(" bands · ")
+                        append(model.channelMode.label)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

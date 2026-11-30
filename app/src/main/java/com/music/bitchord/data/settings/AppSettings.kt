@@ -130,6 +130,25 @@ enum class ReferenceEngineMode(val label: String) {
 }
 
 /**
+ * The frozen 2-mode audio schema (matches the frozen UI contract in
+ * `ui/audio/AudioSettingsUiState.kt`): Mode 1 is PURE_BIT_PERFECT, Mode 2 is
+ * UNIFIED_MASTER. This is the authoritative persisted schema; the legacy
+ * Quality Options / Bit-Perfect / Prefer USB DAC flags are migrated into it
+ * once, one-way, and never read back to override it.
+ */
+enum class AudioEngineMode {
+    PURE_BIT_PERFECT,
+    UNIFIED_MASTER,
+}
+
+/** The UNIFIED_MASTER sub-topology (bindingUpdates.hOutRoutingLock keys). */
+enum class UnifiedMasterTopology {
+    PAWS_ONLY,
+    HIBY_ONLY,
+    CASCADE,
+}
+
+/**
  * What to keep when a track is saved to the device.
  *
  * Deliberately not [AudioQuality]. That enum budgets a *stream*, and is priced
@@ -621,6 +640,17 @@ object AppSettings {
 
     /** Selected reference graph; persisted independently of [qualityOptions]. */
     val referenceEngineMode = MutableStateFlow(ReferenceEngineMode.POWERAMP)
+
+    /**
+     * Authoritative 2-mode schema (PURE_BIT_PERFECT vs UNIFIED_MASTER), frozen
+     * with the UI contract. Legacy [bitPerfect]/[preferUsbDac]/[qualityOptions]
+     * are migrated into this one-way and then derived from it — see
+     * [migrateLegacyAudioMode].
+     */
+    val audioEngineMode = MutableStateFlow(AudioEngineMode.UNIFIED_MASTER)
+
+    /** UNIFIED_MASTER sub-topology: PAWS_ONLY, HIBY_ONLY or CASCADE (S32_LE bridge). */
+    val unifiedMasterTopology = MutableStateFlow(UnifiedMasterTopology.PAWS_ONLY)
 
     val outputDriver = MutableStateFlow(OutputDriver.AUDIO_TRACK)
     val dsdOutputMode = MutableStateFlow(DsdOutputMode.PCM)
@@ -1868,6 +1898,23 @@ object AppSettings {
 
     private fun readAll() {
         migrateSingleQuality()
+        // One-way 2-mode migration runs before any legacy flag is read, so a
+        // stale persisted Bit-Perfect/Prefer USB DAC can never override the
+        // schema (or the UsbExclusiveArbiter) after the first launch.
+        migrateLegacyAudioMode()
+        val schemaPresent = prefs.contains(KEY_AUDIO_ENGINE_MODE)
+        audioEngineMode.value = runCatching {
+            AudioEngineMode.valueOf(
+                prefs.getString(KEY_AUDIO_ENGINE_MODE, AudioEngineMode.UNIFIED_MASTER.name)
+                    ?: AudioEngineMode.UNIFIED_MASTER.name,
+            )
+        }.getOrDefault(AudioEngineMode.UNIFIED_MASTER)
+        unifiedMasterTopology.value = runCatching {
+            UnifiedMasterTopology.valueOf(
+                prefs.getString(KEY_UNIFIED_MASTER_TOPOLOGY, UnifiedMasterTopology.PAWS_ONLY.name)
+                    ?: UnifiedMasterTopology.PAWS_ONLY.name,
+            )
+        }.getOrDefault(UnifiedMasterTopology.PAWS_ONLY)
         audioQualityWifi.value = readQuality(KEY_QUALITY_WIFI)
         audioQualityCellular.value = readQuality(KEY_QUALITY_CELLULAR)
         upgradeLengthSlackSeconds.value = prefs.getInt(
@@ -1919,14 +1966,35 @@ object AppSettings {
                     ?: OutputPcmMode.PCM_16.name,
             )
         }.getOrDefault(OutputPcmMode.PCM_16)
-        bitPerfect.value = prefs.getBoolean(KEY_BIT_PERFECT, false)
-        qualityOptions.value = prefs.getBoolean(KEY_QUALITY_OPTIONS, false)
-        referenceEngineMode.value = runCatching {
-            ReferenceEngineMode.valueOf(
-                prefs.getString(KEY_REFERENCE_ENGINE_MODE, ReferenceEngineMode.POWERAMP.name)
-                    ?: ReferenceEngineMode.POWERAMP.name,
-            )
-        }.getOrDefault(ReferenceEngineMode.POWERAMP)
+        // With the 2-mode schema present it is authoritative: the legacy
+        // flags are derived from it, never the other way round.
+        bitPerfect.value = if (schemaPresent) {
+            audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT
+        } else {
+            prefs.getBoolean(KEY_BIT_PERFECT, false)
+        }
+        qualityOptions.value = if (schemaPresent) {
+            audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER
+        } else {
+            prefs.getBoolean(KEY_QUALITY_OPTIONS, false)
+        }
+        referenceEngineMode.value = if (schemaPresent) {
+            when (audioEngineMode.value) {
+                AudioEngineMode.PURE_BIT_PERFECT -> ReferenceEngineMode.BIT_PERFECT
+                AudioEngineMode.UNIFIED_MASTER -> when (unifiedMasterTopology.value) {
+                    UnifiedMasterTopology.PAWS_ONLY -> ReferenceEngineMode.POWERAMP
+                    UnifiedMasterTopology.HIBY_ONLY -> ReferenceEngineMode.HIBY
+                    UnifiedMasterTopology.CASCADE -> ReferenceEngineMode.HYBRID
+                }
+            }
+        } else {
+            runCatching {
+                ReferenceEngineMode.valueOf(
+                    prefs.getString(KEY_REFERENCE_ENGINE_MODE, ReferenceEngineMode.POWERAMP.name)
+                        ?: ReferenceEngineMode.POWERAMP.name,
+                )
+            }.getOrDefault(ReferenceEngineMode.POWERAMP)
+        }
         outputDriver.value = runCatching {
             OutputDriver.valueOf(prefs.getString(KEY_OUTPUT_DRIVER, OutputDriver.AUDIO_TRACK.name) ?: OutputDriver.AUDIO_TRACK.name)
         }.getOrDefault(OutputDriver.AUDIO_TRACK)
@@ -1957,7 +2025,11 @@ object AppSettings {
                 outputDriver.value,
             )
         }
-        preferUsbDac.value = prefs.getBoolean(KEY_PREFER_USB_DAC, false)
+        preferUsbDac.value = if (schemaPresent) {
+            audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT
+        } else {
+            prefs.getBoolean(KEY_PREFER_USB_DAC, false)
+        }
         // The listener's own level, remembered: the system volume cannot be
         // trusted on its own once a USB DAC is attached, because Android
         // pins the media stream at maximum and the reading says nothing
@@ -2229,6 +2301,71 @@ object AppSettings {
             .putString(KEY_QUALITY_CELLULAR, legacy)
             .remove(KEY_QUALITY_LEGACY)
             .apply()
+    }
+
+    /**
+     * One-way first-launch migration of the legacy audio flags into the frozen
+     * 2-mode schema.
+     *
+     * Old persisted "Prefer USB DAC" / "Bit-Perfect" (and the legacy USB
+     * exclusive output drivers) map to PURE_BIT_PERFECT; an old Quality
+     * Options install maps to UNIFIED_MASTER with the topology its reference
+     * engine mode named (POWERAMP -> PAWS_ONLY, HIBY -> HIBY_ONLY,
+     * HYBRID -> CASCADE). Once [KEY_AUDIO_ENGINE_MODE] exists the legacy keys
+     * are never consulted again — stale flags cannot override the
+     * UsbExclusiveArbiter or re-arm the old Quality Options conflict path.
+     */
+    private fun migrateLegacyAudioMode() {
+        // One-way: once the schema key exists, legacy flags are never consulted.
+        if (prefs.contains(KEY_AUDIO_ENGINE_MODE)) return
+        val (mode, topology) = legacyAudioModeMapping(
+            legacyBitPerfect = prefs.getBoolean(KEY_BIT_PERFECT, false),
+            legacyPreferUsbDac = prefs.getBoolean(KEY_PREFER_USB_DAC, false),
+            legacyDriver = prefs.getString(KEY_OUTPUT_DRIVER, null),
+            legacyQualityOptions = prefs.getBoolean(KEY_QUALITY_OPTIONS, false),
+            legacyReferenceMode = prefs.getString(KEY_REFERENCE_ENGINE_MODE, null),
+        )
+        prefs.edit()
+            .putString(KEY_AUDIO_ENGINE_MODE, mode.name)
+            .putString(KEY_UNIFIED_MASTER_TOPOLOGY, topology.name)
+            // Consumed, not kept: a stale flag must not survive to override
+            // the schema on a later readAll.
+            .remove(KEY_BIT_PERFECT)
+            .remove(KEY_PREFER_USB_DAC)
+            .apply()
+    }
+
+    /**
+     * Pure legacy -> 2-mode mapping (unit-tested without prefs).
+     *
+     * Old "Prefer USB DAC" / "Bit-Perfect" / USB-exclusive driver map to
+     * PURE_BIT_PERFECT; an old Quality Options install maps to UNIFIED_MASTER
+     * with the topology its reference engine named (HIBY -> HIBY_ONLY,
+     * HYBRID -> CASCADE, anything else -> PAWS_ONLY).
+     */
+    internal fun legacyAudioModeMapping(
+        legacyBitPerfect: Boolean,
+        legacyPreferUsbDac: Boolean,
+        legacyDriver: String?,
+        legacyQualityOptions: Boolean,
+        legacyReferenceMode: String?,
+    ): Pair<AudioEngineMode, UnifiedMasterTopology> {
+        val mode = when {
+            legacyBitPerfect || legacyPreferUsbDac ||
+                legacyDriver == OutputDriver.USB_EXCLUSIVE.name ||
+                legacyDriver == OutputDriver.USB_SYSTEM_BIT_PERFECT.name ->
+                AudioEngineMode.PURE_BIT_PERFECT
+            else -> AudioEngineMode.UNIFIED_MASTER
+        }
+        val topology = when (legacyReferenceMode) {
+            ReferenceEngineMode.HIBY.name -> UnifiedMasterTopology.HIBY_ONLY
+            ReferenceEngineMode.HYBRID.name -> UnifiedMasterTopology.CASCADE
+            else -> UnifiedMasterTopology.PAWS_ONLY
+        }.let {
+            if (mode == AudioEngineMode.UNIFIED_MASTER && legacyQualityOptions) it
+            else UnifiedMasterTopology.PAWS_ONLY
+        }
+        return mode to topology
     }
 
     private fun readQuality(key: String): AudioQuality {
@@ -3187,6 +3324,61 @@ object AppSettings {
         requestAudioPolicyChange(AudioPolicyChange.SetOutputDriver(value))
     }
 
+    /**
+     * Writes the 2-mode schema directly and derives the legacy flags from it.
+     *
+     * Unlike [setQualityOptions]/[setBitPerfect] this never enters the old
+     * AudioConflictPolicy confirm path, so a mode switch cannot deadlock on a
+     * stale Quality Options/Bit-Perfect combination — the deadlock path only
+     * remains for legacy flag edits, which the one-way migration has already
+     * drained into the schema.
+     */
+    fun setAudioEngineMode(
+        mode: AudioEngineMode,
+        topology: UnifiedMasterTopology = unifiedMasterTopology.value,
+    ) {
+        synchronized(audioPolicyLock) {
+            if (::prefs.isInitialized &&
+                !prefs.edit()
+                    .putString(KEY_AUDIO_ENGINE_MODE, mode.name)
+                    .putString(KEY_UNIFIED_MASTER_TOPOLOGY, topology.name)
+                    .commit()
+            ) return
+            audioEngineMode.value = mode
+            unifiedMasterTopology.value = topology
+            applyDerivedAudioMode()
+            syncAudioPolicyState()
+        }
+    }
+
+    /** Derives the legacy flags from the 2-mode schema, for legacy readers only. */
+    private fun applyDerivedAudioMode() {
+        val mode = audioEngineMode.value
+        val topology = unifiedMasterTopology.value
+        val derivedBitPerfect = mode == AudioEngineMode.PURE_BIT_PERFECT
+        val derivedQuality = mode == AudioEngineMode.UNIFIED_MASTER
+        val derivedMode = when (mode) {
+            AudioEngineMode.PURE_BIT_PERFECT -> ReferenceEngineMode.BIT_PERFECT
+            AudioEngineMode.UNIFIED_MASTER -> when (topology) {
+                UnifiedMasterTopology.PAWS_ONLY -> ReferenceEngineMode.POWERAMP
+                UnifiedMasterTopology.HIBY_ONLY -> ReferenceEngineMode.HIBY
+                UnifiedMasterTopology.CASCADE -> ReferenceEngineMode.HYBRID
+            }
+        }
+        if (::prefs.isInitialized) {
+            prefs.edit()
+                .putBoolean(KEY_BIT_PERFECT, derivedBitPerfect)
+                .putBoolean(KEY_QUALITY_OPTIONS, derivedQuality)
+                .putString(KEY_REFERENCE_ENGINE_MODE, derivedMode.name)
+                .putBoolean(KEY_PREFER_USB_DAC, derivedBitPerfect)
+                .apply()
+        }
+        bitPerfect.value = derivedBitPerfect
+        qualityOptions.value = derivedQuality
+        referenceEngineMode.value = derivedMode
+        preferUsbDac.value = derivedBitPerfect
+    }
+
     /** Routes every audio-path request through the same fail-closed reducer. */
     fun requestAudioPolicyChange(change: AudioPolicyChange) {
         reduceAudioPolicy(AudioPolicyIntent.Request(change))
@@ -3952,6 +4144,8 @@ object AppSettings {
     private const val KEY_QUALITY_OPTIONS = "quality_options"
     private const val KEY_REFERENCE_ENGINE_MODE = "reference_engine_mode"
     private const val KEY_OUTPUT_DRIVER = "output_driver"
+    private const val KEY_AUDIO_ENGINE_MODE = "audio_engine_mode"
+    private const val KEY_UNIFIED_MASTER_TOPOLOGY = "unified_master_topology"
     private const val KEY_DSD_OUTPUT_MODE = "dsd_output_mode"
     private const val KEY_HIBY_FIXED_OUTPUT_RATE = "hiby_fixed_output_rate"
     private const val KEY_HIBY_USB_VOLUME_LOCK = "hiby_usb_volume_lock"

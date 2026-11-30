@@ -61,6 +61,29 @@ class HibyPluginSymlinkerTest {
     }
 
     @Test
+    fun `directory is strictly pruned to the exact four target symlinks`() {
+        val plugins = temporaryFolder.newFolder("Plugins")
+        val native = temporaryFolder.newFolder("native")
+        createTargets(native)
+        // Stale regular file, stale .so, wrong symlink and a non-.so entry:
+        // P-SCAN dlopen()s every .so entry, so none of these may survive.
+        File(plugins, "stale-binary.so").writeText("old copied binary")
+        File(plugins, "notes.txt").writeText("not a plugin")
+        val wrongTarget = File(native, "wrong.so").apply { writeText("wrong") }
+        Files.createSymbolicLink(File(plugins, "Other.so").toPath(), wrongTarget.absoluteFile.toPath())
+        File(plugins, "subdir").mkdirs()
+
+        val symlinker = HibyPluginSymlinker(plugins, native, NioHibySymlinkOperations)
+        val links = symlinker.linkPlugins()
+
+        assertEquals(HibyPluginSymlinker.PLUGIN_MAPPINGS.map { it.linkName }.sorted(), plugins.listFiles().orEmpty().map { it.name }.sorted())
+        assertEquals(4, plugins.listFiles().orEmpty().size)
+        links.forEach { link ->
+            assertTrue(Files.isSymbolicLink(link.toPath()))
+        }
+    }
+
+    @Test
     fun `missing target fails before any candidate links are created`() {
         val plugins = temporaryFolder.newFolder("Plugins")
         val native = temporaryFolder.newFolder("native")

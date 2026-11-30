@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.reference
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,10 +10,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
@@ -18,6 +31,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,7 +42,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 internal fun PowerampEqualizerPage(
@@ -38,10 +60,13 @@ internal fun PowerampEqualizerPage(
     onStateChange: (PowerampEqState) -> Unit,
     onSelectedBandChange: (Int) -> Unit,
     onOpenPresets: () -> Unit,
+    onOpenBandEditor: (Int) -> Unit,
     onPresetAction: (ReferencePresetAction, AudioPreset?) -> Unit,
 ) {
+    val bands = state.bands
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ReferenceSection {
+        ReferenceSection(title = "Status") {
+            PowerampLiveStatusRow(state)
             PowerampProcessingSwitches(state, onStateChange)
             PowerampPresetPill(
                 presets = presets,
@@ -53,7 +78,7 @@ internal fun PowerampEqualizerPage(
             ReferenceSliderRow(
                 label = "Preamp",
                 value = state.preampDb,
-                valueRange = -24f..24f,
+                valueRange = PowerampEqDefaults.MIN_PREAMP_DB..PowerampEqDefaults.MAX_PREAMP_DB,
                 onValueChange = { onStateChange(PowerampEqReducer.setPreamp(state, it)) },
                 valueText = formatDb(state.preampDb),
                 enabled = state.equEnabled,
@@ -62,39 +87,51 @@ internal fun PowerampEqualizerPage(
             )
         }
 
-        ReferenceSection(title = "10-band equalizer · dB") {
+        ReferenceSection(title = "${bands.size}-band equalizer · dB") {
             ReferenceChoiceChips(
                 options = listOf("Graphic", "Parametric"),
                 selectedIndex = if (state.parametricMode) 1 else 0,
                 onSelected = { onStateChange(state.copy(parametricMode = it == 1)) },
                 enabled = state.equEnabled,
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                state.bands.forEachIndexed { index, band ->
-                    ReferenceVerticalFader(
-                        label = formatFrequency(band.frequencyHz),
-                        value = band.gainDb,
-                        valueRange = PowerampEqDefaults.MIN_DB..PowerampEqDefaults.MAX_DB,
-                        onValueChange = { gain ->
-                            onStateChange(
-                                PowerampEqReducer.updateBand(state, index) { it.copy(gainDb = gain) },
-                            )
-                        },
-                        enabled = state.equEnabled && band.enabled,
-                    )
+            ReferenceSliderRow(
+                label = "Bands",
+                value = bands.size.toFloat(),
+                valueRange = PowerampEqDefaults.MIN_BAND_COUNT.toFloat()..PowerampEqDefaults.MAX_BAND_COUNT.toFloat(),
+                onValueChange = { onStateChange(PowerampEqReducer.setBandCount(state, it.roundToInt())) },
+                valueText = "${bands.size} (5–32)",
+                enabled = state.equEnabled,
+                steps = PowerampEqDefaults.MAX_BAND_COUNT - PowerampEqDefaults.MIN_BAND_COUNT - 1,
+                nudge = 1f,
+            )
+            if (!state.parametricMode) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    bands.forEachIndexed { index, band ->
+                        ReferenceVerticalFader(
+                            label = formatFrequency(band.frequencyHz),
+                            value = band.gainDb,
+                            valueRange = PowerampEqDefaults.MIN_DB..PowerampEqDefaults.MAX_DB,
+                            onValueChange = { gain ->
+                                onStateChange(
+                                    PowerampEqReducer.updateBand(state, index) { it.copy(gainDb = gain) },
+                                )
+                            },
+                            enabled = state.equEnabled && band.enabled,
+                        )
+                    }
                 }
-            }
-            if (state.parametricMode) {
-                PowerampParametricEditor(
+            } else {
+                PowerampParametricBandCards(
                     state = state,
                     selectedBand = selectedBand,
                     onSelectedBandChange = onSelectedBandChange,
+                    onOpenBandEditor = onOpenBandEditor,
                     onStateChange = onStateChange,
                 )
             }
@@ -206,75 +243,341 @@ private fun PowerampPresetMenuItem(label: String, onClick: () -> Unit) {
     DropdownMenuItem(text = { Text(label) }, onClick = onClick)
 }
 
+/** One-line live readout of the hub: processing state, mode, band count, channel and preamp. */
 @Composable
-private fun PowerampParametricEditor(
+private fun PowerampLiveStatusRow(state: PowerampEqState) {
+    val dotColor = if (state.equEnabled) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Canvas(modifier = Modifier.size(10.dp)) {
+            drawCircle(color = dotColor)
+        }
+        Text(
+            text = buildString {
+                append(if (state.equEnabled) "Live" else "Bypassed")
+                append(" · ")
+                append(if (state.parametricMode) "Parametric" else "Graphic")
+                append(" · ")
+                append(state.bands.size)
+                append(" bands · ")
+                append(state.channelMode.label)
+                append(" · preamp ")
+                append(formatDb(state.preampDb))
+                append(" · limit ")
+                append(if (state.limiterEnabled) "on" else "off")
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * Parametric mode: L+R/L/R channel chips plus a horizontally scrollable row of colored
+ * band cards. Tapping a card opens the full-window band editor; the trailing card adds a
+ * band (up to 32) and each card can delete itself (down to 5).
+ */
+@Composable
+private fun PowerampParametricBandCards(
     state: PowerampEqState,
     selectedBand: Int,
     onSelectedBandChange: (Int) -> Unit,
+    onOpenBandEditor: (Int) -> Unit,
     onStateChange: (PowerampEqState) -> Unit,
 ) {
-    val bandIndex = selectedBand.coerceIn(state.bands.indices)
-    val band = state.bands[bandIndex]
+    val channel = state.channelMode
+    val bands = state.effectiveBands(channel)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ReferenceChoiceChips(
+            options = PowerampChannelMode.entries.map { it.label },
+            selectedIndex = PowerampChannelMode.entries.indexOf(channel),
+            onSelected = { index ->
+                onStateChange(PowerampEqReducer.setChannelMode(state, PowerampChannelMode.entries[index]))
+            },
+            enabled = state.equEnabled,
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .horizontalScroll(rememberScrollState())
+                .padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            state.bands.indices.forEach { index ->
-                FilterChip(
-                    selected = index == bandIndex,
-                    onClick = { onSelectedBandChange(index) },
-                    label = { Text("${index + 1}") },
+            bands.forEachIndexed { index, band ->
+                PowerampBandCard(
+                    index = index,
+                    band = band,
+                    selected = index == selectedBand,
+                    canDelete = bands.size > PowerampEqDefaults.MIN_BAND_COUNT,
+                    enabled = state.equEnabled,
+                    onClick = {
+                        onSelectedBandChange(index)
+                        onOpenBandEditor(index)
+                    },
+                    onDelete = { onStateChange(PowerampEqReducer.removeBand(state, index)) },
+                )
+            }
+            if (bands.size < PowerampEqDefaults.MAX_BAND_COUNT) {
+                PowerampAddBandCard(
+                    enabled = state.equEnabled,
+                    onClick = { onStateChange(PowerampEqReducer.addBand(state)) },
                 )
             }
         }
-        ReferenceToggleRow(
-            label = "Band ${bandIndex + 1} enabled",
-            checked = band.enabled,
-            onCheckedChange = { enabled ->
-                onStateChange(
-                    PowerampEqReducer.updateBand(state, bandIndex) { it.copy(enabled = enabled) },
-                )
-            },
-            enabled = state.equEnabled,
-        )
-        ReferenceSliderRow(
-            label = "Frequency",
-            value = peqFrequencyToFraction(band.frequencyHz),
-            valueRange = 0f..1f,
-            onValueChange = { fraction ->
-                onStateChange(
-                    PowerampEqReducer.updateBand(state, bandIndex) {
-                        it.copy(frequencyHz = peqFractionToFrequency(fraction))
-                    },
-                )
-            },
-            valueText = formatFrequency(band.frequencyHz),
-            enabled = state.equEnabled && band.enabled,
-        )
-        ReferenceSliderRow(
-            label = "Q",
-            value = band.q,
-            valueRange = PowerampEqDefaults.MIN_Q..PowerampEqDefaults.MAX_Q,
-            onValueChange = { q ->
-                onStateChange(PowerampEqReducer.updateBand(state, bandIndex) { it.copy(q = q) })
-            },
-            valueText = String.format(java.util.Locale.US, "%.2f", band.q),
-            enabled = state.equEnabled && band.enabled,
-        )
-        TextButton(
-            onClick = {
-                onStateChange(
-                    PowerampEqReducer.updateBand(state, bandIndex) {
-                        PowerampEqBand(frequencyHz = PowerampEqDefaults.frequenciesHz[bandIndex])
-                    },
-                )
-            },
-            enabled = state.equEnabled,
+    }
+}
+
+/** One color-coded band summary card; hue is derived from the band index. */
+@Composable
+private fun PowerampBandCard(
+    index: Int,
+    band: PowerampEqBand,
+    selected: Boolean,
+    canDelete: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val hue = (index * 47f) % 360f
+    val cardColor = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.55f, 0.28f)))
+    val onCardColor = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.45f, 0.95f)))
+    Surface(
+        modifier = Modifier
+            .width(104.dp)
+            .clickable(enabled = enabled, onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = cardColor,
+        contentColor = onCardColor,
+        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text("Reset band ${bandIndex + 1}")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "B${index + 1}",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                if (canDelete) {
+                    IconButton(
+                        onClick = onDelete,
+                        enabled = enabled,
+                        modifier = Modifier.size(20.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Delete band ${index + 1}",
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+            }
+            Text(
+                text = formatFrequency(band.frequencyHz),
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = formatDb(band.gainDb),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (band.enabled) onCardColor else onCardColor.copy(alpha = 0.45f),
+            )
+            Text(
+                text = "Q ${String.format(Locale.US, "%.2f", band.q)} · ${band.shape.label}" +
+                    if (band.enabled) "" else " · off",
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PowerampAddBandCard(enabled: Boolean, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .width(104.dp)
+            .clickable(enabled = enabled, onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(Icons.Rounded.Add, contentDescription = "Add band")
+            Text("Add band", style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+/**
+ * Full-window parametric band editor (never an inline expansion): enable, filter shape,
+ * log frequency 20 Hz..20 kHz, gain -12..+12 dB, Q 0.10..12, plus delete/reset for the band
+ * in the currently selected channel (L+R edits the linked list, L/R their own).
+ */
+@Composable
+internal fun PowerampBandEditorDialog(
+    state: PowerampEqState,
+    bandIndex: Int,
+    onStateChange: (PowerampEqState) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val channel = state.channelMode
+    val bands = state.effectiveBands(channel)
+    val index = bandIndex.coerceIn(bands.indices)
+    val band = bands[index]
+    val controlEnabled = state.equEnabled && band.enabled
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Close band editor",
+                        )
+                    }
+                    Text(
+                        text = "Band ${index + 1} · ${channel.label}",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                ReferenceSection(title = "Band ${index + 1} · ${channel.label}") {
+                    ReferenceToggleRow(
+                        label = "Band enabled",
+                        checked = band.enabled,
+                        onCheckedChange = { enabled ->
+                            onStateChange(
+                                PowerampEqReducer.updateChannelBand(state, channel, index) {
+                                    it.copy(enabled = enabled)
+                                },
+                            )
+                        },
+                        enabled = state.equEnabled,
+                    )
+                    Text("Filter shape", style = MaterialTheme.typography.bodyMedium)
+                    ReferenceChoiceChips(
+                        options = PowerampFilterShape.entries.map { it.label },
+                        selectedIndex = PowerampFilterShape.entries.indexOf(band.shape),
+                        onSelected = { shapeIndex ->
+                            onStateChange(
+                                PowerampEqReducer.updateChannelBand(state, channel, index) {
+                                    it.copy(shape = PowerampFilterShape.entries[shapeIndex])
+                                },
+                            )
+                        },
+                        enabled = controlEnabled,
+                    )
+                    ReferenceSliderRow(
+                        label = "Frequency",
+                        value = powerampFrequencyToFraction(band.frequencyHz),
+                        valueRange = 0f..1f,
+                        onValueChange = { fraction ->
+                            onStateChange(
+                                PowerampEqReducer.updateChannelBand(state, channel, index) {
+                                    it.copy(frequencyHz = powerampFractionToFrequency(fraction))
+                                },
+                            )
+                        },
+                        valueText = formatFrequency(band.frequencyHz),
+                        enabled = controlEnabled,
+                    )
+                    ReferenceSliderRow(
+                        label = "Gain",
+                        value = band.gainDb,
+                        valueRange = PowerampEqDefaults.MIN_DB..PowerampEqDefaults.MAX_DB,
+                        onValueChange = { gain ->
+                            onStateChange(
+                                PowerampEqReducer.updateChannelBand(state, channel, index) {
+                                    it.copy(gainDb = gain)
+                                },
+                            )
+                        },
+                        valueText = formatDb(band.gainDb),
+                        enabled = controlEnabled,
+                        steps = 47,
+                        nudge = 0.5f,
+                    )
+                    ReferenceSliderRow(
+                        label = "Q",
+                        value = band.q,
+                        valueRange = PowerampEqDefaults.MIN_Q..PowerampEqDefaults.MAX_Q,
+                        onValueChange = { q ->
+                            onStateChange(
+                                PowerampEqReducer.updateChannelBand(state, channel, index) {
+                                    it.copy(q = q)
+                                },
+                            )
+                        },
+                        valueText = String.format(Locale.US, "%.2f", band.q),
+                        enabled = controlEnabled,
+                        nudge = 0.05f,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = {
+                            onStateChange(PowerampEqReducer.removeBand(state, index))
+                            onDismiss()
+                        },
+                        enabled = state.equEnabled && bands.size > PowerampEqDefaults.MIN_BAND_COUNT,
+                    ) {
+                        Text("Delete band")
+                    }
+                    TextButton(
+                        onClick = {
+                            onStateChange(
+                                PowerampEqReducer.updateChannelBand(state, channel, index) {
+                                    PowerampEqBand(frequencyHz = it.frequencyHz)
+                                },
+                            )
+                        },
+                        enabled = state.equEnabled,
+                    ) {
+                        Text("Reset band")
+                    }
+                }
+            }
         }
     }
 }

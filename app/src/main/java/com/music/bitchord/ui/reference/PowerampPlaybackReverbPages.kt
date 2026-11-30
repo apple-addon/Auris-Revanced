@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,7 +37,7 @@ internal fun PowerampPlaybackPage(
                     valueText = balanceLabel(state.balance),
                 )
                 ReferenceDial(
-                    label = "Stereo expansion",
+                    label = "Stereo expand",
                     value = state.stereoWidth,
                     valueRange = 0f..1f,
                     onValueChange = { onStateChange(PowerampEqReducer.setStereoWidth(state, it)) },
@@ -96,23 +97,16 @@ internal fun PowerampReverbPage(
             )
             PowerampReverbDials(state, onStateChange)
         }
-        ReferenceSection(title = "Output mix") {
-            ReferenceDial(
-                label = "Mix",
-                value = reverb.mix,
-                valueRange = 0f..1f,
-                onValueChange = { mix ->
-                    onStateChange(PowerampEqReducer.updateReverb(state) { it.copy(mix = mix) })
-                },
-                modifier = Modifier.fillMaxWidth(),
-                valueText = formatReverbValue(reverb.mix),
-                enabled = reverb.enabled,
-            )
+        ReferenceSection(title = "Built-ins") {
             PowerampReverbActions(state, onStateChange)
         }
     }
 }
 
+/**
+ * The seven reverb knobs in the original visual order — parameter ids exactly
+ * [7, 2, 3, 4, 6, 1, 5] (Damp, Filter, Fade, PreDelay, PreDelayMix, Size, Mix).
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PowerampReverbDials(
@@ -126,36 +120,28 @@ private fun PowerampReverbDials(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         maxItemsInEachRow = 3,
     ) {
-        PowerampReverbDial("Damp", reverb.damp, reverb.enabled) { value ->
-            updateReverbValue(state, onStateChange) { copy(damp = value) }
-        }
-        PowerampReverbDial("Filter", reverb.filter, reverb.enabled) { value ->
-            updateReverbValue(state, onStateChange) { copy(filter = value) }
-        }
-        PowerampReverbDial("Fade", reverb.fade, reverb.enabled) { value ->
-            updateReverbValue(state, onStateChange) { copy(fade = value) }
-        }
-        PowerampReverbDial("Pre-Delay", reverb.preDelay, reverb.enabled) { value ->
-            updateReverbValue(state, onStateChange) { copy(preDelay = value) }
-        }
-        PowerampReverbDial("Pre-Delay Mix", reverb.preDelayMix, reverb.enabled) { value ->
-            updateReverbValue(state, onStateChange) { copy(preDelayMix = value) }
-        }
-        PowerampReverbDial("Size", reverb.size, reverb.enabled) { value ->
-            updateReverbValue(state, onStateChange) { copy(size = value) }
+        PowerampReverbKnob.VISUAL_ORDER.forEach { knob ->
+            PowerampReverbDial(
+                knob = knob,
+                value = reverb.knobValue(knob),
+                enabled = reverb.enabled,
+                onValueChange = { value ->
+                    onStateChange(PowerampEqReducer.setReverbKnob(state, knob, value))
+                },
+            )
         }
     }
 }
 
 @Composable
 private fun PowerampReverbDial(
-    label: String,
+    knob: PowerampReverbKnob,
     value: Float,
     enabled: Boolean,
     onValueChange: (Float) -> Unit,
 ) {
     ReferenceDial(
-        label = label,
+        label = knob.label,
         value = value,
         valueRange = 0f..1f,
         onValueChange = onValueChange,
@@ -165,6 +151,7 @@ private fun PowerampReverbDial(
     )
 }
 
+/** The exact eight PAWS built-ins plus reset. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PowerampReverbActions(
@@ -174,25 +161,18 @@ private fun PowerampReverbActions(
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        TextButton(onClick = { onStateChange(state.copy(reverb = PowerampEqDefaults.roomPreset)) }) {
-            Text("Small room")
-        }
-        TextButton(onClick = { onStateChange(state.copy(reverb = PowerampEqDefaults.hallPreset)) }) {
-            Text("Large hall")
+        PowerampReverbBuiltIns.ALL.forEach { builtIn ->
+            AssistChip(
+                onClick = { onStateChange(PowerampEqReducer.applyReverbBuiltIn(state, builtIn)) },
+                label = { Text(builtIn.name) },
+            )
         }
         TextButton(onClick = { onStateChange(PowerampEqReducer.resetReverb(state)) }) {
             Text("Reset")
         }
     }
-}
-
-private fun updateReverbValue(
-    state: PowerampEqState,
-    onStateChange: (PowerampEqState) -> Unit,
-    update: PowerampReverbState.() -> PowerampReverbState,
-) {
-    onStateChange(PowerampEqReducer.updateReverb(state) { it.update() })
 }
 
 private fun formatReverbValue(value: Float): String = String.format(Locale.US, "%.2f", value)

@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.reference
 
+import kotlin.math.ln
+import kotlin.math.pow
+
 /** Immutable UI/persistence snapshot for the Poweramp-style equaliser hub. */
 data class PowerampEqState(
     val equEnabled: Boolean = true,
@@ -17,13 +20,40 @@ data class PowerampEqState(
     val monoEnabled: Boolean = false,
     val volume: Float = 1f,
     val reverb: PowerampReverbState = PowerampReverbState(),
+    /**
+     * Parametric channel selector. [PowerampChannelMode.L_PLUS_R] edits [bands] (linked);
+     * [PowerampChannelMode.LEFT]/[RIGHT] edit the per-channel overrides, which fall back
+     * to [bands] while they are null.
+     */
+    val channelMode: PowerampChannelMode = PowerampChannelMode.L_PLUS_R,
+    val leftBands: List<PowerampEqBand>? = null,
+    val rightBands: List<PowerampEqBand>? = null,
 )
+
+/** L+R edits the linked band list; L and R edit their own channel band list. */
+enum class PowerampChannelMode(val label: String) {
+    L_PLUS_R("L+R"),
+    LEFT("L"),
+    RIGHT("R"),
+}
+
+/** Parametric filter shape per band, matching the wire type order 0..6. */
+enum class PowerampFilterShape(val label: String) {
+    PEAK("Peak"),
+    LOW_SHELF("Low shelf"),
+    HIGH_SHELF("High shelf"),
+    LOW_PASS("Low pass"),
+    HIGH_PASS("High pass"),
+    NOTCH("Notch"),
+    BAND_PASS("Band pass"),
+}
 
 data class PowerampEqBand(
     val frequencyHz: Float,
     val gainDb: Float = 0f,
     val q: Float = 1f,
     val enabled: Boolean = true,
+    val shape: PowerampFilterShape = PowerampFilterShape.PEAK,
 )
 
 data class PowerampReverbState(
@@ -37,9 +67,121 @@ data class PowerampReverbState(
     val mix: Float = 0f,
 )
 
+/**
+ * One reverb knob. [parameterId] is the original XML parameter id
+ * (Size=1, Filter=2, Fade=3, PreDelay=4, Mix=5, PreDelayMix=6, Damp=7); the enum declaration
+ * order is the visual knob order with ids exactly `[7, 2, 3, 4, 6, 1, 5]`.
+ */
+enum class PowerampReverbKnob(val parameterId: Int, val label: String) {
+    DAMP(7, "Damp"),
+    FILTER(2, "Filter"),
+    FADE(3, "Fade"),
+    PRE_DELAY(4, "Pre-Delay"),
+    PRE_DELAY_MIX(6, "Pre-Delay Mix"),
+    SIZE(1, "Size"),
+    MIX(5, "Mix"),
+    ;
+
+    companion object {
+        /** Visual order of the seven knobs, ids [7, 2, 3, 4, 6, 1, 5]. */
+        val VISUAL_ORDER: List<PowerampReverbKnob> = entries
+
+        val VISUAL_ORDER_IDS: List<Int> = entries.map { it.parameterId }
+    }
+}
+
+fun PowerampReverbState.knobValue(knob: PowerampReverbKnob): Float = when (knob) {
+    PowerampReverbKnob.DAMP -> damp
+    PowerampReverbKnob.FILTER -> filter
+    PowerampReverbKnob.FADE -> fade
+    PowerampReverbKnob.PRE_DELAY -> preDelay
+    PowerampReverbKnob.PRE_DELAY_MIX -> preDelayMix
+    PowerampReverbKnob.SIZE -> size
+    PowerampReverbKnob.MIX -> mix
+}
+
+fun PowerampReverbState.withKnob(knob: PowerampReverbKnob, value: Float): PowerampReverbState {
+    val v = value.unitOr(0f)
+    return when (knob) {
+        PowerampReverbKnob.DAMP -> copy(damp = v)
+        PowerampReverbKnob.FILTER -> copy(filter = v)
+        PowerampReverbKnob.FADE -> copy(fade = v)
+        PowerampReverbKnob.PRE_DELAY -> copy(preDelay = v)
+        PowerampReverbKnob.PRE_DELAY_MIX -> copy(preDelayMix = v)
+        PowerampReverbKnob.SIZE -> copy(size = v)
+        PowerampReverbKnob.MIX -> copy(mix = v)
+    }
+}
+
+/**
+ * One exact reverb built-in from `docs/native_audit/discovered_contracts.json`
+ * (`paws.reverb.builtIns`). [valuesByParameterId] is indexed by parameter id - 1,
+ * i.e. index 0 = id 1 (Size) ... index 6 = id 7 (Damp).
+ */
+data class PowerampReverbBuiltIn(
+    val id: Int,
+    val name: String,
+    val valuesByParameterId: FloatArray,
+) {
+    init {
+        require(valuesByParameterId.size == 7) { "PAWS reverb built-in needs seven values" }
+    }
+
+    fun toState(): PowerampReverbState = PowerampReverbState(
+        enabled = true,
+        size = valuesByParameterId[0],
+        filter = valuesByParameterId[1],
+        fade = valuesByParameterId[2],
+        preDelay = valuesByParameterId[3],
+        mix = valuesByParameterId[4],
+        preDelayMix = valuesByParameterId[5],
+        damp = valuesByParameterId[6],
+    )
+
+    override fun equals(other: Any?): Boolean =
+        other is PowerampReverbBuiltIn && other.id == id && other.name == name &&
+            other.valuesByParameterId.contentEquals(valuesByParameterId)
+
+    override fun hashCode(): Int = id * 31 + name.hashCode()
+}
+
+/** The exact eight reverb built-ins recovered from the packaged PAWS host. */
+object PowerampReverbBuiltIns {
+    val ALL: List<PowerampReverbBuiltIn> = listOf(
+        PowerampReverbBuiltIn(1000, "Auditorium", floatArrayOf(
+            0.99273175f, 0.6207867f, 0.8282098f, 0.44543958f, 0.3755351f, 0.7394479f, 0.8401153f,
+        )),
+        PowerampReverbBuiltIn(999, "Great Hall", floatArrayOf(
+            0.02965866f, 0.109779954f, 1.0f, 0.03626263f, 0.47f, 0.43655583f, 0.98939615f,
+        )),
+        PowerampReverbBuiltIn(998, "Small Room", floatArrayOf(
+            0.0f, 0.6970213f, 0.81444156f, 0.0f, 0.5f, 0.0f, 0.89834315f,
+        )),
+        PowerampReverbBuiltIn(997, "Echo", floatArrayOf(
+            0.51898223f, 0.7093144f, 0.0f, 0.94572f, 0.44f, 0.5255431f, 0.2586396f,
+        )),
+        PowerampReverbBuiltIn(996, "Light Reverb", floatArrayOf(
+            0.0f, 1.0f, 1.0f, 0.0f, 0.32f, 0.62293524f, 0.5294075f,
+        )),
+        PowerampReverbBuiltIn(995, "Scene", floatArrayOf(
+            0.7267943f, 0.905343f, 0.27195704f, 0.54128265f, 0.37f, 0.5830082f, 0.36289334f,
+        )),
+        PowerampReverbBuiltIn(994, "Stadium", floatArrayOf(
+            0.6020329f, 0.801616f, 0.3168983f, 0.25056827f, 0.3750593f, 0.34842435f, 0.44140986f,
+        )),
+        PowerampReverbBuiltIn(993, "Studio", floatArrayOf(
+            0.24476308f, 0.7045222f, 0.5030038f, 0.12124112f, 0.45f, 0.42505726f, 0.41231552f,
+        )),
+    )
+
+    fun byId(id: Int): PowerampReverbBuiltIn? = ALL.firstOrNull { it.id == id }
+
+    fun byName(name: String): PowerampReverbBuiltIn? = ALL.firstOrNull { it.name.equals(name, ignoreCase = true) }
+}
+
 enum class PowerampEqPage(val label: String) {
     EQUALIZER("Equalizer"),
-    PLAYBACK("Balance & tempo"),
+    PLAYBACK("Balance & Tempo"),
     REVERB("Reverb"),
 }
 
@@ -62,16 +204,24 @@ data class PowerampEqUiState(
     val presetQuery: String = "",
     val presetFilter: PowerampPresetFilter = PowerampPresetFilter.USER,
     val contextPresetId: String? = null,
+    /** Band opened in the full-window parametric band editor dialog, null when closed. */
+    val bandEditorIndex: Int? = null,
 )
 
 object PowerampEqDefaults {
+    /** Default band count. Kept for the settings snapshot codec, which takes this many bands. */
     const val BAND_COUNT = 10
+    /** Graphic/parametric band count is selectable in [MIN_BAND_COUNT]..[MAX_BAND_COUNT]. */
+    const val MIN_BAND_COUNT = 5
+    const val MAX_BAND_COUNT = 32
     const val MIN_DB = -12f
     const val MAX_DB = 12f
+    const val MIN_PREAMP_DB = -24f
+    const val MAX_PREAMP_DB = 24f
     const val MIN_FREQUENCY_HZ = 20f
     const val MAX_FREQUENCY_HZ = 20_000f
-    const val MIN_Q = 0.3f
-    const val MAX_Q = 30f
+    const val MIN_Q = 0.10f
+    const val MAX_Q = 12f
 
     val frequenciesHz: List<Float> = listOf(
         31f, 62f, 125f, 250f, 500f, 1_000f, 2_000f, 4_000f, 8_000f, 16_000f,
@@ -79,46 +229,75 @@ object PowerampEqDefaults {
 
     val bands: List<PowerampEqBand> = frequenciesHz.map { PowerampEqBand(it) }
 
-    val roomPreset = PowerampReverbState(
-        enabled = true,
-        damp = 0.55f,
-        filter = 0.35f,
-        fade = 0.2f,
-        preDelay = 0.1f,
-        preDelayMix = 0.45f,
-        size = 0.28f,
-        mix = 0.2f,
-    )
-
-    val hallPreset = PowerampReverbState(
-        enabled = true,
-        damp = 0.3f,
-        filter = 0.6f,
-        fade = 0.8f,
-        preDelay = 0.25f,
-        preDelayMix = 0.35f,
-        size = 0.85f,
-        mix = 0.35f,
-    )
-}
-
-fun PowerampEqState.normalized(): PowerampEqState {
-    val source = bands.take(PowerampEqDefaults.BAND_COUNT)
-    val normalizedBands = List(PowerampEqDefaults.BAND_COUNT) { index ->
-        (source.getOrNull(index) ?: PowerampEqDefaults.bands[index]).normalized()
+    /** Log-spaced center frequency for band [index] of [count] bands across 20 Hz..20 kHz. */
+    fun bandFrequency(index: Int, count: Int): Float {
+        val n = count.coerceIn(MIN_BAND_COUNT, MAX_BAND_COUNT)
+        if (n <= 1) return MIN_FREQUENCY_HZ
+        val fraction = index.coerceIn(0, n - 1).toFloat() / (n - 1)
+        return (MIN_FREQUENCY_HZ * (MAX_FREQUENCY_HZ / MIN_FREQUENCY_HZ).pow(fraction))
+            .coerceIn(MIN_FREQUENCY_HZ, MAX_FREQUENCY_HZ)
     }
-    return copy(
-        bands = normalizedBands,
-        preampDb = preampDb.finiteOr(0f).coerceIn(-24f, 24f),
-        bassGain = bassGain.finiteOr(0f).coerceIn(0f, 1f),
-        trebleGain = trebleGain.finiteOr(0f).coerceIn(0f, 1f),
-        balance = balance.finiteOr(0f).coerceIn(-1f, 1f),
-        stereoWidth = stereoWidth.finiteOr(0f).coerceIn(0f, 1f),
-        tempo = tempo.finiteOr(1f).coerceIn(0.5f, 3f),
-        volume = volume.finiteOr(1f).coerceIn(0f, 1f),
-        reverb = reverb.normalized(),
-    )
+
+    /** Fresh neutral band list of [count] bands (5..32), log-spaced across the full range. */
+    fun bandsOf(count: Int): List<PowerampEqBand> {
+        val n = count.coerceIn(MIN_BAND_COUNT, MAX_BAND_COUNT)
+        return List(n) { PowerampEqBand(bandFrequency(it, n)) }
+    }
 }
+
+fun PowerampEqState.normalized(): PowerampEqState = copy(
+    bands = bands.resizedTo(bands.size),
+    preampDb = preampDb.finiteOr(0f).coerceIn(PowerampEqDefaults.MIN_PREAMP_DB, PowerampEqDefaults.MAX_PREAMP_DB),
+    bassGain = bassGain.finiteOr(0f).coerceIn(0f, 1f),
+    trebleGain = trebleGain.finiteOr(0f).coerceIn(0f, 1f),
+    balance = balance.finiteOr(0f).coerceIn(-1f, 1f),
+    stereoWidth = stereoWidth.finiteOr(0f).coerceIn(0f, 1f),
+    tempo = tempo.finiteOr(1f).coerceIn(0.5f, 3f),
+    volume = volume.finiteOr(1f).coerceIn(0f, 1f),
+    reverb = reverb.normalized(),
+    leftBands = leftBands?.let { it.resizedTo(it.size) },
+    rightBands = rightBands?.let { it.resizedTo(it.size) },
+)
+
+/**
+ * Clamps the band list into the 5..32 contract: truncates above 32, pads below 5 with
+ * log-spaced bands continuing past the current highest frequency, and normalizes each band.
+ */
+fun List<PowerampEqBand>.resizedTo(count: Int): List<PowerampEqBand> {
+    val target = count.coerceIn(PowerampEqDefaults.MIN_BAND_COUNT, PowerampEqDefaults.MAX_BAND_COUNT)
+    val resized = when {
+        size == target -> this
+        size > target -> take(target)
+        else -> {
+            val base = lastOrNull()?.frequencyHz?.finiteOr(PowerampEqDefaults.MIN_FREQUENCY_HZ)
+                ?.coerceIn(PowerampEqDefaults.MIN_FREQUENCY_HZ, PowerampEqDefaults.MAX_FREQUENCY_HZ)
+                ?: PowerampEqDefaults.MIN_FREQUENCY_HZ
+            this + List(target - size) { offset ->
+                val fraction = (offset + 1).toFloat() / (target - size)
+                val frequency = if (base >= PowerampEqDefaults.MAX_FREQUENCY_HZ) {
+                    PowerampEqDefaults.MAX_FREQUENCY_HZ
+                } else {
+                    base * (PowerampEqDefaults.MAX_FREQUENCY_HZ / base).pow(fraction)
+                }
+                PowerampEqBand(
+                    frequencyHz = frequency.coerceIn(
+                        PowerampEqDefaults.MIN_FREQUENCY_HZ,
+                        PowerampEqDefaults.MAX_FREQUENCY_HZ,
+                    ),
+                )
+            }
+        }
+    }
+    return resized.map { it.normalized() }
+}
+
+/** The band list a channel editor shows: linked [PowerampEqState.bands] or the channel override. */
+fun PowerampEqState.effectiveBands(channel: PowerampChannelMode = channelMode): List<PowerampEqBand> =
+    when (channel) {
+        PowerampChannelMode.L_PLUS_R -> bands
+        PowerampChannelMode.LEFT -> leftBands ?: bands
+        PowerampChannelMode.RIGHT -> rightBands ?: bands
+    }
 
 fun PowerampEqBand.normalized(): PowerampEqBand = copy(
     frequencyHz = frequencyHz.finiteOr(1_000f).coerceIn(
@@ -140,7 +319,8 @@ fun PowerampReverbState.normalized(): PowerampReverbState = copy(
 )
 
 fun PowerampEqUiState.normalized(): PowerampEqUiState = copy(
-    selectedBand = selectedBand.coerceIn(0, PowerampEqDefaults.BAND_COUNT - 1),
+    selectedBand = selectedBand.coerceIn(0, PowerampEqDefaults.MAX_BAND_COUNT - 1),
+    bandEditorIndex = bandEditorIndex?.coerceIn(0, PowerampEqDefaults.MAX_BAND_COUNT - 1),
 )
 
 fun PowerampEqUiState.resetPresetFilters(): PowerampEqUiState = copy(
@@ -148,6 +328,26 @@ fun PowerampEqUiState.resetPresetFilters(): PowerampEqUiState = copy(
     presetFilter = PowerampPresetFilter.USER,
     contextPresetId = null,
 )
+
+/** Log-scale fraction of [frequencyHz] within 20 Hz..20 kHz, for the parametric frequency slider. */
+fun powerampFrequencyToFraction(frequencyHz: Float): Float {
+    val frequency = frequencyHz.finiteOr(PowerampEqDefaults.MIN_FREQUENCY_HZ).coerceIn(
+        PowerampEqDefaults.MIN_FREQUENCY_HZ,
+        PowerampEqDefaults.MAX_FREQUENCY_HZ,
+    )
+    return ((ln(frequency) - ln(PowerampEqDefaults.MIN_FREQUENCY_HZ)) /
+        (ln(PowerampEqDefaults.MAX_FREQUENCY_HZ) - ln(PowerampEqDefaults.MIN_FREQUENCY_HZ))).coerceIn(0f, 1f)
+}
+
+/** Inverse of [powerampFrequencyToFraction]. */
+fun powerampFractionToFrequency(fraction: Float): Float {
+    val f = fraction.finiteOr(0f).coerceIn(0f, 1f)
+    if (f == 0f) return PowerampEqDefaults.MIN_FREQUENCY_HZ
+    if (f == 1f) return PowerampEqDefaults.MAX_FREQUENCY_HZ
+    return (PowerampEqDefaults.MIN_FREQUENCY_HZ *
+        (PowerampEqDefaults.MAX_FREQUENCY_HZ / PowerampEqDefaults.MIN_FREQUENCY_HZ).pow(f))
+        .coerceIn(PowerampEqDefaults.MIN_FREQUENCY_HZ, PowerampEqDefaults.MAX_FREQUENCY_HZ)
+}
 
 internal fun Float.finiteOr(fallback: Float): Float = if (isFinite()) this else fallback
 

@@ -126,10 +126,20 @@ class AutoEqProductionWiringTest {
         )
         val state = preset.toPowerampHubState(PowerampEqState())
         assertFalse(state.parametricMode)
-        // The hub normalizes to its 10 bands; the full 32-band row stays in auto_eq.db.
-        assertEquals(10, state.bands.size)
+        // The hub contract is 5..32 bands (default 10), so the full 32-band graphic
+        // row survives normalization and its leading bands land first, in row order.
+        assertEquals(32, state.bands.size)
         assertEquals(20f, state.bands[0].frequencyHz, 0f)
         assertEquals(4f, state.bands[0].gainDb, 0f)
         assertEquals(1f, state.bands[0].q, 0f) // graphic bands have no Q: defaults to 1
+        // The leading ten bands are exactly the row's first ten regular bands, in order.
+        for (index in 0 until 10) {
+            assertEquals((20 + index * 600).toFloat(), state.bands[index].frequencyHz, 0f)
+            assertEquals(4f - index * 0.1f, state.bands[index].gainDb, 0f)
+            assertTrue(state.bands[index].enabled)
+        }
+        // The tail band survives too, clamped inside the hub's 20 Hz..20 kHz range.
+        assertEquals(18_620f, state.bands[31].frequencyHz, 0f)
+        assertEquals(4f - 31 * 0.1f, state.bands[31].gainDb, 0f)
     }
 }

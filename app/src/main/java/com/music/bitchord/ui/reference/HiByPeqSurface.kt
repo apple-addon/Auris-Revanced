@@ -22,9 +22,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.music.bitchord.playback.reference.NativeSettingState
 import java.util.Locale
 
-/** HiBy PEQ editor with a logarithmic 20 Hz…20 kHz graph and ten complete band editors. */
+/**
+ * HiBy PEQ full-window editor, mounted inside [ReferenceFullScreenDialog] (which
+ * owns the window and the scroll parent): a logarithmic 30 Hz…20 kHz two-plane
+ * composite response graph and ten complete band editors. All ranges are the
+ * native ones (freq 30…20000, Q 0.2…20, gain ±9, preamp −9…+2).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HiByPeqSurface(
@@ -35,6 +41,8 @@ fun HiByPeqSurface(
     onStateChange: (PeqState) -> Unit,
     onPresetSelected: (AudioPreset) -> Unit,
     onAction: (HiByPresetAction) -> Unit,
+    nativeStates: List<NativeSettingState<*>> = emptyList(),
+    response: PeqResponsePlanes? = null,
     modifier: Modifier = Modifier,
 ) {
     val model = state.normalized()
@@ -43,6 +51,7 @@ fun HiByPeqSurface(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        HiByNativeMismatchBanner(nativeStates)
         ReferenceSection {
             HiByProcessorHeader(
                 title = "HiBy PEQ",
@@ -54,23 +63,25 @@ fun HiByPeqSurface(
                 onAction = onAction,
                 onReset = { onStateChange(PeqReducer.reset(model)) },
             )
+            // Preamp/master: native -9…+2 dB, applied only through peq_global_param_peq.
             ReferenceSliderRow(
                 label = "Preamp",
                 value = model.preampDb,
-                valueRange = -12f..12f,
+                valueRange = PeqDefaults.MIN_PREAMP_DB..PeqDefaults.MAX_PREAMP_DB,
                 onValueChange = { onStateChange(PeqReducer.setPreamp(model, it)) },
                 valueText = formatDb(model.preampDb),
                 enabled = model.enabled,
-                steps = 47,
+                steps = 21,
                 nudge = 0.5f,
             )
         }
-        ReferenceSection(title = "Response · −12…+12 dB") {
+        ReferenceSection(title = "Response · −9…+9 dB") {
             PeqResponseGraph(
                 state = model,
                 selectedBand = bandIndex,
                 onBandSelected = onSelectedBandChange,
                 onStateChange = onStateChange,
+                response = response,
             )
         }
         ReferenceSection(title = "Bands") {
@@ -146,13 +157,13 @@ private fun PeqBandEditor(
         ReferenceSliderRow(
             label = "Gain",
             value = band.gainDb,
-            valueRange = -12f..12f,
+            valueRange = PeqDefaults.MIN_GAIN_DB..PeqDefaults.MAX_GAIN_DB,
             onValueChange = { gain ->
                 onStateChange(PeqReducer.updateBand(state, bandIndex) { it.copy(gainDb = gain) })
             },
             valueText = formatDb(band.gainDb),
             enabled = state.enabled && band.enabled,
-            steps = 47,
+            steps = 35,
             nudge = 0.5f,
         )
         TextButton(
@@ -183,7 +194,8 @@ private fun PeqFilterTypePicker(
             Icon(Icons.Rounded.ArrowDropDown, contentDescription = "Choose filter type")
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            PeqFilterType.entries.forEach { type ->
+            // Only the proven native filter types 0/1/2 are offered; 3..6 are unverified.
+            PeqFilterType.nativeVerifiedTypes.forEach { type ->
                 DropdownMenuItem(
                     text = { Text(type.label) },
                     onClick = {

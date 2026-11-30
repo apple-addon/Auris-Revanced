@@ -17,6 +17,10 @@ import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.audio.usb.DirectAudioOutput
 import com.music.bitchord.playback.audio.drivers.DsdOutputMode
+import com.music.bitchord.playback.reference.CascadeHeadroomCalculator
+import com.music.bitchord.playback.reference.NativeStreamState
+import com.music.bitchord.playback.reference.ReferenceEngineLoader
+import com.music.bitchord.playback.reference.UnifiedAudioGraphRouter
 import com.music.bitchord.playback.usb.ExclusiveUsbOutput
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -111,6 +115,13 @@ class PrecisionAudioSink(
     private val exclusiveWanted: () -> Boolean = { false },
     /** Source bit depth, for float decodes that cannot name their own. */
     private val bitDepthHint: () -> Int? = { null },
+    /**
+     * Phase 5 graph router. When set, the sink follows the unified 2-mode
+     * route: the CASCADE route targets S32_LE for the delegate and every
+     * Float32 -> S32 quantize on that route passes the one-way `<= 0 dB`
+     * headroom + limiter proof gate in [CascadeHeadroomCalculator] first.
+     */
+    private val graphRouter: UnifiedAudioGraphRouter? = null,
 ) : ForwardingAudioSink(delegate) {
 
     /** Whether the precision Float32 DSP path is currently active for the configured format. */
@@ -250,6 +261,20 @@ class PrecisionAudioSink(
         exclusiveLevelApplied = Float.NaN
         activeFormat = format
 
+        // Phase 5: on a HiBy topology apply the one-way <=0 dB preamp headroom
+        // now, through peq_global_param_peq only (cascadeAndUiPreampBinding).
+        graphRouter?.let { router ->
+            when (router.currentRoute()) {
+                UnifiedAudioGraphRouter.GraphRoute.HIBY_DIRECT,
+                UnifiedAudioGraphRouter.GraphRoute.CASCADE ->
+                    router.applyUnifiedPreampDb(
+                        AppSettings.hibyPeqState.value.preampDb,
+                        AppSettings.hibyPeqState.value.enabled,
+                    )
+                else -> Unit
+            }
+        }
+
         if (shouldActivatePrecision(format)) {
             val encoding = mapToPcmEncoding(format.pcmEncoding)
             if (encoding != null) {
@@ -271,10 +296,19 @@ class PrecisionAudioSink(
                     .setPcmEncoding(C.ENCODING_PCM_16BIT)
                     .build()
 
-                val targetEncoding = resolveTargetEncoding(
-                    preferred = preferredOutputEncodingProvider?.invoke(format),
-                    floatFormat = floatFormat,
-                )
+                // Phase 4.5: on the CASCADE route the delegate target is S32_LE;
+                // the PAWS tap's Float32 is quantized to S32 only through the
+                // one-way headroom + limiter proof gate in handleBuffer.
+                val cascadeRoute = graphRouter?.currentRoute() ==
+                    UnifiedAudioGraphRouter.GraphRoute.CASCADE
+                val targetEncoding = if (cascadeRoute) {
+                    PcmEncoding.PCM_32BIT
+                } else {
+                    resolveTargetEncoding(
+                        preferred = preferredOutputEncodingProvider?.invoke(format),
+                        floatFormat = floatFormat,
+                    )
+                }
 
                 // 4. Configure delegate DefaultAudioSink
                 val delegateFormat = format.buildUpon()
@@ -855,6 +889,31 @@ class PrecisionAudioSink(
                 scaleBlock(audioBlock, userGain)
             }
 
+            // Phase 4.5 cascade gate: on the CASCADE route the Float32 block is
+            // quantized to S32_LE only after the one-way <=0 dB headroom AND a
+            // limiter proof peak<=1.0f. Without both, the block is never
+            // quantized — fail closed with backpressure, never to HiBy float.
+            if (outEncoding == PcmEncoding.PCM_32BIT &&
+                graphRouter?.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.CASCADE
+            ) {
+                val decision = CascadeHeadroomCalculator.decideFloat32ToS32(
+                    AppSettings.hibyPeqState.value.preampDb,
+                    audioBlock.samples,
+                    0,
+                    audioBlock.sampleCount,
+                )
+                if (!decision.allowed) {
+                    ReferenceEngineLoader.markHibyOutput(NativeStreamState.FAILED, decision.reason)
+                    if (isAudible()) {
+                        AudioOutputStatus.publishOutputExactness(exact = false, detail = decision.reason)
+                    }
+                    return false
+                }
+                if (decision.headroomLinear < 0.999f) {
+                    scaleBlock(audioBlock, decision.headroomLinear)
+                }
+            }
+
             // Encode processed samples to target PCM output buffer (Float32 or PCM16)
             outputByteBuffer.clear()
             PcmBoundary.encode(
@@ -1142,6 +1201,18 @@ class PrecisionAudioSink(
             val pcm16Playable =
                 delegate.getFormatSupport(pcm16Format) != AudioSink.SINK_FORMAT_UNSUPPORTED
             val floatIsNative = floatIsNative(floatFormat)
+
+            // CASCADE route: the delegate is targeted at S32_LE, so direct
+            // support means the provider can carry PCM32 to the HiBy terminal
+            // (sampleBits=32, formatType=1).
+            if (graphRouter?.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.CASCADE) {
+                val pcm32Format = format.buildUpon()
+                    .setPcmEncoding(C.ENCODING_PCM_32BIT)
+                    .build()
+                if (delegate.getFormatSupport(pcm32Format) != AudioSink.SINK_FORMAT_UNSUPPORTED) {
+                    return AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
+                }
+            }
 
             if (format.pcmEncoding == C.ENCODING_PCM_FLOAT) {
                 return when {

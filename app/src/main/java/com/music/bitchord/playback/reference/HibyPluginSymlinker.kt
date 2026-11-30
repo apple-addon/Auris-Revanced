@@ -69,6 +69,20 @@ internal class HibyPluginSymlinker internal constructor(
             }
         }
 
+        // P-SCAN (libhibyservice.so@0x1715cc) dlopen()s every .so entry it finds
+        // in filesDir/Plugins, so the directory must be pruned to exactly the
+        // four intended symlinks: stale regular files, stale .so files, wrong
+        // symlinks and any other non-target entry all go.
+        val keepNames = mappings.map { (mapping, _, _) -> mapping.linkName }.toSet()
+        pluginDirectory.listFiles()?.forEach { entry ->
+            if (entry.name in keepNames) return@forEach
+            if (!operations.entryExists(entry)) return@forEach
+            val removed = if (entry.isDirectory) entry.deleteRecursively() else entry.delete()
+            if (!removed) {
+                throw IOException("Unable to prune non-target HiBy plugin entry: ${entry.absolutePath}")
+            }
+        }
+
         val created = mutableListOf<File>()
         try {
             mappings.forEach { (_, link, target) ->

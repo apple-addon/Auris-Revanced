@@ -8,7 +8,9 @@ import com.music.bitchord.playback.SpatialAudioProcessor
 import com.music.bitchord.playback.TransitionFilterProcessor
 import com.music.bitchord.playback.VocalCutProcessor
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.data.settings.ReferenceEngineMode
+import com.music.bitchord.data.settings.UnifiedMasterTopology
 import com.music.bitchord.playback.reference.paws.PawsNativeProcessor
 
 /**
@@ -52,6 +54,15 @@ class DspChain(
     val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
     val loudness: LoudnessProcessor = LoudnessProcessor(),
     val paws: PawsNativeProcessor = PawsNativeProcessor(),
+    /**
+     * Stage-1 legacy isolation: when true the legacy built-in EQ, the custom
+     * DSP processors and JamesDSP are hard-disconnected from the active
+     * chain — only the unified graph's PAWS/HiBy/S32_LE cascade (via
+     * UnifiedAudioGraphRouter) may touch audio. The chain PlaybackService
+     * builds for the player sets this; direct test constructions keep the
+     * legacy stages reachable.
+     */
+    private val isolateLegacy: Boolean = false,
 ) : FloatAudioProcessor {
 
     private var currentSampleRate: Int = 0
@@ -59,16 +70,18 @@ class DspChain(
 
     override fun configure(sampleRate: Int, channelCount: Int) {
         this.currentSampleRate = sampleRate
-        sing.configure(sampleRate, channelCount)
-        spatial.configure(sampleRate, channelCount)
-        simAtmos.configure(sampleRate, channelCount)
-        equalizer.configure(sampleRate, channelCount)
-        jamesDsp.configure(sampleRate, channelCount)
+        if (!isolateLegacy) {
+            sing.configure(sampleRate, channelCount)
+            spatial.configure(sampleRate, channelCount)
+            simAtmos.configure(sampleRate, channelCount)
+            equalizer.configure(sampleRate, channelCount)
+            jamesDsp.configure(sampleRate, channelCount)
+            transition.configure(sampleRate, channelCount)
+            loudness.configure(sampleRate, channelCount)
+        }
         if (pawsRequested()) {
             paws.configure(sampleRate, channelCount)
         }
-        transition.configure(sampleRate, channelCount)
-        loudness.configure(sampleRate, channelCount)
     }
 
     /** A new track has begun gaplessly on this sink; see [LoudnessProcessor.onStreamBoundary]. */
@@ -84,13 +97,22 @@ class DspChain(
      * encoding it back.
      */
     private fun pawsRequested(): Boolean = AppSettings.qualityOptions.value &&
-        (AppSettings.referenceEngineMode.value == ReferenceEngineMode.POWERAMP ||
-            AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID)
+        ((AppSettings.referenceEngineMode.value == ReferenceEngineMode.POWERAMP ||
+            AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID) ||
+            // 2-mode schema: UNIFIED_MASTER with PAWS in the graph (PAWS_ONLY
+            // or the S32_LE cascade) runs the PAWS tap.
+            (AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
+                AppSettings.unifiedMasterTopology.value != UnifiedMasterTopology.HIBY_ONLY))
 
     private fun jamesDspSuppressed(): Boolean = pawsRequested()
 
-    fun isBypassed(): Boolean =
-        currentSampleRate > 0 &&
+    fun isBypassed(): Boolean {
+        if (isolateLegacy) {
+            // Hard-disconnected legacy stages are never engaged, so only the
+            // PAWS tap can keep the chain out of bypass.
+            return currentSampleRate > 0 && !pawsRequested()
+        }
+        return currentSampleRate > 0 &&
             sing.level <= 0.001f &&
             !spatial.enabled &&
             !simAtmos.enabled &&
@@ -99,6 +121,7 @@ class DspChain(
             (jamesDspSuppressed() || !jamesDsp.isEnabled) &&
             !transition.isEngaged &&
             loudness.isParked()
+    }
 
     override fun process(block: AudioBlock) {
         if (block.frameCount == 0) return
@@ -121,6 +144,15 @@ class DspChain(
                 } catch (_: Throwable) {
                 }
             }
+        }
+
+        if (isolateLegacy) {
+            // Stage-1: legacy EQ / custom DSP / JamesDSP are hard-disconnected
+            // from the active chain; only the unified graph's PAWS tap runs.
+            if (pawsRequested()) {
+                paws.process(block)
+            }
+            return
         }
 
         sing.process(block)

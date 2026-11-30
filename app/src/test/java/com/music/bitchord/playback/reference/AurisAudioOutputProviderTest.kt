@@ -10,8 +10,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioOutput
 import androidx.media3.exoplayer.audio.AudioOutputProvider
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.data.settings.ReferenceEngineMode
+import com.music.bitchord.data.settings.UnifiedMasterTopology
 import com.music.bitchord.playback.audio.drivers.OutputDriver
+import com.music.bitchord.playback.usb.UsbExclusiveArbiter
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,6 +36,21 @@ class AurisAudioOutputProviderTest {
     private lateinit var previousMode: ReferenceEngineMode
     private lateinit var previousDriver: OutputDriver
     private var previousFixedRate = 0
+    private lateinit var previousEngineMode: AudioEngineMode
+    private lateinit var previousTopology: UnifiedMasterTopology
+
+    /** Router whose engines are "loaded" so HIBY_ONLY/CASCADE routes resolve. */
+    private fun testRouter() = UnifiedAudioGraphRouter(
+        arbiter = UsbExclusiveArbiter(),
+        usbPresent = { true },
+        hibyActive = { true },
+        pawsActive = { true },
+    )
+
+    private fun provider() = AurisAudioOutputProvider(
+        RuntimeEnvironment.getApplication(),
+        router = testRouter(),
+    )
 
     @Before
     fun saveSettings() {
@@ -40,9 +58,13 @@ class AurisAudioOutputProviderTest {
         previousMode = AppSettings.referenceEngineMode.value
         previousDriver = AppSettings.outputDriver.value
         previousFixedRate = AppSettings.hibyFixedOutputRateHz.value
+        previousEngineMode = AppSettings.audioEngineMode.value
+        previousTopology = AppSettings.unifiedMasterTopology.value
         AppSettings.qualityOptions.value = true
         AppSettings.outputDriver.value = OutputDriver.AUDIO_TRACK
         AppSettings.hibyFixedOutputRateHz.value = 0
+        AppSettings.audioEngineMode.value = AudioEngineMode.UNIFIED_MASTER
+        AppSettings.unifiedMasterTopology.value = UnifiedMasterTopology.HIBY_ONLY
     }
 
     @After
@@ -51,18 +73,21 @@ class AurisAudioOutputProviderTest {
         AppSettings.referenceEngineMode.value = previousMode
         AppSettings.outputDriver.value = previousDriver
         AppSettings.hibyFixedOutputRateHz.value = previousFixedRate
+        AppSettings.audioEngineMode.value = previousEngineMode
+        AppSettings.unifiedMasterTopology.value = previousTopology
     }
 
     @Test
     fun `HiBy and Hybrid negotiate PCM16 PCM24 and PCM32 without offload or tunneling`() {
         for (mode in listOf(ReferenceEngineMode.HIBY, ReferenceEngineMode.HYBRID)) {
+            AppSettings.unifiedMasterTopology.value = UnifiedMasterTopology.HIBY_ONLY
             for (encoding in listOf(
                 AudioFormat.ENCODING_PCM_16BIT,
                 AudioFormat.ENCODING_PCM_24BIT_PACKED,
                 AudioFormat.ENCODING_PCM_32BIT,
             )) {
                 AppSettings.referenceEngineMode.value = mode
-                val provider = AurisAudioOutputProvider(RuntimeEnvironment.getApplication())
+                val provider = provider()
                 try {
                     val formatConfig = formatConfig(encoding)
                     val support = provider.getFormatSupport(formatConfig)
@@ -89,7 +114,8 @@ class AurisAudioOutputProviderTest {
     fun `HiBy and Hybrid reject PCM float with the unresolved formatType reason`() {
         for (mode in listOf(ReferenceEngineMode.HIBY, ReferenceEngineMode.HYBRID)) {
             AppSettings.referenceEngineMode.value = mode
-            val provider = AurisAudioOutputProvider(RuntimeEnvironment.getApplication())
+            AppSettings.unifiedMasterTopology.value = UnifiedMasterTopology.HIBY_ONLY
+            val provider = provider()
             try {
                 val floatConfig = formatConfig(AudioFormat.ENCODING_PCM_FLOAT)
                 assertEquals(
@@ -113,7 +139,8 @@ class AurisAudioOutputProviderTest {
     @Test
     fun `HiBy rejects non-raw formats before output creation`() {
         AppSettings.referenceEngineMode.value = ReferenceEngineMode.HIBY
-        val provider = AurisAudioOutputProvider(RuntimeEnvironment.getApplication())
+        AppSettings.unifiedMasterTopology.value = UnifiedMasterTopology.HIBY_ONLY
+        val provider = provider()
         try {
             val aac = Format.Builder()
                 .setSampleMimeType(MimeTypes.AUDIO_AAC)
@@ -275,6 +302,89 @@ class AurisAudioOutputProviderTest {
         output.setVolume(0.25f)
         assertEquals(7, routedOwner)
         assertEquals(0.25f, routedVolume)
+    }
+
+    @Test
+    fun `PURE_BIT_PERFECT route negotiates integer PCM for the decent UAC2 driver and rejects float`() {
+        AppSettings.audioEngineMode.value = AudioEngineMode.PURE_BIT_PERFECT
+        val provider = provider()
+        try {
+            for (encoding in listOf(
+                AudioFormat.ENCODING_PCM_16BIT,
+                AudioFormat.ENCODING_PCM_24BIT_PACKED,
+                AudioFormat.ENCODING_PCM_32BIT,
+            )) {
+                val support = provider.getFormatSupport(formatConfig(encoding))
+                assertEquals("encoding=$encoding", AudioOutputProvider.FORMAT_SUPPORTED_DIRECTLY, support.supportLevel)
+                assertFalse(support.isFormatSupportedForOffload)
+                assertFalse(support.isGaplessSupportedForOffload)
+                assertFalse(support.isSpeedChangeSupportedForOffload)
+
+                val outputConfig = provider.getOutputConfig(formatConfig(encoding))
+                assertEquals("encoding=$encoding", encoding, outputConfig.encoding)
+                assertFalse(outputConfig.isOffload)
+                assertFalse(outputConfig.isTunneling)
+                assertFalse(outputConfig.useOffloadGapless)
+            }
+            // Float has no raw wire path on the decent endpoint: fail-closed.
+            assertEquals(
+                AudioOutputProvider.FORMAT_UNSUPPORTED,
+                provider.getFormatSupport(formatConfig(AudioFormat.ENCODING_PCM_FLOAT)).supportLevel,
+            )
+            try {
+                provider.getOutputConfig(formatConfig(AudioFormat.ENCODING_PCM_FLOAT))
+                fail("decent route must reject float during configuration")
+            } catch (expected: AudioOutputProvider.ConfigurationException) {
+                assertTrue(expected.message.orEmpty(), expected.message.orEmpty().contains("PCM_FLOAT"))
+            }
+        } finally {
+            provider.release()
+        }
+    }
+
+    @Test
+    fun `decent route falls back to AudioTrack when no DAC is granted`() {
+        AppSettings.audioEngineMode.value = AudioEngineMode.PURE_BIT_PERFECT
+        // usbPresent=true but the default factory finds no USB device under
+        // Robolectric, so open() must fail closed and the provider must hand
+        // back the stock AudioTrack output instead of a half-open USB session.
+        val provider = provider()
+        try {
+            val outputConfig = provider.getOutputConfig(formatConfig(AudioFormat.ENCODING_PCM_16BIT))
+            val output = provider.getAudioOutput(outputConfig)
+            assertFalse(output is com.music.bitchord.playback.usb.DecentUsbAudioOutput)
+            output.release()
+        } finally {
+            provider.release()
+        }
+    }
+
+    @Test
+    fun `CASCADE route forces S32_LE on the output config and keeps float fail-closed`() {
+        AppSettings.unifiedMasterTopology.value = UnifiedMasterTopology.CASCADE
+        val provider = provider()
+        try {
+            // The cascade transport is S32_LE: whatever integer PCM Media3
+            // negotiates, the output config is forced to PCM32 so the HiBy
+            // terminal runs write(sampleBits=32, formatType=1).
+            val config16 = provider.getOutputConfig(formatConfig(AudioFormat.ENCODING_PCM_16BIT))
+            assertEquals(AudioFormat.ENCODING_PCM_32BIT, config16.encoding)
+            assertFalse(config16.isOffload)
+            assertFalse(config16.isTunneling)
+            assertFalse(config16.useOffloadGapless)
+
+            val support32 = provider.getFormatSupport(formatConfig(AudioFormat.ENCODING_PCM_32BIT))
+            assertEquals(AudioOutputProvider.FORMAT_SUPPORTED_DIRECTLY, support32.supportLevel)
+            assertFalse(support32.isFormatSupportedForOffload)
+
+            // Float32 stays fail-closed for the HiBy terminal on the cascade.
+            assertEquals(
+                AudioOutputProvider.FORMAT_UNSUPPORTED,
+                provider.getFormatSupport(formatConfig(AudioFormat.ENCODING_PCM_FLOAT)).supportLevel,
+            )
+        } finally {
+            provider.release()
+        }
     }
 
     private fun outputConfig(

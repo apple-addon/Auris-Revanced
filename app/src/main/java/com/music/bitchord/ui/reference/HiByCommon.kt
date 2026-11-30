@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.AssistChip
@@ -13,6 +15,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.music.bitchord.playback.reference.NativeSettingState
+import com.music.bitchord.playback.reference.describe
 
 @Composable
 internal fun HiByProcessorHeader(
@@ -98,4 +103,42 @@ internal fun HiByProcessorHeader(
 @Composable
 private fun HiByActionMenuItem(label: String, onClick: () -> Unit) {
     DropdownMenuItem(text = { Text(label) }, onClick = onClick)
+}
+
+/**
+ * Banner for native write outcomes that did not verify. A [NativeSettingState.ReadbackMismatch]
+ * means the write returned but native read back a different value; an
+ * [NativeSettingState.Error] means the write or readback failed. Verified
+ * states render nothing. Never thrown, never fatal — surfaced here instead.
+ */
+@Composable
+internal fun HiByNativeMismatchBanner(
+    states: List<NativeSettingState<*>>,
+    modifier: Modifier = Modifier,
+) {
+    val problems = states.filter { it !is NativeSettingState.Verified<*> }
+    if (problems.isEmpty()) return
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = "Native setting mismatch — value may not be applied",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            problems.forEach { state ->
+                Text(
+                    text = state.describe(),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
 }

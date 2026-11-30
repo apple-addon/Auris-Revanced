@@ -9,20 +9,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,17 +55,28 @@ fun PowerampPresetBrowser(
     val ui = uiState.normalized()
     val visiblePresets = filterAudioPresets(presets, ui.presetQuery, ui.presetFilter)
     val previewGroups = groupAudioPresets(visiblePresets)
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    // Full-window preset sheet: the packaged 17,703-row AutoEq DB plus user/built-in rows
+    // all live behind this one window; nothing expands inline.
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.88f)
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            shape = RoundedCornerShape(26.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -118,7 +130,8 @@ fun PowerampPresetBrowser(
                 Text(
                     // AutoEq rows carry their meta in the subtitle, so this query
                     // matches name OR meta for every source, packaged DB included.
-                    text = "Tap to apply · hold for actions · search matches name and device metadata",
+                    text = "Tap to apply · hold for actions · search matches name OR device metadata · " +
+                        "${visiblePresets.size} of ${presets.size} presets",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -216,6 +229,7 @@ private fun PowerampPresetRow(
     )
 }
 
+/** Full-window context sheet for one preset row; no inline expansion anywhere. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PresetContextDialog(
@@ -224,25 +238,66 @@ private fun PresetContextDialog(
     onApply: () -> Unit,
     onAction: (ReferencePresetAction) -> Unit,
 ) {
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(preset.name) },
-        text = {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                TextButton(onClick = onApply) { Text("Apply") }
-                TextButton(onClick = { onAction(ReferencePresetAction.DUPLICATE) }) { Text("Duplicate") }
-                TextButton(onClick = { onAction(ReferencePresetAction.SHARE) }) { Text("Share") }
-                if (AudioPresetTag.USER in preset.tags) {
-                    TextButton(onClick = { onAction(ReferencePresetAction.RENAME) }) { Text("Rename") }
-                    TextButton(onClick = { onAction(ReferencePresetAction.DELETE) }) { Text("Delete") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = preset.name,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close")
+                    }
+                }
+                Text(
+                    text = preset.subtitle ?: preset.deviceName ?: presetTagsLabel(preset),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (preset.previewGainsDb.isNotEmpty()) {
+                    PowerampPresetPreview(preset.previewGainsDb, modifier = Modifier.fillMaxWidth())
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    TextButton(onClick = onApply) { Text("Apply") }
+                    TextButton(onClick = { onAction(ReferencePresetAction.DUPLICATE) }) { Text("Duplicate") }
+                    TextButton(onClick = { onAction(ReferencePresetAction.SHARE) }) { Text("Share") }
+                    if (AudioPresetTag.USER in preset.tags) {
+                        TextButton(onClick = { onAction(ReferencePresetAction.RENAME) }) { Text("Rename") }
+                        TextButton(onClick = { onAction(ReferencePresetAction.DELETE) }) { Text("Delete") }
+                    }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-    )
+        }
+    }
 }
 
 @Composable
@@ -254,27 +309,43 @@ private fun PresetBrowserFooter(onPresetAction: (ReferencePresetAction, AudioPre
     }
 }
 
+/**
+ * Mini frequency-response preview: straight gain-point polylines over a 0/±6/±12 dB grid,
+ * matching the original `miniFrPreview` contract (polylines, not a decoded FR response).
+ */
 @Composable
-private fun PowerampPresetPreview(gainsDb: List<Float>) {
+private fun PowerampPresetPreview(gainsDb: List<Float>, modifier: Modifier = Modifier) {
     val curve = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
     Canvas(
-        modifier = Modifier
+        modifier = modifier
             .padding(top = 4.dp)
-            .width(120.dp)
-            .height(24.dp),
+            .width(160.dp)
+            .height(28.dp),
     ) {
-        drawLine(grid, start = androidx.compose.ui.geometry.Offset(0f, size.height / 2f),
-            end = androidx.compose.ui.geometry.Offset(size.width, size.height / 2f))
+        val midY = size.height / 2f
+        drawLine(grid, start = Offset(0f, midY), end = Offset(size.width, midY))
+        listOf(6f, 12f).forEach { db ->
+            listOf(1f, -1f).forEach { sign ->
+                val y = midY - sign * db / 15f * size.height * 0.45f
+                drawLine(
+                    grid.copy(alpha = if (db == 12f) 0.35f else 0.18f),
+                    start = Offset(0f, y),
+                    end = Offset(size.width, y),
+                    strokeWidth = 1.dp.toPx(),
+                )
+            }
+        }
         val points = gainsDb.mapIndexed { index, gain ->
             val x = if (gainsDb.size == 1) size.width / 2f else index * size.width / (gainsDb.size - 1)
-            val y = size.height / 2f - gain.coerceIn(-15f, 15f) / 15f * size.height * 0.45f
-            androidx.compose.ui.geometry.Offset(x, y)
+            val y = midY - gain.coerceIn(-15f, 15f) / 15f * size.height * 0.45f
+            Offset(x, y)
         }
         for (index in 1 until points.size) {
             drawLine(curve, points[index - 1], points[index], strokeWidth = 2.dp.toPx())
         }
         if (points.size == 1) drawCircle(curve, radius = 2.dp.toPx(), center = points.first())
+        else points.forEach { drawCircle(curve, radius = 1.5.dp.toPx(), center = it) }
     }
 }
 

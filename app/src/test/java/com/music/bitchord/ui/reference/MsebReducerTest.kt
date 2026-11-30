@@ -95,5 +95,47 @@ class MsebReducerTest {
         assertFloat(100f, state.values[1])
     }
 
+    @Test
+    fun nativeKeysAreTheTenUnprefixedDspUtilKeysNeverSmartAvPrefixed() {
+        assertEquals(
+            listOf(
+                "master_temp", "bass0", "bass1", "thickness", "vocal",
+                "female", "male_vocal", "female_vocal", "instruments", "air",
+            ),
+            MsebControl.entries.map { it.nativeKey },
+        )
+        assertTrue(MsebControl.entries.none { it.nativeKey.startsWith("mseb_") })
+        assertEquals("MSEB", HiByNativeKeys.MSEB_MODULE)
+        assertEquals("preamp", HiByNativeKeys.MSEB_PREAMP_KEY)
+    }
+
+    @Test
+    fun slideRangeMapsPreferenceValuesToHundredTwentyFortyClamps() {
+        assertFloat(100f, MsebReducer.rangeLimit(0))
+        assertFloat(20f, MsebReducer.rangeLimit(1))
+        assertFloat(40f, MsebReducer.rangeLimit(2))
+        assertFloat(100f, MsebReducer.rangeLimit(3))
+    }
+
+    @Test
+    fun changingSlideRangeClampsValuesWithoutRescalingThem() {
+        val wide = MsebState(range = 0, values = List(10) { 100f })
+        val narrow = MsebReducer.setRange(wide, 1)
+        assertEquals(1, narrow.range)
+        assertTrue(narrow.values.all { it == 20f })
+        val backToWide = MsebReducer.setRange(narrow, 0)
+        assertEquals(0, backToWide.range)
+        assertTrue("no rescale on the way back", backToWide.values.all { it == 20f })
+    }
+
+    @Test
+    fun setValueAndNudgeClampToTheActiveSlideRange() {
+        val state = MsebState(range = 1, values = List(10) { 0f })
+        assertFloat(20f, MsebReducer.setValue(state, 4, 500f).values[4])
+        assertFloat(-20f, MsebReducer.setValue(state, 4, -500f).values[4])
+        assertFloat(40f, MsebReducer.nudge(MsebState(range = 2, values = List(10) { 40f }), 0, 1f).values[0])
+        assertFloat(100f, MsebReducer.setValue(MsebState(range = 3), 0, 500f).values[0])
+    }
+
     private fun assertFloat(expected: Float, actual: Float) = assertEquals(expected, actual, 0.0001f)
 }

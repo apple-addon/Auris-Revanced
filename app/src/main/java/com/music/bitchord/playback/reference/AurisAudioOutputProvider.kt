@@ -19,6 +19,7 @@ import com.music.bitchord.playback.audio.drivers.OutputDriverTelemetry
 import com.music.bitchord.playback.output.NativeAudioOutput
 import com.music.bitchord.playback.output.NativeOutputSharing
 import com.music.bitchord.playback.output.NativeOutputTelemetry
+import com.music.bitchord.playback.usb.DecentUsbAudioOutput
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,20 +27,40 @@ import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** Media3 1.11 output-provider bridge; stock AudioTrack remains the fallback. */
+/**
+ * Media3 1.11 output-provider bridge; stock AudioTrack remains the fallback.
+ *
+ * Single-layer dispatch: the [UnifiedAudioGraphRouter] resolves one graph
+ * route from the frozen 2-mode schema and this provider hands Media3 exactly
+ * one terminal for it — [DecentUsbAudioOutput] for the decent UAC2 driver
+ * (PURE_BIT_PERFECT and PAWS -> USB), the HiBy native writer for HIBY_ONLY,
+ * and the S32_LE cascade (HiBy `write(sampleBits=32, formatType=1)`) for
+ * CASCADE. Legacy driver selection stays as the FALLBACK_AUDIOTRACK path.
+ */
 @OptIn(UnstableApi::class)
 class AurisAudioOutputProvider(
     context: Context,
     private val isAudible: () -> Boolean = { true },
     activeDevice: () -> AudioDeviceInfo? = { null },
+    private val router: UnifiedAudioGraphRouter = UnifiedAudioGraphRouter(),
 ) : ForwardingAudioOutputProvider(
     AudioTrackAudioOutputProvider.Builder(context.applicationContext).build(),
 ) {
+    private val appContext = context.applicationContext
     private val hiRes = AudioTrackHiResOutputProvider(context, activeDevice)
     private val nativeOutputs = mutableMapOf<Int, NativeAudioOutput>()
+    private val decentOutputs = mutableMapOf<Int, DecentUsbAudioOutput>()
+
+    /** The one graph route this provider currently dispatches on. */
+    private fun route(): UnifiedAudioGraphRouter.GraphRoute = router.currentRoute()
 
     override fun getFormatSupport(formatConfig: AudioOutputProvider.FormatConfig): AudioOutputProvider.FormatSupport =
-        when (selectedDriver()) {
+        when (route()) {
+            UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB,
+            UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB -> decentFormatSupport(formatConfig)
+            UnifiedAudioGraphRouter.GraphRoute.HIBY_DIRECT -> hibyFormatSupport(formatConfig)
+            UnifiedAudioGraphRouter.GraphRoute.CASCADE -> cascadeFormatSupport(formatConfig)
+            UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK -> when (selectedDriver()) {
             OutputDriver.HI_RES -> hiRes.getFormatSupport(formatConfig)
             OutputDriver.AAUDIO, OutputDriver.OPENSL_ES -> {
                 if (AppSettings.playbackSpeed.value != 1f) {
@@ -68,11 +89,17 @@ class AurisAudioOutputProvider(
                         .build()
                 }
             }
-            else -> super.getFormatSupport(formatConfig)
+                else -> super.getFormatSupport(formatConfig)
+            }
         }
 
     override fun getOutputConfig(formatConfig: AudioOutputProvider.FormatConfig): AudioOutputProvider.OutputConfig =
-        when (selectedDriver()) {
+        when (route()) {
+            UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB,
+            UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB -> decentOutputConfig(formatConfig)
+            UnifiedAudioGraphRouter.GraphRoute.HIBY_DIRECT -> hibyOutputConfig(formatConfig)
+            UnifiedAudioGraphRouter.GraphRoute.CASCADE -> cascadeOutputConfig(formatConfig)
+            UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK -> when (selectedDriver()) {
             OutputDriver.HI_RES -> hiRes.getOutputConfig(formatConfig)
             OutputDriver.AAUDIO, OutputDriver.OPENSL_ES -> {
                 val config = super.getOutputConfig(formatConfig)
@@ -98,11 +125,62 @@ class AurisAudioOutputProvider(
                         .build()
                 }
             }
-            else -> super.getOutputConfig(formatConfig)
+                else -> super.getOutputConfig(formatConfig)
+            }
         }
 
     override fun getAudioOutput(outputConfig: AudioOutputProvider.OutputConfig): AudioOutput {
-        when (selectedDriver()) {
+        when (route()) {
+            UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB,
+            UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB -> {
+                // H-OUT-B lock: PURE_BIT_PERFECT and the PAWS -> USB tap both
+                // terminate on the decent UAC2 driver. The router performs the
+                // arbiter handoff; the output claims DECENT_UAC2_DRIVER itself
+                // and a rejection is fail-closed (no endpoint is opened).
+                router.handoffFor(route())
+                try {
+                    val output = DecentUsbAudioOutput(
+                        context = appContext,
+                        config = outputConfig,
+                        arbiter = router.arbiter,
+                        deviceFingerprint = { router.arbiter.diagnostics().fingerprint },
+                    ).open()
+                    val key = System.identityHashCode(output)
+                    decentOutputs[key] = output
+                    output.addListener(object : AudioOutput.Listener {
+                        override fun onUnderrun() = Unit
+                        override fun onPositionAdvancing(presentationTimeUs: Long) = Unit
+                        override fun onOffloadDataRequest() = Unit
+                        override fun onOffloadPresentationEnded() = Unit
+                        override fun onReleased() {
+                            decentOutputs.remove(key)
+                        }
+                    })
+                    ReferenceEngineLoader.markDriver(
+                        telemetry(outputConfig, "Decent UAC2 (usbdevfs)", "Exclusive"),
+                    )
+                    return output
+                } catch (error: Exception) {
+                    // Fail-closed to the AudioTrack output below: no granted
+                    // DAC means the shared mixer path, never a half-open USB
+                    // session. The arbiter handoff is rolled back too.
+                    router.handoffFor(UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK)
+                    ReferenceEngineLoader.markDriver(
+                        telemetry(
+                            outputConfig,
+                            "Decent UAC2 (usbdevfs)",
+                            "Unavailable",
+                            "INIT FAILED: ${error.message ?: error.javaClass.simpleName}",
+                        ),
+                    )
+                    return super.getAudioOutput(outputConfig).also {
+                        ReferenceEngineLoader.markDriver(telemetry(outputConfig, "AudioTrack", "Shared"))
+                    }
+                }
+            }
+            UnifiedAudioGraphRouter.GraphRoute.HIBY_DIRECT -> return hibyAudioOutput(outputConfig, cascade = false)
+            UnifiedAudioGraphRouter.GraphRoute.CASCADE -> return hibyAudioOutput(outputConfig, cascade = true)
+            UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK -> when (selectedDriver()) {
             OutputDriver.HI_RES -> {
                 return hiRes.getAudioOutput(outputConfig).also {
                     ReferenceEngineLoader.markDriver(
@@ -153,46 +231,192 @@ class AurisAudioOutputProvider(
                     throw AudioOutputProvider.InitializationException(error)
                 }
             }
-            else -> Unit
+                else -> Unit
+            }
         }
 
-        val hibyRequested = hibySelected() && isAudible()
-        if (hibyRequested) {
-            val owner = System.identityHashCode(this)
-            val channels = Integer.bitCount(outputConfig.channelMask).coerceAtLeast(1)
-            try {
-                check(ReferenceEngineLoader.status.value.hiby.state == NativeLoadState.LOADED_ACTIVE) {
-                    ReferenceEngineLoader.status.value.hiby.detail
-                }
-                val pcm = HibyPcmFormat.fromMedia3Encoding(outputConfig.encoding)
-                    ?: throw IllegalStateException(hibyUnsupportedReason(outputConfig.encoding))
-                check(!outputConfig.isOffload && !outputConfig.isTunneling) {
-                    "HiBy native output does not support offload or tunneling"
-                }
-                if (HibyNativeTrackWriter.configure(
-                        outputConfig.sampleRate,
-                        channels,
-                        pcm.sampleBits,
-                        pcm.formatType,
-                        owner,
-                    )
-                ) {
-                    ReferenceEngineLoader.markDriver(telemetry(outputConfig, "HiBy Native", "Native"))
-                    return HibyAudioOutput(outputConfig, owner)
-                }
-                error("HiBy native endpoint is busy by another sink")
-            } catch (error: Exception) {
-                val detail = ReferenceEngineLoader.status.value.hibyOutput.detail
-                    ?.takeIf { ReferenceEngineLoader.status.value.hibyOutput.state == NativeStreamState.FAILED }
-                    ?: "INIT FAILED: HiBy output: ${error.message ?: error.javaClass.simpleName}"
-                ReferenceEngineLoader.markHibyOutput(NativeStreamState.FAILED, detail)
-                ReferenceEngineLoader.markDriver(telemetry(outputConfig, "HiBy Native", "Unavailable", detail))
-                throw AudioOutputProvider.InitializationException(error)
-            }
+        if (hibySelected() && isAudible()) {
+            return hibyAudioOutput(outputConfig, cascade = false)
         }
         return super.getAudioOutput(outputConfig).also {
             ReferenceEngineLoader.markDriver(telemetry(outputConfig, "AudioTrack", "Shared"))
         }
+    }
+
+    /**
+     * HiBy terminal output (H-OUT-B). [cascade] forces the S32_LE bridge:
+     * `OtHiByTrackUtils.write` with sampleBits=32, formatType=1, and applies
+     * the one-way `<= 0 dB` preamp headroom through `peq_global_param_peq`
+     * only (never `peq_global_param`).
+     */
+    private fun hibyAudioOutput(
+        outputConfig: AudioOutputProvider.OutputConfig,
+        cascade: Boolean,
+    ): AudioOutput {
+        val owner = System.identityHashCode(this)
+        val channels = Integer.bitCount(outputConfig.channelMask).coerceAtLeast(1)
+        try {
+            check(ReferenceEngineLoader.status.value.hiby.state == NativeLoadState.LOADED_ACTIVE) {
+                ReferenceEngineLoader.status.value.hiby.detail
+            }
+            val pcm = if (cascade) {
+                // Phase 4.5: the cascade transport is S32_LE, sampleBits=32,
+                // formatType=1. Float32 stays fail-closed for HiBy.
+                HibyPcmFormat(32, HibyPcmFormat.OFFICIAL_PCM_FORMAT_TYPE)
+            } else {
+                HibyPcmFormat.fromMedia3Encoding(outputConfig.encoding)
+                    ?: throw IllegalStateException(hibyUnsupportedReason(outputConfig.encoding))
+            }
+            check(!outputConfig.isOffload && !outputConfig.isTunneling) {
+                "HiBy native output does not support offload or tunneling"
+            }
+            if (cascade) {
+                // One-way <=0 dB headroom on the HiBy preamp, via
+                // peq_global_param_peq only (cascadeAndUiPreampBinding).
+                router.applyUnifiedPreampDb(
+                    AppSettings.hibyPeqState.value.preampDb,
+                    AppSettings.hibyPeqState.value.enabled,
+                )
+            }
+            if (HibyNativeTrackWriter.configure(
+                    outputConfig.sampleRate,
+                    channels,
+                    pcm.sampleBits,
+                    pcm.formatType,
+                    owner,
+                )
+            ) {
+                ReferenceEngineLoader.markDriver(
+                    telemetry(
+                        outputConfig,
+                        if (cascade) "HiBy Native (S32_LE cascade)" else "HiBy Native",
+                        "Native",
+                    ),
+                )
+                return HibyAudioOutput(
+                    if (cascade) {
+                        outputConfig.buildUpon()
+                            .setEncoding(AudioFormat.ENCODING_PCM_32BIT)
+                            .build()
+                    } else {
+                        outputConfig
+                    },
+                    owner,
+                )
+            }
+            error("HiBy native endpoint is busy by another sink")
+        } catch (error: Exception) {
+            val detail = ReferenceEngineLoader.status.value.hibyOutput.detail
+                ?.takeIf { ReferenceEngineLoader.status.value.hibyOutput.state == NativeStreamState.FAILED }
+                ?: "INIT FAILED: HiBy output: ${error.message ?: error.javaClass.simpleName}"
+            ReferenceEngineLoader.markHibyOutput(NativeStreamState.FAILED, detail)
+            ReferenceEngineLoader.markDriver(telemetry(outputConfig, "HiBy Native", "Unavailable", detail))
+            throw AudioOutputProvider.InitializationException(error)
+        }
+    }
+
+    /**
+     * Decent UAC2 driver (PURE_BIT_PERFECT / PAWS -> USB): raw integer PCM
+     * only — S16_LE/S24_3LE/S32_LE. PCM_FLOAT has no raw wire path here and
+     * stays fail-closed rather than going through float math.
+     */
+    private fun decentFormatSupport(formatConfig: AudioOutputProvider.FormatConfig): AudioOutputProvider.FormatSupport {
+        if (formatConfig.format.sampleMimeType != MimeTypes.AUDIO_RAW ||
+            HibyPcmFormat.fromMedia3Encoding(formatConfig.format.pcmEncoding) == null
+        ) {
+            return AudioOutputProvider.FormatSupport.UNSUPPORTED
+        }
+        return super.getFormatSupport(formatConfig).buildUpon()
+            .setIsFormatSupportedForOffload(false)
+            .setIsGaplessSupportedForOffload(false)
+            .setIsSpeedChangeSupportedForOffload(false)
+            .build()
+    }
+
+    /** HiBy terminal: raw PCM16/24-packed/32 with formatType=1; float unsupported. */
+    private fun hibyFormatSupport(formatConfig: AudioOutputProvider.FormatConfig): AudioOutputProvider.FormatSupport =
+        if (hibyPcmFormat(formatConfig) == null) {
+            AudioOutputProvider.FormatSupport.UNSUPPORTED
+        } else {
+            super.getFormatSupport(formatConfig).buildUpon()
+                .setIsFormatSupportedForOffload(false)
+                .setIsGaplessSupportedForOffload(false)
+                .setIsSpeedChangeSupportedForOffload(false)
+                .build()
+        }
+
+    /**
+     * S32_LE cascade: raw integer PCM is admitted and the output config is
+     * forced to PCM32, so the terminal always writes S32_LE to HiBy with
+     * sampleBits=32, formatType=1. Float32 stays fail-closed for HiBy.
+     */
+    private fun cascadeFormatSupport(formatConfig: AudioOutputProvider.FormatConfig): AudioOutputProvider.FormatSupport =
+        if (formatConfig.format.sampleMimeType != MimeTypes.AUDIO_RAW ||
+            HibyPcmFormat.fromMedia3Encoding(formatConfig.format.pcmEncoding) == null
+        ) {
+            AudioOutputProvider.FormatSupport.UNSUPPORTED
+        } else {
+            super.getFormatSupport(formatConfig).buildUpon()
+                .setIsFormatSupportedForOffload(false)
+                .setIsGaplessSupportedForOffload(false)
+                .setIsSpeedChangeSupportedForOffload(false)
+                .build()
+        }
+
+    private fun decentOutputConfig(formatConfig: AudioOutputProvider.FormatConfig): AudioOutputProvider.OutputConfig {
+        if (formatConfig.format.sampleMimeType != MimeTypes.AUDIO_RAW ||
+            HibyPcmFormat.fromMedia3Encoding(formatConfig.format.pcmEncoding) == null
+        ) {
+            throw AudioOutputProvider.ConfigurationException(decentUnsupportedReason(formatConfig))
+        }
+        // Keep the negotiated integer encoding so the driver writes the
+        // matching raw wire format.
+        return super.getOutputConfig(formatConfig).buildUpon()
+            .setEncoding(formatConfig.format.pcmEncoding)
+            .setIsOffload(false)
+            .setIsTunneling(false)
+            .setUseOffloadGapless(false)
+            .build()
+    }
+
+    private fun hibyOutputConfig(formatConfig: AudioOutputProvider.FormatConfig): AudioOutputProvider.OutputConfig {
+        val pcm = hibyPcmFormat(formatConfig)
+            ?: throw AudioOutputProvider.ConfigurationException(hibyUnsupportedReason(formatConfig))
+        // Keep the negotiated PCM16/24-packed/32 encoding so the writer
+        // can map it to createTrack(sampleSize=16/24/32, formatType=1).
+        return super.getOutputConfig(formatConfig).buildUpon()
+            .setEncoding(formatConfig.format.pcmEncoding)
+            .setIsOffload(false)
+            .setIsTunneling(false)
+            .setUseOffloadGapless(false)
+            .build()
+    }
+
+    private fun cascadeOutputConfig(formatConfig: AudioOutputProvider.FormatConfig): AudioOutputProvider.OutputConfig {
+        if (formatConfig.format.sampleMimeType != MimeTypes.AUDIO_RAW ||
+            HibyPcmFormat.fromMedia3Encoding(formatConfig.format.pcmEncoding) == null
+        ) {
+            throw AudioOutputProvider.ConfigurationException(hibyUnsupportedReason(formatConfig))
+        }
+        // Force S32_LE on the wire to HiBy: the cascade bridge quantizes the
+        // PAWS tap to S32_LE and OtHiByTrackUtils.write runs sampleBits=32,
+        // formatType=1.
+        return super.getOutputConfig(formatConfig).buildUpon()
+            .setEncoding(AudioFormat.ENCODING_PCM_32BIT)
+            .setIsOffload(false)
+            .setIsTunneling(false)
+            .setUseOffloadGapless(false)
+            .build()
+    }
+
+    private fun decentUnsupportedReason(formatConfig: AudioOutputProvider.FormatConfig): String = when {
+        formatConfig.format.sampleMimeType != MimeTypes.AUDIO_RAW ->
+            "Decent UAC2 output accepts only raw PCM (AUDIO_RAW) input, got ${formatConfig.format.sampleMimeType}"
+        formatConfig.format.pcmEncoding == AudioFormat.ENCODING_PCM_FLOAT ->
+            "Decent UAC2 output is raw integer PCM only (S16_LE/S24_3LE/S32_LE); " +
+                "PCM_FLOAT has no fail-closed wire path on this endpoint"
+        else ->
+            "Decent UAC2 output accepts PCM16/PCM24_PACKED/PCM32, got pcmEncoding=${formatConfig.format.pcmEncoding}"
     }
 
     private fun selectedDriver(): OutputDriver = AppSettings.outputDriver.value
@@ -294,6 +518,8 @@ class AurisAudioOutputProvider(
     override fun release() {
         nativeOutputs.values.toList().forEach { output -> runCatching { output.release() } }
         nativeOutputs.clear()
+        decentOutputs.values.toList().forEach { output -> runCatching { output.release() } }
+        decentOutputs.clear()
         HibyNativeTrackWriter.close(System.identityHashCode(this))
         hiRes.release()
         super.release()

@@ -47,9 +47,18 @@ import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.audio.drivers.DsdOutputMode
 import com.music.bitchord.playback.audio.drivers.OutputDriver
+import com.music.bitchord.ui.audio.AudioSettingsHubScreen
+import com.music.bitchord.ui.audio.AudioSettingsPage
 import java.util.Locale
 
-/** The Audio category: the source, streaming quality, output and the effects. */
+/**
+ * The Audio category: the source, offline and loudness basics, and one entry
+ * into the [AudioSettingsHubScreen] — the single 2-mode hub that owns engine
+ * mode, signal path, outputs and diagnostics. The duplicate streaming-quality
+ * rows, the separate Audiophile audio row, and the legacy Prefer USB /
+ * Bit-Perfect / JamesDSP controls are gone from here; the hub and the
+ * full-screen editors it launches cover them.
+ */
 @Composable
 internal fun AudioSettings(
     search: SettingsSearch,
@@ -58,19 +67,16 @@ internal fun AudioSettings(
     onEqualizer: () -> Unit,
     onAudiophileAudio: () -> Unit,
 ) {
-    val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
-    val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
-    val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
     val seamlessQualityUpgrade by AppSettings.seamlessQualityUpgrade.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
     val bitPerfect by AppSettings.bitPerfect.collectAsStateWithLifecycle()
-    val preferUsbDac by AppSettings.preferUsbDac.collectAsStateWithLifecycle()
     val loudnessNormalization by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
     val loudnessOffOnSpeaker by AppSettings.loudnessOffOnSpeaker.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
     val outputDriver by AppSettings.outputDriver.collectAsStateWithLifecycle()
     val dsdOutputMode by AppSettings.dsdOutputMode.collectAsStateWithLifecycle()
     var showOutputDrivers by remember { mutableStateOf(false) }
+    var showAudioHub by remember { mutableStateOf(false) }
     SearchableSettingsGroup(search, SettingsCategory.AUDIO) {
         val sourceTitle = stringResource(R.string.source)
         val sourceSubtitle = stringResource(R.string.sources_subtitle)
@@ -82,12 +88,12 @@ internal fun AudioSettings(
                 onClick = onSources,
             )
         }
-        row("Audiophile audio", "outputs", "replay gain", "audio focus", "resampler", "bit perfect") {
+        row("Audio hub", "engine mode", "signal path", "diagnostics", "bit perfect", "unified master") {
             SettingsRow(
                 icon = Icons.Rounded.GraphicEq,
-                title = "Audiophile audio",
-                subtitle = "Playback policies, processing, output routes, and device profiles",
-                onClick = onAudiophileAudio,
+                title = "Audio hub",
+                subtitle = "Engine mode, signal path, outputs and diagnostics in one place",
+                onClick = { showAudioHub = true },
             )
         }
         // Sits here because it overrides what the two rows beneath decide,
@@ -118,26 +124,6 @@ internal fun AudioSettings(
                         onCheckedChange = AppSettings::setOfflineMode,
                     )
                 },
-            )
-        }
-        val onWifiTitle = stringResource(R.string.on_wifi)
-        row(onWifiTitle, "wi-fi", "streaming quality") {
-            SettingsRow(
-                icon = Icons.Rounded.Wifi,
-                title = onWifiTitle,
-                badge = stringResource(R.string.in_use).takeIf { metered == false },
-                value = wifiQuality.localizedLabel(),
-                onClick = { sheets.pickingQuality = QualityTarget.WIFI },
-            )
-        }
-        val onMobileDataTitle = stringResource(R.string.on_mobile_data)
-        row(onMobileDataTitle, "cellular", "streaming quality") {
-            SettingsRow(
-                icon = Icons.Rounded.SignalCellularAlt,
-                title = onMobileDataTitle,
-                badge = stringResource(R.string.in_use).takeIf { metered == true },
-                value = cellularQuality.localizedLabel(),
-                onClick = { sheets.pickingQuality = QualityTarget.CELLULAR },
             )
         }
         val outputPrecisionTitle = stringResource(R.string.output_precision)
@@ -186,32 +172,6 @@ internal fun AudioSettings(
                 selectedIndex = DsdOutputMode.entries.indexOf(dsdOutputMode),
                 onSelect = { AppSettings.setDsdOutputMode(DsdOutputMode.entries[it]) },
                 modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
-            )
-        }
-        val bitPerfectTitle = stringResource(R.string.bit_perfect)
-        row(
-            bitPerfectTitle,
-            "bit perfect",
-            "bypass",
-            "dsp",
-            "crossfade",
-            "lossless",
-            divided = false,
-        ) {
-            SettingsSubRow(
-                title = bitPerfectTitle,
-                checked = bitPerfect,
-                onCheckedChange = AppSettings::setBitPerfect,
-                subtitle = stringResource(R.string.bit_perfect_subtitle),
-            )
-        }
-        val preferUsbDacTitle = stringResource(R.string.prefer_usb_dac)
-        row(preferUsbDacTitle, "headphone", "output") {
-            SettingsSubRow(
-                title = preferUsbDacTitle,
-                checked = preferUsbDac,
-                onCheckedChange = AppSettings::setPreferUsbDac,
-                badge = stringResource(R.string.connected).takeIf { outputStatus.isUsb },
             )
         }
         val loudnessTitle = stringResource(R.string.loudness_normalization)
@@ -325,15 +285,6 @@ internal fun AudioSettings(
                 onClick = onEqualizer,
             )
         }
-        val jamesDspTitle = stringResource(R.string.jamesdsp)
-        row(jamesDspTitle, "jamesdsp", "dsp", "reverb", "bass", "tube") {
-            SettingsRow(
-                icon = Icons.Rounded.GraphicEq,
-                title = jamesDspTitle,
-                subtitle = stringResource(R.string.jamesdsp_subtitle),
-                onClick = { sheets.showJamesDsp = true },
-            )
-        }
     }
     if (showOutputDrivers) {
         AlertDialog(
@@ -368,6 +319,20 @@ internal fun AudioSettings(
             },
             confirmButton = {
                 TextButton(onClick = { showOutputDrivers = false }) { Text(stringResource(R.string.done)) }
+            },
+        )
+    }
+    if (showAudioHub) {
+        AudioSettingsHubScreen(
+            onDismiss = { showAudioHub = false },
+            // Full-screen editors stay full-screen: the hub only launches them.
+            onLaunchEditor = { page ->
+                showAudioHub = false
+                when (page) {
+                    AudioSettingsPage.EQUALIZER -> onEqualizer()
+                    AudioSettingsPage.HOME, AudioSettingsPage.DIAGNOSTICS -> Unit
+                    else -> onAudiophileAudio()
+                }
             },
         )
     }
