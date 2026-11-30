@@ -304,7 +304,7 @@ jobs:
           {
             echo "storeFile=bitchord-fork.jks"
             echo "storePassword=$KEYSTORE_PASSWORD"
-            echo "keyAlias=forkdebug"
+            echo "keyAlias=testkey"
             echo "keyPassword=$KEYSTORE_PASSWORD"
           } > keystore.properties
 
@@ -384,7 +384,7 @@ jobs:
       # than the installed build's, and the certificate has to be this repo's key.
       - name: Check the package, version and signature
         env:
-          EXPECTED_FINGERPRINT: "f0efd2c7d4ae0ef12f2e24f8a6a677697ceea46e86b4d9de4201e7387c7a5378"
+          EXPECTED_FINGERPRINT: "f6b0c390d3999d538eb26d935cdb151c1f4a74a8eeddc3c9a58023460d541de8"
           EXPECTED_PACKAGE: "com.dev.bitchord.revanced"
         run: |
           set -euo pipefail

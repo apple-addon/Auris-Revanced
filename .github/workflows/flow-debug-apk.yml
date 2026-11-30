@@ -58,7 +58,7 @@ jobs:
           {
             echo "storeFile=bitchord-fork.jks"
             echo "storePassword=$KEYSTORE_PASSWORD"
-            echo "keyAlias=forkdebug"
+            echo "keyAlias=testkey"
             echo "keyPassword=$KEYSTORE_PASSWORD"
           } > keystore.properties
 
