@@ -40,6 +40,14 @@ jobs:
 
       - run: chmod +x gradlew
 
+      - name: Install NDK before parallel Gradle configuration
+        run: |
+          set -euo pipefail
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -1)"
+          test -n "$sdkmanager"
+          yes | "$sdkmanager" --install "ndk;27.0.12077973" >/dev/null || true
+          test -d "$ANDROID_HOME/ndk/27.0.12077973"
+
       # Minified release runtime (R8 per app/build.gradle.kts: unoptimized
       # debug Compose runs measurably slower) signed with this repository's own
       # key — the upstream fork key was not available, so a draft signed by it

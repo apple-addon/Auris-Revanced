@@ -277,6 +277,14 @@ jobs:
 
       - run: chmod +x gradlew
 
+      - name: Install NDK before parallel Gradle configuration
+        run: |
+          set -euo pipefail
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -1)"
+          test -n "$sdkmanager"
+          yes | "$sdkmanager" --install "ndk;27.0.12077973" >/dev/null || true
+          test -d "$ANDROID_HOME/ndk/27.0.12077973"
+
       - name: Write local.properties
         run: |
           {
@@ -431,6 +439,14 @@ jobs:
           add-job-summary: 'on-failure'
 
       - run: chmod +x gradlew
+
+      - name: Install NDK before parallel Gradle configuration
+        run: |
+          set -euo pipefail
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -1)"
+          test -n "$sdkmanager"
+          yes | "$sdkmanager" --install "ndk;27.0.12077973" >/dev/null || true
+          test -d "$ANDROID_HOME/ndk/27.0.12077973"
 
       - name: Write local.properties
         run: |
