@@ -42,4 +42,6 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
+    // Pure-JVM unit tests for the descriptor/quirk/ring/clock logic.
+    testImplementation("junit:junit:4.13.2")
 }

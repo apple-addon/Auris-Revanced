@@ -4,16 +4,17 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
 import android.os.Looper
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.reference.NativeStreamState
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
-import com.music.bitchord.playback.reference.ReferenceNativeBridge
+import com.music.bitchord.playback.reference.ReferenceHostSpec
+import java.io.File
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 import java.nio.ByteBuffer
 
-/** Original XML parameter IDs for Damp, Filter, Fade, PreDelay, PreDelayMix, Size, Mix. */
-internal val PAWS_REVERB_PARAMETER_IDS = intArrayOf(7, 2, 3, 4, 6, 1, 5)
+// PAWS_REVERB_PARAMETER_IDS now lives in PawsReverbBuiltIns.kt (same package).
 
 /** Live PAWS Pipeline2 + output.cc graph. All methods fail with the real JNI/reflection error. */
 data class PawsEqBand(
@@ -58,12 +59,11 @@ class PawsHostRuntime(private val loader: ClassLoader) {
     private var pipeline: Any? = null
     private var ccService: Any? = null
     private var nativeRef = 0L
-    private var inputFd = -1
     private var desiredControls = PawsControlState(bands = DEFAULT_BANDS)
-    private var pcmOpen = false
     private var pcmOwner = 0
-    private var pcmChannels = 0
     private var producedFrames = 0L
+    /** Per-generation PCM lifecycle; the bridge generation token fences every call. */
+    private val sessions by lazy { PawsPcmSessionController(PawsBridgeApi.backend) }
     val isReady: Boolean get() = nativeRef > 0
     var outputActive = false
         private set
@@ -72,6 +72,10 @@ class PawsHostRuntime(private val loader: ClassLoader) {
         check(Build.SUPPORTED_ABIS.firstOrNull() == "arm64-v8a") {
             "PAWS PCM output currently supports arm64-v8a only; ARMv7 has no verified native_get_samples address"
         }
+        // Arm the post-DSP SINK_TAP against the exact packaged core library. The bridge
+        // agent owns the native side; here we only hand over path + expected SHA-256.
+        val core = File(context.applicationInfo.nativeLibraryDir, ReferenceHostSpec.PAWS.coreLibraryName)
+        PawsBridgeApi.backend.prepareTap(core.absolutePath, ReferenceHostSpec.PAWS.coreLibrarySha256)
         val app = loader.loadClass("com.auris.audioplayer.Application").getConstructor().newInstance()
         ContextWrapper::class.java.getDeclaredMethod("attachBaseContext", Context::class.java).apply {
             isAccessible = true
@@ -220,48 +224,62 @@ class PawsHostRuntime(private val loader: ClassLoader) {
         .getMethod("Р", Int::class.javaPrimitiveType).invoke(pipeline, selector) as Long
 
     @Synchronized
-    fun openPcm(sampleRate: Int, channels: Int, ownerToken: Int = 0) {
+    fun openPcm(
+        sampleRate: Int,
+        channels: Int,
+        ownerToken: Int = 0,
+        pcmFormat: Int = PawsAbi.PCM_FLOAT32,
+        sinkMode: PawsSinkMode = PawsSinkMode.SINK_TAP,
+    ) {
         require(sampleRate > 0 && channels > 0)
         check(nativeRef > 0) { "PAWS native output is not initialized" }
-        if (pcmOpen && pcmOwner != ownerToken) {
+        if (sessions.current() != null && pcmOwner != ownerToken) {
             val reason = "PCM FAILED: PAWS graph is busy by another sink"
             ReferenceEngineLoader.markPawsOutput(NativeStreamState.FAILED, reason)
             error(reason)
         }
-        closePcm(ownerToken)
-        producedFrames = 0L
-        pcmChannels = channels
+        // The 64-bit pipeline stays UNRESOLVED: surfaced honestly, never faked as Float64.
+        val pipeline64 = AppSettings.audiophileAudioState.value.bitPerfect.pipeline64Enabled
+        val session = try {
+            sessions.open(
+                sampleRate = sampleRate,
+                channels = channels,
+                pcmFormat = pcmFormat,
+                sinkMode = sinkMode,
+                pipeline64Requested = pipeline64,
+                // Fresh output.cc nativeRef for THIS generation only; the old
+                // generation's nativeRef is never reused across generations.
+                nativeRefSupplier = { pipelineParam(0x1001) },
+            )
+        } catch (error: Throwable) {
+            pcmOwner = 0
+            val reason = "INIT FAILED: PAWS PCM open: ${rootReason(error)}"
+            ReferenceEngineLoader.markPawsOutput(NativeStreamState.FAILED, reason, producedFrames = 0)
+            throw error
+        }
         try {
-            // nativePawsOpenInput also creates a fresh output.cc byte array.
-            inputFd = ReferenceNativeBridge.nativePawsOpenInput(sampleRate, channels)
-            check(inputFd >= 0) { "nativePawsOpenInput=$inputFd" }
+            // SINK_TAP: the bridge owns the input pipe for this generation and the
+            // post-DSP output is pulled via nativePawsReadOutput. Feeding the graph
+            // directly through a pipe fd (SINK_DIRECT) is Phase 2 and unsupported, so
+            // there is no native_request_open("pipe:...") here anymore.
             val handle = checkNotNull(pipeline).javaClass.getField("K").getLong(pipeline)
-            val open = checkNotNull(pipeline).javaClass.getDeclaredMethod(
-                "native_request_open",
-                Long::class.javaPrimitiveType,
-                String::class.java,
-                Int::class.javaPrimitiveType,
-                ByteArray::class.java,
-                Int::class.javaPrimitiveType,
-                Int::class.javaPrimitiveType,
-                Int::class.javaPrimitiveType,
-            ).apply { isAccessible = true }.invoke(pipeline, handle, "pipe:$inputFd", inputFd, null, 0, 0, 0) as Int
-            check(open >= 0) { "Pipeline2.native_request_open(pipe)=$open" }
             val resume = checkNotNull(pipeline).javaClass.getDeclaredMethod(
                 "native_resume", Long::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
             ).apply { isAccessible = true }.invoke(pipeline, handle, true) as Int
             check(resume >= 0) { "Pipeline2.native_resume=$resume" }
             applyDesiredControls()
             pcmOwner = ownerToken
-            pcmOpen = true
+            producedFrames = 0L
             outputActive = false
             ReferenceEngineLoader.markPawsOutput(
                 NativeStreamState.OPEN,
-                "PAWS GRAPH READY · waiting for output.cc PCM",
+                "PAWS GRAPH READY · waiting for output.cc PCM · generation ${session.generation} · " +
+                    "${session.sinkMode} · ${PawsPcmPipeFormat.name(session.pcmFormat)}",
                 producedFrames = 0,
             )
         } catch (error: Throwable) {
-            closeNativePcm()
+            sessions.close(session)
+            pcmOwner = 0
             val reason = "INIT FAILED: PAWS PCM open: ${rootReason(error)}"
             ReferenceEngineLoader.markPawsOutput(NativeStreamState.FAILED, reason, producedFrames = 0)
             throw error
@@ -275,7 +293,7 @@ class PawsHostRuntime(private val loader: ClassLoader) {
             bands = controls.bands.toList(),
             reverbValues = controls.reverbValues.copyOf(),
         )
-        if (!pcmOpen) return
+        if (sessions.current() == null) return
         try {
             applyDesiredControls()
         } catch (error: Throwable) {
@@ -342,7 +360,7 @@ class PawsHostRuntime(private val loader: ClassLoader) {
         }
     }
 
-    /** Returns bytes accepted by the lock-free native input ring. */
+    /** Returns bytes accepted by the lock-free native input ring for the current generation. */
     @Synchronized
     fun writePcm(
         ownerToken: Int,
@@ -350,77 +368,81 @@ class PawsHostRuntime(private val loader: ClassLoader) {
         byteOffset: Int = 0,
         byteCount: Int = buffer.remaining(),
     ): Int {
-        checkOpen(ownerToken)
-        val result = ReferenceNativeBridge.nativePawsWriteInput(buffer, byteOffset, byteCount)
-        if (result < 0) {
-            failPcm(ownerToken, "PAWS input ring error=$result")
+        val session = checkOpen(ownerToken)
+        return try {
+            sessions.write(session, buffer, byteOffset, byteCount)
+        } catch (error: Throwable) {
+            failPcm(ownerToken, rootReason(error))
+            throw error
         }
-        return result
     }
 
-    /** Returns real PAWS-processed PCM bytes from output.cc. */
+    /**
+     * Returns real PAWS-processed PCM bytes from output.cc for the current generation.
+     * READY -> ACTIVE happens only on positive whole-frame bytes of that generation.
+     */
     @Synchronized
     fun readPcm(destination: ByteBuffer, ownerToken: Int): Int {
-        checkOpen(ownerToken)
-        val result = ReferenceNativeBridge.nativePawsReadOutput(nativeRef, destination)
-        if (result < 0) {
-            failPcm(ownerToken, "PAWS output.cc read error=$result")
-            return result
+        val session = checkOpen(ownerToken)
+        val wasReady = session.state == PawsSessionState.READY
+        val result = try {
+            sessions.read(session, destination)
+        } catch (error: Throwable) {
+            failPcm(ownerToken, rootReason(error))
+            throw error
         }
-        if (result == 0) return 0
-        val frameBytes = pcmChannels * Float.SIZE_BYTES
-        if (result % frameBytes != 0) {
-            failPcm(ownerToken, "PAWS output is not a whole Float32 frame: $result bytes")
-            return -1
-        }
-        producedFrames += result / frameBytes
-        if (!outputActive) {
-            outputActive = true
-            ReferenceEngineLoader.markPawsOutput(
-                NativeStreamState.ACTIVE,
-                "PAWS NATIVE ACTIVE · Float32 pipe → DSPI → output.cc",
-                producedFrames,
-            )
+        if (result > 0) {
+            producedFrames += result / session.frameBytes
+            if (wasReady && session.state == PawsSessionState.ACTIVE && !outputActive) {
+                outputActive = true
+                ReferenceEngineLoader.markPawsOutput(
+                    NativeStreamState.ACTIVE,
+                    "PAWS NATIVE ACTIVE · ${PawsPcmPipeFormat.name(session.pcmFormat)} pipe → DSPI → output.cc · generation ${session.generation}",
+                    producedFrames,
+                )
+            }
         }
         return result
     }
 
     @Synchronized
     fun failPcm(ownerToken: Int, reason: String) {
-        if (!pcmOpen || pcmOwner != ownerToken) return
-        closeNativePcm()
+        val session = sessions.current()
+        if (session == null || pcmOwner != ownerToken) return
+        sessions.fail(session)
+        outputActive = false
+        pcmOwner = 0
+        runCatching { stopNativeGraph() }
         val detail = if (reason.startsWith("PCM FAILED: ")) reason else "PCM FAILED: $reason"
         ReferenceEngineLoader.markPawsOutput(NativeStreamState.FAILED, detail, producedFrames)
     }
 
     @Synchronized
     fun closePcm(ownerToken: Int? = null) {
-        if (ownerToken != null && pcmOpen && pcmOwner != ownerToken) return
-        if (!pcmOpen && inputFd < 0) return
-        closeNativePcm()
+        val session = sessions.current()
+        if (session == null) return
+        if (ownerToken != null && pcmOwner != ownerToken) return
+        sessions.close(session)
+        outputActive = false
+        pcmOwner = 0
+        runCatching { stopNativeGraph() }
         ReferenceEngineLoader.markPawsOutput(NativeStreamState.CLOSED, producedFrames = 0)
     }
 
-    private fun closeNativePcm() {
-        pcmOpen = false
-        outputActive = false
-        pcmOwner = 0
-        pcmChannels = 0
-        if (inputFd >= 0) {
-            runCatching {
-                val handle = checkNotNull(pipeline).javaClass.getField("K").getLong(pipeline)
-                checkNotNull(pipeline).javaClass.getDeclaredMethod(
-                    "native_stop", Long::class.javaPrimitiveType,
-                    Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
-                ).apply { isAccessible = true }.invoke(pipeline, handle, true, true)
-            }
+    private fun stopNativeGraph() {
+        runCatching {
+            val handle = checkNotNull(pipeline).javaClass.getField("K").getLong(pipeline)
+            checkNotNull(pipeline).javaClass.getDeclaredMethod(
+                "native_stop", Long::class.javaPrimitiveType,
+                Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
+            ).apply { isAccessible = true }.invoke(pipeline, handle, true, true)
         }
-        ReferenceNativeBridge.nativePawsClose()
-        inputFd = -1
     }
 
-    private fun checkOpen(ownerToken: Int) {
-        check(pcmOpen && pcmOwner == ownerToken) { "PAWS pipeline is not open for this sink" }
+    private fun checkOpen(ownerToken: Int): PawsPcmSession {
+        val session = sessions.current()
+        check(session != null && pcmOwner == ownerToken) { "PAWS pipeline is not open for this sink" }
+        return session
     }
 
     private fun rootReason(error: Throwable): String {

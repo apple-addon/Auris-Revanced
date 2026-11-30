@@ -8342,6 +8342,8 @@ class PlaybackService : MediaLibraryService() {
 
         // New Media3 sinks have new owner tokens. Retire the old process-global
         // endpoints before they configure, rather than reporting a false busy graph.
+        // closePcm() retires the current bridge generation (nativePawsClose(generation));
+        // the next openPcm starts a fresh generation with a fresh nativeRef.
         runCatching { ReferenceEngineLoader.pawsHost?.closePcm() }
         runCatching { HibyNativeTrackWriter.close() }
         configure()
@@ -8642,6 +8644,9 @@ class PlaybackService : MediaLibraryService() {
                     withContext(Dispatchers.IO) {
                         runCatching {
                             val host = ReferenceEngineLoader.pawsHost ?: return@runCatching
+                            // Each PAWS module keeps its own independent switch: EQ,
+                            // tone, limiter, mono and reverb are applied separately in
+                            // the host and never collapsed into one master flag.
                             host.setControls(
                                 PawsControlState(
                                     bands = eq.bands.map { band ->
@@ -8664,6 +8669,9 @@ class PlaybackService : MediaLibraryService() {
                                     monoEnabled = eq.monoEnabled,
                                     tempo = eq.tempo,
                                     reverbEnabled = eq.reverb.enabled,
+                                    // Visual order [Damp, Filter, Fade, PreDelay,
+                                    // PreDelayMix, Size, Mix]; the host routes index i
+                                    // through the exact XML ids [7, 2, 3, 4, 6, 1, 5].
                                     reverbValues = floatArrayOf(
                                         eq.reverb.damp,
                                         eq.reverb.filter,

@@ -6,17 +6,21 @@ import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.playback.audio.AudioBlock
 import com.music.bitchord.playback.audio.FloatAudioProcessor
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
-/** Float32 ExoPlayer PCM → real PAWS DSPI → output.cc, with no silent fallback. */
-class PawsNativeProcessor : FloatAudioProcessor {
+/**
+ * ExoPlayer PCM → real PAWS DSPI → output.cc, with no silent fallback.
+ *
+ * The pipe format is [pcmFormat] (PCM_FLOAT32 by default, PCM_S32 supported); anything
+ * else — Float64, raw DSD — fails explicitly in [PawsHostRuntime.openPcm]. The sink
+ * model is explicit [PawsSinkMode.SINK_TAP]; SINK_DIRECT is unsupported until Phase 2.
+ */
+class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : FloatAudioProcessor {
     private val ownerToken = System.identityHashCode(this)
-    private val input = ByteBuffer.allocateDirect(FRAME_BYTES).order(ByteOrder.LITTLE_ENDIAN)
-    private val inputFloat = input.asFloatBuffer()
-    private val pending = ByteBuffer.allocateDirect(FRAME_BYTES).order(ByteOrder.LITTLE_ENDIAN)
-    private val pendingFloat = pending.asFloatBuffer()
-    private val readBuffer = ByteBuffer.allocateDirect(FRAME_BYTES).order(ByteOrder.LITTLE_ENDIAN)
+    private val sinkMode = PawsSinkMode.SINK_TAP
+    private val bytesPerSample: Int get() = PawsPcmConvert.bytesPerSample(pcmFormat)
+    private val input = PawsPcmConvert.directBuffer(FRAME_BYTES)
+    private val pending = PawsPcmConvert.directBuffer(FRAME_BYTES)
+    private val readBuffer = PawsPcmConvert.directBuffer(FRAME_BYTES)
     private var pendingRead = 0
     private var pendingWrite = 0
     private var channels = 0
@@ -31,8 +35,10 @@ class PawsNativeProcessor : FloatAudioProcessor {
             clearPending()
             return
         }
+        // Fail explicit on formats the WAV pipe cannot carry before touching native.
+        PawsPcmPipeFormat.requireWavPipeFormat(pcmFormat)
         val host = ReferenceEngineLoader.pawsHost ?: error("PAWS native host is not initialized")
-        host.openPcm(sampleRateHz, channelCount, ownerToken)
+        host.openPcm(sampleRateHz, channelCount, ownerToken, pcmFormat, sinkMode)
         sampleRate = sampleRateHz
         channels = channelCount
         clearPending()
@@ -44,11 +50,11 @@ class PawsNativeProcessor : FloatAudioProcessor {
         check(channels == block.channelCount) { "PAWS channel configuration changed without configure" }
         try {
             val samples = block.sampleCount
-            check(samples * Float.SIZE_BYTES <= input.capacity()) { "PAWS input block exceeds native ring buffer" }
+            val byteCount = samples * bytesPerSample
+            check(byteCount <= input.capacity()) { "PAWS input block exceeds native ring buffer" }
             input.clear()
-            inputFloat.clear()
-            inputFloat.put(block.samples, 0, samples)
-            writeAll(host, samples * Float.SIZE_BYTES)
+            PawsPcmConvert.encodeFloats(block.samples, 0, samples, pcmFormat, input)
+            writeAll(host, byteCount)
             drain(host, block.samples, samples)
             block.reset(samples / channels)
         } catch (error: Throwable) {
@@ -78,11 +84,12 @@ class PawsNativeProcessor : FloatAudioProcessor {
         var lastProgress = SystemClock.elapsedRealtime()
         while (emitted < sampleCount) {
             if (pendingRead < pendingWrite) {
-                val samples = minOf(sampleCount - emitted, (pendingWrite - pendingRead) / Float.SIZE_BYTES)
-                pendingFloat.position(pendingRead / Float.SIZE_BYTES)
-                pendingFloat.get(destination, emitted, samples)
-                pendingRead += samples * Float.SIZE_BYTES
-                emitted += samples
+                val available = (pendingWrite - pendingRead) / bytesPerSample
+                val samples = minOf(sampleCount - emitted, available)
+                pending.position(pendingRead)
+                val decoded = PawsPcmConvert.decodeToFloats(pending, samples * bytesPerSample, pcmFormat, destination, emitted)
+                pendingRead += decoded * bytesPerSample
+                emitted += decoded
                 lastProgress = SystemClock.elapsedRealtime()
                 if (pendingRead == pendingWrite) clearPending()
                 continue
@@ -95,7 +102,8 @@ class PawsNativeProcessor : FloatAudioProcessor {
                 continue
             }
             lastProgress = SystemClock.elapsedRealtime()
-            check(result % Float.SIZE_BYTES == 0) { "PAWS output is not Float32 aligned: $result" }
+            // The host only returns positive whole-frame bytes of the current generation.
+            check(result % bytesPerSample == 0) { "PAWS output is not ${PawsPcmPipeFormat.name(pcmFormat)} aligned: $result" }
             check(result <= pending.capacity() - pendingWrite) { "PAWS output pending buffer overflow" }
             readBuffer.position(0).limit(result)
             pending.position(pendingWrite)
@@ -112,16 +120,16 @@ class PawsNativeProcessor : FloatAudioProcessor {
         pendingRead = 0
         pendingWrite = 0
         pending.clear()
-        pendingFloat.clear()
         readBuffer.clear()
     }
 
     override fun flush() {
         clearPending()
         if (!enabled() || channels <= 0) return
-        // A seek/discontinuity must not emit bytes buffered before the seek.
+        // A seek/discontinuity must not emit bytes buffered before the seek: a fresh
+        // generation is opened, the old one is closed by the host.
         val host = ReferenceEngineLoader.pawsHost ?: error("PAWS native host is not initialized")
-        host.openPcm(sampleRate, channels, ownerToken)
+        host.openPcm(sampleRate, channels, ownerToken, pcmFormat, sinkMode)
     }
 
     override fun reset() {

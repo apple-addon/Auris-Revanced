@@ -28,6 +28,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.ReferenceEngineMode
+import com.music.bitchord.playback.preset.AutoEqDatabase
+import com.music.bitchord.playback.preset.AutoEqEntry
+import com.music.bitchord.playback.preset.AutoEqPreset
 import com.music.bitchord.playback.preset.MsebPreset
 import com.music.bitchord.playback.preset.MsebV1Codec
 import com.music.bitchord.playback.preset.PeqBand as WirePeqBand
@@ -52,6 +57,7 @@ import com.music.bitchord.ui.policy.ProviderAudioSurface
 import com.music.bitchord.ui.policy.ProviderAudioTheme
 import com.music.bitchord.ui.reference.AudioPreset
 import com.music.bitchord.ui.reference.AudioPresetTag
+import com.music.bitchord.ui.reference.PowerampEqBand
 import com.music.bitchord.ui.reference.HiByMsebSurface
 import com.music.bitchord.ui.reference.HiByPeqSurface
 import com.music.bitchord.ui.reference.HiByPresetAction
@@ -97,6 +103,40 @@ fun AndroidAudioOutputProcessing() {
     var renameMseb by remember { mutableStateOf(false) }
     var renamePeq by remember { mutableStateOf(false) }
     var renamePoweramp by remember { mutableStateOf(false) }
+
+    // Production AutoEq source: the packaged assets/auto_eq.db (17,703 rows,
+    // user_version 1001), never a replacement DB. All rows are listed so every entry
+    // stays reachable; search matches name OR meta because the row subtitle is meta.
+    var autoEqDb by remember { mutableStateOf<AutoEqDatabase?>(null) }
+    var autoEqPresets by remember { mutableStateOf<List<AudioPreset>>(emptyList()) }
+    var autoEqStatus by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching {
+                val db = AutoEqDatabase.open(context)
+                val entries = db.list(limit = AutoEqDatabase.LIST_ALL_LIMIT)
+                if (entries.size != AutoEqDatabase.PACKAGED_ROWS) {
+                    db.close()
+                    error("AutoEq asset has ${entries.size} rows, expected ${AutoEqDatabase.PACKAGED_ROWS}")
+                }
+                db to entries
+            }
+        }
+        loaded.onSuccess { (db, entries) ->
+            autoEqDb = db
+            autoEqPresets = entries.map { autoEqEntryToAudioPreset(it) }
+            autoEqStatus = "${entries.size} presets from packaged auto_eq.db"
+        }.onFailure {
+            autoEqStatus = "AutoEq unavailable: ${it.message ?: "unknown error"}"
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching { autoEqDb?.close() }
+            autoEqDb = null
+        }
+    }
 
     fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 
@@ -212,12 +252,12 @@ fun AndroidAudioOutputProcessing() {
                                         "PAWS controls feed HiBy PCM16 output without mirrored double EQ. HiBy MSEB/PEQ stay independent and use native readback; volume uses Auris PCM gain."
                                     ReferenceEngineMode.BIT_PERFECT ->
                                         "Bit-perfect bypasses DSP. Editor choices are saved but are not processing audio."
-                                },
+                                } + (autoEqStatus?.let { " AutoEq: $it." } ?: ""),
                             )
                             PowerampEqHub(
                                 state = poweramp,
                                 uiState = powerampUi,
-                                presets = listOf(userPoweramp, flatPoweramp),
+                                presets = listOf(userPoweramp, flatPoweramp) + autoEqPresets,
                                 selectedPresetId = powerampPresetId,
                                 onStateChange = { AppSettings.setPowerampEqState(it) },
                                 onUiStateChange = { powerampUi = it },
@@ -230,6 +270,28 @@ fun AndroidAudioOutputProcessing() {
                                             bassGain = 0f,
                                             trebleGain = 0f,
                                         ))
+                                    } else {
+                                        val rowId = autoEqPresetRowId(preset.id)
+                                        if (rowId != null) {
+                                            val db = autoEqDb
+                                            if (db == null) {
+                                                toast("AutoEq database is not open")
+                                            } else {
+                                                scope.launch {
+                                                    val loaded = withContext(Dispatchers.IO) {
+                                                        runCatching { db.get(rowId) }.getOrNull()
+                                                    }
+                                                    if (loaded != null) {
+                                                        AppSettings.setPowerampEqState(
+                                                            loaded.toPowerampHubState(poweramp),
+                                                            loaded.name,
+                                                        )
+                                                    } else {
+                                                        toast("AutoEq preset could not be decoded")
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 },
                                 onPresetAction = { action, _ ->
@@ -494,10 +556,55 @@ private fun PeqPreset.toPowerampState(current: PowerampEqState) = current.copy(
     parametricMode = true,
     preampDb = preampDb.toFloat(),
     bands = bands.map { band ->
-        com.music.bitchord.ui.reference.PowerampEqBand(
+        PowerampEqBand(
             frequencyHz = band.frequencyHz.toFloat(),
             gainDb = band.gainDb.toFloat(),
             q = band.q.toFloat(),
+            enabled = band.enabled,
+        )
+    },
+).normalized()
+
+/** Prefix marking a browser preset row that came from the packaged auto_eq.db. */
+internal const val AUTO_EQ_PRESET_ID_PREFIX = "autoeq:"
+
+/**
+ * Maps one AutoEq row to a browser preset. The row's meta becomes the subtitle, so the
+ * browser's client-side query filter matches name OR meta; both graphic and parametric
+ * rows are tagged and reachable through their filter chips.
+ */
+internal fun autoEqEntryToAudioPreset(entry: AutoEqEntry): AudioPreset = AudioPreset(
+    id = AUTO_EQ_PRESET_ID_PREFIX + entry.id,
+    name = entry.name,
+    subtitle = entry.source,
+    tags = setOf(
+        AudioPresetTag.AUTO_EQ,
+        if (entry.parametric) AudioPresetTag.PARAMETRIC else AudioPresetTag.GRAPHIC,
+    ),
+)
+
+/** Extracts the auto_eq.db row id from a browser preset id, or null for non-AutoEq ids. */
+internal fun autoEqPresetRowId(presetId: String): Long? =
+    if (presetId.startsWith(AUTO_EQ_PRESET_ID_PREFIX)) {
+        presetId.removePrefix(AUTO_EQ_PRESET_ID_PREFIX).toLongOrNull()
+    } else {
+        null
+    }
+
+/**
+ * Applies a decoded AutoEq row to the Poweramp hub state. Parametric rows (10 regular
+ * bands) map exactly; graphic rows carry 32 bands and the 10-band hub keeps the first
+ * ten after normalization — the full row stays reachable in the browser and in the
+ * packaged auto_eq.db itself.
+ */
+internal fun AutoEqPreset.toPowerampHubState(current: PowerampEqState): PowerampEqState = current.copy(
+    parametricMode = parametric,
+    preampDb = preamp,
+    bands = regularBands.map { band ->
+        PowerampEqBand(
+            frequencyHz = band.frequencyHz.toFloat(),
+            gainDb = band.gain,
+            q = band.q ?: 1f,
             enabled = band.enabled,
         )
     },

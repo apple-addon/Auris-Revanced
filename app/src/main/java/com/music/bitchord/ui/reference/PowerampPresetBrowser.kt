@@ -116,7 +116,9 @@ fun PowerampPresetBrowser(
                     }
                 }
                 Text(
-                    text = "Tap to apply · hold for actions",
+                    // AutoEq rows carry their meta in the subtitle, so this query
+                    // matches name OR meta for every source, packaged DB included.
+                    text = "Tap to apply · hold for actions · search matches name and device metadata",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

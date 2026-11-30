@@ -3,14 +3,15 @@
 #include <android/log.h>
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cerrno>
 #include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <limits>
-#include <memory>
 #include <mutex>
 #include <new>
+#include <string>
 #include <thread>
 #include <vector>
 #include <fcntl.h>
@@ -19,10 +20,70 @@
 
 namespace {
 
-constexpr size_t RING_BYTES = 1 << 20;
-constexpr int OUTPUT_BYTES = 256 * 1024;
-constexpr int WRITE_POLL_MS = 5;
-constexpr auto MAX_WRITE_STALL = std::chrono::milliseconds(2000);
+// ---------------------------------------------------------------------------
+// Bridge contract codes. ReferenceNativeBridge.nativePawsErrorText maps each
+// of these to an exact string; every other code is reported as unknown.
+// ---------------------------------------------------------------------------
+constexpr jint PAWS_OK = 0;
+constexpr jint PAWS_ERR_NOT_LOADED = -1;         // engine not loaded / invalid argument
+constexpr jint PAWS_ERR_PIPE_CLOSED = -2;        // closed pipe
+constexpr jint PAWS_ERR_OVERFLOW = -6;           // output buffer overflow
+constexpr jint PAWS_ERR_STALE_GENERATION = -30;  // generation fence rejected the call
+constexpr jint PAWS_ERR_NOT_WHOLE_FRAME = -31;   // positive read not a multiple of frameBytes
+constexpr jint PAWS_ERR_VA_DRIFT = -40;          // VA drift / SHA-256 mismatch
+constexpr jint PAWS_ERR_TIMEOUT = -50;           // read timeout
+
+constexpr const char *TAG = "PAWS_PCM";
+
+// PAWS PCM format enum values (see PawsAbi). PCM_FLOAT64 and raw DSD are
+// rejected explicitly by nativePawsOpenInput.
+constexpr jint PCM_S16 = 1;
+constexpr jint PCM_S32 = 2;
+constexpr jint PCM_FLOAT32 = 3;
+constexpr jint PCM_FLOAT64 = 4;
+constexpr jint PCM_S24_PACKED = 20;
+
+constexpr size_t RING_BYTES = 1 << 22;       // 4 MiB input ring
+constexpr size_t OUTPUT_CAP_BYTES = 1 << 20; // 1 MiB output array cap
+constexpr int WRITE_POLL_MS = 1;             // 1 ms poll
+constexpr auto MAX_WRITE_STALL = std::chrono::milliseconds(2000); // 2000 ms write timeout
+
+int bytesPerSample(jint pcmFormat) {
+    switch (pcmFormat) {
+        case PCM_S16: return 2;
+        case PCM_S32: return 4;
+        case PCM_FLOAT32: return 4;
+        case PCM_S24_PACKED: return 3;
+        default: return 0;
+    }
+}
+
+// Dynamic 44-byte WAV header: RIFF and data sizes stay 0xFFFFFFFF (streaming);
+// the format tag and bit depth follow the requested PAWS PCM format.
+void buildWavHeader(uint8_t header[44], int sampleRate, int channels, jint pcmFormat) {
+    const int sampleBytes = bytesPerSample(pcmFormat);
+    const uint16_t formatTag = pcmFormat == PCM_FLOAT32 ? 3 : 1; // IEEE float32 vs integer PCM
+    const uint16_t bits = static_cast<uint16_t>(sampleBytes * 8);
+    const uint16_t blockAlign = static_cast<uint16_t>(channels * sampleBytes);
+    const uint32_t rate = static_cast<uint32_t>(sampleRate);
+    const uint32_t byteRate = rate * blockAlign;
+    const uint32_t streamSize = 0xFFFFFFFFU;
+    std::memset(header, 0, 44);
+    std::memcpy(header, "RIFF", 4);
+    std::memcpy(header + 4, &streamSize, 4);
+    std::memcpy(header + 8, "WAVEfmt ", 8);
+    const uint32_t fmtSize = 16;
+    std::memcpy(header + 16, &fmtSize, 4);
+    std::memcpy(header + 20, &formatTag, 2);
+    const uint16_t channelCount = static_cast<uint16_t>(channels);
+    std::memcpy(header + 22, &channelCount, 2);
+    std::memcpy(header + 24, &rate, 4);
+    std::memcpy(header + 28, &byteRate, 4);
+    std::memcpy(header + 32, &blockAlign, 2);
+    std::memcpy(header + 34, &bits, 2);
+    std::memcpy(header + 36, "data", 4);
+    std::memcpy(header + 40, &streamSize, 4);
+}
 
 struct WriteResult {
     size_t bytes = 0;
@@ -35,7 +96,9 @@ WriteResult writeAll(int fd, const uint8_t *data, size_t size,
     WriteResult result;
     std::chrono::steady_clock::time_point stallStart{};
     while (result.bytes < size) {
-        if (cancel && cancel->load(std::memory_order_acquire)) {
+        // cancel points at the input's running flag: cancellation is requested
+        // when running goes false (close), not while the stream is live.
+        if (cancel && !cancel->load(std::memory_order_acquire)) {
             result.cancelled = true;
             return result;
         }
@@ -76,9 +139,9 @@ WriteResult writeAll(int fd, const uint8_t *data, size_t size,
     return result;
 }
 
-bool validPcmFormat(int sampleRate, int channels) {
-    if (sampleRate <= 0 || channels <= 0) return false;
-    const uint64_t blockAlign = static_cast<uint64_t>(channels) * sizeof(float);
+bool validPcmFormat(int sampleRate, int channels, int sampleBytes) {
+    if (sampleRate <= 0 || channels <= 0 || sampleBytes <= 0) return false;
+    const uint64_t blockAlign = static_cast<uint64_t>(channels) * static_cast<uint64_t>(sampleBytes);
     const uint64_t byteRate = static_cast<uint64_t>(sampleRate) * blockAlign;
     return blockAlign <= std::numeric_limits<uint16_t>::max() &&
            byteRate <= std::numeric_limits<uint32_t>::max();
@@ -87,6 +150,7 @@ bool validPcmFormat(int sampleRate, int channels) {
 struct PawsInput {
     int readFd = -1;
     int writeFd = -1;
+    std::atomic<jlong> generation{0};
     std::atomic<bool> running{false};
     std::atomic<int> writerError{0};
     std::atomic<size_t> head{0};
@@ -96,8 +160,9 @@ struct PawsInput {
 
     ~PawsInput() { close(); }
 
-    bool start(int sampleRate, int channels) {
-        if (!validPcmFormat(sampleRate, channels)) return false;
+    bool start(int sampleRate, int channels, jint pcmFormat) {
+        const int sampleBytes = bytesPerSample(pcmFormat);
+        if (!validPcmFormat(sampleRate, channels, sampleBytes)) return false;
 
         // An open creates a fresh PawsInput. Reset the SPSC cursors before the
         // writer can observe them so no bytes from a previous session are visible.
@@ -116,27 +181,8 @@ struct PawsInput {
             return false;
         }
 
-        uint8_t header[44] = {};
-        std::memcpy(header, "RIFF", 4);
-        uint32_t riffSize = 0xFFFFFFFFU;
-        std::memcpy(header + 4, &riffSize, 4);
-        std::memcpy(header + 8, "WAVEfmt ", 8);
-        uint32_t fmtSize = 16;
-        std::memcpy(header + 16, &fmtSize, 4);
-        uint16_t format = 3; // IEEE float32
-        uint16_t channelCount = static_cast<uint16_t>(channels);
-        uint32_t rate = static_cast<uint32_t>(sampleRate);
-        uint16_t blockAlign = static_cast<uint16_t>(channels * 4);
-        uint32_t byteRate = rate * blockAlign;
-        uint16_t bits = 32;
-        std::memcpy(header + 20, &format, 2);
-        std::memcpy(header + 22, &channelCount, 2);
-        std::memcpy(header + 24, &rate, 4);
-        std::memcpy(header + 28, &byteRate, 4);
-        std::memcpy(header + 32, &blockAlign, 2);
-        std::memcpy(header + 34, &bits, 2);
-        std::memcpy(header + 36, "data", 4);
-        std::memcpy(header + 40, &riffSize, 4);
+        uint8_t header[44];
+        buildWavHeader(header, sampleRate, channels, pcmFormat);
         const WriteResult headerResult = writeAll(writeFd, header, sizeof(header), nullptr);
         if (headerResult.error != 0 || headerResult.bytes != sizeof(header)) {
             closeDescriptors();
@@ -210,118 +256,193 @@ struct PawsInput {
     }
 };
 
-// The mutex only snapshots ownership. PCM copies, pipe I/O, PAWS calls, and JNI
-// array operations never hold it. shared_ptr keeps a detached ring alive until
-// an in-flight producer returns. Concurrent open/close remains memory-safe, but
-// callers must serialize lifecycle calls for deterministic fd ownership.
-std::mutex g_input_mutex;
-std::shared_ptr<PawsInput> g_input;
-
-std::shared_ptr<PawsInput> acquireInput() {
-    std::lock_guard<std::mutex> lock(g_input_mutex);
-    return g_input;
-}
-
-std::shared_ptr<PawsInput> replaceInput(std::shared_ptr<PawsInput> replacement) {
-    std::lock_guard<std::mutex> lock(g_input_mutex);
-    std::shared_ptr<PawsInput> previous = std::move(g_input);
-    g_input = std::move(replacement);
-    return previous;
-}
-
-void closeInput() {
-    std::shared_ptr<PawsInput> previous = replaceInput(nullptr);
-    if (previous) previous->close();
-}
-
-constexpr uint32_t OUTPUT_RETIRED = 1U << 31;
-
+// ---------------------------------------------------------------------------
+// Output tap buffer. Allocated by nativePawsPrepareOutput, sized by frameBytes
+// and capped at 1 MiB; nativePawsReadOutput grows it once on a native -6.
+// ---------------------------------------------------------------------------
 struct OutputBuffer {
-    jbyteArray array = nullptr;
-    std::atomic<uint32_t> users{0}; // Low 31 bits: active nativePawsReadOutput calls.
+    std::atomic<jlong> generation{0};
+    std::atomic<jbyteArray> array{nullptr};
+    std::atomic<jint> capacity{0};
 };
-
-std::mutex g_output_mutex;
-OutputBuffer *g_output = nullptr;
-
-OutputBuffer *acquireOutput() {
-    std::lock_guard<std::mutex> lock(g_output_mutex);
-    if (!g_output) return nullptr;
-    // A reachable buffer cannot be retired; detachment and retirement are ordered.
-    g_output->users.fetch_add(1, std::memory_order_acq_rel);
-    return g_output;
-}
-
-void destroyOutput(JNIEnv *env, OutputBuffer *output) {
-    env->DeleteGlobalRef(output->array);
-    delete output;
-}
-
-void releaseOutput(JNIEnv *env, OutputBuffer *output) {
-    const uint32_t previous = output->users.fetch_sub(1, std::memory_order_acq_rel);
-    if (previous == OUTPUT_RETIRED + 1) destroyOutput(env, output);
-}
-
-void retireOutput(JNIEnv *env, OutputBuffer *output) {
-    if (!output) return;
-    const uint32_t previous = output->users.fetch_or(OUTPUT_RETIRED, std::memory_order_acq_rel);
-    if (previous == 0) destroyOutput(env, output);
-}
-
-int prepareOutput(JNIEnv *env) {
-    auto *replacement = new (std::nothrow) OutputBuffer;
-    if (!replacement) return -1;
-    jbyteArray local = env->NewByteArray(OUTPUT_BYTES);
-    if (!local) {
-        delete replacement;
-        return -1;
-    }
-    replacement->array = static_cast<jbyteArray>(env->NewGlobalRef(local));
-    env->DeleteLocalRef(local);
-    if (!replacement->array) {
-        delete replacement;
-        return -2;
-    }
-
-    OutputBuffer *previous;
-    {
-        std::lock_guard<std::mutex> lock(g_output_mutex);
-        previous = g_output;
-        g_output = replacement;
-    }
-    // The last reader deletes a retired buffer; otherwise close/prepare deletes it.
-    retireOutput(env, previous);
-    return 0;
-}
-
-void closeOutput(JNIEnv *env) {
-    OutputBuffer *previous;
-    {
-        std::lock_guard<std::mutex> lock(g_output_mutex);
-        previous = g_output;
-        g_output = nullptr;
-    }
-    retireOutput(env, previous);
-}
 
 using GetSamples = jint (*)(JNIEnv *, jclass, jlong, jbyteArray);
 
-GetSamples getSamplesFunction() {
-    static GetSamples fn = [] {
-#if !defined(__aarch64__)
-        __android_log_print(ANDROID_LOG_ERROR, "PAWS_PCM", "native_get_samples VA is verified only for arm64-v8a");
-        return static_cast<GetSamples>(nullptr);
-#else
-        void *handle = dlopen("libauriscore.so", RTLD_NOW | RTLD_LOCAL);
-        if (!handle) return static_cast<GetSamples>(nullptr);
-        Dl_info info{};
-        void *anchor = dlsym(handle, "pa_register_decoder");
-        if (!anchor || dladdr(anchor, &info) == 0) return static_cast<GetSamples>(nullptr);
-        // Exact packaged ARM64 hash b48e094d…; native_get_samples registration VA.
-        return reinterpret_cast<GetSamples>(static_cast<uint8_t *>(info.dli_fbase) + 0x31b488);
-#endif
-    }();
-    return fn;
+// ---------------------------------------------------------------------------
+// SHA-256, used only by nativePawsPrepareTap to bind the on-disk core binary
+// to a verified native_get_samples VA. Never on the PCM steady-state path.
+// ---------------------------------------------------------------------------
+struct Sha256 {
+    uint32_t state[8];
+    uint64_t totalBits = 0;
+    uint8_t block[64];
+    size_t blockLength = 0;
+
+    static uint32_t rotr(uint32_t value, int bits) {
+        return (value >> bits) | (value << (32 - bits));
+    }
+
+    void init() {
+        static const uint32_t INITIAL[8] = {
+            0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+            0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+        };
+        std::memcpy(state, INITIAL, sizeof(state));
+        totalBits = 0;
+        blockLength = 0;
+    }
+
+    void transform(const uint8_t *chunk) {
+        static const uint32_t K[64] = {
+            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+            0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+            0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+            0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+            0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+            0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+        };
+        uint32_t w[64];
+        for (int i = 0; i < 16; ++i) {
+            w[i] = (static_cast<uint32_t>(chunk[i * 4]) << 24) |
+                   (static_cast<uint32_t>(chunk[i * 4 + 1]) << 16) |
+                   (static_cast<uint32_t>(chunk[i * 4 + 2]) << 8) |
+                   static_cast<uint32_t>(chunk[i * 4 + 3]);
+        }
+        for (int i = 16; i < 64; ++i) {
+            const uint32_t s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
+            const uint32_t s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+        }
+        uint32_t a = state[0], b = state[1], c = state[2], d = state[3];
+        uint32_t e = state[4], f = state[5], g = state[6], h = state[7];
+        for (int i = 0; i < 64; ++i) {
+            const uint32_t s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+            const uint32_t choice = (e & f) ^ (~e & g);
+            const uint32_t t1 = h + s1 + choice + K[i] + w[i];
+            const uint32_t s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+            const uint32_t majority = (a & b) ^ (a & c) ^ (b & c);
+            const uint32_t t2 = s0 + majority;
+            h = g; g = f; f = e; e = d + t1;
+            d = c; c = b; b = a; a = t1 + t2;
+        }
+        state[0] += a; state[1] += b; state[2] += c; state[3] += d;
+        state[4] += e; state[5] += f; state[6] += g; state[7] += h;
+    }
+
+    void update(const uint8_t *data, size_t length) {
+        totalBits += static_cast<uint64_t>(length) * 8;
+        while (length > 0) {
+            const size_t take = std::min(length, sizeof(block) - blockLength);
+            std::memcpy(block + blockLength, data, take);
+            blockLength += take;
+            data += take;
+            length -= take;
+            if (blockLength == sizeof(block)) {
+                transform(block);
+                blockLength = 0;
+            }
+        }
+    }
+
+    void final(uint8_t digest[32]) {
+        const uint64_t bits = totalBits;
+        const uint8_t one = 0x80;
+        update(&one, 1);
+        const uint8_t zero = 0;
+        while (blockLength != 56) update(&zero, 1);
+        uint8_t lengthBytes[8];
+        for (int i = 0; i < 8; ++i) lengthBytes[i] = static_cast<uint8_t>(bits >> (56 - 8 * i));
+        update(lengthBytes, sizeof(lengthBytes));
+        for (int i = 0; i < 8; ++i) {
+            digest[i * 4] = static_cast<uint8_t>(state[i] >> 24);
+            digest[i * 4 + 1] = static_cast<uint8_t>(state[i] >> 16);
+            digest[i * 4 + 2] = static_cast<uint8_t>(state[i] >> 8);
+            digest[i * 4 + 3] = static_cast<uint8_t>(state[i]);
+        }
+    }
+};
+
+[[maybe_unused]] std::string sha256FileHex(const char *path) {
+    const int fd = ::open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return {};
+    Sha256 sha;
+    sha.init();
+    std::vector<uint8_t> buffer(64 * 1024);
+    ssize_t count;
+    while ((count = ::read(fd, buffer.data(), buffer.size())) > 0) {
+        sha.update(buffer.data(), static_cast<size_t>(count));
+    }
+    const bool readFailed = count < 0;
+    ::close(fd);
+    if (readFailed) return {};
+    uint8_t digest[32];
+    sha.final(digest);
+    static const char *HEX = "0123456789abcdef";
+    std::string hex(64, '0');
+    for (int i = 0; i < 32; ++i) {
+        hex[i * 2] = HEX[digest[i] >> 4];
+        hex[i * 2 + 1] = HEX[digest[i] & 0xF];
+    }
+    return hex;
+}
+
+// VA table: SHA-256 -> native_get_samples offset. Only the exact packaged
+// ARM64 libauriscore.so has a verified VA; any other hash fails closed (-40).
+struct VaEntry {
+    const char *sha256;
+    uintptr_t getSamplesOffset;
+};
+[[maybe_unused]] constexpr VaEntry VA_TABLE[] = {
+    {"b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524", 0x31b488},
+};
+
+[[maybe_unused]] const VaEntry *findVaEntry(const std::string &sha256) {
+    for (const VaEntry &entry : VA_TABLE) {
+        if (sha256 == entry.sha256) return &entry;
+    }
+    return nullptr;
+}
+
+// ---------------------------------------------------------------------------
+// Global state. Lifecycle calls (prepareTap/open/prepareOutput/close) serialize
+// on g_lifecycle_mutex. The steady-state write/read path never takes it: it
+// uses the atomic slots plus g_active_readers, so a detached input/output stays
+// alive until the last in-flight caller returns — with no heap, mutex, syscall,
+// or FindClass on that path.
+// ---------------------------------------------------------------------------
+std::mutex g_lifecycle_mutex;
+std::atomic<jlong> g_generation{0};
+std::atomic<PawsInput *> g_input{nullptr};
+std::atomic<OutputBuffer *> g_output{nullptr};
+std::atomic<GetSamples> g_get_samples{nullptr};
+std::atomic<uint64_t> g_active_readers{0};
+
+struct ReaderGuard {
+    ReaderGuard() { g_active_readers.fetch_add(1, std::memory_order_acq_rel); }
+    ~ReaderGuard() { g_active_readers.fetch_sub(1, std::memory_order_acq_rel); }
+};
+
+void drainReaders() {
+    while (g_active_readers.load(std::memory_order_acquire) != 0) std::this_thread::yield();
+}
+
+// Retire a detached input/output after its atomic slot was exchanged. Only
+// called from lifecycle paths; waits for in-flight steady-state callers before
+// freeing, so a concurrent write/read on the previous generation stays safe.
+void destroyRetiredInput(PawsInput *input) {
+    if (!input) return;
+    input->close();   // stop the writer thread, close both pipe ends
+    drainReaders();   // wait for an in-flight produce() on the old ring
+    delete input;     // frees the 4 MiB ring
+}
+
+void destroyRetiredOutput(JNIEnv *env, OutputBuffer *output) {
+    if (!output) return;
+    drainReaders();   // wait for an in-flight nativePawsReadOutput
+    env->DeleteGlobalRef(output->array.load(std::memory_order_acquire));
+    delete output;
 }
 
 } // namespace
@@ -329,85 +450,270 @@ GetSamples getSamplesFunction() {
 extern "C" {
 
 JNIEXPORT jint JNICALL
-Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsOpenInput(
-        JNIEnv *env, jobject, jint sampleRate, jint channels) {
-    closeInput();
-    std::shared_ptr<PawsInput> replacement;
-    try {
-        replacement = std::make_shared<PawsInput>();
-    } catch (...) {
-        return -1;
+Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsPrepareTap(
+        JNIEnv *env, jobject, jstring absoluteCorePath, jstring expectedSha256) {
+    if (!absoluteCorePath || !expectedSha256) return PAWS_ERR_NOT_LOADED;
+    const char *pathChars = env->GetStringUTFChars(absoluteCorePath, nullptr);
+    if (!pathChars) return PAWS_ERR_NOT_LOADED;
+    std::string path(pathChars);
+    env->ReleaseStringUTFChars(absoluteCorePath, pathChars);
+    if (path.empty() || path.front() != '/') {
+        __android_log_print(ANDROID_LOG_ERROR, TAG,
+                "nativePawsPrepareTap: expected a non-empty absolute path: %s", path.c_str());
+        return PAWS_ERR_NOT_LOADED;
     }
-    if (!replacement->start(sampleRate, channels)) return -1;
+    const char *shaChars = env->GetStringUTFChars(expectedSha256, nullptr);
+    if (!shaChars) return PAWS_ERR_NOT_LOADED;
+    std::string expected(shaChars);
+    env->ReleaseStringUTFChars(expectedSha256, shaChars);
+    for (char &c : expected) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
 
-    // Every PCM session needs a fresh live array after nativePawsClose retired
-    // the previous one; no output bytes are carried across graph generations.
-    const int outputStatus = prepareOutput(env);
-    if (outputStatus != 0) return outputStatus;
+    // RTLD_NOLOAD: the engine must already be loaded in this process.
+    dlerror();
+    void *handle = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL | RTLD_NOLOAD);
+    if (!handle) {
+        const char *error = dlerror();
+        __android_log_print(ANDROID_LOG_ERROR, TAG,
+                "nativePawsPrepareTap dlopen(%s, RTLD_NOLOAD): %s",
+                path.c_str(), error ? error : "not loaded");
+        return PAWS_ERR_NOT_LOADED;
+    }
 
-    const int openedFd = replacement->readFd;
-    std::shared_ptr<PawsInput> previous = replaceInput(std::move(replacement));
-    if (previous) previous->close();
-    return openedFd;
+#if !defined(__aarch64__)
+    // native_get_samples VA is verified only for arm64-v8a.
+    __android_log_print(ANDROID_LOG_ERROR, TAG,
+            "nativePawsPrepareTap: native_get_samples VA is verified only for arm64-v8a");
+    dlclose(handle);
+    return PAWS_ERR_VA_DRIFT;
+#else
+    // Bind the on-disk bytes to a verified VA: the file hash must equal the
+    // expected hash, and the expected hash must have a VA-table entry.
+    const std::string actual = sha256FileHex(path.c_str());
+    const VaEntry *entry = (actual.empty() || actual != expected) ? nullptr : findVaEntry(expected);
+    if (!entry) {
+        __android_log_print(ANDROID_LOG_ERROR, TAG,
+                "nativePawsPrepareTap: VA drift/hash mismatch for %s", path.c_str());
+        dlclose(handle);
+        return PAWS_ERR_VA_DRIFT;
+    }
+
+    dlerror();
+    void *anchor = dlsym(handle, "JNI_OnLoad");
+    Dl_info info{};
+    if (!anchor || dladdr(anchor, &info) == 0 || !info.dli_fbase) {
+        __android_log_print(ANDROID_LOG_ERROR, TAG,
+                "nativePawsPrepareTap: JNI_OnLoad anchor failed for %s", path.c_str());
+        dlclose(handle);
+        return PAWS_ERR_VA_DRIFT;
+    }
+    auto fn = reinterpret_cast<GetSamples>(
+            static_cast<uint8_t *>(info.dli_fbase) + entry->getSamplesOffset);
+    dlclose(handle); // RTLD_NOLOAD handle: only drops this reference
+    g_get_samples.store(fn, std::memory_order_release);
+    return PAWS_OK;
+#endif
+}
+
+JNIEXPORT jint JNICALL
+Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsOpenInput(
+        JNIEnv *env, jobject, jint sampleRate, jint channels, jint pcmFormat) {
+    if (pcmFormat == PCM_FLOAT64) {
+        __android_log_print(ANDROID_LOG_ERROR, TAG, "nativePawsOpenInput: PCM_FLOAT64 is rejected");
+        return PAWS_ERR_NOT_LOADED;
+    }
+    if (bytesPerSample(pcmFormat) == 0) {
+        // Includes raw DSD: it has no WAV tag on this tap and must fail closed.
+        __android_log_print(ANDROID_LOG_ERROR, TAG,
+                "nativePawsOpenInput: unsupported pcmFormat=%d (raw DSD rejected)", pcmFormat);
+        return PAWS_ERR_NOT_LOADED;
+    }
+    auto *replacement = new (std::nothrow) PawsInput;
+    if (!replacement) return PAWS_ERR_NOT_LOADED;
+    if (!replacement->start(sampleRate, channels, pcmFormat)) {
+        delete replacement;
+        return PAWS_ERR_NOT_LOADED;
+    }
+
+    PawsInput *previousInput;
+    OutputBuffer *previousOutput;
+    {
+        std::lock_guard<std::mutex> lock(g_lifecycle_mutex);
+        const jlong generation = g_generation.fetch_add(1, std::memory_order_acq_rel) + 1;
+        replacement->generation.store(generation, std::memory_order_release);
+        // Atomic swap: the previous input is NOT closed before the replacement
+        // is visible. The output array is reset for the new generation; the
+        // host allocates the new one via nativePawsPrepareOutput.
+        previousInput = g_input.exchange(replacement, std::memory_order_acq_rel);
+        previousOutput = g_output.exchange(nullptr, std::memory_order_acq_rel);
+    }
+    // Retired outside the lock: joining the old writer thread and draining
+    // readers must never happen while holding g_lifecycle_mutex.
+    destroyRetiredInput(previousInput);
+    destroyRetiredOutput(env, previousOutput);
+    return PAWS_OK;
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsCurrentGeneration(
+        JNIEnv *, jobject) {
+    return g_generation.load(std::memory_order_acquire);
 }
 
 JNIEXPORT jint JNICALL
 Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsWriteInput(
-        JNIEnv *env, jobject, jobject buffer, jint byteOffset, jint byteCount) {
-    if (byteOffset < 0 || byteCount < 0) return -1;
+        JNIEnv *env, jobject, jobject buffer, jint byteOffset, jint byteCount, jlong generation) {
+    if (byteOffset < 0 || byteCount < 0) return PAWS_ERR_NOT_LOADED;
+    if (generation != g_generation.load(std::memory_order_acquire)) return PAWS_ERR_STALE_GENERATION;
     const auto *base = static_cast<const uint8_t *>(env->GetDirectBufferAddress(buffer));
-    if (!base && byteCount != 0) return -2;
-    const jlong capacity = env->GetDirectBufferCapacity(buffer);
-    if (capacity < 0 || static_cast<jlong>(byteOffset) + byteCount > capacity) return -3;
-    std::shared_ptr<PawsInput> input = acquireInput();
-    if (!input) return -1;
+    if (!base && byteCount != 0) return PAWS_ERR_NOT_LOADED;
+    const jlong bufferCapacity = env->GetDirectBufferCapacity(buffer);
+    if (bufferCapacity < 0 || static_cast<jlong>(byteOffset) + byteCount > bufferCapacity) {
+        return PAWS_ERR_NOT_LOADED;
+    }
+    // Steady state: atomics + memcpy only — no heap, mutex, syscall, FindClass.
+    ReaderGuard guard;
+    PawsInput *input = g_input.load(std::memory_order_acquire);
+    if (!input) return PAWS_ERR_PIPE_CLOSED;
+    if (input->generation.load(std::memory_order_acquire) != generation) return PAWS_ERR_STALE_GENERATION;
     const uint8_t *data = base ? base + byteOffset : nullptr;
-    return input->produce(data, static_cast<size_t>(byteCount));
+    const int result = input->produce(data, static_cast<size_t>(byteCount));
+    if (result == -EPIPE || result == -EBADF) return PAWS_ERR_PIPE_CLOSED;
+    return result;
 }
 
 JNIEXPORT jint JNICALL
 Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsPrepareOutput(
-        JNIEnv *env, jobject) {
-    return prepareOutput(env);
+        JNIEnv *env, jobject, jlong generation, jint frameBytes) {
+    if (generation != g_generation.load(std::memory_order_acquire)) return PAWS_ERR_STALE_GENERATION;
+    if (frameBytes <= 0) return PAWS_ERR_NOT_LOADED;
+    const jint capacity = static_cast<jint>(
+            std::min<size_t>(static_cast<size_t>(frameBytes), OUTPUT_CAP_BYTES));
+    auto *replacement = new (std::nothrow) OutputBuffer;
+    if (!replacement) return PAWS_ERR_NOT_LOADED;
+    jbyteArray local = env->NewByteArray(capacity);
+    if (!local) {
+        delete replacement;
+        return PAWS_ERR_NOT_LOADED;
+    }
+    jbyteArray global = static_cast<jbyteArray>(env->NewGlobalRef(local));
+    env->DeleteLocalRef(local);
+    if (!global) {
+        delete replacement;
+        return PAWS_ERR_NOT_LOADED;
+    }
+    replacement->array.store(global, std::memory_order_release);
+    replacement->capacity.store(capacity, std::memory_order_release);
+    replacement->generation.store(generation, std::memory_order_release);
+
+    OutputBuffer *previous;
+    {
+        std::lock_guard<std::mutex> lock(g_lifecycle_mutex);
+        if (generation != g_generation.load(std::memory_order_acquire)) {
+            env->DeleteGlobalRef(global);
+            delete replacement;
+            return PAWS_ERR_STALE_GENERATION;
+        }
+        previous = g_output.exchange(replacement, std::memory_order_acq_rel);
+    }
+    destroyRetiredOutput(env, previous);
+    return PAWS_OK;
 }
 
 JNIEXPORT jint JNICALL
 Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsReadOutput(
-        JNIEnv *env, jobject, jlong nativeRef, jobject destination) {
-    OutputBuffer *output = acquireOutput();
-    if (!output) return -3;
-    auto fn = getSamplesFunction();
-    if (!fn) {
-        releaseOutput(env, output);
-        return -4;
+        JNIEnv *env, jobject, jlong generation, jlong nativeRef, jint frameBytes, jobject destination) {
+    if (generation != g_generation.load(std::memory_order_acquire)) return PAWS_ERR_STALE_GENERATION;
+    const GetSamples fn = g_get_samples.load(std::memory_order_acquire);
+    if (!fn) return PAWS_ERR_VA_DRIFT;
+    if (frameBytes <= 0) return PAWS_ERR_NOT_LOADED;
+    // Steady state: atomics + the PAWS call + one array-to-direct-buffer copy.
+    // Single reader: only the audio thread calls nativePawsReadOutput.
+    ReaderGuard guard;
+    OutputBuffer *output = g_output.load(std::memory_order_acquire);
+    if (!output) return PAWS_ERR_PIPE_CLOSED;
+    if (output->generation.load(std::memory_order_acquire) != generation) return PAWS_ERR_STALE_GENERATION;
+    jbyteArray array = output->array.load(std::memory_order_acquire);
+    jint capacity = output->capacity.load(std::memory_order_acquire);
+    jint result = fn(env, nullptr, nativeRef, array);
+    if (result == PAWS_ERR_OVERFLOW && capacity < static_cast<jint>(OUTPUT_CAP_BYTES)) {
+        // One grow (bounded by the 1 MiB cap), then exactly one retry.
+        const jint grown = static_cast<jint>(std::min<size_t>(
+                OUTPUT_CAP_BYTES, static_cast<size_t>(capacity) * 2));
+        jbyteArray grownLocal = env->NewByteArray(grown);
+        jbyteArray grownGlobal =
+                grownLocal ? static_cast<jbyteArray>(env->NewGlobalRef(grownLocal)) : nullptr;
+        if (grownLocal) env->DeleteLocalRef(grownLocal);
+        if (grownGlobal) {
+            jbyteArray old = output->array.exchange(grownGlobal, std::memory_order_acq_rel);
+            output->capacity.store(grown, std::memory_order_release);
+            if (old) env->DeleteGlobalRef(old);
+            array = grownGlobal;
+            capacity = grown;
+            result = fn(env, nullptr, nativeRef, array);
+        }
     }
-    // No lifecycle lock is held across the real PAWS call or JNI copies.
-    const jint result = fn(env, nullptr, nativeRef, output->array);
-    if (result <= 0) {
-        releaseOutput(env, output);
-        return result;
-    }
-    if (result > OUTPUT_BYTES) {
-        releaseOutput(env, output);
-        return -6;
-    }
+    if (result == PAWS_ERR_OVERFLOW) return PAWS_ERR_OVERFLOW;
+    if (result < 0) return result; // e.g. -50 timeout reported by the native side
+    if (result % frameBytes != 0) return PAWS_ERR_NOT_WHOLE_FRAME;
+    if (result > capacity) return PAWS_ERR_OVERFLOW;
     auto *bytes = static_cast<uint8_t *>(env->GetDirectBufferAddress(destination));
-    const jlong capacity = env->GetDirectBufferCapacity(destination);
-    if (!bytes || capacity < result) {
-        releaseOutput(env, output);
-        return -5;
-    }
-    env->GetByteArrayRegion(output->array, 0, result, reinterpret_cast<jbyte *>(bytes));
-    const bool failed = env->ExceptionCheck();
-    releaseOutput(env, output);
-    return failed ? -6 : result;
+    const jlong destinationCapacity = env->GetDirectBufferCapacity(destination);
+    if (!bytes || destinationCapacity < result) return PAWS_ERR_NOT_LOADED;
+    env->GetByteArrayRegion(array, 0, result, reinterpret_cast<jbyte *>(bytes));
+    if (env->ExceptionCheck()) return PAWS_ERR_OVERFLOW;
+    return result;
 }
 
 JNIEXPORT void JNICALL
 Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsClose(
-        JNIEnv *env, jobject) {
-    closeOutput(env);
-    closeInput();
+        JNIEnv *env, jobject, jlong generation) {
+    // Only the matching generation closes; anything else is a no-op.
+    if (generation != g_generation.load(std::memory_order_acquire)) return;
+    PawsInput *input;
+    OutputBuffer *output;
+    {
+        std::lock_guard<std::mutex> lock(g_lifecycle_mutex);
+        if (generation != g_generation.load(std::memory_order_acquire)) return;
+        input = g_input.exchange(nullptr, std::memory_order_acq_rel);
+        output = g_output.exchange(nullptr, std::memory_order_acq_rel);
+    }
+    // Single close: a repeated close of the same generation finds both slots null.
+    destroyRetiredInput(input);
+    destroyRetiredOutput(env, output);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsErrorText(
+        JNIEnv *env, jobject, jint code) {
+    const char *text;
+    switch (code) {
+        case PAWS_ERR_NOT_LOADED:
+            text = "PAWS engine not loaded or invalid argument";
+            break;
+        case PAWS_ERR_PIPE_CLOSED:
+            text = "PAWS pipe closed";
+            break;
+        case PAWS_ERR_OVERFLOW:
+            text = "PAWS output buffer overflow";
+            break;
+        case PAWS_ERR_STALE_GENERATION:
+            text = "PAWS stale generation";
+            break;
+        case PAWS_ERR_NOT_WHOLE_FRAME:
+            text = "PAWS output is not a whole frame";
+            break;
+        case PAWS_ERR_VA_DRIFT:
+            text = "PAWS native VA drift or SHA-256 mismatch";
+            break;
+        case PAWS_ERR_TIMEOUT:
+            text = "PAWS read timeout";
+            break;
+        default: {
+            const std::string unknown = "PAWS unknown error " + std::to_string(code);
+            return env->NewStringUTF(unknown.c_str());
+        }
+    }
+    return env->NewStringUTF(text);
 }
 
 } // extern "C"

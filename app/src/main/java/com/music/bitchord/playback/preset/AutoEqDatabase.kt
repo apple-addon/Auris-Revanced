@@ -86,6 +86,16 @@ class AutoEqDatabase private constructor(
     fun search(query: String, parametric: Boolean? = null, limit: Int = 200): List<AutoEqEntry> =
         list(parametric, query, limit)
 
+    /** `PRAGMA user_version` of the opened database (1001 for the kept packaged asset). */
+    @Synchronized
+    fun userVersion(): Int {
+        checkOpen()
+        return database.rawQuery("PRAGMA user_version", null).use { cursor ->
+            if (!cursor.moveToFirst()) throw AutoEqDatabaseException("user_version returned no row")
+            cursor.getInt(0)
+        }
+    }
+
     @Synchronized
     fun get(id: Long): AutoEqPreset? {
         checkOpen()
@@ -163,8 +173,17 @@ class AutoEqDatabase private constructor(
 
     companion object {
         const val ASSET_NAME = "auto_eq.db"
+        /**
+         * Locked identity of the packaged asset that must stay in place: no replacement
+         * DB (the reference user_version 1032 DB is explicitly not used).
+         */
+        const val PACKAGED_SHA256 = "34d816301f2e7894fdc9434c1860790f1e78665f8c12c4bd64b206bcc9f4de19"
+        const val PACKAGED_USER_VERSION = 1001
+        const val PACKAGED_ROWS = 17_703
         private const val MAX_LIMIT = 20_000
         private const val MAX_ASSET_BYTES = 32 * 1024 * 1024
+        /** List limit that reaches every packaged row (17,703 < 20,000). */
+        const val LIST_ALL_LIMIT = MAX_LIMIT
         private val REQUIRED_COLUMNS = mapOf(
             "_id" to "INTEGER",
             "name" to "TEXT",

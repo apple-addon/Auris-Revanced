@@ -13,6 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.security.MessageDigest
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
@@ -104,6 +105,41 @@ class AutoEqDatabaseTest {
         assertEquals(17_703, all.map { it.id }.toSet().size)
         assertEquals(11_722L, all.first().id)
         assertEquals(8_850, database.list(parametric = true, limit = 9_000).size)
+    }
+
+    @Test
+    fun `packaged asset stays the locked 17703-row user_version-1001 database`() {
+        assertEquals(AutoEqDatabase.PACKAGED_USER_VERSION, database.userVersion())
+        assertEquals(1001, database.userVersion())
+        assertEquals(AutoEqDatabase.PACKAGED_ROWS, database.count())
+        // The asset bytes themselves hash to the locked SHA-256: no replacement DB.
+        val digest = MessageDigest.getInstance("SHA-256")
+        RuntimeEnvironment.getApplication().assets.open(AutoEqDatabase.ASSET_NAME).use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        val hex = digest.digest().joinToString("") { "%02x".format(it) }
+        assertEquals(AutoEqDatabase.PACKAGED_SHA256, hex)
+        assertEquals(
+            "34d816301f2e7894fdc9434c1860790f1e78665f8c12c4bd64b206bcc9f4de19",
+            hex,
+        )
+    }
+
+    @Test
+    fun `search matches name OR meta with bound arguments`() {
+        val byMeta = database.search("Auriculares Argentina", limit = 50)
+        assertTrue(byMeta.isNotEmpty())
+        assertTrue(byMeta.all { it.source.contains("Auriculares Argentina") || it.name.contains("Auriculares Argentina") })
+        val byName = database.search("DUNU Titan S", limit = 50)
+        assertTrue(byName.isNotEmpty())
+        assertTrue(byName.all { it.name.contains("DUNU Titan S") || it.source.contains("DUNU Titan S") })
+        // Both types are reachable through one query.
+        assertTrue(byName.any { it.parametric } && byName.any { !it.parametric })
     }
 
     @Test

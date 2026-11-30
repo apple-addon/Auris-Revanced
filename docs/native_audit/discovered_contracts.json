@@ -1201,7 +1201,40 @@
       "Gate P-SCAN symlink verdict and any on-device adjustment",
       "MSEB unprefixed DspUtil vs prefixed SmartAv split",
       "HiBy PCM formatType=1 for PCM16/24/32 and unresolved float"
-    ]
+    ],
+    "cascadeAndUiPreampBinding": "All HiBy preamp paths, including Phase 4.5 cascade one-way headroom (hiby.preampDb <= 0 dB) and Phase 6 PEQ Preamp/Master UI, must use peq_global_param_peq with layout [enable,preampDb,en_preamp] and return NativeSettingState. Never reference peq_global_param; its ARM64 handler consumes only element 0.",
+    "pluginDirectoryPruning": "filesDir/Plugins must contain only the exact four intended plugin symlinks when DspUtil scans. libhibyservice.so@0x1715cc dlopen()s every .so entry, so prepareHibyPluginSymlinks/HibyPluginSymlinker must delete stale regular files, stale .so files, wrong symlinks, and non-target entries, not only the four mapped names.",
+    "pluginSymlinkNames": [
+      "Balance.so",
+      "EFOSVirtualizer V1.86.so",
+      "EFOSpatializer V1.62.so",
+      "Sound Field.so"
+    ],
+    "phase3IntegrationSafetyChecks": [
+      "paws_pcm_bridge.cpp nativePawsReadOutput: after -6 auto-growth, require bytesRead <= env->GetDirectBufferCapacity(destination) before copying into GetDirectBufferAddress(destination); grown internal jbyteArray must never overflow caller DirectByteBuffer.",
+      "PawsHostRuntime: nativePawsOpenInput(...) and nativePawsCurrentGeneration() must be called under one lock so rapid track changes cannot observe mismatched generation tokens.",
+      "buildStreamingWavHeader: audioFormat=1 for S32/S24/S16 and audioFormat=3 for Float32, with frameBytes matching channels*bytesPerSample and byteRate matching sampleRate*frameBytes."
+    ],
+    "nextWave": "After Phase3 + 2A + 7A commit: commit frozen UI state contract, then one wiring worker for Phase2 provider/service + Phase4.5 S32_LE cascade + Phase5 sink/router/transitions in parallel with 3 disjoint Phase6 UI workers (6A Poweramp Hub, 6B HiBy MSEB/PEQ, 6C 2-Mode/Signal Path/Diagnostics).",
+    "legacyCleanup": {
+      "stage1ImmediateIsolationDuringWave2AndPhase6": {
+        "playback": "Remove legacy built-in EQ, custom DspChain DSP processors, and JamesDSP from DefaultAudioSink active AudioProcessor chain. Only SonicAudioProcessor/SilenceSkippingAudioProcessor (strictly gated and bypassed in PURE_BIT_PERFECT) plus UnifiedAudioGraphRouter PAWS/HiBy/S32_LE cascade may touch audio.",
+        "ui": "Remove standalone Prefer USB DAC, old Bit-Perfect out, legacy EQ, JamesDSP UI, and duplicate Audio quality/Audiophile audio screens. Replace with one AudioSettingsHub: Mode1 PURE_BIT_PERFECT vs Mode2 UNIFIED_MASTER.",
+        "migration": "One-way first-launch migration maps old persisted Prefer USB DAC/Bit-Perfect DataStore/SharedPreferences into the new 2-mode schema; stale flags must not override UsbExclusiveArbiter or trigger Quality Options deadlock.",
+        "doNotDelete": [
+          "audio/decent-usb-audio-driver",
+          "PrecisionAudioSink",
+          "ExoPlayer decoders libffmpegJNI.so/FLAC/DSD",
+          "Sonic",
+          "SilenceSkipping"
+        ]
+      },
+      "stage2FinalPurgeAfterPhase7GatesPass": {
+        "when": "Only after Phases 2-7 pass unit, packaging, and Profile A/B/D verification gates.",
+        "remove": "Dead legacy EQ classes, unused DspChain DSP nodes, JamesDSP Kotlin/C++/JNI and libbitchord_jamesdsp.so if unused by any active path, obsolete tests.",
+        "then": "Update docs/native_audit/provenance.json and NOTICE for removed binaries; rerun :app:verifyNativeContracts :app:testDevDebugUnitTest :app:assembleDevDebug :app:verifyDevDebugNativePackaging."
+      }
+    }
   },
   "phase4": {
     "implemented": true,
@@ -1263,6 +1296,97 @@
         "suites": 213,
         "total": 1883,
         "passed": 1882,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1
+      },
+      "sourceAudit": {
+        "objects": 42,
+        "failures": []
+      },
+      "apkAudit": {
+        "objects": 23,
+        "failures": [],
+        "extractNativeLibs": true
+      }
+    }
+  },
+  "phase3": {
+    "implemented": true,
+    "bridge": "4MiB ring, generation fence, SHA/JNI_OnLoad VA guard, dynamic S16/S24/S32/Float32 WAV, -6 grow-once, direct-capacity check before copy",
+    "session": "openInput+currentGeneration under one lock; fresh nativeRef per generation; ACTIVE only on positive whole-frame current generation",
+    "safetyChecksVerified": [
+      "destinationCapacity < result before direct copy",
+      "WAV audioFormat 1 int / 3 float32 with matching frameBytes",
+      "open+generation locked in PawsPcmSession"
+    ],
+    "fp64": "UNRESOLVED not faked",
+    "autoEq": "packaged 17703-row user_version1001 wired production, name OR meta search",
+    "verification": {
+      "appTests": {
+        "files": 227,
+        "tests": 1977,
+        "passed": 1976,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 1
+      },
+      "usbTests": {
+        "files": 7,
+        "tests": 39,
+        "passed": 39,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    }
+  },
+  "phase2Core": {
+    "implemented": true,
+    "scope": "decent-usb-audio-driver + standalone UsbExclusiveArbiter + soak script; provider/service wiring deferred to next wave",
+    "features": [
+      "atomic URB generation",
+      "3-strike recovery",
+      "250ms stall watchdog",
+      "35ms settle/quirk rate ordering",
+      "UAC2 clock GET_CUR",
+      "S16/S24_3/S24-in-32/S32",
+      "async feedback",
+      "DoP/native DSD fail-closed",
+      "ms ring 16-80",
+      "SCHED_FIFO/mlock",
+      "FU hardware volume",
+      "arbiter owners"
+    ],
+    "verification": {
+      "usbTests": {
+        "files": 7,
+        "tests": 39,
+        "passed": 39,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    }
+  },
+  "phase7Scaffolding": {
+    "implemented": true,
+    "files": [
+      "scripts/generate_exact_fixtures.py",
+      "app/src/test/resources/exact/fixture_44100_s16_stereo.wav",
+      "app/src/test/resources/exact/fixture_96000_s24_stereo.wav",
+      "app/src/test/resources/exact/fixture_192000_s32_stereo.wav",
+      "app/src/test/resources/exact/expected_hashes.json",
+      "app/src/test/java/com/music/bitchord/playback/ExactnessVerifier.kt",
+      "app/src/test/java/com/music/bitchord/playback/ExactnessVerifierTest.kt",
+      "scripts/verify_on_device.sh",
+      "scripts/compare_vendor_reference.py"
+    ],
+    "verification": {
+      "appTests": {
+        "files": 227,
+        "tests": 1977,
+        "passed": 1976,
         "failures": 0,
         "errors": 0,
         "skipped": 1

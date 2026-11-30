@@ -370,6 +370,7 @@ class UsbAudioDevice private constructor(private val context: Context) {
                 bestAltSetting = bestAlt,
                 bestBitDepth = bestBits,
                 uacVersion = uacVersion,
+                descriptorFingerprint = DacDescriptorFingerprint.of(conn.rawDescriptors),
         )
         cachedDeviceInfo = info
         return info
@@ -1205,6 +1206,70 @@ class UsbAudioDevice private constructor(private val context: Context) {
         }
 
         return false
+    }
+
+    // ── Phase 2 USB core: fingerprint, clock verify, quirk ordering ──
+
+    /** Stable SHA-256 fingerprint of the raw configuration descriptors. */
+    fun descriptorFingerprint(): String =
+        DacDescriptorFingerprint.of(connection?.rawDescriptors)
+
+    /** Parsed UAC2 clock topology (clock sources, selector, terminal links). */
+    fun clockLayout(): Uac2ClockLayout =
+        Uac2ClockDescriptors.parse(connection?.rawDescriptors ?: ByteArray(0), playbackInterfaceId)
+
+    private fun controlPort(): ControlTransferPort = ControlTransferPort { rt, req, v, idx, buf, timeout ->
+        connection?.controlTransfer(rt, req, v, idx, buf, buf.size, timeout) ?: -1
+    }
+
+    /**
+     * Apply a sample-rate change following the quirk's ordering plan:
+     * with [DacQuirkProfile.altBeforeSetCur] the alt is dropped to 0 before
+     * SET_CUR and restored after; otherwise SET_CUR goes first. After SET_CUR
+     * the configurable settle delay (default 35 ms) lets the DAC's PLL lock,
+     * and GET_CUR + CLOCK_VALID verify the lock actually holds.
+     *
+     * @return the verification result; [Uac2ClockController.RateResult.Unverified]
+     *         means the rate must not be treated as set.
+     */
+    fun applyRateChange(
+        sampleRateHz: Int,
+        targetAlt: Int = 0,
+        quirk: DacQuirkProfile = DacQuirks.forDevice(
+            currentDevice?.vendorId ?: -1, currentDevice?.productId ?: -1,
+        ),
+    ): Uac2ClockController.RateResult {
+        val controller = Uac2ClockController(controlPort())
+        val layout = clockLayout()
+        for (step in RateChangePlan.steps(quirk.altBeforeSetCur, targetAlt, quirk.settleDelayMs)) {
+            when (step) {
+                RateChangeStep.DROP_ALT -> setAltSetting(0)
+                RateChangeStep.SET_CUR -> { /* handled by verify below */ }
+                RateChangeStep.SETTLE -> Thread.sleep(quirk.settleDelayMs.toLong())
+                RateChangeStep.VERIFY_LOCK -> {
+                    val result = controller.setAndVerifyRate(layout, sampleRateHz)
+                    if (result is Uac2ClockController.RateResult.Verified) {
+                        activeClockSourceId = result.clockSourceId
+                        lastRateWriteTrusted = true
+                    }
+                    if (targetAlt > 0) setAltSetting(targetAlt)
+                    return result
+                }
+                RateChangeStep.RESTORE_ALT -> { /* reached only when VERIFY_LOCK absent */ }
+            }
+        }
+        // Plan without VERIFY_LOCK (settle disabled path still verifies).
+        return controller.setAndVerifyRate(layout, sampleRateHz)
+    }
+
+    /**
+     * Same-format flush: resets only the stream's packet accumulator and
+     * residual buffer. The interface claim, the active alt setting and the
+     * clock are deliberately kept — this is the cheap seek flush that must
+     * not tear down the USB configuration.
+     */
+    fun flushKeepingClaim(stream: UsbAudioStream) {
+        stream.flushSameFormat()
     }
 
 }

@@ -169,7 +169,23 @@ data class DacQuirkProfile(
     val implicitFeedback: Boolean = false,
     val allowUnverifiedClock: Boolean = false,
     val keepAlive: Boolean = false,
-)
+    /**
+     * DAC PLL / reconfiguration settle delay in ms, applied after a SET_CUR
+     * rate write or a non-zero alt-setting change before more ISO data flows.
+     * 35 ms is the safe default.
+     */
+    val settleDelayMs: Int = DEFAULT_SETTLE_DELAY_MS,
+    /**
+     * Sample-rate quirk ordering: when true, the streaming alt setting is
+     * dropped to 0 BEFORE the UAC2 SET_CUR rate write (some DACs refuse or
+     * mis-apply SET_CUR while an alt is active), then restored after.
+     */
+    val altBeforeSetCur: Boolean = false,
+) {
+    companion object {
+        const val DEFAULT_SETTLE_DELAY_MS = 35
+    }
+}
 
 object DacQuirks {
     private val profiles = mutableMapOf<Pair<Int, Int>, DacQuirkProfile>()

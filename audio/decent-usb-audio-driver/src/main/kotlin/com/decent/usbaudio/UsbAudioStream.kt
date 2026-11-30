@@ -44,7 +44,13 @@ class UsbAudioStream(
         maxPacketSize: Int,
         dataInterval: Int,
         feedbackPacketSize: Int,
-        feedbackInterval: Int
+        feedbackInterval: Int,
+        /** Ring duration in ms; converted to a URB count clamped to 16–80. */
+        ringDurationMs: Int = UsbRingGeometry.DEFAULT_RING_MS,
+        /** DAC PLL/reconfiguration settle delay in ms (default 35). */
+        settleDelayMs: Int = DacQuirkProfile.DEFAULT_SETTLE_DELAY_MS,
+        /** Per-DAC quirk: keep the async feedback endpoint polled continuously. */
+        continuousFeedback: Boolean = false,
 ) {
 
     /** Native UsbAudioContext pointer. Exposed for NativeAudioEngine which
@@ -53,13 +59,14 @@ class UsbAudioStream(
         private set
 
     init {
-        nativeHandle = nativeUsbAudioCreate(
+        nativeHandle = nativeUsbAudioCreateEx(
                 fd, interfaceId, endpointOut, endpointFeedback,
                 sampleRate, channelCount, bitDepth, maxPacketSize,
-                dataInterval, feedbackPacketSize, feedbackInterval
+                dataInterval, feedbackPacketSize, feedbackInterval,
+                ringDurationMs, settleDelayMs, continuousFeedback
         )
         if (nativeHandle == 0L) {
-            Log.e(TAG, "nativeUsbAudioCreate returned 0 — check logcat for native errors")
+            Log.e(TAG, "nativeUsbAudioCreateEx returned 0 — check logcat for native errors")
         }
     }
 
@@ -153,6 +160,63 @@ class UsbAudioStream(
     }
 
     /**
+     * Write raw PCM in an explicit wire format. Padded 24-in-32 S32_LE is
+     * supported alongside S24_3LE and S16_LE; routes the DAC cannot carry
+     * fail closed in native code (nothing is submitted).
+     */
+    fun writeRawFormat(pcmBuffer: ByteArray, wireFormat: Int) {
+        if (nativeHandle == 0L) return
+        nativeUsbAudioWriteRawEx(nativeHandle, pcmBuffer, wireFormat)
+    }
+
+    /** Re-size the ring at runtime; returns the effective URB count (16–80). */
+    fun setRingDurationMs(ringDurationMs: Int): Int =
+        if (nativeHandle == 0L) 0 else nativeSetRingDurationMs(nativeHandle, ringDurationMs)
+
+    /** Configure the DAC PLL/reconfiguration settle delay (default 35 ms). */
+    fun setSettleDelayMs(settleDelayMs: Int) {
+        if (nativeHandle == 0L) return
+        nativeSetSettleDelayMs(nativeHandle, settleDelayMs)
+    }
+
+    fun setContinuousFeedback(enabled: Boolean) {
+        if (nativeHandle == 0L) return
+        nativeSetContinuousFeedback(nativeHandle, enabled)
+    }
+
+    /** Transport strikes (-EPROTO/-EXDEV family) seen since creation. */
+    val transportStrikes: Int
+        get() = if (nativeHandle != 0L) nativeGetTransportStrikes(nativeHandle) else 0
+
+    /** True after the detach watchdog declared the device gone (3 strikes). */
+    val isDetached: Boolean
+        get() = nativeHandle != 0L && nativeIsDetached(nativeHandle)
+
+    /** Frames actually packed into submitted URBs — the last-consumed frame. */
+    val framesConsumed: Long
+        get() = if (nativeHandle != 0L) nativeGetFramesConsumed(nativeHandle) else 0L
+
+    /**
+     * Resume after a recovery at the exact last-consumed frame: position
+     * tracking and the packet accumulator continue from [frame], so there is
+     * no gap and no repeated audio.
+     */
+    fun resumeFromFrame(frame: Long) {
+        if (nativeHandle == 0L) return
+        nativeResumeFromFrame(nativeHandle, frame)
+    }
+
+    /**
+     * Same-format flush: resets the packet accumulator and residual buffer
+     * only. The interface claim, alt setting and clock are deliberately kept
+     * — this is the cheap flush used on seek within the same format.
+     */
+    fun flushSameFormat() = flush()
+
+    /** Best-effort audio-thread priority: SCHED_FIFO 80 → nice -19 → mlock. */
+    fun configureAudioThread(): String = nativeConfigureAudioThread()
+
+    /**
      * Stop accepting new writes. Does NOT drain the pipeline.
      * Call [drainUrbs] after this to wait for all in-flight URBs to complete.
      */
@@ -203,10 +267,11 @@ class UsbAudioStream(
 
     // JNI declarations
 
-    private external fun nativeUsbAudioCreate(
+    private external fun nativeUsbAudioCreateEx(
             fd: Int, interfaceId: Int, endpointOut: Int, endpointFeedback: Int,
             sampleRate: Int, channelCount: Int, bitDepth: Int, maxPacketSize: Int,
-            dataInterval: Int, feedbackPacketSize: Int, feedbackInterval: Int
+            dataInterval: Int, feedbackPacketSize: Int, feedbackInterval: Int,
+            ringDurationMs: Int, settleDelayMs: Int, continuousFeedback: Boolean
     ): Long
 
     private external fun nativeUsbAudioSetAltSetting(handle: Long, altSetting: Int): Boolean
@@ -214,6 +279,15 @@ class UsbAudioStream(
     private external fun nativeUsbAudioStart(handle: Long): Boolean
     private external fun nativeUsbAudioWrite(handle: Long, pcmBuffer: FloatArray)
     private external fun nativeUsbAudioWriteRaw(handle: Long, pcmBuffer: ByteArray, inputBitDepth: Int)
+    private external fun nativeUsbAudioWriteRawEx(handle: Long, pcmBuffer: ByteArray, inputFormat: Int)
+    private external fun nativeSetRingDurationMs(handle: Long, ringDurationMs: Int): Int
+    private external fun nativeSetSettleDelayMs(handle: Long, settleDelayMs: Int)
+    private external fun nativeSetContinuousFeedback(handle: Long, enabled: Boolean)
+    private external fun nativeGetTransportStrikes(handle: Long): Int
+    private external fun nativeIsDetached(handle: Long): Boolean
+    private external fun nativeGetFramesConsumed(handle: Long): Long
+    private external fun nativeResumeFromFrame(handle: Long, frame: Long)
+    private external fun nativeConfigureAudioThread(): String
     private external fun nativeUsbAudioStop(handle: Long)
     private external fun nativeFlush(handle: Long)
     private external fun nativePump(handle: Long)
@@ -224,6 +298,13 @@ class UsbAudioStream(
 
     companion object {
         private const val TAG = "UsbAudioStream"
+
+        // Wire format codes for writeRawFormat / nativeUsbAudioWriteRawEx.
+        const val FMT_S16_LE = 16
+        const val FMT_S24_3LE = 24
+        /** 24-bit right-aligned in a 32-bit container, padded to S32_LE on wire. */
+        const val FMT_S24_IN_32_LE = 25
+        const val FMT_S32_LE = 32
 
         init {
             System.loadLibrary("decent_usb_audio")

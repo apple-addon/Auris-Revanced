@@ -35,6 +35,26 @@
  */
 #define USB_AUDIO_NUM_URBS 80
 
+/** Hard floor/ceiling for the ms-derived ring size (see UsbRingGeometry). */
+#define USB_AUDIO_MIN_URBS 16
+#define USB_AUDIO_MAX_URBS 80
+
+/**
+ * Default DAC PLL / reconfiguration settle delay in milliseconds.
+ * After a SET_CUR sample-rate write or an alt-setting change the DAC's
+ * PLL needs time to lock before isochronous data may flow; 35 ms is the
+ * safe default. Configurable via the create-ex JNI entry point.
+ */
+#define USB_AUDIO_DEFAULT_SETTLE_DELAY_MS 35
+
+/** Zero-consumption stall guard: if the ring stays full and not a single
+ *  byte is consumed for this long, the DAC stopped clocking (detach). */
+#define USB_AUDIO_STALL_GUARD_MS 250
+
+/** Transport strikes (-EPROTO/-EXDEV/ENODEV) tolerated before the detach
+ *  watchdog declares the device gone and runs recovery. */
+#define USB_AUDIO_MAX_TRANSPORT_STRIKES 3
+
 /**
  * Max bytes per URB data buffer.
  * Generously sized (16 KB) for 352.8/384/768 kHz 32-bit stereo and bInterval > 1
@@ -61,6 +81,14 @@ struct UrbSlot {
 
     /** Actual number of bytes written to buffer for current submission. */
     int dataLength;
+
+    /**
+     * Submission generation, stamped from ctx->urbGeneration at submit time.
+     * A reaped URB whose slot generation does not match the current ring epoch
+     * is a stale completion (left over from a drained/reset ring) and is
+     * bailed out instead of being counted as a live completion.
+     */
+    uint64_t generation;
 };
 
 /**
@@ -141,6 +169,49 @@ struct UsbAudioContext {
     struct usbdevfs_urb *feedbackUrb;
     uint8_t feedbackBuffer[4];
     bool feedbackInFlight;
+
+    // ── Phase 2 USB core ────────────────────────────────────────────
+    /** Effective ring size, ms-derived and clamped to [16, 80]. The ring
+     *  array is still allocated at USB_AUDIO_NUM_URBS; only the first
+     *  numUrbs slots take part in submit/reap. */
+    int numUrbs;
+    /** Ring duration in ms that numUrbs was derived from (diagnostics). */
+    int ringDurationMs;
+
+    /** DAC PLL/reconfiguration settle delay, default 35 ms. */
+    int settleDelayMs;
+
+    /** Runtime switch for continuous async feedback (per-DAC quirk). */
+    bool continuousFeedback;
+
+    /** Monotonic URB submission generation counter (atomic uint64_t). */
+    std::atomic<uint64_t> urbGeneration;
+
+    /** Ring epoch: bumped on start/drain/reset. Slots stamped with an older
+     *  epoch are stale and their completions are bailed out. */
+    std::atomic<uint64_t> ringEpoch;
+
+    /**
+     * First generation of the current ring epoch: set to
+     * urbGeneration+1 at every epoch bump. A reaped slot whose generation is
+     * below this belongs to a previous epoch — a stale completion.
+     */
+    uint64_t epochBaseGeneration;
+
+    /** Transport-error strikes (-EPROTO/-EXDEV/ENODEV/ESHUTDOWN). */
+    std::atomic<int> transportStrikes;
+    /** Set when the detach watchdog declared the device gone. */
+    std::atomic<bool> detached;
+    /** True after the 3-strike recovery sequence ran. */
+    std::atomic<bool> recoveryAttempted;
+
+    /** Frames actually packed into submitted URBs (last-consumed frame). */
+    std::atomic<int64_t> framesConsumed;
+
+    /** Stall guard: monotonic ms timestamp of the last byte consumption. */
+    std::atomic<int64_t> lastConsumeMs;
+    /** Set when the 250 ms zero-consumption stall guard fired. */
+    std::atomic<bool> stallDetected;
 };
 
 // ── Functions accessible from native-audio-engine ──────────────────
@@ -159,3 +230,22 @@ void padInt24ToInt32(const uint8_t *src, uint8_t *dst, int numSamples);
 
 /** int32 (24-bit sign-extended from libFLAC) → 32-bit: shift left 8. */
 void shiftInt32From24(const uint8_t *src, uint8_t *dst, int numSamples);
+
+// ── Phase 2 USB core helpers (non-static, shared with the engine) ──
+
+/** Parse an async feedback payload: 4 bytes = Q16.16, 3 bytes = Q10.14.
+ *  Returns frames-per-microframe, or 0 when the payload is unusable. */
+double parseFeedbackValue(const uint8_t *fb, int packetSize);
+
+/** 24-bit-in-32-bit container (right-aligned, 4 bytes/sample) → S32_LE
+ *  padded (left-justified): shift left 8. Lossless. */
+void pad24In32ToS32LE(const uint8_t *src, uint8_t *dst, int numSamples);
+
+/** S32_LE → S24_3LE (3-byte packed little-endian): top 3 of 4 bytes. */
+void packS32LEToS24_3LE(const uint8_t *src, uint8_t *dst, int numSamples);
+
+/** S16_LE → S24_3LE: zero-fill LSB. */
+void padS16LEToS24_3LE(const uint8_t *src, uint8_t *dst, int numSamples);
+
+/** ms-derived ring size: clamp(round(ringDurationMs / msPerUrb), 16, 80). */
+int numUrbsForRingMs(int ringDurationMs, int usbSpeed, int dataInterval);

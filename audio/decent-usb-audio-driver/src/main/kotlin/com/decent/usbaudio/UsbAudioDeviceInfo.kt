@@ -22,4 +22,6 @@ data class UsbAudioDeviceInfo(
     val bestBitDepth: Int,
     /** USB Audio Class version from bcdADC; this does not identify USB bus speed. */
     val uacVersion: Int = 0,
+    /** SHA-256 fingerprint of the raw configuration descriptors ("" when unknown). */
+    val descriptorFingerprint: String = "",
 )
