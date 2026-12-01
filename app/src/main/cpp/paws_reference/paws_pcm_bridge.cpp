@@ -509,6 +509,23 @@ static bool resolve_gate_image_locked() {
     return true;
 }
 
+/**
+ * The same signature-verifier allocation also carries two DSPI config bytes the
+ * vendor app writes after verification. A re-signed APK leaves them at random
+ * certificate bytes; the DSPI then treats +0x269 as a payload multiplier (so
+ * every 0x15 gain message fails its size check) and +0x22b as a filter-type
+ * multiplier (so filters are built with garbage types). Both are required to be
+ * exactly 1 by the native checks at 0x3077a8/0x3077b4.
+ */
+static void force_dsp_config_locked(uint8_t* blob) {
+    if (!blob) return;
+    // Native checks in float_dspi_handle_msg: +0x256 must be zero (a non-zero
+    // byte makes every 0x15 gain message return -1 before it is parsed).
+    blob[0x256] = 0;
+    blob[0x269] = 1;
+    blob[0x22b] = 1;
+}
+
 static bool force_gate_locked() {
     if (g_gateImage.base == 0 || !g_gateImage.gateWritable) {
         if (!resolve_gate_image_locked()) return false;
@@ -525,9 +542,14 @@ static bool force_gate_locked() {
         __android_log_print(ANDROID_LOG_WARN, TAG, "gate: allocated 0x1000 blob");
     }
     blob[0x355] = 3;
+    force_dsp_config_locked(blob);
     __android_log_print(ANDROID_LOG_INFO, TAG,
-            "gate: [[0x%zx+0x98f060]+0x355] = %u", static_cast<size_t>(g_gateImage.base),
-            static_cast<unsigned>(blob[0x355]));
+            "gate: [[0x%zx+0x98f060]+0x355]=%u +0x256=%u +0x269=%u +0x22b=%u",
+            static_cast<size_t>(g_gateImage.base),
+            static_cast<unsigned>(blob[0x355]),
+            static_cast<unsigned>(blob[0x256]),
+            static_cast<unsigned>(blob[0x269]),
+            static_cast<unsigned>(blob[0x22b]));
     return true;
 }
 
@@ -564,16 +586,31 @@ static int invoke_ccoutput_init_locked(uint64_t va, int protoMode, JNIEnv* env) 
     __android_log_print(ANDROID_LOG_INFO, TAG,
             "ccoutput_init: invoke VA=0x%llx runtime=%p proto=%d",
             static_cast<unsigned long long>(va), fn, protoMode);
+    int result;
     if (protoMode == 1) {
         using Fn = int (*)(void*);
-        return reinterpret_cast<Fn>(fn)(reinterpret_cast<void*>(env));
-    }
-    if (protoMode == 0) {
+        result = reinterpret_cast<Fn>(fn)(reinterpret_cast<void*>(env));
+    } else if (protoMode == 0) {
         using Fn = void (*)();
         reinterpret_cast<Fn>(fn)();
-        return 0;
+        result = 0;
+    } else {
+        return -13;
     }
-    return -13;
+    // ccoutput_init may have re-parsed/replaced the verifier allocation. Force
+    // the two DSPI multipliers again after it returns so the live engine sees 1.
+    auto** postSlot = reinterpret_cast<uint8_t**>(g_gateImage.base + 0x98f060ULL);
+    uint8_t* postBlob = postSlot ? *postSlot : nullptr;
+    force_dsp_config_locked(postBlob);
+    if (postBlob) {
+        __android_log_print(ANDROID_LOG_INFO, TAG,
+                "ccoutput_init: post config +0x256=%u +0x269=%u +0x22b=%u gate=%u",
+                static_cast<unsigned>(postBlob[0x256]),
+                static_cast<unsigned>(postBlob[0x269]),
+                static_cast<unsigned>(postBlob[0x22b]),
+                static_cast<unsigned>(postBlob[0x355]));
+    }
+    return result;
 }
 
 static jint route_a_invoke(JNIEnv* env, jclass, jlong va, jint protoMode) {
@@ -638,6 +675,23 @@ Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsReadG
     auto** slot = reinterpret_cast<uint8_t**>(g_gateImage.base + 0x98f060ULL);
     if (!*slot) return -1;
     return static_cast<jint>((*slot)[0x355]);
+}
+
+/** Packed DSPI config bytes for tracing: +0x269 | (+0x22b << 8). */
+JNIEXPORT jint JNICALL
+Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsReadDspConfig(
+        JNIEnv *, jobject) {
+    std::lock_guard<std::mutex> lock(g_gateMutex);
+    if (g_gateImage.base == 0 || !g_gateImage.gateWritable) {
+        if (!resolve_gate_image_locked()) return -1;
+    }
+    auto** slot = reinterpret_cast<uint8_t**>(g_gateImage.base + 0x98f060ULL);
+    if (!*slot) return -1;
+    const uint8_t* blob = *slot;
+    return static_cast<jint>(
+            static_cast<unsigned>(blob[0x269]) |
+            (static_cast<unsigned>(blob[0x22b]) << 8) |
+            (static_cast<unsigned>(blob[0x256]) << 16));
 }
 
 JNIEXPORT jint JNICALL
@@ -728,9 +782,10 @@ Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsOpenI
 
     PawsInput *previousInput;
     OutputBuffer *previousOutput;
+    jlong generation;
     {
         std::lock_guard<std::mutex> lock(g_lifecycle_mutex);
-        const jlong generation = g_generation.fetch_add(1, std::memory_order_acq_rel) + 1;
+        generation = g_generation.fetch_add(1, std::memory_order_acq_rel) + 1;
         replacement->generation.store(generation, std::memory_order_release);
         // Atomic swap: the previous input is NOT closed before the replacement
         // is visible. The output array is reset for the new generation; the
@@ -738,6 +793,11 @@ Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsOpenI
         previousInput = g_input.exchange(replacement, std::memory_order_acq_rel);
         previousOutput = g_output.exchange(nullptr, std::memory_order_acq_rel);
     }
+    __android_log_print(ANDROID_LOG_INFO, "AurisTrace",
+            "PAWS.NATIVE openInput generation=%lld rate=%d ch=%d fmt=%d previousInput=%d previousOutput=%d",
+            static_cast<long long>(generation), static_cast<int>(sampleRate),
+            static_cast<int>(channels), static_cast<int>(pcmFormat),
+            previousInput != nullptr, previousOutput != nullptr);
     // Retired outside the lock: joining the old writer thread and draining
     // readers must never happen while holding g_lifecycle_mutex.
     destroyRetiredInput(previousInput);
@@ -821,6 +881,9 @@ Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsPrepa
         previous = g_output.exchange(replacement, std::memory_order_acq_rel);
     }
     destroyRetiredOutput(env, previous);
+    __android_log_print(ANDROID_LOG_INFO, "AurisTrace",
+            "PAWS.NATIVE prepareOutput generation=%lld capacity=%d previous=%d",
+            static_cast<long long>(generation), static_cast<int>(capacity), previous != nullptr);
     return PAWS_OK;
 }
 
@@ -882,6 +945,9 @@ Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsClose
         input = g_input.exchange(nullptr, std::memory_order_acq_rel);
         output = g_output.exchange(nullptr, std::memory_order_acq_rel);
     }
+    __android_log_print(ANDROID_LOG_INFO, "AurisTrace",
+            "PAWS.NATIVE close generation=%lld input=%d output=%d",
+            static_cast<long long>(generation), input != nullptr, output != nullptr);
     // Single close: a repeated close of the same generation finds both slots null.
     destroyRetiredInput(input);
     destroyRetiredOutput(env, output);

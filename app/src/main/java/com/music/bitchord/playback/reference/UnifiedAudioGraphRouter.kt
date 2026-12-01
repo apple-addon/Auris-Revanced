@@ -5,6 +5,7 @@ import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.data.settings.UnifiedMasterTopology
 import com.music.bitchord.playback.reference.paws.PawsAbi
+import com.music.bitchord.playback.reference.paws.PawsTrace
 import com.music.bitchord.playback.usb.UsbExclusiveArbiter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -58,6 +59,8 @@ class UnifiedAudioGraphRouter(
 
     private val mutableRoute = MutableStateFlow(GraphRoute.FALLBACK_AUDIOTRACK)
     val route: StateFlow<GraphRoute> = mutableRoute.asStateFlow()
+    private var lastModuleTopology: UnifiedMasterTopology? = null
+    private var lastLoadMode: ReferenceEngineMode? = null
 
     /**
      * Resolves the route for the current schema + engine state and performs
@@ -69,6 +72,13 @@ class UnifiedAudioGraphRouter(
         val resolved = resolve()
         val previous = mutableRoute.value
         if (resolved != previous) {
+            PawsTrace.event(
+                "ROUTE",
+                "route $previous -> $resolved mode=${AppSettings.audioEngineMode.value} " +
+                    "topology=${AppSettings.unifiedMasterTopology.value} moduleTopology=${moduleTopology()} " +
+                    "loadMode=${loadMode()} pawsModules=${pawsModulesOn()} hibyModules=${hibyModulesOn()} " +
+                    "pawsActive=${pawsActive()} hibyActive=${hibyActive()}",
+            )
             transitions.begin(previous.name, resolved.name)
             handoffFor(resolved)
             mutableRoute.value = resolved
@@ -88,17 +98,26 @@ class UnifiedAudioGraphRouter(
     fun moduleTopology(): UnifiedMasterTopology {
         val paws = pawsModulesOn()
         val hiby = hibyModulesOn()
-        return when {
+        val resolved = when {
             paws && hiby -> UnifiedMasterTopology.CASCADE
             hiby -> UnifiedMasterTopology.HIBY_ONLY
             paws -> UnifiedMasterTopology.PAWS_ONLY
             else -> AppSettings.unifiedMasterTopology.value
         }
+        if (resolved != lastModuleTopology) {
+            lastModuleTopology = resolved
+            PawsTrace.event(
+                "ROUTE",
+                "moduleTopology=$resolved persisted=${AppSettings.unifiedMasterTopology.value} " +
+                    "pawsModules=$paws hibyModules=$hiby",
+            )
+        }
+        return resolved
     }
 
     /** Which legacy reference mode the router needs loaded for the current module switches. */
-    fun loadMode(): ReferenceEngineMode =
-        if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) {
+    fun loadMode(): ReferenceEngineMode {
+        val resolved = if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) {
             ReferenceEngineMode.BIT_PERFECT
         } else {
             when (moduleTopology()) {
@@ -107,6 +126,12 @@ class UnifiedAudioGraphRouter(
                 UnifiedMasterTopology.CASCADE -> ReferenceEngineMode.HYBRID
             }
         }
+        if (resolved != lastLoadMode) {
+            lastLoadMode = resolved
+            PawsTrace.event("ROUTE", "loadMode=$resolved engineMode=${AppSettings.audioEngineMode.value}")
+        }
+        return resolved
+    }
 
     /** Any PAWS module switch ON means the PAWS engine must process live PCM. */
     private fun pawsModulesOn(): Boolean {

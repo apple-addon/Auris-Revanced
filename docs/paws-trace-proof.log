@@ -1,0 +1,115 @@
+# PAWS trace proof (device SM-A235F, build 8f8582bb, 2026-12-01)
+# config bytes +0x256/+0x269/+0x22b, 0x14/0x15 acceptance, EQ toggle, track change
+
+22:39:47.690 I/AurisTrace(23977): +147341ms #571 UI.TAP: Equ chip -> true
+22:39:47.692 I/AurisTrace(23977): +147343ms #572 UI.EQ: set equ false->true tone true->true limit false->false par true->true preamp=0.0 bands=5 preset=Flat caller=AppSettings.setPowerampEqState$default:3533 <- AndroidAudioOutputProcessingKt$AndroidAudioOutputProcessing$4$1$7$2$2$1.invoke:383 <- AndroidAudioOutputProcessingKt$AndroidAudioOutputProcessing$4$1$7$2$2$1.invoke:383 <- PowerampEqualizerPageKt$PowerampProcessingSwitches$1$1$1.invoke:184 <- PowerampEqualizerPageKt$PowerampProcessingSwitches$1$1$1.invoke:182 <- ClickableNode.onPointerEvent-H0pRuoY:935
+22:39:47.692 I/AurisTrace(23977): +147343ms #573 UI.EQ: bands=[f=1000.0 g=0.0 q=1.0 on=false shape=PEAK; f=2000.0 g=0.0 q=1.0 on=false shape=PEAK; f=4000.0 g=0.0 q=1.0 on=false shape=PEAK; f=8000.0 g=0.0 q=1.0 on=false shape=PEAK; f=16000.0 g=0.0 q=1.0 on=false shape=PEAK]
+22:39:47.874 I/AurisTrace(23977): +147525ms #576 SETTINGS.PAWS: poweramp state equ=true tone=true limit=false par=true preamp=0.0 bass=0.0 treble=0.0 width=0.0 balance=0.0 mono=false tempo=1.0 reverb=false bands=5
+22:39:47.876 I/AurisTrace(23977): +147527ms #578 PAWS.CONTROL: apply equ=true tone=true limit=false preampLinear=1.0 bass=0.0 treble=0.0 width=0.0 balance=0.0 mono=false tempo=1.0 reverb=false bands=[f=1000 g=0.00 q=1.00 t=0 on=false par=true; f=2000 g=0.00 q=1.00 t=0 on=false par=true; f=4000 g=0.00 q=1.00 t=0 on=false par=true; f=8000 g=0.00 q=1.00 t=0 on=false par=true; f=16000 g=0.00 q=1.00 t=0 on=false par=true]
+22:39:47.879 I/AurisTrace(23977): +147530ms #580 PAWS.EQ: send 0x14 plugin=8 bands=7 flags=3 bytes=180 hex=08000000000000000000000000000000f4f3f2f11400000000000000940000000300000007000000000000005a000000cdcc4c3f010000000000000001000000
+22:39:47.879 I/AurisTrace(23977): +147530ms #581 PAWS.EQ: 0x14 accepted=true
+22:39:47.880 I/AurisTrace(23977): +147530ms #582 PAWS.EQ: send 0x15 plugin=8 bands=7 ints=23 payloadBytes=60 hex=0x00000008,0x00000000,0x00000000,0x00000000,0xf1f2f3f4,0x00000015,0x00000000,0x0000003c,0x00000007,0x00000000,0x00000000,0x00000001,0x00000000,0x00000002,0x00000000,0x00000003,0x00000000,0x00000004,0x00000000,0x00000005,0x00000000,0x00000006,0x00000000
+22:39:47.880 I/AurisTrace(23977): +147531ms #583 PAWS.EQ: 0x15 accepted=true
+22:44:35.507 I/PAWS_PCM(25259): gate: [[0x78a6c14000+0x98f060]+0x355]=3 +0x256=0 +0x269=1 +0x22b=1
+22:44:35.516 I/PAWS_PCM(25259): ccoutput_init: post config +0x256=0 +0x269=1 +0x22b=1 gate=3
+22:44:35.517 I/AurisTrace(25259): +670ms #6 PAWS.INIT: Route A gate=3 ccoutput_init=0 output.cc=true dspConfig=257
+22:44:36.031 I/AurisTrace(25259): +1184ms #8 PAWS.INIT: pipeline built thread=PawsPipeline output=com.auris.audioplayer/output.cc sink=SINK_TAP ccRegistered=true dspConfig=257
+22:44:38.276 I/AurisTrace(25259): +3429ms #16 SETTINGS.PAWS: poweramp state equ=false tone=true limit=false par=true preamp=0.0 bass=0.0 treble=0.0 width=0.0 balance=0.0 mono=false tempo=1.0 reverb=false bands=5
+22:44:44.816 I/PAWS_PCM(25259): gate: [[0x78a6c14000+0x98f060]+0x355]=3 +0x256=0 +0x269=1 +0x22b=1
+22:44:44.817 I/AurisTrace(25259): +9969ms #23 PAWS.INIT: pre-open forceConfig=true dspConfig=257
+22:44:44.817 I/AurisTrace(25259): +9969ms #24 PAWS.SESSION: open request rate=48000 ch=2 fmt=PCM_FLOAT32 sink=SINK_TAP owner=88634985 currentOwner=0 current=null
+22:44:44.822 I/AurisTrace(25259): +9974ms #30 PAWS.CONTROL: apply equ=false tone=true limit=false preampLinear=1.0 bass=0.0 treble=0.0 width=0.0 balance=0.0 mono=false tempo=1.0 reverb=false bands=[f=1000 g=0.00 q=1.00 t=0 on=false par=true; f=2000 g=0.00 q=1.00 t=0 on=false par=true; f=4000 g=0.00 q=1.00 t=0 on=false par=true; f=8000 g=0.00 q=1.00 t=0 on=false par=true; f=16000 g=0.00 q=1.00 t=0 on=false par=true]
+22:44:44.824 I/AurisTrace(25259): +9977ms #32 PAWS.EQ: send 0x14 plugin=8 bands=7 flags=3 bytes=180 hex=08000000000000000000000000000000f4f3f2f11400000000000000940000000300000007000000000000005a000000cdcc4c3f010000000000000001000000
+22:44:44.825 I/AurisTrace(25259): +9977ms #33 PAWS.EQ: 0x14 accepted=true
+22:44:44.825 I/AurisTrace(25259): +9978ms #34 PAWS.EQ: send 0x15 plugin=8 bands=7 ints=23 payloadBytes=60 hex=0x00000008,0x00000000,0x00000000,0x00000000,0xf1f2f3f4,0x00000015,0x00000000,0x0000003c,0x00000007,0x00000000,0x00000000,0x00000001,0x00000000,0x00000002,0x00000000,0x00000003,0x00000000,0x00000004,0x00000000,0x00000005,0x00000000,0x00000006,0x00000000
+22:44:44.825 I/AurisTrace(25259): +9978ms #35 PAWS.EQ: 0x15 accepted=true
+22:44:45.026 I/AurisTrace(25259): +10179ms #38 PAWS.INPUT: FIRST write gen=1 bytes=7680 openToFirst=206ms
+22:44:49.212 I/AurisTrace(25259): +14365ms #47 PAWS.TAP: FIRST packet gen=1 bytes=28800 openToFirst=4392ms frames=3600
+22:44:49.215 I/AurisTrace(25259): +14367ms #49 PAWS.AUDIO: FIRST non-silent output after configure=4398ms peak=0.0786438 blocks=214
+22:59:56.674 I/AurisTrace(28221): +72364ms #773 UI.EQ: set equ true->true tone true->true limit false->false par true->true preamp=0.0 bands=5 preset=Flat caller=AppSettings.setPowerampEqState$default:3533 <- AndroidAudioOutputProcessingKt$AndroidAudioOutputProcessing$4$1$7$2$2$1.invoke:383 <- AndroidAudioOutputProcessingKt$AndroidAudioOutputProcessing$4$1$7$2$2$1.invoke:383 <- PowerampPlaybackReverbPagesKt$PowerampReverbActions$1$1$1$1.invoke:168 <- PowerampPlaybackReverbPagesKt$PowerampReverbActions$1$1$1$1.invoke:168 <- ClickableNode.onPointerEvent-H0pRuoY:935
+22:59:56.674 I/AurisTrace(28221): +72365ms #774 UI.EQ: bands=[f=20.0 g=0.0 q=1.0 on=true shape=PEAK; f=112.46826 g=0.0 q=1.0 on=true shape=PEAK; f=632.4555 g=0.0 q=1.0 on=true shape=PEAK; f=3556.5588 g=0.0 q=1.0 on=true shape=PEAK; f=20000.0 g=0.0 q=1.0 on=true shape=PEAK]
+22:59:56.780 I/AurisTrace(28221): +72470ms #777 SETTINGS.PAWS: poweramp state equ=true tone=true limit=false par=true preamp=0.0 bass=0.0 treble=0.0 width=0.0 balance=0.0 mono=false tempo=1.0 reverb=true bands=5
+22:59:56.781 I/AurisTrace(28221): +72472ms #779 PAWS.CONTROL: apply equ=true tone=true limit=false preampLinear=1.0 bass=0.0 treble=0.0 width=0.0 balance=0.0 mono=false tempo=1.0 reverb=true bands=[f=20 g=0.00 q=1.00 t=0 on=true par=true; f=112 g=0.00 q=1.00 t=0 on=true par=true; f=632 g=0.00 q=1.00 t=0 on=true par=true; f=3557 g=0.00 q=1.00 t=0 on=true par=true; f=20000 g=0.00 q=1.00 t=0 on=true par=true]
+22:59:56.784 I/AurisTrace(28221): +72474ms #781 PAWS.EQ: send 0x14 plugin=8 bands=7 flags=3 bytes=180 hex=08000000000000000000000000000000f4f3f2f11400000000000000940000000300000007000000000000005a000000cdcc4c3f010000000000000001000000
+22:59:56.784 I/AurisTrace(28221): +72475ms #782 PAWS.EQ: 0x14 accepted=true
+22:59:56.785 I/AurisTrace(28221): +72475ms #783 PAWS.EQ: send 0x15 plugin=8 bands=7 ints=23 payloadBytes=60 hex=0x00000008,0x00000000,0x00000000,0x00000000,0xf1f2f3f4,0x00000015,0x00000000,0x0000003c,0x00000007,0x00000000,0x00000000,0x00000001,0x00000000,0x00000002,0x00000000,0x00000003,0x00000000,0x00000004,0x00000000,0x00000005,0x00000000,0x00000006,0x00000000
+22:59:56.785 I/AurisTrace(28221): +72475ms #784 PAWS.EQ: 0x15 accepted=true
+22:59:57.071 I/AurisTrace(28221): +72762ms #788 PAWS.INIT: pre-open forceConfig=true dspConfig=257
+22:59:57.071 I/AurisTrace(28221): +72762ms #789 PAWS.SESSION: open request rate=48000 ch=2 fmt=PCM_FLOAT32 sink=SINK_TAP owner=98161826 currentOwner=98161826 current=1
+22:59:57.071 I/PAWS_PCM(28221): gate: [[0x78a1c00000+0x98f060]+0x355]=3 +0x256=0 +0x269=1 +0x22b=1
+22:59:57.071 W/AurisTrace(28221): +72762ms #790 PAWS.SESSION: replacing live session owner=98161826 with sink=98161826
+22:59:57.072 I/AurisTrace(28221): +72762ms #791 PAWS.NATIVE: native_pause_hard result=0
+22:59:57.072 I/AurisTrace(28221): +72762ms #792 PAWS.SESSION: close gen=1 drainedBytes=0 approxMs=0 inputTotal=23746560 producedFrames=1382400 state=ACTIVE
+22:59:57.072 I/AurisTrace(28221): +72762ms #793 PAWS.SESSION: controller close gen=1 state=ACTIVE
+22:59:57.072 I/AurisTrace(28221): PAWS.NATIVE close generation=1 input=1 output=1
+22:59:57.076 I/AurisTrace(28221): +72767ms #799 PAWS.CONTROL: apply equ=true tone=true limit=false preampLinear=1.0 bass=0.0 treble=0.0 width=0.0 balance=0.0 mono=false tempo=1.0 reverb=true bands=[f=20 g=0.00 q=1.00 t=0 on=true par=true; f=112 g=0.00 q=1.00 t=0 on=true par=true; f=632 g=0.00 q=1.00 t=0 on=true par=true; f=3557 g=0.00 q=1.00 t=0 on=true par=true; f=20000 g=0.00 q=1.00 t=0 on=true par=true]
+22:59:57.079 I/AurisTrace(28221): +72769ms #801 PAWS.EQ: send 0x14 plugin=8 bands=7 flags=3 bytes=180 hex=08000000000000000000000000000000f4f3f2f11400000000000000940000000300000007000000000000005a000000cdcc4c3f010000000000000001000000
+22:59:57.079 I/AurisTrace(28221): +72769ms #802 PAWS.EQ: 0x14 accepted=true
+22:59:57.079 I/AurisTrace(28221): +72770ms #803 PAWS.EQ: send 0x15 plugin=8 bands=7 ints=23 payloadBytes=60 hex=0x00000008,0x00000000,0x00000000,0x00000000,0xf1f2f3f4,0x00000015,0x00000000,0x0000003c,0x00000007,0x00000000,0x00000000,0x00000001,0x00000000,0x00000002,0x00000000,0x00000003,0x00000000,0x00000004,0x00000000,0x00000005,0x00000000,0x00000006,0x00000000
+22:59:57.079 I/AurisTrace(28221): +72770ms #804 PAWS.EQ: 0x15 accepted=true
+22:59:57.093 I/AurisTrace(28221): +72783ms #807 PAWS.INIT: pre-open forceConfig=true dspConfig=257
+22:59:57.093 I/AurisTrace(28221): +72783ms #808 PAWS.SESSION: open request rate=48000 ch=2 fmt=PCM_FLOAT32 sink=SINK_TAP owner=98161826 currentOwner=98161826 current=2
+22:59:57.093 I/PAWS_PCM(28221): gate: [[0x78a1c00000+0x98f060]+0x355]=3 +0x256=0 +0x269=1 +0x22b=1
+22:59:57.093 W/AurisTrace(28221): +72784ms #809 PAWS.SESSION: replacing live session owner=98161826 with sink=98161826
+22:59:57.094 I/AurisTrace(28221): +72784ms #810 PAWS.NATIVE: native_pause_hard result=0
+22:59:57.094 I/AurisTrace(28221): +72785ms #811 PAWS.SESSION: close gen=2 drainedBytes=0 approxMs=0 inputTotal=0 producedFrames=0 state=READY
+22:59:57.094 I/AurisTrace(28221): +72785ms #812 PAWS.SESSION: controller close gen=2 state=READY
+22:59:57.094 I/AurisTrace(28221): PAWS.NATIVE close generation=2 input=1 output=1
+22:59:57.097 I/AurisTrace(28221): +72788ms #818 PAWS.CONTROL: apply equ=true tone=true limit=false preampLinear=1.0 bass=0.0 treble=0.0 width=0.0 balance=0.0 mono=false tempo=1.0 reverb=true bands=[f=20 g=0.00 q=1.00 t=0 on=true par=true; f=112 g=0.00 q=1.00 t=0 on=true par=true; f=632 g=0.00 q=1.00 t=0 on=true par=true; f=3557 g=0.00 q=1.00 t=0 on=true par=true; f=20000 g=0.00 q=1.00 t=0 on=true par=true]
+22:59:57.100 I/AurisTrace(28221): +72791ms #820 PAWS.EQ: send 0x14 plugin=8 bands=7 flags=3 bytes=180 hex=08000000000000000000000000000000f4f3f2f11400000000000000940000000300000007000000000000005a000000cdcc4c3f010000000000000001000000
+22:59:57.100 I/AurisTrace(28221): +72791ms #821 PAWS.EQ: 0x14 accepted=true
+22:59:57.101 I/AurisTrace(28221): +72792ms #822 PAWS.EQ: send 0x15 plugin=8 bands=7 ints=23 payloadBytes=60 hex=0x00000008,0x00000000,0x00000000,0x00000000,0xf1f2f3f4,0x00000015,0x00000000,0x0000003c,0x00000007,0x00000000,0x00000000,0x00000001,0x00000000,0x00000002,0x00000000,0x00000003,0x00000000,0x00000004,0x00000000,0x00000005,0x00000000,0x00000006,0x00000000
+22:59:57.101 I/AurisTrace(28221): +72792ms #823 PAWS.EQ: 0x15 accepted=true
+22:59:57.102 I/AurisTrace(28221): +72793ms #826 PAWS.INIT: pre-open forceConfig=true dspConfig=257
+22:59:57.102 I/AurisTrace(28221): +72793ms #827 PAWS.SESSION: open request rate=48000 ch=2 fmt=PCM_FLOAT32 sink=SINK_TAP owner=98161826 currentOwner=98161826 current=3
+22:59:57.102 I/PAWS_PCM(28221): gate: [[0x78a1c00000+0x98f060]+0x355]=3 +0x256=0 +0x269=1 +0x22b=1
+22:59:57.102 W/AurisTrace(28221): +72793ms #828 PAWS.SESSION: replacing live session owner=98161826 with sink=98161826
+22:59:57.103 I/AurisTrace(28221): +72793ms #829 PAWS.NATIVE: native_pause_hard result=0
+22:59:57.103 I/AurisTrace(28221): +72793ms #830 PAWS.SESSION: close gen=3 drainedBytes=0 approxMs=0 inputTotal=0 producedFrames=0 state=READY
+22:59:57.103 I/AurisTrace(28221): +72793ms #831 PAWS.SESSION: controller close gen=3 state=READY
+22:59:57.103 I/AurisTrace(28221): PAWS.NATIVE close generation=3 input=1 output=1
+22:59:57.106 I/AurisTrace(28221): +72797ms #837 PAWS.CONTROL: apply equ=true tone=true limit=false preampLinear=1.0 bass=0.0 treble=0.0 width=0.0 balance=0.0 mono=false tempo=1.0 reverb=true bands=[f=20 g=0.00 q=1.00 t=0 on=true par=true; f=112 g=0.00 q=1.00 t=0 on=true par=true; f=632 g=0.00 q=1.00 t=0 on=true par=true; f=3557 g=0.00 q=1.00 t=0 on=true par=true; f=20000 g=0.00 q=1.00 t=0 on=true par=true]
+22:59:57.109 I/AurisTrace(28221): +72800ms #839 PAWS.EQ: send 0x14 plugin=8 bands=7 flags=3 bytes=180 hex=08000000000000000000000000000000f4f3f2f11400000000000000940000000300000007000000000000005a000000cdcc4c3f010000000000000001000000
+22:59:57.109 I/AurisTrace(28221): +72800ms #840 PAWS.EQ: 0x14 accepted=true
+22:59:57.110 I/AurisTrace(28221): +72801ms #841 PAWS.EQ: send 0x15 plugin=8 bands=7 ints=23 payloadBytes=60 hex=0x00000008,0x00000000,0x00000000,0x00000000,0xf1f2f3f4,0x00000015,0x00000000,0x0000003c,0x00000007,0x00000000,0x00000000,0x00000001,0x00000000,0x00000002,0x00000000,0x00000003,0x00000000,0x00000004,0x00000000,0x00000005,0x00000000,0x00000006,0x00000000
+22:59:57.110 I/AurisTrace(28221): +72801ms #842 PAWS.EQ: 0x15 accepted=true
+22:59:57.217 I/PAWS_PCM(28221): gate: [[0x78a1c00000+0x98f060]+0x355]=3 +0x256=0 +0x269=1 +0x22b=1
+22:59:57.218 I/AurisTrace(28221): +72908ms #845 PAWS.INIT: pre-open forceConfig=true dspConfig=257
+22:59:57.218 I/AurisTrace(28221): +72908ms #846 PAWS.SESSION: open request rate=48000 ch=2 fmt=PCM_FLOAT32 sink=SINK_TAP owner=98161826 currentOwner=98161826 current=4
+22:59:57.218 I/AurisTrace(28221): +72909ms #848 PAWS.NATIVE: native_pause_hard result=0
+22:59:57.218 I/AurisTrace(28221): +72909ms #849 PAWS.SESSION: close gen=4 drainedBytes=0 approxMs=0 inputTotal=0 producedFrames=0 state=READY
+22:59:57.218 I/AurisTrace(28221): +72909ms #850 PAWS.SESSION: controller close gen=4 state=READY
+22:59:57.218 I/AurisTrace(28221): PAWS.NATIVE close generation=4 input=1 output=1
+22:59:57.218 W/AurisTrace(28221): +72908ms #847 PAWS.SESSION: replacing live session owner=98161826 with sink=98161826
+22:59:57.224 I/AurisTrace(28221): +72915ms #856 PAWS.CONTROL: apply equ=true tone=true limit=false preampLinear=1.0 bass=0.0 treble=0.0 width=0.0 balance=0.0 mono=false tempo=1.0 reverb=true bands=[f=20 g=0.00 q=1.00 t=0 on=true par=true; f=112 g=0.00 q=1.00 t=0 on=true par=true; f=632 g=0.00 q=1.00 t=0 on=true par=true; f=3557 g=0.00 q=1.00 t=0 on=true par=true; f=20000 g=0.00 q=1.00 t=0 on=true par=true]
+22:59:57.232 I/AurisTrace(28221): +72923ms #858 PAWS.EQ: send 0x14 plugin=8 bands=7 flags=3 bytes=180 hex=08000000000000000000000000000000f4f3f2f11400000000000000940000000300000007000000000000005a000000cdcc4c3f010000000000000001000000
+22:59:57.233 I/AurisTrace(28221): +72923ms #859 PAWS.EQ: 0x14 accepted=true
+22:59:57.235 I/AurisTrace(28221): +72926ms #860 PAWS.EQ: send 0x15 plugin=8 bands=7 ints=23 payloadBytes=60 hex=0x00000008,0x00000000,0x00000000,0x00000000,0xf1f2f3f4,0x00000015,0x00000000,0x0000003c,0x00000007,0x00000000,0x00000000,0x00000001,0x00000000,0x00000002,0x00000000,0x00000003,0x00000000,0x00000004,0x00000000,0x00000005,0x00000000,0x00000006,0x00000000
+22:59:57.235 I/AurisTrace(28221): +72926ms #861 PAWS.EQ: 0x15 accepted=true
+22:59:57.258 I/AurisTrace(28221): +72949ms #864 PAWS.INPUT: FIRST write gen=5 bytes=5184 openToFirst=36ms
+23:00:01.376 I/AurisTrace(28221): +77066ms #873 PAWS.TAP: FIRST packet gen=5 bytes=28800 openToFirst=4154ms frames=3600
+23:00:01.377 I/AurisTrace(28221): +77068ms #875 PAWS.AUDIO: FIRST non-silent output after configure=4160ms peak=2.1362305E-4 blocks=214
+23:00:02.871 I/AurisTrace(28221): +78561ms #882 UI.EQ: set equ true->true tone true->true limit false->false par true->true preamp=0.0 bands=5 preset=Flat caller=AppSettings.setPowerampEqState$default:3533 <- AndroidAudioOutputProcessingKt$AndroidAudioOutputProcessing$4$1$7$2$2$1.invoke:383 <- AndroidAudioOutputProcessingKt$AndroidAudioOutputProcessing$4$1$7$2$2$1.invoke:383 <- PowerampPlaybackReverbPagesKt$PowerampReverbPage$1$1$1$1.invoke:93 <- PowerampPlaybackReverbPagesKt$PowerampReverbPage$1$1$1$1.invoke:92 <- ToggleableNode._onClick$lambda$0:309
+23:00:02.871 I/AurisTrace(28221): +78562ms #883 UI.EQ: bands=[f=20.0 g=0.0 q=1.0 on=true shape=PEAK; f=112.46826 g=0.0 q=1.0 on=true shape=PEAK; f=632.4555 g=0.0 q=1.0 on=true shape=PEAK; f=3556.5588 g=0.0 q=1.0 on=true shape=PEAK; f=20000.0 g=0.0 q=1.0 on=true shape=PEAK]
+23:00:02.965 I/AurisTrace(28221): +78655ms #886 SETTINGS.PAWS: poweramp state equ=true tone=true limit=false par=true preamp=0.0 bass=0.0 treble=0.0 width=0.0 balance=0.0 mono=false tempo=1.0 reverb=false bands=5
+23:00:02.967 I/AurisTrace(28221): +78657ms #888 PAWS.CONTROL: apply equ=true tone=true limit=false preampLinear=1.0 bass=0.0 treble=0.0 width=0.0 balance=0.0 mono=false tempo=1.0 reverb=false bands=[f=20 g=0.00 q=1.00 t=0 on=true par=true; f=112 g=0.00 q=1.00 t=0 on=true par=true; f=632 g=0.00 q=1.00 t=0 on=true par=true; f=3557 g=0.00 q=1.00 t=0 on=true par=true; f=20000 g=0.00 q=1.00 t=0 on=true par=true]
+23:00:02.969 I/AurisTrace(28221): +78660ms #890 PAWS.EQ: send 0x14 plugin=8 bands=7 flags=3 bytes=180 hex=08000000000000000000000000000000f4f3f2f11400000000000000940000000300000007000000000000005a000000cdcc4c3f010000000000000001000000
+23:00:02.969 I/AurisTrace(28221): +78660ms #891 PAWS.EQ: 0x14 accepted=true
+23:00:02.970 I/AurisTrace(28221): +78661ms #892 PAWS.EQ: send 0x15 plugin=8 bands=7 ints=23 payloadBytes=60 hex=0x00000008,0x00000000,0x00000000,0x00000000,0xf1f2f3f4,0x00000015,0x00000000,0x0000003c,0x00000007,0x00000000,0x00000000,0x00000001,0x00000000,0x00000002,0x00000000,0x00000003,0x00000000,0x00000004,0x00000000,0x00000005,0x00000000,0x00000006,0x00000000
+23:00:02.970 I/AurisTrace(28221): +78661ms #893 PAWS.EQ: 0x15 accepted=true
+23:08:25.838 I/PAWS_PCM(29828): gate: [[0x78a8a02000+0x98f060]+0x355]=3 +0x256=0 +0x269=1 +0x22b=1
+23:08:25.847 I/PAWS_PCM(29828): ccoutput_init: post config +0x256=0 +0x269=1 +0x22b=1 gate=3
+23:08:25.849 I/AurisTrace(29828): +607ms #6 PAWS.INIT: Route A gate=3 ccoutput_init=0 output.cc=true dspConfig=257
+23:08:26.240 I/AurisTrace(29828): +999ms #8 PAWS.INIT: pipeline built thread=PawsPipeline output=com.auris.audioplayer/output.cc sink=SINK_TAP ccRegistered=true dspConfig=257
+23:08:29.128 I/AurisTrace(29828): +3887ms #16 SETTINGS.PAWS: poweramp state equ=true tone=true limit=false par=true preamp=0.0 bass=0.0 treble=0.0 width=0.0 balance=0.0 mono=false tempo=1.0 reverb=false bands=5
+23:08:34.863 I/AurisTrace(29828): +9622ms #23 PAWS.INIT: pre-open forceConfig=true dspConfig=257
+23:08:34.863 I/AurisTrace(29828): +9622ms #24 PAWS.SESSION: open request rate=48000 ch=2 fmt=PCM_FLOAT32 sink=SINK_TAP owner=79814141 currentOwner=0 current=null
+23:08:34.863 I/PAWS_PCM(29828): gate: [[0x78a8a02000+0x98f060]+0x355]=3 +0x256=0 +0x269=1 +0x22b=1
+23:08:34.870 I/AurisTrace(29828): +9628ms #30 PAWS.CONTROL: apply equ=true tone=true limit=false preampLinear=1.0 bass=0.0 treble=0.0 width=0.0 balance=0.0 mono=false tempo=1.0 reverb=false bands=[f=20 g=0.00 q=1.00 t=0 on=true par=true; f=112 g=0.00 q=1.00 t=0 on=true par=true; f=632 g=0.00 q=1.00 t=0 on=true par=true; f=3557 g=0.00 q=1.00 t=0 on=true par=true; f=20000 g=0.00 q=1.00 t=0 on=true par=true]
+23:08:34.874 I/AurisTrace(29828): +9632ms #32 PAWS.EQ: send 0x14 plugin=8 bands=7 flags=3 bytes=180 hex=08000000000000000000000000000000f4f3f2f11400000000000000940000000300000007000000000000005a000000cdcc4c3f010000000000000001000000
+23:08:34.874 I/AurisTrace(29828): +9632ms #33 PAWS.EQ: 0x14 accepted=true
+23:08:34.875 I/AurisTrace(29828): +9633ms #34 PAWS.EQ: send 0x15 plugin=8 bands=7 ints=23 payloadBytes=60 hex=0x00000008,0x00000000,0x00000000,0x00000000,0xf1f2f3f4,0x00000015,0x00000000,0x0000003c,0x00000007,0x00000000,0x00000000,0x00000001,0x00000000,0x00000002,0x00000000,0x00000003,0x00000000,0x00000004,0x00000000,0x00000005,0x00000000,0x00000006,0x00000000
+23:08:34.875 I/AurisTrace(29828): +9633ms #35 PAWS.EQ: 0x15 accepted=true
+23:08:35.945 I/AurisTrace(29828): +10703ms #38 PAWS.INPUT: FIRST write gen=1 bytes=7680 openToFirst=1076ms
+23:08:40.382 I/AurisTrace(29828): +15140ms #47 PAWS.TAP: FIRST packet gen=1 bytes=28800 openToFirst=5513ms frames=3600
+23:08:40.385 I/AurisTrace(29828): +15144ms #49 PAWS.AUDIO: FIRST non-silent output after configure=5523ms peak=0.18780518 blocks=214

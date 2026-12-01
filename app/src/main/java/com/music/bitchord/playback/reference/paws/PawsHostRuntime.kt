@@ -74,14 +74,26 @@ class PawsHostRuntime(
     private var outputUniqName: String = ""
     private var ccOutputRegistered = false
     private var pawsPipelineThread: HandlerThread? = null
+    private var pipelineHandler: Handler? = null
     private var pipelineLoopStop = false
     private val ccTapRef = AtomicLong(0)
+    private val tapDrainBuffer by lazy { java.nio.ByteBuffer.allocateDirect(64 * 1024) }
     private var nativeRef = 0L
     private var desiredControls = PawsControlState(bands = DEFAULT_BANDS)
     private var pcmOwner = 0
     /** Guards the one deferred DSPI control application per direct session. */
     private var controlsApplied = false
     private var producedFrames = 0L
+    private var sessionOpenedMs = 0L
+    private var firstPacketLogged = false
+    private var firstWriteLogged = false
+    private var firstPacketMs = 0L
+    private var firstWriteMs = 0L
+    private var inputBytesTotal = 0L
+    private var controlGeneration = 0L
+    private var lastControlMs = 0L
+    private var lastReadLogMs = 0L
+    private var lastWriteLogMs = 0L
     /** Per-generation PCM lifecycle; the bridge generation token fences every call. */
     private val sessions by lazy { PawsPcmSessionController(PawsBridgeApi.backend) }
     val isReady: Boolean get() = pipeline != null
@@ -89,6 +101,12 @@ class PawsHostRuntime(
         private set
 
     fun initialize(context: Context) {
+        PawsTrace.event(
+            "PAWS.INIT",
+            "initialize begin core=${ReferenceHostSpec.PAWS.coreLibraryName} " +
+                "device=${Build.MANUFACTURER}/${Build.MODEL} sdk=${Build.VERSION.SDK_INT} " +
+                "abi=${Build.SUPPORTED_ABIS.firstOrNull()}",
+        )
         check(Build.SUPPORTED_ABIS.firstOrNull() == "arm64-v8a") {
             "PAWS PCM output currently supports arm64-v8a only; ARMv7 has no verified native_get_samples address"
         }
@@ -125,8 +143,12 @@ class PawsHostRuntime(
         val ccInfo = manager.javaClass.getMethod("х", String::class.java)
             .invoke(manager, CC_OUTPUT_UNIQ)
         ccOutputRegistered = ccInitRc == 0 && ccInfo != null
-        Log.i(TAG, "Route A: gate=${ReferenceNativeBridge.nativePawsReadGate()} " +
-            "ccoutput_init=$ccInitRc output.cc=$ccOutputRegistered")
+        PawsTrace.event(
+            "PAWS.INIT",
+            "Route A gate=${ReferenceNativeBridge.nativePawsReadGate()} " +
+                "ccoutput_init=$ccInitRc output.cc=$ccOutputRegistered " +
+                "dspConfig=${ReferenceNativeBridge.nativePawsReadDspConfig()}",
+        )
         outputUniqName = resolveOutputPlugin(manager)
         outputInfo = pluginInfo(outputUniqName)
 
@@ -328,8 +350,9 @@ class PawsHostRuntime(
         // capture and the o() loop. It is never recreated on flush/retry.
         val ready = CountDownLatch(1)
         val failure = AtomicReference<Throwable?>(null)
-        val pipelineHandler = Handler(pawsPipelineThread().looper)
-        pipelineHandler.post {
+        val handler = Handler(pawsPipelineThread().looper)
+        pipelineHandler = handler
+        handler.post {
             try {
                 pipeline = pipelineClass.getConstructor(
                     Context::class.java,
@@ -349,7 +372,12 @@ class PawsHostRuntime(
                 if (outputUniqName == CC_OUTPUT_UNIQ && ccOutputRegistered) {
                     captureCcTapRef(checkNotNull(pipeline))
                 }
-                Log.i(TAG, "PAWS pipeline built on PawsPipeline; routed output=$outputUniqName")
+                PawsTrace.event(
+                    "PAWS.INIT",
+                    "pipeline built thread=${Thread.currentThread().name} output=$outputUniqName " +
+                        "sink=${preferredSinkMode()} ccRegistered=$ccOutputRegistered " +
+                        "dspConfig=${ReferenceNativeBridge.nativePawsReadDspConfig()}",
+                )
                 ready.countDown()
                 runPipelineLoop(checkNotNull(pipeline))
             } catch (error: Throwable) {
@@ -467,6 +495,19 @@ class PawsHostRuntime(
         val current = checkNotNull(pipeline).javaClass.getMethod("A").invoke(pipeline)
         val outputClass = loader.loadClass("ׅ/t01")
         val oldOutput = current.javaClass.getField("Н").get(current)
+        val oldConfig = runCatching {
+            oldOutput.javaClass.getField("A").get(oldOutput) as ByteArray
+        }.getOrNull()
+        PawsTrace.event(
+            "PAWS.INIT",
+            "output config old B=${oldOutput.javaClass.getField("B").getInt(oldOutput)} " +
+                "name=${oldOutput.javaClass.getField("А").get(oldOutput)} " +
+                "y=${oldOutput.javaClass.getField("y").getInt(oldOutput)} " +
+                "у=${oldOutput.javaClass.getField("у").getInt(oldOutput)} " +
+                "К=${oldOutput.javaClass.getField("К").getInt(oldOutput)} " +
+                "K=${oldOutput.javaClass.getField("K").getLong(oldOutput)} " +
+                "blob=${oldConfig?.size} hex=${oldConfig?.let { PawsTrace.hex(it, 48) }}",
+        )
         val output = outputClass.getConstructor(
             outputInfo.javaClass,
             Int::class.javaPrimitiveType,
@@ -543,10 +584,26 @@ class PawsHostRuntime(
     ) {
         require(sampleRate > 0 && channels > 0)
         check(pipeline != null) { "PAWS pipeline is not initialized" }
-        if (sessions.current() != null && pcmOwner != ownerToken) {
-            // A flush/reconfigure replaces the sink instance. Close the stale
-            // generation instead of reporting a false busy sink.
-            Log.w(TAG, "PAWS closing stale session owner=$pcmOwner for sink=$ownerToken")
+        // Re-assert the signature-blob DSPI multipliers before every generation.
+        // The engine can re-parse the verifier allocation after init; a stale
+        // byte there makes every 0x15 gain message fail its size check.
+        val forced = ReferenceNativeBridge.nativePawsForceCcOutput()
+        PawsTrace.event(
+            "PAWS.INIT",
+            "pre-open forceConfig=$forced dspConfig=${ReferenceNativeBridge.nativePawsReadDspConfig()}",
+        )
+        PawsTrace.event(
+            "PAWS.SESSION",
+            "open request rate=$sampleRate ch=$channels fmt=${PawsPcmPipeFormat.name(pcmFormat)} " +
+                "sink=$sinkMode owner=$ownerToken currentOwner=$pcmOwner " +
+                "current=${sessions.current()?.generation}",
+        )
+        // Always drain+close the previous generation before opening the next.
+        // PawsPcmSessionController.open() would otherwise close it internally
+        // without draining, leaving the old Cc output tail to leak into the
+        // new track. This covers flush, seek, quality upgrade and track switch.
+        if (sessions.current() != null) {
+            PawsTrace.warn("PAWS.SESSION", "replacing live session owner=$pcmOwner with sink=$ownerToken")
             closePcm()
         }
         // The 64-bit pipeline stays UNRESOLVED: surfaced honestly, never faked as Float64.
@@ -567,6 +624,7 @@ class PawsHostRuntime(
                     // Both modes need the WAV pipe as the pipeline input.
                     openNativeInputPipe()
                     startNativeGraph()
+                    wakePipeline(0x100)
                     if (sinkMode == PawsSinkMode.SINK_TAP) {
                         val ref = ccTapRef.get()
                         check(ref != 0L && ref != Long.MIN_VALUE) {
@@ -585,6 +643,19 @@ class PawsHostRuntime(
             throw error
         }
         nativeRef = session.nativeRef
+        sessionOpenedMs = android.os.SystemClock.elapsedRealtime()
+        firstPacketLogged = false
+        firstWriteLogged = false
+        firstWriteMs = 0L
+        firstPacketMs = 0L
+        inputBytesTotal = 0L
+        lastReadLogMs = 0L
+        lastWriteLogMs = 0L
+        PawsTrace.event(
+            "PAWS.SESSION",
+            "opened generation=${session.generation} nativeRef=0x${java.lang.Long.toHexString(nativeRef)} " +
+                "frameBytes=${session.frameBytes} sink=${session.sinkMode}",
+        )
         try {
             // SINK_TAP pulls post-DSP PCM back through native_get_samples; only the
             // signature-gated output.cc has that native ref. SINK_DIRECT feeds the
@@ -709,7 +780,10 @@ class PawsHostRuntime(
         // the container name, not a filename.
         val result = requestOpen.invoke(pipe, handle, "wav", fd, null, 1, 0, 1) as Int
         check(result >= 0) { "PAWS native_request_open(pipe:$fd)=$result" }
-        Log.i(TAG, "PAWS direct input opened: pipe:$fd request_open=$result")
+        PawsTrace.event(
+            "PAWS.NATIVE",
+            "request_open handle=0x${java.lang.Long.toHexString(handle)} pipe=$fd result=$result",
+        )
     }
 
     /** Starts the pipeline graph (native_resume). Idempotent per pipeline instance. */
@@ -719,43 +793,187 @@ class PawsHostRuntime(
         val resume = pipe.javaClass.getDeclaredMethod(
             "native_resume", Long::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
         ).apply { isAccessible = true }.invoke(pipe, handle, true) as Int
+        PawsTrace.event("PAWS.NATIVE", "native_resume handle=0x${java.lang.Long.toHexString(handle)} result=$resume")
         check(resume >= 0) { "Pipeline2.native_resume=$resume" }
+    }
+
+    /**
+     * Vendor Pipeline2.d(...) posts native_post_cmd(handle, 0x100, 0) after the
+     * request-open. Posting it after native_resume makes the o() loop observe
+     * the already-resumed graph instead of waking into the pre-resume state.
+     */
+    private fun wakePipeline(command: Int) {
+        val pipe = checkNotNull(pipeline)
+        val handle = pipe.javaClass.getField("K").getLong(pipe)
+        runCatching {
+            pipe.javaClass.getDeclaredMethod(
+                "native_post_cmd",
+                Long::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType,
+                Int::class.javaPrimitiveType,
+            ).apply { isAccessible = true }.invoke(pipe, handle, command, 0)
+            PawsTrace.event("PAWS.NATIVE", "native_post_cmd cmd=0x${Integer.toHexString(command)}")
+        }.onFailure {
+            PawsTrace.warn("PAWS.NATIVE", "native_post_cmd failed: ${rootReason(it)}")
+        }
     }
 
     /** Updates real PAWS controls; a live graph fails closed on rejection. */
     @Synchronized
     fun setControls(controls: PawsControlState) {
+        controlGeneration++
+        lastControlMs = android.os.SystemClock.elapsedRealtime()
         desiredControls = controls.copy(
             bands = controls.bands.toList(),
             reverbValues = controls.reverbValues.copyOf(),
         )
-        if (sessions.current() == null) return
+        PawsTrace.event(
+            "PAWS.CONTROL",
+            "received #$controlGeneration equ=${controls.equEnabled} tone=${controls.toneEnabled} " +
+                "limit=${controls.limiterEnabled} bands=${controls.bands.size} " +
+                "live=${sessions.current()?.generation} owner=$pcmOwner",
+        )
+        if (sessions.current() == null) {
+            PawsTrace.event("PAWS.CONTROL", "stored for next session (no live PCM)")
+            return
+        }
         try {
             applyDesiredControls()
         } catch (error: Throwable) {
-            failPcm(pcmOwner, "PAWS control update: ${rootReason(error)}")
-            throw error
+            // A rejected control must never close the PCM session or bump the
+            // generation: keep the previous live graph and report the update.
+            PawsTrace.warn("PAWS.CONTROL", "rejected; previous controls stay: ${rootReason(error)}")
         }
     }
 
     private fun applyDesiredControls() {
+        val startedMs = android.os.SystemClock.elapsedRealtime()
         val controls = desiredControls
         val controller = checkNotNull(pipeline).javaClass.getField("x").get(pipeline)
         val type = controller.javaClass
-        type.getMethod("V", Boolean::class.javaPrimitiveType).invoke(controller, controls.equEnabled)
-        type.getMethod("i0", Boolean::class.javaPrimitiveType).invoke(controller, controls.toneEnabled)
-        type.getMethod("Q", Int::class.javaPrimitiveType, Float::class.javaPrimitiveType)
-            .invoke(controller, 0, controls.bassGain)
-        type.getMethod("Q", Int::class.javaPrimitiveType, Float::class.javaPrimitiveType)
-            .invoke(controller, 1, controls.trebleGain)
+        PawsTrace.event(
+            "PAWS.CONTROL",
+            "apply equ=${controls.equEnabled} tone=${controls.toneEnabled} " +
+                "limit=${controls.limiterEnabled} preampLinear=${controls.preampLinear} " +
+                "bass=${controls.bassGain} treble=${controls.trebleGain} " +
+                "width=${controls.stereoWide} balance=${controls.balance} mono=${controls.monoEnabled} " +
+                "tempo=${controls.tempo} reverb=${controls.reverbEnabled} " +
+                "bands=[${PawsTrace.bands(controls.bands)}]",
+        )
+        // The vendor u21.V()/Q() senders are deliberately not used: V() re-sends
+        // whatever P.X contains asynchronously, Q(0/1) indexes the merged
+        // [bass, treble, custom...] array and therefore rewrites our first custom
+        // band. The host owns the exact wire payloads; P.X is kept in sync only
+        // so no late vendor resend can disagree with them.
+        val fullBands = syncVendorEqBands(controller, controls)
+        // 0x14 defines the band slots first; every later 0x15 index refers to
+        // those slots. Send structure+gains before the vendor preamp call, whose
+        // m(0) also emits a full 0x15 from the now-synced P.X array.
+        setEqBands(fullBands)
         type.getMethod("c0", Float::class.javaPrimitiveType).invoke(controller, controls.preampLinear)
         type.getMethod("Y", Boolean::class.javaPrimitiveType).invoke(controller, controls.limiterEnabled)
         type.getMethod("f0", Float::class.javaPrimitiveType).invoke(controller, controls.stereoWide)
         type.getMethod("I", Float::class.javaPrimitiveType).invoke(controller, controls.balance)
         type.getMethod("a0", Boolean::class.javaPrimitiveType).invoke(controller, controls.monoEnabled)
         type.getMethod("g0", Float::class.javaPrimitiveType).invoke(controller, controls.tempo)
-        setEqBands(controls.bands)
         setReverb(controls.reverbEnabled, controls.reverbValues)
+        PawsTrace.event(
+            "PAWS.CONTROL",
+            "applied in ${android.os.SystemClock.elapsedRealtime() - startedMs}ms " +
+                "fullBands=${fullBands.size}",
+        )
+    }
+
+    /**
+     * Rebuilds the vendor u21 P.X Band[] in the exact layout the vendor DSP owns:
+     * index 0 = bass tone band, index 1 = treble tone band, index 2.. = the host's
+     * custom bands. Band.X is set through Band.y(dB) (dB/15 clamp), matching the
+     * 0x15 wire value; Band.y is the per-band enabled byte the DSPI reads.
+     *
+     * The merged list is returned so the direct 0x14/0x15 messages serialize the
+     * same array. Keeping tone bands in the array is what makes u21's own
+     * V()/i0()/Q() index math correct if the vendor ever sends again.
+     */
+    private fun syncVendorEqBands(controller: Any, controls: PawsControlState): List<PawsEqBand> {
+        val eq = runCatching { controller.javaClass.getField("P").get(controller) }.getOrNull()
+            ?: return controls.bands
+        val bandClass = loader.loadClass("com.auris.dsp.data.Band")
+        val ctor = bandClass.getConstructor(
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+            Float::class.javaPrimitiveType,
+            String::class.java,
+            Boolean::class.javaPrimitiveType,
+            Boolean::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+        )
+        val setGain = bandClass.getMethod("y", Float::class.javaPrimitiveType)
+        val enabledField = bandClass.getField("y")
+        // Tone bands are canonical P.x / P.y objects, not X[0]/X[1]: an older
+        // host revision may have left X without the tone prefix.
+        val bass = eq.javaClass.getField("x").get(eq)
+        val treble = eq.javaClass.getField("y").get(eq)
+        setGain.invoke(bass, controls.bassGain)
+        setGain.invoke(treble, controls.trebleGain)
+        val full = ArrayList<PawsEqBand>(controls.bands.size + 2)
+        full += toneBand(bass, controls.toneEnabled, enabledField)
+        full += toneBand(treble, controls.toneEnabled, enabledField)
+
+        val array = java.lang.reflect.Array.newInstance(bandClass, controls.bands.size + 2)
+        java.lang.reflect.Array.set(array, 0, bass)
+        java.lang.reflect.Array.set(array, 1, treble)
+        controls.bands.forEachIndexed { index, band ->
+            val type = band.type.coerceIn(0, 5)
+            val vendorBand = ctor.newInstance(
+                type,
+                band.frequencyHz,
+                band.q,
+                "",
+                true,   // allow negative gains (Band.A => -1 clamp)
+                true,   // custom/parametric band marker (pr.K() reads X[2].x)
+                0,      // channels: vendor default linked/both
+                index + 2,
+            )
+            setGain.invoke(vendorBand, band.gainDb)
+            enabledField.setBoolean(vendorBand, band.enabled)
+            java.lang.reflect.Array.set(array, index + 2, vendorBand)
+            full += band.copy(type = type)
+        }
+        eq.javaClass.getField("X").set(eq, array)
+        val serialized = full.joinToString("; ") { band ->
+            "f=${band.frequencyHz} g=${"%.2f".format(band.gainDb)} q=${"%.2f".format(band.q)} " +
+                "t=${band.type} on=${band.enabled} par=${band.parametric}"
+        }
+        PawsTrace.event("PAWS.EQ", "P.X synced count=${full.size} [$serialized]")
+        return full
+    }
+
+    /** Snapshot of one vendor tone Band in the same shape the 0x14/0x15 wire uses. */
+    private fun toneBand(
+        band: Any,
+        enabled: Boolean,
+        enabledField: java.lang.reflect.Field,
+    ): PawsEqBand {
+        enabledField.setBoolean(band, enabled)
+        val type = (band.javaClass.getMethod("A").invoke(band) as Int).coerceIn(0, 5)
+        val frequency = band.javaClass.getMethod("B").invoke(band) as Int
+        val q = band.javaClass.getMethod("А").invoke(band) as Float
+        // Band.X is the normalized dB/15 value; convert back so eqGains divides
+        // it by 15 exactly once.
+        val gainDb = try {
+            band.javaClass.getField("X").getFloat(band) * 15f
+        } catch (_: Throwable) {
+            0f
+        }
+        return PawsEqBand(
+            frequencyHz = frequency,
+            gainDb = gainDb,
+            q = q,
+            type = type,
+            enabled = enabled,
+            parametric = false,
+        )
     }
 
     /** Real DSPI band structures followed by their gain pairs (commands 0x14/0x15). */
@@ -763,11 +981,26 @@ class PawsHostRuntime(
         val manager = checkNotNull(pluginManager)
         val dspi = pluginInfo("com.auris.audioplayer/plugin.dspi")
         val pluginId = dspi.javaClass.getField("id").getInt(dspi)
+        val structure = PawsDspMessages.eqStructure(pluginId, bands)
+        val gains = PawsDspMessages.eqGains(pluginId, bands)
+        val flags = 1 or (if (bands.any { it.parametric }) 2 else 0)
+        PawsTrace.event(
+            "PAWS.EQ",
+            "send 0x14 plugin=$pluginId bands=${bands.size} flags=$flags " +
+                "bytes=${structure.capacity()} hex=${PawsTrace.hex(structure, 64)}",
+        )
         val accepted = checkNotNull(pipeline).javaClass.getMethod("B", ByteBuffer::class.java)
-            .invoke(pipeline, PawsDspMessages.eqStructure(pluginId, bands)) as Boolean
+            .invoke(pipeline, structure) as Boolean
+        PawsTrace.event("PAWS.EQ", "0x14 accepted=$accepted")
         check(accepted) { "PAWS DSPI rejected the band structure" }
+        PawsTrace.event(
+            "PAWS.EQ",
+            "send 0x15 plugin=$pluginId bands=${bands.size} ints=${gains.size} " +
+                "payloadBytes=${gains[7]} hex=${PawsTrace.hex(gains)}",
+        )
         val gainsAccepted = checkNotNull(pipeline).javaClass.getMethod("С", IntArray::class.java)
-            .invoke(pipeline, PawsDspMessages.eqGains(pluginId, bands)) as Boolean
+            .invoke(pipeline, gains) as Boolean
+        PawsTrace.event("PAWS.EQ", "0x15 accepted=$gainsAccepted")
         check(gainsAccepted) { "PAWS DSPI rejected the gain pairs" }
     }
 
@@ -806,8 +1039,34 @@ class PawsHostRuntime(
     ): Int {
         val session = checkOpen(ownerToken)
         return try {
-            sessions.write(session, buffer, byteOffset, byteCount)
+            val accepted = sessions.write(session, buffer, byteOffset, byteCount)
+            if (accepted > 0) {
+                inputBytesTotal += accepted
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (!firstWriteLogged) {
+                    firstWriteLogged = true
+                    firstWriteMs = now
+                    PawsTrace.event(
+                        "PAWS.INPUT",
+                        "FIRST write gen=${session.generation} bytes=$accepted " +
+                            "openToFirst=${now - sessionOpenedMs}ms",
+                    )
+                } else if (now - lastWriteLogMs >= 1000) {
+                    lastWriteLogMs = now
+                    PawsTrace.event(
+                        "PAWS.INPUT",
+                        "writes gen=${session.generation} totalBytes=$inputBytesTotal accepted=$accepted",
+                    )
+                }
+            } else if (byteCount > 0 && PawsTrace.throttled("paws-input-zero", 1000)) {
+                PawsTrace.warn(
+                    "PAWS.INPUT",
+                    "ring returned 0 gen=${session.generation} requested=$byteCount totalBytes=$inputBytesTotal",
+                )
+            }
+            accepted
         } catch (error: Throwable) {
+            PawsTrace.error("PAWS.INPUT", "write failed: ${rootReason(error)}")
             failPcm(ownerToken, rootReason(error))
             throw error
         }
@@ -823,11 +1082,30 @@ class PawsHostRuntime(
         val result = try {
             sessions.read(session, destination)
         } catch (error: Throwable) {
+            PawsTrace.error("PAWS.TAP", "read failed gen=${session.generation}: ${rootReason(error)}")
             failPcm(ownerToken, rootReason(error))
             throw error
         }
+        val now = android.os.SystemClock.elapsedRealtime()
         if (result > 0) {
             producedFrames += result / session.frameBytes
+            if (!firstPacketLogged) {
+                firstPacketLogged = true
+                firstPacketMs = now
+                PawsTrace.event(
+                    "PAWS.TAP",
+                    "FIRST packet gen=${session.generation} bytes=$result " +
+                        "openToFirst=${now - sessionOpenedMs}ms frames=$producedFrames",
+                )
+            } else if (now - lastReadLogMs >= 1000) {
+                lastReadLogMs = now
+                PawsTrace.event(
+                    "PAWS.TAP",
+                    "packets gen=${session.generation} frames=$producedFrames " +
+                        "bytes=$result sinceControl=${if (lastControlMs == 0L) -1 else now - lastControlMs}ms " +
+                        "sinceFirst=${now - firstPacketMs}ms",
+                )
+            }
             if (!outputActive) {
                 outputActive = true
                 ReferenceEngineLoader.markPawsOutput(
@@ -845,10 +1123,12 @@ class PawsHostRuntime(
     fun failPcm(ownerToken: Int, reason: String) {
         val session = sessions.current()
         if (session == null || pcmOwner != ownerToken) return
+        PawsTrace.error("PAWS.SESSION", "fail gen=${session.generation} reason=$reason")
         sessions.fail(session)
         outputActive = false
         pcmOwner = 0
-        runCatching { stopNativeGraph() }
+        // Keep the pipeline alive for the next session; a failed PCM open must
+        // not tear down output.cc or race the next native_request_open.
         val detail = if (reason.startsWith("PCM FAILED: ")) reason else "PCM FAILED: $reason"
         ReferenceEngineLoader.markPawsOutput(NativeStreamState.FAILED, detail, producedFrames)
     }
@@ -857,22 +1137,101 @@ class PawsHostRuntime(
     fun closePcm(ownerToken: Int? = null) {
         val session = sessions.current()
         if (session == null) return
-        if (ownerToken != null && pcmOwner != ownerToken) return
+        if (ownerToken != null && pcmOwner != ownerToken) {
+            PawsTrace.warn(
+                "PAWS.SESSION",
+                "close ignored owner=$ownerToken expected=$pcmOwner gen=${session.generation}",
+            )
+            return
+        }
+        // Stop the DSP clock before draining: without this, the graph keeps
+        // converting the old input buffer and the next generation's tap reads
+        // the previous track's tail. pause_hard does not release output.cc, so
+        // the same pipeline/nativeRef stays valid for the next request-open.
+        pauseNativeGraphHard()
+        // Discard the previous generation's post-DSP tail before closing the
+        // Cc output ring; otherwise the old track leaks into the next one.
+        val drainedBytes = drainTapSession(session)
+        val drainedMs = drainedBytes * 1000L / (session.frameBytes * 48_000L / 1000L)
+            .coerceAtLeast(1L)
+        PawsTrace.event(
+            "PAWS.SESSION",
+            "close gen=${session.generation} drainedBytes=$drainedBytes approxMs=$drainedMs " +
+                "inputTotal=$inputBytesTotal producedFrames=$producedFrames state=${session.state}",
+        )
         sessions.close(session)
         outputActive = false
         pcmOwner = 0
-        runCatching { stopNativeGraph() }
+        // Do NOT stop the native graph per session/track. The vendor pipeline
+        // stays alive; the next native_request_open replaces the source. Only
+        // close() (engine unload) stops/releases on the PawsPipeline thread.
         ReferenceEngineLoader.markPawsOutput(NativeStreamState.CLOSED, producedFrames = 0)
     }
 
-    private fun stopNativeGraph() {
+    private fun pauseNativeGraphHard() {
+        val pipe = pipeline ?: return
         runCatching {
-            val handle = checkNotNull(pipeline).javaClass.getField("K").getLong(pipeline)
-            checkNotNull(pipeline).javaClass.getDeclaredMethod(
+            val handle = pipe.javaClass.getField("K").getLong(pipe)
+            val result = pipe.javaClass.getDeclaredMethod(
+                "native_pause_hard", Long::class.javaPrimitiveType,
+            ).apply { isAccessible = true }.invoke(pipe, handle) as Int
+            PawsTrace.event("PAWS.NATIVE", "native_pause_hard result=$result")
+        }.onFailure { PawsTrace.warn("PAWS.NATIVE", "native_pause_hard failed: ${rootReason(it)}") }
+    }
+
+    private fun stopNativeGraph() {
+        pipeline?.let { stopGraph(it) }
+    }
+
+    private fun stopGraph(pipe: Any) {
+        runCatching {
+            val handle = pipe.javaClass.getField("K").getLong(pipe)
+            pipe.javaClass.getDeclaredMethod(
                 "native_stop", Long::class.javaPrimitiveType,
                 Boolean::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
-            ).apply { isAccessible = true }.invoke(pipeline, handle, true, true)
+            ).apply { isAccessible = true }.invoke(pipe, handle, true, true)
         }
+    }
+
+    /**
+     * output_release/native_stop assert the output's create_thread. All lifecycle
+     * calls therefore run on PawsPipeline. The o() loop is woken with a(0x11),
+     * then the posted stop/release execute on the same thread.
+     */
+    private fun requestPipelineStop() {
+        val pipe = pipeline ?: return
+        pipelineLoopStop = true
+        runCatching {
+            pipe.javaClass.getMethod("a", Int::class.javaPrimitiveType).invoke(pipe, 0x11)
+        }
+        if (Thread.currentThread().name == "PawsPipeline") {
+            stopGraph(pipe)
+            return
+        }
+        pipelineHandler?.post { stopGraph(pipe) }
+    }
+
+    private fun releasePipelineOnOwnerThread(pipe: Any?) {
+        if (pipe == null) return
+        runCatching {
+            val handle = pipe.javaClass.getField("K").getLong(pipe)
+            pipe.javaClass.getDeclaredMethod("native_release", Long::class.javaPrimitiveType)
+                .apply { isAccessible = true }.invoke(pipe, handle)
+        }
+    }
+
+    private fun drainTapSession(session: PawsPcmSession): Long {
+        if (session.sinkMode != PawsSinkMode.SINK_TAP) return 0L
+        var total = 0L
+        var reads = 0
+        repeat(64) {
+            val read = runCatching { sessions.read(session, tapDrainBuffer) }.getOrDefault(0)
+            if (read <= 0) return total
+            total += read
+            reads++
+        }
+        PawsTrace.warn("PAWS.SESSION", "drain hit 64 reads gen=${session.generation} bytes=$total")
+        return total
     }
 
     private fun checkOpen(ownerToken: Int): PawsPcmSession {
@@ -894,10 +1253,12 @@ class PawsHostRuntime(
         // internal output, not the signature-gated output.cc, so there is no
         // cc NativeRef to release. The pipeline handle is released below.
         nativeRef = 0
-        runCatching {
-            val handle = checkNotNull(pipeline).javaClass.getField("K").getLong(pipeline)
-            checkNotNull(pipeline).javaClass.getDeclaredMethod("native_release", Long::class.javaPrimitiveType)
-                .apply { isAccessible = true }.invoke(pipeline, handle)
+        val pipe = pipeline
+        requestPipelineStop()
+        if (Thread.currentThread().name == "PawsPipeline") {
+            releasePipelineOnOwnerThread(pipe)
+        } else {
+            pipelineHandler?.post { releasePipelineOnOwnerThread(pipe) }
         }
         pipeline = null
         outputInfo = null

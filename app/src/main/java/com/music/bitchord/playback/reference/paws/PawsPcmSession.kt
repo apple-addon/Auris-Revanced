@@ -61,6 +61,10 @@ internal class PawsPcmSessionController(private val bridge: PawsBridgeBackend) {
             )
         }
         require(sampleRate > 0 && channels > 0) { "PAWS PCM needs positive rate/channels" }
+        PawsTrace.event(
+            "PAWS.SESSION",
+            "controller open rate=$sampleRate ch=$channels fmt=${PawsPcmPipeFormat.name(pcmFormat)} sink=$sinkMode",
+        )
         closeCurrent()
         // One lock for open + generation capture: no interleaved open can mismatch tokens.
         // nativePawsOpenInput returns a status code (0 = PAWS_OK), not an fd: the bridge
@@ -148,6 +152,10 @@ internal class PawsPcmSessionController(private val bridge: PawsBridgeBackend) {
     @Synchronized
     fun close(session: PawsPcmSession) {
         if (session.state == PawsSessionState.CLOSED) return
+        PawsTrace.event(
+            "PAWS.SESSION",
+            "controller close gen=${session.generation} state=${session.state}",
+        )
         bridge.close(session.generation)
         session.state = PawsSessionState.CLOSED
         if (this.session === session) this.session = null

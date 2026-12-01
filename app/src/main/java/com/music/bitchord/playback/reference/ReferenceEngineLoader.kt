@@ -7,6 +7,7 @@ import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.playback.audio.drivers.OutputDriverTelemetry
 import com.music.bitchord.playback.reference.paws.PawsHostRuntime
+import com.music.bitchord.playback.reference.paws.PawsTrace
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -75,6 +76,12 @@ object ReferenceEngineLoader {
      */
     fun ensureLoaded(context: Context, mode: ReferenceEngineMode = AppSettings.referenceEngineMode.value) {
         synchronized(lock) {
+            PawsTrace.event(
+                "ENGINE",
+                "ensureLoaded request mode=$mode loadedMode=$loadedMode " +
+                    "paws=${mutableStatus.value.paws.state} hiby=${mutableStatus.value.hiby.state} " +
+                    "engine=${AppSettings.audioEngineMode.value}",
+            )
             appContext = context.applicationContext
             if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT ||
                 mode == ReferenceEngineMode.BIT_PERFECT
@@ -90,7 +97,11 @@ object ReferenceEngineLoader {
                         mutableStatus.value.hiby.state == NativeLoadState.LOADED_ACTIVE
                 ReferenceEngineMode.BIT_PERFECT -> false
             }
-            if (loadedMode == mode && ready) return
+            if (loadedMode == mode && ready) {
+                PawsTrace.event("ENGINE", "ensureLoaded already ready mode=$mode")
+                return
+            }
+            PawsTrace.warn("ENGINE", "ensureLoaded reload mode=$mode (was $loadedMode, ready=$ready)")
             closeWriterOnly()
             runCatching { pawsRuntime?.close() }
             pawsRuntime = null
@@ -103,6 +114,11 @@ object ReferenceEngineLoader {
             if (mode == ReferenceEngineMode.HIBY || mode == ReferenceEngineMode.HYBRID) {
                 loadHiby(context)
             }
+            PawsTrace.event(
+                "ENGINE",
+                "ensureLoaded done mode=$mode paws=${mutableStatus.value.paws.state} " +
+                    "hiby=${mutableStatus.value.hiby.state}",
+            )
         }
     }
 
@@ -139,8 +155,10 @@ object ReferenceEngineLoader {
                 ),
             )
             Log.i(TAG, "PAWS native core loaded; PCM transform requires a live Pipeline2 graph")
+            PawsTrace.event("ENGINE", "PAWS load success")
         } catch (error: Throwable) {
             val reason = rootCause(error)
+            PawsTrace.error("ENGINE", "PAWS load failed postValidation=$postLoadValidation: $reason", error)
             runCatching { pawsRuntime?.close() }
             pawsRuntime = null
             val state = if (postLoadValidation) NativeLoadState.LOADED_DEGRADED else NativeLoadState.FAILED
@@ -191,8 +209,10 @@ object ReferenceEngineLoader {
                 ),
             )
             Log.i(TAG, "HIBY native core and live DSP host loaded")
+            PawsTrace.event("ENGINE", "HIBY load success")
         } catch (error: Throwable) {
             val reason = rootCause(error)
+            PawsTrace.error("ENGINE", "HIBY load failed postValidation=$postLoadValidation: $reason", error)
             hibyRuntime = null
             val state = if (postLoadValidation) NativeLoadState.LOADED_DEGRADED else NativeLoadState.FAILED
             mutableStatus.value = mutableStatus.value.copy(

@@ -34,6 +34,7 @@ object ReferenceNativeBridge {
     external fun nativePawsInputFd(): Int
     external fun nativePawsForceCcOutput(): Boolean
     external fun nativePawsReadGate(): Int
+    external fun nativePawsReadDspConfig(): Int
     external fun nativePawsInvokeCcOutputInit(ccInitVaddr: Long, protoMode: Int): Int
     external fun nativeRegisterRouteA(routeAClass: Class<*>): Int
     external fun nativeNewPlayerCoreHandler(

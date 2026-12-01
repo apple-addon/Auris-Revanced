@@ -20,13 +20,13 @@ class PawsDspMessagesTest {
         assertEquals(0x14, buffer.int)
         assertEquals(0, buffer.int)
         assertEquals(48, buffer.int)
-        assertEquals(1, buffer.int) // parametric because band 1 opts in
+        assertEquals(3, buffer.int) // dsp_border_gain bit0 + parametric bit1
         assertEquals(2, buffer.int)
         assertEquals(0, buffer.int)
         assertEquals(31, buffer.int)
         assertEquals(0.7f, buffer.float, 0f)
         assertEquals(1, buffer.get().toInt())
-        assertEquals(3, buffer.get().toInt())
+        assertEquals(0, buffer.get().toInt()) // channels: linked/both, not 3
         assertEquals(0, buffer.get().toInt())
         assertEquals(0, buffer.get().toInt())
         assertEquals(0, buffer.int)
@@ -34,11 +34,18 @@ class PawsDspMessagesTest {
         assertEquals(16_000, buffer.int)
         assertEquals(1.2f, buffer.float, 0f)
         assertEquals(0, buffer.get().toInt())
-        assertEquals(3, buffer.get().toInt())
+        assertEquals(0, buffer.get().toInt())
         assertEquals(0, buffer.get().toInt())
         assertEquals(0, buffer.get().toInt())
         assertEquals(1, buffer.int)
         assertEquals(0, buffer.remaining())
+    }
+
+    @Test
+    fun `band pass shape clamps to the last native filter type`() {
+        val buffer = PawsDspMessages.eqStructure(42, listOf(PawsEqBand(1_000, 3f, 1f, type = 6)))
+        buffer.position(40)
+        assertEquals(5, buffer.int)
     }
 
     @Test
@@ -48,13 +55,14 @@ class PawsDspMessagesTest {
         assertEquals(42, message[0])
         assertEquals(PawsAbi.PA_PLUGIN_MSG_TAG, message[4])
         assertEquals(0x15, message[5])
-        assertEquals(16, message[7])
-        // native_route_msg_intarr requires exactly 32 + message[7] bytes:
-        // payload starts at index 8, no separate band-count int.
-        assertEquals(12, message.size)
-        assertEquals(0, message[8])
-        assertEquals((-1.5f).toRawBits(), message[9])
-        assertEquals(1, message[10])
-        assertEquals(2f.toRawBits(), message[11])
+        // Vendor qq0.y: msg[7] = payloadInts * 4, payload includes the count.
+        assertEquals(20, message[7])
+        assertEquals(13, message.size)
+        assertEquals(2, message[8])
+        assertEquals(0, message[9])
+        // Vendor Band.y(F): gainDb / 15 clamped to [-1, 1].
+        assertEquals((-0.1f).toRawBits(), message[10])
+        assertEquals(1, message[11])
+        assertEquals((2f / 15f).toRawBits(), message[12])
     }
 }

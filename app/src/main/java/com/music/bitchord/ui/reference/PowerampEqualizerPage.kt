@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.reference
 
+import com.music.bitchord.playback.reference.paws.PawsTrace
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -178,17 +179,26 @@ private fun PowerampProcessingSwitches(
     ) {
         FilterChip(
             selected = state.equEnabled,
-            onClick = { onStateChange(state.copy(equEnabled = !state.equEnabled)) },
+            onClick = {
+                PawsTrace.event("UI.TAP", "Equ chip -> ${!state.equEnabled}")
+                onStateChange(state.copy(equEnabled = !state.equEnabled))
+            },
             label = { Text("Equ") },
         )
         FilterChip(
             selected = state.toneEnabled,
-            onClick = { onStateChange(state.copy(toneEnabled = !state.toneEnabled)) },
+            onClick = {
+                PawsTrace.event("UI.TAP", "Tone chip -> ${!state.toneEnabled}")
+                onStateChange(state.copy(toneEnabled = !state.toneEnabled))
+            },
             label = { Text("Tone") },
         )
         FilterChip(
             selected = state.limiterEnabled,
-            onClick = { onStateChange(state.copy(limiterEnabled = !state.limiterEnabled)) },
+            onClick = {
+                PawsTrace.event("UI.TAP", "Limit chip -> ${!state.limiterEnabled}")
+                onStateChange(state.copy(limiterEnabled = !state.limiterEnabled))
+            },
             label = { Text("Limit") },
         )
     }

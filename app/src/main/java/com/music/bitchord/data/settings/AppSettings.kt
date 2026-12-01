@@ -26,6 +26,7 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
+import com.music.bitchord.playback.reference.paws.PawsTrace
 import com.music.bitchord.playback.audio.JamesDspConfig
 import com.music.bitchord.playback.audio.drivers.DsdOutputMode
 import com.music.bitchord.playback.audio.drivers.OutputDriver
@@ -3532,9 +3533,38 @@ object AppSettings {
     fun setPowerampEqState(value: PowerampEqState, presetName: String? = null) {
         val normalized = value.normalized()
         val normalizedPresetName = presetName?.trim()?.takeIf { it.isNotEmpty() }
-        // Poweramp bands mirror into HiBy only outside Hybrid. Hybrid already
-        // runs the same PAWS bands; mirroring there would apply every EQ twice.
-        val mirrorHibyPeq = referenceEngineMode.value != ReferenceEngineMode.HYBRID
+        val previous = powerampEqState.value
+        val caller = Throwable().stackTrace
+            .drop(1)
+            .take(6)
+            .joinToString(" <- ") { frame ->
+                "${frame.className.substringAfterLast('.')}.${frame.methodName}:${frame.lineNumber}"
+            }
+        PawsTrace.event(
+            "UI.EQ",
+            "set equ ${previous.equEnabled}->${normalized.equEnabled} " +
+                "tone ${previous.toneEnabled}->${normalized.toneEnabled} " +
+                "limit ${previous.limiterEnabled}->${normalized.limiterEnabled} " +
+                "par ${previous.parametricMode}->${normalized.parametricMode} " +
+                "preamp=${normalized.preampDb} bands=${normalized.bands.size} " +
+                "preset=${normalizedPresetName ?: powerampPresetName.value} caller=$caller",
+        )
+        PawsTrace.event(
+            "UI.EQ",
+            "bands=[${normalized.bands.joinToString("; ") { b ->
+                "f=${b.frequencyHz} g=${b.gainDb} q=${b.q} on=${b.enabled} shape=${b.shape}"
+            }}]",
+        )
+        // Mirror Poweramp bands into HiBy only when HiBy is the active engine.
+        // In PAWS_ONLY and CASCADE the PAWS graph already applies the same
+        // bands; mirroring caused double EQ (clipping) and a full engine reload
+        // on every Equ toggle (10 s Armed/silence).
+        val mirrorHibyPeq = referenceEngineMode.value == ReferenceEngineMode.HIBY
+        PawsTrace.event(
+            "UI.EQ",
+            "mirrorHibyPeq=$mirrorHibyPeq refMode=${referenceEngineMode.value} " +
+                "hibyPeqBefore=${hibyPeqState.value.enabled}",
+        )
         val peq = PeqState(
             enabled = normalized.equEnabled,
             // Mirroring Poweramp bands into the HiBy PEQ must not rename the
@@ -3575,6 +3605,12 @@ object AppSettings {
             equalizerBalance.value = balance
             playbackSpeed.value = tempo
             playerVolume.value = volume
+            PawsTrace.event(
+                "UI.EQ",
+                "published equ=${powerampEqState.value.equEnabled} " +
+                    "hibyPeqAfter=${hibyPeqState.value.enabled} " +
+                    "refMode=${referenceEngineMode.value}",
+            )
         }
     }
 

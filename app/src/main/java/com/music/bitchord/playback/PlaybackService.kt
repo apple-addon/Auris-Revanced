@@ -131,6 +131,7 @@ import com.music.bitchord.playback.reference.isNativeLoadFailure
 import com.music.bitchord.playback.reference.toHibyNativeFilterValue
 import com.music.bitchord.playback.reference.paws.PawsControlState
 import com.music.bitchord.playback.reference.paws.PawsEqBand
+import com.music.bitchord.playback.reference.paws.PawsTrace
 import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.data.settings.UnifiedMasterTopology
@@ -8723,7 +8724,6 @@ class PlaybackService : MediaLibraryService() {
     private data class ModuleRouting(
         val mode: AudioEngineMode,
         val topology: UnifiedMasterTopology,
-        val pawsEq: Boolean,
         val hibyMseb: Boolean,
         val hibyPeq: Boolean,
     )
@@ -8740,13 +8740,21 @@ class PlaybackService : MediaLibraryService() {
             combine(
                 AppSettings.audioEngineMode,
                 AppSettings.unifiedMasterTopology,
-                AppSettings.powerampEqState,
                 AppSettings.hibyMsebState,
                 AppSettings.hibyPeqState,
-            ) { mode, topology, paws, mseb, peq ->
-                ModuleRouting(mode, topology, paws.equEnabled, mseb.enabled, peq.enabled)
+            ) { mode, topology, mseb, peq ->
+                // PAWS EQ/tone/limiter changes are live parameter updates via
+                // setControls; they must never reload the engine or rebuild the
+                // sink (that caused the 5 s Armed stall and full teardown).
+                ModuleRouting(mode, topology, mseb.enabled, peq.enabled)
             }.distinctUntilChanged().collect { routing ->
                 val mode = routing.mode
+                PawsTrace.event(
+                    "SETTINGS.ROUTE",
+                    "emit mode=$mode topology=${routing.topology} " +
+                        "hibyMseb=${routing.hibyMseb} hibyPeq=${routing.hibyPeq} " +
+                        "loadMode=${graphRouter.loadMode()} initial=$initialReferenceSettings",
+                )
                 withContext(Dispatchers.IO) {
                     if (mode == AudioEngineMode.UNIFIED_MASTER) {
                         // Module switches decide which real engines are needed;
@@ -8757,6 +8765,10 @@ class PlaybackService : MediaLibraryService() {
                         ReferenceEngineLoader.bypass(bitPerfect = true)
                     }
                 }
+                PawsTrace.event(
+                    "SETTINGS.ROUTE",
+                    "after ensureLoaded status=${ReferenceEngineLoader.status.value}",
+                )
                 applyPawsCrossfadeGuard()
                 graphRouter.currentRoute()
                 // Focus ownership follows the mode: leaving PURE releases the
@@ -8771,7 +8783,9 @@ class PlaybackService : MediaLibraryService() {
                 // the just-created player at this point in startup.
                 if (initialReferenceSettings) {
                     initialReferenceSettings = false
+                    PawsTrace.event("SETTINGS.ROUTE", "initial emission: no rebuild")
                 } else {
+                    PawsTrace.warn("SETTINGS.ROUTE", "requestOutputReconfiguration(forceRebuild=true) from routing change")
                     requestOutputReconfiguration(forceRebuild = true)
                 }
             }
@@ -8807,6 +8821,21 @@ class PlaybackService : MediaLibraryService() {
             ) { mseb, peq, snapshot -> Triple(mseb, peq, snapshot.hiby.state) }
                 .distinctUntilChanged()
                 .collect { (mseb, peq, _) ->
+                    val loadMode = graphRouter.loadMode()
+                    PawsTrace.event(
+                        "HIBY",
+                        "state mseb=${mseb.enabled} peq=${peq.enabled} bands=${peq.bands.size} " +
+                            "loadMode=$loadMode engine=${AppSettings.audioEngineMode.value}",
+                    )
+                    // PAWS_ONLY must never apply HiBy PEQ/MSEB: it would double-EQ
+                    // the PAWS graph and it is what produced the peq_global_param_pos
+                    // readback failure. HiBy is only in the graph for HIBY/CASCADE.
+                    if (AppSettings.audioEngineMode.value != AudioEngineMode.UNIFIED_MASTER ||
+                        loadMode == ReferenceEngineMode.POWERAMP
+                    ) {
+                        PawsTrace.event("HIBY", "skip apply: HiBy not in the active graph")
+                        return@collect
+                    }
                     withContext(Dispatchers.IO) {
                         runCatching {
                             val host = ReferenceEngineLoader.hibyHost ?: return@runCatching
@@ -8836,6 +8865,11 @@ class PlaybackService : MediaLibraryService() {
                             // Readback mismatches and errors come back as states,
                             // not exceptions: surface them as failure text only.
                             val failure = msebResult.failureText() ?: peqResult.failureText()
+                            PawsTrace.event(
+                                "HIBY",
+                                "applied msebFailure=${msebResult.failureText()} " +
+                                    "peqFailure=${peqResult.failureText()}",
+                            )
                             if (failure != null) {
                                 ReferenceEngineLoader.markHibyOutput(
                                     NativeStreamState.FAILED,
@@ -8855,6 +8889,14 @@ class PlaybackService : MediaLibraryService() {
             ) { eq, snapshot -> eq to snapshot.paws.state }
                 .distinctUntilChanged()
                 .collect { (eq, _) ->
+                    PawsTrace.event(
+                        "SETTINGS.PAWS",
+                        "poweramp state equ=${eq.equEnabled} tone=${eq.toneEnabled} " +
+                            "limit=${eq.limiterEnabled} par=${eq.parametricMode} " +
+                            "preamp=${eq.preampDb} bass=${eq.bassGain} treble=${eq.trebleGain} " +
+                            "width=${eq.stereoWidth} balance=${eq.balance} mono=${eq.monoEnabled} " +
+                            "tempo=${eq.tempo} reverb=${eq.reverb.enabled} bands=${eq.bands.size}",
+                    )
                     withContext(Dispatchers.IO) {
                         runCatching {
                             val host = ReferenceEngineLoader.pawsHost ?: return@runCatching
@@ -8868,6 +8910,10 @@ class PlaybackService : MediaLibraryService() {
                                             frequencyHz = band.frequencyHz.roundToInt(),
                                             gainDb = band.gainDb,
                                             q = band.q,
+                                            // Native DSPI accepts types 0..5 only; the
+                                            // seventh UI shape (Band pass) would make the
+                                            // whole 0x14 structure fail validation.
+                                            type = band.shape.ordinal.coerceIn(0, 5),
                                             enabled = eq.equEnabled && band.enabled,
                                             parametric = eq.parametricMode,
                                         )
@@ -8899,10 +8945,12 @@ class PlaybackService : MediaLibraryService() {
                                     ),
                                 ),
                             )
+                            PawsTrace.event("SETTINGS.PAWS", "setControls returned")
                         }.onFailure {
                             val detail = ReferenceEngineLoader.status.value.pawsOutput.detail
                                 ?.takeIf { ReferenceEngineLoader.status.value.pawsOutput.state == NativeStreamState.FAILED }
                                 ?: "INIT FAILED: PAWS controls: ${it.message}"
+                            PawsTrace.error("SETTINGS.PAWS", "setControls failed: ${it.message}", it)
                             ReferenceEngineLoader.markPawsOutput(NativeStreamState.FAILED, detail)
                         }
                     }
