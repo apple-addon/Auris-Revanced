@@ -32,6 +32,16 @@ object ReferenceNativeBridge {
     external fun nativePawsOpenInput(sampleRate: Int, channels: Int, pcmFormat: Int): Int
     external fun nativePawsCurrentGeneration(): Long
     external fun nativePawsInputFd(): Int
+    external fun nativePawsForceCcOutput(): Boolean
+    external fun nativePawsReadGate(): Int
+    external fun nativePawsInvokeCcOutputInit(ccInitVaddr: Long, protoMode: Int): Int
+    external fun nativeRegisterRouteA(routeAClass: Class<*>): Int
+    external fun nativeNewPlayerCoreHandler(
+        k21Class: Class<*>,
+        ouClass: Class<*>,
+        looper: android.os.Looper,
+        core: Any,
+    ): Any?
     external fun nativePawsWriteInput(buffer: ByteBuffer, byteOffset: Int, byteCount: Int, generation: Long): Int
     external fun nativePawsPrepareOutput(generation: Long, frameBytes: Int): Int
     external fun nativePawsReadOutput(generation: Long, nativeRef: Long, frameBytes: Int, destination: ByteBuffer): Int

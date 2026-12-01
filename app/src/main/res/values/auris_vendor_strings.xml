@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+<string name="aaudio">AAudio</string>
+<string name="audiotrack">AudioTrack</string>
+<string name="device_chromecast">Chromecast</string>
+<string name="hi_res">Hi-Res</string>
+<string name="opensles">OpenSL ES</string>
+<string name="pa_output_aa">AAudio Output</string>
+<string name="pa_output_aa_desc">Hi-Res (Android 14+) native output</string>
+<string name="pa_output_aa_info">Hi-Res capable optimized audio output. Hi-Res is supported by a subset of Android devices</string>
+<string name="pa_output_at">AudioTrack Output</string>
+<string name="pa_output_at_desc">Basic Android output</string>
+<string name="pa_output_at_info">Standard Android audio driver. Stable and supported by all Android devices</string>
+<string name="pa_output_athd">Hi-Res Output</string>
+<string name="pa_output_athd_desc">Direct 24+bit 96/192+kHz</string>
+<string name="pa_output_athd_info">Direct Hi-Res audio driver. Supported by a subset of Android devices</string>
+<string name="pa_output_cc">Chromecast Output</string>
+<string name="pa_output_cc_desc" />
+    <string name="pa_output_cc_info" />
+    <string name="pa_output_osl">OpenSL ES Output</string>
+<string name="pa_output_osl_desc">Native output</string>
+<string name="pa_output_osl_info">Standard native Android audio driver</string>
+<string name="pa_output_usbx">USB Exclusive Output</string>
+<string name="pa_output_usbx_desc">Direct USB Exclusive Output</string>
+<string name="pa_output_usbx_info">Direct USB Exclusive Output. Bypasses the Android audio system completely</string>
+<string name="pa_plugin_author">AurAudio Team</string>
+<string name="usb_exclusive">USB Exclusive</string>
+</resources>

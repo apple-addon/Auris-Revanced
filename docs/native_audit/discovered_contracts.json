@@ -398,7 +398,7 @@
         "System.load(absolute libffmpeg_neon.so)",
         "System.load(absolute libauriscore.so)"
       ],
-      "hostApkSha256": "3e39095d3aa14486bc0396bbf6aeb7aa6d1f30874a80252a20a0259af227c730",
+      "hostApkSha256": "dcc17ff963f3eb566a929a90464c841e3d721a9fcecabebe3fbece33f2730bc9",
       "hostClassesDexSha256": "48bc5c8de93a972f0b1a8676afd613ee11418352abd83798999a5c84ed9ccbea",
       "hostCompatibilityClass": "com.maxmpz.audioplayer.Sync",
       "hostCompatibilityMode": "Exact host-DEX descriptor shape generated from com/auris/audioplayer/Sync.smali with only self-references renamed; not a DSP or playback path.",

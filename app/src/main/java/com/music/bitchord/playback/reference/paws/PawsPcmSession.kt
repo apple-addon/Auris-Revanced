@@ -34,6 +34,10 @@ internal class PawsPcmSession(
  *    generation; partial frames fail instead of being promoted.
  */
 internal class PawsPcmSessionController(private val bridge: PawsBridgeBackend) {
+    private companion object {
+        const val TAP_BUFFER_BYTES = 64 * 1024
+    }
+
     private var session: PawsPcmSession? = null
 
     @Synchronized
@@ -77,8 +81,16 @@ internal class PawsPcmSessionController(private val bridge: PawsBridgeBackend) {
         require(frameBytes > 0) { "PAWS frameBytes must be positive for ${PawsPcmPipeFormat.name(pcmFormat)} x $channels" }
         // Fresh nativeRef for THIS generation only; never carried over from an old one.
         val nativeRef = nativeRefSupplier()
-        check(nativeRef > 0) { "PAWS output native reference is unavailable for generation $generation" }
-        val prepared = bridge.prepareOutput(generation, frameBytes)
+        // Cc output refs are tagged pointers (negative jlong values). The vendor
+        // only rejects 0 and Long.MIN_VALUE.
+        check(nativeRef != 0L && nativeRef != Long.MIN_VALUE) {
+            "PAWS output native reference is unavailable for generation $generation"
+        }
+        // ccoutput_get_long_param/native_get_samples asserts
+        // buf_total_len >= ctx->bytes_per_packet (28800 B for 48 kHz stereo
+        // s16). One frame (8 B) is far below that; allocate a full packet.
+        val outputBytes = maxOf(frameBytes, TAP_BUFFER_BYTES)
+        val prepared = bridge.prepareOutput(generation, outputBytes)
         if (prepared < 0) {
             bridge.close(generation)
             throw PawsReferenceException("nativePawsPrepareOutput=$prepared ${bridge.errorText(prepared)}")

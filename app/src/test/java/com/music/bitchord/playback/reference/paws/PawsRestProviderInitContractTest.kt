@@ -73,8 +73,10 @@ class PawsRestProviderInitContractTest {
         // front of its handler queue must never run.
         assertFalse(runtime.contains("playerCoreClass.getConstructor"))
         assertTrue(runtime.contains("allocate(playerCoreClass)"))
-        // The real PAWS pipeline and the generic native_get_samples PCM tap are
-        // untouched; the signature-gated output.cc / CcPluginService path is gone.
+        // The real PAWS pipeline and the native_get_samples tap are untouched.
+        // Route A registers output.cc; the host reads 0x1000/0x1001 directly and
+        // never constructs CcPluginService (its CcWSServer/Cast init is
+        // incompatible with this app's Play Services).
         assertTrue(runtime.contains("""loadClass("com.auris.audioplayer.processing.Pipeline2")"""))
         assertFalse(runtime.contains("""loadClass("com.auris.audioplayer.output.cc.CcPluginService")"""))
         assertFalse(runtime.contains("""pluginInfo("com.auris.audioplayer/output.cc")"""))

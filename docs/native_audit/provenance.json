@@ -67,8 +67,8 @@
     {
       "scope": "app",
       "path": "app/src/main/assets/reference/paws_host.apk",
-      "sizeBytes": 3167030,
-      "sha256": "3e39095d3aa14486bc0396bbf6aeb7aa6d1f30874a80252a20a0259af227c730",
+      "sizeBytes": 3162405,
+      "sha256": "dcc17ff963f3eb566a929a90464c841e3d721a9fcecabebe3fbece33f2730bc9",
       "kind": "apk",
       "hostCompatibilityClass": "com.maxmpz.audioplayer.Sync",
       "hostCompatibilityRole": "Host-DEX-only exact JNI descriptor shape. It is not a DSP, playback path, or second binary; all non-self references remain com.auris.*."

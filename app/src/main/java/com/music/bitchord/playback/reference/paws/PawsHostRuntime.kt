@@ -3,8 +3,14 @@ package com.music.bitchord.playback.reference.paws
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.util.Log
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.reference.NativeStreamState
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
@@ -66,6 +72,10 @@ class PawsHostRuntime(
     /** Real natively registered output plugin, resolved by uniq name; never output.cc. */
     private var outputInfo: Any? = null
     private var outputUniqName: String = ""
+    private var ccOutputRegistered = false
+    private var pawsPipelineThread: HandlerThread? = null
+    private var pipelineLoopStop = false
+    private val ccTapRef = AtomicLong(0)
     private var nativeRef = 0L
     private var desiredControls = PawsControlState(bands = DEFAULT_BANDS)
     private var pcmOwner = 0
@@ -89,10 +99,18 @@ class PawsHostRuntime(
         val app = checkNotNull(application) { "PAWS host Application was not prepared before native load" }
         pluginManager = app.javaClass.getField("u").get(app)
         val manager = checkNotNull(pluginManager)
+        // Route A: the packaged core only registers output.cc when the
+        // signature-verifier blob yields gate byte 3. Write that single byte in
+        // the existing writable allocation (0x98f060 is in a PF_W PT_LOAD), then
+        // re-run ccoutput_init before the plugin map is enumerated.
+        val ccInitRc = activateCcOutputRoute()
         // Let the vendor manager build its uniq->info map itself (y() populates А
         // from native_get_plugins() and flips X); poking A/X directly would leave
-        // the map empty and х() would NPE. A previous host retry may have already
-        // loaded it (y() logs "already loaded" and returns without rebuilding).
+        // the map empty and х() would NPE. Route A registers output.cc after any
+        // earlier enumeration, so force one rebuild even when X is already true.
+        if (ccInitRc == 0) {
+            manager.javaClass.getField("X").setBoolean(manager, false)
+        }
         if (!manager.javaClass.getField("X").getBoolean(manager)) {
             manager.javaClass.getMethod("y").invoke(manager)
         }
@@ -104,6 +122,11 @@ class PawsHostRuntime(
         // blob; a re-signed build gets a random buffer), so it is never registered
         // here. Resolve a real registered internal output by name instead.
         dumpPluginsOnce(pluginArray)
+        val ccInfo = manager.javaClass.getMethod("х", String::class.java)
+            .invoke(manager, CC_OUTPUT_UNIQ)
+        ccOutputRegistered = ccInitRc == 0 && ccInfo != null
+        Log.i(TAG, "Route A: gate=${ReferenceNativeBridge.nativePawsReadGate()} " +
+            "ccoutput_init=$ccInitRc output.cc=$ccOutputRegistered")
         outputUniqName = resolveOutputPlugin(manager)
         outputInfo = pluginInfo(outputUniqName)
 
@@ -202,6 +225,17 @@ class PawsHostRuntime(
                 "PAWS PlayerServiceCore.$name could not be installed"
             }
         }
+        // callbackOnEnded posts through PlayerServiceCore.O (k21). The vendor
+        // allocates k21 and calls ou.<init> directly; replicate that.
+        val coreHandler = checkNotNull(
+            ReferenceNativeBridge.nativeNewPlayerCoreHandler(
+                loader.loadClass("ׅ/k21"),
+                loader.loadClass("ׅ/ou"),
+                Looper.getMainLooper(),
+                playerCore,
+            ),
+        ) { "PAWS PlayerServiceCore.O (k21) could not be created" }
+        setCoreField("O", "Lׅ/k21;", coreHandler)
         setCoreField("A", "Ljava/lang/Object;", Any())
         setCoreField("B", "Lcom/auris/audioplayer/player/PlayerService;", playerService)
         setCoreField("X", "Landroid/content/Context;", hostServiceContext)
@@ -264,14 +298,17 @@ class PawsHostRuntime(
         val gl1Class = loader.loadClass("ׅ/gl1")
         val resolvedOutput = checkNotNull(outputInfo)
         val outputName = resolvedOutput.javaClass.getField("name").get(resolvedOutput) as String
+        val isCcOutput = outputUniqName == CC_OUTPUT_UNIQ
         val route = gl1Class.getConstructor(
             Int::class.javaPrimitiveType,
             String::class.java,
             Int::class.javaPrimitiveType,
             String::class.java,
         ).newInstance(
-            PawsAbi.PAWS_ROUTE_DEVICE_ID,
-            outputName,
+            // deviceId 5 is the vendor route that selects output.cc; other
+            // outputs use the neutral route id.
+            if (isCcOutput) 5 else PawsAbi.PAWS_ROUTE_DEVICE_ID,
+            if (isCcOutput) "Chromecast" else outputName,
             0,
             outputUniqName.substringAfterLast('/'),
         )
@@ -283,34 +320,89 @@ class PawsHostRuntime(
         // vendor native context. The bootstrap sets that field for JNI_OnLoad,
         // so clear it here, after plugin enumeration and before the graph.
         clearHostActiveContext()
-        pipeline = pipelineClass.getConstructor(
-            Context::class.java,
-            i7.javaClass,
-            wv.javaClass,
-            Looper::class.java,
-            manager.javaClass,
-            stateBusClass,
-            Int::class.javaPrimitiveType,
-        ).newInstance(app, i7, wv, Looper.getMainLooper(), manager, stateBus, 0)
-        controllerStateBus = checkNotNull(pipeline).javaClass.getField("x").get(pipeline)
-        // The u21 constructor posts message 1 (delayed 1 ms) to its x8 handler.
-        // That message runs the vendor settings sync: s.X() ->
-        // RestProvider.getWritableDatabase() -> folders.db onCreate/onUpgrade,
-        // which needs the full vendor resources and DB environment this
-        // classes-only host does not have. The host applies controls directly
-        // through the pipeline, so cancel this one-shot sync before returning to
-        // the main looper. It is never re-posted (only the constructor sends it).
-        suppressVendorSettingsSync(checkNotNull(pipeline))
 
-        // Install the real selected output into the pipeline config. The Cc/cc
-        // params 0x1000/0x1001 are NOT read at load: native_get_long_param kind=3
-        // requires the output to be started (out state==1) and returns INT_MIN
-        // before that. No CcPluginService/native_register is used — that path is
-        // specific to the signature-gated output.cc. The nativeRef for the
-        // generic native_get_samples tap is captured per generation in openPcm,
-        // after native_resume starts the output.
-        applyOutputConfig(checkNotNull(outputInfo))
-        Log.i(TAG, "PAWS pipeline built; routed output=$outputUniqName")
+        // The vendor pipeline caches the JNIEnv of the thread that calls
+        // native_create. Building on the main thread and running o() on another
+        // thread aborts with "using JNIEnv* from thread main". One persistent
+        // PawsPipeline thread owns construction, applyOutputConfig, the Cc ref
+        // capture and the o() loop. It is never recreated on flush/retry.
+        val ready = CountDownLatch(1)
+        val failure = AtomicReference<Throwable?>(null)
+        val pipelineHandler = Handler(pawsPipelineThread().looper)
+        pipelineHandler.post {
+            try {
+                pipeline = pipelineClass.getConstructor(
+                    Context::class.java,
+                    i7.javaClass,
+                    wv.javaClass,
+                    Looper::class.java,
+                    manager.javaClass,
+                    stateBusClass,
+                    Int::class.javaPrimitiveType,
+                ).newInstance(app, i7, wv, Looper.getMainLooper(), manager, stateBus, 0)
+                controllerStateBus = checkNotNull(pipeline).javaClass.getField("x").get(pipeline)
+                // Cancel the one-shot u21 -> x8 settings sync before the main
+                // looper is released from the latch. The u21 constructor posted
+                // it to the main handler; removing from this thread is safe.
+                suppressVendorSettingsSync(checkNotNull(pipeline))
+                applyOutputConfig(checkNotNull(outputInfo))
+                if (outputUniqName == CC_OUTPUT_UNIQ && ccOutputRegistered) {
+                    captureCcTapRef(checkNotNull(pipeline))
+                }
+                Log.i(TAG, "PAWS pipeline built on PawsPipeline; routed output=$outputUniqName")
+                ready.countDown()
+                runPipelineLoop(checkNotNull(pipeline))
+            } catch (error: Throwable) {
+                failure.set(error)
+                ready.countDown()
+            }
+        }
+        check(ready.await(15, TimeUnit.SECONDS)) { "PAWS pipeline thread did not finish building" }
+        failure.get()?.let { throw it }
+    }
+
+    /** One persistent pipeline thread; never spawn a second one on flush/retry. */
+    private fun pawsPipelineThread(): HandlerThread =
+        pawsPipelineThread ?: HandlerThread("PawsPipeline").apply { start() }.also { pawsPipelineThread = it }
+
+    /**
+     * Captures the Cc tap ref on the pipeline thread, the thread that created
+     * the output context. Cc refs are tagged pointers (negative jlong), so only
+     * 0 and Long.MIN_VALUE are invalid.
+     */
+    private fun captureCcTapRef(pipe: Any) {
+        val param = pipe.javaClass.getMethod("Р", Int::class.javaPrimitiveType)
+        val ctx = param.invoke(pipe, PawsAbi.CC_PARAM_OUTPUT_CONTEXT) as Long
+        var ref = param.invoke(pipe, PawsAbi.CC_PARAM_NATIVE_REF) as Long
+        if (ctx == 0L || ctx == Long.MIN_VALUE || ref == 0L || ref == Long.MIN_VALUE) {
+            Log.w(TAG, "Cc tap ref not ready (ctx=$ctx ref=$ref); starting output once")
+            runCatching { startNativeGraph() }
+            ref = param.invoke(pipe, PawsAbi.CC_PARAM_NATIVE_REF) as Long
+        }
+        check(ref != 0L && ref != Long.MIN_VALUE) {
+            "PAWS output.cc tap ref unavailable on pipeline thread (ctx=$ctx ref=$ref)"
+        }
+        ccTapRef.set(ref)
+        Log.i(TAG, "Cc tap ref captured on PawsPipeline: context=$ctx nativeRef=$ref")
+    }
+
+    /**
+     * Vendor command loop. Must stay on the same thread that built the pipeline;
+     * native_sleep_until_java_cmd wakes it for native_request_open/resume.
+     */
+    private fun runPipelineLoop(pipe: Any) {
+        try {
+            val loop = pipe.javaClass.getMethod("o")
+            while (!pipelineLoopStop) {
+                val rc = loop.invoke(pipe) as Int
+                if (rc < 0) {
+                    Log.w(TAG, "Pipeline2.o() ended rc=$rc")
+                    break
+                }
+            }
+        } catch (error: Throwable) {
+            Log.e(TAG, "PAWS pipeline loop ended", error)
+        }
     }
 
     /**
@@ -349,6 +441,9 @@ class PawsHostRuntime(
      */
     private fun resolveOutputPlugin(manager: Any): String {
         val lookup = manager.javaClass.getMethod("х", String::class.java)
+        // Route A registers output.cc after its gate byte is forced. When it is
+        // present it is the vendor's pull/tap output and takes priority.
+        if (lookup.invoke(manager, CC_OUTPUT_UNIQ) != null) return CC_OUTPUT_UNIQ
         for (uniq in PawsAbi.PAWS_OUTPUT_PLUGIN_UNIQ_NAMES) {
             if (lookup.invoke(manager, uniq) != null) return uniq
             if (lookup.invoke(manager, uniq.substringAfterLast('/')) != null) return uniq
@@ -449,9 +544,10 @@ class PawsHostRuntime(
         require(sampleRate > 0 && channels > 0)
         check(pipeline != null) { "PAWS pipeline is not initialized" }
         if (sessions.current() != null && pcmOwner != ownerToken) {
-            val reason = "PCM FAILED: PAWS graph is busy by another sink"
-            ReferenceEngineLoader.markPawsOutput(NativeStreamState.FAILED, reason)
-            error(reason)
+            // A flush/reconfigure replaces the sink instance. Close the stale
+            // generation instead of reporting a false busy sink.
+            Log.w(TAG, "PAWS closing stale session owner=$pcmOwner for sink=$ownerToken")
+            closePcm()
         }
         // The 64-bit pipeline stays UNRESOLVED: surfaced honestly, never faked as Float64.
         val pipeline64 = AppSettings.audiophileAudioState.value.bitPerfect.pipeline64Enabled
@@ -468,16 +564,17 @@ class PawsHostRuntime(
                 // kind=3 requires out state==1 and returns INT_MIN before that),
                 // so the graph is resumed inside the supplier before reading it.
                 nativeRefSupplier = {
-                    if (sinkMode == PawsSinkMode.SINK_DIRECT) {
-                        // PAWS is the terminal sink: hand it the bridge's WAV pipe
-                        // read end, then start the graph. No output native ref is
-                        // read because no sample is pulled back.
-                        openNativeInputPipe()
-                        startNativeGraph()
-                        DIRECT_SESSION_REF
+                    // Both modes need the WAV pipe as the pipeline input.
+                    openNativeInputPipe()
+                    startNativeGraph()
+                    if (sinkMode == PawsSinkMode.SINK_TAP) {
+                        val ref = ccTapRef.get()
+                        check(ref != 0L && ref != Long.MIN_VALUE) {
+                            "PAWS output.cc tap ref not captured on PawsPipeline"
+                        }
+                        ref
                     } else {
-                        startNativeGraph()
-                        pipelineParam(PawsAbi.CC_PARAM_NATIVE_REF)
+                        DIRECT_SESSION_REF
                     }
                 },
             )
@@ -497,7 +594,14 @@ class PawsHostRuntime(
             // time the DSP thread has not consumed the band structure yet and
             // rejects the gain pairs (observed on device).
             if (sinkMode == PawsSinkMode.SINK_TAP) {
-                applyDesiredControls()
+                // The output is started and the tap ref is valid; try the real
+                // controls now. A rejection falls back to pipeline defaults
+                // without aborting the audio path.
+                runCatching { applyDesiredControls() }
+                    .onFailure {
+                        Log.w(TAG, "PAWS controls deferred: ${rootReason(it)}")
+                        controlsApplied = false
+                    }
             } else {
                 controlsApplied = false
             }
@@ -531,6 +635,10 @@ class PawsHostRuntime(
      * the gain pairs, so sending both during request-open is rejected. Failures
      * keep the pipeline defaults and never abort playback.
      */
+    /** SINK_TAP when Route A registered the native Chromecast output. */
+    fun preferredSinkMode(): PawsSinkMode =
+        if (ccOutputRegistered) PawsSinkMode.SINK_TAP else PawsSinkMode.SINK_DIRECT
+
     @Synchronized
     fun applyDeferredControls(ownerToken: Int) {
         val session = sessions.current() ?: return
@@ -538,6 +646,40 @@ class PawsHostRuntime(
         controlsApplied = true
         runCatching { applyDesiredControls() }
             .onFailure { Log.w(TAG, "PAWS deferred controls rejected; pipeline defaults stay: ${rootReason(it)}") }
+    }
+
+    /**
+     * Route A gate + ccoutput_init re-invocation. Returns the native init code
+     * (0 == success). The plugin map is enumerated afterwards by manager.y().
+     */
+    private fun activateCcOutputRoute(): Int {
+        if (!ReferenceNativeBridge.nativePawsForceCcOutput()) {
+            Log.e(TAG, "Route A: gate write failed (0x98f060 not writable)")
+            return -1
+        }
+        val gate = ReferenceNativeBridge.nativePawsReadGate()
+        if (gate != 3) {
+            Log.e(TAG, "Route A: gate=$gate, expected 3")
+            return -2
+        }
+        // ccoutput_init calls FindClass, which uses the classloader of the
+        // currently executing native method. The app loader cannot see the
+        // vendor host classes, so bind the native method onto a vendor-loaded
+        // trampoline class and invoke it there.
+        val routeA = loader.loadClass("com.auris.bridge.RouteA")
+        val registered = ReferenceNativeBridge.nativeRegisterRouteA(routeA)
+        if (registered != 0) {
+            Log.e(TAG, "Route A: RegisterNatives on vendor trampoline failed=$registered")
+            return -3
+        }
+        val invoke = routeA.getMethod(
+            "nativeInvokeCcOutputInit",
+            Long::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+        )
+        val rc = invoke.invoke(null, CC_OUTPUT_INIT_VA, 1) as Int
+        Log.i(TAG, "Route A: gate=3 ccoutput_init=$rc")
+        return rc
     }
 
     /**
@@ -678,7 +820,6 @@ class PawsHostRuntime(
     @Synchronized
     fun readPcm(destination: ByteBuffer, ownerToken: Int): Int {
         val session = checkOpen(ownerToken)
-        val wasReady = session.state == PawsSessionState.READY
         val result = try {
             sessions.read(session, destination)
         } catch (error: Throwable) {
@@ -687,11 +828,12 @@ class PawsHostRuntime(
         }
         if (result > 0) {
             producedFrames += result / session.frameBytes
-            if (wasReady && session.state == PawsSessionState.ACTIVE && !outputActive) {
+            if (!outputActive) {
                 outputActive = true
                 ReferenceEngineLoader.markPawsOutput(
                     NativeStreamState.ACTIVE,
-                    "PAWS NATIVE ACTIVE · ${PawsPcmPipeFormat.name(session.pcmFormat)} pipe → DSPI → $outputUniqName · generation ${session.generation}",
+                    "PAWS NATIVE ACTIVE · ${PawsPcmPipeFormat.name(session.pcmFormat)} → DSPI → " +
+                        "$outputUniqName · generation ${session.generation} · tap=S16",
                     producedFrames,
                 )
             }
@@ -783,6 +925,8 @@ class PawsHostRuntime(
         const val TAG = "PawsHostRuntime"
         /** Sentinel for a direct session: PAWS owns the output, no sample is pulled. */
         private const val DIRECT_SESSION_REF = 1L
+        private const val CC_OUTPUT_INIT_VA = 0x31b210L
+        private const val CC_OUTPUT_UNIQ = "com.auris.audioplayer/output.cc"
 
         val DEFAULT_BANDS = listOf(31, 62, 125, 250, 500, 1_000, 2_000, 4_000, 8_000, 16_000)
             .map { PawsEqBand(frequencyHz = it, gainDb = 0f, q = 1f) }

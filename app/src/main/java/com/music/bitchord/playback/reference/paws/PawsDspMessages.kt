@@ -28,16 +28,19 @@ object PawsDspMessages {
     }
 
     fun eqGains(pluginId: Int, bands: List<PawsEqBand>): IntArray {
-        val result = IntArray(9 + bands.size * 2)
+        // native_route_msg_intarr (0x2e5f78) requires exactly
+        // msg[7] + 0x20 bytes. The 0x15 handler derives the band count from
+        // payloadBytes / 8, so the payload starts at index 8. There is no
+        // separate band-count int (that produced 116 B and was rejected).
+        val result = IntArray(8 + bands.size * 2)
         result[0] = pluginId
         result[4] = PawsAbi.PA_PLUGIN_MSG_TAG
         result[5] = 0x15
         result[6] = 0
         result[7] = bands.size * 8
-        result[8] = bands.size
         bands.forEachIndexed { index, band ->
-            result[9 + index * 2] = index
-            result[10 + index * 2] = band.gainDb.toRawBits()
+            result[8 + index * 2] = index
+            result[9 + index * 2] = band.gainDb.toRawBits()
         }
         return result
     }

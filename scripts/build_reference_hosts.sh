@@ -20,6 +20,42 @@ mkdir -p \
   "$WORK/hiby/smali_classes3/com/hiby/music/sdk/bridge"
 cp "$ROOT/native/reference_hosts/paws/com/auris/bridge/NativeLoader.smali" \
   "$WORK/paws/smali/com/auris/bridge/NativeLoader.smali"
+cp "$ROOT/native/reference_hosts/paws/com/auris/bridge/RouteA.smali" \
+  "$WORK/paws/smali/com/auris/bridge/RouteA.smali"
+# Neutralize the output.cc CcWSServer/Cast runnable; the host only needs the
+# native pull context, and the vendor Cast helper is incompatible with this
+# app's Play Services.
+cp "$ROOT/native/reference_hosts/paws/bk_noop.smali" \
+  "$WORK/paws/smali/ׅ/bk.smali"
+# Player-core callback handler expects the full core graph; the PCM host drops
+# those callbacks instead of dereferencing unbuilt services.
+cp "$ROOT/native/reference_hosts/paws/k21_noop.smali" \
+  "$WORK/paws/smali/ׅ/k21.smali"
+# The built-in plugin metadata XML lives in the app's resources at
+# 0x7f140000 (xml/auraudio_builtin_plugins). The vendor constant pointed at its
+# own 0x7f160021; retarget it so the classes-only host can register internal
+# plugin services.
+sed -i 's/const v12, 0x7f160021/const v12, 0x7f140000/' \
+  "$WORK/paws/smali/com/auris/audioplayer/plugin/NativePluginManager.smali"
+# The Java decoder-opened/ended callbacks need the full player track model
+# (s21 -> r21 -> z22). The PCM host has no such track; drop the notifications.
+python3 - "$WORK/paws/smali/com/auris/audioplayer/processing/Pipeline2.smali" <<'PYEOF'
+import re, sys
+p = sys.argv[1]
+s = open(p).read()
+for sig in ("callbackOnEnded(I)V", "callbackOnDecoderOpened("):
+    m = re.search(r'\.method public final ' + re.escape(sig), s)
+    if not m:
+        continue
+    start = m.start()
+    end = s.find('.end method', start)
+    if end < 0:
+        continue
+    end += len('.end method')
+    sigline = s[m.start():s.find('\n', start)]
+    s = s[:start] + sigline + '\n    .locals 0\n\n    return-void\n.end method' + s[end:]
+open(p, 'w').write(s)
+PYEOF
 # Host-only descriptor compatibility shape; not a second DSP or playback path.
 cp "$ROOT/native/reference_hosts/paws/com/maxmpz/audioplayer/Sync.smali" \
   "$WORK/paws/smali/com/maxmpz/audioplayer/Sync.smali"

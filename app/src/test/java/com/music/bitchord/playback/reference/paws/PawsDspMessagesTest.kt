@@ -49,10 +49,12 @@ class PawsDspMessagesTest {
         assertEquals(PawsAbi.PA_PLUGIN_MSG_TAG, message[4])
         assertEquals(0x15, message[5])
         assertEquals(16, message[7])
-        assertEquals(2, message[8])
-        assertEquals(0, message[9])
-        assertEquals((-1.5f).toRawBits(), message[10])
-        assertEquals(1, message[11])
-        assertEquals(2f.toRawBits(), message[12])
+        // native_route_msg_intarr requires exactly 32 + message[7] bytes:
+        // payload starts at index 8, no separate band-count int.
+        assertEquals(12, message.size)
+        assertEquals(0, message[8])
+        assertEquals((-1.5f).toRawBits(), message[9])
+        assertEquals(1, message[10])
+        assertEquals(2f.toRawBits(), message[11])
     }
 }

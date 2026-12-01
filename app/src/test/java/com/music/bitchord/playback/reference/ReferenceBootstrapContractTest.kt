@@ -12,7 +12,7 @@ class ReferenceBootstrapContractTest {
     @Test
     fun `provenance locks host identities and native load order`() {
         assertEquals(
-            "3e39095d3aa14486bc0396bbf6aeb7aa6d1f30874a80252a20a0259af227c730",
+            "dcc17ff963f3eb566a929a90464c841e3d721a9fcecabebe3fbece33f2730bc9",
             ReferenceHostSpec.PAWS.apkSha256,
         )
         assertEquals(

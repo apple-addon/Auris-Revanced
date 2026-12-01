@@ -19,8 +19,13 @@ import com.music.bitchord.playback.reference.ReferenceEngineLoader
  */
 class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : FloatAudioProcessor {
     private val ownerToken = System.identityHashCode(this)
-    private val sinkMode = PawsSinkMode.SINK_DIRECT
+    private val sinkMode: PawsSinkMode
+        get() = ReferenceEngineLoader.pawsHost?.preferredSinkMode() ?: PawsSinkMode.SINK_DIRECT
     private val bytesPerSample: Int get() = PawsPcmConvert.bytesPerSample(pcmFormat)
+    /** Cc's pull output is s16 while the WAV pipe input stays float32. */
+    private val tapFormat: Int
+        get() = if (sinkMode == PawsSinkMode.SINK_TAP) PawsAbi.PCM_S16 else pcmFormat
+    private val tapBytesPerSample: Int get() = PawsPcmConvert.bytesPerSample(tapFormat)
     private val input = PawsPcmConvert.directBuffer(FRAME_BYTES)
     private val pending = PawsPcmConvert.directBuffer(FRAME_BYTES)
     private val readBuffer = PawsPcmConvert.directBuffer(FRAME_BYTES)
@@ -30,6 +35,7 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
     private var sampleRate = 0
     @Volatile
     private var bypassed = false
+    private var lastTapLogMs = 0L
 
     override fun configure(sampleRateHz: Int, channelCount: Int) {
         require(sampleRateHz > 0 && channelCount in 1..8)
@@ -75,18 +81,21 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
             input.clear()
             PawsPcmConvert.encodeFloats(block.samples, 0, samples, pcmFormat, input)
             writeAll(host, byteCount)
+            host.applyDeferredControls(ownerToken)
             if (sinkMode == PawsSinkMode.SINK_DIRECT) {
                 // PAWS is the terminal sink and renders the audio itself; the
                 // downstream sink gets silence only to keep ExoPlayer's clock.
-                host.applyDeferredControls(ownerToken)
                 block.samples.fill(0f, 0, samples)
             } else {
                 drain(host, block.samples, samples)
             }
             block.reset(samples / channels)
         } catch (error: Throwable) {
+            // Keep ExoPlayer alive: mark PAWS failed with the exact native reason
+            // and let the normal sink render the untouched block.
+            Log.e(TAG, "PAWS tap failed; standard sink continues: ${error.message}", error)
+            bypassed = true
             host.failPcm(ownerToken, error.message ?: error.javaClass.simpleName)
-            throw error
         }
     }
 
@@ -108,29 +117,36 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
 
     private fun drain(host: PawsHostRuntime, destination: FloatArray, sampleCount: Int) {
         var emitted = 0
-        var lastProgress = SystemClock.elapsedRealtime()
         while (emitted < sampleCount) {
             if (pendingRead < pendingWrite) {
-                val available = (pendingWrite - pendingRead) / bytesPerSample
+                val available = (pendingWrite - pendingRead) / tapBytesPerSample
                 val samples = minOf(sampleCount - emitted, available)
                 pending.position(pendingRead)
-                val decoded = PawsPcmConvert.decodeToFloats(pending, samples * bytesPerSample, pcmFormat, destination, emitted)
-                pendingRead += decoded * bytesPerSample
+                val decoded = PawsPcmConvert.decodeToFloats(
+                    pending, samples * tapBytesPerSample, tapFormat, destination, emitted,
+                )
+                pendingRead += decoded * tapBytesPerSample
                 emitted += decoded
-                lastProgress = SystemClock.elapsedRealtime()
                 if (pendingRead == pendingWrite) clearPending()
                 continue
             }
             val result = host.readPcm(readBuffer, ownerToken)
             if (result < 0) error("PAWS output.cc read error=$result")
             if (result == 0) {
-                checkStall(lastProgress, "PAWS output.cc stalled")
-                Thread.yield()
-                continue
+                // Decoder/DSP warm-up: the graph needs a few input blocks before
+                // the first output packet exists. Never stall or stop the graph;
+                // emit silence for the remainder of this block and keep feeding
+                // input on the next process() call.
+                java.util.Arrays.fill(destination, emitted, sampleCount, 0f)
+                return
             }
-            lastProgress = SystemClock.elapsedRealtime()
-            // The host only returns positive whole-frame bytes of the current generation.
-            check(result % bytesPerSample == 0) { "PAWS output is not ${PawsPcmPipeFormat.name(pcmFormat)} aligned: $result" }
+            if (SystemClock.elapsedRealtime() - lastTapLogMs >= 1000) {
+                lastTapLogMs = SystemClock.elapsedRealtime()
+                Log.i(TAG, "PAWS tap output bytes=$result format=${PawsPcmPipeFormat.name(tapFormat)}")
+            }
+            check(result % tapBytesPerSample == 0) {
+                "PAWS output is not ${PawsPcmPipeFormat.name(tapFormat)} aligned: $result"
+            }
             check(result <= pending.capacity() - pendingWrite) { "PAWS output pending buffer overflow" }
             readBuffer.position(0).limit(result)
             pending.position(pendingWrite)
@@ -182,6 +198,6 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
     companion object {
         private const val TAG = "PawsNativeProcessor"
         private const val FRAME_BYTES = 256 * 1024
-        private const val STALL_TIMEOUT_MS = 2_000L
+        private const val STALL_TIMEOUT_MS = 12_000L
     }
 }

@@ -140,7 +140,7 @@ in docs/native_audit/provenance.json. In particular:
   libhibyservice.so (arm64-v8a)
     SHA-256 dce9a1a682dfc76b682a69eb75226019cbe2d1a827bad038b0a4c8ca81b931fe
   paws_host.apk
-    SHA-256 3e39095d3aa14486bc0396bbf6aeb7aa6d1f30874a80252a20a0259af227c730
+    SHA-256 dcc17ff963f3eb566a929a90464c841e3d721a9fcecabebe3fbece33f2730bc9
   hiby_host.apk
     SHA-256 0efb9a381ee3e003328d240c59d5b4e6ed15b872aae7d397e75b6b02baa077c3
 

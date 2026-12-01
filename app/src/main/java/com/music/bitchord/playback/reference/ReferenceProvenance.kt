@@ -20,7 +20,7 @@ internal enum class ReferenceHostSpec(
         id = "paws",
         assetName = "reference/paws_host.apk",
         stagedFileName = "paws_host.apk",
-        apkSha256 = "3e39095d3aa14486bc0396bbf6aeb7aa6d1f30874a80252a20a0259af227c730",
+        apkSha256 = "dcc17ff963f3eb566a929a90464c841e3d721a9fcecabebe3fbece33f2730bc9",
         nativeLoaderClassName = "com.auris.bridge.NativeLoader",
         nativeLibraryOrder = listOf("libffmpeg_neon.so", "libauriscore.so"),
         coreLibraryName = "libauriscore.so",

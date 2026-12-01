@@ -37,9 +37,10 @@ internal object PawsPcmConvert {
     /** Decodes [byteCount] bytes from [src] (starting at its position) into [dst] floats. */
     fun decodeToFloats(src: ByteBuffer, byteCount: Int, format: Int, dst: FloatArray, dstOffset: Int): Int {
         when (format) {
-            PawsAbi.PCM_FLOAT32, PawsAbi.PCM_S32 -> Unit
+            PawsAbi.PCM_FLOAT32, PawsAbi.PCM_S32, PawsAbi.PCM_S16 -> Unit
             else -> throw PawsReferenceException(
-                "PAWS pipe cannot decode ${PawsPcmPipeFormat.name(format)}; only PCM_FLOAT32/PCM_S32",
+                "PAWS output cannot decode ${PawsPcmPipeFormat.name(format)}; " +
+                    "the Cc tap is s16, the WAV input is Float32/S32",
             )
         }
         val samples = byteCount / bytesPerSample(format)
@@ -54,6 +55,13 @@ internal object PawsPcmConvert {
                 view.limit(samples)
                 for (index in 0 until samples) {
                     dst[dstOffset + index] = s32ToFloat(view.get())
+                }
+            }
+            PawsAbi.PCM_S16 -> {
+                val view = src.asShortBuffer()
+                view.limit(samples)
+                for (index in 0 until samples) {
+                    dst[dstOffset + index] = view.get() / 32768f
                 }
             }
             else -> throw PawsReferenceException(

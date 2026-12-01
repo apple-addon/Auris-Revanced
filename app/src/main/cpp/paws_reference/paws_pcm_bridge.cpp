@@ -17,6 +17,9 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <unistd.h>
+#include <elf.h>
+#include <link.h>
+#include <cstdlib>
 
 #include "../auris_native_bridge/loaded_image.h"
 
@@ -48,7 +51,7 @@ constexpr jint PCM_S24_PACKED = 20;
 constexpr size_t RING_BYTES = 1 << 22;       // 4 MiB input ring
 constexpr size_t OUTPUT_CAP_BYTES = 1 << 20; // 1 MiB output array cap
 constexpr int WRITE_POLL_MS = 1;             // 1 ms poll
-constexpr auto MAX_WRITE_STALL = std::chrono::milliseconds(2000); // 2000 ms write timeout
+constexpr auto MAX_WRITE_STALL = std::chrono::milliseconds(10000); // 10 s: Cc warm-up/flush
 
 int bytesPerSample(jint pcmFormat) {
     switch (pcmFormat) {
@@ -447,9 +450,203 @@ void destroyRetiredOutput(JNIEnv *env, OutputBuffer *output) {
     delete output;
 }
 
+
+// ---------------------------------------------------------------------------
+// Route A: runtime ccoutput gate. 0x98f060 is a writable global pointer in
+// the third PT_LOAD (RW). The blob is produced by the APK signature verifier;
+// ccoutput_init only needs byte +0x355 == 3 to register output.cc. No text
+// patch, no mprotect, no disk edit.
+// ---------------------------------------------------------------------------
+struct CoreGateImage {
+    uintptr_t base = 0;
+    bool gateWritable = false;
+    bool codeValid = false;
+    Elf64_Addr textMin = UINT64_MAX;
+    Elf64_Addr textMax = 0;
+};
+
+static std::mutex g_gateMutex;
+static CoreGateImage g_gateImage;
+
+static int gate_phdr_cb(struct dl_phdr_info* info, size_t, void* data) {
+    if (!info || !info->dlpi_name || !std::strstr(info->dlpi_name, "libauriscore.so")) return 0;
+    auto* out = static_cast<CoreGateImage*>(data);
+    out->base = static_cast<uintptr_t>(info->dlpi_addr);
+    out->gateWritable = false;
+    out->codeValid = false;
+    out->textMin = UINT64_MAX;
+    out->textMax = 0;
+    for (Elf64_Half i = 0; i < info->dlpi_phnum; ++i) {
+        const auto& ph = info->dlpi_phdr[i];
+        if (ph.p_type != PT_LOAD) continue;
+        const Elf64_Addr start = ph.p_vaddr;
+        const Elf64_Addr end = ph.p_vaddr + ph.p_memsz;
+        if ((ph.p_flags & PF_W) && 0x98f060ULL >= start && 0x98f060ULL + sizeof(uint8_t*) <= end) {
+            out->gateWritable = true;
+        }
+        if (ph.p_flags & PF_X) {
+            if (start < out->textMin) out->textMin = start;
+            if (end > out->textMax) out->textMax = end;
+            out->codeValid = true;
+        }
+    }
+    return 1;
+}
+
+static bool resolve_gate_image_locked() {
+    CoreGateImage image{};
+    dl_iterate_phdr(gate_phdr_cb, &image);
+    if (image.base == 0) {
+        __android_log_print(ANDROID_LOG_ERROR, TAG, "gate: libauriscore.so not loaded");
+        return false;
+    }
+    if (!image.gateWritable) {
+        __android_log_print(ANDROID_LOG_ERROR, TAG,
+                "gate: 0x98f060 is not in a PF_W PT_LOAD (base=0x%zx)", static_cast<size_t>(image.base));
+        return false;
+    }
+    g_gateImage = image;
+    return true;
+}
+
+static bool force_gate_locked() {
+    if (g_gateImage.base == 0 || !g_gateImage.gateWritable) {
+        if (!resolve_gate_image_locked()) return false;
+    }
+    auto** slot = reinterpret_cast<uint8_t**>(g_gateImage.base + 0x98f060ULL);
+    uint8_t* blob = *slot;
+    if (!blob) {
+        blob = static_cast<uint8_t*>(std::calloc(1, 0x1000));
+        if (!blob) {
+            __android_log_print(ANDROID_LOG_ERROR, TAG, "gate: calloc(0x1000) failed");
+            return false;
+        }
+        *slot = blob;
+        __android_log_print(ANDROID_LOG_WARN, TAG, "gate: allocated 0x1000 blob");
+    }
+    blob[0x355] = 3;
+    __android_log_print(ANDROID_LOG_INFO, TAG,
+            "gate: [[0x%zx+0x98f060]+0x355] = %u", static_cast<size_t>(g_gateImage.base),
+            static_cast<unsigned>(blob[0x355]));
+    return true;
+}
+
+static void ensure_plugin_package_locked() {
+    if (g_gateImage.base == 0) return;
+    auto** slot = reinterpret_cast<char**>(g_gateImage.base + 0x98f210ULL);
+    if (*slot) return;
+    using SetPackageFn = void (*)(const char*);
+    auto fn = reinterpret_cast<SetPackageFn>(g_gateImage.base + 0x2dcbb4ULL);
+    fn("com.auris.audioplayer");
+    __android_log_print(ANDROID_LOG_INFO, TAG,
+            "gate: internal_plugininterface_set_package -> %s", *slot ? *slot : "null");
+}
+
+static int invoke_ccoutput_init_locked(uint64_t va, int protoMode, JNIEnv* env) {
+    if (g_gateImage.base == 0 || !g_gateImage.codeValid) {
+        if (!resolve_gate_image_locked()) return -10;
+    }
+    if (va == 0 || va < g_gateImage.textMin || va >= g_gateImage.textMax || (va & 0x3ULL) != 0) {
+        __android_log_print(ANDROID_LOG_ERROR, TAG,
+                "ccoutput_init: invalid VA 0x%llx (text 0x%llx..0x%llx)",
+                static_cast<unsigned long long>(va),
+                static_cast<unsigned long long>(g_gateImage.textMin),
+                static_cast<unsigned long long>(g_gateImage.textMax));
+        return -11;
+    }
+    auto** slot = reinterpret_cast<uint8_t**>(g_gateImage.base + 0x98f060ULL);
+    if (!*slot || (*slot)[0x355] != 3) {
+        __android_log_print(ANDROID_LOG_ERROR, TAG, "ccoutput_init: gate != 3");
+        return -12;
+    }
+    ensure_plugin_package_locked();
+    auto fn = reinterpret_cast<void*>(g_gateImage.base + static_cast<uintptr_t>(va));
+    __android_log_print(ANDROID_LOG_INFO, TAG,
+            "ccoutput_init: invoke VA=0x%llx runtime=%p proto=%d",
+            static_cast<unsigned long long>(va), fn, protoMode);
+    if (protoMode == 1) {
+        using Fn = int (*)(void*);
+        return reinterpret_cast<Fn>(fn)(reinterpret_cast<void*>(env));
+    }
+    if (protoMode == 0) {
+        using Fn = void (*)();
+        reinterpret_cast<Fn>(fn)();
+        return 0;
+    }
+    return -13;
+}
+
+static jint route_a_invoke(JNIEnv* env, jclass, jlong va, jint protoMode) {
+    std::lock_guard<std::mutex> lock(g_gateMutex);
+    int rc = invoke_ccoutput_init_locked(static_cast<uint64_t>(va), static_cast<int>(protoMode), env);
+    if (env->ExceptionCheck()) {
+        env->ExceptionDescribe();
+        env->ExceptionClear();
+        if (rc == 0) rc = -14;
+    }
+    return static_cast<jint>(rc);
+}
+
 } // namespace
 
 extern "C" {
+JNIEXPORT jobject JNICALL
+Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativeNewPlayerCoreHandler(
+        JNIEnv *env, jobject, jclass k21Class, jclass ouClass, jobject looper, jobject core) {
+    jobject handler = env->AllocObject(k21Class);
+    if (!handler) return nullptr;
+    jmethodID ctor = env->GetMethodID(
+            ouClass, "<init>",
+            "(Landroid/os/Looper;Lcom/auris/audioplayer/player/PlayerServiceCore;)V");
+    if (!ctor) return nullptr;
+    env->CallNonvirtualVoidMethod(handler, ouClass, ctor, looper, core);
+    if (env->ExceptionCheck()) {
+        env->ExceptionDescribe();
+        env->ExceptionClear();
+        env->DeleteLocalRef(handler);
+        return nullptr;
+    }
+    return handler;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativeRegisterRouteA(
+        JNIEnv *env, jobject, jclass routeAClass) {
+    JNINativeMethod method{
+        const_cast<char*>("nativeInvokeCcOutputInit"),
+        const_cast<char*>("(JI)I"),
+        reinterpret_cast<void*>(route_a_invoke),
+    };
+    return env->RegisterNatives(routeAClass, &method, 1);
+}
+
+
+JNIEXPORT jboolean JNICALL
+Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsForceCcOutput(
+        JNIEnv *, jobject) {
+    std::lock_guard<std::mutex> lock(g_gateMutex);
+    return force_gate_locked() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsReadGate(
+        JNIEnv *, jobject) {
+    std::lock_guard<std::mutex> lock(g_gateMutex);
+    if (g_gateImage.base == 0 || !g_gateImage.gateWritable) {
+        if (!resolve_gate_image_locked()) return -1;
+    }
+    auto** slot = reinterpret_cast<uint8_t**>(g_gateImage.base + 0x98f060ULL);
+    if (!*slot) return -1;
+    return static_cast<jint>((*slot)[0x355]);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsInvokeCcOutputInit(
+        JNIEnv *env, jobject, jlong ccInitVaddr, jint protoMode) {
+    std::lock_guard<std::mutex> lock(g_gateMutex);
+    return static_cast<jint>(invoke_ccoutput_init_locked(
+            static_cast<uint64_t>(ccInitVaddr), static_cast<int>(protoMode), env));
+}
 
 JNIEXPORT jint JNICALL
 Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsPrepareTap(
