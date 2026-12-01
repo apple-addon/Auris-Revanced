@@ -3476,7 +3476,9 @@ private fun BitChordApp(
             nav.showEqualizer = false
             if (nav.settingsSubScreen == "equalizer") nav.settingsSubScreen = null
         }
-        BackHandler(enabled = nav.settingsSubScreen == "audiophile_audio") {
+        // The Audiophile screen owns its own back stack (child -> launch root
+        // -> Settings). Only the reference editors need the root fallback.
+        BackHandler(enabled = nav.settingsSubScreen?.startsWith("reference:") == true) {
             nav.settingsSubScreen = null
         }
         // One back step out of Settings, or out of any tab but Home, lands on
@@ -4407,7 +4409,9 @@ private fun BitChordApp(
                         nav.showSources -> stringResource(R.string.sources)
                         nav.showListenTogether -> stringResource(R.string.listen_together)
                         nav.showEqualizer -> stringResource(R.string.equalizer)
-                        nav.settingsSubScreen == "audiophile_audio" -> "Audio"
+                        nav.settingsSubScreen?.startsWith("audiophile:") == true ||
+                            nav.settingsSubScreen?.startsWith("reference:") == true ||
+                            nav.settingsSubScreen == "audiophile_audio" -> "Audio"
                         nav.showSettings -> nav.settingsCategory
                             ?.let { com.music.bitchord.ui.screens.SettingsCategory.fromId(it) }
                             ?.let { stringResource(it.titleRes) }
@@ -4469,7 +4473,9 @@ private fun BitChordApp(
                             nav.showEqualizer = false
                             nav.settingsSubScreen = null
                         })
-                        nav.settingsSubScreen == "audiophile_audio" -> ({
+                        nav.settingsSubScreen?.startsWith("audiophile:") == true ||
+                            nav.settingsSubScreen?.startsWith("reference:") == true ||
+                            nav.settingsSubScreen == "audiophile_audio" -> ({
                             nav.settingsSubScreen = null
                         })
                         nav.showSettings && nav.settingsCategory != null -> ({
@@ -5493,11 +5499,6 @@ private fun RootPage(
         )
     } else if (key == "equalizer") {
         EqualizerScreen(contentPadding = listPadding)
-    } else if (key == "audiophile_audio") {
-        AudiophileAudioScreen(
-            contentPadding = listPadding,
-            onExit = { nav.settingsSubScreen = null },
-        )
     } else if (key == "genres") {
         selectedMoodGenre?.let { category ->
             MoodGenrePlaylistsScreen(
@@ -5635,12 +5636,68 @@ private fun RootPage(
                 nav.settingsSubScreen = "account_scrobbling"
                 nav.showAccountScrobbling = true
             },
-            onEqualizer = {
-                nav.settingsSubScreen = "equalizer"
-                nav.showEqualizer = true
+            onAudioEditor = { target ->
+                // Keep the Settings page and category alive underneath the
+                // editor so back returns to the same page and scroll offset.
+                nav.showSettings = true
+                nav.settingsSubScreen = when (target) {
+                    is com.music.bitchord.ui.audio.AudioEditorTarget.Page ->
+                        "audiophile:${target.page.name}"
+                    is com.music.bitchord.ui.audio.AudioEditorTarget.Reference ->
+                        "reference:${target.editor.name}:${target.powerampPage.name}"
+                }
             },
-            onAudiophileAudio = {
-                nav.settingsSubScreen = "audiophile_audio"
+            audioHubOpen = nav.audioHubOpen,
+            audioHubScroll = nav.audioHubScroll,
+            onAudioHubOpenChange = { nav.audioHubOpen = it },
+            onAudioHubScrollChange = { nav.audioHubScroll = it },
+            editorOverlay = {
+                val sub = nav.settingsSubScreen
+                if (sub?.startsWith("audiophile:") == true) {
+                    val page = sub.substringAfter("audiophile:", "").takeIf { it.isNotBlank() }
+                        ?.let { name ->
+                            runCatching {
+                                com.music.bitchord.ui.audiophile.AudiophileAudioPage.valueOf(name)
+                            }.getOrNull()
+                        }
+                        ?: com.music.bitchord.ui.audiophile.AudiophileAudioPage.HOME
+                    Dialog(
+                        onDismissRequest = { nav.settingsSubScreen = null },
+                        properties = DialogProperties(
+                            usePlatformDefaultWidth = false,
+                            decorFitsSystemWindows = false,
+                        ),
+                    ) {
+                        Surface(
+                            modifier = Modifier.fillMaxSize(),
+                            color = MaterialTheme.colorScheme.background,
+                        ) {
+                            AudiophileAudioScreen(
+                                contentPadding = listPadding,
+                                initialPage = page,
+                                onExit = { nav.settingsSubScreen = null },
+                            )
+                        }
+                    }
+                } else if (sub?.startsWith("reference:") == true) {
+                    val parts = sub.removePrefix("reference:").split(":", limit = 2)
+                    val editor = runCatching {
+                        com.music.bitchord.ui.player.ReferenceAudioEditor.valueOf(
+                            parts.getOrElse(0) { "POWERAMP" },
+                        )
+                    }.getOrDefault(com.music.bitchord.ui.player.ReferenceAudioEditor.POWERAMP)
+                    val powerampPage = runCatching {
+                        com.music.bitchord.ui.reference.PowerampEqPage.valueOf(
+                            parts.getOrElse(1) { "EQUALIZER" },
+                        )
+                    }.getOrDefault(com.music.bitchord.ui.reference.PowerampEqPage.EQUALIZER)
+                    com.music.bitchord.ui.player.AndroidAudioOutputProcessing(
+                        initialEditor = editor,
+                        initialPowerampPage = powerampPage,
+                        editorOnly = true,
+                        onEditorDismiss = { nav.settingsSubScreen = null },
+                    )
+                }
             },
             onOpenReplay = {
                 nav.settingsSubScreen = "replay"
@@ -7969,7 +8026,6 @@ internal fun rootPageKey(
         nav.showSources -> "sources"
         nav.showListenTogether -> "listen_together"
         nav.showEqualizer -> "equalizer"
-        nav.settingsSubScreen == "audiophile_audio" -> "audiophile_audio"
         // Above Replay, not below it. The top bar's account
         // button sets `showSettings` from every page including
         // this one, so with Replay winning the tie the button
@@ -8036,6 +8092,10 @@ internal class RootNav {
     // here rather than inside SettingsScreen so the top bar's back button can
     // close the category before it closes Settings itself.
     var settingsCategory by mutableStateOf<String?>(null)
+    /** The Audio hub overlay, kept open while one of its editors is on top. */
+    var audioHubOpen by mutableStateOf(false)
+    /** Its scroll offset, so returning from an editor lands on the same row. */
+    var audioHubScroll by mutableIntStateOf(0)
     /** Which story card the share sheet is for, or null for the whole Replay. */
     var replaySharePage by mutableStateOf<ReplayStoryPage?>(null)
     // The player's member drawer, reachable from the track menu as well once
@@ -8065,6 +8125,8 @@ internal class RootNav {
                     it.replaySharePage,
                     it.showListenTogetherMembers,
                     it.searchPageActive,
+                    it.audioHubOpen,
+                    it.audioHubScroll,
                 )
             },
             restore = { values ->
@@ -8088,6 +8150,8 @@ internal class RootNav {
                     replaySharePage = values[16] as ReplayStoryPage?
                     showListenTogetherMembers = values[17] as Boolean
                     searchPageActive = values.getOrNull(18) as Boolean? ?: false
+                    audioHubOpen = values.getOrNull(19) as Boolean? ?: false
+                    audioHubScroll = values.getOrNull(20) as Int? ?: 0
                 }
             },
         )

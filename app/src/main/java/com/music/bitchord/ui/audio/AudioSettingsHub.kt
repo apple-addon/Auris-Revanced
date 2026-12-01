@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -93,17 +94,17 @@ fun AudioSettingsHub(
     onSources: () -> Unit = {},
     onRequestSeamlessUpgrade: () -> Unit = {},
     modifier: Modifier = Modifier,
+    scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 30.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(modifier = modifier.fillMaxSize().statusBarsPadding()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 22.dp, end = 22.dp, top = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                text = "Audio hub",
+                text = "Audiophile section",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
@@ -113,35 +114,51 @@ fun AudioSettingsHub(
             }
         }
 
-        EngineModePicker(state = state, onEvent = onEvent)
-
-        HorizontalDivider()
-        SignalPathSection(stages = state.signalPath)
-
-        HorizontalDivider()
-        NativeSettingBadges(states = state.nativeStates)
-
-        HorizontalDivider()
-        PlaybackBasicsSection(
-            onSources = {
-                onDismiss()
-                onSources()
-            },
-            onRequestSeamlessUpgrade = {
-                onDismiss()
-                onRequestSeamlessUpgrade()
-            },
-        )
-
-        HorizontalDivider()
-        EDITOR_PAGES.forEach { (page, title) ->
-            HubEntryRow(title = title, onClick = { onLaunchEditor(page) })
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+                .padding(top = 14.dp, bottom = 30.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+        Column(modifier = Modifier.padding(horizontal = 22.dp)) {
+            EngineModePicker(state = state, onEvent = onEvent)
         }
-        HubEntryRow(title = "Audio pipeline") {
-            onEvent(AudioSettingsHubEvent.OpenDialog(AudioSettingsDialog.AudioPipeline))
+
+        HorizontalDivider()
+        Column(modifier = Modifier.padding(horizontal = 22.dp)) {
+            SignalPathSection(stages = state.signalPath)
         }
-        HubEntryRow(title = "Diagnostics") {
-            onEvent(AudioSettingsHubEvent.OpenDialog(AudioSettingsDialog.Diagnostics))
+
+        HorizontalDivider()
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+            NativeSettingBadges(states = state.nativeStates)
+        }
+
+        com.music.bitchord.ui.screens.SettingsGroup(header = "Audio editors") {
+            EDITOR_PAGES.forEachIndexed { index, (page, title) ->
+                if (index > 0) com.music.bitchord.ui.screens.RowDivider()
+                com.music.bitchord.ui.screens.SettingsRow(
+                    title = title,
+                    onClick = { onLaunchEditor(page) },
+                )
+            }
+            com.music.bitchord.ui.screens.RowDivider()
+            com.music.bitchord.ui.screens.SettingsRow(
+                title = "Audio pipeline",
+                onClick = {
+                    onEvent(AudioSettingsHubEvent.OpenDialog(AudioSettingsDialog.AudioPipeline))
+                },
+            )
+            com.music.bitchord.ui.screens.RowDivider()
+            com.music.bitchord.ui.screens.SettingsRow(
+                title = "Diagnostics",
+                onClick = {
+                    onEvent(AudioSettingsHubEvent.OpenDialog(AudioSettingsDialog.Diagnostics))
+                },
+            )
+        }
         }
     }
 
@@ -260,12 +277,12 @@ private fun HubEntryRow(
 }
 
 /**
- * Streaming/playback basics that used to sit as a maze of top-level rows in
- * Settings → Audio. The hub is now the single Audio entry, so these controls
- * live here; audio-engine configuration lives in the full-screen editors.
+ * Streaming/playback basics shown directly on the Audio quality page, above
+ * the Audio hub entry. They are not engine configuration, so they do not
+ * belong inside the hub.
  */
 @Composable
-private fun PlaybackBasicsSection(
+internal fun PlaybackBasicsSettings(
     onSources: () -> Unit,
     onRequestSeamlessUpgrade: () -> Unit,
 ) {
@@ -281,88 +298,132 @@ private fun PlaybackBasicsSection(
     val outputDriver by AppSettings.outputDriver.collectAsStateWithLifecycle()
     var showOutputDrivers by remember { mutableStateOf(false) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = "Playback & streaming",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.SemiBold,
-        )
-        HubEntryRow(
+    com.music.bitchord.ui.screens.SettingsGroup(header = "Playback & streaming") {
+        com.music.bitchord.ui.screens.SettingsRow(
             title = stringResource(R.string.source),
             subtitle = stringResource(R.string.sources_subtitle),
             onClick = onSources,
         )
-        HubSwitchRow(
-            label = stringResource(R.string.offline_mode),
+        com.music.bitchord.ui.screens.RowDivider()
+        com.music.bitchord.ui.screens.SettingsRow(
+            title = stringResource(R.string.offline_mode),
             subtitle = stringResource(R.string.offline_mode_subtitle),
             badge = when {
                 offlineOn -> stringResource(R.string.in_use)
                 detectedOffline -> stringResource(R.string.offline_mode_detected)
                 else -> null
             },
-            checked = offlineOn,
-            onCheckedChange = AppSettings::setOfflineMode,
+            onClick = { AppSettings.setOfflineMode(!offlineOn) },
+            trailing = {
+                Switch(checked = offlineOn, onCheckedChange = AppSettings::setOfflineMode)
+            },
         )
-        HubSwitchRow(
-            label = stringResource(R.string.loudness_normalization),
+        com.music.bitchord.ui.screens.RowDivider()
+        com.music.bitchord.ui.screens.SettingsRow(
+            title = stringResource(R.string.loudness_normalization),
             subtitle = stringResource(R.string.loudness_normalization_subtitle),
-            checked = loudness,
-            onCheckedChange = AppSettings::setLoudnessNormalization,
+            onClick = { AppSettings.setLoudnessNormalization(!loudness) },
+            trailing = {
+                Switch(checked = loudness, onCheckedChange = AppSettings::setLoudnessNormalization)
+            },
         )
-        HubSwitchRow(
-            label = stringResource(R.string.loudness_off_on_speaker),
-            checked = loudnessSpeaker,
-            onCheckedChange = AppSettings::setLoudnessOffOnSpeaker,
+        com.music.bitchord.ui.screens.RowDivider()
+        com.music.bitchord.ui.screens.SettingsRow(
+            title = stringResource(R.string.loudness_off_on_speaker),
+            onClick = { AppSettings.setLoudnessOffOnSpeaker(!loudnessSpeaker) },
+            trailing = {
+                Switch(checked = loudnessSpeaker, onCheckedChange = AppSettings::setLoudnessOffOnSpeaker)
+            },
         )
-        HubSwitchRow(
-            label = stringResource(R.string.seamless_quality_upgrades),
+        com.music.bitchord.ui.screens.RowDivider()
+        com.music.bitchord.ui.screens.SettingsRow(
+            title = stringResource(R.string.seamless_quality_upgrades),
             subtitle = stringResource(R.string.seamless_quality_upgrades_subtitle),
-            checked = seamless,
-            onCheckedChange = { enabled ->
-                if (enabled) {
-                    onRequestSeamlessUpgrade()
-                } else {
-                    AppSettings.setSeamlessQualityUpgrade(false)
-                }
+            onClick = {
+                if (seamless) AppSettings.setSeamlessQualityUpgrade(false)
+                else onRequestSeamlessUpgrade()
+            },
+            trailing = {
+                Switch(
+                    checked = seamless,
+                    onCheckedChange = { enabled ->
+                        if (enabled) onRequestSeamlessUpgrade() else AppSettings.setSeamlessQualityUpgrade(false)
+                    },
+                )
             },
         )
-        HubSwitchRow(
-            label = stringResource(R.string.auto_upgrade_local_storage),
+        com.music.bitchord.ui.screens.RowDivider()
+        com.music.bitchord.ui.screens.SettingsRow(
+            title = stringResource(R.string.auto_upgrade_local_storage),
             subtitle = stringResource(
-                if (detectedOffline) {
-                    R.string.auto_upgrade_local_storage_offline_subtitle
-                } else {
-                    R.string.auto_upgrade_local_storage_subtitle
-                },
+                if (detectedOffline) R.string.auto_upgrade_local_storage_offline_subtitle
+                else R.string.auto_upgrade_local_storage_subtitle,
             ),
-            checked = autoUpgrade,
             enabled = !detectedOffline,
-            onCheckedChange = AppSettings::setAutoUpgradeLocalStorage,
-        )
-        HubSegmentedControl(
-            label = stringResource(R.string.output_precision),
-            options = OutputPcmMode.entries.map(OutputPcmMode::label),
-            selectedIndex = OutputPcmMode.entries.indexOf(outputPcmMode),
-            onSelect = { AppSettings.setOutputPcmMode(OutputPcmMode.entries[it]) },
-        )
-        HubSegmentedControl(
-            label = "DSD output",
-            options = DsdOutputMode.entries.map(DsdOutputMode::label),
-            selectedIndex = DsdOutputMode.entries.indexOf(dsdOutputMode),
-            onSelect = { AppSettings.setDsdOutputMode(DsdOutputMode.entries[it]) },
-            subtitle = if (bitPerfect || outputDriver == OutputDriver.USB_EXCLUSIVE) {
-                "SACD ISO: ${dsdOutputMode.label} requested. Unsupported DAC formats fail closed."
-            } else {
-                "PCM fallback. Packed DoP/raw DSD requires Bit-perfect or USB Exclusive."
+            onClick = { AppSettings.setAutoUpgradeLocalStorage(!autoUpgrade) },
+            trailing = {
+                Switch(
+                    checked = autoUpgrade,
+                    enabled = !detectedOffline,
+                    onCheckedChange = AppSettings::setAutoUpgradeLocalStorage,
+                )
             },
         )
-        HubEntryRow(
+    }
+
+    com.music.bitchord.ui.screens.SettingsGroup(header = "Output") {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.output_precision),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            com.music.bitchord.ui.screens.SegmentedControl(
+                options = OutputPcmMode.entries.map(OutputPcmMode::label),
+                selectedIndex = OutputPcmMode.entries.indexOf(outputPcmMode),
+                onSelect = { AppSettings.setOutputPcmMode(OutputPcmMode.entries[it]) },
+            )
+        }
+        com.music.bitchord.ui.screens.RowDivider()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "DSD output",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            com.music.bitchord.ui.screens.SegmentedControl(
+                options = DsdOutputMode.entries.map(DsdOutputMode::label),
+                selectedIndex = DsdOutputMode.entries.indexOf(dsdOutputMode),
+                onSelect = { AppSettings.setDsdOutputMode(DsdOutputMode.entries[it]) },
+            )
+            Text(
+                text = if (bitPerfect || outputDriver == OutputDriver.USB_EXCLUSIVE) {
+                    "SACD ISO: ${dsdOutputMode.label} requested. Unsupported DAC formats fail closed."
+                } else {
+                    "PCM fallback. Packed DoP/raw DSD requires Bit-perfect or USB Exclusive."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        com.music.bitchord.ui.screens.RowDivider()
+        com.music.bitchord.ui.screens.SettingsRow(
             title = "Output driver",
             value = outputDriver.label,
             onClick = { showOutputDrivers = true },
         )
     }
+
     if (showOutputDrivers) {
         AlertDialog(
             onDismissRequest = { showOutputDrivers = false },
@@ -520,6 +581,7 @@ fun AudioSettingsHubScreen(
     onSources: () -> Unit = {},
     onRequestSeamlessUpgrade: () -> Unit = {},
     initialState: AudioSettingsUiState = AudioSettingsUiState(),
+    scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
 ) {
     val context = LocalContext.current
     val authoritativeMode by AppSettings.audioEngineMode.collectAsStateWithLifecycle()
@@ -570,6 +632,7 @@ fun AudioSettingsHubScreen(
                 onDismiss = onDismiss,
                 onSources = onSources,
                 onRequestSeamlessUpgrade = onRequestSeamlessUpgrade,
+                scrollState = scrollState,
             )
         }
     }

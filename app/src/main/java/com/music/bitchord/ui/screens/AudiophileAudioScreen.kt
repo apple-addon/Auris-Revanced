@@ -27,6 +27,7 @@ import com.music.bitchord.ui.audiophile.OutputDeviceKind
 import com.music.bitchord.ui.audiophile.OutputSampleFormat
 import com.music.bitchord.ui.audiophile.AudioInfoState
 import com.music.bitchord.ui.audiophile.AudioStatusBadge
+import com.music.bitchord.ui.audiophile.AudiophileAudioPage
 import com.music.bitchord.ui.audiophile.AudioStatusBadgeTone
 import com.music.bitchord.ui.audiophile.AudiophileAudioSettingsScreen
 import com.music.bitchord.ui.audiophile.AudiophileAudioUiState
@@ -39,6 +40,7 @@ import com.music.bitchord.ui.reference.PowerampReverbState
 @Composable
 internal fun AudiophileAudioScreen(
     contentPadding: PaddingValues,
+    initialPage: AudiophileAudioPage = AudiophileAudioPage.HOME,
     onExit: () -> Unit,
 ) {
     val settings by AppSettings.audiophileAudioState.collectAsStateWithLifecycle()
@@ -47,7 +49,9 @@ internal fun AudiophileAudioScreen(
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
     val engines by ReferenceEngineLoader.status.collectAsStateWithLifecycle()
     val dsdOutputMode by AppSettings.dsdOutputMode.collectAsStateWithLifecycle()
-    var uiState by remember { mutableStateOf(AudiophileAudioUiState()) }
+    var uiState by remember(initialPage) {
+        mutableStateOf(AudiophileAudioUiState(page = initialPage))
+    }
     val dsdSource = nerdStats?.mimeType?.startsWith("audio/dsd") == true || nerdStats?.container == "SACD ISO"
     val rawDsdOutput = nerdStats?.mimeType?.startsWith("audio/dsd") == true &&
         dsdOutputMode != DsdOutputMode.PCM &&
@@ -114,6 +118,7 @@ internal fun AudiophileAudioScreen(
             settings = settings.withRuntimeOutputs(output, engines),
             audioInfo = audioInfo,
             uiState = uiState,
+            launchRoot = initialPage,
             onSettingsChange = AppSettings::setAudiophileAudioState,
             onUiStateChange = { uiState = it },
             onExit = onExit,

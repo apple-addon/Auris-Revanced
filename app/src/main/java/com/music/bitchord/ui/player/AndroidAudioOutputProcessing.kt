@@ -76,6 +76,7 @@ import com.music.bitchord.ui.reference.PeqState
 import com.music.bitchord.ui.reference.PowerampEqHub
 import com.music.bitchord.ui.reference.PowerampEqLauncherTile
 import com.music.bitchord.ui.reference.PowerampEqState
+import com.music.bitchord.ui.reference.PowerampEqPage
 import com.music.bitchord.ui.reference.PowerampEqUiState
 import com.music.bitchord.ui.reference.PowerampEqDefaults
 import com.music.bitchord.ui.reference.PowerampFullScreenTheme
@@ -88,11 +89,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** The reference editors the Audio hub can open directly. */
+enum class ReferenceAudioEditor { POWERAMP, MSEB, PEQ }
+
 private enum class OutputEditor { NONE, POWERAMP, MSEB, PEQ }
 
 /** Android-only launchers mounted by the shared output drawer; editors own full-window scrollers. */
 @Composable
-fun AndroidAudioOutputProcessing() {
+fun AndroidAudioOutputProcessing(
+    initialEditor: ReferenceAudioEditor? = null,
+    initialPowerampPage: PowerampEqPage = PowerampEqPage.EQUALIZER,
+    editorOnly: Boolean = false,
+    onEditorDismiss: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val poweramp by AppSettings.powerampEqState.collectAsStateWithLifecycle()
@@ -104,8 +113,23 @@ fun AndroidAudioOutputProcessing() {
     val providerAxes by AppSettings.providerAxes.collectAsStateWithLifecycle()
     val engineStatus by ReferenceEngineLoader.status.collectAsStateWithLifecycle()
 
-    var editor by remember { mutableStateOf(OutputEditor.NONE) }
-    var powerampUi by remember { mutableStateOf(PowerampEqUiState()) }
+    var editor by remember(initialEditor) {
+        mutableStateOf(
+            when (initialEditor) {
+                ReferenceAudioEditor.POWERAMP -> OutputEditor.POWERAMP
+                ReferenceAudioEditor.MSEB -> OutputEditor.MSEB
+                ReferenceAudioEditor.PEQ -> OutputEditor.PEQ
+                null -> OutputEditor.NONE
+            },
+        )
+    }
+    var powerampUi by remember(initialPowerampPage) {
+        mutableStateOf(PowerampEqUiState(page = initialPowerampPage))
+    }
+    fun closeEditor() {
+        editor = OutputEditor.NONE
+        onEditorDismiss?.invoke()
+    }
     var powerampPresetId by remember { mutableStateOf("user") }
     var peqBand by remember { mutableIntStateOf(0) }
     var importTarget by remember { mutableStateOf(OutputEditor.NONE) }
@@ -322,6 +346,7 @@ fun AndroidAudioOutputProcessing() {
             modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            if (!editorOnly) {
             PowerampEqLauncherTile(
                 state = poweramp,
                 selectedPresetName = if (powerampPresetId == PowerampPresetIdentity.FLAT_ID) {
@@ -352,13 +377,14 @@ fun AndroidAudioOutputProcessing() {
                 onLongClick = ::sharePeq,
                 tuneIcon = true,
             )
+            }
 
             when (editor) {
                 OutputEditor.POWERAMP -> {
                     PowerampFullScreenTheme {
                         ReferenceFullScreenDialog(
                             title = "Poweramp EQ Hub",
-                            onDismissRequest = { editor = OutputEditor.NONE },
+                            onDismissRequest = ::closeEditor,
                         ) {
                             EditorStatus(
                                 when (referenceMode) {
@@ -444,7 +470,7 @@ fun AndroidAudioOutputProcessing() {
                     ProviderAudioTheme(provider = providerAxes.ui, surface = ProviderAudioSurface.MSEB) {
                         ReferenceFullScreenDialog(
                             title = "HiBy MSEB",
-                            onDismissRequest = { editor = OutputEditor.NONE },
+                            onDismissRequest = ::closeEditor,
                         ) {
                             EditorStatus(
                                 // No "Saved only"/Quality Options state: a HiBy
@@ -480,7 +506,7 @@ fun AndroidAudioOutputProcessing() {
                     ProviderAudioTheme(provider = providerAxes.ui, surface = ProviderAudioSurface.PEQ) {
                         ReferenceFullScreenDialog(
                             title = "HiBy PEQ",
-                            onDismissRequest = { editor = OutputEditor.NONE },
+                            onDismissRequest = ::closeEditor,
                         ) {
                             EditorStatus(
                                 // Same contract as MSEB: no "Saved only" state.

@@ -7,13 +7,14 @@ package com.music.bitchord.ui.audiophile
 fun audiophileReducerCallbacks(
     settings: AudiophileAudioState,
     uiState: AudiophileAudioUiState,
+    launchRoot: AudiophileAudioPage = AudiophileAudioPage.HOME,
     onSettingsChange: (AudiophileAudioState) -> Unit,
     onUiStateChange: (AudiophileAudioUiState) -> Unit,
     onExit: () -> Unit,
     onResetEqualizerPresets: () -> Unit,
     onResetReverbPresets: () -> Unit,
 ): AudiophileAudioCallbacks = AudiophileAudioCallbacks(
-    navigation = navigationCallbacks(uiState, onUiStateChange, onExit),
+    navigation = navigationCallbacks(uiState, launchRoot, onUiStateChange, onExit),
     qualityOptions = QualityOptionsCallbacks(
         onQualityOptionsEnabledChange = {
             onSettingsChange(AudiophileAudioReducer.setQualityOptions(settings, it))
@@ -37,6 +38,7 @@ fun audiophileReducerCallbacks(
 
 private fun navigationCallbacks(
     uiState: AudiophileAudioUiState,
+    launchRoot: AudiophileAudioPage,
     onUiStateChange: (AudiophileAudioUiState) -> Unit,
     onExit: () -> Unit,
 ): AudiophileNavigationCallbacks {
@@ -50,25 +52,25 @@ private fun navigationCallbacks(
             ),
         )
     }
+    /**
+     * The page one back step lands on. The hub can launch any page directly;
+     * that page is this launch's root, so back from it returns to Settings
+     * instead of dropping into the Audiophile home page.
+     */
+    fun parentOf(page: AudiophileAudioPage): AudiophileAudioPage = when (page) {
+        AudiophileAudioPage.OUTPUT_PROFILE -> AudiophileAudioPage.OUTPUT_ROUTE
+        AudiophileAudioPage.OUTPUT_ROUTE ->
+            if (launchRoot == AudiophileAudioPage.OUTPUT_ROUTE) launchRoot
+            else AudiophileAudioPage.OUTPUTS
+        else -> launchRoot
+    }
     return AudiophileNavigationCallbacks(
         onBack = {
-            when (uiState.page) {
-                AudiophileAudioPage.HOME -> onExit()
-                AudiophileAudioPage.OUTPUT_PROFILE -> onUiStateChange(
-                    uiState.copy(
-                        page = AudiophileAudioPage.OUTPUT_ROUTE,
-                        selectedProfileId = null,
-                        namedDeviceName = "",
-                    ),
-                )
-                AudiophileAudioPage.OUTPUT_ROUTE -> onUiStateChange(
-                    uiState.copy(
-                        page = AudiophileAudioPage.OUTPUTS,
-                        selectedRouteId = null,
-                        namedDeviceName = "",
-                    ),
-                )
-                else -> open(AudiophileAudioPage.HOME)
+            if (uiState.page == launchRoot) {
+                onExit()
+            } else {
+                val parent = parentOf(uiState.page)
+                if (parent == uiState.page) onExit() else open(parent)
             }
         },
         onOpenAudioInfo = { open(AudiophileAudioPage.AUDIO_INFO) },

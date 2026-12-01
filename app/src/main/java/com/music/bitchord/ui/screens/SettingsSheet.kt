@@ -121,8 +121,13 @@ fun SettingsScreen(
     onSignIn: () -> Unit,
     onSignOut: () -> Unit,
     onAccountScrobbling: () -> Unit,
-    onEqualizer: () -> Unit,
-    onAudiophileAudio: () -> Unit,
+    onAudioEditor: (com.music.bitchord.ui.audio.AudioEditorTarget) -> Unit,
+    audioHubOpen: Boolean = false,
+    audioHubScroll: Int = 0,
+    onAudioHubOpenChange: (Boolean) -> Unit = {},
+    onAudioHubScrollChange: (Int) -> Unit = {},
+    /** Full-screen audio editor rendered over Settings without unmounting it. */
+    editorOverlay: @Composable () -> Unit = {},
     onOpenReplay: () -> Unit,
     onLyricsSources: () -> Unit,
     onTranslationLanguage: () -> Unit,
@@ -246,6 +251,10 @@ fun SettingsScreen(
     // offset that belonged to one of them means nothing in another.
     val scrollPage = openCategory?.id ?: SETTINGS_INDEX_PAGE
     val scrollState = rememberSettingsScroll(scrollPage, searchQuery)
+    // The hub belongs to the Audio category; leaving the category closes it.
+    LaunchedEffect(openCategory) {
+        if (openCategory != SettingsCategory.AUDIO) onAudioHubOpenChange(false)
+    }
 
     Column(
         modifier = modifier
@@ -311,8 +320,11 @@ fun SettingsScreen(
                 search = search,
                 sheets = sheets,
                 onSources = onSources,
-                onEqualizer = onEqualizer,
-                onAudiophileAudio = onAudiophileAudio,
+                onAudioEditor = onAudioEditor,
+                hubOpen = audioHubOpen,
+                hubScroll = audioHubScroll,
+                onHubOpenChange = onAudioHubOpenChange,
+                onHubScrollChange = onAudioHubScrollChange,
             )
         }
         if (shows(SettingsCategory.PROVIDER)) {
@@ -425,6 +437,9 @@ fun SettingsScreen(
         importPicker = importPicker,
         batterySettingsLauncher = batterySettingsLauncher,
     )
+    // Composed last so the editor sits above the hub dialog. Settings itself
+    // stays mounted underneath: no page transition, no flash of the category.
+    editorOverlay()
 }
 
 

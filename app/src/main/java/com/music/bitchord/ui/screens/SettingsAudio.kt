@@ -20,10 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -33,8 +30,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AudioQuality
+import com.music.bitchord.ui.audio.AudioEditorTarget
 import com.music.bitchord.ui.audio.AudioSettingsHubScreen
 import com.music.bitchord.ui.audio.AudioSettingsPage
+import com.music.bitchord.ui.audio.PlaybackBasicsSettings
+import com.music.bitchord.ui.audiophile.AudiophileAudioPage
+import com.music.bitchord.ui.player.ReferenceAudioEditor
+import com.music.bitchord.ui.reference.PowerampEqPage
 import java.util.Locale
 
 /**
@@ -48,36 +50,71 @@ internal fun AudioSettings(
     search: SettingsSearch,
     sheets: SettingsSheets,
     onSources: () -> Unit,
-    onEqualizer: () -> Unit,
-    onAudiophileAudio: () -> Unit,
+    onAudioEditor: (AudioEditorTarget) -> Unit,
+    hubOpen: Boolean,
+    hubScroll: Int,
+    onHubOpenChange: (Boolean) -> Unit,
+    onHubScrollChange: (Int) -> Unit,
 ) {
-    var showAudioHub by remember { mutableStateOf(false) }
+    val hubScrollState = androidx.compose.foundation.rememberScrollState(hubScroll)
+    DisposableEffect(hubScrollState) {
+        onDispose { onHubScrollChange(hubScrollState.value) }
+    }
     SearchableSettingsGroup(search, SettingsCategory.AUDIO) {
-        row("Audio hub", "engine mode", "signal path", "diagnostics", "bit perfect", "unified master") {
+        row("Audiophile section", "audio hub", "engine mode", "signal path", "diagnostics", "bit perfect", "unified master") {
             SettingsRow(
                 icon = Icons.Rounded.GraphicEq,
-                title = "Audio hub",
+                title = "Audiophile section",
                 subtitle = "Engine mode, signal path, outputs and diagnostics in one place",
-                onClick = { showAudioHub = true },
+                onClick = { onHubOpenChange(true) },
             )
         }
     }
-    if (showAudioHub) {
+    // Streaming/output basics stay on the Audio quality page; only engine
+    // configuration lives behind the Audio hub.
+    PlaybackBasicsSettings(
+        onSources = onSources,
+        onRequestSeamlessUpgrade = { sheets.showSeamlessUpgradeConfirmation = true },
+    )
+    if (hubOpen) {
         AudioSettingsHubScreen(
-            onDismiss = { showAudioHub = false },
+            scrollState = hubScrollState,
+            onDismiss = { onHubOpenChange(false) },
             // Full-screen editors stay full-screen: the hub only launches them.
+            // Each row now opens its own destination; it is no longer collapsed
+            // into the single Audiophile home page. Keeping hubOpen true lets
+            // back return to the hub instead of the category page.
             onLaunchEditor = { page ->
-                showAudioHub = false
-                when (page) {
-                    AudioSettingsPage.EQUALIZER -> onEqualizer()
-                    AudioSettingsPage.HOME, AudioSettingsPage.DIAGNOSTICS -> Unit
-                    else -> onAudiophileAudio()
-                }
+                page.toTarget()?.let(onAudioEditor)
             },
             onSources = onSources,
             onRequestSeamlessUpgrade = { sheets.showSeamlessUpgradeConfirmation = true },
         )
     }
+}
+
+/** Which full-screen destination one Audio hub row owns. */
+private fun AudioSettingsPage.toTarget(): AudioEditorTarget? = when (this) {
+    AudioSettingsPage.HOME, AudioSettingsPage.ENGINE_MODE -> AudioEditorTarget.Page(AudiophileAudioPage.HOME)
+    AudioSettingsPage.AUDIO_INFO -> AudioEditorTarget.Page(AudiophileAudioPage.AUDIO_INFO)
+    AudioSettingsPage.OUTPUTS, AudioSettingsPage.OUTPUT_ROUTE ->
+        AudioEditorTarget.Page(AudiophileAudioPage.OUTPUTS)
+    AudioSettingsPage.EQUALIZER ->
+        AudioEditorTarget.Reference(ReferenceAudioEditor.POWERAMP, PowerampEqPage.EQUALIZER)
+    AudioSettingsPage.MSEB -> AudioEditorTarget.Reference(ReferenceAudioEditor.MSEB)
+    AudioSettingsPage.PEQ -> AudioEditorTarget.Reference(ReferenceAudioEditor.PEQ)
+    AudioSettingsPage.REVERB ->
+        AudioEditorTarget.Reference(ReferenceAudioEditor.POWERAMP, PowerampEqPage.REVERB)
+    AudioSettingsPage.BALANCE_TEMPO ->
+        AudioEditorTarget.Reference(ReferenceAudioEditor.POWERAMP, PowerampEqPage.PLAYBACK)
+    AudioSettingsPage.RESAMPLER -> AudioEditorTarget.Page(AudiophileAudioPage.RESAMPLER)
+    AudioSettingsPage.DVC -> AudioEditorTarget.Page(AudiophileAudioPage.DIRECT_VOLUME_CONTROL)
+    AudioSettingsPage.CROSSFADE -> AudioEditorTarget.Page(AudiophileAudioPage.CROSSFADE_FADE_GAPLESS)
+    AudioSettingsPage.REPLAY_GAIN -> AudioEditorTarget.Page(AudiophileAudioPage.REPLAY_GAIN)
+    AudioSettingsPage.AUDIO_FOCUS -> AudioEditorTarget.Page(AudiophileAudioPage.AUDIO_FOCUS)
+    AudioSettingsPage.ADVANCED -> AudioEditorTarget.Page(AudiophileAudioPage.ADVANCED_TWEAKS)
+    // Diagnostics has its own in-hub dialog; audio pipeline likewise.
+    AudioSettingsPage.DIAGNOSTICS -> null
 }
 
 /** Which ceiling the open picker is editing. */

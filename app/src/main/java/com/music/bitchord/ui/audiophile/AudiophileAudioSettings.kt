@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.audiophile
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +28,7 @@ fun AudiophileAudioSettingsScreen(
     settings: AudiophileAudioState,
     audioInfo: AudioInfoState,
     uiState: AudiophileAudioUiState,
+    launchRoot: AudiophileAudioPage = AudiophileAudioPage.HOME,
     onSettingsChange: (AudiophileAudioState) -> Unit,
     onUiStateChange: (AudiophileAudioUiState) -> Unit,
     onExit: () -> Unit,
@@ -37,6 +39,7 @@ fun AudiophileAudioSettingsScreen(
     val callbacks = remember(
         settings,
         uiState,
+        launchRoot,
         onSettingsChange,
         onUiStateChange,
         onExit,
@@ -46,6 +49,7 @@ fun AudiophileAudioSettingsScreen(
         audiophileReducerCallbacks(
             settings,
             uiState,
+            launchRoot,
             onSettingsChange,
             onUiStateChange,
             onExit,
@@ -71,6 +75,9 @@ fun AudiophileAudioSettingsScreen(
     callbacks: AudiophileAudioCallbacks,
     modifier: Modifier = Modifier,
 ) {
+    // Hardware back follows the same stack as the top-bar arrow: child ->
+    // launch root -> Settings, never straight to the app home tab.
+    BackHandler { callbacks.navigation.onBack() }
     val route = settings.outputs.firstOrNull { it.id == uiState.selectedRouteId }
     val profile = route?.profiles?.firstOrNull { it.id == uiState.selectedProfileId }
     val title = when (uiState.page) {
