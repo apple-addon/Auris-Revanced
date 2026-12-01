@@ -481,11 +481,10 @@ class MainActivity : AppCompatActivity() {
             val appForeground = rememberIsForeground()
             val iosOverscrollFactory = rememberIosOverscrollFactory()
             val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
-            // The first-run flow, and how far in its sheet has come — the app
-            // behind shrinks off the same number. Asked of the store rather
-            // than remembered, so the developer row's "show me that again"
-            // works without a restart.
-            var showOnboarding by remember { mutableStateOf(OnboardingState.shouldShow(this@MainActivity)) }
+            // The first-run entry flow is hidden. It remains reachable from
+            // Settings > Advanced > Replay onboarding, which raises the same
+            // sheet through [OnboardingState.replay].
+            var showOnboarding by remember { mutableStateOf(false) }
             var onboardingReveal by remember { mutableFloatStateOf(0f) }
             val replayOnboarding by OnboardingState.replay.collectAsStateWithLifecycle()
             LaunchedEffect(replayOnboarding) {
@@ -883,11 +882,6 @@ private fun BitChordApp(
     // rides out configuration changes on rememberSaveable so a rotation
     // doesn't bring it back — only a fresh launch does.
     var updateDialogShown by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!com.music.bitchord.ui.components.SupportDonations.isSeen(context)) {
-            sheets.showSupportPopup = true
-        }
-    }
     val updateAvailable by viewModel.updateAvailable.collectAsStateWithLifecycle()
 
     /**
@@ -7317,16 +7311,6 @@ private fun RootOverlays(
         onSignedIn = onSignedIn,
     )
 
-    // ---- Support popup (once ever) ----
-    if (sheets.showSupportPopup) {
-        com.music.bitchord.ui.components.SupportPopup(
-            onDismiss = {
-                com.music.bitchord.ui.components.SupportDonations.markSeen(context)
-                sheets.showSupportPopup = false
-            },
-        )
-    }
-
     // ---- Update available (once per launch) ----
     if (sheets.showUpdateDialog) {
         updateNotice?.let { update ->
@@ -8241,8 +8225,6 @@ internal class RootSheets {
     var showFlowSave by mutableStateOf(false)
     var flowSaveName by mutableStateOf("")
     var showUpdateDialog by mutableStateOf(false)
-    // Free-app credit popup: once ever, reopenable from Settings → Support.
-    var showSupportPopup by mutableStateOf(false)
     var showAnnouncementDialog by mutableStateOf(false)
     var songSortMenuOpen by mutableStateOf(false)
 

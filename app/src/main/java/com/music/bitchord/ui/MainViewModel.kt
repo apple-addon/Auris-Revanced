@@ -2871,16 +2871,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .collect { reloadRemoteDetail(com.music.bitchord.data.smb.SmbConfig.BROWSE_ID) }
         }
         viewModelScope.launch {
-            // A leftover APK only means "Install Now" for the session that
-            // downloaded it — see AppUpdateChecker.clearCache.
-            AppUpdateChecker.clearCache(getApplication())
-            // The first feed is the reason the app was opened; let it have the
-            // network to itself rather than racing a release lookup.
+            // OTA update checks are intentionally disabled in this build.
+            // Announcements are not updates; they still load after the first
+            // feed has had the network to itself.
             delay(3_000)
-            AppUpdateChecker.check(getApplication())
-            // After the update lookup, so the update popup is the one that
-            // lands first when both are due; the announcement waits for it.
-            delay(2_500)
             AppAnnouncements.check(getApplication())
         }
     }
