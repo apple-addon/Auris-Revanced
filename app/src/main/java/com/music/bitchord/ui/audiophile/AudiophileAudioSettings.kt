@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
@@ -106,7 +108,12 @@ fun AudiophileAudioSettingsScreen(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = { AudiophileTopBar(title, callbacks.navigation.onBack) },
     ) { contentPadding ->
-        Box(modifier = Modifier.fillMaxSize().padding(contentPadding)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+                .navigationBarsPadding(),
+        ) {
             when (uiState.page) {
                 AudiophileAudioPage.HOME -> AudiophileHomePage(callbacks.navigation)
                 AudiophileAudioPage.AUDIO_INFO -> AudioInfoPage(
@@ -183,7 +190,10 @@ fun AudiophileAudioSettingsScreen(
 private fun AudiophileTopBar(title: String, onBack: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 4.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {

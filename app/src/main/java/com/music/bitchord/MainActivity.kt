@@ -5673,7 +5673,10 @@ private fun RootPage(
                             color = MaterialTheme.colorScheme.background,
                         ) {
                             AudiophileAudioScreen(
-                                contentPadding = listPadding,
+                                // Full-screen dialog: its own Scaffold owns the
+                                // top bar and system insets. The root list
+                                // padding here made the page a small inset box.
+                                contentPadding = PaddingValues(0.dp),
                                 initialPage = page,
                                 onExit = { nav.settingsSubScreen = null },
                             )
