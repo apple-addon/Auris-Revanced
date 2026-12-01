@@ -95,6 +95,9 @@ class DspChain(
         loudness.onStreamBoundary()
     }
 
+    /** True while the first tap packet is still being primed. */
+    fun isPawsSkippingOutput(): Boolean = pawsRequested() && paws.isSkippingOutput()
+
     /**
      * Whether [process] would return the block byte-identical, i.e. every stage
      * is idle. Read on the audio thread once per decoder buffer; when true and

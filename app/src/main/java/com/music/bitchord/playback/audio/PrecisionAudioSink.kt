@@ -222,6 +222,8 @@ class PrecisionAudioSink(
      */
     private var timestampedInputTimeUs: Long = C.TIME_UNSET
     private var framesEmittedForInput: Long = 0L
+    /** Input discarded while PAWS primes; subtract from output PTS to stay exact. */
+    private var pawsPreRollOffsetUs: Long = 0L
 
     /**
      * Whether audio has flowed since the last flush — which is what tells a
@@ -607,6 +609,7 @@ class PrecisionAudioSink(
         passthroughBuffer = null
         timestampedInputTimeUs = C.TIME_UNSET
         framesEmittedForInput = 0L
+        pawsPreRollOffsetUs = 0L
         if (startExclusiveIfWanted(format)) exclusiveAdoptionSuppressed = true
         requireExclusiveForRawDsd(format)
     }
@@ -904,6 +907,20 @@ class PrecisionAudioSink(
                 scaleBlock(audioBlock, userGain)
             }
 
+            // The first tap packets do not exist yet. Do not start AudioTrack
+            // on silence: skip the block and subtract the priming time from the
+            // first real PTS so the seek still lands exactly where asked.
+            if (!skipDsp && dspChain.isPawsSkippingOutput()) {
+                if (configuredSampleRate > 0) {
+                    pawsPreRollOffsetUs += Util.sampleCountToDurationUs(
+                        decodedFrames.toLong(),
+                        configuredSampleRate,
+                    )
+                }
+                framesEmittedForInput += decodedFrames
+                continue
+            }
+
             // Phase 4.5 cascade gate: on the CASCADE route the Float32 block is
             // quantized to S32_LE only after the one-way <=0 dB headroom AND a
             // limiter proof peak<=1.0f. Without both, the block is never
@@ -938,7 +955,12 @@ class PrecisionAudioSink(
             )
             outputByteBuffer.flip()
 
-            val blockTimeUs = advanceTimestamp(presentationTimeUs, framesEmittedForInput)
+            val advanced = advanceTimestamp(presentationTimeUs, framesEmittedForInput)
+            val blockTimeUs = if (advanced == C.TIME_UNSET) {
+                advanced
+            } else {
+                advanced - pawsPreRollOffsetUs
+            }
             if (blockTimeUs != C.TIME_UNSET && configuredSampleRate > 0) {
                 processedEndUs = blockTimeUs + Util.sampleCountToDurationUs(decodedFrames.toLong(), configuredSampleRate)
             }
@@ -1021,6 +1043,7 @@ class PrecisionAudioSink(
         pendingAccessUnitCount = 0
         timestampedInputTimeUs = C.TIME_UNSET
         framesEmittedForInput = 0L
+        pawsPreRollOffsetUs = 0L
         passthroughBuffer = null
         passthroughPresentationTimeUs = C.TIME_UNSET
         passthroughAccessUnitCount = 0
@@ -1074,6 +1097,7 @@ class PrecisionAudioSink(
         pendingAccessUnitCount = 0
         timestampedInputTimeUs = C.TIME_UNSET
         framesEmittedForInput = 0L
+        pawsPreRollOffsetUs = 0L
         passthroughBuffer = null
         passthroughPresentationTimeUs = C.TIME_UNSET
         passthroughAccessUnitCount = 0

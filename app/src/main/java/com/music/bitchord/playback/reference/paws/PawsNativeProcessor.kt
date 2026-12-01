@@ -59,6 +59,10 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
     /** A few milliseconds of ramp after every reopen; kills the seek start step. */
     private var fadeInRemaining = 0
     private var fadeInTotal = 1
+    /** No tap PCM yet: the sink must not start AudioTrack on silence. */
+    private var preRoll = false
+    private var preRollFrames = 0L
+    @Volatile private var skippingOutput = false
 
     override fun configure(sampleRateHz: Int, channelCount: Int) {
         require(sampleRateHz > 0 && channelCount in 1..8)
@@ -122,6 +126,7 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
         clearPending()
         resetMetrics()
         beginFadeIn()
+        beginPreRoll()
         PawsTrace.event(
             "PAWS.PROCESSOR",
             "configured in ${SystemClock.elapsedRealtime() - configureMs}ms bypassed=false",
@@ -167,6 +172,29 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
                 // downstream sink gets silence only to keep ExoPlayer's clock.
                 block.samples.fill(0f, 0, samples)
             } else {
+                if (preRoll) {
+                    preRollFrames += block.frameCount
+                    val target = preRollTargetBytes(host)
+                    fillPending(host, target)
+                    if (pendingWrite - pendingRead >= target) {
+                        preRoll = false
+                    } else if (preRollFrames * 1000L / sampleRate < PRE_ROLL_TIMEOUT_MS) {
+                        // Do not write silence into AudioTrack: let the sink
+                        // skip until enough real tap PCM is buffered.
+                        skippingOutput = true
+                        blockCount++
+                        maybeLogStats()
+                        block.reset(samples / channels)
+                        return
+                    } else {
+                        PawsTrace.warn(
+                            "PAWS.PROCESSOR",
+                            "pre-roll timed out after ${preRollFrames * 1000L / sampleRate}ms",
+                        )
+                        preRoll = false
+                    }
+                }
+                skippingOutput = false
                 drain(host, block.samples, samples)
                 captureWarmupFingerprint(block.samples, samples)
                 applyFadeIn(block.samples, samples)
@@ -340,6 +368,44 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
         fadeInRemaining = frames
     }
 
+    /** True while the sink should discard this block instead of writing silence. */
+    fun isSkippingOutput(): Boolean = preRoll && skippingOutput
+
+    private fun beginPreRoll() {
+        preRoll = true
+        preRollFrames = 0L
+        skippingOutput = false
+    }
+
+    /** Two tap packets, capped below the pending buffer, before AudioTrack starts. */
+    private fun preRollTargetBytes(host: PawsHostRuntime): Int {
+        val packetFrames = host.vendorPacketFrames()
+        val packetBytes = if (packetFrames > 0) {
+            packetFrames * tapBytesPerSample
+        } else {
+            28_800
+        }
+        return (packetBytes * 2).coerceAtMost(pending.capacity() * 3 / 4)
+    }
+
+    private fun fillPending(host: PawsHostRuntime, targetBytes: Int) {
+        while (pendingWrite - pendingRead < targetBytes) {
+            val result = host.readPcm(readBuffer, ownerToken)
+            if (result < 0) error("PAWS output.cc read error=$result")
+            if (result == 0) return
+            check(result % tapBytesPerSample == 0) {
+                "PAWS output is not ${PawsPcmPipeFormat.name(tapFormat)} aligned: $result"
+            }
+            check(result <= pending.capacity() - pendingWrite) {
+                "PAWS output pending buffer overflow"
+            }
+            readBuffer.position(0).limit(result)
+            pending.position(pendingWrite)
+            pending.put(readBuffer)
+            pendingWrite += result
+        }
+    }
+
     private fun applyFadeIn(samples: FloatArray, count: Int) {
         if (fadeInRemaining <= 0) return
         val end = minOf(count, fadeInRemaining)
@@ -419,6 +485,7 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
         host.openPcm(sampleRate, channels, ownerToken, pcmFormat, sinkMode)
         lastOpenMs = now
         beginFadeIn()
+        beginPreRoll()
     }
 
     override fun reset() {
@@ -434,6 +501,8 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
         clearPending()
         resetMetrics()
         fadeInRemaining = 0
+        preRoll = false
+        skippingOutput = false
         lastOpenMs = 0L
     }
 
@@ -453,5 +522,6 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
         private const val TAG = "PawsNativeProcessor"
         private const val FRAME_BYTES = 256 * 1024
         private const val STALL_TIMEOUT_MS = 12_000L
+        private const val PRE_ROLL_TIMEOUT_MS = 2_000L
     }
 }
