@@ -93,7 +93,6 @@ object AudioFidelity {
     private const val EQUALIZER_POINTS = 8
     private const val SPATIAL_POINTS = 8
     private const val VOCAL_CUT_POINTS = 8
-    private const val JAMES_DSP_POINTS = 8
 
     fun assess(inputs: Inputs): Assessment {
         val deductions = mutableListOf<Deduction>()
@@ -108,10 +107,14 @@ object AudioFidelity {
                 Deduction("System mixer is in the path", MIXED_PATH_POINTS)
         }
 
-        if (inputs.routeKind == AudioRouting.Kind.PHONE) {
+        // When the userspace session owns the DAC, the platform AudioTrack is
+        // only the speaker-delegated PAL (UsbExclusiveArbiter routes the phone
+        // speaker to the USB device); the phone/Bluetooth penalties describe a
+        // path that is not carrying the audio and must not be applied.
+        if (!inputs.exclusiveUsbActive && inputs.routeKind == AudioRouting.Kind.PHONE) {
             deductions += Deduction("Built-in speaker path", PHONE_PATH_POINTS)
         }
-        if (inputs.routeKind == AudioRouting.Kind.BLUETOOTH) {
+        if (!inputs.exclusiveUsbActive && inputs.routeKind == AudioRouting.Kind.BLUETOOTH) {
             deductions += Deduction("Bluetooth re-encodes the stream", BLUETOOTH_CODEC_POINTS)
         }
         if (inputs.dspAvailable && !inputs.outputExact) {
@@ -153,9 +156,9 @@ object AudioFidelity {
                 if (inputs.vocalCutActive) {
                     add("Vocal cut" to VOCAL_CUT_POINTS)
                 }
-                if (inputs.jamesDspActive) {
-                    add("JamesDSP" to JAMES_DSP_POINTS)
-                }
+                // JamesDSP is deliberately absent: it was disconnected from the
+                // active processor chain (Stage-1), so a stale enabled flag
+                // must not penalize a path it no longer touches.
                 if (inputs.simAtmosActive) {
                     add("Simulated Dolby Atmos" to SPATIAL_POINTS)
                 }

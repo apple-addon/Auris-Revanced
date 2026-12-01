@@ -15,6 +15,9 @@ import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.data.settings.UnifiedMasterTopology
 import com.music.bitchord.playback.audio.drivers.OutputDriver
 import com.music.bitchord.playback.usb.UsbExclusiveArbiter
+import com.music.bitchord.ui.reference.MsebState
+import com.music.bitchord.ui.reference.PeqState
+import com.music.bitchord.ui.reference.PowerampEqState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,6 +41,9 @@ class AurisAudioOutputProviderTest {
     private var previousFixedRate = 0
     private lateinit var previousEngineMode: AudioEngineMode
     private lateinit var previousTopology: UnifiedMasterTopology
+    private lateinit var previousPawsModules: PowerampEqState
+    private lateinit var previousMseb: MsebState
+    private lateinit var previousPeq: PeqState
 
     /** Router whose engines are "loaded" so HIBY_ONLY/CASCADE routes resolve. */
     private fun testRouter() = UnifiedAudioGraphRouter(
@@ -63,8 +69,16 @@ class AurisAudioOutputProviderTest {
         AppSettings.qualityOptions.value = true
         AppSettings.outputDriver.value = OutputDriver.AUDIO_TRACK
         AppSettings.hibyFixedOutputRateHz.value = 0
+        previousPawsModules = AppSettings.powerampEqState.value
+        previousMseb = AppSettings.hibyMsebState.value
+        previousPeq = AppSettings.hibyPeqState.value
         AppSettings.audioEngineMode.value = AudioEngineMode.UNIFIED_MASTER
         AppSettings.unifiedMasterTopology.value = UnifiedMasterTopology.HIBY_ONLY
+        // The module switches decide the route; these tests exercise the HiBy
+        // terminal, so PAWS modules are off and the HiBy PEQ switch is on.
+        AppSettings.powerampEqState.value = PowerampEqState(equEnabled = false, toneEnabled = false)
+        AppSettings.hibyMsebState.value = MsebState(enabled = false)
+        AppSettings.hibyPeqState.value = PeqState(enabled = true)
     }
 
     @After
@@ -75,6 +89,9 @@ class AurisAudioOutputProviderTest {
         AppSettings.hibyFixedOutputRateHz.value = previousFixedRate
         AppSettings.audioEngineMode.value = previousEngineMode
         AppSettings.unifiedMasterTopology.value = previousTopology
+        AppSettings.powerampEqState.value = previousPawsModules
+        AppSettings.hibyMsebState.value = previousMseb
+        AppSettings.hibyPeqState.value = previousPeq
     }
 
     @Test
@@ -305,6 +322,18 @@ class AurisAudioOutputProviderTest {
     }
 
     @Test
+    fun `buffer telemetry stays inside the 10 to 80 ms transport band`() {
+        assertEquals(0, AurisAudioOutputProvider.clampBufferTelemetryMs(0))
+        assertEquals(10, AurisAudioOutputProvider.clampBufferTelemetryMs(4))
+        assertEquals(10, AurisAudioOutputProvider.clampBufferTelemetryMs(10))
+        assertEquals(37, AurisAudioOutputProvider.clampBufferTelemetryMs(37))
+        assertEquals(80, AurisAudioOutputProvider.clampBufferTelemetryMs(80))
+        // A decoder/prefetch buffer (e.g. 4000 ms) must never leak into the
+        // sink row as a 4-second "buffer".
+        assertEquals(80, AurisAudioOutputProvider.clampBufferTelemetryMs(4000))
+    }
+
+    @Test
     fun `PURE_BIT_PERFECT route negotiates integer PCM for the decent UAC2 driver and rejects float`() {
         AppSettings.audioEngineMode.value = AudioEngineMode.PURE_BIT_PERFECT
         val provider = provider()
@@ -362,6 +391,8 @@ class AurisAudioOutputProviderTest {
     @Test
     fun `CASCADE route forces S32_LE on the output config and keeps float fail-closed`() {
         AppSettings.unifiedMasterTopology.value = UnifiedMasterTopology.CASCADE
+        // Both engines have modules ON: the only honest route is the cascade.
+        AppSettings.powerampEqState.value = PowerampEqState(equEnabled = true, toneEnabled = false)
         val provider = provider()
         try {
             // The cascade transport is S32_LE: whatever integer PCM Media3

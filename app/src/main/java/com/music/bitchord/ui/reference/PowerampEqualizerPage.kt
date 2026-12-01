@@ -62,11 +62,12 @@ internal fun PowerampEqualizerPage(
     onOpenPresets: () -> Unit,
     onOpenBandEditor: (Int) -> Unit,
     onPresetAction: (ReferencePresetAction, AudioPreset?) -> Unit,
+    processing: PowerampProcessingState = PowerampProcessingState.LIVE,
 ) {
     val bands = state.bands
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ReferenceSection(title = "Status") {
-            PowerampLiveStatusRow(state)
+            PowerampLiveStatusRow(state, processing)
             PowerampProcessingSwitches(state, onStateChange)
             PowerampPresetPill(
                 presets = presets,
@@ -243,13 +244,19 @@ private fun PowerampPresetMenuItem(label: String, onClick: () -> Unit) {
     DropdownMenuItem(text = { Text(label) }, onClick = onClick)
 }
 
-/** One-line live readout of the hub: processing state, mode, band count, channel and preamp. */
+/**
+ * One-line readout of the hub: real processing state (never saved masquerading as live),
+ * mode, band count, channel and preamp.
+ */
 @Composable
-private fun PowerampLiveStatusRow(state: PowerampEqState) {
-    val dotColor = if (state.equEnabled) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+private fun PowerampLiveStatusRow(
+    state: PowerampEqState,
+    processing: PowerampProcessingState,
+) {
+    val dotColor = when {
+        !processing.live -> MaterialTheme.colorScheme.onSurfaceVariant
+        state.equEnabled -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.tertiary
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -260,7 +267,11 @@ private fun PowerampLiveStatusRow(state: PowerampEqState) {
         }
         Text(
             text = buildString {
-                append(if (state.equEnabled) "Live" else "Bypassed")
+                when {
+                    !processing.live -> append(processing.label)
+                    state.equEnabled -> append("Live")
+                    else -> append("Live · EQ bypassed")
+                }
                 append(" · ")
                 append(if (state.parametricMode) "Parametric" else "Graphic")
                 append(" · ")

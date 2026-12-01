@@ -18,6 +18,8 @@
 #include <poll.h>
 #include <unistd.h>
 
+#include "../auris_native_bridge/loaded_image.h"
+
 namespace {
 
 // ---------------------------------------------------------------------------
@@ -395,7 +397,7 @@ struct VaEntry {
     uintptr_t getSamplesOffset;
 };
 [[maybe_unused]] constexpr VaEntry VA_TABLE[] = {
-    {"b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524", 0x31b488},
+    {"adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6", 0x31b488},
 };
 
 [[maybe_unused]] const VaEntry *findVaEntry(const std::string &sha256) {
@@ -468,14 +470,15 @@ Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsPrepa
     env->ReleaseStringUTFChars(expectedSha256, shaChars);
     for (char &c : expected) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
 
-    // RTLD_NOLOAD: the engine must already be loaded in this process.
-    dlerror();
-    void *handle = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL | RTLD_NOLOAD);
-    if (!handle) {
-        const char *error = dlerror();
+    // Resolve the mapped image process-wide. The host loads the core through
+    // its own DexClassLoader linker namespace, where dlopen(RTLD_NOLOAD) from
+    // this library cannot see it. dl_iterate_phdr covers every namespace.
+    auris::LoadedImage image;
+    std::string image_error;
+    if (!auris::findLoadedImage(path, &image, &image_error) || image.base == 0) {
         __android_log_print(ANDROID_LOG_ERROR, TAG,
-                "nativePawsPrepareTap dlopen(%s, RTLD_NOLOAD): %s",
-                path.c_str(), error ? error : "not loaded");
+                "nativePawsPrepareTap findLoadedImage(%s): %s", path.c_str(),
+                image_error.empty() ? "zero load bias" : image_error.c_str());
         return PAWS_ERR_NOT_LOADED;
     }
 
@@ -483,7 +486,6 @@ Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsPrepa
     // native_get_samples VA is verified only for arm64-v8a.
     __android_log_print(ANDROID_LOG_ERROR, TAG,
             "nativePawsPrepareTap: native_get_samples VA is verified only for arm64-v8a");
-    dlclose(handle);
     return PAWS_ERR_VA_DRIFT;
 #else
     // Bind the on-disk bytes to a verified VA: the file hash must equal the
@@ -493,23 +495,16 @@ Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsPrepa
     if (!entry) {
         __android_log_print(ANDROID_LOG_ERROR, TAG,
                 "nativePawsPrepareTap: VA drift/hash mismatch for %s", path.c_str());
-        dlclose(handle);
         return PAWS_ERR_VA_DRIFT;
     }
 
-    dlerror();
-    void *anchor = dlsym(handle, "JNI_OnLoad");
-    Dl_info info{};
-    if (!anchor || dladdr(anchor, &info) == 0 || !info.dli_fbase) {
-        __android_log_print(ANDROID_LOG_ERROR, TAG,
-                "nativePawsPrepareTap: JNI_OnLoad anchor failed for %s", path.c_str());
-        dlclose(handle);
-        return PAWS_ERR_VA_DRIFT;
-    }
-    auto fn = reinterpret_cast<GetSamples>(
-            static_cast<uint8_t *>(info.dli_fbase) + entry->getSamplesOffset);
-    dlclose(handle); // RTLD_NOLOAD handle: only drops this reference
+    auto fn = reinterpret_cast<GetSamples>(reinterpret_cast<void *>(
+            image.base + entry->getSamplesOffset));
+    if (!fn) return PAWS_ERR_VA_DRIFT;
     g_get_samples.store(fn, std::memory_order_release);
+    __android_log_print(ANDROID_LOG_INFO, TAG,
+            "nativePawsPrepareTap: %s base=%p native_get_samples=%p", path.c_str(),
+            reinterpret_cast<void *>(image.base), reinterpret_cast<void *>(fn));
     return PAWS_OK;
 #endif
 }
@@ -557,6 +552,19 @@ JNIEXPORT jlong JNICALL
 Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsCurrentGeneration(
         JNIEnv *, jobject) {
     return g_generation.load(std::memory_order_acquire);
+}
+
+// Direct-sink mode: Pipeline2.native_request_open receives this read end as the
+// optional ParcelFileDescriptor argument and opens "pipe:<fd>". The bridge keeps
+// the write end and the WAV header is already queued, so PAWS decodes the same
+// PCM the tap path produces.
+JNIEXPORT jint JNICALL
+Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativePawsInputFd(
+        JNIEnv *, jobject) {
+    ReaderGuard guard;
+    PawsInput *input = g_input.load(std::memory_order_acquire);
+    if (!input) return -1;
+    return input->readFd;
 }
 
 JNIEXPORT jint JNICALL

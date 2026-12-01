@@ -23,6 +23,7 @@ internal interface PawsBridgeBackend {
     fun prepareTap(path: String, sha256: String)
     fun openInput(sampleRate: Int, channels: Int, pcmFormat: Int): Int
     fun currentGeneration(): Long
+    fun inputFd(): Int
     fun writeInput(buffer: ByteBuffer, byteOffset: Int, byteCount: Int, generation: Long): Int
     fun prepareOutput(generation: Long, frameBytes: Int): Int
     fun readOutput(generation: Long, nativeRef: Long, frameBytes: Int, destination: ByteBuffer): Int
@@ -36,6 +37,7 @@ internal object PawsBridgeApi {
         "nativePawsPrepareTap",
         "nativePawsOpenInput",
         "nativePawsCurrentGeneration",
+        "nativePawsInputFd",
         "nativePawsWriteInput",
         "nativePawsPrepareOutput",
         "nativePawsReadOutput",
@@ -61,6 +63,9 @@ internal object NativeBridgeBackend : PawsBridgeBackend {
 
     override fun currentGeneration(): Long =
         ReferenceNativeBridge.nativePawsCurrentGeneration()
+
+    override fun inputFd(): Int =
+        ReferenceNativeBridge.nativePawsInputFd()
 
     override fun writeInput(buffer: ByteBuffer, byteOffset: Int, byteCount: Int, generation: Long): Int =
         ReferenceNativeBridge.nativePawsWriteInput(buffer, byteOffset, byteCount, generation)

@@ -31,9 +31,17 @@ object ReferenceNativeBridge {
     external fun nativePawsPrepareTap(absoluteCorePath: String, expectedSha256: String): Int
     external fun nativePawsOpenInput(sampleRate: Int, channels: Int, pcmFormat: Int): Int
     external fun nativePawsCurrentGeneration(): Long
+    external fun nativePawsInputFd(): Int
     external fun nativePawsWriteInput(buffer: ByteBuffer, byteOffset: Int, byteCount: Int, generation: Long): Int
     external fun nativePawsPrepareOutput(generation: Long, frameBytes: Int): Int
     external fun nativePawsReadOutput(generation: Long, nativeRef: Long, frameBytes: Int, destination: ByteBuffer): Int
     external fun nativePawsClose(generation: Long)
     external fun nativePawsErrorText(code: Int): String
+
+    /**
+     * Installs a `java.lang.Object` instance field through JNI. ART rejects
+     * reflective writes to final fields; JNI field writes intentionally bypass
+     * that access check. Used only for the PAWS host's private lock object.
+     */
+    external fun nativeSetObjectField(target: Any, name: String, signature: String, value: Any): Int
 }

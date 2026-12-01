@@ -13,26 +13,37 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.R
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.playback.AudioOutputStatus
+import com.music.bitchord.playback.audio.drivers.DsdOutputMode
+import com.music.bitchord.playback.audio.drivers.OutputDriver
 
 internal val AudioEngineMode.title: String
     get() = when (this) {
@@ -79,6 +90,8 @@ fun AudioSettingsHub(
     onEvent: (AudioSettingsHubEvent) -> Unit,
     onLaunchEditor: (AudioSettingsPage) -> Unit,
     onDismiss: () -> Unit,
+    onSources: () -> Unit = {},
+    onRequestSeamlessUpgrade: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -107,6 +120,18 @@ fun AudioSettingsHub(
 
         HorizontalDivider()
         NativeSettingBadges(states = state.nativeStates)
+
+        HorizontalDivider()
+        PlaybackBasicsSection(
+            onSources = {
+                onDismiss()
+                onSources()
+            },
+            onRequestSeamlessUpgrade = {
+                onDismiss()
+                onRequestSeamlessUpgrade()
+            },
+        )
 
         HorizontalDivider()
         EDITOR_PAGES.forEach { (page, title) ->
@@ -190,6 +215,8 @@ private fun EngineModePicker(
 @Composable
 private fun HubEntryRow(
     title: String,
+    subtitle: String? = null,
+    value: String? = null,
     onClick: () -> Unit,
 ) {
     Surface(
@@ -202,12 +229,27 @@ private fun HubEntryRow(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (value != null) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = null,
@@ -218,20 +260,286 @@ private fun HubEntryRow(
 }
 
 /**
- * Full-screen hub. Owns the hub's [AudioSettingsUiState] and feeds it the live
- * signal path; editors stay full-screen launches via [onLaunchEditor].
+ * Streaming/playback basics that used to sit as a maze of top-level rows in
+ * Settings → Audio. The hub is now the single Audio entry, so these controls
+ * live here; audio-engine configuration lives in the full-screen editors.
+ */
+@Composable
+private fun PlaybackBasicsSection(
+    onSources: () -> Unit,
+    onRequestSeamlessUpgrade: () -> Unit,
+) {
+    val offlineOn by AppSettings.offlineMode.collectAsStateWithLifecycle()
+    val detectedOffline by AppSettings.effectiveOffline.collectAsStateWithLifecycle()
+    val loudness by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
+    val loudnessSpeaker by AppSettings.loudnessOffOnSpeaker.collectAsStateWithLifecycle()
+    val seamless by AppSettings.seamlessQualityUpgrade.collectAsStateWithLifecycle()
+    val autoUpgrade by AppSettings.effectiveAutoUpgradeLocalStorage.collectAsStateWithLifecycle()
+    val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
+    val dsdOutputMode by AppSettings.dsdOutputMode.collectAsStateWithLifecycle()
+    val bitPerfect by AppSettings.bitPerfect.collectAsStateWithLifecycle()
+    val outputDriver by AppSettings.outputDriver.collectAsStateWithLifecycle()
+    var showOutputDrivers by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = "Playback & streaming",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.SemiBold,
+        )
+        HubEntryRow(
+            title = stringResource(R.string.source),
+            subtitle = stringResource(R.string.sources_subtitle),
+            onClick = onSources,
+        )
+        HubSwitchRow(
+            label = stringResource(R.string.offline_mode),
+            subtitle = stringResource(R.string.offline_mode_subtitle),
+            badge = when {
+                offlineOn -> stringResource(R.string.in_use)
+                detectedOffline -> stringResource(R.string.offline_mode_detected)
+                else -> null
+            },
+            checked = offlineOn,
+            onCheckedChange = AppSettings::setOfflineMode,
+        )
+        HubSwitchRow(
+            label = stringResource(R.string.loudness_normalization),
+            subtitle = stringResource(R.string.loudness_normalization_subtitle),
+            checked = loudness,
+            onCheckedChange = AppSettings::setLoudnessNormalization,
+        )
+        HubSwitchRow(
+            label = stringResource(R.string.loudness_off_on_speaker),
+            checked = loudnessSpeaker,
+            onCheckedChange = AppSettings::setLoudnessOffOnSpeaker,
+        )
+        HubSwitchRow(
+            label = stringResource(R.string.seamless_quality_upgrades),
+            subtitle = stringResource(R.string.seamless_quality_upgrades_subtitle),
+            checked = seamless,
+            onCheckedChange = { enabled ->
+                if (enabled) {
+                    onRequestSeamlessUpgrade()
+                } else {
+                    AppSettings.setSeamlessQualityUpgrade(false)
+                }
+            },
+        )
+        HubSwitchRow(
+            label = stringResource(R.string.auto_upgrade_local_storage),
+            subtitle = stringResource(
+                if (detectedOffline) {
+                    R.string.auto_upgrade_local_storage_offline_subtitle
+                } else {
+                    R.string.auto_upgrade_local_storage_subtitle
+                },
+            ),
+            checked = autoUpgrade,
+            enabled = !detectedOffline,
+            onCheckedChange = AppSettings::setAutoUpgradeLocalStorage,
+        )
+        HubSegmentedControl(
+            label = stringResource(R.string.output_precision),
+            options = OutputPcmMode.entries.map(OutputPcmMode::label),
+            selectedIndex = OutputPcmMode.entries.indexOf(outputPcmMode),
+            onSelect = { AppSettings.setOutputPcmMode(OutputPcmMode.entries[it]) },
+        )
+        HubSegmentedControl(
+            label = "DSD output",
+            options = DsdOutputMode.entries.map(DsdOutputMode::label),
+            selectedIndex = DsdOutputMode.entries.indexOf(dsdOutputMode),
+            onSelect = { AppSettings.setDsdOutputMode(DsdOutputMode.entries[it]) },
+            subtitle = if (bitPerfect || outputDriver == OutputDriver.USB_EXCLUSIVE) {
+                "SACD ISO: ${dsdOutputMode.label} requested. Unsupported DAC formats fail closed."
+            } else {
+                "PCM fallback. Packed DoP/raw DSD requires Bit-perfect or USB Exclusive."
+            },
+        )
+        HubEntryRow(
+            title = "Output driver",
+            value = outputDriver.label,
+            onClick = { showOutputDrivers = true },
+        )
+    }
+    if (showOutputDrivers) {
+        AlertDialog(
+            onDismissRequest = { showOutputDrivers = false },
+            title = { Text("Output driver") },
+            text = {
+                Column {
+                    OutputDriver.entries.forEach { driver ->
+                        TextButton(
+                            onClick = {
+                                AppSettings.setOutputDriver(driver)
+                                showOutputDrivers = false
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(driver.label)
+                                    Text(
+                                        driver.sharingLabel,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (driver == outputDriver) {
+                                    Icon(
+                                        Icons.Rounded.Check,
+                                        contentDescription = stringResource(R.string.selected),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showOutputDrivers = false }) {
+                    Text(stringResource(R.string.done))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun HubSwitchRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    subtitle: String? = null,
+    badge: String? = null,
+    enabled: Boolean = true,
+) {
+    Surface(
+        onClick = { if (enabled) onCheckedChange(!checked) },
+        enabled = enabled,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (badge != null) {
+                        Text(
+                            text = " · $badge",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                enabled = enabled,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HubSegmentedControl(
+    label: String,
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    subtitle: String? = null,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            options.forEachIndexed { index, option ->
+                val selected = index == selectedIndex
+                Surface(
+                    onClick = { onSelect(index) },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    contentColor = if (selected) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                ) {
+                    Text(
+                        text = option,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+            }
+        }
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * Full-screen hub. The engine mode is read from the authoritative persisted
+ * [AppSettings.audioEngineMode] every time the hub opens and on every change,
+ * so a PURE_BIT_PERFECT choice survives close/reopen/track changes. It also
+ * refreshes real diagnostics when opened.
  */
 @Composable
 fun AudioSettingsHubScreen(
     onDismiss: () -> Unit,
     onLaunchEditor: (AudioSettingsPage) -> Unit,
+    onSources: () -> Unit = {},
+    onRequestSeamlessUpgrade: () -> Unit = {},
     initialState: AudioSettingsUiState = AudioSettingsUiState(),
 ) {
-    var state by remember { mutableStateOf(initialState) }
+    val context = LocalContext.current
+    val authoritativeMode by AppSettings.audioEngineMode.collectAsStateWithLifecycle()
+    var state by remember {
+        mutableStateOf(initialState.copy(mode = authoritativeMode.toUiMode()))
+    }
+    var diagnosticsRequest by remember { mutableIntStateOf(0) }
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
+
+    LaunchedEffect(authoritativeMode) {
+        state = state.copy(mode = authoritativeMode.toUiMode())
+    }
     LaunchedEffect(outputStatus) {
         state = state.reduce(
             AudioSettingsHubEvent.SignalPathUpdated(outputStatus.toSignalPathStages()),
+        )
+    }
+    LaunchedEffect(diagnosticsRequest) {
+        state = state.reduce(
+            AudioSettingsHubEvent.DiagnosticsUpdated(AudioDiagnosticsCollector.collect(context)),
         )
     }
     Dialog(
@@ -247,9 +555,21 @@ fun AudioSettingsHubScreen(
         ) {
             AudioSettingsHub(
                 state = state,
-                onEvent = { state = state.reduce(it) },
+                onEvent = { event ->
+                    val previousMode = state.mode
+                    val next = state.reduce(event)
+                    state = next
+                    if (next.mode != previousMode) {
+                        AppSettings.setAudioEngineMode(next.mode.toSettingsMode())
+                    }
+                    if (event == AudioSettingsHubEvent.OpenDialog(AudioSettingsDialog.Diagnostics)) {
+                        diagnosticsRequest += 1
+                    }
+                },
                 onLaunchEditor = onLaunchEditor,
                 onDismiss = onDismiss,
+                onSources = onSources,
+                onRequestSeamlessUpgrade = onRequestSeamlessUpgrade,
             )
         }
     }

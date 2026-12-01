@@ -54,7 +54,6 @@ internal class SettingsSheets {
     var confirmImport by mutableStateOf(false)
     var confirmClearSongCache by mutableStateOf(false)
     var showBlockedArtists by mutableStateOf(false)
-    var showJamesDsp by mutableStateOf(false)
     var showPerformanceWarning by mutableStateOf(false)
     var showPerformanceConfirmation by mutableStateOf(false)
     var showSeamlessUpgradeConfirmation by mutableStateOf(false)
@@ -98,10 +97,6 @@ internal fun SettingsDialogs(
 
     if (sheets.showFontSheet) {
         FontSheet(onDismiss = { sheets.showFontSheet = false })
-    }
-
-    if (sheets.showJamesDsp) {
-        JamesDspSheet(onDismiss = { sheets.showJamesDsp = false })
     }
 
     sheets.pickingQuality?.let { target ->

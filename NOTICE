@@ -136,13 +136,21 @@ plugins, and auto_eq.db. These are not clean-room replacement DSP engines.
 Exact artifact identities, sizes, ELF metadata, and source revisions are recorded
 in docs/native_audit/provenance.json. In particular:
   libauriscore.so (arm64-v8a)
-    SHA-256 b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524
+    SHA-256 adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6
   libhibyservice.so (arm64-v8a)
     SHA-256 dce9a1a682dfc76b682a69eb75226019cbe2d1a827bad038b0a4c8ca81b931fe
   paws_host.apk
-    SHA-256 94b419babea5ad7bf6b94803bc7fb2a595e7d5dff52ccb7e3ca6be73a96cc69a
+    SHA-256 3e39095d3aa14486bc0396bbf6aeb7aa6d1f30874a80252a20a0259af227c730
   hiby_host.apk
     SHA-256 0efb9a381ee3e003328d240c59d5b4e6ed15b872aae7d397e75b6b02baa077c3
+
+The PAWS host APK contains one host-only compatibility shape,
+com.maxmpz.audioplayer.Sync, generated from com.auris.audioplayer.Sync with only
+the class's own references renamed. It exists solely so libauriscore's exact JNI
+descriptor check can resolve the vendor's original class name. Every other
+reference remains com.auris.*. This is not a legacy playback path, does not
+contain DSP implementation, and ships no com.maxmpz app source, libpowerampcore,
+or second native engine.
 
 This provenance notice does not grant rights beyond those supplied with the
 original third-party payloads and does not represent those payloads as original

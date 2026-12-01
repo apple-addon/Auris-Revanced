@@ -35,6 +35,79 @@ object AudiophileOutputRouting {
      * Runtime ACTIVE markers on routes which are no longer selected are retired; independent
      * device configuration and the separate Cast route are left intact.
      */
+    /**
+     * Fills the live availability the Outputs screens show on open.
+     *
+     * Every route and profile gets a measured status: ACTIVE for the reported
+     * device, AVAILABLE for routes/devices that are supported but not the
+     * reported sink. UNKNOWN is retired — the device-confirmed defect was rows
+     * reading "Status unknown" until a track happened to start.
+     */
+    fun applyRuntimeOutputs(
+        state: AudiophileAudioState,
+        activeKind: OutputDeviceKind?,
+        deviceName: String,
+        actualRateHz: Int?,
+        actualFormat: OutputSampleFormat?,
+    ): AudiophileAudioState {
+        val reconciled = reconcile(state)
+        val selectedRouteId = routeFor(reconciled.outputDriver)
+        val reportedName = deviceName.ifBlank { "system default" }
+        return reconciled.copy(
+            outputs = reconciled.outputs.map { route ->
+                val selected = route.id == selectedRouteId
+                route.copy(
+                    status = when {
+                        route.id == AudioOutputRouteId.CHROMECAST && route.enabled ->
+                            OutputConnectionStatus.CONNECTED
+                        selected -> OutputConnectionStatus.ACTIVE
+                        else -> OutputConnectionStatus.AVAILABLE
+                    },
+                    statusDetail = if (selected && route.id != AudioOutputRouteId.CHROMECAST) {
+                        "Active device: $reportedName"
+                    } else {
+                        ""
+                    },
+                    profiles = route.profiles.map { profile ->
+                        val active = selected && when (profile.kind) {
+                            OutputDeviceKind.NAMED -> profile.name == deviceName
+                            else -> profile.kind == activeKind
+                        }
+                        when {
+                            active -> profile.copy(
+                                connectionStatus = OutputConnectionStatus.ACTIVE,
+                                statusDetail = runtimeRateDetail(profile.sampleRateHz, actualRateHz),
+                                actualSampleRateHz = actualRateHz,
+                                actualSampleFormat = actualFormat,
+                            )
+                            selected -> profile.copy(
+                                connectionStatus = OutputConnectionStatus.AVAILABLE,
+                                statusDetail = "Supported route; active device is $reportedName",
+                                actualSampleRateHz = null,
+                                actualSampleFormat = null,
+                            )
+                            else -> profile.copy(
+                                connectionStatus = OutputConnectionStatus.AVAILABLE,
+                                statusDetail = "",
+                                actualSampleRateHz = null,
+                                actualSampleFormat = null,
+                            )
+                        }
+                    },
+                )
+            },
+        )
+    }
+
+    private fun runtimeRateDetail(requestedRateHz: Int, actualRateHz: Int?): String =
+        if (actualRateHz != null && requestedRateHz != actualRateHz) {
+            "Requested $requestedRateHz Hz; actual stream $actualRateHz Hz. No rate conversion is claimed."
+        } else if (actualRateHz != null) {
+            "Actual output stream reported by the active driver"
+        } else {
+            "Active device; stream rate not reported"
+        }
+
     fun reconcile(
         state: AudiophileAudioState,
         driver: OutputDriver = state.outputDriver,

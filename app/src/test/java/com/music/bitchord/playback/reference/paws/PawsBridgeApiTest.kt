@@ -13,12 +13,13 @@ import java.nio.ByteBuffer
  */
 class PawsBridgeApiTest {
     @Test
-    fun `required entry points are the exact eight Phase-3 names`() {
+    fun `required entry points are the exact Phase-3 names plus the direct pipe fd`() {
         assertEquals(
             listOf(
                 "nativePawsPrepareTap",
                 "nativePawsOpenInput",
                 "nativePawsCurrentGeneration",
+                "nativePawsInputFd",
                 "nativePawsWriteInput",
                 "nativePawsPrepareOutput",
                 "nativePawsReadOutput",
@@ -38,6 +39,7 @@ class PawsBridgeApiTest {
         assertEquals(int, bridge.getMethod("nativePawsPrepareTap", String::class.java, String::class.java).returnType)
         assertEquals(int, bridge.getMethod("nativePawsOpenInput", int, int, int).returnType)
         assertEquals(long, bridge.getMethod("nativePawsCurrentGeneration").returnType)
+        assertEquals(int, bridge.getMethod("nativePawsInputFd").returnType)
         assertEquals(
             int,
             bridge.getMethod("nativePawsWriteInput", ByteBuffer::class.java, int, int, long).returnType,
@@ -63,6 +65,7 @@ class PawsBridgeApiTest {
             "nativePawsPrepareTap" to 2,
             "nativePawsOpenInput" to 3,
             "nativePawsCurrentGeneration" to 0,
+            "nativePawsInputFd" to 0,
             "nativePawsWriteInput" to 4,
             "nativePawsPrepareOutput" to 2,
             "nativePawsReadOutput" to 4,

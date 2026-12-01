@@ -13,8 +13,10 @@ internal class LoadedHost(
     val classLoader: DexClassLoader,
     val bootstrapClass: Class<*>,
     val loaderIdentityHash: Int,
+    val applicationBootstrap: HostApplicationBootstrap?,
 ) {
     var nativeLibrariesLoaded: Boolean = false
+    val application: Any? get() = applicationBootstrap?.instance
 }
 
 internal object EngineClassLoaderHolder {
@@ -47,6 +49,9 @@ internal object EngineClassLoaderHolder {
                     }
                 }.absolutePath
             }.toTypedArray()
+            // PAWS JNI_OnLoad consumes the host Application context immediately.
+            // Install the single Application and both Sync context fields first.
+            host.applicationBootstrap?.prepare()
             val loadOrdered = host.bootstrapClass
                 .getDeclaredMethod("loadOrdered", Array<String>::class.java)
             // The single reflection argument is itself String[]; do not spread it.
@@ -69,19 +74,25 @@ internal object EngineClassLoaderHolder {
         if (!optimizedDirectory.isDirectory && !optimizedDirectory.mkdirs()) {
             throw IOException("Unable to create ${optimizedDirectory.absolutePath}")
         }
-        val classLoader = DexClassLoader(
+        val classLoader = HostFirstDexClassLoader(
             apk.absolutePath,
             optimizedDirectory.absolutePath,
             context.applicationInfo.nativeLibraryDir,
-            EngineClassLoaderHolder::class.java.classLoader,
+            checkNotNull(EngineClassLoaderHolder::class.java.classLoader),
         )
         val bootstrapClass = classLoader.loadClass(spec.nativeLoaderClassName)
+        val applicationBootstrap = if (spec == ReferenceHostSpec.PAWS) {
+            HostApplicationBootstrap.forPaws(context, classLoader)
+        } else {
+            null
+        }
         return LoadedHost(
             engineId = spec.id,
             apk = apk,
             classLoader = classLoader,
             bootstrapClass = bootstrapClass,
             loaderIdentityHash = System.identityHashCode(classLoader),
+            applicationBootstrap = applicationBootstrap,
         )
     }
 

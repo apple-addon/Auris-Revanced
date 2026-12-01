@@ -49,15 +49,21 @@ import com.music.bitchord.playback.preset.AutoEqEntry
 import com.music.bitchord.playback.preset.AutoEqPreset
 import com.music.bitchord.playback.preset.MsebPreset
 import com.music.bitchord.playback.preset.MsebV1Codec
+import com.music.bitchord.playback.preset.PawsBandType
 import com.music.bitchord.playback.preset.PeqBand as WirePeqBand
 import com.music.bitchord.playback.preset.PeqPreset
 import com.music.bitchord.playback.preset.PeqV1Codec
+import com.music.bitchord.playback.reference.NativeSettingState
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
+import com.music.bitchord.playback.reference.isNativeLoadFailure
 import com.music.bitchord.ui.policy.ProviderAudioSurface
 import com.music.bitchord.ui.policy.ProviderAudioTheme
 import com.music.bitchord.ui.reference.AudioPreset
 import com.music.bitchord.ui.reference.AudioPresetTag
 import com.music.bitchord.ui.reference.PowerampEqBand
+import com.music.bitchord.ui.reference.PowerampFilterShape
+import com.music.bitchord.ui.reference.PowerampPresetIdentity
+import com.music.bitchord.ui.reference.PowerampProcessingState
 import com.music.bitchord.ui.reference.HiByMsebSurface
 import com.music.bitchord.ui.reference.HiByPeqSurface
 import com.music.bitchord.ui.reference.HiByPresetAction
@@ -65,6 +71,7 @@ import com.music.bitchord.ui.reference.MsebState
 import com.music.bitchord.ui.reference.PeqBand
 import com.music.bitchord.ui.reference.PeqDefaults
 import com.music.bitchord.ui.reference.PeqFilterType
+import com.music.bitchord.ui.reference.PeqResponsePlanes
 import com.music.bitchord.ui.reference.PeqState
 import com.music.bitchord.ui.reference.PowerampEqHub
 import com.music.bitchord.ui.reference.PowerampEqLauncherTile
@@ -75,7 +82,9 @@ import com.music.bitchord.ui.reference.PowerampFullScreenTheme
 import com.music.bitchord.ui.reference.ReferenceFullScreenDialog
 import com.music.bitchord.ui.reference.ReferencePresetAction
 import com.music.bitchord.ui.reference.normalized
+import java.util.LinkedHashMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -104,12 +113,65 @@ fun AndroidAudioOutputProcessing() {
     var renamePeq by remember { mutableStateOf(false) }
     var renamePoweramp by remember { mutableStateOf(false) }
 
+    // Native peq_response (two contiguous planes) for the PEQ graph. Re-read
+    // whenever the editor is open and the saved PEQ state changes; the
+    // PlaybackService applies the state on its own coroutine, so the short
+    // delay lets that write land. Null falls back to the offline biquad preview.
+    var peqResponse by remember { mutableStateOf<PeqResponsePlanes?>(null) }
+    LaunchedEffect(editor, peq) {
+        if (editor != OutputEditor.PEQ) {
+            peqResponse = null
+            return@LaunchedEffect
+        }
+        val host = ReferenceEngineLoader.hibyHost ?: return@LaunchedEffect
+        peqResponse = withContext(Dispatchers.IO) {
+            delay(120)
+            when (val readback = runCatching { host.readPeqResponse() }.getOrNull()) {
+                is NativeSettingState.Verified -> PeqResponsePlanes(
+                    grid = readback.value.grid.toList(),
+                    gains = readback.value.response.toList(),
+                )
+                else -> null
+            }
+        }
+    }
+
     // Production AutoEq source: the packaged assets/auto_eq.db (17,703 rows,
     // user_version 1001), never a replacement DB. All rows are listed so every entry
     // stays reachable; search matches name OR meta because the row subtitle is meta.
     var autoEqDb by remember { mutableStateOf<AutoEqDatabase?>(null) }
     var autoEqPresets by remember { mutableStateOf<List<AudioPreset>>(emptyList()) }
     var autoEqStatus by remember { mutableStateOf<String?>(null) }
+
+    // UNIFIED_MASTER is live only while PAWS is in the graph and streaming. The hub must
+    // say "Live" only then; saved-only modes must never masquerade as processed audio.
+    val powerampProcessing = when (referenceMode) {
+        ReferenceEngineMode.BIT_PERFECT -> PowerampProcessingState.SAVED_ONLY
+        ReferenceEngineMode.HIBY -> PowerampProcessingState.UNAVAILABLE
+        ReferenceEngineMode.POWERAMP, ReferenceEngineMode.HYBRID -> when {
+            engineStatus.pawsOutputActive -> PowerampProcessingState.LIVE
+            engineStatus.paws.state.isNativeLoadFailure() -> PowerampProcessingState.SAVED_ONLY
+            else -> PowerampProcessingState.ARMED
+        }
+    }
+    val powerampProcessingDetail = when (referenceMode) {
+        ReferenceEngineMode.BIT_PERFECT ->
+            "Bit-perfect bypasses DSP. EQ, tone, limiter, balance, stereo, tempo and reverb are stored but not processed."
+        ReferenceEngineMode.HIBY ->
+            "HiBy PEQ owns this chain; Poweramp EQ, reverb, stereo and mono are stored but not applied."
+        ReferenceEngineMode.POWERAMP, ReferenceEngineMode.HYBRID -> when {
+            engineStatus.paws.state.isNativeLoadFailure() ->
+                "PAWS failed to load (${engineStatus.paws.detail}). Values are stored but not processed."
+            engineStatus.pawsOutputActive ->
+                "PAWS native active. EQ, preamp, tone, limiter, balance, stereo, tempo, mono and reverb are live PAWS controls."
+            else ->
+                "PAWS graph ready, waiting for PCM. Values apply when playback starts."
+        }
+    }
+
+    // Lazy, bounded cache of decoded AutoEq band sets for real FR thumbnails. Browser rows
+    // are metadata-only, so only visible rows decode — never all 17,703 rows at once.
+    val autoEqPreviewCache = remember { LinkedHashMap<String, List<PowerampEqBand>>(64, 0.75f, true) }
 
     LaunchedEffect(Unit) {
         val loaded = withContext(Dispatchers.IO) {
@@ -138,6 +200,37 @@ fun AndroidAudioOutputProcessing() {
         }
     }
 
+    // Decodes one AutoEq row for its browser thumbnail; the browser calls this only for a
+    // visible row with no gain-point preview, so the full DB is never decoded up front.
+    val autoEqPreviewLoader: (suspend (AudioPreset) -> List<PowerampEqBand>?)? =
+        if (autoEqDb != null) {
+            { preset ->
+                val rowId = autoEqPresetRowId(preset.id)
+                if (rowId == null) {
+                    null
+                } else {
+                    autoEqPreviewCache[preset.id] ?: run {
+                        val decoded = withContext(Dispatchers.IO) {
+                            runCatching { autoEqDb?.get(rowId) }.getOrNull()
+                        }
+                        if (decoded == null) {
+                            null
+                        } else {
+                            val bands = decoded.toPowerampPreviewBands()
+                            while (autoEqPreviewCache.size >= AUTO_EQ_PREVIEW_CACHE_LIMIT) {
+                                val eldest = autoEqPreviewCache.entries.firstOrNull() ?: break
+                                autoEqPreviewCache.remove(eldest.key)
+                            }
+                            autoEqPreviewCache[preset.id] = bands
+                            bands
+                        }
+                    }
+                }
+            }
+        } else {
+            null
+        }
+
     fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 
     fun shareText(text: String, title: String) {
@@ -146,6 +239,26 @@ fun AndroidAudioOutputProcessing() {
             putExtra(Intent.EXTRA_TEXT, text)
             putExtra(Intent.EXTRA_TITLE, title)
         }
+        // "Save to Files"/Drive targets read EXTRA_STREAM and ignore EXTRA_TEXT;
+        // without a stream they created a zero-byte file. Share the same bytes
+        // through the existing cache-only FileProvider as well.
+        runCatching {
+            val directory = java.io.File(context.cacheDir, "shared").apply { mkdirs() }
+            val safeName = "auris-" + title.lowercase()
+                .replace(Regex("[^a-z0-9]+"), "-")
+                .trim('-')
+                .ifBlank { "preset" } + ".txt"
+            val file = java.io.File(directory, safeName)
+            file.writeText(text)
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file,
+            )
+            send.putExtra(Intent.EXTRA_STREAM, uri)
+            send.clipData = android.content.ClipData.newUri(context.contentResolver, title, uri)
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }.onFailure { toast("Preset file could not be prepared: ${it.message ?: "I/O error"}") }
         runCatching { context.startActivity(Intent.createChooser(send, title)) }
             .onFailure { toast("No application can share this preset") }
     }
@@ -211,7 +324,11 @@ fun AndroidAudioOutputProcessing() {
         ) {
             PowerampEqLauncherTile(
                 state = poweramp,
-                selectedPresetName = if (powerampPresetId == "flat") "Flat" else powerampPresetName,
+                selectedPresetName = if (powerampPresetId == PowerampPresetIdentity.FLAT_ID) {
+                    PowerampPresetIdentity.FLAT_NAME
+                } else {
+                    powerampPresetName
+                },
                 onOpenHub = {
                     editor = OutputEditor.POWERAMP
                     powerampUi = powerampUi.copy(presetsVisible = false, contextPresetId = null)
@@ -220,6 +337,7 @@ fun AndroidAudioOutputProcessing() {
                     editor = OutputEditor.POWERAMP
                     powerampUi = powerampUi.copy(presetsVisible = true)
                 },
+                processing = powerampProcessing,
             )
             ReferenceLauncherTile(
                 title = "HiBy MSEB",
@@ -259,6 +377,9 @@ fun AndroidAudioOutputProcessing() {
                                 uiState = powerampUi,
                                 presets = listOf(userPoweramp, flatPoweramp) + autoEqPresets,
                                 selectedPresetId = powerampPresetId,
+                                processing = powerampProcessing,
+                                processingDetail = powerampProcessingDetail,
+                                responsePreviewFor = autoEqPreviewLoader,
                                 onStateChange = { AppSettings.setPowerampEqState(it) },
                                 onUiStateChange = { powerampUi = it },
                                 onPresetSelected = { preset ->
@@ -305,8 +426,13 @@ fun AndroidAudioOutputProcessing() {
                                         ReferencePresetAction.SHARE -> sharePoweramp()
                                         ReferencePresetAction.RENAME -> renamePoweramp = true
                                         ReferencePresetAction.DELETE, ReferencePresetAction.RESET -> {
-                                            AppSettings.setPowerampEqState(PowerampEqState())
-                                            powerampPresetId = "user"
+                                            // Reset is Flat: metadata becomes Flat and no user
+                                            // preset identity survives the reset.
+                                            AppSettings.setPowerampEqState(
+                                                PowerampEqState(),
+                                                PowerampPresetIdentity.FLAT_NAME,
+                                            )
+                                            powerampPresetId = PowerampPresetIdentity.FLAT_ID
                                         }
                                     }
                                 },
@@ -321,11 +447,11 @@ fun AndroidAudioOutputProcessing() {
                             onDismissRequest = { editor = OutputEditor.NONE },
                         ) {
                             EditorStatus(
-                                if (qualityOptions && referenceMode != ReferenceEngineMode.POWERAMP && referenceMode != ReferenceEngineMode.BIT_PERFECT) {
-                                    "Changes are set and read back through HiBy DspUtil MSEB. Native status: ${engineStatus.hiby.detail}."
-                                } else {
-                                    "Saved only. Select Quality Options with HiBy or Hybrid to call the native MSEB engine."
-                                },
+                                // No "Saved only"/Quality Options state: a HiBy
+                                // module switch that is ON routes live PCM through
+                                // the engine, and this line reports the real state.
+                                "HiBy DspUtil MSEB · ${engineStatus.hiby.detail}. " +
+                                    "Live PCM is routed through the HiBy engine whenever the module is ON.",
                             )
                             HiByMsebSurface(
                                 state = mseb,
@@ -357,11 +483,9 @@ fun AndroidAudioOutputProcessing() {
                             onDismissRequest = { editor = OutputEditor.NONE },
                         ) {
                             EditorStatus(
-                                if (qualityOptions && referenceMode != ReferenceEngineMode.POWERAMP && referenceMode != ReferenceEngineMode.BIT_PERFECT) {
-                                    "Changes are set and read back through HiBy SmartAv PEQ. Native status: ${engineStatus.hiby.detail}."
-                                } else {
-                                    "Saved only. Select Quality Options with HiBy or Hybrid to call the native PEQ engine."
-                                },
+                                // Same contract as MSEB: no "Saved only" state.
+                                "HiBy SmartAv PEQ · ${engineStatus.hiby.detail}. " +
+                                    "Live PCM is routed through the HiBy engine whenever the module is ON.",
                             )
                             HiByPeqSurface(
                                 state = peq,
@@ -369,6 +493,7 @@ fun AndroidAudioOutputProcessing() {
                                 selectedBand = peqBand,
                                 onSelectedBandChange = { peqBand = it },
                                 onStateChange = AppSettings::setHibyPeqState,
+                                response = peqResponse,
                                 onPresetSelected = { preset ->
                                     if (preset.id == "neutral") {
                                         AppSettings.setHibyPeqState(PeqState(enabled = peq.enabled, presetName = "Neutral"))
@@ -568,6 +693,9 @@ private fun PeqPreset.toPowerampState(current: PowerampEqState) = current.copy(
 /** Prefix marking a browser preset row that came from the packaged auto_eq.db. */
 internal const val AUTO_EQ_PRESET_ID_PREFIX = "autoeq:"
 
+/** Upper bound on decoded AutoEq thumbnail band sets kept in memory. */
+private const val AUTO_EQ_PREVIEW_CACHE_LIMIT = 384
+
 /**
  * Maps one AutoEq row to a browser preset. The row's meta becomes the subtitle, so the
  * browser's client-side query filter matches name OR meta; both graphic and parametric
@@ -597,6 +725,28 @@ internal fun autoEqPresetRowId(presetId: String): Long? =
  * ten after normalization — the full row stays reachable in the browser and in the
  * packaged auto_eq.db itself.
  */
+/**
+ * Decoded AutoEq row -> display bands for the browser's real biquad FR thumbnail.
+ * Graphic rows use the count-matched logarithmic peaking Q; parametric rows keep their
+ * decoded Q and map shelf/peak filter types.
+ */
+internal fun AutoEqPreset.toPowerampPreviewBands(): List<PowerampEqBand> {
+    val fallbackQ = PowerampEqDefaults.previewQ(regularBands.size)
+    return regularBands.map { band ->
+        PowerampEqBand(
+            frequencyHz = band.frequencyHz.toFloat(),
+            gainDb = band.gain,
+            q = band.q ?: fallbackQ,
+            enabled = band.enabled,
+            shape = when (band.type) {
+                PawsBandType.LOW_SHELF -> PowerampFilterShape.LOW_SHELF
+                PawsBandType.HIGH_SHELF -> PowerampFilterShape.HIGH_SHELF
+                else -> PowerampFilterShape.PEAK
+            },
+        )
+    }
+}
+
 internal fun AutoEqPreset.toPowerampHubState(current: PowerampEqState): PowerampEqState = current.copy(
     parametricMode = parametric,
     preampDb = preamp,

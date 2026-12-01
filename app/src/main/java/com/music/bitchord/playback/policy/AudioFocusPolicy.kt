@@ -74,8 +74,18 @@ data class AudioFocusTransition(
 object AudioFocusPolicy {
     const val DEFAULT_DUCK_GAIN = 0.2
 
+    /**
+     * @param duckBecomesPause PURE_BIT_PERFECT never ducks: a
+     *   LOSS_TRANSIENT_CAN_DUCK is treated as a transient loss, which pauses
+     *   and resumes on GAIN. No gain is applied to the samples.
+     */
     @JvmStatic
-    fun reduce(state: AudioFocusState, event: AudioFocusEvent): AudioFocusTransition {
+    @JvmOverloads
+    fun reduce(
+        state: AudioFocusState,
+        event: AudioFocusEvent,
+        duckBecomesPause: Boolean = false,
+    ): AudioFocusTransition {
         var requestFocus = false
         var abandonFocus = false
         val next = when (event) {
@@ -119,11 +129,16 @@ object AudioFocusPolicy {
                     focus = FocusOwnership.NONE,
                     transientLoss = true,
                 )
-                AudioFocusChange.LOSS_TRANSIENT_CAN_DUCK -> state.copy(
-                    focus = FocusOwnership.GRANTED,
-                    transientLoss = false,
-                    duckReasons = state.duckReasons + DuckReason.AUDIO_FOCUS,
-                )
+                AudioFocusChange.LOSS_TRANSIENT_CAN_DUCK -> if (duckBecomesPause) {
+                    // PURE_BIT_PERFECT: duck -> pause, auto-resuming on GAIN.
+                    state.copy(focus = FocusOwnership.NONE, transientLoss = true)
+                } else {
+                    state.copy(
+                        focus = FocusOwnership.GRANTED,
+                        transientLoss = false,
+                        duckReasons = state.duckReasons + DuckReason.AUDIO_FOCUS,
+                    )
+                }
                 AudioFocusChange.REQUEST_DELAYED -> state.copy(focus = FocusOwnership.WAITING)
                 AudioFocusChange.REQUEST_FAILED -> state.copy(focus = FocusOwnership.NONE)
             }

@@ -11,6 +11,7 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.data.settings.UnifiedMasterTopology
+import com.music.bitchord.playback.reference.ReferenceEngineLoader
 import com.music.bitchord.playback.reference.paws.PawsNativeProcessor
 
 /**
@@ -96,13 +97,20 @@ class DspChain(
      * buffer straight to the delegate instead of decoding it to float and
      * encoding it back.
      */
-    private fun pawsRequested(): Boolean = AppSettings.qualityOptions.value &&
-        ((AppSettings.referenceEngineMode.value == ReferenceEngineMode.POWERAMP ||
-            AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID) ||
-            // 2-mode schema: UNIFIED_MASTER with PAWS in the graph (PAWS_ONLY
-            // or the S32_LE cascade) runs the PAWS tap.
-            (AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
-                AppSettings.unifiedMasterTopology.value != UnifiedMasterTopology.HIBY_ONLY))
+    /**
+     * The PAWS tap runs whenever UNIFIED_MASTER keeps PAWS in the graph. No
+     * Quality Options gate: a PAWS module switch that is ON processes live PCM.
+     */
+    private fun pawsRequested(): Boolean =
+        AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
+            // A loaded host is the precondition: without it the tap fails
+            // closed (bypass) and telemetry carries the INIT FAILED detail.
+            ReferenceEngineLoader.pawsHost != null &&
+            (AppSettings.referenceEngineMode.value == ReferenceEngineMode.POWERAMP ||
+                AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID ||
+                // 2-mode schema: UNIFIED_MASTER with PAWS in the graph (PAWS_ONLY
+                // or the S32_LE cascade) runs the PAWS tap.
+                AppSettings.unifiedMasterTopology.value != UnifiedMasterTopology.HIBY_ONLY)
 
     private fun jamesDspSuppressed(): Boolean = pawsRequested()
 

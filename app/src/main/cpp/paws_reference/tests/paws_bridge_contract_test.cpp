@@ -181,7 +181,7 @@ void testSha256AndVaTable() {
     ::unlink(path.c_str());
 
     const VaEntry *entry =
-            findVaEntry("b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524");
+            findVaEntry("adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6");
     check(entry != nullptr && entry->getSamplesOffset == 0x31b488,
           "VA table maps the packaged hash to 0x31b488");
     check(findVaEntry(std::string(64, '0')) == nullptr, "VA table rejects an unknown hash");
@@ -218,7 +218,7 @@ void testPrepareTapHost() {
     check(callPrepareTap(jstr(""), hash) == -1, "prepareTap rejects an empty path");
     check(callPrepareTap(jstr("relative/libauriscore.so"), hash) == -1,
           "prepareTap rejects a non-absolute path");
-    // RTLD_NOLOAD on a path that is not loaded in this process fails with -1.
+    // A path that is not mapped in this process fails with -1.
     check(callPrepareTap(jstr("/nonexistent/libauriscore.so"), hash) == -1,
           "prepareTap returns -1 when the engine is not loaded");
 #if !defined(__aarch64__)

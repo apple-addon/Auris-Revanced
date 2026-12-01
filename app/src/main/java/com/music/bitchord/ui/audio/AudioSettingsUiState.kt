@@ -55,4 +55,6 @@ data class AudioSettingsUiState(
     val volumeWarningAcknowledged: Boolean = false,
     val nativeStates: Map<String, NativeSettingState<*>> = emptyMap(),
     val signalPath: AudioOutputStatus.Stages = AudioOutputStatus.Stages(),
+    /** Runtime diagnostics; missing backend fields stay null, never invented. */
+    val diagnostics: AudioDiagnosticsUiState = AudioDiagnosticsUiState(),
 )

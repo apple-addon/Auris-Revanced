@@ -11,7 +11,11 @@ import java.security.MessageDigest
 internal class HostApkStager internal constructor(
     private val referenceDirectory: File,
     private val openAsset: (String) -> InputStream,
+    private val setReadOnly: (File) -> Boolean = File::setReadOnly,
     private val chmod: (String, Int) -> Unit = { path, mode -> Os.chmod(path, mode) },
+    private val statMode: (String) -> Int = { path ->
+        Os.stat(path).st_mode and PERMISSION_MASK
+    },
     private val canWrite: (File) -> Boolean = File::canWrite,
 ) {
     constructor(context: Context) : this(
@@ -71,14 +75,25 @@ internal class HostApkStager internal constructor(
     }
 
     private fun requireReadOnly(file: File) {
+        if (!setReadOnly(file)) {
+            throw IOException("Unable to mark reference host APK read-only: ${file.absolutePath}")
+        }
         chmod(file.absolutePath, READ_ONLY_MODE)
+        val actualMode = statMode(file.absolutePath) and PERMISSION_MASK
+        if (actualMode != READ_ONLY_MODE) {
+            throw IOException(
+                "Reference host APK mode is ${actualMode.toString(8).padStart(3, '0')}, " +
+                    "expected 444: ${file.absolutePath}",
+            )
+        }
         if (canWrite(file)) {
             throw IOException("Reference host APK is still writable after chmod 0444: ${file.absolutePath}")
         }
     }
 
     private companion object {
-        const val READ_ONLY_MODE = 0x1a4 // 0444
+        const val READ_ONLY_MODE = 0x124 // 0444 octal = 292 decimal
+        const val PERMISSION_MASK = 0x1ff // 0777 octal
     }
 }
 

@@ -1966,27 +1966,30 @@ object AppSettings {
                     ?: OutputPcmMode.PCM_16.name,
             )
         }.getOrDefault(OutputPcmMode.PCM_16)
-        // With the 2-mode schema present it is authoritative: the legacy
-        // flags are derived from it, never the other way round.
+        // With the 2-mode schema present it is the ONLY source of truth: every
+        // legacy flag (and the effective loudness/follow-track/duck behaviour)
+        // is derived from it, never the other way round.
+        val decodedAudiophile = decodeAudiophileSnapshot(
+            prefs.getString(KEY_AUDIOPHILE_AUDIO_STATE, null),
+        )
+        val derived = AudioModePolicy.effective(
+            mode = audioEngineMode.value,
+            topology = unifiedMasterTopology.value,
+            loudnessSetting = prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, true),
+            followTrackSetting = decodedAudiophile.bitPerfect.followTrackSampleRate,
+        )
         bitPerfect.value = if (schemaPresent) {
-            audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT
+            derived.bitPerfectLegacy
         } else {
             prefs.getBoolean(KEY_BIT_PERFECT, false)
         }
         qualityOptions.value = if (schemaPresent) {
-            audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER
+            derived.qualityOptionsActive
         } else {
             prefs.getBoolean(KEY_QUALITY_OPTIONS, false)
         }
         referenceEngineMode.value = if (schemaPresent) {
-            when (audioEngineMode.value) {
-                AudioEngineMode.PURE_BIT_PERFECT -> ReferenceEngineMode.BIT_PERFECT
-                AudioEngineMode.UNIFIED_MASTER -> when (unifiedMasterTopology.value) {
-                    UnifiedMasterTopology.PAWS_ONLY -> ReferenceEngineMode.POWERAMP
-                    UnifiedMasterTopology.HIBY_ONLY -> ReferenceEngineMode.HIBY
-                    UnifiedMasterTopology.CASCADE -> ReferenceEngineMode.HYBRID
-                }
-            }
+            derived.referenceEngineMode
         } else {
             runCatching {
                 ReferenceEngineMode.valueOf(
@@ -2013,18 +2016,21 @@ object AppSettings {
             .let { if (prefs.contains(KEY_HIBY_MSEB_STATE)) it else it.copy(enabled = false) }
         hibyPeqState.value = decodePeqSnapshot(prefs.getString(KEY_HIBY_PEQ_STATE, null))
             .let { if (prefs.contains(KEY_HIBY_PEQ_STATE)) it else it.copy(enabled = false) }
-        audiophileAudioState.value = decodeAudiophileSnapshot(
-            prefs.getString(KEY_AUDIOPHILE_AUDIO_STATE, null),
-        ).let { decoded ->
-            com.music.bitchord.ui.audiophile.AudiophileOutputRouting.reconcile(
-                decoded.copy(
-                    qualityOptionsEnabled = qualityOptions.value,
-                    bitPerfect = decoded.bitPerfect.copy(perfectBitPerfectEnabled = bitPerfect.value),
-                    advancedTweaks = decoded.advancedTweaks.copy(referenceMode = currentAudiophileReferenceMode()),
+        audiophileAudioState.value = com.music.bitchord.ui.audiophile.AudiophileOutputRouting.reconcile(
+            decodedAudiophile.copy(
+                qualityOptionsEnabled = derived.qualityOptionsActive,
+                bitPerfect = decodedAudiophile.bitPerfect.copy(
+                    perfectBitPerfectEnabled = derived.bitPerfectLegacy,
+                    // PURE_BIT_PERFECT atomically forces Follow Track Sample
+                    // Rate ON; UNIFIED_MASTER keeps the listener's choice.
+                    followTrackSampleRate = derived.followTrackSampleRate,
                 ),
-                outputDriver.value,
-            )
-        }
+                advancedTweaks = decodedAudiophile.advancedTweaks.copy(
+                    referenceMode = currentAudiophileReferenceMode(),
+                ),
+            ),
+            outputDriver.value,
+        )
         preferUsbDac.value = if (schemaPresent) {
             audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT
         } else {
@@ -2035,7 +2041,13 @@ object AppSettings {
         // pins the media stream at maximum and the reading says nothing
         // about what the listener chose.
         playerVolume.value = prefs.getFloat(KEY_PLAYER_VOLUME, 1f).coerceIn(0f, 1f)
-        loudnessNormalization.value = prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, true)
+        // Effective value: PURE_BIT_PERFECT forces loudness normalization OFF
+        // even if the stale stored preference says otherwise.
+        loudnessNormalization.value = if (schemaPresent) {
+            derived.loudnessNormalizationEnabled
+        } else {
+            prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, true)
+        }
         loudnessOffOnSpeaker.value = prefs.getBoolean(KEY_LOUDNESS_OFF_ON_SPEAKER, true)
         // The old `dolby_atmos` preference is deliberately not read any more.
         // It was a second way to ask for Atmos, on by default, which is what
@@ -3308,12 +3320,26 @@ object AppSettings {
         prefs.edit().putString(KEY_OUTPUT_PCM_MODE, value.name).apply()
     }
 
+    /**
+     * Legacy Bit-Perfect edit: routed into the 2-mode schema.
+     *
+     * The schema is the only persisted source of truth, so this cannot leave
+     * the app in a "bit-perfect on but still UNIFIED_MASTER" state that the
+     * old flag reconciliation used to produce.
+     */
     fun setBitPerfect(value: Boolean) {
-        requestAudioPolicyChange(AudioPolicyChange.SetBitPerfect(value))
+        if (value) {
+            setAudioEngineMode(AudioEngineMode.PURE_BIT_PERFECT)
+        } else if (audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) {
+            setAudioEngineMode(AudioEngineMode.UNIFIED_MASTER, unifiedMasterTopology.value)
+        }
     }
 
+    /** Legacy Quality Options edit: routed into the 2-mode schema (ON only). */
     fun setQualityOptions(value: Boolean) {
-        requestAudioPolicyChange(AudioPolicyChange.SetQualityOptions(value))
+        if (value && audioEngineMode.value != AudioEngineMode.UNIFIED_MASTER) {
+            setAudioEngineMode(AudioEngineMode.UNIFIED_MASTER, unifiedMasterTopology.value)
+        }
     }
 
     fun setReferenceEngineMode(value: ReferenceEngineMode) {
@@ -3351,32 +3377,58 @@ object AppSettings {
         }
     }
 
-    /** Derives the legacy flags from the 2-mode schema, for legacy readers only. */
+    /**
+     * Derives every effective flag from the 2-mode schema (for legacy
+     * readers), never the reverse. PURE_BIT_PERFECT atomically bypasses DSP,
+     * forces loudness normalization OFF and Follow Track Sample Rate ON.
+     */
     private fun applyDerivedAudioMode() {
         val mode = audioEngineMode.value
         val topology = unifiedMasterTopology.value
-        val derivedBitPerfect = mode == AudioEngineMode.PURE_BIT_PERFECT
-        val derivedQuality = mode == AudioEngineMode.UNIFIED_MASTER
-        val derivedMode = when (mode) {
-            AudioEngineMode.PURE_BIT_PERFECT -> ReferenceEngineMode.BIT_PERFECT
-            AudioEngineMode.UNIFIED_MASTER -> when (topology) {
-                UnifiedMasterTopology.PAWS_ONLY -> ReferenceEngineMode.POWERAMP
-                UnifiedMasterTopology.HIBY_ONLY -> ReferenceEngineMode.HIBY
-                UnifiedMasterTopology.CASCADE -> ReferenceEngineMode.HYBRID
-            }
-        }
+        val derived = AudioModePolicy.effective(
+            mode = mode,
+            topology = topology,
+            // Read the stored preference, not the effective value just forced
+            // to false by the previous pure-mode derivation.
+            loudnessSetting = if (::prefs.isInitialized) {
+                prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, true)
+            } else {
+                loudnessNormalization.value
+            },
+            followTrackSetting = audiophileAudioState.value.bitPerfect.followTrackSampleRate,
+        )
         if (::prefs.isInitialized) {
             prefs.edit()
-                .putBoolean(KEY_BIT_PERFECT, derivedBitPerfect)
-                .putBoolean(KEY_QUALITY_OPTIONS, derivedQuality)
-                .putString(KEY_REFERENCE_ENGINE_MODE, derivedMode.name)
-                .putBoolean(KEY_PREFER_USB_DAC, derivedBitPerfect)
+                .putBoolean(KEY_BIT_PERFECT, derived.bitPerfectLegacy)
+                .putBoolean(KEY_QUALITY_OPTIONS, derived.qualityOptionsActive)
+                .putString(KEY_REFERENCE_ENGINE_MODE, derived.referenceEngineMode.name)
+                .putBoolean(KEY_PREFER_USB_DAC, derived.bitPerfectLegacy)
                 .apply()
         }
-        bitPerfect.value = derivedBitPerfect
-        qualityOptions.value = derivedQuality
-        referenceEngineMode.value = derivedMode
-        preferUsbDac.value = derivedBitPerfect
+        bitPerfect.value = derived.bitPerfectLegacy
+        qualityOptions.value = derived.qualityOptionsActive
+        referenceEngineMode.value = derived.referenceEngineMode
+        preferUsbDac.value = derived.bitPerfectLegacy
+        // Effective loudness is forced OFF in pure mode; the stored preference
+        // is left untouched so switching back restores the listener's choice.
+        loudnessNormalization.value = derived.loudnessNormalizationEnabled
+        if (mode == AudioEngineMode.PURE_BIT_PERFECT) {
+            val updated = audiophileAudioState.value.copy(
+                qualityOptionsEnabled = false,
+                bitPerfect = audiophileAudioState.value.bitPerfect.copy(
+                    perfectBitPerfectEnabled = true,
+                    followTrackSampleRate = true,
+                ),
+            )
+            if (updated != audiophileAudioState.value) {
+                if (::prefs.isInitialized) {
+                    prefs.edit()
+                        .putString(KEY_AUDIOPHILE_AUDIO_STATE, encodeAudiophileSnapshot(updated))
+                        .apply()
+                }
+                audiophileAudioState.value = updated
+            }
+        }
     }
 
     /** Routes every audio-path request through the same fail-closed reducer. */
@@ -3463,9 +3515,14 @@ object AppSettings {
         }
         transaction.operations.forEach { operation ->
             when (operation) {
-                is AudioPolicyOperation.SetBitPerfect -> bitPerfect.value = operation.enabled
-                is AudioPolicyOperation.SetQualityOptions -> qualityOptions.value = operation.enabled
-                is AudioPolicyOperation.SetReferenceEngineMode -> referenceEngineMode.value = operation.mode
+                // Every legacy audio-policy operation is committed through the
+                // 2-mode schema so the accumulator can never diverge from it.
+                is AudioPolicyOperation.SetBitPerfect -> setBitPerfect(operation.enabled)
+                is AudioPolicyOperation.SetQualityOptions -> setQualityOptions(operation.enabled)
+                is AudioPolicyOperation.SetReferenceEngineMode -> setAudioEngineMode(
+                    AudioEngineMode.UNIFIED_MASTER,
+                    AudioModePolicy.topologyFor(operation.mode),
+                )
                 is AudioPolicyOperation.SetOutputDriver -> outputDriver.value = operation.driver
             }
         }
@@ -3480,7 +3537,9 @@ object AppSettings {
         val mirrorHibyPeq = referenceEngineMode.value != ReferenceEngineMode.HYBRID
         val peq = PeqState(
             enabled = normalized.equEnabled,
-            presetName = "Poweramp EQ",
+            // Mirroring Poweramp bands into the HiBy PEQ must not rename the
+            // HiBy preset to a bogus "Poweramp EQ" label in the PEQ editor.
+            presetName = hibyPeqState.value.presetName,
             preampDb = normalized.preampDb.coerceIn(-12f, 12f),
             bands = normalized.bands.mapIndexed { index, band ->
                 com.music.bitchord.ui.reference.PeqBand(
@@ -3542,20 +3601,25 @@ object AppSettings {
     fun setAudiophileAudioState(value: AudiophileAudioState) {
         // Route rows edit one scalar. The canonical policy reducer alone commits that selection.
         val requestedDriver = value.outputDriver
-        val qualityRequested = value.qualityOptionsEnabled != qualityOptions.value
-        val bitPerfectRequested = value.bitPerfect.perfectBitPerfectEnabled != bitPerfect.value
+        // The 2-mode schema is the single source of truth: the UI state's
+        // quality/bit-perfect flags are DERIVED from it, never used to
+        // re-derive UNIFIED_MASTER or PURE_BIT_PERFECT.
+        val mode = audioEngineMode.value
+        val pure = mode == AudioEngineMode.PURE_BIT_PERFECT
         val requestedReferenceMode = when (value.advancedTweaks.referenceMode) {
             com.music.bitchord.ui.audiophile.ReferenceMode.POWERAMP -> ReferenceEngineMode.POWERAMP
             com.music.bitchord.ui.audiophile.ReferenceMode.HIBY -> ReferenceEngineMode.HIBY
             com.music.bitchord.ui.audiophile.ReferenceMode.HYBRID -> ReferenceEngineMode.HYBRID
             com.music.bitchord.ui.audiophile.ReferenceMode.BIT_PERFECT -> ReferenceEngineMode.BIT_PERFECT
         }
-        val referenceModeRequested = value.advancedTweaks.referenceModeEnabled &&
-            requestedReferenceMode != referenceEngineMode.value
         val normalized = com.music.bitchord.ui.audiophile.AudiophileOutputRouting.reconcile(
             value.copy(
-                qualityOptionsEnabled = qualityOptions.value,
-                bitPerfect = value.bitPerfect.copy(perfectBitPerfectEnabled = bitPerfect.value),
+                qualityOptionsEnabled = mode == AudioEngineMode.UNIFIED_MASTER,
+                bitPerfect = value.bitPerfect.copy(
+                    perfectBitPerfectEnabled = pure,
+                    // Pure mode atomically forces Follow Track Sample Rate ON.
+                    followTrackSampleRate = if (pure) true else value.bitPerfect.followTrackSampleRate,
+                ),
                 advancedTweaks = value.advancedTweaks.copy(referenceMode = currentAudiophileReferenceMode()),
             ),
             outputDriver.value,
@@ -3586,9 +3650,14 @@ object AppSettings {
             hibyUsbVolumeLock.value = usbLock
             hibyGainCompensationDb.value = gain
         }
-        if (qualityRequested) setQualityOptions(value.qualityOptionsEnabled)
-        if (bitPerfectRequested) setBitPerfect(value.bitPerfect.perfectBitPerfectEnabled)
-        if (referenceModeRequested) setReferenceEngineMode(requestedReferenceMode)
+        // A reference-mode edit inside UNIFIED_MASTER is a topology edit, not a
+        // legacy-flag edit: it is committed through the same schema writer.
+        if (!pure && value.advancedTweaks.referenceModeEnabled) {
+            val topology = AudioModePolicy.topologyFor(requestedReferenceMode)
+            if (topology != unifiedMasterTopology.value) {
+                setAudioEngineMode(AudioEngineMode.UNIFIED_MASTER, topology)
+            }
+        }
         if (requestedDriver != outputDriver.value) setOutputDriver(requestedDriver)
     }
 
@@ -3655,8 +3724,15 @@ object AppSettings {
     }
 
     fun setLoudnessNormalization(value: Boolean) {
-        loudnessNormalization.value = value
+        // PURE_BIT_PERFECT forces loudness normalization OFF: the request is
+        // stored so leaving pure mode restores it, but it never takes effect
+        // while the mode is pure.
         prefs.edit().putBoolean(KEY_LOUDNESS_NORMALIZATION, value).apply()
+        loudnessNormalization.value = if (audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) {
+            false
+        } else {
+            value
+        }
     }
 
     fun setExportDownloads(value: Boolean) {

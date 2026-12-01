@@ -45,15 +45,12 @@ class PawsPcmSessionTest {
     }
 
     @Test
-    fun `SINK_DIRECT open fails explicit before any native call`() {
-        try {
-            open(sinkMode = PawsSinkMode.SINK_DIRECT)
-            fail("SINK_DIRECT must fail explicit")
-        } catch (error: PawsReferenceException) {
-            assertTrue(error.message!!.contains("Phase 2"))
-        }
-        assertTrue(bridge.openInputCalls.isEmpty())
-        assertEquals(0L, bridge.generation)
+    fun `SINK_DIRECT open owns the bridge pipe and does not depend on the tap ref`() {
+        val session = open(sinkMode = PawsSinkMode.SINK_DIRECT)
+        assertEquals(PawsSinkMode.SINK_DIRECT, session.sinkMode)
+        assertEquals(listOf(Triple(48_000, 2, PawsAbi.PCM_FLOAT32)), bridge.openInputCalls)
+        assertEquals(1L, session.generation)
+        assertEquals(1_001L, session.nativeRef)
     }
 
     @Test
@@ -242,6 +239,8 @@ class PawsPcmSessionTest {
         }
 
         override fun currentGeneration(): Long = generation
+
+        override fun inputFd(): Int = 7
 
         override fun writeInput(buffer: ByteBuffer, byteOffset: Int, byteCount: Int, generation: Long): Int {
             writtenGenerations += generation

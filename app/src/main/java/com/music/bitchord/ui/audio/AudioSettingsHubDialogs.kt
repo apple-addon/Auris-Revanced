@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -176,12 +179,14 @@ private fun HubAudioPipelineDialog(onDismiss: () -> Unit) {
     }
 }
 
-/** Diagnostics: the four stages with their details, plus every native readback. */
+/** Diagnostics: real backend facts only; absent fields say "not reported". */
 @Composable
 private fun HubDiagnosticsDialog(
     state: AudioSettingsUiState,
     onDismiss: () -> Unit,
 ) {
+    val clipboard = LocalClipboardManager.current
+    val diagnostics = state.diagnostics
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -210,11 +215,80 @@ private fun HubDiagnosticsDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 HorizontalDivider()
-                Text(
-                    text = "Signal path",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                SectionTitle("Native probes")
+                if (diagnostics.probes.isEmpty()) {
+                    DiagNote("No native probe reported by the backend.")
+                } else {
+                    diagnostics.probes.forEach { ProbeRow(it) }
+                }
+                HorizontalDivider()
+                SectionTitle("Plugin symlinks (4 locked targets)")
+                if (diagnostics.pluginLinks.isEmpty()) {
+                    DiagNote("No plugin directory reported.")
+                } else {
+                    diagnostics.pluginLinks.forEach { PluginLinkRow(it) }
+                }
+                HorizontalDivider()
+                SectionTitle("USB exclusive arbiter")
+                val arbiter = diagnostics.arbiter
+                if (arbiter == null) {
+                    DiagNote(
+                        "Not reported by the backend. Handoff: publish " +
+                            "UsbExclusiveArbiter.diagnostics() (owner, claim/release/failed counts).",
+                    )
+                } else {
+                    DiagRow("Owner", arbiter.owner ?: "Not reported")
+                    DiagRow("Claims", arbiter.claims?.toString() ?: "Not reported")
+                    DiagRow("Releases", arbiter.releases?.toString() ?: "Not reported")
+                    DiagRow("Failed claims", arbiter.failedClaims?.toString() ?: "Not reported")
+                    DiagRow("Backoff", arbiter.backoffRemainingMs?.let { "$it ms" } ?: "Not reported")
+                    DiagRow("DAC fingerprint", arbiter.fingerprint ?: "Not reported")
+                    arbiter.lastError?.let { DiagRow("Last error", it) }
+                }
+                HorizontalDivider()
+                SectionTitle("Active DAC")
+                val dac = diagnostics.dac
+                if (dac == null) {
+                    DiagNote("No DAC session facts reported.")
+                } else {
+                    DiagRow("VID:PID", dac.vidPid ?: "Not reported")
+                    DiagRow("Device", dac.productName ?: "Not reported")
+                    DiagRow("Clock ID", dac.clockId ?: "Not reported by backend")
+                    DiagRow(
+                        "SET_CUR verified",
+                        when (dac.setCurVerified) {
+                            true -> "Verified"
+                            false -> "Failed"
+                            null -> "Not reported by backend"
+                        },
+                    )
+                    DiagRow(
+                        "GET_CUR verified",
+                        when (dac.getCurVerified) {
+                            true -> "Verified"
+                            false -> "Failed"
+                            null -> "Not reported by backend"
+                        },
+                    )
+                    DiagRow("Rate", dac.rateHz?.let { "$it Hz" } ?: "Not reported")
+                    DiagRow("Alt settings", dac.alternateSettings?.toString() ?: "Not reported")
+                    DiagRow("Bits", dac.bits?.let { "$it-bit" } ?: "Not reported")
+                    DiagRow("XRuns", dac.xruns?.toString() ?: "Not reported")
+                    DiagRow(
+                        "Buffer (10–80 ms)",
+                        dac.bufferMs?.let { "$it ms" } ?: "Not reported",
+                    )
+                    DiagRow(
+                        "Buffer in window",
+                        when (dac.bufferInTargetRange) {
+                            true -> "Inside 10–80 ms"
+                            false -> "Outside 10–80 ms"
+                            null -> "Not reported"
+                        },
+                    )
+                }
+                HorizontalDivider()
+                SectionTitle("Signal path")
                 val stages = with(state.signalPath) { listOf(source, decoder, engine, sink) }
                 stages.forEach { stage ->
                     Row(modifier = Modifier.fillMaxWidth()) {
@@ -245,19 +319,15 @@ private fun HubDiagnosticsDialog(
                     }
                 }
                 HorizontalDivider()
-                Text(
-                    text = "Native readbacks",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                if (state.nativeStates.isEmpty()) {
+                SectionTitle("Native readbacks (NativeSettingState)")
+                if (diagnostics.nativeStates.isEmpty()) {
                     Text(
-                        text = "No native control written this session.",
+                        text = "No native readback reported this session.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    state.nativeStates.toSortedMap().forEach { (_, setting) ->
+                    diagnostics.nativeStates.toSortedMap().forEach { (_, setting) ->
                         Text(
                             text = setting.describe(),
                             style = MaterialTheme.typography.bodySmall,
@@ -265,10 +335,130 @@ private fun HubDiagnosticsDialog(
                         )
                     }
                 }
+                HorizontalDivider()
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(
+                        text = "Native log (last 200 lines)",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = {
+                            clipboard.setText(
+                                AnnotatedString(diagnostics.nativeLogLines.joinToString("\n")),
+                            )
+                        },
+                        enabled = diagnostics.nativeLogLines.isNotEmpty(),
+                    ) {
+                        Text("Copy")
+                    }
+                }
+                if (diagnostics.nativeLogLines.isEmpty()) {
+                    DiagNote("The native log is not reported by the backend.")
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        diagnostics.nativeLogLines.forEach { line ->
+                            Text(
+                                text = line,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
                 TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                     Text("Close")
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+    )
+}
+
+@Composable
+private fun DiagNote(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun DiagRow(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+    }
+}
+
+@Composable
+private fun ProbeRow(probe: NativeProbeUi) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        DiagRow(
+            label = "nativeProbe(${probe.engine})",
+            value = probe.probeResult ?: "Not reported",
+        )
+        DiagRow(
+            label = "Expected SHA-256",
+            value = probe.expectedSha256 ?: "Not reported",
+        )
+        DiagRow(
+            label = "Installed SHA-256",
+            value = probe.actualSha256 ?: "Not reported",
+        )
+        DiagRow(
+            label = "SHA status",
+            value = when (probe.shaVerified) {
+                true -> "Verified"
+                false -> "MISMATCH"
+                null -> "Not reported"
+            },
+        )
+        DiagRow(
+            label = "VA guard",
+            value = probe.vaStatus ?: "Not reported by backend",
+        )
+    }
+}
+
+@Composable
+private fun PluginLinkRow(link: PluginLinkUi) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        DiagRow(
+            label = link.linkName,
+            value = when (link.state) {
+                PluginLinkState.SYMLINK_OK -> "Symlink OK"
+                PluginLinkState.WRONG_TARGET -> "Wrong target"
+                PluginLinkState.REGULAR_FILE -> "Regular file"
+                PluginLinkState.MISSING -> "Missing"
+                PluginLinkState.ERROR -> "Read error"
+            },
+        )
+        DiagRow(label = "→", value = link.actualTarget ?: link.targetName)
     }
 }

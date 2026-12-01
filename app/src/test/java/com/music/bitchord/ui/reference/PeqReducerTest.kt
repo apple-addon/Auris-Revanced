@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 class PeqReducerTest {
@@ -118,6 +119,69 @@ class PeqReducerTest {
         assertFloat(0f, reset.preampDb)
         assertEquals(PeqDefaults.bands, reset.bands)
         assertTrue(reset.bands.all { it.q == 0.2f && it.type == PeqFilterType.PEAK })
+    }
+
+    @Test
+    fun previewBiquadPeakingMatchesNativeGainAtCenter() {
+        val band = PeqBand(1_000f, gainDb = 6f, q = 2f, type = PeqFilterType.PEAK)
+        assertEquals(6f, PeqPreview.bandGainDb(band, 1_000f), 0.3f)
+        assertFloat(0f, PeqPreview.bandGainDb(PeqBand(1_000f), 1_000f))
+    }
+
+    @Test
+    fun previewShapeChangesWithQFrequencyGainAndType() {
+        val base = PeqBand(1_000f, gainDb = 6f, q = 1f)
+        val baseAt600 = PeqPreview.bandGainDb(base, 600f)
+        val highQ = PeqPreview.bandGainDb(base.copy(q = 8f), 600f)
+        assertTrue("Q must change the shape", abs(baseAt600 - highQ) > 1f)
+        val moved = PeqPreview.bandGainDb(base.copy(frequencyHz = 2_000f), 600f)
+        assertTrue("frequency must change the shape", abs(baseAt600 - moved) > 1f)
+        val inverted = PeqPreview.bandGainDb(base.copy(gainDb = -6f), 600f)
+        assertTrue("gain must change the shape", abs(baseAt600 - inverted) > 1f)
+        val lowShelf = PeqPreview.bandGainDb(base.copy(type = PeqFilterType.LOW_SHELF), 80f)
+        val peakAt80 = PeqPreview.bandGainDb(base, 80f)
+        assertTrue("type must change the shape", abs(lowShelf - peakAt80) > 2f)
+        assertTrue("a +6 dB low shelf lifts the low end", lowShelf > 3f)
+    }
+
+    @Test
+    fun previewCompositeSumsEnabledBandsAndSkipsDisabled() {
+        val bands = listOf(
+            PeqBand(200f, gainDb = 6f, q = 1f),
+            PeqBand(5_000f, gainDb = 6f, q = 1f),
+        )
+        assertTrue(PeqPreview.compositeGainDb(bands, 200f) > 5f)
+        assertTrue(PeqPreview.compositeGainDb(bands, 5_000f) > 5f)
+        assertTrue(abs(PeqPreview.compositeGainDb(bands, 1_000f)) < 1.5f)
+        assertFloat(0f, PeqPreview.compositeGainDb(bands.map { it.copy(enabled = false) }, 200f))
+    }
+
+    @Test
+    fun previewTreatsLegacyUnverifiedTypesAsPeakingLikeNativeFallback() {
+        val legacy = PeqBand(1_000f, gainDb = 6f, q = 2f, type = PeqFilterType.NOTCH)
+        val peak = PeqBand(1_000f, gainDb = 6f, q = 2f, type = PeqFilterType.PEAK)
+        assertEquals(PeqPreview.bandGainDb(peak, 700f), PeqPreview.bandGainDb(legacy, 700f), 0.0001f)
+    }
+
+    @Test
+    fun bandsSortByFrequencyForDisplayWithoutMutatingIndices() {
+        val bands = listOf(PeqBand(1_000f), PeqBand(100f), PeqBand(10_000f), PeqBand(100f))
+        assertEquals(listOf(1, 3, 0, 2), peqBandsByFrequency(bands))
+        assertEquals(listOf(1_000f, 100f, 10_000f, 100f), bands.map { it.frequencyHz })
+    }
+
+    @Test
+    fun gainRangeRationaleHonestAboutNativeNineAndRejectedTwelve() {
+        val text = peqGainRangeRationale()
+        assertTrue(text.contains("±9"))
+        assertTrue(text.contains("+12"))
+        assertTrue(text.contains("does not apply", ignoreCase = true))
+    }
+
+    @Test
+    fun responseCurvePointsKeepBothNativePlanesAligned() {
+        val planes = PeqResponsePlanes(grid = listOf(30f, 1_000f, 20_000f), gains = listOf(0f, 3f, -1f))
+        assertEquals(listOf(30f to 0f, 1_000f to 3f, 20_000f to -1f), peqResponseCurvePoints(planes))
     }
 
     private fun assertFloat(expected: Float, actual: Float) = assertEquals(expected, actual, 0.0001f)

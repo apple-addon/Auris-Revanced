@@ -8,6 +8,8 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioOutput
 import androidx.media3.exoplayer.audio.AudioOutputProvider
+import com.decent.usbaudio.DacQuirks
+import com.decent.usbaudio.Uac2ClockController
 import com.decent.usbaudio.UsbAudioDevice
 import com.decent.usbaudio.UsbAudioStream
 import java.nio.ByteBuffer
@@ -35,7 +37,22 @@ class DecentUsbAudioOutput(
     private val arbiter: UsbExclusiveArbiter? = null,
     private val deviceFingerprint: () -> String = { "" },
     private val streamFactory: ((sampleRateHz: Int, channels: Int, wireBits: Int) -> DecentUsbStreamOps?)? = null,
+    /**
+     * Called only once PCM has actually been handed to usbdevfs — the proof
+     * this endpoint owns the DAC. The caller must not display "Decent UAC2"
+     * before then (an AudioTrack/System-mixer path may still be active).
+     */
+    private val onOwnsEndpoint: (() -> Unit)? = null,
+    /** Called when the endpoint is released or fails, with the exact reason. */
+    private val onReleasedEndpoint: ((String?) -> Unit)? = null,
 ) : AudioOutput {
+
+    /** Exact reason the last open/write failed, for the signal-path readout. */
+    @Volatile
+    var lastFailureReason: String? = null
+        private set
+
+    @Volatile private var ownsEndpoint = false
 
     /** Minimal surface of the decent driver this output needs. */
     interface DecentUsbStreamOps {
@@ -63,12 +80,41 @@ class DecentUsbAudioOutput(
         override fun release() = stream.release()
     }
 
-    /** Production factory: open the granted UAC2 device and wrap its stream. */
+    private fun fail(reason: String): Nothing {
+        lastFailureReason = reason
+        throw IllegalStateException(reason)
+    }
+
+    /**
+     * Production factory: open the granted UAC2 device and wrap its stream at
+     * the TRACK's own rate (never a forced 48 kHz), preserving 24/32-bit, and
+     * verifying the UAC2 SET_CUR rate with GET_CUR + the per-DAC settle quirk.
+     */
     private fun openNativeStream(sampleRateHz: Int, channels: Int, wireBits: Int): DecentUsbStreamOps? {
         val usbAudio = UsbAudioDevice.getInstance(context.applicationContext)
-        val device = usbAudio.findUsbAudioDevice() ?: return null
-        if (!usbAudio.hasPermission(device)) return null
-        val info = usbAudio.openDevice(device) ?: return null
+        val device = usbAudio.findUsbAudioDevice()
+            ?: fail("no USB audio device on the bus")
+        if (!usbAudio.hasPermission(device)) {
+            fail("USB permission missing for ${device.productName ?: device.deviceName}")
+        }
+        val info = usbAudio.openDevice(device)
+            ?: fail("openDevice failed" + (usbAudio.lastOpenError?.let { ": $it" } ?: ""))
+        val alt = usbAudio.findAltSetting(wireBits, sampleRateHz, channels)
+            ?: fail("no USB alt carries ${channels}ch ${wireBits}-bit at ${sampleRateHz} Hz")
+        // Never narrow the wire format: a 24/32-bit request must not silently
+        // land on a 16-bit alt.
+        if (alt.second < wireBits) {
+            fail("USB alt ${alt.first} narrows ${wireBits}-bit to ${alt.second}-bit at ${sampleRateHz} Hz")
+        }
+        val quirk = DacQuirks.forDevice(device.vendorId, device.productId)
+        // Quirk-ordered SET_CUR <rate> + settle + GET_CUR verify. A write that
+        // is not confirmed by read-back fails with the exact values.
+        when (val rate = usbAudio.applyRateChange(sampleRateHz, alt.first, quirk)) {
+            is Uac2ClockController.RateResult.Verified -> Unit
+            is Uac2ClockController.RateResult.Unverified -> fail(rate.reason)
+            Uac2ClockController.RateResult.Failed ->
+                fail("UAC2 SET_CUR ${sampleRateHz} Hz rejected by every clock source")
+        }
         val stream = UsbAudioStream(
             info.fd,
             info.interfaceId,
@@ -76,7 +122,7 @@ class DecentUsbAudioOutput(
             info.endpointFeedbackAddress,
             sampleRateHz,
             channels,
-            wireBits,
+            alt.second,
             info.maxPacketSize,
             info.dataInterval,
             info.feedbackPacketSize,
@@ -84,9 +130,16 @@ class DecentUsbAudioOutput(
         )
         if (!stream.isReady) {
             stream.release()
-            return null
+            fail("native USB stream creation failed at ${sampleRateHz} Hz / ${alt.second}-bit")
         }
         return NativeDecentUsbStream(stream)
+    }
+
+    /** Marks the endpoint as genuinely owned; idempotent. */
+    private fun markOwned() {
+        if (ownsEndpoint) return
+        ownsEndpoint = true
+        onOwnsEndpoint?.invoke()
     }
 
     private val listeners = CopyOnWriteArrayList<AudioOutput.Listener>()
@@ -128,21 +181,30 @@ class DecentUsbAudioOutput(
             "DECENT_UAC2_DRIVER not granted by UsbExclusiveArbiter: $granted"
         }
         try {
-            val factory = streamFactory ?: ::openNativeStream
-            val created = factory(config.sampleRate, channels, wireBits)
-                ?: throw IllegalStateException("no granted UAC2 DAC for ${config.sampleRate} Hz / $wireBits-bit")
-            created.setSampleRate(config.sampleRate, 0)
+            val factory = streamFactory
+            val created = if (factory != null) {
+                // Test seam: the fake stream records the exact track rate.
+                factory(config.sampleRate, channels, wireBits)
+                    ?.also { it.setSampleRate(config.sampleRate, 0) }
+            } else {
+                openNativeStream(config.sampleRate, channels, wireBits)
+            } ?: fail("no granted UAC2 DAC for ${config.sampleRate} Hz / $wireBits-bit")
             stream = created
             opened = true
+            lastFailureReason = null
             return this
         } catch (error: Throwable) {
+            if (lastFailureReason == null) {
+                lastFailureReason = "INIT FAILED: Decent UAC2: ${error.message ?: error.javaClass.simpleName}"
+            }
             arbiter?.release(UsbExclusiveArbiter.Owner.DECENT_UAC2_DRIVER)
+            onReleasedEndpoint?.invoke(lastFailureReason)
             throw error
         }
     }
 
     override fun play(): Unit = run {
-        stream?.start()
+        if (stream?.start() == true) markOwned()
     }
 
     override fun pause() {
@@ -158,9 +220,16 @@ class DecentUsbAudioOutput(
             val position = buffer.position()
             buffer.get(scratch, 0, writable)
             buffer.position(position + writable)
-            // Raw integer PCM straight to the endpoint; the native layer pads
-            // losslessly to the DAC bit depth. No float conversion on this path.
-            ops.writeRawFormat(scratch.copyOf(writable), wireFormat)
+            try {
+                // Raw integer PCM straight to the endpoint; the native layer
+                // pads losslessly to the DAC bit depth. No float conversion.
+                ops.writeRawFormat(scratch.copyOf(writable), wireFormat)
+            } catch (error: Throwable) {
+                lastFailureReason = "PCM FAILED: ${error.message ?: error.javaClass.simpleName}"
+                throw AudioOutput.WriteException(-1, false)
+            }
+            // The first accepted PCM block is the proof usbdevfs owns the DAC.
+            markOwned()
         }
         stalled = buffer.hasRemaining()
         return !stalled
@@ -182,8 +251,14 @@ class DecentUsbAudioOutput(
         stream = null
         // Hand the USB path back so a HiBy topology (or the next decent one) can claim it.
         arbiter?.release(UsbExclusiveArbiter.Owner.DECENT_UAC2_DRIVER)
+        if (ownsEndpoint) {
+            ownsEndpoint = false
+            onReleasedEndpoint?.invoke(lastFailureReason ?: "released")
+        }
         listeners.forEach { it.onReleased() }
     }
+
+
 
     override fun setVolume(volume: Float) {
         // No software gain on the bit-perfect endpoint: the level belongs to

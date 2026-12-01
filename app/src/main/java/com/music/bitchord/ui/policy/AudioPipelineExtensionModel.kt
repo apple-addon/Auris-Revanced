@@ -98,6 +98,7 @@ data class AudioPipelineExtensionModel(
  * Builds the optional native extension for the existing AudioPipelineDialog.
  * It does not replace the source/decoder/resampler rows already in that modal.
  */
+@Suppress("UNUSED_PARAMETER")
 fun buildAudioPipelineExtension(
     qualityOptions: Boolean,
     mode: ReferenceEngineMode,
@@ -125,25 +126,39 @@ fun buildAudioPipelineExtension(
         outputDeduction?.let(::add)
     }.distinct()
 
-    return AudioPipelineExtensionModel(
-        summary = summary,
-        summaryStatus = summaryStatus,
-        badges = listOf(
+    // One badge per engine that is actually part of this mode. PURE mode is a
+    // single bypass promise, not two identical "DSP bypassed" badges, and any
+    // identical repeated badge (same label/status/detail) is collapsed.
+    val badges = if (mode == ReferenceEngineMode.BIT_PERFECT) {
+        listOf(
+            NativeEngineBadge(
+                owner = NativeEngineBadgeOwner.PAWS,
+                label = "PURE BIT-PERFECT · DSP BYPASSED",
+                status = AudioPipelineStatus.BYPASSED,
+                detail = "Every DSP stage bypassed",
+            ),
+        )
+    } else {
+        listOf(
             nativeEngineBadge(
                 owner = NativeEngineBadgeOwner.PAWS,
-                qualityOptions = qualityOptions,
                 mode = mode,
                 status = engines.paws,
                 stream = engines.pawsOutput,
             ),
             nativeEngineBadge(
                 owner = NativeEngineBadgeOwner.HIBY,
-                qualityOptions = qualityOptions,
                 mode = mode,
                 status = engines.hiby,
                 stream = engines.hibyOutput,
             ),
-        ),
+        )
+    }.distinctBy { badge -> Triple(badge.label, badge.status, badge.detail) }
+
+    return AudioPipelineExtensionModel(
+        summary = summary,
+        summaryStatus = summaryStatus,
+        badges = badges,
         deductions = deductions,
         timeline = listOf(
             AudioPipelineStageModel(
@@ -207,7 +222,6 @@ private fun NativeOutputTelemetry.detailOrNull(): String? = buildList {
 
 private fun nativeEngineBadge(
     owner: NativeEngineBadgeOwner,
-    qualityOptions: Boolean,
     mode: ReferenceEngineMode,
     status: NativeEngineStatus,
     stream: NativeStreamStatus,
@@ -217,11 +231,8 @@ private fun nativeEngineBadge(
         NativeEngineBadgeOwner.HIBY -> mode == ReferenceEngineMode.HIBY || mode == ReferenceEngineMode.HYBRID
     }
     val name = if (owner == NativeEngineBadgeOwner.PAWS) "PAWS" else "HIBY"
-    if (!qualityOptions) {
-        return NativeEngineBadge(owner, "Quality Options OFF", AudioPipelineStatus.BYPASSED, status.detail)
-    }
     if (mode == ReferenceEngineMode.BIT_PERFECT) {
-        return NativeEngineBadge(owner, "BIT-PERFECT DIRECT", AudioPipelineStatus.BYPASSED, status.detail)
+        return NativeEngineBadge(owner, "PURE BIT-PERFECT · DSP BYPASSED", AudioPipelineStatus.BYPASSED, status.detail)
     }
     if (!selected) {
         return NativeEngineBadge(
@@ -295,8 +306,8 @@ private fun pipelineSummaryStatus(summary: String): AudioPipelineStatus = when {
         summary == "HIBY NATIVE READY" ||
         summary == "HIBY OUTPUT READY / WAITING FOR PCM" ||
         summary == "HYBRID NATIVE READY" -> AudioPipelineStatus.READY
-    summary == "Quality Options OFF" ||
-        summary == "BIT-PERFECT DIRECT" ||
+    summary == "PURE BIT-PERFECT · DSP BYPASSED" ||
+        summary == "UNIFIED MASTER · native graph off" ||
         summary.contains(" BYPASSED: ") -> AudioPipelineStatus.BYPASSED
     else -> AudioPipelineStatus.UNKNOWN
 }

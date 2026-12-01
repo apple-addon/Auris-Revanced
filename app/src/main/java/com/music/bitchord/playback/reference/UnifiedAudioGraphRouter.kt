@@ -2,6 +2,7 @@ package com.music.bitchord.playback.reference
 
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AudioEngineMode
+import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.data.settings.UnifiedMasterTopology
 import com.music.bitchord.playback.reference.paws.PawsAbi
 import com.music.bitchord.playback.usb.UsbExclusiveArbiter
@@ -75,12 +76,59 @@ class UnifiedAudioGraphRouter(
         return resolved
     }
 
+    /**
+     * The engine topology the module switches demand.
+     *
+     * In UNIFIED_MASTER a module switch that is ON must route live PCM through
+     * the corresponding real engine: HiBy MSEB/PEQ on -> HiBy in the graph,
+     * PAWS modules on -> the PAWS tap in the graph, both -> the S32_LE cascade.
+     * Only when every module is off does the persisted topology preference
+     * decide.
+     */
+    fun moduleTopology(): UnifiedMasterTopology {
+        val paws = pawsModulesOn()
+        val hiby = hibyModulesOn()
+        return when {
+            paws && hiby -> UnifiedMasterTopology.CASCADE
+            hiby -> UnifiedMasterTopology.HIBY_ONLY
+            paws -> UnifiedMasterTopology.PAWS_ONLY
+            else -> AppSettings.unifiedMasterTopology.value
+        }
+    }
+
+    /** Which legacy reference mode the router needs loaded for the current module switches. */
+    fun loadMode(): ReferenceEngineMode =
+        if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) {
+            ReferenceEngineMode.BIT_PERFECT
+        } else {
+            when (moduleTopology()) {
+                UnifiedMasterTopology.PAWS_ONLY -> ReferenceEngineMode.POWERAMP
+                UnifiedMasterTopology.HIBY_ONLY -> ReferenceEngineMode.HIBY
+                UnifiedMasterTopology.CASCADE -> ReferenceEngineMode.HYBRID
+            }
+        }
+
+    /** Any PAWS module switch ON means the PAWS engine must process live PCM. */
+    private fun pawsModulesOn(): Boolean {
+        val eq = AppSettings.powerampEqState.value
+        return eq.equEnabled || eq.toneEnabled || eq.limiterEnabled || eq.monoEnabled ||
+            eq.reverb.enabled || eq.balance != 0f || eq.stereoWidth > 0f ||
+            eq.bassGain != 0f || eq.trebleGain != 0f || eq.tempo != 1f ||
+            eq.bands.any { it.enabled && it.gainDb != 0f } ||
+            eq.leftBands?.any { it.enabled && it.gainDb != 0f } == true ||
+            eq.rightBands?.any { it.enabled && it.gainDb != 0f } == true
+    }
+
+    /** Any HiBy MSEB/PEQ module switch ON means the HiBy engine must process live PCM. */
+    private fun hibyModulesOn(): Boolean =
+        AppSettings.hibyMsebState.value.enabled || AppSettings.hibyPeqState.value.enabled
+
     /** Pure resolution, without side effects (tests). */
     fun resolve(): GraphRoute {
         if (!usbPresent()) return GraphRoute.FALLBACK_AUDIOTRACK
         return when (AppSettings.audioEngineMode.value) {
             AudioEngineMode.PURE_BIT_PERFECT -> GraphRoute.PURE_BIT_PERFECT_USB
-            AudioEngineMode.UNIFIED_MASTER -> when (AppSettings.unifiedMasterTopology.value) {
+            AudioEngineMode.UNIFIED_MASTER -> when (moduleTopology()) {
                 UnifiedMasterTopology.PAWS_ONLY -> GraphRoute.PAWS_TO_USB
                 UnifiedMasterTopology.HIBY_ONLY -> when {
                     hibyActive() -> GraphRoute.HIBY_DIRECT

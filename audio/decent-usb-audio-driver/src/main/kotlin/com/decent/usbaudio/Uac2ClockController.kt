@@ -10,6 +10,9 @@ class Uac2ClockController(
     private val port: ControlTransferPort,
     private val controlInterfaceId: Int = 0,
     private val timeoutMs: Int = 1000,
+    /** Per-DAC PLL settle delay applied between SET_CUR and GET_CUR. */
+    private val settleMs: Int = DacQuirkProfile.DEFAULT_SETTLE_DELAY_MS,
+    private val sleep: (Long) -> Unit = { Thread.sleep(it) },
 ) {
     sealed interface RateResult {
         /** SET_CUR accepted and GET_CUR read back exactly [rateHz]. */
@@ -18,8 +21,16 @@ class Uac2ClockController(
         /** Every candidate clock source rejected the write. */
         object Failed : RateResult
 
-        /** Writes went through but no GET_CUR confirmed the rate. */
-        object Unverified : RateResult
+        /**
+         * Writes went through but no GET_CUR confirmed the rate. [reason]
+         * carries the exact requested/read-back values for the readout.
+         */
+        data class Unverified(
+            val reason: String = "GET_CUR did not confirm the requested rate",
+            val requestedRateHz: Int = 0,
+            val readBackHz: Int? = null,
+            val settleMs: Int = 0,
+        ) : RateResult
     }
 
     private fun ByteArray.u8(i: Int): Int = this[i].toInt() and 0xFF
@@ -70,14 +81,37 @@ class Uac2ClockController(
         val candidates = layout.candidateClockSourceIds()
         if (candidates.isEmpty()) return RateResult.Failed
         var anyWrite = false
+        var lastReadBack: Int? = null
         for (csId in candidates) {
-            if (!setCurRate(csId, rateHz)) continue
-            anyWrite = true
-            val readBack = readCurRate(csId)
-            if (readBack == rateHz) {
-                return RateResult.Verified(csId, rateHz, readClockValid(csId))
+            // A DAC's PLL needs the settle window to relock; one bounded
+            // retry covers a GET_CUR that still answers with the old rate.
+            repeat(CLOCK_VERIFY_ATTEMPTS) { attempt ->
+                if (!setCurRate(csId, rateHz)) return@repeat
+                anyWrite = true
+                if (settleMs > 0) sleep(settleMs.toLong())
+                val readBack = readCurRate(csId)
+                lastReadBack = readBack
+                if (readBack == rateHz) {
+                    return RateResult.Verified(csId, rateHz, readClockValid(csId))
+                }
+                if (attempt == CLOCK_VERIFY_ATTEMPTS - 1) return@repeat
             }
         }
-        return if (anyWrite) RateResult.Unverified else RateResult.Failed
+        return if (anyWrite) {
+            RateResult.Unverified(
+                reason = "UAC2 SET_CUR $rateHz Hz accepted but GET_CUR read back " +
+                    "${lastReadBack ?: "nothing"} Hz after ${settleMs}ms settle " +
+                    "(clock sources ${candidates.joinToString()})",
+                requestedRateHz = rateHz,
+                readBackHz = lastReadBack,
+                settleMs = settleMs,
+            )
+        } else {
+            RateResult.Failed
+        }
+    }
+
+    private companion object {
+        const val CLOCK_VERIFY_ATTEMPTS = 2
     }
 }

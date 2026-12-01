@@ -142,6 +142,48 @@ class AudioFidelityTest {
     }
 
     @Test
+    fun speakerDelegatedPalAudioTrackIsNotPenalizedWhileExclusiveUsbOwnsTheDac() {
+        // UsbExclusiveArbiter routes the phone speaker to the USB device
+        // through AudioTrack; the platform route still reads PHONE. That
+        // speaker-delegated PAL track is not carrying the audio, so neither
+        // the phone nor a Bluetooth penalty may apply.
+        val result = AudioFidelity.assess(
+            AudioFidelity.Inputs(
+                routeKind = AudioRouting.Kind.PHONE,
+                exclusiveUsbActive = true,
+                outputExact = true,
+                dspBypassed = true,
+            ),
+        )
+        assertEquals(100, result.score)
+        assertFalse(result.deductions.any { it.label.contains("Built-in speaker") })
+
+        val bt = AudioFidelity.assess(
+            AudioFidelity.Inputs(
+                routeKind = AudioRouting.Kind.BLUETOOTH,
+                exclusiveUsbActive = true,
+                outputExact = true,
+                dspBypassed = true,
+            ),
+        )
+        assertEquals(100, bt.score)
+        assertFalse(bt.deductions.any { it.label.contains("Bluetooth") })
+    }
+
+    @Test
+    fun disconnectedJamesDspNoLongerDeducts() {
+        val result = AudioFidelity.assess(
+            AudioFidelity.Inputs(
+                routeKind = AudioRouting.Kind.USB,
+                outputExact = true,
+                jamesDspActive = true, // stale switch from a disconnected stage
+            ),
+        )
+        assertFalse(result.deductions.any { it.label.contains("JamesDSP") })
+        assertFalse(result.activeEffects.any { it.contains("JamesDSP") })
+    }
+
+    @Test
     fun theListenersOwnVolumeOnTheSamplesIsDeducted() {
         // A bit-perfect route gives up the mixer's gain, so the app puts the
         // level back on the samples. That is a change to the samples, and

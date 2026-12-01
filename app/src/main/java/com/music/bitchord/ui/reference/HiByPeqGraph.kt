@@ -19,6 +19,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.Layout
@@ -68,8 +73,17 @@ internal fun PeqResponseGraph(
         }
         PeqFrequencyAxis(modifier = Modifier.padding(start = 32.dp))
         Text(
-            text = "Hz · drag a point to change frequency and gain",
-            style = MaterialTheme.typography.bodySmall,
+            text = if (response != null) {
+                "Solid: native composite (peq_response two planes)"
+            } else {
+                "Dashed: offline composite preview (biquads; native peq_response unavailable)"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = "Thin: selected band, offline biquad preview (no native per-band plane) · drag a point to change frequency and gain",
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -204,37 +218,57 @@ private fun PeqGraphCanvas(
                 peqGainToFraction(band.gainDb) * size.height,
             )
         }
-        val composite = response
-        if (composite != null && composite.planeWidth >= 2) {
-            // peq_response: two contiguous planes (grid X values, composite
-            // response gains). Composite curve only — no selected-band plane.
-            var previous = Offset(
-                peqFrequencyToFraction(composite.grid.first()) * size.width,
-                peqGainToFraction(composite.gains.first()) * size.height,
-            )
-            for (i in 1 until composite.planeWidth) {
-                val current = Offset(
-                    peqFrequencyToFraction(composite.grid[i]) * size.width,
-                    peqGainToFraction(composite.gains[i]) * size.height,
+        fun curvePoints(frequencies: List<Float>, gains: List<Float>): List<Offset> =
+            frequencies.indices.map { index ->
+                Offset(
+                    peqFrequencyToFraction(frequencies[index]) * size.width,
+                    peqGainToFraction(gains[index]) * size.height,
                 )
-                drawLine(color = curve, start = previous, end = current, strokeWidth = 2.dp.toPx())
-                previous = current
             }
+
+        // Composite: the native peq_response two-plane curve when the runtime
+        // supplied it; otherwise an explicitly dashed offline biquad preview.
+        // The selected-band curve is always an offline biquad preview — no
+        // native per-band plane exists in the frozen contract.
+        val nativeComposite = response
+            ?.takeIf { it.planeWidth >= 2 }
+            ?.let { planes -> peqResponseCurvePoints(planes) }
+            ?.let { pairs ->
+                curvePoints(pairs.map { it.first }, pairs.map { it.second })
+            }
+        if (nativeComposite != null) {
+            drawPath(
+                path = smoothPath(nativeComposite),
+                color = curve,
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            )
         } else {
-            // Codec-neutral fallback: polyline through the enabled band points.
-            val ordered = state.bands.indices.sortedBy { state.bands[it].frequencyHz }
-            for (position in 1 until ordered.size) {
-                val previous = ordered[position - 1]
-                val current = ordered[position]
-                if (state.bands[previous].enabled && state.bands[current].enabled) {
-                    drawLine(
-                        color = curve,
-                        start = points[previous],
-                        end = points[current],
-                        strokeWidth = 2.dp.toPx(),
-                    )
-                }
-            }
+            val previewComposite = curvePoints(
+                PeqPreview.frequencies,
+                PeqPreview.compositeCurve(state.bands),
+            )
+            drawPath(
+                path = smoothPath(previewComposite),
+                color = curve.copy(alpha = 0.65f),
+                style = Stroke(
+                    width = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
+                ),
+            )
+        }
+        val selected = state.bands[selectedIndex]
+        val selectedPreview = curvePoints(
+            PeqPreview.frequencies,
+            PeqPreview.bandCurve(selected),
+        )
+        if (state.enabled && selected.enabled) {
+            drawPath(
+                path = smoothPath(selectedPreview),
+                color = secondary.copy(alpha = 0.85f),
+                style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            )
         }
         state.bands.indices.forEach { index ->
             if (state.bands[index].enabled) {
@@ -249,4 +283,32 @@ private fun PeqGraphCanvas(
             }
         }
     }
+}
+
+/**
+ * Smooth Catmull-Rom-to-cubic-Bezier path through [points]. The control points
+ * use one sixth of the neighbour chord, which keeps the curve inside the
+ * sampled response instead of overshooting a narrow Q peak.
+ */
+private fun smoothPath(points: List<Offset>): Path {
+    val path = Path()
+    if (points.isEmpty()) return path
+    path.moveTo(points.first().x, points.first().y)
+    if (points.size == 1) return path
+    for (index in 0 until points.size - 1) {
+        val previous = points[(index - 1).coerceAtLeast(0)]
+        val start = points[index]
+        val end = points[index + 1]
+        val next = points[(index + 2).coerceAtMost(points.lastIndex)]
+        val control1 = Offset(
+            start.x + (end.x - previous.x) / 6f,
+            start.y + (end.y - previous.y) / 6f,
+        )
+        val control2 = Offset(
+            end.x - (next.x - start.x) / 6f,
+            end.y - (next.y - start.y) / 6f,
+        )
+        path.cubicTo(control1.x, control1.y, control2.x, control2.y, end.x, end.y)
+    }
+    return path
 }

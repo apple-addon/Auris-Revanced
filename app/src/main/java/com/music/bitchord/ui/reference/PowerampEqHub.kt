@@ -21,12 +21,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -81,6 +86,9 @@ fun PowerampEqHub(
     onPresetSelected: (AudioPreset) -> Unit,
     onPresetAction: (ReferencePresetAction, AudioPreset?) -> Unit,
     modifier: Modifier = Modifier,
+    processing: PowerampProcessingState = PowerampProcessingState.LIVE,
+    processingDetail: String? = null,
+    responsePreviewFor: (suspend (AudioPreset) -> List<PowerampEqBand>?)? = null,
 ) {
     val model = state.normalized()
     val ui = uiState.normalized()
@@ -88,6 +96,7 @@ fun PowerampEqHub(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        PowerampProcessingBanner(processing = processing, detail = processingDetail)
         ReferenceChoiceChips(
             options = PowerampEqPage.entries.map { it.label },
             selectedIndex = PowerampEqPage.entries.indexOf(ui.page),
@@ -99,6 +108,7 @@ fun PowerampEqHub(
                 selectedBand = ui.selectedBand,
                 presets = presets,
                 selectedPresetId = selectedPresetId,
+                processing = processing,
                 onStateChange = onStateChange,
                 onSelectedBandChange = { onUiStateChange(ui.copy(selectedBand = it)) },
                 onOpenPresets = { onUiStateChange(ui.copy(presetsVisible = true)) },
@@ -118,6 +128,7 @@ fun PowerampEqHub(
             onUiStateChange = onUiStateChange,
             onPresetSelected = onPresetSelected,
             onPresetAction = onPresetAction,
+            responsePreviewFor = responsePreviewFor,
             onDismiss = { onUiStateChange(ui.copy(presetsVisible = false, contextPresetId = null)) },
         )
     }
@@ -134,7 +145,10 @@ fun PowerampEqHub(
     }
 }
 
-/** Small live EQ curve; it can also be used as the sheet's collapsed equalizer summary. */
+/**
+ * Live composite magnitude response over 20 Hz..20 kHz, evaluated from the real RBJ
+ * biquad cascade (gains, Q and filter shape all change the curve). Not a gain polyline.
+ */
 @Composable
 fun PowerampCompactStrip(
     state: PowerampEqState,
@@ -142,6 +156,7 @@ fun PowerampCompactStrip(
     onClick: (() -> Unit)? = null,
 ) {
     val model = state.normalized()
+    val responseDb = remember(model) { PowerampEqResponse.stateResponseDb(model) }
     val line = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
     val clickModifier = if (onClick == null) Modifier else Modifier.clickable(onClick = onClick)
@@ -151,32 +166,86 @@ fun PowerampCompactStrip(
             .heightIn(min = 44.dp)
             .then(clickModifier),
     ) {
+        val midY = size.height / 2f
+        val usableHeight = size.height * 0.42f
         drawRoundRect(
             color = grid,
-            topLeft = Offset(0f, size.height / 2f),
+            topLeft = Offset(0f, midY),
             size = Size(size.width, 1.dp.toPx()),
             cornerRadius = CornerRadius(1.dp.toPx()),
         )
-        // Faint +/-6 dB and +/-12 dB FR grid lines.
-        listOf(6f, 12f).forEach { db ->
+        // Faint +/-6 dB, +/-12 dB and +/-18 dB response grid lines.
+        listOf(6f, 12f, 18f).forEach { db ->
             listOf(1f, -1f).forEach { sign ->
                 drawLine(
-                    color = grid.copy(alpha = if (db == 12f) 0.35f else 0.18f),
-                    start = Offset(0f, size.height / 2f - sign * db / 12f * size.height * 0.42f),
-                    end = Offset(size.width, size.height / 2f - sign * db / 12f * size.height * 0.42f),
+                    color = grid.copy(alpha = if (db >= 12f) 0.35f else 0.18f),
+                    start = Offset(0f, midY - sign * db / PowerampEqResponse.DISPLAY_RANGE_DB * usableHeight),
+                    end = Offset(size.width, midY - sign * db / PowerampEqResponse.DISPLAY_RANGE_DB * usableHeight),
                     strokeWidth = 1.dp.toPx(),
                 )
             }
         }
-        val step = if (model.bands.size <= 1) size.width else size.width / (model.bands.size - 1)
-        val usableHeight = size.height * 0.42f
-        val points = model.bands.mapIndexed { index, band ->
-            Offset(index * step, size.height / 2f - band.gainDb / 12f * usableHeight)
+        val path = Path()
+        responseDb.forEachIndexed { index, db ->
+            val x = if (responseDb.size <= 1) 0f
+            else index.toFloat() / (responseDb.size - 1) * size.width
+            val y = midY - (db / PowerampEqResponse.DISPLAY_RANGE_DB).coerceIn(-1f, 1f) * usableHeight
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
-        for (index in 1 until points.size) {
-            drawLine(color = line, start = points[index - 1], end = points[index], strokeWidth = 2.dp.toPx())
+        drawPath(path, color = line, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+    }
+}
+
+/** Honest processing state: never claims "Live" when UNIFIED_MASTER is not processing. */
+@Composable
+private fun PowerampProcessingBanner(
+    processing: PowerampProcessingState,
+    detail: String?,
+) {
+    val container = when (processing) {
+        PowerampProcessingState.LIVE -> MaterialTheme.colorScheme.primaryContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val content = when (processing) {
+        PowerampProcessingState.LIVE -> MaterialTheme.colorScheme.onPrimaryContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = container,
+        contentColor = content,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = when (processing) {
+                    PowerampProcessingState.LIVE -> "Live processing · UNIFIED_MASTER"
+                    PowerampProcessingState.ARMED -> "Armed · UNIFIED_MASTER"
+                    PowerampProcessingState.SAVED_ONLY -> "Saved only · PURE_BIT_PERFECT"
+                    PowerampProcessingState.UNAVAILABLE -> "Saved only · PAWS not in graph"
+                },
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = detail ?: when (processing) {
+                    PowerampProcessingState.LIVE ->
+                        "Applied by the running audio engine; changes take effect immediately."
+                    PowerampProcessingState.ARMED ->
+                        "PAWS is loaded but not streaming yet; changes apply when playback starts."
+                    PowerampProcessingState.SAVED_ONLY ->
+                        "Bit-perfect bypasses DSP in this mode; values are stored but not processed."
+                    PowerampProcessingState.UNAVAILABLE ->
+                        "The HiBy-only topology does not run PAWS EQ; values are stored but not processed."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        points.forEach { point -> drawCircle(color = line, radius = 2.5.dp.toPx(), center = point) }
     }
 }
 
@@ -193,6 +262,7 @@ fun PowerampEqLauncherTile(
     onOpenHub: () -> Unit,
     onOpenPresets: () -> Unit,
     modifier: Modifier = Modifier,
+    processing: PowerampProcessingState = PowerampProcessingState.LIVE,
 ) {
     val model = state.normalized()
     Surface(
@@ -233,6 +303,8 @@ fun PowerampEqLauncherTile(
                         append(model.bands.size)
                         append(" bands · ")
                         append(model.channelMode.label)
+                        append(" · ")
+                        append(processing.label)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -118,14 +118,26 @@ class MsebReducerTest {
     }
 
     @Test
-    fun changingSlideRangeClampsValuesWithoutRescalingThem() {
+    fun changingSlideRangeIsNonDestructiveAndPreservesNativeValues() {
         val wide = MsebState(range = 0, values = List(10) { 100f })
         val narrow = MsebReducer.setRange(wide, 1)
         assertEquals(1, narrow.range)
-        assertTrue(narrow.values.all { it == 20f })
+        assertTrue("stored values must keep native ±100", narrow.values.all { it == 100f })
         val backToWide = MsebReducer.setRange(narrow, 0)
         assertEquals(0, backToWide.range)
-        assertTrue("no rescale on the way back", backToWide.values.all { it == 20f })
+        assertTrue("range changes never rewrite a preset", backToWide.values.all { it == 100f })
+        // Only the active drag thumb is clamped for display.
+        assertFloat(20f, narrow.valueInRange(0))
+        assertTrue(narrow.isValueOutsideRange(0))
+        assertFalse(wide.isValueOutsideRange(0))
+    }
+
+    @Test
+    fun slideRangeOptionsAreOrderedTwentyFortyHundred() {
+        assertEquals(listOf("±20", "±40", "±100"), MsebReducer.SLIDE_RANGES.map { it.label })
+        assertEquals(listOf(1, 2, 0), MsebReducer.SLIDE_RANGES.map { it.preference })
+        assertEquals(listOf(20f, 40f, 100f), MsebReducer.SLIDE_RANGES.map { it.limit })
+        assertEquals(0, MsebReducer.preferenceFor(MsebReducer.SLIDE_RANGES[2]))
     }
 
     @Test
@@ -135,6 +147,18 @@ class MsebReducerTest {
         assertFloat(-20f, MsebReducer.setValue(state, 4, -500f).values[4])
         assertFloat(40f, MsebReducer.nudge(MsebState(range = 2, values = List(10) { 40f }), 0, 1f).values[0])
         assertFloat(100f, MsebReducer.setValue(MsebState(range = 3), 0, 500f).values[0])
+        // A nudge never drags a stored value that is outside the UI range down
+        // to the clamp: no plus press can fire while the thumb sits at the edge.
+        assertFloat(100f, MsebReducer.nudge(MsebState(range = 1, values = List(10) { 100f }), 0, 1f).values[0])
+    }
+
+    @Test
+    fun positivePreampWarnsAboutClippingAndZeroOrNegativeDoesNot() {
+        assertTrue(preampHeadroomWarning(-6f) == null)
+        assertTrue(preampHeadroomWarning(0f) == null)
+        val warning = preampHeadroomWarning(6f) ?: error("positive preamp must warn")
+        assertTrue(warning.contains("clip", ignoreCase = true))
+        assertTrue(warning.contains("headroom", ignoreCase = true))
     }
 
     private fun assertFloat(expected: Float, actual: Float) = assertEquals(expected, actual, 0.0001f)

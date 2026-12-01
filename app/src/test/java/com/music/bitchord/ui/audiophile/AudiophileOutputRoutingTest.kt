@@ -174,6 +174,64 @@ class AudiophileOutputRoutingTest {
         assertSame(unavailable, AudiophileAudioReducer.selectOutputRoute(unavailable, AudioOutputRouteId.AAUDIO))
     }
 
+    @Test
+    fun runtimeAvailabilityRetiresStatusUnknownAndMarksTheReportedDeviceActive() {
+        val state = AudiophileOutputRouting.applyRuntimeOutputs(
+            state = AudiophileAudioState(),
+            activeKind = OutputDeviceKind.SPEAKER,
+            deviceName = "Phone speaker",
+            actualRateHz = 48_000,
+            actualFormat = null,
+        )
+
+        assertTrue(state.outputs.all { it.status != OutputConnectionStatus.UNKNOWN })
+        assertTrue(
+            state.outputs.flatMap { it.profiles }
+                .all { it.connectionStatus != OutputConnectionStatus.UNKNOWN },
+        )
+
+        val audioTrack = state.route(AudioOutputRouteId.AUDIO_TRACK)
+        assertEquals(OutputConnectionStatus.ACTIVE, audioTrack.status)
+        val activeProfile = audioTrack.profiles.first { it.kind == OutputDeviceKind.SPEAKER }
+        assertEquals(OutputConnectionStatus.ACTIVE, activeProfile.connectionStatus)
+        assertEquals(48_000, activeProfile.actualSampleRateHz)
+        val otherProfile = audioTrack.profiles.first { it.kind == OutputDeviceKind.BLUETOOTH }
+        assertEquals(OutputConnectionStatus.AVAILABLE, otherProfile.connectionStatus)
+
+        assertEquals(
+            OutputConnectionStatus.AVAILABLE,
+            state.route(AudioOutputRouteId.HI_RES).status,
+        )
+    }
+
+    @Test
+    fun usbExclusiveDefaultsAndPageListAreDacOnly() {
+        val usb = AudiophileAudioDefaults.outputRoutes.first { it.id == AudioOutputRouteId.USB_EXCLUSIVE }
+        assertTrue(usb.profiles.all { it.kind == OutputDeviceKind.USB_DAC })
+        assertEquals(
+            listOf(OutputDeviceKind.USB_DAC),
+            usb.pageProfiles.map { it.kind },
+        )
+
+        // A snapshot persisted before this fix may still carry Speaker/Wired/BT.
+        val polluted = usb.copy(
+            profiles = usb.profiles + listOf(
+                AudiophileAudioDefaults.defaultProfile(
+                    AudioOutputRouteId.USB_EXCLUSIVE,
+                    OutputDeviceKind.SPEAKER,
+                ),
+                AudiophileAudioDefaults.defaultProfile(
+                    AudioOutputRouteId.USB_EXCLUSIVE,
+                    OutputDeviceKind.BLUETOOTH,
+                ),
+            ),
+        )
+        assertEquals(
+            listOf(OutputDeviceKind.USB_DAC),
+            polluted.pageProfiles.map { it.kind },
+        )
+    }
+
     private fun AudiophileAudioState.route(id: AudioOutputRouteId): AudioOutputRouteState =
         outputs.first { it.id == id }
 }

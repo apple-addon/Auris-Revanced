@@ -51,38 +51,51 @@ fun HiByMsebSurface(
                 steps = 179,
                 nudge = 0.5f,
             )
+            HiByHeadroomWarning(model.preampDb)
         }
         ReferenceSection(title = "Slide range") {
-            // Wire preference map: 0 or 3 → ±100, 1 → ±20, 2 → ±40. Changing the
-            // range clamps existing values; it never rescales them.
-            val rangeOptions = listOf("±100" to 0, "±20" to 1, "±40" to 2)
-            val selectedRangeIndex = rangeOptions.indexOfFirst { it.second == model.range }.let {
-                if (it >= 0) it else 0
-            }
+            // Narrow → wide: ±20, ±40, ±100. Range is UI state only: stored
+            // values stay at their native ±100 values and are never clamped.
+            val rangeOptions = MsebReducer.SLIDE_RANGES
+            val selectedRangeIndex = rangeOptions.indexOfFirst {
+                it.limit == rangeLimit || (it.limit == MsebReducer.MAX_VALUE && model.range !in 1..2)
+            }.coerceAtLeast(0)
             ReferenceChoiceChips(
-                options = rangeOptions.map { it.first },
+                options = rangeOptions.map { it.label },
                 selectedIndex = selectedRangeIndex,
-                onSelected = { index -> onStateChange(MsebReducer.setRange(model, rangeOptions[index].second)) },
+                onSelected = { index ->
+                    onStateChange(MsebReducer.setRange(model, rangeOptions[index].preference))
+                },
                 enabled = model.enabled,
             )
             Text(
-                text = "UI clamp ±${rangeLimit.toInt()}; values are stored clamped, not rescaled",
+                text = "Drag clamp ±${rangeLimit.toInt()}. Stored values keep their native ±100 values; " +
+                    "switching range never rewrites a preset.",
                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         ReferenceSection(title = "MSEB sound character") {
             MsebControl.entries.forEachIndexed { index, control ->
+                val stored = model.values[index]
+                val outside = model.isValueOutsideRange(index)
                 ReferenceSliderRow(
                     label = control.label,
-                    value = model.values[index],
+                    value = model.valueInRange(index),
                     valueRange = -rangeLimit..rangeLimit,
                     onValueChange = { onStateChange(MsebReducer.setValue(model, index, it)) },
-                    valueText = formatMseb(model.values[index]),
+                    valueText = formatMseb(stored),
                     enabled = model.enabled,
                     steps = (2 * rangeLimit).toInt() - 1,
-                    nudge = 1f,
-                    supportingText = "−${rangeLimit.toInt()} ${control.negativeEndpoint} · +${rangeLimit.toInt()} ${control.positiveEndpoint}",
+                    // A stored value outside the active drag range has no
+                    // meaningful ± neighbour; hide the buttons rather than
+                    // let a press silently clamp the saved preset.
+                    nudge = if (outside) null else 1f,
+                    supportingText = buildString {
+                        append("−${rangeLimit.toInt()} ${control.negativeEndpoint} · ")
+                        append("+${rangeLimit.toInt()} ${control.positiveEndpoint}")
+                        if (outside) append(" · stored ${formatMseb(stored)} outside this drag range")
+                    },
                 )
             }
         }

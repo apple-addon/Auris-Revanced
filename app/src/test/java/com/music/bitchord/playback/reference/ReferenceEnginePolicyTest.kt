@@ -8,15 +8,28 @@ import org.junit.Test
 
 class ReferenceEnginePolicyTest {
     @Test
-    fun `quality options off never claims native DSP`() {
+    fun `the legacy quality options flag is ignored and never hides a real engine`() {
         val snapshot = ReferenceEngineSnapshot(
             hiby = loadedHiby(),
             hibyOutput = activeStream(),
         )
+        // The 2-mode schema decides; a module switch that is ON reports what
+        // the real engine is doing even if a stale legacy flag says "off".
         assertEquals(
-            "Quality Options OFF",
+            "HIBY NATIVE ACTIVE",
             referenceTelemetrySummary(false, ReferenceEngineMode.HIBY, snapshot),
         )
+        assertEquals(
+            "HIBY NATIVE ACTIVE",
+            referenceTelemetrySummary(true, ReferenceEngineMode.HIBY, snapshot),
+        )
+    }
+
+    @Test
+    fun `pure bit-perfect reports the bypass promise instead of a quality gate`() {
+        val summary = referenceTelemetrySummary(false, ReferenceEngineMode.BIT_PERFECT, ReferenceEngineSnapshot())
+        assertEquals("PURE BIT-PERFECT · DSP BYPASSED", summary)
+        assertFalse(summary.contains("Quality Options"))
     }
 
     @Test
@@ -124,7 +137,7 @@ class ReferenceEnginePolicyTest {
     @Test
     fun `bit perfect is explicit`() {
         assertEquals(
-            "BIT-PERFECT DIRECT",
+            "PURE BIT-PERFECT · DSP BYPASSED",
             referenceTelemetrySummary(true, ReferenceEngineMode.BIT_PERFECT, ReferenceEngineSnapshot()),
         )
     }

@@ -33,9 +33,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,10 +58,19 @@ fun PowerampPresetBrowser(
     onPresetSelected: (AudioPreset) -> Unit,
     onPresetAction: (ReferencePresetAction, AudioPreset?) -> Unit,
     onDismiss: () -> Unit,
+    responsePreviewFor: (suspend (AudioPreset) -> List<PowerampEqBand>?)? = null,
 ) {
     val ui = uiState.normalized()
     val visiblePresets = filterAudioPresets(presets, ui.presetQuery, ui.presetFilter)
     val previewGroups = groupAudioPresets(visiblePresets)
+    // AutoEq rows are metadata-only until a row is visible; decode on demand and cache the
+    // band set so each mini FR thumbnail is a real biquad composite, not a flat placeholder.
+    val loadedPreviews = remember { mutableStateMapOf<String, List<PowerampEqBand>>() }
+    val previewLoader = rememberUpdatedState(responsePreviewFor)
+    fun previewBandsFor(preset: AudioPreset): List<PowerampEqBand>? =
+        loadedPreviews[preset.id]
+            ?: preset.previewGainsDb.takeIf { it.isNotEmpty() }
+                ?.let { PowerampEqDefaults.previewBands(it) }
     // Full-window preset sheet: the packaged 17,703-row AutoEq DB plus user/built-in rows
     // all live behind this one window; nothing expands inline.
     Dialog(
@@ -152,6 +168,9 @@ fun PowerampPresetBrowser(
                             PowerampPresetRow(
                                 preset = preset,
                                 selected = preset.id == selectedPresetId,
+                                previewBands = previewBandsFor(preset),
+                                requestPreview = previewLoader.value,
+                                onPreviewLoaded = { loadedPreviews[preset.id] = it },
                                 onApply = {
                                     onPresetSelected(preset)
                                     onUiStateChange(ui.copy(presetsVisible = false, contextPresetId = null))
@@ -177,8 +196,17 @@ fun PowerampPresetBrowser(
 
     val contextPreset = presets.firstOrNull { it.id == ui.contextPresetId }
     if (contextPreset != null) {
+        val contextBands = previewBandsFor(contextPreset)
+        LaunchedEffect(contextPreset.id, contextBands != null, previewLoader.value != null) {
+            if (contextBands == null && contextPreset.previewGainsDb.isEmpty()) {
+                previewLoader.value?.invoke(contextPreset)?.let {
+                    loadedPreviews[contextPreset.id] = it
+                }
+            }
+        }
         PresetContextDialog(
             preset = contextPreset,
+            previewBands = contextBands,
             onDismiss = { onUiStateChange(ui.copy(contextPresetId = null)) },
             onApply = {
                 onPresetSelected(contextPreset)
@@ -197,9 +225,19 @@ fun PowerampPresetBrowser(
 private fun PowerampPresetRow(
     preset: AudioPreset,
     selected: Boolean,
+    previewBands: List<PowerampEqBand>?,
+    requestPreview: (suspend (AudioPreset) -> List<PowerampEqBand>?)?,
+    onPreviewLoaded: (List<PowerampEqBand>) -> Unit,
     onApply: () -> Unit,
     onLongPress: () -> Unit,
 ) {
+    val latestRequest = rememberUpdatedState(requestPreview)
+    val hasPreview = previewBands != null
+    LaunchedEffect(preset.id, hasPreview, requestPreview != null) {
+        if (!hasPreview && preset.previewGainsDb.isEmpty() && requestPreview != null) {
+            latestRequest.value?.invoke(preset)?.let(onPreviewLoaded)
+        }
+    }
     ListItem(
         modifier = Modifier
             .fillMaxWidth()
@@ -216,8 +254,8 @@ private fun PowerampPresetRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (preset.previewGainsDb.isNotEmpty()) {
-                    PowerampPresetPreview(preset.previewGainsDb)
+                if (previewBands != null) {
+                    PowerampPresetPreview(previewBands)
                 }
             }
         },
@@ -234,6 +272,7 @@ private fun PowerampPresetRow(
 @Composable
 private fun PresetContextDialog(
     preset: AudioPreset,
+    previewBands: List<PowerampEqBand>?,
     onDismiss: () -> Unit,
     onApply: () -> Unit,
     onAction: (ReferencePresetAction) -> Unit,
@@ -280,8 +319,8 @@ private fun PresetContextDialog(
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (preset.previewGainsDb.isNotEmpty()) {
-                    PowerampPresetPreview(preset.previewGainsDb, modifier = Modifier.fillMaxWidth())
+                if (previewBands != null) {
+                    PowerampPresetPreview(previewBands, modifier = Modifier.fillMaxWidth())
                 }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -310,11 +349,13 @@ private fun PresetBrowserFooter(onPresetAction: (ReferencePresetAction, AudioPre
 }
 
 /**
- * Mini frequency-response preview: straight gain-point polylines over a 0/±6/±12 dB grid,
- * matching the original `miniFrPreview` contract (polylines, not a decoded FR response).
+ * Mini frequency-response preview: a real RBJ peaking-biquad composite over 20 Hz..20 kHz
+ * (dB-summed like the running cascade), drawn over a 0/±6/±12 dB grid. The curve moves
+ * with gain, Q and each band's filter shape instead of connecting raw gain points.
  */
 @Composable
-private fun PowerampPresetPreview(gainsDb: List<Float>, modifier: Modifier = Modifier) {
+private fun PowerampPresetPreview(bands: List<PowerampEqBand>, modifier: Modifier = Modifier) {
+    val responseDb = remember(bands) { PowerampEqResponse.previewResponseDb(bands) }
     val curve = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
     Canvas(
@@ -324,10 +365,11 @@ private fun PowerampPresetPreview(gainsDb: List<Float>, modifier: Modifier = Mod
             .height(28.dp),
     ) {
         val midY = size.height / 2f
+        val usableHeight = size.height * 0.45f
         drawLine(grid, start = Offset(0f, midY), end = Offset(size.width, midY))
         listOf(6f, 12f).forEach { db ->
             listOf(1f, -1f).forEach { sign ->
-                val y = midY - sign * db / 15f * size.height * 0.45f
+                val y = midY - sign * db / 15f * usableHeight
                 drawLine(
                     grid.copy(alpha = if (db == 12f) 0.35f else 0.18f),
                     start = Offset(0f, y),
@@ -336,16 +378,14 @@ private fun PowerampPresetPreview(gainsDb: List<Float>, modifier: Modifier = Mod
                 )
             }
         }
-        val points = gainsDb.mapIndexed { index, gain ->
-            val x = if (gainsDb.size == 1) size.width / 2f else index * size.width / (gainsDb.size - 1)
-            val y = midY - gain.coerceIn(-15f, 15f) / 15f * size.height * 0.45f
-            Offset(x, y)
+        val path = Path()
+        responseDb.forEachIndexed { index, db ->
+            val x = if (responseDb.size <= 1) 0f
+            else index.toFloat() / (responseDb.size - 1) * size.width
+            val y = midY - (db.coerceIn(-15f, 15f) / 15f) * usableHeight
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
-        for (index in 1 until points.size) {
-            drawLine(curve, points[index - 1], points[index], strokeWidth = 2.dp.toPx())
-        }
-        if (points.size == 1) drawCircle(curve, radius = 2.dp.toPx(), center = points.first())
-        else points.forEach { drawCircle(curve, radius = 1.5.dp.toPx(), center = it) }
+        drawPath(path, color = curve, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
     }
 }
 

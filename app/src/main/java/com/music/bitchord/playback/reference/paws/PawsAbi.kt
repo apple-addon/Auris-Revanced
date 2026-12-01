@@ -7,7 +7,7 @@ package com.music.bitchord.playback.reference.paws
  * deliberately not used at runtime. See docs/native_binary_audit.md for the binary hash.
  */
 object PawsAbi {
-    const val AURISCORE_SHA256 = "b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524"
+    const val AURISCORE_SHA256 = "adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6"
 
     // pa_alloc_plugin_context(plugin, byteCount): calloc(1, byteCount), then these writes.
     const val PA_PLUGIN_CONTEXT_MAGIC = 0x54505344
@@ -100,6 +100,30 @@ object PawsAbi {
     const val PIPELINE_OUTPUT_SUBSYSTEM = 3
     const val CC_PARAM_OUTPUT_CONTEXT = 0x1000
     const val CC_PARAM_NATIVE_REF = 0x1001
+
+    /**
+     * Real internal output plugins that JNI_OnLoad registers unconditionally
+     * (plus output.aa on API>=28), in host preference order. `output.cc` is
+     * deliberately absent: ccoutput_init only registers it when the APK
+     * signature verifier blob yields gate byte 3 at [0x98f060]+0x355, which
+     * never happens on a re-signed build.
+     */
+    val PAWS_OUTPUT_PLUGIN_UNIQ_NAMES = listOf(
+        "com.auris.audioplayer/output.usbx",
+        "com.auris.audioplayer/output.aa",
+        "com.auris.audioplayer/output.osl",
+        "com.auris.audioplayer/output.at",
+    )
+
+    /**
+     * Routed device id used for the host pipeline. native_build's
+     * isValidDeviceId accepts only 0..5 (0xff is rejected) and id 5 is
+     * hard-coded by yf0/u01 to the signature-gated output.cc, so the host
+     * routes device id 0 and installs the real output plugin itself.
+     */
+    const val PAWS_ROUTE_DEVICE_ID = 0
+
+    const val PAWS_PLUGIN_DUMP_TAG = "PawsPluginDump"
     const val CC_PARAM_PACKET_FRAMES = 0x1003
     const val CC_PARAM_PACKET_BYTES = 0x1004
     const val CC_PARAM_OUTPUT_BUFFER_MS = 0x1005

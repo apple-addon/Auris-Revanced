@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAtUtc": "2026-11-30T05:20:53.283446+00:00",
+  "generatedAtUtc": "2026-11-30T22:15:00+00:00",
   "project": {
     "repository": "apple-addon/Auris-Revanced",
     "branch": "Exclusive-V2",
@@ -42,7 +42,7 @@
     "entries": [
       {
         "library": "libauriscore.so",
-        "sha256": "b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524",
+        "sha256": "adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6",
         "nativeGetSamplesOffset": "0x31b488",
         "anchor": "JNI_OnLoad dli_fbase",
         "validation": "static_RegisterNatives_audit_confirmed_at_0x31b280; runtime_device_probe_required"
@@ -67,15 +67,17 @@
     {
       "scope": "app",
       "path": "app/src/main/assets/reference/paws_host.apk",
-      "sizeBytes": 3166815,
-      "sha256": "94b419babea5ad7bf6b94803bc7fb2a595e7d5dff52ccb7e3ca6be73a96cc69a",
-      "kind": "apk"
+      "sizeBytes": 3167030,
+      "sha256": "3e39095d3aa14486bc0396bbf6aeb7aa6d1f30874a80252a20a0259af227c730",
+      "kind": "apk",
+      "hostCompatibilityClass": "com.maxmpz.audioplayer.Sync",
+      "hostCompatibilityRole": "Host-DEX-only exact JNI descriptor shape. It is not a DSP, playback path, or second binary; all non-self references remain com.auris.*."
     },
     {
       "scope": "app",
       "path": "app/src/main/jniLibs/arm64-v8a/libauriscore.so",
       "sizeBytes": 4664344,
-      "sha256": "b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524",
+      "sha256": "adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6",
       "kind": "sharedObject",
       "elf": {
         "elfClass": 64,
@@ -1871,5 +1873,18 @@
     "minSdk": 29,
     "writableAssetPluginsRemoved": true,
     "hostLoadersRebuiltWithLoadOrdered": true
+  },
+  "pawsCorePatch": {
+    "vendorOriginalSha256": "b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524",
+    "patchedRuntimeSha256": "adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6",
+    "va": "0x21b894",
+    "fileOffset": "0x21b894",
+    "originalBytes": "80000034",
+    "patchedBytes": "04000014",
+    "decodedOriginal": "cbz w0, 0x21b8a4",
+    "decodedPatched": "b 0x21b8a4",
+    "purpose": "Ignore only unused output.at AudioEffect initialization failure in embedded host; no DSP/VA shift.",
+    "nativeGetSamplesOffset": "0x31b488",
+    "nativeGetSamplesOffsetChanged": false
   }
 }

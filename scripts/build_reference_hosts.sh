@@ -14,9 +14,15 @@ rm -rf "$WORK"
 mkdir -p "$WORK"
 cp -a "$PAWS_TREE" "$WORK/paws"
 cp -a "$HIBY_TREE" "$WORK/hiby"
-mkdir -p "$WORK/paws/smali/com/auris/bridge" "$WORK/hiby/smali_classes3/com/hiby/music/sdk/bridge"
+mkdir -p \
+  "$WORK/paws/smali/com/auris/bridge" \
+  "$WORK/paws/smali/com/maxmpz/audioplayer" \
+  "$WORK/hiby/smali_classes3/com/hiby/music/sdk/bridge"
 cp "$ROOT/native/reference_hosts/paws/com/auris/bridge/NativeLoader.smali" \
   "$WORK/paws/smali/com/auris/bridge/NativeLoader.smali"
+# Host-only descriptor compatibility shape; not a second DSP or playback path.
+cp "$ROOT/native/reference_hosts/paws/com/maxmpz/audioplayer/Sync.smali" \
+  "$WORK/paws/smali/com/maxmpz/audioplayer/Sync.smali"
 cp "$ROOT/native/reference_hosts/hiby/com/hiby/music/sdk/bridge/NativeLoader.smali" \
   "$WORK/hiby/smali_classes3/com/hiby/music/sdk/bridge/NativeLoader.smali"
 

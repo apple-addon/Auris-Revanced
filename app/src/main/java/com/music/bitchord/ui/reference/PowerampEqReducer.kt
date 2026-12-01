@@ -42,7 +42,11 @@ object PowerampEqReducer {
     fun setChannelMode(state: PowerampEqState, mode: PowerampChannelMode): PowerampEqState =
         state.normalized().copy(channelMode = mode)
 
-    /** Resizes every band list to [count], clamped into 5..32; existing bands keep their values. */
+    /**
+     * Resizes every band list to [count], clamped into 5..32. Centers are regenerated
+     * logarithmically across 20 Hz..20 kHz; the existing gain curve is interpolated onto
+     * them, so growing 10 -> 32 (or adding B6..B31) never pads repeated 20 kHz bands.
+     */
     fun setBandCount(state: PowerampEqState, count: Int): PowerampEqState {
         val current = state.normalized()
         val target = count.coerceIn(PowerampEqDefaults.MIN_BAND_COUNT, PowerampEqDefaults.MAX_BAND_COUNT)

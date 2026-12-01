@@ -77,7 +77,7 @@ internal class PawsPcmSessionController(private val bridge: PawsBridgeBackend) {
         require(frameBytes > 0) { "PAWS frameBytes must be positive for ${PawsPcmPipeFormat.name(pcmFormat)} x $channels" }
         // Fresh nativeRef for THIS generation only; never carried over from an old one.
         val nativeRef = nativeRefSupplier()
-        check(nativeRef > 0) { "PAWS output.cc native reference is unavailable for generation $generation" }
+        check(nativeRef > 0) { "PAWS output native reference is unavailable for generation $generation" }
         val prepared = bridge.prepareOutput(generation, frameBytes)
         if (prepared < 0) {
             bridge.close(generation)

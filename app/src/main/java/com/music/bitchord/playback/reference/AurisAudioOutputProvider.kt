@@ -12,7 +12,9 @@ import androidx.media3.exoplayer.audio.AudioOutputProvider
 import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
 import androidx.media3.exoplayer.audio.ForwardingAudioOutputProvider
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.data.settings.ReferenceEngineMode
+import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.audio.drivers.AudioTrackHiResOutputProvider
 import com.music.bitchord.playback.audio.drivers.OutputDriver
 import com.music.bitchord.playback.audio.drivers.OutputDriverTelemetry
@@ -144,6 +146,22 @@ class AurisAudioOutputProvider(
                         config = outputConfig,
                         arbiter = router.arbiter,
                         deviceFingerprint = { router.arbiter.diagnostics().fingerprint },
+                        // "Decent UAC2" is displayed only once PCM has actually
+                        // gone out over usbdevfs — never while the AudioTrack /
+                        // System mixer path is the one carrying audio.
+                        onOwnsEndpoint = {
+                            ReferenceEngineLoader.markDriver(
+                                telemetry(outputConfig, "Decent UAC2 (usbdevfs)", "Exclusive"),
+                            )
+                            AudioOutputStatus.publishExclusiveUsb(
+                                active = true,
+                                detail = "${outputConfig.sampleRate} Hz integer PCM via usbdevfs, " +
+                                    "AudioFlinger not in the path",
+                            )
+                        },
+                        onReleasedEndpoint = { reason ->
+                            AudioOutputStatus.publishExclusiveUsb(active = false, detail = reason)
+                        },
                     ).open()
                     val key = System.identityHashCode(output)
                     decentOutputs[key] = output
@@ -156,23 +174,18 @@ class AurisAudioOutputProvider(
                             decentOutputs.remove(key)
                         }
                     })
-                    ReferenceEngineLoader.markDriver(
-                        telemetry(outputConfig, "Decent UAC2 (usbdevfs)", "Exclusive"),
-                    )
                     return output
                 } catch (error: Exception) {
                     // Fail-closed to the AudioTrack output below: no granted
                     // DAC means the shared mixer path, never a half-open USB
-                    // session. The arbiter handoff is rolled back too.
+                    // session. The arbiter handoff is rolled back too, and the
+                    // exact failure is surfaced (never a fake "Decent UAC2").
+                    val reason = "INIT FAILED: Decent UAC2: ${error.message ?: error.javaClass.simpleName}"
                     router.handoffFor(UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK)
                     ReferenceEngineLoader.markDriver(
-                        telemetry(
-                            outputConfig,
-                            "Decent UAC2 (usbdevfs)",
-                            "Unavailable",
-                            "INIT FAILED: ${error.message ?: error.javaClass.simpleName}",
-                        ),
+                        telemetry(outputConfig, "Decent UAC2 (usbdevfs)", "Unavailable", reason),
                     )
+                    AudioOutputStatus.publishExclusiveUsb(active = false, detail = reason)
                     return super.getAudioOutput(outputConfig).also {
                         ReferenceEngineLoader.markDriver(telemetry(outputConfig, "AudioTrack", "Shared"))
                     }
@@ -421,10 +434,16 @@ class AurisAudioOutputProvider(
 
     private fun selectedDriver(): OutputDriver = AppSettings.outputDriver.value
 
-    private fun hibySelected(): Boolean = AppSettings.qualityOptions.value &&
-        selectedDriver() == OutputDriver.AUDIO_TRACK &&
-        (AppSettings.referenceEngineMode.value == ReferenceEngineMode.HIBY ||
-            AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID)
+    /**
+     * Legacy FALLBACK-route HiBy selection. The unified router owns the real
+     * dispatch; this path only exists for driver-based fallbacks and has no
+     * Quality Options gate — the 2-mode schema decides.
+     */
+    private fun hibySelected(): Boolean =
+        AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
+            selectedDriver() == OutputDriver.AUDIO_TRACK &&
+            (AppSettings.referenceEngineMode.value == ReferenceEngineMode.HIBY ||
+                AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID)
 
     /**
      * Maps a raw Media3 PCM format to the verified OtHiByTrackUtils.createTrack
@@ -509,7 +528,13 @@ class AurisAudioOutputProvider(
             sharing = sharing,
             sampleRateHz = config.sampleRate,
             bitDepth = bits,
-            bufferMs = if (config.sampleRate > 0) frames * 1000 / config.sampleRate else 0,
+            // Buffer telemetry is a transport fact, not the decoder's
+            // multi-second prefetch: clamp the reported window to 10-80 ms.
+            bufferMs = if (config.sampleRate > 0) {
+                clampBufferTelemetryMs(frames * 1000 / config.sampleRate)
+            } else {
+                0
+            },
             xruns = null,
             detail = detail,
         )
@@ -531,6 +556,17 @@ class AurisAudioOutputProvider(
     )
 
     companion object {
+        /**
+         * Buffer telemetry is always reported inside the 10-80 ms transport
+         * band. A zero stays "not measured"; anything larger (a 4000 ms
+         * decoder/prefetch buffer leaking into the sink row) is clamped.
+         */
+        internal fun clampBufferTelemetryMs(rawMs: Int): Int =
+            if (rawMs <= 0) 0 else rawMs.coerceIn(MIN_BUFFER_TELEMETRY_MS, MAX_BUFFER_TELEMETRY_MS)
+
+        private const val MIN_BUFFER_TELEMETRY_MS = 10
+        private const val MAX_BUFFER_TELEMETRY_MS = 80
+
         private val nativeRegistrations = ConcurrentHashMap<Int, NativeRegistration>()
         private val mutableNativeTelemetry = MutableStateFlow<NativeOutputTelemetry?>(null)
 

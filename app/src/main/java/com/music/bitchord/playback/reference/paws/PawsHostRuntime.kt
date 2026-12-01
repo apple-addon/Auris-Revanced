@@ -4,10 +4,12 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
 import android.os.Looper
+import android.util.Log
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.reference.NativeStreamState
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
 import com.music.bitchord.playback.reference.ReferenceHostSpec
+import com.music.bitchord.playback.reference.ReferenceNativeBridge
 import java.io.File
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
@@ -16,7 +18,7 @@ import java.nio.ByteBuffer
 
 // PAWS_REVERB_PARAMETER_IDS now lives in PawsReverbBuiltIns.kt (same package).
 
-/** Live PAWS Pipeline2 + output.cc graph. All methods fail with the real JNI/reflection error. */
+/** Live PAWS Pipeline2 + real native output plugin graph (output.cc is signature-gated off). All methods fail with the real JNI/reflection error. */
 data class PawsEqBand(
     val frequencyHz: Int,
     val gainDb: Float,
@@ -53,18 +55,26 @@ data class PawsControlState(
     }
 }
 
-class PawsHostRuntime(private val loader: ClassLoader) {
-    private var application: Any? = null
+class PawsHostRuntime(
+    private val loader: ClassLoader,
+    hostApplication: Any,
+    private val clearHostActiveContext: () -> Unit = {},
+) {
+    private var application: Any? = hostApplication
     private var pluginManager: Any? = null
     private var pipeline: Any? = null
-    private var ccService: Any? = null
+    /** Real natively registered output plugin, resolved by uniq name; never output.cc. */
+    private var outputInfo: Any? = null
+    private var outputUniqName: String = ""
     private var nativeRef = 0L
     private var desiredControls = PawsControlState(bands = DEFAULT_BANDS)
     private var pcmOwner = 0
+    /** Guards the one deferred DSPI control application per direct session. */
+    private var controlsApplied = false
     private var producedFrames = 0L
     /** Per-generation PCM lifecycle; the bridge generation token fences every call. */
     private val sessions by lazy { PawsPcmSessionController(PawsBridgeApi.backend) }
-    val isReady: Boolean get() = nativeRef > 0
+    val isReady: Boolean get() = pipeline != null
     var outputActive = false
         private set
 
@@ -76,32 +86,50 @@ class PawsHostRuntime(private val loader: ClassLoader) {
         // agent owns the native side; here we only hand over path + expected SHA-256.
         val core = File(context.applicationInfo.nativeLibraryDir, ReferenceHostSpec.PAWS.coreLibraryName)
         PawsBridgeApi.backend.prepareTap(core.absolutePath, ReferenceHostSpec.PAWS.coreLibrarySha256)
-        val app = loader.loadClass("com.auris.audioplayer.Application").getConstructor().newInstance()
-        ContextWrapper::class.java.getDeclaredMethod("attachBaseContext", Context::class.java).apply {
-            isAccessible = true
-            invoke(app, context.applicationContext)
-        }
-        application = app
+        val app = checkNotNull(application) { "PAWS host Application was not prepared before native load" }
         pluginManager = app.javaClass.getField("u").get(app)
         val manager = checkNotNull(pluginManager)
-        val pluginArray = manager.javaClass.getDeclaredMethod("native_get_plugins").apply {
-            isAccessible = true
-        }.invoke(null)
-        manager.javaClass.getField("A").set(manager, pluginArray)
-        manager.javaClass.getField("X").setBoolean(manager, true)
+        // Let the vendor manager build its uniq->info map itself (y() populates А
+        // from native_get_plugins() and flips X); poking A/X directly would leave
+        // the map empty and х() would NPE. A previous host retry may have already
+        // loaded it (y() logs "already loaded" and returns without rebuilding).
+        if (!manager.javaClass.getField("X").getBoolean(manager)) {
+            manager.javaClass.getMethod("y").invoke(manager)
+        }
+        val pluginArray = manager.javaClass.getField("A").get(manager)
+        // One-time dump of every natively registered plugin (id/uniq/flags) so the
+        // real output ids are visible on device. output.cc is NOT a candidate: its
+        // native registration in ccoutput_init is gated on the original APK
+        // signature (gate byte at [0x98f060]+0x355 comes from the signature-verified
+        // blob; a re-signed build gets a random buffer), so it is never registered
+        // here. Resolve a real registered internal output by name instead.
+        dumpPluginsOnce(pluginArray)
+        outputUniqName = resolveOutputPlugin(manager)
+        outputInfo = pluginInfo(outputUniqName)
 
         val pipelineClass = loader.loadClass("com.auris.audioplayer.processing.Pipeline2")
-        val i7 = loader.loadClass("ׅ/i7").getConstructor().newInstance()
+        val stateBusClass = loader.loadClass("com.auris.widget.StateBus")
         val wv = allocate(loader.loadClass("ׅ/wv")).also { volumeState ->
             // PlayerService normally constructs this object. The PCM-only host
             // cannot reuse that service, but A() still needs a live lock and unity gain.
-            volumeState.javaClass.getField("х").set(volumeState, Any())
+            // The lock field is final, which ART rejects through reflection, so it
+            // is installed through JNI's access-check-free field write.
+            check(
+                ReferenceNativeBridge.nativeSetObjectField(
+                    volumeState,
+                    "х",
+                    "Ljava/lang/Object;",
+                    Any(),
+                ) == 0,
+            ) {
+                "PAWS volume-state lock field could not be installed"
+            }
             volumeState.javaClass.getField("x").setFloat(volumeState, 1f)
         }
         var controllerStateBus: Any? = null
         val stateBus = Proxy.newProxyInstance(
             loader,
-            arrayOf(loader.loadClass("com.auris.widget.StateBus")),
+            arrayOf(stateBusClass),
             InvocationHandler { _, method, args ->
                 val delegate = controllerStateBus
                 if (delegate != null) {
@@ -119,29 +147,213 @@ class PawsHostRuntime(private val loader: ClassLoader) {
                 }
             },
         )
+        // Pipeline2's second argument is the PlayerServiceCore-backed flavor of
+        // the obfuscated i7 holder. Constructing the full PlayerServiceCore
+        // starts the entire vendor player service (O() at the front of a handler
+        // queue), which needs app resources and services absent from this
+        // classes-only PCM host. Build only the sub-object graph that
+        // native_build's callback (core.d.В -> yf0 -> core.c/core.C) consumes.
+        val hostServiceContext = HostServiceContext(app as Context, app as Context)
+        // The vendor settings/plugin handlers resolve __RestProvider, __DbAPI and
+        // RestLibrary through the Application. Install the real minimal graph
+        // (RestProvider plus its own DbAPI/RestLibrary fields) here, BEFORE
+        // Pipeline2's constructor posts the u21 -> x8 -> s.X() settings message,
+        // so the handler can never observe a bare RestProvider with a null B.
+        PawsRestProviderInit.install(loader, app as Context)
+        val playerServiceClass = loader.loadClass("com.auris.audioplayer.player.PlayerService")
+        val playerService = playerServiceClass.getConstructor().newInstance()
+        ContextWrapper::class.java
+            .getDeclaredMethod("attachBaseContext", Context::class.java)
+            .apply { isAccessible = true }
+            .invoke(playerService, hostServiceContext)
+
+        val audioManager = checkNotNull(
+            (app as Context).getSystemService(Context.AUDIO_SERVICE),
+        ) as android.media.AudioManager
+        check(
+            ReferenceNativeBridge.nativeSetObjectField(
+                wv,
+                "В",
+                "Landroid/media/AudioManager;",
+                audioManager,
+            ) == 0,
+        )
+        check(
+            ReferenceNativeBridge.nativeSetObjectField(
+                wv,
+                "B",
+                "Lcom/auris/widget/StateBus;",
+                stateBus,
+            ) == 0,
+        )
+        check(
+            ReferenceNativeBridge.nativeSetObjectField(
+                wv,
+                "А",
+                "Landroid/content/Context;",
+                hostServiceContext,
+            ) == 0,
+        )
+        val playerCoreClass = loader.loadClass("com.auris.audioplayer.player.PlayerServiceCore")
+        val playerCore = allocate(playerCoreClass)
+        playerCoreClass.getField("J").set(null, playerCore)
+        fun setCoreField(name: String, signature: String, value: Any) {
+            check(ReferenceNativeBridge.nativeSetObjectField(playerCore, name, signature, value) == 0) {
+                "PAWS PlayerServiceCore.$name could not be installed"
+            }
+        }
+        setCoreField("A", "Ljava/lang/Object;", Any())
+        setCoreField("B", "Lcom/auris/audioplayer/player/PlayerService;", playerService)
+        setCoreField("X", "Landroid/content/Context;", hostServiceContext)
+        setCoreField("x", "Landroid/media/AudioManager;", audioManager)
+        setCoreField("y", "Lcom/auris/audioplayer/plugin/NativePluginManager;", manager)
+        setCoreField("H", "Lcom/auris/widget/StateBus;", stateBus)
+
+        val c21Class = loader.loadClass("ׅ/c21")
+        val c21 = c21Class.getConstructor(
+            playerServiceClass,
+            playerCoreClass,
+            manager.javaClass,
+            Looper::class.java,
+            android.media.AudioManager::class.java,
+        ).newInstance(playerService, playerCore, manager, Looper.getMainLooper(), audioManager)
+        setCoreField("C", "Lׅ/c21;", c21)
+
+        val v11Class = loader.loadClass("ׅ/v11")
+        val v11 = allocate(v11Class)
+        check(
+            ReferenceNativeBridge.nativeSetObjectField(
+                v11,
+                "В",
+                "Lcom/auris/audioplayer/player/PlayerServiceCore;",
+                playerCore,
+            ) == 0,
+        )
+        check(
+            ReferenceNativeBridge.nativeSetObjectField(v11, "B", "Ljava/lang/Object;", Any()) == 0,
+        )
+        val s01 = loader.loadClass("ׅ/s01").getField("А").get(null)
+        check(ReferenceNativeBridge.nativeSetObjectField(v11, "X", "Lׅ/s01;", checkNotNull(s01)) == 0)
+        check(
+            ReferenceNativeBridge.nativeSetObjectField(
+                v11,
+                "y",
+                "Ljava/util/ArrayList;",
+                java.util.ArrayList<Any>(),
+            ) == 0,
+        )
+        val yf0Class = loader.loadClass("ׅ/yf0")
+        val yf0 = yf0Class.getConstructor(
+            playerServiceClass,
+            Looper::class.java,
+            v11Class,
+            android.media.AudioManager::class.java,
+        ).newInstance(playerService, Looper.getMainLooper(), v11, audioManager)
+        check(ReferenceNativeBridge.nativeSetObjectField(v11, "А", "Lׅ/yf0;", yf0) == 0)
+        setCoreField("c", "Lׅ/v11;", v11)
+
+        val w11Class = loader.loadClass("ׅ/w11")
+        val w11 = w11Class.getConstructor(playerCoreClass).newInstance(playerCore)
+        setCoreField("d", "Lׅ/w11;", w11)
+
+        // native_build only accepts routed device ids 0..5 (0xff is rejected) and
+        // id 5 is hard-coded by yf0/u01 to the signature-gated output.cc. Route
+        // device id 0 and carry the resolved real output's name + uniq; the same
+        // plugin is installed into the pipeline config by applyOutputConfig below.
+        val routeRef = c21Class.getField("о").get(c21)
+        val gl1Class = loader.loadClass("ׅ/gl1")
+        val resolvedOutput = checkNotNull(outputInfo)
+        val outputName = resolvedOutput.javaClass.getField("name").get(resolvedOutput) as String
+        val route = gl1Class.getConstructor(
+            Int::class.javaPrimitiveType,
+            String::class.java,
+            Int::class.javaPrimitiveType,
+            String::class.java,
+        ).newInstance(
+            PawsAbi.PAWS_ROUTE_DEVICE_ID,
+            outputName,
+            0,
+            outputUniqName.substringAfterLast('/'),
+        )
+        @Suppress("UNCHECKED_CAST")
+        (routeRef as java.util.concurrent.atomic.AtomicReference<Any?>).set(route)
+        val i7 = loader.loadClass("ׅ/i7").getConstructor(playerCoreClass).newInstance(playerCore)
+
+        // Pipeline2 asserts Sync.В is null: it must be entered without an active
+        // vendor native context. The bootstrap sets that field for JNI_OnLoad,
+        // so clear it here, after plugin enumeration and before the graph.
+        clearHostActiveContext()
         pipeline = pipelineClass.getConstructor(
             Context::class.java,
             i7.javaClass,
             wv.javaClass,
             Looper::class.java,
             manager.javaClass,
-            stateBus.javaClass,
+            stateBusClass,
             Int::class.javaPrimitiveType,
         ).newInstance(app, i7, wv, Looper.getMainLooper(), manager, stateBus, 0)
         controllerStateBus = checkNotNull(pipeline).javaClass.getField("x").get(pipeline)
+        // The u21 constructor posts message 1 (delayed 1 ms) to its x8 handler.
+        // That message runs the vendor settings sync: s.X() ->
+        // RestProvider.getWritableDatabase() -> folders.db onCreate/onUpgrade,
+        // which needs the full vendor resources and DB environment this
+        // classes-only host does not have. The host applies controls directly
+        // through the pipeline, so cancel this one-shot sync before returning to
+        // the main looper. It is never re-posted (only the constructor sends it).
+        suppressVendorSettingsSync(checkNotNull(pipeline))
 
-        val outputInfo = pluginInfo("com.auris.audioplayer/output.cc")
-        ccService = loader.loadClass("com.auris.audioplayer.output.cc.CcPluginService")
-            .getConstructor(Context::class.java, outputInfo.javaClass)
-            .newInstance(app, outputInfo)
-        applyOutputConfig(outputInfo)
-        val outputContext = pipelineParam(0x1000)
-        check(outputContext > 0) { "PAWS output.cc context is unavailable" }
-        loader.loadClass("com.auris.audioplayer.output.cc.CcPluginService")
-            .getMethod("native_register", Long::class.javaPrimitiveType, ccService!!.javaClass)
-            .invoke(null, outputContext, ccService)
-        nativeRef = pipelineParam(0x1001)
-        check(nativeRef > 0) { "PAWS output.cc native reference is unavailable" }
+        // Install the real selected output into the pipeline config. The Cc/cc
+        // params 0x1000/0x1001 are NOT read at load: native_get_long_param kind=3
+        // requires the output to be started (out state==1) and returns INT_MIN
+        // before that. No CcPluginService/native_register is used — that path is
+        // specific to the signature-gated output.cc. The nativeRef for the
+        // generic native_get_samples tap is captured per generation in openPcm,
+        // after native_resume starts the output.
+        applyOutputConfig(checkNotNull(outputInfo))
+        Log.i(TAG, "PAWS pipeline built; routed output=$outputUniqName")
+    }
+
+    /**
+     * Cancels the one-shot u21 -> x8 message 1 (vendor settings sync). That path
+     * opens folders.db and requires vendor resources; the host has neither and
+     * applies controls through Pipeline2 directly. The message is only posted by
+     * the u21 constructor, so one removal is final for this pipeline instance.
+     */
+    private fun suppressVendorSettingsSync(pipeline: Any) {
+        val controller = checkNotNull(pipeline.javaClass.getField("x").get(pipeline)) {
+            "PAWS u21 controller is missing from Pipeline2"
+        }
+        val handler = controller.javaClass.getField("с").get(controller) as? android.os.Handler
+            ?: error("PAWS u21 x8 handler has an unexpected type")
+        handler.removeMessages(1)
+        Log.i(TAG, "vendor settings sync (u21/x8 msg 1) suppressed for classes-only host")
+    }
+
+    /** Logs every entry of the native plugin array once: id/uniq/flags/name. */
+    private fun dumpPluginsOnce(pluginArray: Any?) {
+        if (pluginArray !is Array<*>) return
+        for (entry in pluginArray) {
+            if (entry == null) continue
+            val type = entry.javaClass
+            val id = type.getField("id").getInt(entry)
+            val flags = type.getField("flags").getInt(entry)
+            val uniq = type.getField("uniq_name").get(entry) as? String
+            val name = type.getField("name").get(entry) as? String
+            Log.w(PawsAbi.PAWS_PLUGIN_DUMP_TAG, "id=$id uniq=$uniq flags=0x${Integer.toHexString(flags)} name=$name")
+        }
+    }
+
+    /**
+     * First natively registered internal output from the preference list that the
+     * manager map actually resolves. Fails closed — no synthetic descriptors.
+     */
+    private fun resolveOutputPlugin(manager: Any): String {
+        val lookup = manager.javaClass.getMethod("х", String::class.java)
+        for (uniq in PawsAbi.PAWS_OUTPUT_PLUGIN_UNIQ_NAMES) {
+            if (lookup.invoke(manager, uniq) != null) return uniq
+            if (lookup.invoke(manager, uniq.substringAfterLast('/')) != null) return uniq
+        }
+        error("PAWS no registered internal output plugin found; tried ${PawsAbi.PAWS_OUTPUT_PLUGIN_UNIQ_NAMES}")
     }
 
     private fun pluginInfo(uniqName: String): Any {
@@ -149,8 +361,11 @@ class PawsHostRuntime(private val loader: ClassLoader) {
         val direct = manager.javaClass.getMethod("х", String::class.java).invoke(manager, uniqName)
         if (direct != null) return direct
         val shortName = uniqName.substringAfterLast('/')
-        return manager.javaClass.getMethod("х", String::class.java).invoke(manager, shortName)
-            ?: error("PAWS output plugin not registered: $uniqName")
+        val short = manager.javaClass.getMethod("х", String::class.java).invoke(manager, shortName)
+        if (short != null) return short
+        // No synthetic descriptors: output.cc is signature-gated off in this
+        // build and must never be fabricated; anything else missing is fatal.
+        error("PAWS output plugin not registered: $uniqName")
     }
 
     private fun applyOutputConfig(outputInfo: Any) {
@@ -191,7 +406,7 @@ class PawsHostRuntime(private val loader: ClassLoader) {
             Int::class.javaPrimitiveType, Int::class.javaPrimitiveType,
             Int::class.javaPrimitiveType, Int::class.javaPrimitiveType,
             Int::class.javaPrimitiveType, Int::class.javaPrimitiveType,
-            Int::class.javaPrimitiveType, String::class.java,
+            String::class.java,
             Int::class.javaPrimitiveType, Int::class.javaPrimitiveType,
             outputClass, Boolean::class.javaPrimitiveType,
             loader.loadClass("ׅ/g92"), Int::class.javaPrimitiveType,
@@ -232,7 +447,7 @@ class PawsHostRuntime(private val loader: ClassLoader) {
         sinkMode: PawsSinkMode = PawsSinkMode.SINK_TAP,
     ) {
         require(sampleRate > 0 && channels > 0)
-        check(nativeRef > 0) { "PAWS native output is not initialized" }
+        check(pipeline != null) { "PAWS pipeline is not initialized" }
         if (sessions.current() != null && pcmOwner != ownerToken) {
             val reason = "PCM FAILED: PAWS graph is busy by another sink"
             ReferenceEngineLoader.markPawsOutput(NativeStreamState.FAILED, reason)
@@ -247,9 +462,24 @@ class PawsHostRuntime(private val loader: ClassLoader) {
                 pcmFormat = pcmFormat,
                 sinkMode = sinkMode,
                 pipeline64Requested = pipeline64,
-                // Fresh output.cc nativeRef for THIS generation only; the old
-                // generation's nativeRef is never reused across generations.
-                nativeRefSupplier = { pipelineParam(0x1001) },
+                // Fresh nativeRef for THIS generation only; the old generation's
+                // nativeRef is never reused across generations. Param 0x1001 is
+                // only valid once the output is started (native_get_long_param
+                // kind=3 requires out state==1 and returns INT_MIN before that),
+                // so the graph is resumed inside the supplier before reading it.
+                nativeRefSupplier = {
+                    if (sinkMode == PawsSinkMode.SINK_DIRECT) {
+                        // PAWS is the terminal sink: hand it the bridge's WAV pipe
+                        // read end, then start the graph. No output native ref is
+                        // read because no sample is pulled back.
+                        openNativeInputPipe()
+                        startNativeGraph()
+                        DIRECT_SESSION_REF
+                    } else {
+                        startNativeGraph()
+                        pipelineParam(PawsAbi.CC_PARAM_NATIVE_REF)
+                    }
+                },
             )
         } catch (error: Throwable) {
             pcmOwner = 0
@@ -257,33 +487,97 @@ class PawsHostRuntime(private val loader: ClassLoader) {
             ReferenceEngineLoader.markPawsOutput(NativeStreamState.FAILED, reason, producedFrames = 0)
             throw error
         }
+        nativeRef = session.nativeRef
         try {
-            // SINK_TAP: the bridge owns the input pipe for this generation and the
-            // post-DSP output is pulled via nativePawsReadOutput. Feeding the graph
-            // directly through a pipe fd (SINK_DIRECT) is Phase 2 and unsupported, so
-            // there is no native_request_open("pipe:...") here anymore.
-            val handle = checkNotNull(pipeline).javaClass.getField("K").getLong(pipeline)
-            val resume = checkNotNull(pipeline).javaClass.getDeclaredMethod(
-                "native_resume", Long::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
-            ).apply { isAccessible = true }.invoke(pipeline, handle, true) as Int
-            check(resume >= 0) { "Pipeline2.native_resume=$resume" }
-            applyDesiredControls()
+            // SINK_TAP pulls post-DSP PCM back through native_get_samples; only the
+            // signature-gated output.cc has that native ref. SINK_DIRECT feeds the
+            // pipeline through its own WAV pipe and lets PAWS drive the real
+            // registered output, so nothing is read back or faked here. DSPI
+            // controls are deferred to the first processed block: at request-open
+            // time the DSP thread has not consumed the band structure yet and
+            // rejects the gain pairs (observed on device).
+            if (sinkMode == PawsSinkMode.SINK_TAP) {
+                applyDesiredControls()
+            } else {
+                controlsApplied = false
+            }
             pcmOwner = ownerToken
             producedFrames = 0L
-            outputActive = false
+            outputActive = sinkMode == PawsSinkMode.SINK_DIRECT
+            val pipelineDetail = if (sinkMode == PawsSinkMode.SINK_DIRECT) {
+                "PAWS DIRECT · output=$outputUniqName · bridge WAV pipe → DSPI"
+            } else {
+                "PAWS GRAPH READY · output=$outputUniqName · waiting for native_get_samples PCM"
+            }
             ReferenceEngineLoader.markPawsOutput(
                 NativeStreamState.OPEN,
-                "PAWS GRAPH READY · waiting for output.cc PCM · generation ${session.generation} · " +
-                    "${session.sinkMode} · ${PawsPcmPipeFormat.name(session.pcmFormat)}",
+                "$pipelineDetail · generation ${session.generation} · ${session.sinkMode} · " +
+                    PawsPcmPipeFormat.name(session.pcmFormat),
                 producedFrames = 0,
             )
         } catch (error: Throwable) {
             sessions.close(session)
+            runCatching { stopNativeGraph() }
             pcmOwner = 0
             val reason = "INIT FAILED: PAWS PCM open: ${rootReason(error)}"
             ReferenceEngineLoader.markPawsOutput(NativeStreamState.FAILED, reason, producedFrames = 0)
             throw error
         }
+    }
+
+    /**
+     * Applies the host's desired controls after the direct graph has actually
+     * consumed PCM. The DSP thread accepts the band structure before it accepts
+     * the gain pairs, so sending both during request-open is rejected. Failures
+     * keep the pipeline defaults and never abort playback.
+     */
+    @Synchronized
+    fun applyDeferredControls(ownerToken: Int) {
+        val session = sessions.current() ?: return
+        if (pcmOwner != ownerToken || session.sinkMode != PawsSinkMode.SINK_DIRECT || controlsApplied) return
+        controlsApplied = true
+        runCatching { applyDesiredControls() }
+            .onFailure { Log.w(TAG, "PAWS deferred controls rejected; pipeline defaults stay: ${rootReason(it)}") }
+    }
+
+    /**
+     * Opens the bridge's WAV pipe as the pipeline input. The native signature is
+     * the vendor's own request-open: (handle, path, fd, header, requestId,
+     * endPositionMs, flags). Passing the read end as the optional fd makes the
+     * core build `pipe:<fd>?f=wav`; no file path or synthetic source is involved.
+     */
+    private fun openNativeInputPipe() {
+        val pipe = checkNotNull(pipeline)
+        val handle = pipe.javaClass.getField("K").getLong(pipe)
+        val fd = PawsBridgeApi.backend.inputFd()
+        check(fd >= 0) { "PAWS direct input pipe fd is unavailable" }
+        val requestOpen = pipe.javaClass.getDeclaredMethod(
+            "native_request_open",
+            Long::class.javaPrimitiveType,
+            String::class.java,
+            Int::class.javaPrimitiveType,
+            ByteArray::class.java,
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+        ).apply { isAccessible = true }
+        // flags low nibble is mandatory (dsp_thread_request_open asserts
+        // flags & 0xF); the vendor passes 1 for a local/pipe source. The string
+        // becomes the `?f=` format hint in `pipe:<fd>?f=<hint>`, so it must be
+        // the container name, not a filename.
+        val result = requestOpen.invoke(pipe, handle, "wav", fd, null, 1, 0, 1) as Int
+        check(result >= 0) { "PAWS native_request_open(pipe:$fd)=$result" }
+        Log.i(TAG, "PAWS direct input opened: pipe:$fd request_open=$result")
+    }
+
+    /** Starts the pipeline graph (native_resume). Idempotent per pipeline instance. */
+    private fun startNativeGraph() {
+        val pipe = checkNotNull(pipeline)
+        val handle = pipe.javaClass.getField("K").getLong(pipe)
+        val resume = pipe.javaClass.getDeclaredMethod(
+            "native_resume", Long::class.javaPrimitiveType, Boolean::class.javaPrimitiveType,
+        ).apply { isAccessible = true }.invoke(pipe, handle, true) as Int
+        check(resume >= 0) { "Pipeline2.native_resume=$resume" }
     }
 
     /** Updates real PAWS controls; a live graph fails closed on rejection. */
@@ -378,7 +672,7 @@ class PawsHostRuntime(private val loader: ClassLoader) {
     }
 
     /**
-     * Returns real PAWS-processed PCM bytes from output.cc for the current generation.
+     * Returns real PAWS-processed PCM bytes from the routed native output for the current generation.
      * READY -> ACTIVE happens only on positive whole-frame bytes of that generation.
      */
     @Synchronized
@@ -397,7 +691,7 @@ class PawsHostRuntime(private val loader: ClassLoader) {
                 outputActive = true
                 ReferenceEngineLoader.markPawsOutput(
                     NativeStreamState.ACTIVE,
-                    "PAWS NATIVE ACTIVE · ${PawsPcmPipeFormat.name(session.pcmFormat)} pipe → DSPI → output.cc · generation ${session.generation}",
+                    "PAWS NATIVE ACTIVE · ${PawsPcmPipeFormat.name(session.pcmFormat)} pipe → DSPI → $outputUniqName · generation ${session.generation}",
                     producedFrames,
                 )
             }
@@ -454,21 +748,18 @@ class PawsHostRuntime(private val loader: ClassLoader) {
 
     fun close() {
         closePcm()
-        if (nativeRef > 0) {
-            runCatching {
-                loader.loadClass("com.auris.audioplayer.output.cc.NativeRef")
-                    .getDeclaredMethod("native_release", Long::class.javaPrimitiveType)
-                    .apply { isAccessible = true }.invoke(null, nativeRef)
-            }
-            nativeRef = 0
-        }
+        // No CcPluginService NativeRef release: the routed output is a real
+        // internal output, not the signature-gated output.cc, so there is no
+        // cc NativeRef to release. The pipeline handle is released below.
+        nativeRef = 0
         runCatching {
             val handle = checkNotNull(pipeline).javaClass.getField("K").getLong(pipeline)
             checkNotNull(pipeline).javaClass.getDeclaredMethod("native_release", Long::class.javaPrimitiveType)
                 .apply { isAccessible = true }.invoke(pipeline, handle)
         }
         pipeline = null
-        ccService = null
+        outputInfo = null
+        outputUniqName = ""
         pluginManager = null
         application = null
     }
@@ -489,7 +780,101 @@ class PawsHostRuntime(private val loader: ClassLoader) {
     }
 
     private companion object {
+        const val TAG = "PawsHostRuntime"
+        /** Sentinel for a direct session: PAWS owns the output, no sample is pulled. */
+        private const val DIRECT_SESSION_REF = 1L
+
         val DEFAULT_BANDS = listOf(31, 62, 125, 250, 500, 1_000, 2_000, 4_000, 8_000, 16_000)
             .map { PawsEqBand(frequencyHz = it, gainDb = 0f, q = 1f) }
     }
+}
+
+/**
+ * Keeps the vendor Application's getSystemService dispatch while reporting a
+ * stable application context. The manually attached host Application is not
+ * registered with ActivityThread, so its own getApplicationContext() falls
+ * through to the BitChord base and loses __NativePluginManager/__AAProvider.
+ */
+private class HostServiceContext(
+    private val baseContext: Context,
+    private val host: Context,
+) : ContextWrapper(baseContext) {
+    private val safeResources by lazy { SafeResources(baseContext.resources) }
+
+    override fun getApplicationContext(): Context = this
+
+    override fun getResources(): android.content.res.Resources = safeResources
+
+    override fun getSystemService(name: String): Any? =
+        host.getSystemService(name) ?: super.getSystemService(name)
+}
+
+/** The classes-only host has no vendor resources; absent IDs must not crash. */
+internal class SafeResources(base: android.content.res.Resources) : android.content.res.Resources(
+    base.assets,
+    base.displayMetrics,
+    base.configuration,
+) {
+    override fun getText(id: Int): CharSequence =
+        try {
+            super.getText(id)
+        } catch (_: android.content.res.Resources.NotFoundException) {
+            ""
+        }
+
+    override fun getString(id: Int): String =
+        try {
+            super.getString(id)
+        } catch (_: android.content.res.Resources.NotFoundException) {
+            ""
+        }
+
+    override fun getBoolean(id: Int): Boolean =
+        try {
+            super.getBoolean(id)
+        } catch (_: android.content.res.Resources.NotFoundException) {
+            false
+        }
+
+    override fun getTextArray(id: Int): Array<CharSequence> =
+        try {
+            super.getTextArray(id)
+        } catch (_: android.content.res.Resources.NotFoundException) {
+            emptyArray()
+        }
+
+    override fun getStringArray(id: Int): Array<String> =
+        try {
+            super.getStringArray(id)
+        } catch (_: android.content.res.Resources.NotFoundException) {
+            emptyArray()
+        }
+
+    override fun getIntArray(id: Int): IntArray =
+        try {
+            super.getIntArray(id)
+        } catch (_: android.content.res.Resources.NotFoundException) {
+            IntArray(0)
+        }
+
+    override fun getQuantityText(id: Int, quantity: Int): CharSequence =
+        try {
+            super.getQuantityText(id, quantity)
+        } catch (_: android.content.res.Resources.NotFoundException) {
+            ""
+        }
+
+    override fun getQuantityString(id: Int, quantity: Int): String =
+        try {
+            super.getQuantityString(id, quantity)
+        } catch (_: android.content.res.Resources.NotFoundException) {
+            ""
+        }
+
+    override fun getQuantityString(id: Int, quantity: Int, vararg formatArgs: Any?): String =
+        try {
+            super.getQuantityString(id, quantity, *formatArgs)
+        } catch (_: android.content.res.Resources.NotFoundException) {
+            ""
+        }
 }

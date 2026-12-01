@@ -69,7 +69,7 @@ private fun AudioOutputRouteSummary(
         AudiophileNavigationRow(
             title = "Configure ${route.id.label}",
             subtitle = "Independent settings for every output device",
-            value = "${route.profiles.count(OutputDeviceProfile::enabled)} of ${route.profiles.size} devices",
+            value = "${route.pageProfiles.count(OutputDeviceProfile::enabled)} of ${route.pageProfiles.size} devices",
             enabled = route.available,
             onClick = { navigation.onOpenOutputRoute(route.id) },
         )
@@ -87,7 +87,8 @@ fun AudioOutputRouteSettingsPage(
 ) {
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
         item { OutputRouteStatusSection(route, selectedDriver, callbacks) }
-        route.profiles.forEach { profile ->
+        // USB Exclusive lists USB DAC profiles only; other routes list all kinds.
+        route.pageProfiles.forEach { profile ->
             item(key = "${route.id.name}:${profile.id}") {
                 OutputDeviceSummary(route.id, profile, navigation, callbacks)
             }

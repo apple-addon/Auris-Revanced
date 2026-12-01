@@ -12,21 +12,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.SignalCellularAlt
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Upgrade
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,25 +31,17 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
-import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AudioQuality
-import com.music.bitchord.data.settings.OutputPcmMode
-import com.music.bitchord.playback.AudioOutputStatus
-import com.music.bitchord.playback.audio.drivers.DsdOutputMode
-import com.music.bitchord.playback.audio.drivers.OutputDriver
 import com.music.bitchord.ui.audio.AudioSettingsHubScreen
 import com.music.bitchord.ui.audio.AudioSettingsPage
 import java.util.Locale
 
 /**
- * The Audio category: the source, offline and loudness basics, and one entry
- * into the [AudioSettingsHubScreen] — the single 2-mode hub that owns engine
- * mode, signal path, outputs and diagnostics. The duplicate streaming-quality
- * rows, the separate Audiophile audio row, and the legacy Prefer USB /
- * Bit-Perfect / JamesDSP controls are gone from here; the hub and the
- * full-screen editors it launches cover them.
+ * The Audio category is one entry: the [AudioSettingsHubScreen]. Everything
+ * audio — engine mode, signal path, outputs, editors and diagnostics — lives
+ * inside the hub; the old maze of duplicate rows (streaming quality, output
+ * precision, loudness, the legacy Equalizer row and JamesDSP) is gone.
  */
 @Composable
 internal fun AudioSettings(
@@ -67,27 +51,8 @@ internal fun AudioSettings(
     onEqualizer: () -> Unit,
     onAudiophileAudio: () -> Unit,
 ) {
-    val seamlessQualityUpgrade by AppSettings.seamlessQualityUpgrade.collectAsStateWithLifecycle()
-    val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
-    val bitPerfect by AppSettings.bitPerfect.collectAsStateWithLifecycle()
-    val loudnessNormalization by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
-    val loudnessOffOnSpeaker by AppSettings.loudnessOffOnSpeaker.collectAsStateWithLifecycle()
-    val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
-    val outputDriver by AppSettings.outputDriver.collectAsStateWithLifecycle()
-    val dsdOutputMode by AppSettings.dsdOutputMode.collectAsStateWithLifecycle()
-    var showOutputDrivers by remember { mutableStateOf(false) }
     var showAudioHub by remember { mutableStateOf(false) }
     SearchableSettingsGroup(search, SettingsCategory.AUDIO) {
-        val sourceTitle = stringResource(R.string.source)
-        val sourceSubtitle = stringResource(R.string.sources_subtitle)
-        row(sourceTitle, sourceSubtitle, "addon", "lossless") {
-            SettingsRow(
-                icon = Icons.Rounded.Extension,
-                title = sourceTitle,
-                subtitle = sourceSubtitle,
-                onClick = onSources,
-            )
-        }
         row("Audio hub", "engine mode", "signal path", "diagnostics", "bit perfect", "unified master") {
             SettingsRow(
                 icon = Icons.Rounded.GraphicEq,
@@ -96,231 +61,6 @@ internal fun AudioSettings(
                 onClick = { showAudioHub = true },
             )
         }
-        // Sits here because it overrides what the two rows beneath decide,
-        // and next to them so the relationship is visible: this says which
-        // copy plays, they say how good the streamed one may be.
-        //
-        // The badge carries the reason it is on — the switch, or the radio —
-        // because "Offline mode" alone leaves open the question that
-        // matters when a stream is not playing: did I ask for this, or did
-        // the app decide?
-        val offlineTitle = stringResource(R.string.offline_mode)
-        val offlineSubtitle = stringResource(R.string.offline_mode_subtitle)
-        val offlineOn by AppSettings.offlineMode.collectAsStateWithLifecycle()
-        val detectedOffline by AppSettings.effectiveOffline.collectAsStateWithLifecycle()
-        row(offlineTitle, offlineSubtitle, "downloads", "no internet", "local files") {
-            SettingsRow(
-                icon = Icons.Rounded.CloudOff,
-                title = offlineTitle,
-                subtitle = offlineSubtitle,
-                badge = when {
-                    offlineOn -> stringResource(R.string.in_use)
-                    detectedOffline -> stringResource(R.string.offline_mode_detected)
-                    else -> null
-                },
-                trailing = {
-                    SettingsSwitch(
-                        checked = offlineOn,
-                        onCheckedChange = AppSettings::setOfflineMode,
-                    )
-                },
-            )
-        }
-        val outputPrecisionTitle = stringResource(R.string.output_precision)
-        row(outputPrecisionTitle, "pcm", "bit depth", "sample rate", "dac") {
-            SettingsRow(
-                icon = Icons.Rounded.GraphicEq,
-                title = outputPrecisionTitle,
-                subtitle = buildString {
-                    append(outputStatus.sink)
-                    append(" · ")
-                    append(outputStatus.deviceName)
-                    (outputStatus.actualSampleRateHz ?: outputStatus.sampleRatesHz.firstOrNull())
-                        ?.let { append(" · ${it / 1000.0} kHz") }
-                    append(" · ")
-                    append(AudioOutputStatus.encodingLabel(outputStatus))
-                },
-            )
-            SegmentedControl(
-                options = OutputPcmMode.entries.map(OutputPcmMode::label),
-                selectedIndex = OutputPcmMode.entries.indexOf(outputPcmMode),
-                onSelect = { AppSettings.setOutputPcmMode(OutputPcmMode.entries[it]) },
-                modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
-            )
-        }
-        row("Output driver", "aaudio", "opensl", "audio track", "hi-res", "usb", "exclusive") {
-            SettingsRow(
-                icon = Icons.Rounded.GraphicEq,
-                title = "Output driver",
-                subtitle = "Physical PCM endpoint. Native open failures are reported, never silently rerouted.",
-                value = outputDriver.label,
-                onClick = { showOutputDrivers = true },
-            )
-        }
-        row("DSD output", "sacd", "iso", "dop", "native raw", "uac2") {
-            SettingsRow(
-                icon = Icons.Rounded.GraphicEq,
-                title = "DSD output",
-                subtitle = if (bitPerfect || outputDriver == OutputDriver.USB_EXCLUSIVE) {
-                    "SACD ISO: ${dsdOutputMode.label} requested. Unsupported DAC formats fail closed; DSF/DFF remain PCM."
-                } else {
-                    "PCM fallback. Packed DoP/raw DSD requires Bit-perfect or USB Exclusive."
-                },
-            )
-            SegmentedControl(
-                options = DsdOutputMode.entries.map(DsdOutputMode::label),
-                selectedIndex = DsdOutputMode.entries.indexOf(dsdOutputMode),
-                onSelect = { AppSettings.setDsdOutputMode(DsdOutputMode.entries[it]) },
-                modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
-            )
-        }
-        val loudnessTitle = stringResource(R.string.loudness_normalization)
-        row(loudnessTitle, "loudness", "volume", "normalize", "replaygain", "lufs") {
-            SettingsRow(
-                icon = Icons.Rounded.VolumeUp,
-                title = loudnessTitle,
-                subtitle = stringResource(R.string.loudness_normalization_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = loudnessNormalization,
-                        onCheckedChange = AppSettings::setLoudnessNormalization,
-                    )
-                },
-                onClick = { AppSettings.setLoudnessNormalization(!loudnessNormalization) },
-            )
-        }
-        val loudnessSpeakerTitle = stringResource(R.string.loudness_off_on_speaker)
-        row(loudnessSpeakerTitle, "loudness", "speaker", "normalize") {
-            SettingsSubRow(
-                title = loudnessSpeakerTitle,
-                checked = loudnessOffOnSpeaker,
-                onCheckedChange = AppSettings::setLoudnessOffOnSpeaker,
-            )
-        }
-        // Off by default and behind a confirmation, because the blend can
-        // be heard as doubling when the two masters differ. The switch only
-        // asks; nothing is written until the dialog is confirmed.
-        val seamlessUpgradeTitle = stringResource(R.string.seamless_quality_upgrades)
-        row(seamlessUpgradeTitle, "lossless", "flac", "quality", "upgrade", "crossfade", "gapless") {
-            SettingsRow(
-                icon = Icons.Rounded.SwapHoriz,
-                title = seamlessUpgradeTitle,
-                subtitle = stringResource(R.string.seamless_quality_upgrades_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = seamlessQualityUpgrade,
-                        onCheckedChange = { enabled ->
-                            if (enabled) {
-                                sheets.showSeamlessUpgradeConfirmation = true
-                            } else {
-                                AppSettings.setSeamlessQualityUpgrade(false)
-                            }
-                        },
-                    )
-                },
-                onClick = {
-                    if (seamlessQualityUpgrade) {
-                        AppSettings.setSeamlessQualityUpgrade(false)
-                    } else {
-                        sheets.showSeamlessUpgradeConfirmation = true
-                    }
-                },
-            )
-        }
-        // The songs kept on the device are upgraded to a better copy
-        // while they play, unless the app cannot fetch one.
-        //
-        // The switch shows the effective answer, so it goes off with the
-        // network and comes back with it — an upgrade is a fetch, and an
-        // offline app cannot make one whatever the switch says. The
-        // listener's own answer is kept meanwhile: coming back online
-        // restores the upgrade rather than forgetting the choice.
-        val autoUpgradeLocalTitle = stringResource(R.string.auto_upgrade_local_storage)
-        val autoUpgradeLocal by AppSettings.effectiveAutoUpgradeLocalStorage
-            .collectAsStateWithLifecycle()
-        row(
-            autoUpgradeLocalTitle,
-            "local storage",
-            "downloads",
-            "saved",
-            "upgrade",
-            "quality",
-            "lossless",
-        ) {
-            SettingsRow(
-                icon = Icons.Rounded.Upgrade,
-                title = autoUpgradeLocalTitle,
-                subtitle = stringResource(
-                    if (detectedOffline) {
-                        R.string.auto_upgrade_local_storage_offline_subtitle
-                    } else {
-                        R.string.auto_upgrade_local_storage_subtitle
-                    },
-                ),
-                enabled = !detectedOffline,
-                trailing = {
-                    SettingsSwitch(
-                        checked = autoUpgradeLocal,
-                        onCheckedChange = AppSettings::setAutoUpgradeLocalStorage,
-                        enabled = !detectedOffline,
-                    )
-                },
-                onClick = {
-                    if (!detectedOffline) {
-                        AppSettings.setAutoUpgradeLocalStorage(!autoUpgradeLocal)
-                    }
-                },
-            )
-        }
-        // The system panel is not listed here as well. A device with a
-        // Dolby or Dirac panel has something BitChord cannot reproduce and
-        // keeps its row — but one level in, at the foot of the equaliser
-        // screen, rather than as a second equaliser entry alongside ours.
-        val equalizerTitle = stringResource(R.string.equalizer)
-        row(equalizerTitle, "eq", "bass", "treble") {
-            SettingsRow(
-                icon = Icons.Rounded.Tune,
-                title = equalizerTitle,
-                subtitle = stringResource(R.string.equalizer_subtitle),
-                onClick = onEqualizer,
-            )
-        }
-    }
-    if (showOutputDrivers) {
-        AlertDialog(
-            onDismissRequest = { showOutputDrivers = false },
-            title = { Text("Output driver") },
-            text = {
-                Column {
-                    OutputDriver.entries.forEach { driver ->
-                        TextButton(
-                            onClick = {
-                                AppSettings.setOutputDriver(driver)
-                                showOutputDrivers = false
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(driver.label)
-                                    Text(
-                                        driver.sharingLabel,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                                if (driver == outputDriver) {
-                                    Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.selected))
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showOutputDrivers = false }) { Text(stringResource(R.string.done)) }
-            },
-        )
     }
     if (showAudioHub) {
         AudioSettingsHubScreen(
@@ -334,6 +74,8 @@ internal fun AudioSettings(
                     else -> onAudiophileAudio()
                 }
             },
+            onSources = onSources,
+            onRequestSeamlessUpgrade = { sheets.showSeamlessUpgradeConfirmation = true },
         )
     }
 }

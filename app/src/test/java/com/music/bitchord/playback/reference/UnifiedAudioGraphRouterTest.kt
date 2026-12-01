@@ -2,8 +2,12 @@ package com.music.bitchord.playback.reference
 
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AudioEngineMode
+import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.data.settings.UnifiedMasterTopology
 import com.music.bitchord.playback.usb.UsbExclusiveArbiter
+import com.music.bitchord.ui.reference.MsebState
+import com.music.bitchord.ui.reference.PeqState
+import com.music.bitchord.ui.reference.PowerampEqState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,18 +21,31 @@ class UnifiedAudioGraphRouterTest {
 
     private lateinit var previousMode: AudioEngineMode
     private lateinit var previousTopology: UnifiedMasterTopology
+    private lateinit var previousPaws: PowerampEqState
+    private lateinit var previousMseb: MsebState
+    private lateinit var previousPeq: PeqState
     private var now = 5_000L
 
     @Before
     fun save() {
         previousMode = AppSettings.audioEngineMode.value
         previousTopology = AppSettings.unifiedMasterTopology.value
+        previousPaws = AppSettings.powerampEqState.value
+        previousMseb = AppSettings.hibyMsebState.value
+        previousPeq = AppSettings.hibyPeqState.value
+        // No module switch on: the persisted topology decides.
+        AppSettings.powerampEqState.value = PowerampEqState(equEnabled = false, toneEnabled = false)
+        AppSettings.hibyMsebState.value = MsebState(enabled = false)
+        AppSettings.hibyPeqState.value = PeqState(enabled = false)
     }
 
     @After
     fun restore() {
         AppSettings.audioEngineMode.value = previousMode
         AppSettings.unifiedMasterTopology.value = previousTopology
+        AppSettings.powerampEqState.value = previousPaws
+        AppSettings.hibyMsebState.value = previousMseb
+        AppSettings.hibyPeqState.value = previousPeq
     }
 
     private fun router(
@@ -69,6 +86,27 @@ class UnifiedAudioGraphRouterTest {
         AppSettings.unifiedMasterTopology.value = UnifiedMasterTopology.CASCADE
         assertEquals(UnifiedAudioGraphRouter.GraphRoute.CASCADE, router(hiby = true).resolve())
         assertEquals(UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB, router(hiby = false, paws = true).resolve())
+    }
+
+    @Test
+    fun `a module switch that is ON forces its real engine into the route`() {
+        AppSettings.audioEngineMode.value = AudioEngineMode.UNIFIED_MASTER
+        AppSettings.unifiedMasterTopology.value = UnifiedMasterTopology.HIBY_ONLY
+
+        // HiBy module ON: HiBy is in the graph even under a PAWS-ish preference.
+        AppSettings.hibyPeqState.value = PeqState(enabled = true)
+        assertEquals(UnifiedAudioGraphRouter.GraphRoute.HIBY_DIRECT, router(hiby = true).resolve())
+        assertEquals(ReferenceEngineMode.HIBY, router(hiby = true).loadMode())
+
+        // PAWS module ON too: both real engines -> S32_LE cascade.
+        AppSettings.powerampEqState.value = PowerampEqState(equEnabled = true, toneEnabled = false)
+        assertEquals(UnifiedAudioGraphRouter.GraphRoute.CASCADE, router(hiby = true).resolve())
+        assertEquals(ReferenceEngineMode.HYBRID, router(hiby = true).loadMode())
+
+        // Only PAWS ON: PAWS route, never "Saved only".
+        AppSettings.hibyPeqState.value = PeqState(enabled = false)
+        assertEquals(UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB, router().resolve())
+        assertEquals(ReferenceEngineMode.POWERAMP, router().loadMode())
     }
 
     @Test

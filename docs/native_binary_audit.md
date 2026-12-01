@@ -64,7 +64,7 @@ script repeats this table for the final APK rather than trusting source files.
 ## 3. PAWS `libauriscore.so`
 
 SHA-256:
-`b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524`.
+`adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6`.
 
 `JNI_OnLoad` is at `0x21b5a8`. The binary has no exported `Java_*` methods;
 registration is through `RegisterNatives` (JNIEnv offset `0x6b8`).
@@ -82,10 +82,16 @@ registration is through `RegisterNatives` (JNIEnv offset `0x6b8`).
   is declared in smali but has **no registration and no export**. It must not
   be called. The other six methods are registered.
 - The original, exact host classes and callbacks are assembled from the
-  rebranded smali into `assets/reference/paws_host.apk`. This avoids unsafe
-  one-class shims and preserves obfuscated callback/field layouts.
-  `com.auris.bridge.NativeLoader` performs `ffmpeg_neon → auriscore` loading
-  from that class loader so JNI `FindClass` resolves the same host DEX.
+  rebranded smali into `assets/reference/paws_host.apk`, preserving obfuscated
+  callback/field layouts. `com.auris.bridge.NativeLoader` performs
+  `ffmpeg_neon → auriscore` loading from that class loader so JNI `FindClass`
+  resolves the same host DEX.
+- The host APK additionally contains one host-only compatibility shape,
+  `com.maxmpz.audioplayer.Sync`, generated from the packaged
+  `com.auris.audioplayer.Sync` body with only its self-references renamed. This
+  satisfies libauriscore's exact original descriptor lookup after ART rejected
+  a classloader rename. It is not a DSP, playback path, or second binary, and
+  all other references remain `com.auris.*`.
 
 Important recovered DSP/output entries:
 
@@ -118,6 +124,16 @@ write, read, alignment, and stall failures remain exact and fail closed. The
 input ring and output array are reset on every generation so stale PCM cannot
 activate a new stream. Native registration and PCM output still require
 on-device logcat validation.
+
+The host APK loads through its own `DexClassLoader`, so Android places
+`libauriscore.so` in a separate linker namespace. `dlopen(RTLD_NOLOAD)` from the
+app bridge cannot see that image even though `/proc/self/maps` maps the exact
+`nativeLibraryDir` path. The bridge therefore resolves the mapped image with
+`dl_iterate_phdr` (exact canonical path), reads the required probe symbols from
+its in-memory `DT_HASH`, and binds `native_get_samples` from the verified load
+bias plus the VA-table offset. This covers every linker namespace without
+loading a second copy; missing images, symbols, or hash/VA mismatches fail
+closed.
 
 The plugin interface package passed by `JNI_OnLoad` is exactly
 `com.auris.audioplayer`; the host DEX retains that identity. No certificate or
@@ -215,4 +231,6 @@ Plugin assets are extracted there before `DspUtil.init`.
   exact host DEX archives from the two rebranded smali trees.
 - `docs/native_audit/*.json` — machine-readable tables and packaging hashes.
 
-Legacy `libpowerampcore.so` and `com/maxmpz/**` are absent.
+Legacy `libpowerampcore.so`, app-side `com/maxmpz/**` source, and any second
+DSP are absent. The only `com/maxmpz.*` class is the host-APK compatibility
+shape documented above; it is not a legacy playback implementation.

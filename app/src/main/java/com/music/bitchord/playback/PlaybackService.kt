@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.MediaExtractor
@@ -94,9 +95,6 @@ import kotlinx.coroutines.guava.future
 import com.music.bitchord.playback.audio.ContainerBitrate
 import com.music.bitchord.playback.audio.BitPerfectMixer
 import com.music.bitchord.playback.audio.DspChain
-import com.music.bitchord.playback.audio.JamesDspConfig
-import com.music.bitchord.playback.audio.JamesDspNative
-import com.music.bitchord.playback.audio.JamesDspProcessor
 import com.music.bitchord.playback.audio.SimulatedAtmosProcessor
 import com.music.bitchord.playback.audio.LocalBitrateReading
 import com.music.bitchord.playback.audio.MeasuredBitrateMeter
@@ -104,6 +102,11 @@ import com.music.bitchord.playback.usb.ExclusiveUsbOutput
 import com.music.bitchord.playback.usb.UsbDacMonitor
 import com.music.bitchord.playback.usb.UsbExclusiveArbiter
 import com.music.bitchord.playback.policy.AbsoluteVolumeProbe
+import com.music.bitchord.playback.policy.AudioFocusChange
+import com.music.bitchord.playback.policy.AudioFocusCommand
+import com.music.bitchord.playback.policy.AudioFocusEvent
+import com.music.bitchord.playback.policy.AudioFocusPolicy
+import com.music.bitchord.playback.policy.AudioFocusState
 import com.music.bitchord.playback.policy.DvcSettings
 import com.music.bitchord.playback.policy.DvcVolumePolicy
 import com.music.bitchord.playback.policy.OutputRoute as PolicyOutputRoute
@@ -130,6 +133,7 @@ import com.music.bitchord.playback.reference.paws.PawsControlState
 import com.music.bitchord.playback.reference.paws.PawsEqBand
 import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.data.settings.ReferenceEngineMode
+import com.music.bitchord.data.settings.UnifiedMasterTopology
 import com.music.bitchord.playback.cast.CastController
 import com.music.bitchord.playback.cast.CastPlayback
 import com.music.bitchord.playback.cast.CastSink
@@ -654,6 +658,43 @@ class PlaybackService : MediaLibraryService() {
             },
         )
     }
+
+    /**
+     * PURE_BIT_PERFECT audio focus.
+     *
+     * ExoPlayer only knows how to duck on LOSS_TRANSIENT_CAN_DUCK, and a gain
+     * on the samples is exactly what pure mode forbids. Pure mode therefore
+     * manages focus itself: duck -> pause, GAIN resumes the listener's intent.
+     */
+    private var pureFocusRequest: AudioFocusRequest? = null
+    private var pureFocusState = AudioFocusState()
+
+    private val pureFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        val event = when (change) {
+            AudioManager.AUDIOFOCUS_GAIN -> AudioFocusEvent.FocusChanged(AudioFocusChange.GAIN)
+            AudioManager.AUDIOFOCUS_LOSS -> AudioFocusEvent.FocusChanged(AudioFocusChange.LOSS)
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ->
+                AudioFocusEvent.FocusChanged(AudioFocusChange.LOSS_TRANSIENT)
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK ->
+                AudioFocusEvent.FocusChanged(AudioFocusChange.LOSS_TRANSIENT_CAN_DUCK)
+            else -> return@OnAudioFocusChangeListener
+        }
+        val transition = AudioFocusPolicy.reduce(
+            pureFocusState,
+            event,
+            duckBecomesPause = true,
+        )
+        pureFocusState = transition.state
+        transition.commands.forEach { command ->
+            when (command) {
+                AudioFocusCommand.PLAY -> player?.play()
+                AudioFocusCommand.PAUSE -> eachPlayer { it.pause() }
+                AudioFocusCommand.REQUEST_FOCUS, AudioFocusCommand.ABANDON_FOCUS,
+                AudioFocusCommand.DUCK, AudioFocusCommand.UNDUCK,
+                -> Unit
+            }
+        }
+    }
     private val usbDacMonitor by lazy { UsbDacMonitor(this, scope) }
     /** Last availability line this service put in the signal-path row. */
     private var lastUsbAvailabilityDetail: String? = null
@@ -726,8 +767,6 @@ class PlaybackService : MediaLibraryService() {
     private val simAtmosProcessorB = SimulatedAtmosProcessor()
     private val equalizerProcessorA = EqualizerProcessor()
     private val equalizerProcessorB = EqualizerProcessor()
-    private val jamesDspProcessorA = JamesDspProcessor()
-    private val jamesDspProcessorB = JamesDspProcessor()
     private val transitionFilterA = TransitionFilterProcessor()
     private val transitionFilterB = TransitionFilterProcessor()
 
@@ -1080,6 +1119,15 @@ class PlaybackService : MediaLibraryService() {
             // to follow the listener's transport state. playWhenReady stays
             // true while buffering, so this does not lock out seek pre-fill.
             if (AppSettings.bitPerfect.value) exclusiveUsb.setPaused(!playWhenReady)
+            // PURE_BIT_PERFECT owns focus here: duck becomes pause, and a real
+            // user pause releases the request (a focus-caused pause keeps it).
+            if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) {
+                if (playWhenReady) {
+                    requestPureFocus()
+                } else if (!pureFocusState.transientLoss) {
+                    abandonPureFocus()
+                }
+            }
             // Something started the phone's own player while a receiver is the
             // speaker — an internal path, since the session player's door
             // already sends a listener's play to the receiver. The phone goes
@@ -1205,7 +1253,10 @@ class PlaybackService : MediaLibraryService() {
             // stream cache or skipping a valid song. Preserve their exact state.
             val exoPlayer = player ?: return
             val snapshot = ReferenceEngineLoader.status.value
-            val nativeFailure = AppSettings.qualityOptions.value && when (AppSettings.referenceEngineMode.value) {
+            // No Quality Options gate: in UNIFIED_MASTER a real native failure
+            // is preserved verbatim, and PURE_BIT_PERFECT has no native graph.
+            val nativeFailure = AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
+                when (AppSettings.referenceEngineMode.value) {
                 ReferenceEngineMode.POWERAMP ->
                     snapshot.paws.state.isNativeLoadFailure() || snapshot.pawsOutput.state == NativeStreamState.FAILED
                 ReferenceEngineMode.HIBY ->
@@ -1514,9 +1565,10 @@ class PlaybackService : MediaLibraryService() {
         installMediaSources()
         // Native renderers must not configure against a null host during cold
         // auto-resume or an immediate manual play. Loading is main-thread safe;
-        // it is never deferred onto ExoPlayer's audio thread.
-        if (AppSettings.qualityOptions.value) {
-            ReferenceEngineLoader.ensureLoaded(this)
+        // it is never deferred onto ExoPlayer's audio thread. The 2-mode schema
+        // decides (PURE bypasses, UNIFIED loads the engines its modules need).
+        if (AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER) {
+            ReferenceEngineLoader.ensureLoaded(this, graphRouter.loadMode())
         }
         val (exoPlayer, sparePlayer) = createPlayers()
 
@@ -1748,7 +1800,6 @@ class PlaybackService : MediaLibraryService() {
             spatialAudioProcessorA,
             simAtmosProcessorA,
             equalizerProcessorA,
-            jamesDspProcessorA,
             transitionFilterA,
             loudnessA,
             ownsSession = true,
@@ -1758,7 +1809,6 @@ class PlaybackService : MediaLibraryService() {
             spatialAudioProcessorB,
             simAtmosProcessorB,
             equalizerProcessorB,
-            jamesDspProcessorB,
             transitionFilterB,
             loudnessB,
             ownsSession = false,
@@ -3837,12 +3887,11 @@ class PlaybackService : MediaLibraryService() {
         spatial: SpatialAudioProcessor,
         simAtmos: SimulatedAtmosProcessor,
         equalizer: EqualizerProcessor,
-        jamesDsp: JamesDspProcessor,
         filter: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
         ownsSession: Boolean,
     ): ExoPlayer = ExoPlayer.Builder(this)
-        .setRenderersFactory(silenceSkippingRenderers(sing, spatial, simAtmos, equalizer, jamesDsp, filter, loudness))
+        .setRenderersFactory(silenceSkippingRenderers(sing, spatial, simAtmos, equalizer, filter, loudness))
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
         .setLoadControl(farBufferingLoadControl())
         .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ shouldHandleAudioFocus(ownsSession))
@@ -3920,8 +3969,45 @@ class PlaybackService : MediaLibraryService() {
 
     private fun shouldHandleAudioFocus(ownsSession: Boolean): Boolean {
         if (!ownsSession) return false
+        // PURE_BIT_PERFECT manages focus itself: duck -> pause, never a gain.
+        if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) return false
         val settings = AppSettings.audiophileAudioState.value.audioFocus
         return settings.pauseInCall || settings.shortAudioFocusChangeCalls || settings.permanentAudioFocusChange
+    }
+
+    /** Requests focus for pure mode; a GRANTED result starts playback if the intent is play. */
+    private fun requestPureFocus() {
+        if (AppSettings.audioEngineMode.value != AudioEngineMode.PURE_BIT_PERFECT) return
+        val manager = audioManager ?: return
+        val request = pureFocusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(AUDIO_ATTRIBUTES.platformAudioAttributes)
+            .setOnAudioFocusChangeListener(pureFocusListener)
+            .build()
+            .also { pureFocusRequest = it }
+        val granted = runCatching { manager.requestAudioFocus(request) }
+            .getOrDefault(AudioManager.AUDIOFOCUS_REQUEST_FAILED) ==
+            AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        pureFocusState = pureFocusState.copy(playWhenReady = true)
+        val transition = AudioFocusPolicy.reduce(
+            pureFocusState,
+            AudioFocusEvent.FocusChanged(
+                if (granted) AudioFocusChange.GAIN else AudioFocusChange.REQUEST_FAILED,
+            ),
+            duckBecomesPause = true,
+        )
+        pureFocusState = transition.state
+        if (transition.commands.contains(AudioFocusCommand.PLAY) && granted) player?.play()
+    }
+
+    /** Releases pure-mode focus on a real pause/teardown (not a focus-caused pause). */
+    private fun abandonPureFocus() {
+        val request = pureFocusRequest ?: return
+        runCatching { audioManager?.abandonAudioFocusRequest(request) }
+        pureFocusState = AudioFocusPolicy.reduce(
+            pureFocusState,
+            AudioFocusEvent.UserPause,
+            duckBecomesPause = true,
+        ).state
     }
 
     /**
@@ -7720,7 +7806,6 @@ class PlaybackService : MediaLibraryService() {
         spatial: SpatialAudioProcessor,
         simAtmos: SimulatedAtmosProcessor,
         equalizer: EqualizerProcessor,
-        jamesDsp: JamesDspProcessor,
         transition: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
     ) = object : DefaultRenderersFactory(this) {
@@ -8022,8 +8107,15 @@ class PlaybackService : MediaLibraryService() {
             // one handoff and has to have the last word on it.
             // Stage-1: the legacy EQ/DSP/JamesDSP stages are hard-disconnected
             // from this active chain; only the unified graph's PAWS tap runs.
+            // JamesDSP is not even constructed or updated any more — it is gone
+            // from the active processor chain and its telemetry.
             val dspChain = DspChain(
-                sing, spatial, simAtmos, equalizer, jamesDsp, transition, loudness,
+                sing = sing,
+                spatial = spatial,
+                simAtmos = simAtmos,
+                equalizer = equalizer,
+                transition = transition,
+                loudness = loudness,
                 isolateLegacy = true,
             )
             return PrecisionAudioSink(
@@ -8032,14 +8124,21 @@ class PlaybackService : MediaLibraryService() {
                 enableFloatOutput = enableFloatOutput,
                 graphRouter = graphRouter,
                 preferredOutputEncodingProvider = { format ->
-                    if (graphRouter.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.CASCADE) {
+                    val route = graphRouter.currentRoute()
+                    if (route == UnifiedAudioGraphRouter.GraphRoute.CASCADE) {
                         // S32_LE cascade: the delegate carries PCM32 to the HiBy
                         // terminal (sampleBits=32, formatType=1).
                         PcmEncoding.PCM_32BIT
+                    } else if (route == UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB ||
+                        route == UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB
+                    ) {
+                        // Decent UAC2: the DAC's own highest integer depth —
+                        // never float, never a forced 16-bit narrowing.
+                        preferredUsbIntegerEncoding()
                     } else if (AppSettings.outputDriver.value in NATIVE_PCM_DRIVERS) {
                         // The native endpoints accept interleaved Float32 only.
                         PcmEncoding.PCM_FLOAT
-                    } else if (AppSettings.qualityOptions.value &&
+                    } else if (AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
                         (AppSettings.referenceEngineMode.value == ReferenceEngineMode.HIBY ||
                             AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID)
                     ) {
@@ -8054,12 +8153,13 @@ class PlaybackService : MediaLibraryService() {
                 // takes effect on the next decoder buffer and needs no rebuild
                 // of the player when the output encoding itself is unchanged.
                 bitPerfect = {
+                    // Only the 2-mode schema (or an explicit legacy USB driver
+                    // choice) can promise bit-perfect; a stale reference-mode
+                    // value must not bypass DSP inside UNIFIED_MASTER.
                     AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT ||
                         AppSettings.bitPerfect.value ||
                         AppSettings.outputDriver.value == OutputDriver.USB_EXCLUSIVE ||
-                        AppSettings.outputDriver.value == OutputDriver.USB_SYSTEM_BIT_PERFECT ||
-                        (AppSettings.qualityOptions.value &&
-                            AppSettings.referenceEngineMode.value == ReferenceEngineMode.BIT_PERFECT)
+                        AppSettings.outputDriver.value == OutputDriver.USB_SYSTEM_BIT_PERFECT
                 },
                 // The userspace USB session, when a DAC has granted access.
                 // The sink only engages it for stereo tracks at the source
@@ -8103,7 +8203,7 @@ class PlaybackService : MediaLibraryService() {
         // PURE_BIT_PERFECT never resamples or time-stretches: speed stays 1.0x
         // and Sonic is bypassed (params owned by the AudioTrack).
         if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) return 1f
-        val nativeTempo = AppSettings.qualityOptions.value &&
+        val nativeTempo = AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
             (AppSettings.referenceEngineMode.value == ReferenceEngineMode.POWERAMP ||
                 AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID)
         return if (nativeTempo) 1f else AppSettings.playbackSpeed.value
@@ -8203,13 +8303,24 @@ class PlaybackService : MediaLibraryService() {
                     AppSettings.outputDriver.value == OutputDriver.USB_SYSTEM_BIT_PERFECT,
                 sampleRateHz = sampleRate,
                 channelCount = channels,
-                // The request has to name what the sink will actually write:
-                // a float preference against a PCM16 track is converted at the
-                // seam exactly as a PCM16 preference against a float one.
-                sinkEncoding = if (floatEnabled) {
-                    AudioFormat.ENCODING_PCM_FLOAT
-                } else {
-                    AudioFormat.ENCODING_PCM_16BIT
+                // The request has to name what the sink will actually write.
+                // On the Decent UAC2 routes that is an INTEGER encoding
+                // matching the DAC's bit-perfect mixer attributes (32/24/16),
+                // never Float32 — a float request cannot match an integer
+                // mixer and would silently lose Android 14 bit-perfect.
+                sinkEncoding = when (graphRouter.currentRoute()) {
+                    UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB,
+                    UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB,
+                    -> when (preferredUsbIntegerEncoding()) {
+                        PcmEncoding.PCM_32BIT -> AudioFormat.ENCODING_PCM_32BIT
+                        PcmEncoding.PCM_24BIT_PACKED -> AudioFormat.ENCODING_PCM_24BIT_PACKED
+                        else -> AudioFormat.ENCODING_PCM_16BIT
+                    }
+                    else -> if (floatEnabled) {
+                        AudioFormat.ENCODING_PCM_FLOAT
+                    } else {
+                        AudioFormat.ENCODING_PCM_16BIT
+                    }
                 },
                 // The platform view of the same attributes the tracks carry:
                 // the mixer preference only applies to playback that matches it.
@@ -8413,7 +8524,6 @@ class PlaybackService : MediaLibraryService() {
             spatialAudioProcessorA,
             simAtmosProcessorA,
             equalizerProcessorA,
-            jamesDspProcessorA,
             transitionFilterA,
             loudnessA,
             ownsSession = true,
@@ -8423,7 +8533,6 @@ class PlaybackService : MediaLibraryService() {
             spatialAudioProcessorB,
             simAtmosProcessorB,
             equalizerProcessorB,
-            jamesDspProcessorB,
             transitionFilterB,
             loudnessB,
             ownsSession = false,
@@ -8539,6 +8648,22 @@ class PlaybackService : MediaLibraryService() {
         return AudioRouting.kindOf(device.type) ?: AudioRouting.Kind.PHONE
     }
 
+    /**
+     * Decent UAC2 target depth: the DAC's own advertised integer encodings,
+     * highest first. Never float, and 16-bit only when the device offers no
+     * 24/32-bit alt at all — so a Shanling UA4 keeps its 24/32-bit path.
+     */
+    private fun preferredUsbIntegerEncoding(): PcmEncoding {
+        val encodings = resolveActiveOutputDevice()?.encodings ?: IntArray(0)
+        return when {
+            encodings.isEmpty() -> PcmEncoding.PCM_32BIT
+            encodings.contains(AudioFormat.ENCODING_PCM_32BIT) -> PcmEncoding.PCM_32BIT
+            encodings.contains(AudioFormat.ENCODING_PCM_24BIT_PACKED) -> PcmEncoding.PCM_24BIT_PACKED
+            encodings.contains(AudioFormat.ENCODING_PCM_16BIT) -> PcmEncoding.PCM_16BIT
+            else -> PcmEncoding.PCM_32BIT
+        }
+    }
+
     private fun shouldEnableFloatOutput(): Boolean {
         if (AppSettings.outputDriver.value in NATIVE_PCM_DRIVERS) return true
         val activeDevice = resolveActiveOutputDevice()
@@ -8565,10 +8690,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun applyPawsCrossfadeGuard() {
-        val guard = AppSettings.qualityOptions.value &&
-            (AppSettings.referenceEngineMode.value == ReferenceEngineMode.POWERAMP ||
-                AppSettings.referenceEngineMode.value == ReferenceEngineMode.HIBY ||
-                AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID)
+        val guard = AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
+            graphRouter.moduleTopology() != UnifiedMasterTopology.HIBY_ONLY
         if (guard) {
             if (AppSettings.crossfadeSeconds.value != 0 || crossfade?.isTransitioning() == true) {
                 crossfadeBeforePaws = AppSettings.crossfadeSeconds.value
@@ -8596,20 +8719,52 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
+    /** The 2-mode schema plus the engine module switches that route live PCM. */
+    private data class ModuleRouting(
+        val mode: AudioEngineMode,
+        val topology: UnifiedMasterTopology,
+        val pawsEq: Boolean,
+        val hibyMseb: Boolean,
+        val hibyPeq: Boolean,
+    )
+
     private fun observeSettings() {
         var initialReferenceSettings = true
         scope.launch {
-            combine(AppSettings.qualityOptions, AppSettings.referenceEngineMode) { enabled, mode ->
-                enabled to mode
-            }.collect { (enabled, mode) ->
+            // The frozen 2-mode schema plus the per-engine module switches
+            // drive the unified graph: any PAWS/HiBy module switch that is ON
+            // loads its real engine immediately, performs the
+            // UsbExclusiveArbiter handoff (with its 30 ms equal-power
+            // cross-topology transition) and rebuilds the renderer so live PCM
+            // is routed through that engine - never "Saved only".
+            combine(
+                AppSettings.audioEngineMode,
+                AppSettings.unifiedMasterTopology,
+                AppSettings.powerampEqState,
+                AppSettings.hibyMsebState,
+                AppSettings.hibyPeqState,
+            ) { mode, topology, paws, mseb, peq ->
+                ModuleRouting(mode, topology, paws.equEnabled, mseb.enabled, peq.enabled)
+            }.distinctUntilChanged().collect { routing ->
+                val mode = routing.mode
                 withContext(Dispatchers.IO) {
-                    if (enabled) {
-                        ReferenceEngineLoader.ensureLoaded(this@PlaybackService, mode)
+                    if (mode == AudioEngineMode.UNIFIED_MASTER) {
+                        // Module switches decide which real engines are needed;
+                        // a switch that is ON loads its host before the
+                        // reconfigure below routes live PCM through it.
+                        ReferenceEngineLoader.ensureLoaded(this@PlaybackService, graphRouter.loadMode())
                     } else {
-                        ReferenceEngineLoader.bypass()
+                        ReferenceEngineLoader.bypass(bitPerfect = true)
                     }
                 }
                 applyPawsCrossfadeGuard()
+                graphRouter.currentRoute()
+                // Focus ownership follows the mode: leaving PURE releases the
+                // app-managed request, and both players re-apply their focus
+                // handling to the rebuilt audio attributes.
+                if (mode != AudioEngineMode.PURE_BIT_PERFECT) abandonPureFocus()
+                player?.let { setSessionOwner(it, owns = true) }
+                spare?.let { setSessionOwner(it, owns = false) }
                 // Reference processors open their PCM graph at sink configure;
                 // a same-encoding switch still needs a fresh renderer pair. The
                 // initial emission only loads the host: restoreQueue still owns
@@ -8619,25 +8774,6 @@ class PlaybackService : MediaLibraryService() {
                 } else {
                     requestOutputReconfiguration(forceRebuild = true)
                 }
-            }
-        }
-        scope.launch {
-            // The frozen 2-mode schema drives the unified graph: engine load,
-            // the UsbExclusiveArbiter handoff (with its 30 ms equal-power
-            // cross-topology transition) and a renderer rebuild so the
-            // single-layer provider re-dispatches on the new route.
-            combine(AppSettings.audioEngineMode, AppSettings.unifiedMasterTopology) { mode, topology ->
-                mode to topology
-            }.collect { (mode, _) ->
-                withContext(Dispatchers.IO) {
-                    if (mode == AudioEngineMode.UNIFIED_MASTER) {
-                        ReferenceEngineLoader.ensureLoaded(this@PlaybackService)
-                    } else {
-                        ReferenceEngineLoader.bypass(bitPerfect = true)
-                    }
-                }
-                graphRouter.currentRoute()
-                requestOutputReconfiguration(forceRebuild = true)
             }
         }
         scope.launch {
@@ -8782,7 +8918,13 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.usbKeepAlive.collect { exclusiveUsb.setKeepAlive(it) }
         }
         scope.launch {
-            AppSettings.skipSilence.collect { on -> eachPlayer { it.skipSilenceEnabled = on } }
+            AppSettings.skipSilence.collect { on ->
+                // PURE_BIT_PERFECT gating: silence is part of the recording.
+                eachPlayer {
+                    it.skipSilenceEnabled = on &&
+                        AppSettings.audioEngineMode.value != AudioEngineMode.PURE_BIT_PERFECT
+                }
+            }
         }
         scope.launch {
             // A source switched off hands its pinned tracks over at the next
@@ -8955,49 +9097,6 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.equalizerBands,
             ) { }.collect { applyEqualizer() }
         }
-        scope.launch {
-            // One snapshot per change, then both players get the same one.
-            // JamesDspProcessor publishes it to the audio thread as an
-            // immutable value; no lock is taken in the process path.
-            combine(
-                AppSettings.jamesDspEnabled,
-                AppSettings.jamesDspBassGainDb,
-                AppSettings.jamesDspStereoLevel,
-                AppSettings.jamesDspTubeLevel,
-                AppSettings.jamesDspReverbPreset,
-            ) { enabled, bass, stereo, tube, reverb ->
-                JamesDspConfig(
-                    enabled = enabled,
-                    bassGainDb = bass,
-                    stereoLevel = stereo,
-                    tubeLevel = tube,
-                    reverbPreset = reverb,
-                )
-            }
-                .combine(AppSettings.jamesDspPreGainDb) { config, gain ->
-                    config.copy(preGainDb = gain)
-                }
-                .combine(AppSettings.jamesDspLimiter) { config, limiter ->
-                    config.copy(limiterEnabled = limiter)
-                }
-                .distinctUntilChanged()
-                .collect { config -> applyJamesDsp(config) }
-        }
-    }
-
-    /**
-     * Hands the same JamesDSP snapshot to both players.
-     *
-     * Both, because the idle player is the one the next transition starts on;
-     * a crossfade whose halves had different tone controls would sweep the
-     * settings in over the blend. The native library is loaded here (on the
-     * service thread) rather than on the audio thread, where dlopen could
-     * underrun the first block.
-     */
-    private fun applyJamesDsp(config: JamesDspConfig) {
-        if (config.enabled) JamesDspNative.warmUp()
-        jamesDspProcessorA.update(config)
-        jamesDspProcessorB.update(config)
     }
 
     /**
@@ -9014,9 +9113,8 @@ class PlaybackService : MediaLibraryService() {
      * audio thread is the one place that must not do that.
      */
     private fun applyEqualizer() {
-        val referenceOwnsBalance = AppSettings.qualityOptions.value &&
-            (AppSettings.referenceEngineMode.value == ReferenceEngineMode.POWERAMP ||
-                AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID)
+        val referenceOwnsBalance = AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
+            graphRouter.moduleTopology() != UnifiedMasterTopology.HIBY_ONLY
         if (referenceOwnsBalance) {
             // PAWS already applies this exact balance in u21. Never apply it twice.
             equalizerProcessorA.setTuning(false, manualCurve(EqualizerPreset.FLAT.bands), 0f)
@@ -9165,6 +9263,8 @@ class PlaybackService : MediaLibraryService() {
      * one fails — see [StreamResolver.loudnessDbFor]'s own doc.
      */
     private fun loudnessGainFor(mediaId: String): Float {
+        // PURE_BIT_PERFECT never levels the samples.
+        if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) return 1f
         val base = replayGainSampleFor(mediaId)?.sampleGain
             ?: loudnessGainMb(mediaId)?.let { 10.0.pow(it / 2000.0).toFloat() }
             ?: 1f
@@ -9173,7 +9273,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun dvcVolumePlan(): VolumePolicyPlan {
         val state = AppSettings.audiophileAudioState.value.directVolumeControl
-        if (!AppSettings.qualityOptions.value) {
+        if (AppSettings.audioEngineMode.value != AudioEngineMode.UNIFIED_MASTER) {
             return DvcVolumePolicy.plan(
                 route = PolicyOutputRoute.NON_BLUETOOTH,
                 settings = DvcSettings(requested = true),
@@ -9191,7 +9291,7 @@ class PlaybackService : MediaLibraryService() {
                 enabled = if (bluetooth) state.bluetoothAbsoluteVolumeEnabled else null,
             ),
             settings = DvcSettings(
-                requested = AppSettings.qualityOptions.value && state.dvcEnabled,
+                requested = AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER && state.dvcEnabled,
                 supported = true,
                 noDvcHeadroomGainDb = state.noDvcHeadroomGainDb.toDouble(),
             ),
@@ -9200,7 +9300,9 @@ class PlaybackService : MediaLibraryService() {
 
     private fun replayGainSampleFor(mediaId: String): ReplayGainSample? {
         val state = AppSettings.audiophileAudioState.value.replayGain
-        if (!AppSettings.qualityOptions.value || state.mode == ReplayGainMode.OFF) return null
+        if (AppSettings.audioEngineMode.value != AudioEngineMode.UNIFIED_MASTER ||
+            state.mode == ReplayGainMode.OFF
+        ) return null
         if (AppSettings.loudnessOffOnSpeaker.value &&
             AudioOutputStatus.current.value.routeKind == AudioRouting.Kind.PHONE
         ) return null

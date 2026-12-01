@@ -51,9 +51,10 @@ class DecentUsbAudioOutputTest {
     private fun config(
         encoding: Int = AudioFormat.ENCODING_PCM_32BIT,
         bufferSize: Int = 4096,
+        sampleRate: Int = 48_000,
     ): AudioOutputProvider.OutputConfig = AudioOutputProvider.OutputConfig.Builder()
         .setEncoding(encoding)
-        .setSampleRate(48_000)
+        .setSampleRate(sampleRate)
         .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
         .setBufferSize(bufferSize)
         .build()
@@ -114,6 +115,72 @@ class DecentUsbAudioOutputTest {
         assertEquals(UsbAudioStream.FMT_S16_LE, out16.wireFormat)
         val out24 = output(arbiter, FakeStream(), AudioFormat.ENCODING_PCM_24BIT_PACKED).open()
         assertEquals(UsbAudioStream.FMT_S24_3LE, out24.wireFormat)
+    }
+
+    @Test
+    fun `follows the track rate and never forces 48 kHz`() {
+        val arbiter = UsbExclusiveArbiter()
+        for (rate in listOf(44_100, 48_000, 96_000, 192_000)) {
+            val fake = FakeStream()
+            val out = DecentUsbAudioOutput(
+                RuntimeEnvironment.getApplication(),
+                config(sampleRate = rate),
+                arbiter = arbiter,
+                streamFactory = { _, _, _ -> fake },
+            ).open()
+            assertEquals("track rate $rate must be requested", listOf(rate), fake.rateCalls)
+            out.release()
+        }
+    }
+
+    @Test
+    fun `Decent ownership is published only after PCM reaches the endpoint`() {
+        val arbiter = UsbExclusiveArbiter()
+        var owned = 0
+        var releasedReason: String? = null
+        val fake = FakeStream()
+        val out = DecentUsbAudioOutput(
+            RuntimeEnvironment.getApplication(),
+            config(),
+            arbiter = arbiter,
+            streamFactory = { _, _, _ -> fake },
+            onOwnsEndpoint = { owned++ },
+            onReleasedEndpoint = { releasedReason = it },
+        ).open()
+        // Opening alone is not proof: the AudioTrack/mixer path may still be
+        // the one carrying audio, so nothing may claim "Decent UAC2" yet.
+        assertEquals(0, owned)
+
+        val buffer = ByteBuffer.allocateDirect(16).apply { put(ByteArray(16)); flip() }
+        assertTrue(out.write(buffer, 1, 0))
+        assertEquals(1, owned)
+        // Repeated writes must not repeat the ownership signal.
+        val second = ByteBuffer.allocateDirect(16).apply { put(ByteArray(16)); flip() }
+        assertTrue(out.write(second, 1, 0))
+        assertEquals(1, owned)
+
+        out.release()
+        assertEquals(1, owned)
+        assertTrue(releasedReason != null)
+    }
+
+    @Test
+    fun `open failure surfaces the exact reason`() {
+        val arbiter = UsbExclusiveArbiter()
+        var releasedReason: String? = null
+        val out = DecentUsbAudioOutput(
+            RuntimeEnvironment.getApplication(),
+            config(sampleRate = 96_000),
+            arbiter = arbiter,
+            streamFactory = { _, _, _ -> null },
+            onReleasedEndpoint = { releasedReason = it },
+        )
+        val error = assertThrows(IllegalStateException::class.java) { out.open() }
+        assertTrue(error.message.orEmpty().contains("96"))
+        assertTrue(error.message.orEmpty().contains("no granted UAC2 DAC"))
+        assertEquals(error.message, out.lastFailureReason)
+        assertTrue(releasedReason.orEmpty().contains("no granted UAC2 DAC"))
+        assertEquals(UsbExclusiveArbiter.Owner.NONE, arbiter.currentOwner())
     }
 
     @Test

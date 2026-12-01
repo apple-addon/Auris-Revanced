@@ -23,7 +23,6 @@ import com.music.bitchord.ui.audiophile.AudioInfoEntry
 import com.music.bitchord.ui.audiophile.AudioOutputRouteId
 import com.music.bitchord.ui.audiophile.AudiophileAudioState
 import com.music.bitchord.ui.audiophile.AudiophileOutputRouting
-import com.music.bitchord.ui.audiophile.OutputConnectionStatus
 import com.music.bitchord.ui.audiophile.OutputDeviceKind
 import com.music.bitchord.ui.audiophile.OutputSampleFormat
 import com.music.bitchord.ui.audiophile.AudioInfoState
@@ -133,7 +132,6 @@ private fun AudiophileAudioState.withRuntimeOutputs(
     output: AudioOutputStatus.Snapshot,
     engines: ReferenceEngineSnapshot,
 ): AudiophileAudioState {
-    val driver = outputDriver
     val actualRate = engines.driverTelemetry?.sampleRateHz?.takeIf { it > 0 } ?: output.actualSampleRateHz
     val actualFormat = when (output.actualEncoding) {
         AudioFormat.ENCODING_PCM_16BIT -> OutputSampleFormat.PCM_16
@@ -149,41 +147,11 @@ private fun AudiophileAudioState.withRuntimeOutputs(
         AudioRouting.Kind.USB -> OutputDeviceKind.USB_DAC
         AudioRouting.Kind.HDMI, AudioRouting.Kind.OTHER -> OutputDeviceKind.OTHER
     }
-    val reconciled = AudiophileOutputRouting.reconcile(this, driver)
-    return reconciled.copy(
-        outputs = reconciled.outputs.map { route ->
-            val selected = route.id != AudioOutputRouteId.CHROMECAST && route.enabled
-            route.copy(
-                profiles = route.profiles.map { profile ->
-                    val active = selected && when (profile.kind) {
-                        OutputDeviceKind.NAMED -> profile.name == output.deviceName
-                        else -> profile.kind == activeKind
-                    }
-                    if (!active) {
-                        if (selected && profile.connectionStatus == OutputConnectionStatus.ACTIVE) {
-                            return@map profile.copy(
-                                connectionStatus = OutputConnectionStatus.AVAILABLE,
-                                statusDetail = "",
-                                actualSampleRateHz = null,
-                                actualSampleFormat = null,
-                            )
-                        }
-                        return@map profile
-                    }
-                    val requestedRate = profile.sampleRateHz
-                    val rateDetail = if (actualRate != null && requestedRate != actualRate) {
-                        "Requested $requestedRate Hz; actual stream $actualRate Hz. No rate conversion is claimed."
-                    } else {
-                        "Actual output stream reported by the active driver"
-                    }
-                    profile.copy(
-                        connectionStatus = OutputConnectionStatus.ACTIVE,
-                        statusDetail = rateDetail,
-                        actualSampleRateHz = actualRate,
-                        actualSampleFormat = actualFormat,
-                    )
-                },
-            )
-        },
+    return AudiophileOutputRouting.applyRuntimeOutputs(
+        state = this,
+        activeKind = activeKind,
+        deviceName = output.deviceName,
+        actualRateHz = actualRate,
+        actualFormat = actualFormat,
     )
 }

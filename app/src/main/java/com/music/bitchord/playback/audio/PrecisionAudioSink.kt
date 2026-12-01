@@ -13,6 +13,7 @@ import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.audio.usb.DirectAudioOutput
@@ -299,15 +300,17 @@ class PrecisionAudioSink(
                 // Phase 4.5: on the CASCADE route the delegate target is S32_LE;
                 // the PAWS tap's Float32 is quantized to S32 only through the
                 // one-way headroom + limiter proof gate in handleBuffer.
-                val cascadeRoute = graphRouter?.currentRoute() ==
-                    UnifiedAudioGraphRouter.GraphRoute.CASCADE
-                val targetEncoding = if (cascadeRoute) {
-                    PcmEncoding.PCM_32BIT
-                } else {
-                    resolveTargetEncoding(
-                        preferred = preferredOutputEncodingProvider?.invoke(format),
-                        floatFormat = floatFormat,
-                    )
+                val route = graphRouter?.currentRoute()
+                val cascadeRoute = route == UnifiedAudioGraphRouter.GraphRoute.CASCADE
+                val usbIntegerRoute = route == UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB ||
+                    route == UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB
+                val preferred = preferredOutputEncodingProvider?.invoke(format)
+                val targetEncoding = when {
+                    cascadeRoute -> PcmEncoding.PCM_32BIT
+                    // Decent UAC2: the requested integer encoding is the target.
+                    // Never collapse a 24/32-bit USB DAC path to 16-bit.
+                    usbIntegerRoute && preferred != null -> preferred
+                    else -> resolveTargetEncoding(preferred = preferred, floatFormat = floatFormat)
                 }
 
                 // 4. Configure delegate DefaultAudioSink
@@ -540,8 +543,17 @@ class PrecisionAudioSink(
         )
     }
 
-    private fun nativeReferenceRequested(): Boolean = AppSettings.qualityOptions.value &&
-        AppSettings.referenceEngineMode.value != ReferenceEngineMode.BIT_PERFECT
+    /**
+     * Native reference DSP is in the graph whenever UNIFIED_MASTER runs it.
+     * The old Quality Options gate is gone: a module switch that is ON must
+     * route live PCM through the real engine and never report "Saved only".
+     */
+    private fun nativeReferenceRequested(): Boolean =
+        AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
+            AppSettings.referenceEngineMode.value != ReferenceEngineMode.BIT_PERFECT &&
+            // A loaded host is the precondition; without one the sink takes its
+            // normal fallback and the loader keeps the INIT FAILED detail.
+            (ReferenceEngineLoader.pawsHost != null || ReferenceEngineLoader.hibyHost != null)
 
     private fun requireExclusiveForRawDsd(format: Format) {
         if (!isAudible() || exclusiveActive || dsdModeFor(format) == null) return
@@ -1205,11 +1217,25 @@ class PrecisionAudioSink(
             // CASCADE route: the delegate is targeted at S32_LE, so direct
             // support means the provider can carry PCM32 to the HiBy terminal
             // (sampleBits=32, formatType=1).
-            if (graphRouter?.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.CASCADE) {
+            val route = graphRouter?.currentRoute()
+            if (route == UnifiedAudioGraphRouter.GraphRoute.CASCADE) {
                 val pcm32Format = format.buildUpon()
                     .setPcmEncoding(C.ENCODING_PCM_32BIT)
                     .build()
                 if (delegate.getFormatSupport(pcm32Format) != AudioSink.SINK_FORMAT_UNSUPPORTED) {
+                    return AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
+                }
+            }
+            // Decent UAC2 routes preserve the requested integer depth; direct
+            // support means the delegate/provider can carry that exact encoding.
+            if (route == UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB ||
+                route == UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB
+            ) {
+                val preferred = preferredOutputEncodingProvider?.invoke(format) ?: PcmEncoding.PCM_32BIT
+                val usbFormat = format.buildUpon()
+                    .setPcmEncoding(preferred.toMedia3PcmEncoding())
+                    .build()
+                if (delegate.getFormatSupport(usbFormat) != AudioSink.SINK_FORMAT_UNSUPPORTED) {
                     return AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
                 }
             }

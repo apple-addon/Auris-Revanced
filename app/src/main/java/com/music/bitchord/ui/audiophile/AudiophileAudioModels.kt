@@ -143,6 +143,23 @@ enum class AudioFocusDuckPolicy(val label: String) {
     IGNORE("Ignore"),
 }
 
+/**
+ * What the audio-focus panel must present in PURE_BIT_PERFECT: ducking is
+ * forced to Pause and no volume duck is applied, because changing the level
+ * would change the untouched PCM. The saved preference is left untouched.
+ */
+fun AudioFocusState.effectiveInPureBitPerfect(pureBitPerfect: Boolean): AudioFocusState =
+    if (!pureBitPerfect) {
+        this
+    } else {
+        copy(
+            duckVolumeEnabled = false,
+            shortFocusDuckPolicy = AudioFocusDuckPolicy.PAUSE,
+            notificationDuckPolicy = AudioFocusDuckPolicy.PAUSE,
+            navigationDuckingEnabled = false,
+        )
+    }
+
 /** Settings only: the actual graphic/parametric editor belongs to the EQ agent. */
 data class EqualizerSettingsState(
     val bandCount: Int = 10,
@@ -269,10 +286,24 @@ data class AudioOutputRouteState(
     /** Derived local-driver selection. Chromecast alone retains an independent Cast flag. */
     val enabled: Boolean = id == AudioOutputRouteId.AUDIO_TRACK,
     val available: Boolean = true,
-    val status: OutputConnectionStatus = OutputConnectionStatus.UNKNOWN,
+    val status: OutputConnectionStatus = OutputConnectionStatus.AVAILABLE,
     val statusDetail: String = "",
     val profiles: List<OutputDeviceProfile> = emptyList(),
 )
+
+/**
+ * Profiles the route page is allowed to list. USB Exclusive is a DAC-only
+ * driver: Speaker / Wired / Bluetooth profiles there were a device-confirmed
+ * UI defect and are never shown, even if an older snapshot persisted them.
+ */
+val AudioOutputRouteState.pageProfiles: List<OutputDeviceProfile>
+    get() = if (id == AudioOutputRouteId.USB_EXCLUSIVE) {
+        profiles.filter {
+            it.kind == OutputDeviceKind.USB_DAC || it.kind == OutputDeviceKind.NAMED
+        }
+    } else {
+        profiles
+    }
 
 data class OutputDeviceProfile(
     val id: String,
@@ -363,6 +394,8 @@ object AudiophileAudioDefaults {
     fun defaultRoute(id: AudioOutputRouteId): AudioOutputRouteState {
         val profiles = when (id) {
             AudioOutputRouteId.CHROMECAST -> listOf(OutputDeviceKind.CHROMECAST)
+            // USB Exclusive is a DAC-only driver: no Speaker/Wired/Bluetooth rows.
+            AudioOutputRouteId.USB_EXCLUSIVE -> listOf(OutputDeviceKind.USB_DAC)
             else -> listOf(
                 OutputDeviceKind.SPEAKER,
                 OutputDeviceKind.WIRED_HEADSET,
@@ -374,11 +407,7 @@ object AudiophileAudioDefaults {
         return AudioOutputRouteState(
             id = id,
             enabled = id == AudioOutputRouteId.AUDIO_TRACK,
-            status = if (id == AudioOutputRouteId.AUDIO_TRACK) {
-                OutputConnectionStatus.AVAILABLE
-            } else {
-                OutputConnectionStatus.UNKNOWN
-            },
+            status = OutputConnectionStatus.AVAILABLE,
             profiles = profiles,
         )
     }

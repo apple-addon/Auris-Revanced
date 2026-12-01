@@ -72,9 +72,20 @@ object Backup {
                 listening = buckets,
             )
             val text = json.encodeToString(BackupFile.serializer(), file)
-            context.contentResolver.openOutputStream(target, "wt")
-                ?.use { it.write(text.toByteArray()) }
+            val bytes = text.toByteArray()
+            // "w" is the document-provider standard truncating mode; "wt" is
+            // rejected or ignored by some providers, leaving the freshly
+            // created document at zero bytes while still reporting success.
+            context.contentResolver.openOutputStream(target, "w")
+                ?.use { it.write(bytes) }
                 ?: error("Couldn't open that file for writing")
+            // Never claim a backup succeeded when the provider stored nothing:
+            // an empty file cannot be restored and the user would only find out
+            // after a factory reset.
+            val written = context.contentResolver.openInputStream(target)?.use { it.readBytes() }
+            require(written != null && written.isNotEmpty()) {
+                "The selected provider wrote an empty backup file"
+            }
             buckets.size
         }
     }

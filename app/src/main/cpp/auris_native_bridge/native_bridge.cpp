@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "loaded_image.h"
+
 namespace {
 
 constexpr const char *TAG = "AurisNativeBridge";
@@ -42,27 +44,49 @@ T symbol(void *handle, const char *name) {
 }
 
 std::string probe_core(const char *library, const std::vector<const char *> &symbols) {
+    // Same-namespace path: HiBy and the legacy bare-name probe load through the
+    // app class loader. RTLD_NOLOAD never loads anything here.
     void *handle = open_engine(library);
-    if (!handle) {
-        std::string error = take_dl_error("dlopen failed");
-        return std::string("dlopen(") + library + ") with RTLD_NOLOAD: " + error;
+    if (handle) {
+        for (const char *name : symbols) {
+            dlerror();
+            void *address = dlsym(handle, name);
+            const char *error = dlerror();
+            if (!address || error) {
+                std::string message = std::string("dlsym(") + name + ") on " + library + ": " +
+                        (error ? error : "symbol not found");
+                dlclose(handle);
+                return message;
+            }
+        }
+        dlerror();
+        if (dlclose(handle) != 0) {
+            std::string error = take_dl_error("dlclose failed");
+            return std::string("dlclose(") + library + "): " + error;
+        }
+        return {};
+    }
+    std::string dlopen_error = take_dl_error("dlopen failed");
+
+    // The PAWS host loads its core through its own DexClassLoader linker
+    // namespace. RTLD_NOLOAD only searches the caller's namespace, so resolve
+    // the already-mapped image process-wide and read its dynamic symbols.
+    auris::LoadedImage image;
+    std::string image_error;
+    if (!auris::findLoadedImage(library, &image, &image_error)) {
+        return std::string("dlopen(") + library + ") with RTLD_NOLOAD: " + dlopen_error +
+                "; loaded-image lookup: " + image_error;
     }
     for (const char *name : symbols) {
-        dlerror();
-        void *address = dlsym(handle, name);
-        const char *error = dlerror();
-        if (!address || error) {
-            std::string message = std::string("dlsym(") + name + ") on " + library + ": " +
-                    (error ? error : "symbol not found");
-            dlclose(handle);
-            return message;
+        uintptr_t address = 0;
+        if (!auris::lookupDynamicSymbol(image, name, &address)) {
+            return std::string("dlsym(") + name + ") in " + image.path +
+                    ": symbol not found";
         }
     }
-    dlerror();
-    if (dlclose(handle) != 0) {
-        std::string error = take_dl_error("dlclose failed");
-        return std::string("dlclose(") + library + "): " + error;
-    }
+    __android_log_print(ANDROID_LOG_INFO, TAG,
+            "probe %s via loaded-image lookup: %s base=%p", library, image.path.c_str(),
+            reinterpret_cast<void *>(image.base));
     return {};
 }
 
@@ -286,6 +310,43 @@ Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativeCloseHiby
     jbyteArray old = g_pcm_array.exchange(nullptr);
     if (old) env->DeleteGlobalRef(old);
     g_pcm_capacity.store(0);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_music_bitchord_playback_reference_ReferenceNativeBridge_nativeSetObjectField(
+        JNIEnv *env, jobject, jobject target, jstring field_name, jstring field_signature,
+        jobject value) {
+    if (!target || !field_name || !field_signature || !value) return -1;
+    const char *name = env->GetStringUTFChars(field_name, nullptr);
+    if (!name) return -1;
+    const char *signature = env->GetStringUTFChars(field_signature, nullptr);
+    if (!signature) {
+        env->ReleaseStringUTFChars(field_name, name);
+        return -1;
+    }
+    jclass type = env->GetObjectClass(target);
+    if (!type) {
+        env->ReleaseStringUTFChars(field_signature, signature);
+        env->ReleaseStringUTFChars(field_name, name);
+        return -2;
+    }
+    jfieldID field = env->GetFieldID(type, name, signature);
+    env->ReleaseStringUTFChars(field_signature, signature);
+    env->ReleaseStringUTFChars(field_name, name);
+    env->DeleteLocalRef(type);
+    if (!field) {
+        env->ExceptionClear();
+        __android_log_print(ANDROID_LOG_ERROR, TAG,
+                "nativeSetObjectField: java.lang.Object field lookup failed");
+        return -3;
+    }
+    // JNI field writes intentionally skip ART's reflective final-field check.
+    env->SetObjectField(target, field, value);
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+        return -4;
+    }
+    return 0;
 }
 
 } // extern "C"

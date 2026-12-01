@@ -1,7 +1,9 @@
 package com.music.bitchord.ui.reference
 
+import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.pow
+import kotlin.math.sqrt
 
 /** Immutable UI/persistence snapshot for the Poweramp-style equaliser hub. */
 data class PowerampEqState(
@@ -243,6 +245,55 @@ object PowerampEqDefaults {
         val n = count.coerceIn(MIN_BAND_COUNT, MAX_BAND_COUNT)
         return List(n) { PowerampEqBand(bandFrequency(it, n)) }
     }
+
+    /**
+     * Frequencies for a preset's stored gain points: the classic 10-band table for ten
+     * points, otherwise the same logarithmic ISO grid used by the band editor.
+     */
+    fun previewFrequencies(count: Int): List<Float> = when {
+        count == frequenciesHz.size -> frequenciesHz
+        count in MIN_BAND_COUNT..MAX_BAND_COUNT -> List(count) { bandFrequency(it, count) }
+        else -> emptyList()
+    }
+
+    /**
+     * Peak Q matching the log spacing of [count] bands, so a gain-point thumbnail is a
+     * real composite peaking response rather than a straight polyline.
+     */
+    fun previewQ(count: Int): Float {
+        if (count <= 1) return 1f
+        val octavesPerBand = (ln(MAX_FREQUENCY_HZ / MIN_FREQUENCY_HZ) / ln(2f)) / (count - 1)
+        val bandwidth = 2f.pow(octavesPerBand)
+        val q = sqrt(bandwidth) / (bandwidth - 1f)
+        return q.finiteOr(1f).coerceIn(MIN_Q, MAX_Q)
+    }
+
+    /** Builds the peaking preview bands behind a preset's stored gain points. */
+    fun previewBands(gainsDb: List<Float>): List<PowerampEqBand> {
+        val frequencies = previewFrequencies(gainsDb.size)
+        if (frequencies.size != gainsDb.size) return emptyList()
+        val q = previewQ(gainsDb.size)
+        return gainsDb.mapIndexed { index, gain ->
+            PowerampEqBand(frequencyHz = frequencies[index], gainDb = gain, q = q)
+        }
+    }
+}
+
+/** Preset identity after Reset: metadata says Flat and no user preset remains selected. */
+object PowerampPresetIdentity {
+    const val FLAT_ID = "flat"
+    const val FLAT_NAME = "Flat"
+}
+
+/**
+ * How the engine mode treats the hub's controls. The UI must never claim "Live" when the
+ * values are only persisted; UNIFIED_MASTER topologies with PAWS in the graph are live.
+ */
+enum class PowerampProcessingState(val label: String, val live: Boolean) {
+    LIVE("Live", true),
+    ARMED("Armed", false),
+    SAVED_ONLY("Saved only", false),
+    UNAVAILABLE("Saved only", false),
 }
 
 fun PowerampEqState.normalized(): PowerampEqState = copy(
@@ -260,35 +311,42 @@ fun PowerampEqState.normalized(): PowerampEqState = copy(
 )
 
 /**
- * Clamps the band list into the 5..32 contract: truncates above 32, pads below 5 with
- * log-spaced bands continuing past the current highest frequency, and normalizes each band.
+ * Resizes the band list into the 5..32 contract.
+ *
+ * A same-size call only normalizes values, preserving user-edited parametric centers.
+ * A real resize regenerates [count] logarithmically spaced ISO centers across
+ * 20 Hz..20 kHz and interpolates the existing gain curve onto them; Q/shape/enable come
+ * from the nearer old band. It never pads a short list with repeated 20 kHz bands.
  */
 fun List<PowerampEqBand>.resizedTo(count: Int): List<PowerampEqBand> {
     val target = count.coerceIn(PowerampEqDefaults.MIN_BAND_COUNT, PowerampEqDefaults.MAX_BAND_COUNT)
-    val resized = when {
-        size == target -> this
-        size > target -> take(target)
-        else -> {
-            val base = lastOrNull()?.frequencyHz?.finiteOr(PowerampEqDefaults.MIN_FREQUENCY_HZ)
-                ?.coerceIn(PowerampEqDefaults.MIN_FREQUENCY_HZ, PowerampEqDefaults.MAX_FREQUENCY_HZ)
-                ?: PowerampEqDefaults.MIN_FREQUENCY_HZ
-            this + List(target - size) { offset ->
-                val fraction = (offset + 1).toFloat() / (target - size)
-                val frequency = if (base >= PowerampEqDefaults.MAX_FREQUENCY_HZ) {
-                    PowerampEqDefaults.MAX_FREQUENCY_HZ
-                } else {
-                    base * (PowerampEqDefaults.MAX_FREQUENCY_HZ / base).pow(fraction)
-                }
-                PowerampEqBand(
-                    frequencyHz = frequency.coerceIn(
-                        PowerampEqDefaults.MIN_FREQUENCY_HZ,
-                        PowerampEqDefaults.MAX_FREQUENCY_HZ,
-                    ),
-                )
-            }
-        }
+    if (size == target) return map { it.normalized() }
+    val source = map { it.normalized() }.sortedBy { it.frequencyHz }
+    if (source.isEmpty()) return PowerampEqDefaults.bandsOf(target)
+    return List(target) { index ->
+        interpolateBandAt(source, PowerampEqDefaults.bandFrequency(index, target))
     }
-    return resized.map { it.normalized() }
+}
+
+/** Interpolates the gain curve of [source] (sorted by frequency) at [frequencyHz]. */
+private fun interpolateBandAt(
+    source: List<PowerampEqBand>,
+    frequencyHz: Float,
+): PowerampEqBand {
+    val exact = source.firstOrNull { abs(it.frequencyHz - frequencyHz) < 0.5f }
+    if (exact != null) return exact.copy(frequencyHz = frequencyHz).normalized()
+    val lower = source.lastOrNull { it.frequencyHz < frequencyHz }
+    val upper = source.firstOrNull { it.frequencyHz > frequencyHz }
+    if (lower == null) return upper!!.copy(frequencyHz = frequencyHz).normalized()
+    if (upper == null) return lower.copy(frequencyHz = frequencyHz).normalized()
+    val span = ln(upper.frequencyHz / lower.frequencyHz)
+    val fraction = if (span <= 0f) 0f else
+        (ln(frequencyHz / lower.frequencyHz) / span).coerceIn(0f, 1f)
+    val nearest = if (fraction <= 0.5f) lower else upper
+    return nearest.copy(
+        frequencyHz = frequencyHz,
+        gainDb = lower.gainDb + (upper.gainDb - lower.gainDb) * fraction,
+    ).normalized()
 }
 
 /** The band list a channel editor shows: linked [PowerampEqState.bands] or the channel override. */

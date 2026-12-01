@@ -2,7 +2,7 @@
 
 ## Inputs
 
-| Item | Auris packaged core | Decoded PAWS reference core |
+| Item | Auris vendor-original core | Decoded PAWS reference core |
 |---|---|---|
 | Path | `app/src/main/jniLibs/arm64-v8a/libauriscore.so` | `paws_v2_decoded/lib/arm64-v8a/libpowerampcore.so` |
 | Reference revision | `2da3a15fd3bc05c0af7ee30f3371c9a199305afe` | `1159d1e89e1f4ae6ad29ee264948d707d375f19a` |
@@ -13,6 +13,22 @@
 | Defined dynamic function names | 17 | 17 |
 | `fmadd d*` instructions | 85 | 130 |
 | `fmadd s*` instructions | 941 | 943 |
+
+## Embedded-host compatibility patch
+
+Device tests on API 36 reached JNI_OnLoad through the host `Sync` shim and
+application-context bootstrap, but the exact vendor core aborted at
+`atexpoutput_init` because its unused `output.at` AudioEffect initialization is
+not available in the embedded host process. A one-instruction branch patch only
+ignores that initializer's failure; the real decoder, Pipeline2, DSP and
+`output.cc` tap are unchanged.
+
+- Vendor original SHA-256: `b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524`
+- Patched runtime SHA-256: `adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6`
+- VA/file offset: `0x21b894`
+- Original bytes: `80 00 00 34` (`cbz w0, 0x21b8a4`)
+- Patched bytes: `04 00 00 14` (`b 0x21b8a4`)
+- `native_get_samples` VA remains `0x31b488`; no section or VA shift.
 
 Both cores declare `DT_BIND_NOW` and `DF_1_NOW`. Their `DT_NEEDED` lists contain the
 same system/library roles. No shared object in the Auris package or decoded PAWS
@@ -36,7 +52,8 @@ both would add an unneeded second core and risk duplicate native registration.
 Rule A does not apply because the hashes differ. The matching export names also
 do not prove that the two binaries have identical DSP behavior or compatible
 private virtual addresses. Auris native addresses must be resolved only against
-the Auris SHA-256 above. The `fmadd d*` count proves that double-precision
+the vendor-original or verified patched runtime SHA-256 recorded above. The
+`fmadd d*` count proves that double-precision
 instructions exist; it does **not** identify a Pipeline2 FP64 configuration bit.
 
 ## ARM64 tap identity

@@ -34,6 +34,16 @@ class UsbAudioDevice private constructor(private val context: Context) {
     private var connection: UsbDeviceConnection? = null
     private var currentDevice: UsbDevice? = null
     private var claimedInterface: UsbInterface? = null
+
+    /**
+     * Persistent bus identity: a track/settings/driver change reuses this
+     * exact [UsbDevice] (and the permission granted against it) instead of
+     * re-enumerating into a different object and losing the grant.
+     */
+    @Volatile private var persistentDevice: UsbDevice? = null
+
+    /** One in-flight permission request per device; repeated asks are ignored. */
+    @Volatile private var pendingPermissionFor: String? = null
     /**
      * bInterfaceNumber of the PLAYBACK AudioStreaming interface (-1 = unknown).
      * USB headset-style dongles also expose a CAPTURE (microphone) AS
@@ -98,6 +108,17 @@ class UsbAudioDevice private constructor(private val context: Context) {
      * @return The USB device, or null if none found.
      */
     fun findUsbAudioDevice(): UsbDevice? {
+        // Reuse the persistent device across track/settings/driver changes as
+        // long as it is still on the bus. Re-scanning invalidates the object
+        // identity the open connection/permission were granted against.
+        val cached = persistentDevice
+        if (cached != null) {
+            val stillConnected = runCatching {
+                usbManager.deviceList.values.any { it.deviceName == cached.deviceName }
+            }.getOrDefault(false)
+            if (stillConnected && hasPermission(cached)) return cached
+            if (!stillConnected) persistentDevice = null
+        }
         for (device in usbManager.deviceList.values) {
             for (i in 0 until device.interfaceCount) {
                 val iface = device.getInterface(i)
@@ -107,6 +128,7 @@ class UsbAudioDevice private constructor(private val context: Context) {
                     Log.i(TAG, "Found USB audio device: ${device.productName} " +
                             "(vendor=0x${device.vendorId.toString(16)}, " +
                             "product=0x${device.productId.toString(16)})")
+                    persistentDevice = device
                     return device
                 }
             }
@@ -134,6 +156,13 @@ class UsbAudioDevice private constructor(private val context: Context) {
             callback(true)
             return
         }
+        // Permission is granted per device and survives track/settings/driver
+        // changes. Never stack a second system dialog while one is pending.
+        if (pendingPermissionFor == device.deviceName) {
+            Log.i(TAG, "Permission already pending for ${device.productName}")
+            return
+        }
+        pendingPermissionFor = device.deviceName
 
         val intent = Intent(context.packageName + ACTION_USB_PERMISSION_SUFFIX)
         intent.setPackage(context.packageName)
@@ -148,6 +177,7 @@ class UsbAudioDevice private constructor(private val context: Context) {
                 if (intent.action == context.packageName + ACTION_USB_PERMISSION_SUFFIX) {
                     val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
                     Log.i(TAG, "USB permission result: granted=$granted for ${device.productName}")
+                    pendingPermissionFor = null
                     context.unregisterReceiver(this)
                     callback(granted)
                 }
@@ -178,10 +208,12 @@ class UsbAudioDevice private constructor(private val context: Context) {
     private var cachedDeviceInfo: UsbAudioDeviceInfo? = null
 
     fun openDevice(device: UsbDevice): UsbAudioDeviceInfo? {
-        // Return cached info if already open with valid connection
+        // Return cached info only for the SAME device: reusing a stale fd
+        // after the DAC changed is how a track change lost the endpoint.
         val cached = cachedDeviceInfo
-        if (cached != null && connection != null) {
+        if (cached != null && connection != null && currentDevice?.deviceName == device.deviceName) {
             Log.i(TAG, "Device already open, reusing fd=${cached.fd}")
+            persistentDevice = device
             return cached
         }
         // Close any stale connection before opening new

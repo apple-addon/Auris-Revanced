@@ -1,6 +1,10 @@
 package com.music.bitchord.playback.reference
 
-/** Phase-0 identities and load order for the exact ARM64 reference payloads. */
+/**
+ * Locked identities and load order for the exact ARM64 reference payloads.
+ * The PAWS host also contains a host-only com.maxmpz.audioplayer.Sync shape for
+ * libauriscore's exact JNI descriptor lookup; it is not a DSP or playback path.
+ */
 internal enum class ReferenceHostSpec(
     val id: String,
     val assetName: String,
@@ -16,11 +20,11 @@ internal enum class ReferenceHostSpec(
         id = "paws",
         assetName = "reference/paws_host.apk",
         stagedFileName = "paws_host.apk",
-        apkSha256 = "94b419babea5ad7bf6b94803bc7fb2a595e7d5dff52ccb7e3ca6be73a96cc69a",
+        apkSha256 = "3e39095d3aa14486bc0396bbf6aeb7aa6d1f30874a80252a20a0259af227c730",
         nativeLoaderClassName = "com.auris.bridge.NativeLoader",
         nativeLibraryOrder = listOf("libffmpeg_neon.so", "libauriscore.so"),
         coreLibraryName = "libauriscore.so",
-        coreLibrarySha256 = "b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524",
+        coreLibrarySha256 = "adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6",
         probeEngine = "auriscore",
     ),
     HIBY(

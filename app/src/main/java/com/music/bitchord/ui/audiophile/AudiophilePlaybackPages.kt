@@ -2,7 +2,11 @@ package com.music.bitchord.ui.audiophile
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.AudioEngineMode
 
 @Composable
 fun CrossfadeFadeGaplessSettingsPage(
@@ -195,15 +199,40 @@ fun AudioFocusSettingsPage(
     callbacks: AudioFocusCallbacks,
     modifier: Modifier = Modifier,
 ) {
+    val engineMode by AppSettings.audioEngineMode.collectAsStateWithLifecycle()
+    val pureBitPerfect = engineMode == AudioEngineMode.PURE_BIT_PERFECT
+    val presented = settings.effectiveInPureBitPerfect(pureBitPerfect)
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
-        item { TemporaryFocusSection(settings, callbacks) }
-        item { PermanentFocusSection(settings, callbacks) }
+        if (pureBitPerfect) item { PureModeDuckingNotice() }
+        item { TemporaryFocusSection(presented, callbacks, duckLocked = pureBitPerfect) }
+        item { PermanentFocusSection(presented, callbacks) }
         item { AudiophileRestoreButton(callbacks.onRestoreDefaults) }
     }
 }
 
+/** The forced pure-mode policy, stated instead of silently differing from the switch. */
 @Composable
-private fun TemporaryFocusSection(settings: AudioFocusState, callbacks: AudioFocusCallbacks) {
+private fun PureModeDuckingNotice() {
+    AudiophileSection(title = "Pure bit-perfect") {
+        AudiophileValueRow(
+            label = "Short-focus ducking",
+            value = "Forced to Pause",
+            subtitle = "Pure mode leaves the PCM untouched, so a short focus loss pauses instead of lowering the level.",
+        )
+        AudiophileValueRow(
+            label = "Volume duck",
+            value = "No duck (forced)",
+            subtitle = "Notification and navigation duck policies are also forced to no duck.",
+        )
+    }
+}
+
+@Composable
+private fun TemporaryFocusSection(
+    settings: AudioFocusState,
+    callbacks: AudioFocusCallbacks,
+    duckLocked: Boolean = false,
+) {
     AudiophileSection(title = "Temporary focus changes") {
         AudiophileSwitchRow(
             label = "Pause in Call",
@@ -222,7 +251,7 @@ private fun TemporaryFocusSection(settings: AudioFocusState, callbacks: AudioFoc
             subtitle = "Enable the configured short-focus, notification, and navigation duck policies.",
             checked = settings.duckVolumeEnabled,
             onCheckedChange = callbacks.onDuckVolumeEnabledChange,
-            enabled = settings.shortAudioFocusChangeCalls,
+            enabled = settings.shortAudioFocusChangeCalls && !duckLocked,
         )
         AudiophileChoiceChips(
             label = "Short focus duck policy",
@@ -230,7 +259,7 @@ private fun TemporaryFocusSection(settings: AudioFocusState, callbacks: AudioFoc
             selected = settings.shortFocusDuckPolicy,
             onSelect = callbacks.onShortFocusDuckPolicyChange,
             optionLabel = AudioFocusDuckPolicy::label,
-            enabled = settings.shortAudioFocusChangeCalls && settings.duckVolumeEnabled,
+            enabled = settings.shortAudioFocusChangeCalls && settings.duckVolumeEnabled && !duckLocked,
         )
         AudiophileChoiceChips(
             label = "Notification duck policy",
@@ -238,14 +267,14 @@ private fun TemporaryFocusSection(settings: AudioFocusState, callbacks: AudioFoc
             selected = settings.notificationDuckPolicy,
             onSelect = callbacks.onNotificationDuckPolicyChange,
             optionLabel = AudioFocusDuckPolicy::label,
-            enabled = settings.shortAudioFocusChangeCalls && settings.duckVolumeEnabled,
+            enabled = settings.shortAudioFocusChangeCalls && settings.duckVolumeEnabled && !duckLocked,
         )
         AudiophileSwitchRow(
             label = "Navigation Ducking",
             subtitle = "Lower music for spoken navigation instructions.",
             checked = settings.navigationDuckingEnabled,
             onCheckedChange = callbacks.onNavigationDuckingEnabledChange,
-            enabled = settings.shortAudioFocusChangeCalls && settings.duckVolumeEnabled,
+            enabled = settings.shortAudioFocusChangeCalls && settings.duckVolumeEnabled && !duckLocked,
         )
         AudiophileIntSliderRow(
             label = "Duck volume",
@@ -253,7 +282,7 @@ private fun TemporaryFocusSection(settings: AudioFocusState, callbacks: AudioFoc
             range = 0..100,
             step = 1,
             valueText = "${settings.duckVolumePercent}%",
-            enabled = settings.shortAudioFocusChangeCalls && settings.duckVolumeEnabled,
+            enabled = settings.shortAudioFocusChangeCalls && settings.duckVolumeEnabled && !duckLocked,
             onValueChange = callbacks.onDuckVolumePercentChange,
         )
     }

@@ -118,4 +118,40 @@ class AudioSettingsHubReducerTest {
         val next = state.reduce(AudioSettingsHubEvent.OpenDialog(AudioSettingsDialog.Diagnostics))
         assertEquals(AudioSettingsDialog.Diagnostics, next.activeDialog)
     }
+
+    @Test
+    fun `diagnostics update carries readbacks and leaves the frozen mode alone`() {
+        val native = mapOf("peq_global_param_peq" to NativeSettingState.Verified("peq_global_param_peq", 0f, 0f))
+        val diagnostics = AudioDiagnosticsUiState(
+            nativeStates = native,
+            nativeLogLines = listOf("line"),
+            collectedAtMs = 1L,
+        )
+        val state = AudioSettingsUiState(mode = AudioEngineMode.PURE_BIT_PERFECT)
+        val next = state.reduce(AudioSettingsHubEvent.DiagnosticsUpdated(diagnostics))
+
+        assertEquals(diagnostics, next.diagnostics)
+        assertEquals(native, next.nativeStates)
+        assertEquals(AudioEngineMode.PURE_BIT_PERFECT, next.mode)
+    }
+
+    @Test
+    fun `ui mode maps to and from the authoritative persisted schema`() {
+        assertEquals(
+            com.music.bitchord.data.settings.AudioEngineMode.PURE_BIT_PERFECT,
+            AudioEngineMode.PURE_BIT_PERFECT.toSettingsMode(),
+        )
+        assertEquals(
+            com.music.bitchord.data.settings.AudioEngineMode.UNIFIED_MASTER,
+            AudioEngineMode.UNIFIED_MASTER.toSettingsMode(),
+        )
+        assertEquals(
+            AudioEngineMode.PURE_BIT_PERFECT,
+            com.music.bitchord.data.settings.AudioEngineMode.PURE_BIT_PERFECT.toUiMode(),
+        )
+        assertEquals(
+            AudioEngineMode.UNIFIED_MASTER,
+            com.music.bitchord.data.settings.AudioEngineMode.UNIFIED_MASTER.toUiMode(),
+        )
+    }
 }

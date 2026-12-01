@@ -18,9 +18,9 @@ import org.junit.Test
 
 class AudioPipelineExtensionModelTest {
     @Test
-    fun `Quality Options off cannot claim loaded engines are active`() {
+    fun `legacy quality gate is ignored and identical repeated badges are deduplicated`() {
         val model = buildAudioPipelineExtension(
-            qualityOptions = false,
+            qualityOptions = false, // stale legacy flag: must not hide the engine
             mode = ReferenceEngineMode.HIBY,
             engines = ReferenceEngineSnapshot(
                 paws = NativeEngineStatus(NativeLoadState.LOADED_ACTIVE, "loaded"),
@@ -29,11 +29,27 @@ class AudioPipelineExtensionModelTest {
             ),
         )
 
-        assertEquals("Quality Options OFF", model.summary)
+        assertEquals("HIBY NATIVE ACTIVE", model.summary)
+        assertEquals(AudioPipelineStatus.ACTIVE, model.summaryStatus)
+        assertTrue(model.badges.any { it.status == AudioPipelineStatus.ACTIVE })
+        val labels = model.badges.map { it.label }
+        assertEquals("engine badges must not repeat", labels.distinct(), labels)
+    }
+
+    @Test
+    fun `pure bit-perfect shows one bypass badge, not two identical ones`() {
+        val model = buildAudioPipelineExtension(
+            qualityOptions = true,
+            mode = ReferenceEngineMode.BIT_PERFECT,
+            engines = ReferenceEngineSnapshot(
+                paws = NativeEngineStatus(NativeLoadState.BYPASSED, "bypassed"),
+                hiby = NativeEngineStatus(NativeLoadState.BYPASSED, "bypassed"),
+            ),
+        )
+        assertEquals("PURE BIT-PERFECT · DSP BYPASSED", model.summary)
+        assertEquals(1, model.badges.size)
+        assertEquals("PURE BIT-PERFECT · DSP BYPASSED", model.badges.single().label)
         assertEquals(AudioPipelineStatus.BYPASSED, model.summaryStatus)
-        assertTrue(model.badges.all { it.status == AudioPipelineStatus.BYPASSED })
-        assertFalse(model.badges.any { it.status == AudioPipelineStatus.ACTIVE })
-        assertEquals(AudioPipelineStatus.BYPASSED, model.timeline.first().status)
     }
 
     @Test

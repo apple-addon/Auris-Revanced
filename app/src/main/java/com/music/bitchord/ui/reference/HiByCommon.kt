@@ -30,6 +30,25 @@ import androidx.compose.ui.unit.dp
 import com.music.bitchord.playback.reference.NativeSettingState
 import com.music.bitchord.playback.reference.describe
 
+/**
+ * One row per preset name. The caller lists the current user state and the
+ * built-in "Neutral" separately; after picking Neutral both were called
+ * "Neutral" and the menu showed the duplicate twice. When two entries share a
+ * name the built-in one wins (it is the row that actually applies a preset),
+ * and first-seen order is preserved.
+ */
+internal fun dedupePresetsForMenu(presets: List<AudioPreset>): List<AudioPreset> {
+    val byName = LinkedHashMap<String, AudioPreset>()
+    presets.forEach { preset ->
+        val key = preset.name.trim().lowercase()
+        val existing = byName[key]
+        val preferNew = existing == null ||
+            (AudioPresetTag.BUILT_IN in preset.tags && AudioPresetTag.BUILT_IN !in existing.tags)
+        if (preferNew) byName[key] = preset
+    }
+    return byName.values.toList()
+}
+
 @Composable
 internal fun HiByProcessorHeader(
     title: String,
@@ -42,6 +61,7 @@ internal fun HiByProcessorHeader(
     onReset: () -> Unit,
 ) {
     var presetMenuExpanded by remember { mutableStateOf(false) }
+    val menuPresets = remember(presets) { dedupePresetsForMenu(presets) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -67,8 +87,11 @@ internal fun HiByProcessorHeader(
             DropdownMenu(
                 expanded = presetMenuExpanded,
                 onDismissRequest = { presetMenuExpanded = false },
+                // Opaque, not the dialog's translucent surface: menu rows must
+                // never ghost the editor sliders underneath them.
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
-                presets.forEach { preset ->
+                menuPresets.forEach { preset ->
                     DropdownMenuItem(
                         text = { Text(preset.name) },
                         onClick = {
@@ -77,7 +100,7 @@ internal fun HiByProcessorHeader(
                         },
                     )
                 }
-                if (presets.isNotEmpty()) HorizontalDivider()
+                if (menuPresets.isNotEmpty()) HorizontalDivider()
                 HiByActionMenuItem("Save preset") {
                     presetMenuExpanded = false
                     onAction(HiByPresetAction.SAVE)
@@ -103,6 +126,29 @@ internal fun HiByProcessorHeader(
 @Composable
 private fun HiByActionMenuItem(label: String, onClick: () -> Unit) {
     DropdownMenuItem(text = { Text(label) }, onClick = onClick)
+}
+
+/**
+ * Clipping/headroom warning shown whenever preamp is above 0 dB. The native
+ * MSEB/PEQ engines apply the preamp as-is and recover no headroom, so positive
+ * gain can clip the DAC. Nothing renders at or below 0 dB.
+ */
+@Composable
+internal fun HiByHeadroomWarning(preampDb: Float, modifier: Modifier = Modifier) {
+    val text = preampHeadroomWarning(preampDb) ?: return
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+        )
+    }
 }
 
 /**

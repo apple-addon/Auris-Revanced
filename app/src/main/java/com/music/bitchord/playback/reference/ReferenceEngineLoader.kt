@@ -3,6 +3,7 @@ package com.music.bitchord.playback.reference
 import android.content.Context
 import android.util.Log
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.playback.audio.drivers.OutputDriverTelemetry
 import com.music.bitchord.playback.reference.paws.PawsHostRuntime
@@ -33,8 +34,8 @@ data class NativeStreamStatus(
 )
 
 data class ReferenceEngineSnapshot(
-    val paws: NativeEngineStatus = NativeEngineStatus(NativeLoadState.BYPASSED, "Quality Options OFF"),
-    val hiby: NativeEngineStatus = NativeEngineStatus(NativeLoadState.BYPASSED, "Quality Options OFF"),
+    val paws: NativeEngineStatus = NativeEngineStatus(NativeLoadState.BYPASSED, "UNIFIED MASTER · not loaded"),
+    val hiby: NativeEngineStatus = NativeEngineStatus(NativeLoadState.BYPASSED, "UNIFIED MASTER · not loaded"),
     val pawsOutput: NativeStreamStatus = NativeStreamStatus(),
     val hibyOutput: NativeStreamStatus = NativeStreamStatus(),
     val driverTelemetry: OutputDriverTelemetry? = null,
@@ -64,12 +65,21 @@ object ReferenceEngineLoader {
     val pawsHost: PawsHostRuntime?
         get() = pawsRuntime?.takeIf { mutableStatus.value.paws.state == NativeLoadState.LOADED_ACTIVE }
 
-    /** Must run off the audio thread. Native loading stays untouched while Quality Options is OFF. */
+    /**
+     * Must run off the audio thread.
+     *
+     * The 2-mode schema decides this: PURE_BIT_PERFECT bypasses the native
+     * graph, UNIFIED_MASTER loads whichever engines the graph asks for. There
+     * is no separate Quality Options gate any more — a module switch that is
+     * ON always gets its real engine loaded.
+     */
     fun ensureLoaded(context: Context, mode: ReferenceEngineMode = AppSettings.referenceEngineMode.value) {
         synchronized(lock) {
             appContext = context.applicationContext
-            if (!AppSettings.qualityOptions.value || mode == ReferenceEngineMode.BIT_PERFECT) {
-                bypass(mode == ReferenceEngineMode.BIT_PERFECT)
+            if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT ||
+                mode == ReferenceEngineMode.BIT_PERFECT
+            ) {
+                bypass(bitPerfect = true)
                 return
             }
             val ready = when (mode) {
@@ -115,14 +125,17 @@ object ReferenceEngineLoader {
                 ReferenceHostSpec.PAWS.coreLibraryName,
             )
             validatePawsDeclaredMethods(host)
-            val runtime = PawsHostRuntime(host.classLoader)
+            val runtime = PawsHostRuntime(
+                host.classLoader,
+                checkNotNull(host.application) { "PAWS host Application was not prepared before native load" },
+            ) { host.applicationBootstrap?.clearActiveContext() }
             pawsRuntime = runtime
             runtime.initialize(context)
             mutableStatus.value = mutableStatus.value.copy(
                 paws = NativeEngineStatus(
                     NativeLoadState.LOADED_ACTIVE,
                     "libauriscore.so identity/probe and exact com.auris JNI hosts verified",
-                    setOf("Pipeline2", "DSPI", "Reverb", "Resampler", "output.cc"),
+                    setOf("Pipeline2", "DSPI", "Reverb", "Resampler", "native output plugin"),
                 ),
             )
             Log.i(TAG, "PAWS native core loaded; PCM transform requires a live Pipeline2 graph")
@@ -288,7 +301,7 @@ object ReferenceEngineLoader {
             runCatching { pawsRuntime?.close() }
             pawsRuntime = null
             hibyRuntime = null
-            val detail = if (bitPerfect) "BIT-PERFECT DIRECT" else "Quality Options OFF"
+            val detail = if (bitPerfect) "PURE BIT-PERFECT · DSP BYPASSED" else "UNIFIED MASTER · native graph off"
             mutableStatus.value = ReferenceEngineSnapshot(
                 paws = NativeEngineStatus(NativeLoadState.BYPASSED, detail),
                 hiby = NativeEngineStatus(NativeLoadState.BYPASSED, detail),
@@ -305,7 +318,8 @@ object ReferenceEngineLoader {
     }
 
     fun telemetrySummary(): String = referenceTelemetrySummary(
-        AppSettings.qualityOptions.value,
+        // The legacy gate argument is ignored: the 2-mode schema decides.
+        true,
         AppSettings.referenceEngineMode.value,
         mutableStatus.value,
     )

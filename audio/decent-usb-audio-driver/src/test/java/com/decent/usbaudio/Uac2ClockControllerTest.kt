@@ -116,6 +116,35 @@ class Uac2ClockControllerTest {
     }
 
     @Test
+    fun `UAC2 SET_CUR 96000 waits the quirk settle then verifies with GET_CUR`() {
+        val port = FakePort()
+        val sleeps = mutableListOf<Long>()
+        val controller = Uac2ClockController(
+            port,
+            settleMs = 35,
+            sleep = { sleeps += it },
+        )
+        val result = controller.setAndVerifyRate(layout(5), 96_000)
+        assertTrue(result is Uac2ClockController.RateResult.Verified)
+        assertEquals(listOf(35L), sleeps) // exactly one quirk settle before the readback
+    }
+
+    @Test
+    fun `mismatched readback carries the exact requested rate, readback and settle`() {
+        val port = FakePort(getCurOverride = 48_000)
+        val controller = Uac2ClockController(port, settleMs = 35, sleep = {})
+        val result = controller.setAndVerifyRate(layout(5), 96_000)
+        assertTrue(result is Uac2ClockController.RateResult.Unverified)
+        result as Uac2ClockController.RateResult.Unverified
+        assertEquals(96_000, result.requestedRateHz)
+        assertEquals(48_000, result.readBackHz)
+        assertEquals(35, result.settleMs)
+        assertTrue(result.reason.contains("96000"))
+        assertTrue(result.reason.contains("48000"))
+        assertTrue(result.reason.contains("35"))
+    }
+
+    @Test
     fun `clock valid bit is read but a missing answer is null not false`() {
         val port = FakePort(clockValid = 0)
         val controller = Uac2ClockController(port)

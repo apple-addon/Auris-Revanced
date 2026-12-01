@@ -36,14 +36,28 @@
   },
   "coreIdentity": {
     "verdict": "RULE_B_SHIP_ONLY_LIBAURISCORE",
-    "appSha256": "b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524",
+    "appSha256": "adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6",
     "originalPowerampCoreSha256": "0f7b78c47aa315a5f0d4712c849d296e01cd4d599ef811799f84b59638542dc9",
     "hashesMatch": false,
     "definedDynamicFunctionNamesMatch": true,
     "definedDynamicFunctionNameCount": 17,
     "dtNeededLibpowerampcoreFound": false,
     "fp64ConfigurationBit": null,
-    "fp64ConfigurationBitStatus": "UNRESOLVED_PCM_FLOAT64_4_IS_FORMAT_NOT_DSP_FLAG_AND_CC_REJECTS_IT"
+    "fp64ConfigurationBitStatus": "UNRESOLVED_PCM_FLOAT64_4_IS_FORMAT_NOT_DSP_FLAG_AND_CC_REJECTS_IT",
+    "vendorOriginalSha256": "b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524",
+    "patch": {
+      "vendorOriginalSha256": "b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524",
+      "patchedRuntimeSha256": "adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6",
+      "va": "0x21b894",
+      "fileOffset": "0x21b894",
+      "originalBytes": "80000034",
+      "patchedBytes": "04000014",
+      "decodedOriginal": "cbz w0, 0x21b8a4",
+      "decodedPatched": "b 0x21b8a4",
+      "purpose": "Ignore only unused output.at AudioEffect initialization failure in embedded host; no DSP/VA shift.",
+      "nativeGetSamplesOffset": "0x31b488",
+      "nativeGetSamplesOffsetChanged": false
+    }
   },
   "paws": {
     "appCoreRegisteredMethodCount": 130,
@@ -384,8 +398,11 @@
         "System.load(absolute libffmpeg_neon.so)",
         "System.load(absolute libauriscore.so)"
       ],
-      "hostApkSha256": "94b419babea5ad7bf6b94803bc7fb2a595e7d5dff52ccb7e3ca6be73a96cc69a",
-      "hostClassesDexSha256": "13e2070d6dd627231b37b2bcfa2f83b4030897eae84af8be14829b449a0ddffb",
+      "hostApkSha256": "3e39095d3aa14486bc0396bbf6aeb7aa6d1f30874a80252a20a0259af227c730",
+      "hostClassesDexSha256": "48bc5c8de93a972f0b1a8676afd613ee11418352abd83798999a5c84ed9ccbea",
+      "hostCompatibilityClass": "com.maxmpz.audioplayer.Sync",
+      "hostCompatibilityMode": "Exact host-DEX descriptor shape generated from com/auris/audioplayer/Sync.smali with only self-references renamed; not a DSP or playback path.",
+      "hostClassloaderAliasingAllowed": false,
       "currentCppAnchor": "pa_register_decoder",
       "requiredCppAnchor": "JNI_OnLoad",
       "currentRuntimeSha256Comparison": false,
@@ -1150,7 +1167,7 @@
     "arm64Only": true,
     "hostStaging": "filesDir/reference SHA-256 + read-only 0444",
     "classLoaders": "process-lifetime per engine; NativeLoader.loadOrdered uses System.load absolute paths",
-    "probes": "nativeProbeLibrary core handles via RTLD_NOLOAD; four plugin links smoke dlopen/dlclose at init only",
+    "probes": "nativeProbeLibrary resolves core handles via RTLD_NOLOAD in the caller namespace, then falls back to dl_iterate_phdr + DT_HASH for host-loaded images; four plugin links smoke dlopen/dlclose at init only",
     "packaging": "useLegacyPackaging=true, plugin lib*.so in jniLibs, original names as verified symlinks in files/Plugins",
     "cmake": "all first-party targets use 16384 max/common page size, relro, now",
     "runtimeGatesStillOpen": [

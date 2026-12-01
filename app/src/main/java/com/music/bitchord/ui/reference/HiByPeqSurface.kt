@@ -10,6 +10,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
@@ -27,9 +28,11 @@ import java.util.Locale
 
 /**
  * HiBy PEQ full-window editor, mounted inside [ReferenceFullScreenDialog] (which
- * owns the window and the scroll parent): a logarithmic 30 Hz…20 kHz two-plane
- * composite response graph and ten complete band editors. All ranges are the
- * native ones (freq 30…20000, Q 0.2…20, gain ±9, preamp −9…+2).
+ * owns the window and the scroll parent): a logarithmic 30 Hz…20 kHz graph
+ * (native `peq_response` composite plus an offline selected-band preview) and
+ * ten complete band editors. All ranges are the native ones (freq 30…20000,
+ * Q 0.2…20, gain ±9, preamp −9…+2); +12 dB gain is a Poweramp value and is
+ * deliberately not offered because the native HiBy PEQ does not apply it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,8 +77,9 @@ fun HiByPeqSurface(
                 steps = 21,
                 nudge = 0.5f,
             )
+            HiByHeadroomWarning(model.preampDb)
         }
-        ReferenceSection(title = "Response · −9…+9 dB") {
+        ReferenceSection(title = "Response · native −9…+9 dB") {
             PeqResponseGraph(
                 state = model,
                 selectedBand = bandIndex,
@@ -84,17 +88,22 @@ fun HiByPeqSurface(
                 response = response,
             )
         }
-        ReferenceSection(title = "Bands") {
+        ReferenceSection(title = "Bands · listed by frequency") {
+            // Display order is sorted by frequency; band indices stay native and
+            // are never renumbered or reordered in the stored state.
+            val displayOrder = peqBandsByFrequency(model.bands)
+            val selectedTabPosition = displayOrder.indexOf(bandIndex).coerceAtLeast(0)
             ScrollableTabRow(
-                selectedTabIndex = bandIndex,
+                selectedTabIndex = selectedTabPosition,
                 modifier = Modifier.fillMaxWidth(),
                 edgePadding = 0.dp,
             ) {
-                model.bands.forEachIndexed { index, band ->
+                displayOrder.forEach { actualIndex ->
+                    val band = model.bands[actualIndex]
                     Tab(
-                        selected = index == bandIndex,
-                        onClick = { onSelectedBandChange(index) },
-                        text = { Text("${index + 1} · ${formatFrequency(band.frequencyHz)}", maxLines = 1) },
+                        selected = actualIndex == bandIndex,
+                        onClick = { onSelectedBandChange(actualIndex) },
+                        text = { Text("${actualIndex + 1} · ${formatFrequency(band.frequencyHz)}", maxLines = 1) },
                     )
                 }
             }
@@ -165,6 +174,7 @@ private fun PeqBandEditor(
             enabled = state.enabled && band.enabled,
             steps = 35,
             nudge = 0.5f,
+            supportingText = peqGainRangeRationale(),
         )
         TextButton(
             onClick = {
@@ -193,7 +203,12 @@ private fun PeqFilterTypePicker(
             Text("Type: ${selected.label}")
             Icon(Icons.Rounded.ArrowDropDown, contentDescription = "Choose filter type")
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            // Opaque so the band sliders never ghost through the menu.
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
             // Only the proven native filter types 0/1/2 are offered; 3..6 are unverified.
             PeqFilterType.nativeVerifiedTypes.forEach { type ->
                 DropdownMenuItem(

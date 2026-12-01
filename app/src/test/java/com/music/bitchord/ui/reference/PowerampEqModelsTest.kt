@@ -109,6 +109,44 @@ class PowerampEqModelsTest {
         assertEquals(listOf("flat"), builtIns.map { it.id })
     }
 
+    @Test
+    fun resetIdentityIsFlatAndClearsUserPresetMetadata() {
+        assertEquals("flat", PowerampPresetIdentity.FLAT_ID)
+        assertEquals("Flat", PowerampPresetIdentity.FLAT_NAME)
+        // Reset state is the neutral hub default; metadata identity is Flat, not "user".
+        val reset = PowerampEqState()
+        assertEquals(PowerampEqDefaults.bands, reset.bands)
+        assertEquals(0f, reset.preampDb, 0.0001f)
+        assertEquals(0f, reset.bassGain, 0.0001f)
+        assertEquals(0f, reset.trebleGain, 0.0001f)
+        assertEquals(PowerampReverbState(), reset.reverb)
+        assertTrue(PowerampPresetIdentity.FLAT_ID != "user")
+    }
+
+    @Test
+    fun processingStateNeverClaimsSavedValuesAreLive() {
+        assertTrue(PowerampProcessingState.LIVE.live)
+        assertTrue(!PowerampProcessingState.ARMED.live)
+        assertTrue(!PowerampProcessingState.SAVED_ONLY.live)
+        assertTrue(!PowerampProcessingState.UNAVAILABLE.live)
+        assertEquals("Live", PowerampProcessingState.LIVE.label)
+        assertEquals("Saved only", PowerampProcessingState.SAVED_ONLY.label)
+        assertEquals("Saved only", PowerampProcessingState.UNAVAILABLE.label)
+    }
+
+    @Test
+    fun previewGridAndQMatchTheBandCount() {
+        assertEquals(PowerampEqDefaults.frequenciesHz, PowerampEqDefaults.previewFrequencies(10))
+        val grid32 = PowerampEqDefaults.previewFrequencies(32)
+        assertEquals(32, grid32.size)
+        assertFloat(20f, grid32.first())
+        assertFloat(20_000f, grid32.last())
+        assertTrue(PowerampEqDefaults.previewQ(32) > PowerampEqDefaults.previewQ(10))
+        assertTrue(PowerampEqDefaults.previewQ(10) in PowerampEqDefaults.MIN_Q..PowerampEqDefaults.MAX_Q)
+        assertTrue(PowerampEqDefaults.previewBands(List(3) { 0f }).isEmpty())
+        assertTrue(PowerampEqDefaults.previewBands(emptyList()).isEmpty())
+    }
+
     private fun assertFloat(expected: Float, actual: Float, delta: Float = 0.0001f) =
         assertEquals(expected, actual, delta)
 }

@@ -5,15 +5,23 @@ import com.music.bitchord.data.settings.ReferenceEngineMode
 fun NativeLoadState.isNativeLoadFailure(): Boolean =
     this == NativeLoadState.FAILED || this == NativeLoadState.LOADED_DEGRADED
 
-/** Pure state labels used by both the pipeline UI and JVM contract tests. */
+/**
+ * Pure state labels used by both the pipeline UI and JVM contract tests.
+ *
+ * There is deliberately no "Quality Options OFF"/"Saved only" state any more:
+ * the 2-mode schema decides whether a native engine is in the graph, and a
+ * module switch that is ON must report what the real engine is doing. The
+ * legacy `qualityOptions` argument is accepted for source compatibility and
+ * ignored.
+ */
+@Suppress("UNUSED_PARAMETER")
 fun referenceTelemetrySummary(
     qualityOptions: Boolean,
     mode: ReferenceEngineMode,
     snapshot: ReferenceEngineSnapshot,
 ): String {
-    if (!qualityOptions) return "Quality Options OFF"
     return when (mode) {
-        ReferenceEngineMode.BIT_PERFECT -> "BIT-PERFECT DIRECT"
+        ReferenceEngineMode.BIT_PERFECT -> "PURE BIT-PERFECT · DSP BYPASSED"
         ReferenceEngineMode.POWERAMP -> when {
             snapshot.paws.state.isNativeLoadFailure() -> "INIT FAILED: ${snapshot.paws.detail}"
             snapshot.pawsOutput.failure != null -> snapshot.pawsOutput.failure!!

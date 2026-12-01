@@ -3,26 +3,23 @@ package com.music.bitchord.playback.reference.paws
 /**
  * Explicit PAWS sink model.
  *
- * [SINK_TAP] is the only implemented mode: PCM is tapped post-DSP, fed through the
- * bridge WAV pipe into the live Pipeline2 graph and read back from output.cc.
+ * [SINK_TAP] reads post-DSP PCM back from the Cc output. Only the
+ * signature-gated `output.cc` exposes that native ref, so on a re-signed build
+ * this mode fails closed.
  *
- * [SINK_DIRECT] (feeding PAWS as a terminal/direct sink) is deliberately not
- * implemented yet. It must fail explicitly until Phase 2 lands; it is never
- * silently treated as [SINK_TAP].
+ * [SINK_DIRECT] feeds PCM into the live Pipeline2 graph through its WAV pipe
+ * (`native_request_open("pipe:<fd>")`) and lets PAWS drive a real registered
+ * output (osl/usbx/aa). No sample is read back and none is faked.
  */
 enum class PawsSinkMode {
     SINK_TAP,
     SINK_DIRECT;
 
-    /** Fails explicitly for every mode that is not implemented. */
     fun requireSupported() {
-        if (this != SINK_TAP) {
-            throw PawsReferenceException(
-                "PAWS $name is explicitly unsupported until Phase 2; " +
-                    "only SINK_TAP (post-DSP tap through the WAV pipe) is implemented",
-            )
-        }
+        // Both modes are explicit contracts; failures are reported by the host
+        // with the exact native status, never silently converted.
+        check(this == SINK_TAP || this == SINK_DIRECT)
     }
 
-    val isImplemented: Boolean get() = this == SINK_TAP
+    val isImplemented: Boolean get() = this == SINK_TAP || this == SINK_DIRECT
 }
