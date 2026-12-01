@@ -50,11 +50,31 @@ PAWS.TAP:     FIRST packet ... openToFirst=4525ms
 PAWS.AUDIO:   FIRST non-silent ... 4539ms
 ```
 
-The 4-5 s is the vendor `output_create` buffer (`output_buf_ms=1800`,
-`dsp_prefetch_blocks=3`) plus DSP thread start. It is not EQ processing and
-not a missing write: input starts in <100 ms. The signed host has no writable
-knob for that default; `native_request_reconfigure` after the build makes
-`native_get_samples` return `-1`, so it is deliberately not used.
+The old 4-5 s was not the output buffer. It was the vendor WAV path calling
+`avformat_find_stream_info` on the PCM pipe; with a real-time pipe that probe
+waited for several seconds of stream before letting the DSP start. The packaged
+runtime now replaces that call at `0x309370` with `mov w0,#0` (the pipe always
+carries a complete WAV header), and the stock vendor dex writes
+`dsp_prefetch_blocks=3`. The result on device:
+
+```text
+# cold start
+PAWS.INPUT:   FIRST write gen=1 ... openToFirst=499ms
+PAWS.TAP:     FIRST packet gen=1 ... openToFirst=671ms inputMs=120
+
+# track change / seek
+PAWS.INPUT:   FIRST write gen=5 ... openToFirst=12ms
+PAWS.TAP:     FIRST packet gen=5 ... openToFirst=71ms inputMs=113
+
+# seek back / fast-forward
+PAWS.TAP:     FIRST packet gen=7 ... openToFirst=59ms inputMs=120
+PAWS.TAP:     FIRST packet gen=13 ... openToFirst=67ms inputMs=120
+PAWS.PROCESSOR: warmup fingerprint corr=1.0000 input=... output=...
+```
+
+`corr=1.0000` with identical first samples proves the first audible block is
+the first PCM fed after the seek, not a later part of the track. The first
+packet now arrives after ~100 ms of input; the old 3-4 s skip is gone.
 
 EQ toggle (flat bands), no engine reload:
 
@@ -78,9 +98,9 @@ PAWS.NATIVE:  native_pause_hard result=0
 PAWS.SESSION: close gen=1 drainedBytes=0
 PAWS.NATIVE:  close generation=1
 ... generation churn ...
-PAWS.INPUT:   FIRST write gen=5 ... openToFirst=36ms
+PAWS.INPUT:   FIRST write gen=5 ... openToFirst=13ms
 PAWS.AUDIO:   outPeak=0 outRms=0 ...          # no previous-track audio
-PAWS.TAP:     FIRST packet gen=5 ... 4154ms
+PAWS.TAP:     FIRST packet gen=5 ... 71ms inputMs=113
 ```
 
 ## Distortion check

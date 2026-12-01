@@ -167,6 +167,9 @@ class PrecisionAudioSink(
     private var lastSinkVolume = Float.NaN
     private var lastEntryLogMs = 0L
 
+    /** Last value actually forwarded to the delegate, for the seek fade-out. */
+    private var lastEffectiveVolume = 1f
+
     /**
      * Set when the exclusive open failed for a reason retrying cannot fix
      * (wrong clock, no matching alt). Without it the 5 s retry loop keeps
@@ -1027,10 +1030,26 @@ class PrecisionAudioSink(
             // delegate is already idle and flushed from configure.
             runCatching { exclusiveUsb?.flush() }
         }
+        if (isPrecisionActive && playing && !exclusiveActive && lastEffectiveVolume > 0f) {
+            // A seek/next stops the delegate mid-waveform. Ramp the level over
+            // ~4 ms before the flush so the cut is not a step (click/pop).
+            val level = lastEffectiveVolume
+            try {
+                for (step in 3 downTo 0) {
+                    super.setVolume(level * step / 4f)
+                    Thread.sleep(1L)
+                }
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+        }
+        delegate.flush()
+        if (isPrecisionActive && playing && !exclusiveActive) {
+            super.setVolume(lastEffectiveVolume)
+        }
         if (isPrecisionActive) {
             dspChain.flush()
         }
-        delegate.flush()
     }
 
     override fun reset() {
@@ -1162,10 +1181,12 @@ class PrecisionAudioSink(
         // must never be written into the DAC: that control belongs to the
         // listener's knob, not to a fade.
         if (AppSettings.bitPerfect.value) {
+            lastEffectiveVolume = 1f
             super.setVolume(1f)
             return
         }
-        super.setVolume(if (exclusiveActive) 1f else volume)
+        lastEffectiveVolume = if (exclusiveActive) 1f else volume
+        super.setVolume(lastEffectiveVolume)
     }
 
     override fun release() {

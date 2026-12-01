@@ -33,10 +33,13 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
     private var pendingWrite = 0
     private var channels = 0
     private var sampleRate = 0
+    /** True once a PAWS session is open for this processor. */
+    val isConfigured: Boolean get() = channels > 0
     @Volatile
     private var bypassed = false
     private var lastTapLogMs = 0L
     private var configureMs = 0L
+    private var lastOpenMs = 0L
     private var blockCount = 0L
     private var tapEmptyBlocks = 0L
     private var silentOutputBlocks = 0L
@@ -49,6 +52,13 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
     private var lastStatsMs = 0L
     private var firstOutputMs = 0L
     private var firstOutputLogged = false
+    private val warmupFingerprintInput = FloatArray(32)
+    private var warmupFingerprintIn = false
+    private val warmupFingerprintOutput = FloatArray(32)
+    private var warmupFingerprintOut = false
+    /** A few milliseconds of ramp after every reopen; kills the seek start step. */
+    private var fadeInRemaining = 0
+    private var fadeInTotal = 1
 
     override fun configure(sampleRateHz: Int, channelCount: Int) {
         require(sampleRateHz > 0 && channelCount in 1..8)
@@ -75,8 +85,25 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
         // Fail explicit on formats the WAV pipe cannot carry before touching native.
         PawsPcmPipeFormat.requireWavPipeFormat(pcmFormat)
         val host = ReferenceEngineLoader.pawsHost ?: error("PAWS native host is not initialized")
+        val now = SystemClock.elapsedRealtime()
+        // ExoPlayer can flush/configure the same sink several times in one
+        // transition. If the previous generation has not consumed a block yet,
+        // keep it: reopening the vendor graph is the click.
+        if (channels == channelCount && sampleRate == sampleRateHz &&
+            blockCount == 0L && host.hasLiveSession(ownerToken)
+        ) {
+            clearPending()
+            resetMetrics()
+            beginFadeIn()
+            PawsTrace.event(
+                "PAWS.PROCESSOR",
+                "configure coalesced rate=$sampleRateHz ch=$channelCount",
+            )
+            return
+        }
         try {
             host.openPcm(sampleRateHz, channelCount, ownerToken, pcmFormat, sinkMode)
+            lastOpenMs = now
         } catch (error: Throwable) {
             // The PAWS pull tap is only exposed by the signature-gated Cc output.
             // A real registered output (osl/usbx/aa) has no 0x1001 native ref, so
@@ -94,6 +121,7 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
         channels = channelCount
         clearPending()
         resetMetrics()
+        beginFadeIn()
         PawsTrace.event(
             "PAWS.PROCESSOR",
             "configured in ${SystemClock.elapsedRealtime() - configureMs}ms bypassed=false",
@@ -113,6 +141,8 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
         lastStatsMs = 0L
         firstOutputMs = 0L
         firstOutputLogged = false
+        warmupFingerprintIn = false
+        warmupFingerprintOut = false
     }
 
     override fun process(block: AudioBlock) {
@@ -124,6 +154,10 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
             val byteCount = samples * bytesPerSample
             check(byteCount <= input.capacity()) { "PAWS input block exceeds native ring buffer" }
             accumulateInput(block.samples, samples)
+            if (!warmupFingerprintIn && samples >= warmupFingerprintInput.size) {
+                System.arraycopy(block.samples, 0, warmupFingerprintInput, 0, warmupFingerprintInput.size)
+                warmupFingerprintIn = true
+            }
             input.clear()
             PawsPcmConvert.encodeFloats(block.samples, 0, samples, pcmFormat, input)
             writeAll(host, byteCount)
@@ -134,6 +168,8 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
                 block.samples.fill(0f, 0, samples)
             } else {
                 drain(host, block.samples, samples)
+                captureWarmupFingerprint(block.samples, samples)
+                applyFadeIn(block.samples, samples)
                 accumulateOutput(block.samples, samples)
             }
             blockCount++
@@ -237,8 +273,9 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
         }
     }
 
-    private fun drain(host: PawsHostRuntime, destination: FloatArray, sampleCount: Int) {
+    private fun drain(host: PawsHostRuntime, destination: FloatArray, sampleCount: Int): Boolean {
         var emitted = 0
+        var produced = false
         while (emitted < sampleCount) {
             if (pendingRead < pendingWrite) {
                 val available = (pendingWrite - pendingRead) / tapBytesPerSample
@@ -249,6 +286,7 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
                 )
                 pendingRead += decoded * tapBytesPerSample
                 emitted += decoded
+                if (decoded > 0) produced = true
                 if (pendingRead == pendingWrite) clearPending()
                 continue
             }
@@ -269,7 +307,7 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
                     )
                 }
                 java.util.Arrays.fill(destination, emitted, sampleCount, 0f)
-                return
+                return produced
             }
             if (SystemClock.elapsedRealtime() - lastTapLogMs >= 1000) {
                 lastTapLogMs = SystemClock.elapsedRealtime()
@@ -288,10 +326,66 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
             pending.put(readBuffer)
             pendingWrite += result
         }
+        return produced
     }
 
     private fun checkStall(lastProgress: Long, message: String) {
         if (SystemClock.elapsedRealtime() - lastProgress >= STALL_TIMEOUT_MS) error(message)
+    }
+
+    /** 3 ms linear ramp at every reopen; removes the seek-start step/click. */
+    private fun beginFadeIn() {
+        val frames = (sampleRate.toLong() * 3L / 1000L).toInt().coerceAtLeast(1)
+        fadeInTotal = frames
+        fadeInRemaining = frames
+    }
+
+    private fun applyFadeIn(samples: FloatArray, count: Int) {
+        if (fadeInRemaining <= 0) return
+        val end = minOf(count, fadeInRemaining)
+        for (index in 0 until end) {
+            val played = fadeInTotal - (fadeInRemaining - index)
+            samples[index] *= played.toFloat() / fadeInTotal
+        }
+        fadeInRemaining -= end
+    }
+
+    /**
+     * One-shot proof that the first audible block is the same audio that was
+     * fed at the start of the session, not a later part of the track.
+     */
+    private fun captureWarmupFingerprint(samples: FloatArray, count: Int) {
+        if (warmupFingerprintOut || !warmupFingerprintIn) return
+        val n = minOf(count, warmupFingerprintOutput.size)
+        var peak = 0f
+        for (index in 0 until n) {
+            val magnitude = kotlin.math.abs(samples[index])
+            if (magnitude > peak) peak = magnitude
+        }
+        if (peak < 1e-6f) return
+        System.arraycopy(samples, 0, warmupFingerprintOutput, 0, n)
+        warmupFingerprintOut = true
+        var dot = 0.0
+        var inputPower = 0.0
+        var outputPower = 0.0
+        for (index in 0 until n) {
+            val a = warmupFingerprintInput[index]
+            val b = warmupFingerprintOutput[index]
+            dot += a.toDouble() * b
+            inputPower += a.toDouble() * a
+            outputPower += b.toDouble() * b
+        }
+        val corr = if (inputPower > 0.0 && outputPower > 0.0) {
+            dot / kotlin.math.sqrt(inputPower * outputPower)
+        } else {
+            0.0
+        }
+        PawsTrace.event(
+            "PAWS.PROCESSOR",
+            "warmup fingerprint corr=${"%.4f".format(corr)} outputPeak=${"%.4f".format(peak)} " +
+                "input=${PawsTrace.samples(warmupFingerprintInput)} " +
+                "output=${PawsTrace.samples(warmupFingerprintOutput)}",
+        )
     }
 
     private fun clearPending() {
@@ -302,10 +396,11 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
     }
 
     override fun flush() {
+        val consumedBlocks = blockCount
         PawsTrace.event(
             "PAWS.PROCESSOR",
             "flush rate=$sampleRate ch=$channels pending=${pendingWrite - pendingRead} " +
-                "bypassed=$bypassed blocks=$blockCount",
+                "bypassed=$bypassed blocks=$consumedBlocks",
         )
         clearPending()
         resetMetrics()
@@ -313,7 +408,17 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
         // A seek/discontinuity must not emit bytes buffered before the seek: a fresh
         // generation is opened, the old one is closed by the host.
         val host = ReferenceEngineLoader.pawsHost ?: error("PAWS native host is not initialized")
+        val now = SystemClock.elapsedRealtime()
+        if (consumedBlocks == 0L && now - lastOpenMs < 500L && host.hasLiveSession(ownerToken)) {
+            PawsTrace.event(
+                "PAWS.PROCESSOR",
+                "flush coalesced rate=$sampleRate ch=$channels",
+            )
+            return
+        }
         host.openPcm(sampleRate, channels, ownerToken, pcmFormat, sinkMode)
+        lastOpenMs = now
+        beginFadeIn()
     }
 
     override fun reset() {
@@ -328,6 +433,8 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
         bypassed = false
         clearPending()
         resetMetrics()
+        fadeInRemaining = 0
+        lastOpenMs = 0L
     }
 
     /**

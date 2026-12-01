@@ -181,7 +181,7 @@ void testSha256AndVaTable() {
     ::unlink(path.c_str());
 
     const VaEntry *entry =
-            findVaEntry("adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6");
+            findVaEntry("9998171ca962aca5a4f28ccdcd6b63186af6cb849cae9a5b3c7540018a502dfa");
     check(entry != nullptr && entry->getSamplesOffset == 0x31b488,
           "VA table maps the packaged hash to 0x31b488");
     check(findVaEntry(std::string(64, '0')) == nullptr, "VA table rejects an unknown hash");

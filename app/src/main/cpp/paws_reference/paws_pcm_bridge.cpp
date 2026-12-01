@@ -63,8 +63,10 @@ int bytesPerSample(jint pcmFormat) {
     }
 }
 
-// Dynamic 44-byte WAV header: RIFF and data sizes stay 0xFFFFFFFF (streaming);
-// the format tag and bit depth follow the requested PAWS PCM format.
+// Dynamic 44-byte WAV header. 0xFFFFFFFF is treated as an unbounded stream by
+// the vendor decoder, which then waits for a multi-second prebuffer before it
+// starts. A finite (but effectively unlimited) size lets it start as soon as
+// the first PCM blocks arrive; 0xFFFFFF00 is ~4.4 h at 48 kHz stereo float.
 void buildWavHeader(uint8_t header[44], int sampleRate, int channels, jint pcmFormat) {
     const int sampleBytes = bytesPerSample(pcmFormat);
     const uint16_t formatTag = pcmFormat == PCM_FLOAT32 ? 3 : 1; // IEEE float32 vs integer PCM
@@ -72,7 +74,7 @@ void buildWavHeader(uint8_t header[44], int sampleRate, int channels, jint pcmFo
     const uint16_t blockAlign = static_cast<uint16_t>(channels * sampleBytes);
     const uint32_t rate = static_cast<uint32_t>(sampleRate);
     const uint32_t byteRate = rate * blockAlign;
-    const uint32_t streamSize = 0xFFFFFFFFU;
+    const uint32_t streamSize = 0xFFFFFF00U;
     std::memset(header, 0, 44);
     std::memcpy(header, "RIFF", 4);
     std::memcpy(header + 4, &streamSize, 4);
@@ -395,12 +397,16 @@ struct Sha256 {
 
 // VA table: SHA-256 -> native_get_samples offset. Only the exact packaged
 // ARM64 libauriscore.so has a verified VA; any other hash fails closed (-40).
+// This packaged runtime is also patched at 0x309370: the
+// avformat_find_stream_info call is replaced with `mov w0,#0`. The host input
+// is always a complete WAV pipe header, and the stock analysis was the 4 s
+// start/seek prebuffer.
 struct VaEntry {
     const char *sha256;
     uintptr_t getSamplesOffset;
 };
 [[maybe_unused]] constexpr VaEntry VA_TABLE[] = {
-    {"adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6", 0x31b488},
+    {"9998171ca962aca5a4f28ccdcd6b63186af6cb849cae9a5b3c7540018a502dfa", 0x31b488},
 };
 
 [[maybe_unused]] const VaEntry *findVaEntry(const std::string &sha256) {

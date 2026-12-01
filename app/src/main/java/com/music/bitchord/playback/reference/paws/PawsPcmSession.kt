@@ -91,9 +91,16 @@ internal class PawsPcmSessionController(private val bridge: PawsBridgeBackend) {
             "PAWS output native reference is unavailable for generation $generation"
         }
         // ccoutput_get_long_param/native_get_samples asserts
-        // buf_total_len >= ctx->bytes_per_packet (28800 B for 48 kHz stereo
-        // s16). One frame (8 B) is far below that; allocate a full packet.
-        val outputBytes = maxOf(frameBytes, TAP_BUFFER_BYTES)
+        // buf_total_len >= ctx->bytes_per_packet. At 48 kHz stereo s16 that is
+        // 28800 B; at 192 kHz it is 115200 B, so the buffer must scale with the
+        // source rate or hires taps fail before the first packet.
+        val tapBytesPerPacket = if (sinkMode == PawsSinkMode.SINK_TAP) {
+            val framesPerPacket = (sampleRate.toLong() * 150L / 1000L).toInt()
+            framesPerPacket * channels * 2
+        } else {
+            0
+        }
+        val outputBytes = maxOf(frameBytes, TAP_BUFFER_BYTES, tapBytesPerPacket * 2)
         val prepared = bridge.prepareOutput(generation, outputBytes)
         if (prepared < 0) {
             bridge.close(generation)

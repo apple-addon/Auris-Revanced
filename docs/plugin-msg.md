@@ -3,7 +3,7 @@
 Verified against the packaged core:
 
 - `app/src/main/jniLibs/arm64-v8a/libauriscore.so`
-- SHA-256 `adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6`
+- SHA-256 `9998171ca962aca5a4f28ccdcd6b63186af6cb849cae9a5b3c7540018a502dfa`
 - ELF image base = `JNI_OnLoad` `dladdr` base. All VAs below are file VAs and
   equal runtime `base + VA`.
 

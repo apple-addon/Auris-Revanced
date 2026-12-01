@@ -24,7 +24,7 @@ ignores that initializer's failure; the real decoder, Pipeline2, DSP and
 `output.cc` tap are unchanged.
 
 - Vendor original SHA-256: `b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524`
-- Patched runtime SHA-256: `adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6`
+- Patched runtime SHA-256: `9998171ca962aca5a4f28ccdcd6b63186af6cb849cae9a5b3c7540018a502dfa`
 - VA/file offset: `0x21b894`
 - Original bytes: `80 00 00 34` (`cbz w0, 0x21b8a4`)
 - Patched bytes: `04 00 00 14` (`b 0x21b8a4`)

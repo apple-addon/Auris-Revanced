@@ -64,6 +64,11 @@ class DspChain(
      * legacy stages reachable.
      */
     private val isolateLegacy: Boolean = false,
+    /**
+     * True only for the sink the listener can hear. PAWS owns one native graph,
+     * so the idle half of a gapless handoff must not open a competing session.
+     */
+    private val audible: () -> Boolean = { true },
 ) : FloatAudioProcessor {
 
     private var currentSampleRate: Int = 0
@@ -102,7 +107,8 @@ class DspChain(
      * Quality Options gate: a PAWS module switch that is ON processes live PCM.
      */
     private fun pawsRequested(): Boolean =
-        AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
+        audible() &&
+            AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
             // A loaded host is the precondition: without it the tap fails
             // closed (bypass) and telemetry carries the INIT FAILED detail.
             ReferenceEngineLoader.pawsHost != null &&
@@ -113,6 +119,13 @@ class DspChain(
                 AppSettings.unifiedMasterTopology.value != UnifiedMasterTopology.HIBY_ONLY)
 
     private fun jamesDspSuppressed(): Boolean = pawsRequested()
+
+    /** Opens the graph on the audible side of a handoff, once it is audible. */
+    private fun ensurePawsConfigured(block: AudioBlock) {
+        if (paws.isConfigured) return
+        if (currentSampleRate <= 0) return
+        paws.configure(currentSampleRate, block.channelCount)
+    }
 
     fun isBypassed(): Boolean {
         if (isolateLegacy) {
@@ -158,7 +171,11 @@ class DspChain(
             // Stage-1: legacy EQ / custom DSP / JamesDSP are hard-disconnected
             // from the active chain; only the unified graph's PAWS tap runs.
             if (pawsRequested()) {
+                ensurePawsConfigured(block)
                 paws.process(block)
+            } else if (paws.isConfigured) {
+                // The other half of a handoff owns the single PAWS graph now.
+                paws.reset()
             }
             return
         }
@@ -168,8 +185,10 @@ class DspChain(
         simAtmos.process(block)
         equalizer.process(block)
         if (pawsRequested()) {
+            ensurePawsConfigured(block)
             paws.process(block)
         } else {
+            if (paws.isConfigured) paws.reset()
             jamesDsp.process(block)
         }
         transition.process(block)
@@ -183,7 +202,12 @@ class DspChain(
         spatial.flush()
         equalizer.flush()
         jamesDsp.flush()
-        paws.flush()
+        if (pawsRequested()) {
+            paws.flush()
+        } else if (paws.isConfigured) {
+            // The idle side of a handoff must never reopen the single graph.
+            paws.reset()
+        }
         transition.flush()
         loudness.flush()
     }

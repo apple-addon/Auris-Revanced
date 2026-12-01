@@ -64,7 +64,7 @@ script repeats this table for the final APK rather than trusting source files.
 ## 3. PAWS `libauriscore.so`
 
 SHA-256:
-`adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6`.
+`9998171ca962aca5a4f28ccdcd6b63186af6cb849cae9a5b3c7540018a502dfa`.
 
 `JNI_OnLoad` is at `0x21b5a8`. The binary has no exported `Java_*` methods;
 registration is through `RegisterNatives` (JNIEnv offset `0x6b8`).

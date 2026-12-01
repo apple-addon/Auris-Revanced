@@ -42,7 +42,7 @@
     "entries": [
       {
         "library": "libauriscore.so",
-        "sha256": "adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6",
+        "sha256": "9998171ca962aca5a4f28ccdcd6b63186af6cb849cae9a5b3c7540018a502dfa",
         "nativeGetSamplesOffset": "0x31b488",
         "anchor": "JNI_OnLoad dli_fbase",
         "validation": "static_RegisterNatives_audit_confirmed_at_0x31b280; runtime_device_probe_required"
@@ -77,7 +77,7 @@
       "scope": "app",
       "path": "app/src/main/jniLibs/arm64-v8a/libauriscore.so",
       "sizeBytes": 4664344,
-      "sha256": "adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6",
+      "sha256": "9998171ca962aca5a4f28ccdcd6b63186af6cb849cae9a5b3c7540018a502dfa",
       "kind": "sharedObject",
       "elf": {
         "elfClass": 64,
@@ -1876,7 +1876,7 @@
   },
   "pawsCorePatch": {
     "vendorOriginalSha256": "b48e094d1f2adb371e3d461b62fe75bfc21656a1157c29126ceebaa7ac5d1524",
-    "patchedRuntimeSha256": "adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6",
+    "patchedRuntimeSha256": "9998171ca962aca5a4f28ccdcd6b63186af6cb849cae9a5b3c7540018a502dfa",
     "va": "0x21b894",
     "fileOffset": "0x21b894",
     "originalBytes": "80000034",

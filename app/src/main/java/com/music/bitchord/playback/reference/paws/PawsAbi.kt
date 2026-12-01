@@ -7,7 +7,7 @@ package com.music.bitchord.playback.reference.paws
  * deliberately not used at runtime. See docs/native_binary_audit.md for the binary hash.
  */
 object PawsAbi {
-    const val AURISCORE_SHA256 = "adb518b7e83e01ee5365be49bb1eb43aa3364d3ee2d0d18af4058127da2469a6"
+    const val AURISCORE_SHA256 = "9998171ca962aca5a4f28ccdcd6b63186af6cb849cae9a5b3c7540018a502dfa"
 
     // pa_alloc_plugin_context(plugin, byteCount): calloc(1, byteCount), then these writes.
     const val PA_PLUGIN_CONTEXT_MAGIC = 0x54505344

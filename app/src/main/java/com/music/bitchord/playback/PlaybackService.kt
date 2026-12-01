@@ -8118,6 +8118,7 @@ class PlaybackService : MediaLibraryService() {
                 transition = transition,
                 loudness = loudness,
                 isolateLegacy = true,
+                audible = { transition === activeFilter },
             )
             return PrecisionAudioSink(
                 delegate = defaultSink,

@@ -77,7 +77,7 @@ class PawsHostRuntime(
     private var pipelineHandler: Handler? = null
     private var pipelineLoopStop = false
     private val ccTapRef = AtomicLong(0)
-    private val tapDrainBuffer by lazy { java.nio.ByteBuffer.allocateDirect(64 * 1024) }
+    private val tapDrainBuffer by lazy { java.nio.ByteBuffer.allocateDirect(512 * 1024) }
     private var nativeRef = 0L
     private var desiredControls = PawsControlState(bands = DEFAULT_BANDS)
     private var pcmOwner = 0
@@ -90,6 +90,10 @@ class PawsHostRuntime(
     private var firstPacketMs = 0L
     private var firstWriteMs = 0L
     private var inputBytesTotal = 0L
+    /** Effective output.cc buffer in ms (vendor clamp included), or 0 if unknown. */
+    private var ccBufferMs = 0
+    /** Packet size reported by output.cc; used to pace the initial warm-up. */
+    private var ccPacketFrames = 0
     private var controlGeneration = 0L
     private var lastControlMs = 0L
     private var lastReadLogMs = 0L
@@ -151,6 +155,11 @@ class PawsHostRuntime(
         )
         outputUniqName = resolveOutputPlugin(manager)
         outputInfo = pluginInfo(outputUniqName)
+        // native_build (inside the Pipeline2 constructor below) calls back into
+        // yf0 -> l30.e -> l30.d to serialize the output config blob. Seed the
+        // cached j30 preset now, before the constructor runs, so output.cc is
+        // created with the host's buffer size instead of the vendor 1800 ms.
+        primeVendorBufferPreset()
 
         val pipelineClass = loader.loadClass("com.auris.audioplayer.processing.Pipeline2")
         val stateBusClass = loader.loadClass("com.auris.widget.StateBus")
@@ -371,6 +380,29 @@ class PawsHostRuntime(
                 applyOutputConfig(checkNotNull(outputInfo))
                 if (outputUniqName == CC_OUTPUT_UNIQ && ccOutputRegistered) {
                     captureCcTapRef(checkNotNull(pipeline))
+                    ccBufferMs = runCatching {
+                        pipelineParam(PawsAbi.CC_PARAM_OUTPUT_BUFFER_MS).toInt()
+                    }.getOrDefault(0)
+                    val intBufferMs = runCatching {
+                        pipelineIntParam(PawsAbi.CC_PARAM_OUTPUT_BUFFER_MS)
+                    }.getOrDefault(0)
+                    if (ccBufferMs <= 0 && intBufferMs > 0) ccBufferMs = intBufferMs
+                    ccPacketFrames = runCatching {
+                        pipelineParam(PawsAbi.CC_PARAM_PACKET_FRAMES).toInt()
+                    }.getOrDefault(0)
+                    if (ccPacketFrames <= 0) {
+                        ccPacketFrames = runCatching {
+                            pipelineIntParam(PawsAbi.CC_PARAM_PACKET_FRAMES)
+                        }.getOrDefault(0)
+                    }
+                    PawsTrace.event(
+                        "PAWS.INIT",
+                        "cc params bufferMs=$ccBufferMs longBufferMs=$intBufferMs " +
+                            "packetFrames=$ccPacketFrames " +
+                            "packetBytes=${runCatching {
+                                pipelineParam(PawsAbi.CC_PARAM_PACKET_BYTES).toInt()
+                            }.getOrDefault(0)}",
+                    )
                 }
                 PawsTrace.event(
                     "PAWS.INIT",
@@ -479,6 +511,70 @@ class PawsHostRuntime(
         error("PAWS no registered internal output plugin found; tried ${PawsAbi.PAWS_OUTPUT_PLUGIN_UNIQ_NAMES}")
     }
 
+    /**
+     * Seeds the cached j30 output preset that yf0 serializes into the config
+     * blob during native_build. l30.e asks l30.d for the key
+     * "<plugin-short>_<device>_" (or "Name\u001f<that key>" when a device
+     * preference exists); l30.d returns the cached instance, so mutating H here
+     * changes the blob that output.cc reads. The vendor default is 1800 ms,
+     * which is pure start/seek silence for a local PCM tap; 300 ms is the
+     * conservative test value and can be tuned from the files dir.
+     */
+    private fun primeVendorBufferPreset() {
+        if (outputUniqName != CC_OUTPUT_UNIQ) return
+        runCatching {
+            // The 4 s start delay was the vendor WAV probe, patched out of
+            // libauriscore; this preset only trims the output ring itself.
+            val target = desiredVendorBufferMs()
+            // uh.s() takes the tail after the last dot: "com.auris.../output.cc" -> "cc".
+            val short = outputUniqName.substringAfterLast('.')
+            val baseKey = "${short}_chromecast_"
+            val keys = listOf(baseKey, "Chromecast\u001f$baseKey")
+            val l30 = loader.loadClass("ׅ/l30")
+            val parse = l30.getMethod("d", String::class.java)
+            val changes = keys.mapNotNull { key ->
+                val preset = parse.invoke(null, key) ?: return@mapNotNull null
+                val buf = preset.javaClass.getField("H").get(preset)
+                val value = buf.javaClass.getField("А")
+                val old = value.getInt(buf)
+                value.setInt(buf, target)
+                val fields = listOf("H", "Р", "P", "р", "c", "с", "b", "d", "i", "q", "a")
+                    .mapNotNull { name ->
+                        runCatching {
+                            val member = preset.javaClass.getField(name).get(preset)
+                            val int = when (member) {
+                                is Boolean -> if (member) 1 else 0
+                                is Number -> member.toInt()
+                                else -> member.javaClass.getField("А").getInt(member)
+                            }
+                            "$name=$int"
+                        }.getOrNull()
+                    }
+                "$key:$old->$target[$fields]"
+            }
+            PawsTrace.event(
+                "PAWS.INIT",
+                "output buffer preset bufMs=$target changes=$changes " +
+                    "cacheKeys=${runCatching {
+                        @Suppress("UNCHECKED_CAST")
+                        val cache = l30.getField("H").get(null) as Map<Any?, Any?>
+                        cache.keys.map { it.toString() }
+                    }.getOrDefault(emptyList())}",
+            )
+        }.onFailure {
+            PawsTrace.warn("PAWS.INIT", "buffer preset prime failed: ${rootReason(it)}")
+        }
+    }
+
+    /** Hidden tuning hook: files/paws_buf_ms, clamped to the native-safe range. */
+    private fun desiredVendorBufferMs(): Int {
+        val filesDir = (application as? android.content.Context)?.filesDir ?: return DEFAULT_VENDOR_BUFFER_MS
+        val fromFile = runCatching {
+            File(filesDir, "paws_buf_ms").readText().trim().toIntOrNull()
+        }.getOrNull()
+        return (fromFile ?: DEFAULT_VENDOR_BUFFER_MS).coerceIn(20, 1800)
+    }
+
     private fun pluginInfo(uniqName: String): Any {
         val manager = checkNotNull(pluginManager)
         val direct = manager.javaClass.getMethod("х", String::class.java).invoke(manager, uniqName)
@@ -573,6 +669,18 @@ class PawsHostRuntime(
 
     private fun pipelineParam(selector: Int): Long = checkNotNull(pipeline).javaClass
         .getMethod("Р", Int::class.javaPrimitiveType).invoke(pipeline, selector) as Long
+
+    private fun pipelineIntParam(selector: Int): Int {
+        val pipe = checkNotNull(pipeline)
+        val handle = pipe.javaClass.getField("K").getLong(pipe)
+        return pipe.javaClass.getDeclaredMethod(
+            "native_get_int_param",
+            Long::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+            Int::class.javaPrimitiveType,
+        ).apply { isAccessible = true }.invoke(pipe, handle, selector, 0, 0) as Int
+    }
 
     @Synchronized
     fun openPcm(
@@ -709,6 +817,16 @@ class PawsHostRuntime(
     /** SINK_TAP when Route A registered the native Chromecast output. */
     fun preferredSinkMode(): PawsSinkMode =
         if (ccOutputRegistered) PawsSinkMode.SINK_TAP else PawsSinkMode.SINK_DIRECT
+
+    /** True when this owner still holds the single live PAWS generation. */
+    fun hasLiveSession(ownerToken: Int): Boolean =
+        sessions.current() != null && pcmOwner == ownerToken
+
+    /** Effective output.cc buffer (vendor clamp included), 0 when not reported. */
+    fun vendorOutputBufferMs(): Int = ccBufferMs
+
+    /** Native packet size in frames, 0 when not reported. */
+    fun vendorPacketFrames(): Int = ccPacketFrames
 
     @Synchronized
     fun applyDeferredControls(ownerToken: Int) {
@@ -1095,7 +1213,8 @@ class PawsHostRuntime(
                 PawsTrace.event(
                     "PAWS.TAP",
                     "FIRST packet gen=${session.generation} bytes=$result " +
-                        "openToFirst=${now - sessionOpenedMs}ms frames=$producedFrames",
+                        "openToFirst=${now - sessionOpenedMs}ms frames=$producedFrames " +
+                        "inputMs=${inputBytesTotal * 1000L / (48_000L * 2L * 4L)}",
                 )
             } else if (now - lastReadLogMs >= 1000) {
                 lastReadLogMs = now
@@ -1288,6 +1407,8 @@ class PawsHostRuntime(
         private const val DIRECT_SESSION_REF = 1L
         private const val CC_OUTPUT_INIT_VA = 0x31b210L
         private const val CC_OUTPUT_UNIQ = "com.auris.audioplayer/output.cc"
+        /** Vendor output.cc default is 1800 ms; this is the start/seek silence. */
+        private const val DEFAULT_VENDOR_BUFFER_MS = 300
 
         val DEFAULT_BANDS = listOf(31, 62, 125, 250, 500, 1_000, 2_000, 4_000, 8_000, 16_000)
             .map { PawsEqBand(frequencyHz = it, gainDb = 0f, q = 1f) }

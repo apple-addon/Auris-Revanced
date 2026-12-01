@@ -67,6 +67,9 @@ object PawsTrace {
             "t=${band.type} on=${band.enabled} par=${band.parametric}"
     }
 
+    fun samples(values: FloatArray, limit: Int = 12): String =
+        values.take(limit).joinToString(",") { "%.4f".format(it) }
+
     private fun line(area: String, message: String): String =
         "+${SystemClock.elapsedRealtime() - bootMs}ms #${sequence.incrementAndGet()} $area: $message"
 }
