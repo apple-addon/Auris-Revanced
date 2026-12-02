@@ -9271,7 +9271,17 @@ class PlaybackService : MediaLibraryService() {
         val base = replayGainSampleFor(mediaId)?.sampleGain
             ?: loudnessGainMb(mediaId)?.let { 10.0.pow(it / 2000.0).toFloat() }
             ?: 1f
-        return base * dvcVolumePlan().headroomSampleGain
+        val plan = dvcVolumePlan()
+        val state = AppSettings.audiophileAudioState.value.directVolumeControl
+        // DVC active removes the fixed -6 dB no-DVC headroom, which makes it
+        // louder. Volume Compensation restores that same attenuation so the
+        // switch does not change perceived level.
+        val compensation = if (plan.dvcActive && state.volumeCompensationEnabled) {
+            10.0.pow(state.noDvcHeadroomGainDb / 20.0).toFloat()
+        } else {
+            1f
+        }
+        return base * plan.headroomSampleGain * compensation
     }
 
     private fun dvcVolumePlan(): VolumePolicyPlan {

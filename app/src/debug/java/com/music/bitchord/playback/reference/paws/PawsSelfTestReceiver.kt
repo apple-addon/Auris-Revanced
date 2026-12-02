@@ -453,7 +453,7 @@ private class Signal(
             return when (kind) {
                 "multisine" -> multisine(bodyFrames)
                 "stereo" -> twoTone(bodyFrames)
-                "hot" -> sine(bodyFrames, 1_000.0, 0.9f, both = true)
+                "hot" -> sine(bodyFrames, 1_000.0, 1.4f, both = true)
                 "tone" -> sine(bodyFrames, 1_000.0, 0.2f, both = true)
                 "toneAt" -> sine(bodyFrames, toneHz.coerceIn(22.0, 20_000.0), 0.1f, both = true)
                 "impulse" -> impulse(bodyFrames)

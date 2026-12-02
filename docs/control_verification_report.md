@@ -2,7 +2,7 @@
 
 Date: 2026-12-02
 Branch: `Exclusive-V2`
-APK under test: `fd3108d4713230b4633a784293f45f5e06d68613f4d637519f907c7ddf319176`
+APK under test: `4edf021963d780c9b4f177b2c5c8080cef54c4045ed1ae70088fee91fcd2f98a`
 
 ## What changed
 
@@ -150,6 +150,34 @@ PAWS is always sent `tempo=1.0` so it cannot double-stretch.
 |---|---|---|
 | Mix 0.0 | tail RMS 0.000000, dry impulse 0.500 | PASS |
 | Mix 0.8, size 0.9 | tail RMS 0.000815, direct 0.114 | PASS |
+| PreDelay 0.9 | tail onset shifts; different output hash | PASS |
+| Damp 0.0 vs 0.4 | tail RMS 0.000305 vs 0.000327 | PASS |
+| Size 0.1 vs 0.9 | output is still bit-identical; native size parameter does not rebuild the room | OPEN |
+
+## Limiter (PAWS)
+
+Hot +1.4 full-scale sine:
+
+| State | Peak | RMS | S16-clipped samples |
+|---|---:|---:|---:|
+| Limiter OFF | 1.000 | 0.824 | 24,200 |
+| Limiter ON | 1.000 | 0.707 | 2,200 |
+
+The limiter cuts saturation by ~11x and holds the ceiling at 0 dBFS. The
+remaining clipped samples are S16 saturation at the exact ceiling, not >1.0.
+
+## DVC / volume compensation
+
+`Volume Compensation` was a stored-only switch. It now restores the same
+`No DVC Headroom Gain` attenuation while DVC is active, so turning DVC on/off
+no longer changes perceived level when compensation is enabled.
+
+## USB exclusive
+
+`USB exclusive` was gated to bit-perfect and therefore skipped `DspChain`.
+It now runs in UNIFIED_MASTER with the exact app-side EQ/tone/MSEB, configures
+the usbdevfs endpoint for the DSP target encoding, and writes the processed
+buffer to the DAC. Raw untouched writes remain only in PURE_BIT_PERFECT.
 
 ## Still in the broader audit
 
