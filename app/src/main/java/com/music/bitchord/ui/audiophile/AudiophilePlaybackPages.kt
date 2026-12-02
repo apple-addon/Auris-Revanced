@@ -1,9 +1,13 @@
 package com.music.bitchord.ui.audiophile
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AudioEngineMode
@@ -15,6 +19,16 @@ fun CrossfadeFadeGaplessSettingsPage(
     modifier: Modifier = Modifier,
 ) {
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
+        item {
+            Text(
+                text = "On the phone speaker with the PAWS graph, automatic crossfades and " +
+                    "manual blends are off to keep one PAWS session; gapless and cut-silence " +
+                    "still apply. Crossfade settings apply on USB/HiBy output.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+        }
         item { CrossfadeChoicesSection(settings, callbacks) }
         item { FadeSettingsSection(settings, callbacks) }
         item { GaplessSettingsSection(settings, callbacks) }

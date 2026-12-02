@@ -1054,13 +1054,22 @@ class PrecisionAudioSink(
             runCatching { exclusiveUsb?.flush() }
         }
         if (isPrecisionActive && playing && !exclusiveActive && lastEffectiveVolume > 0f) {
-            // A seek/next stops the delegate mid-waveform. Ramp the level over
-            // ~4 ms before the flush so the cut is not a step (click/pop).
+            // A seek/next stops the delegate mid-waveform. Ramp the level
+            // before the flush so the cut is not a step (click/pop). The
+            // audiophile seek fade controls the length; 4 ms is the anti-click
+            // floor when the setting is off.
+            val fade = AppSettings.audiophileAudioState.value.crossfadeFadeGapless
+            val fadeMs = if (fade.fadeOnSeek) {
+                fade.seekFadeLengthMs.coerceIn(4, 1_000)
+            } else {
+                4
+            }
+            val steps = (fadeMs / 2).coerceIn(4, 50)
             val level = lastEffectiveVolume
             try {
-                for (step in 3 downTo 0) {
-                    super.setVolume(level * step / 4f)
-                    Thread.sleep(1L)
+                for (step in steps downTo 0) {
+                    super.setVolume(level * step / steps.toFloat())
+                    Thread.sleep((fadeMs / steps).coerceAtLeast(1).toLong())
                 }
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
