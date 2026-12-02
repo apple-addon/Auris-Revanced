@@ -82,6 +82,9 @@ target_link_options(auris_native_bridge PRIVATE "-Wl,-z,max-page-size=16384"
     "-Wl,-z,now")
 target_link_libraries(auris_native_bridge ${log-lib} dl)
 
+# Exact 64-bit double DSP engine (EQ/tone/MSEB/reverb/compressor/limiter/soxr/dither).
+add_subdirectory(aurisdsp)
+
 # Real AAudio/OpenSL ES PCM-float endpoints used by AurisAudioOutputProvider.
 # Construction/open failures propagate to Media3; there is no silent fallback.
 add_subdirectory(native_outputs)

@@ -52,6 +52,99 @@ internal fun PowerampPlaybackPage(
                 onCheckedChange = { onStateChange(state.copy(monoEnabled = it)) },
             )
         }
+        ReferenceSection(title = "Compressor") {
+            ReferenceToggleRow(
+                label = "Compressor enabled",
+                subtitle = "Stereo-linked RMS/peak compressor before the limiter.",
+                checked = state.compressor.enabled,
+                onCheckedChange = { enabled ->
+                    onStateChange(
+                        PowerampEqReducer.updateCompressor(state) { it.copy(enabled = enabled) },
+                    )
+                },
+            )
+            ReferenceSliderRow(
+                label = "Threshold",
+                value = state.compressor.thresholdDb,
+                valueRange = -60f..0f,
+                onValueChange = { value ->
+                    onStateChange(PowerampEqReducer.updateCompressor(state) {
+                        it.copy(thresholdDb = value)
+                    })
+                },
+                valueText = String.format(Locale.US, "%.1f dB", state.compressor.thresholdDb),
+                enabled = state.compressor.enabled,
+            )
+            ReferenceSliderRow(
+                label = "Ratio",
+                value = state.compressor.ratio,
+                valueRange = 1f..20f,
+                onValueChange = { value ->
+                    onStateChange(PowerampEqReducer.updateCompressor(state) {
+                        it.copy(ratio = value)
+                    })
+                },
+                valueText = String.format(Locale.US, "%.1f:1", state.compressor.ratio),
+                enabled = state.compressor.enabled,
+            )
+            ReferenceSliderRow(
+                label = "Attack",
+                value = state.compressor.attackMs,
+                valueRange = 0.1f..200f,
+                onValueChange = { value ->
+                    onStateChange(PowerampEqReducer.updateCompressor(state) {
+                        it.copy(attackMs = value)
+                    })
+                },
+                valueText = String.format(Locale.US, "%.1f ms", state.compressor.attackMs),
+                enabled = state.compressor.enabled,
+            )
+            ReferenceSliderRow(
+                label = "Release",
+                value = state.compressor.releaseMs,
+                valueRange = 10f..1000f,
+                onValueChange = { value ->
+                    onStateChange(PowerampEqReducer.updateCompressor(state) {
+                        it.copy(releaseMs = value)
+                    })
+                },
+                valueText = String.format(Locale.US, "%.0f ms", state.compressor.releaseMs),
+                enabled = state.compressor.enabled,
+            )
+            ReferenceSliderRow(
+                label = "Knee",
+                value = state.compressor.kneeDb,
+                valueRange = 0f..24f,
+                onValueChange = { value ->
+                    onStateChange(PowerampEqReducer.updateCompressor(state) {
+                        it.copy(kneeDb = value)
+                    })
+                },
+                valueText = String.format(Locale.US, "%.1f dB", state.compressor.kneeDb),
+                enabled = state.compressor.enabled,
+            )
+            ReferenceSliderRow(
+                label = "Makeup gain",
+                value = state.compressor.makeupDb,
+                valueRange = 0f..24f,
+                onValueChange = { value ->
+                    onStateChange(PowerampEqReducer.updateCompressor(state) {
+                        it.copy(makeupDb = value)
+                    })
+                },
+                valueText = String.format(Locale.US, "%.1f dB", state.compressor.makeupDb),
+                enabled = state.compressor.enabled,
+            )
+            ReferenceToggleRow(
+                label = "True-peak limiter",
+                subtitle = "4x inter-sample detector, -0.3 dBTP ceiling.",
+                checked = state.truePeakLimiterEnabled,
+                onCheckedChange = { enabled ->
+                    onStateChange(state.copy(truePeakLimiterEnabled = enabled))
+                },
+                enabled = state.limiterEnabled,
+            )
+        }
         ReferenceSection(title = "Playback & output") {
             ReferenceSliderRow(
                 label = "Tempo",

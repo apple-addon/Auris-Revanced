@@ -68,14 +68,18 @@ class PawsSelfTestReceiver : BroadcastReceiver() {
 private class PawsSelfTest(private val context: Context) {
 
     fun run(scenario: String, intent: Intent): String {
+        val spec = buildSpec(scenario, intent)
+        val token = intent.getStringExtra("token") ?: ""
+        val signal = Signal.build(spec.signalKind, spec.signalSeconds, spec.toneHz)
+        val direct = intent.getBooleanExtra("direct", false)
+        if (direct) {
+            return runDirect(scenario, token, spec, signal)
+        }
         ReferenceEngineLoader.ensureLoaded(context, ReferenceEngineMode.POWERAMP)
         val host = ReferenceEngineLoader.pawsHost
             ?: error("PAWS host did not load: ${ReferenceEngineLoader.status.value.paws.detail}")
 
-        val spec = buildSpec(scenario, intent)
-        val token = intent.getStringExtra("token") ?: ""
-        val signal = Signal.build(spec.signalKind, spec.signalSeconds, spec.toneHz)
-        val speakerEq = com.music.bitchord.playback.reference.ExactParametricEq().apply {
+        val speakerEq = com.music.bitchord.playback.audio.AurisDspProcessor().apply {
             configure(RATE, CHANNELS)
         }
         val processed = com.music.bitchord.playback.audio.AudioBlock(CHANNELS, 960)
@@ -160,6 +164,41 @@ private class PawsSelfTest(private val context: Context) {
         File(directory, "${scenario}.json").writeText(spec.metadata(scenario, signal.frames, out.size(), token))
         File(directory, "done.txt").writeText("$scenario $token ${System.currentTimeMillis()}\n")
         return "inputFrames=${signal.frames} outputBytes=${out.size()}"
+    }
+
+    /** Captures the exact float32 output of libaurisdsp, without the PAWS S16 tap. */
+    private fun runDirect(
+        scenario: String,
+        token: String,
+        spec: Spec,
+        signal: Signal,
+    ): String {
+        val processor = com.music.bitchord.playback.audio.AurisDspProcessor().apply {
+            configure(RATE, CHANNELS)
+        }
+        val block = com.music.bitchord.playback.audio.AudioBlock(CHANNELS, 960)
+        val floatBytes = ByteArrayOutputStream(signal.frames * CHANNELS * 4)
+        val buffer = ByteBuffer.allocate(signal.frames.coerceAtMost(960) * CHANNELS * 4)
+            .order(ByteOrder.LITTLE_ENDIAN)
+        var frame = 0
+        while (frame < signal.frames) {
+            val count = minOf(960, signal.frames - frame)
+            System.arraycopy(signal.samples, frame * CHANNELS, block.samples, 0, count * CHANNELS)
+            block.setFrameCount(count)
+            processor.process(block, spec.eq, spec.mseb)
+            buffer.clear()
+            for (index in 0 until count * CHANNELS) buffer.putFloat(block.samples[index])
+            floatBytes.write(buffer.array(), 0, buffer.position())
+            frame += count
+        }
+        val directory = File(context.getExternalFilesDir(null), "paws_selftest").apply { mkdirs() }
+        File(directory, "${scenario}_in.raw").writeBytes(signal.s16())
+        File(directory, "${scenario}_out.raw").writeBytes(floatBytes.toByteArray())
+        File(directory, "${scenario}.json").writeText(
+            spec.metadata(scenario, signal.frames, floatBytes.size(), token, "float32le"),
+        )
+        File(directory, "done.txt").writeText("$scenario $token ${System.currentTimeMillis()}\n")
+        return "directFrames=${signal.frames} outputBytes=${floatBytes.size()}"
     }
 
     private fun drain(
@@ -284,6 +323,21 @@ private class PawsSelfTest(private val context: Context) {
                 signalKind = "stereo"
                 signalSeconds = 2.0
             }
+            "compressor" -> {
+                eq = eq.copy(
+                    compressor = com.music.bitchord.ui.reference.PowerampCompressorState(
+                        enabled = intent.getBooleanExtra("enabled", true),
+                        thresholdDb = -20f,
+                        ratio = 4f,
+                        attackMs = 5f,
+                        releaseMs = 100f,
+                        kneeDb = 0f,
+                        makeupDb = 0f,
+                    ),
+                )
+                signalKind = "hot"
+                signalSeconds = 2.0
+            }
             "limiter" -> {
                 limiter = intent.getBooleanExtra("limiter", true)
                 signalKind = "hot"
@@ -387,7 +441,13 @@ private class PawsSelfTest(private val context: Context) {
         val signalSeconds: Double,
         val toneHz: Double,
     ) {
-        fun metadata(scenario: String, inputFrames: Int, outputBytes: Int, token: String): String {
+        fun metadata(
+            scenario: String,
+            inputFrames: Int,
+            outputBytes: Int,
+            token: String,
+            outputEncoding: String = "s16le",
+        ): String {
             val json = JSONObject()
                 .put("scenario", scenario)
                 .put("token", token)
@@ -396,7 +456,7 @@ private class PawsSelfTest(private val context: Context) {
                 .put("inputFrames", inputFrames)
                 .put("outputBytes", outputBytes)
                 .put("inputEncoding", "s16le")
-                .put("outputEncoding", "s16le")
+                .put("outputEncoding", outputEncoding)
                 .put("preampLinear", preampLinear.toDouble())
                 .put(
                     "appPreamp",

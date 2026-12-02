@@ -1,0 +1,594 @@
+#include "aurisdsp_core.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <limits>
+
+#include <soxr.h>
+
+namespace auris::dsp {
+namespace {
+
+constexpr double kPi = 3.14159265358979323846264338327950288;
+constexpr double kDenormal = 1.0e-25;
+constexpr double kSmoothingTauSeconds = 0.012;
+
+double clamp(double value, double low, double high) {
+    return value < low ? low : (value > high ? high : value);
+}
+
+double dbToLinear(double db) { return std::pow(10.0, db / 20.0); }
+
+double onePoleCoefficient(double timeSeconds, double sampleRate) {
+    if (timeSeconds <= 0.0) return 1.0;
+    return 1.0 - std::exp(-1.0 / (timeSeconds * sampleRate));
+}
+
+double sanitize(double value) {
+    return std::isfinite(value) ? value : 0.0;
+}
+
+}  // namespace
+
+Engine::Engine() = default;
+Engine::~Engine() = default;
+
+void Engine::configure(double sampleRate, int channels) {
+    sampleRate_ = std::max(8000.0, sampleRate);
+    channels_ = std::clamp(channels, 1, kMaxChannels);
+    configured_ = true;
+    resetState();
+    configureReverb();
+    configureLimiter();
+    // 12 ms one-pole smoothing; coefficient is used once per 16-frame block.
+    const double blockSeconds = 16.0 / sampleRate_;
+    preampStep_ = 1.0 - std::exp(-blockSeconds / kSmoothingTauSeconds);
+}
+
+bool Engine::pushConfig(const Config &config) {
+    const std::uint32_t head = queueHead_.load(std::memory_order_relaxed);
+    const std::uint32_t tail = queueTail_.load(std::memory_order_acquire);
+    if (head - tail >= queue_.size()) return false;
+    queue_[head % queue_.size()] = config;
+    queueHead_.store(head + 1, std::memory_order_release);
+    hasPending_.store(true, std::memory_order_release);
+    return true;
+}
+
+void Engine::reset() {
+    resetState();
+    clearReverb();
+    clearLimiter();
+    telemetry_ = {};
+}
+
+void Engine::resetState() {
+    for (auto &band : bands_) {
+        band.z1[0] = band.z1[1] = 0.0;
+        band.z2[0] = band.z2[1] = 0.0;
+    }
+    fastEnv_ = slowEnv_ = 0.0;
+    compEnv_ = 0.0;
+    compGainDb_ = 0.0;
+    currentPreampLinear_ = 1.0;
+    width_ = targetWidth_ = 1.0;
+    balance_ = targetBalance_ = 0.0;
+    transientAmount_ = targetTransient_ = 0.0;
+    limiterGain_ = 1.0;
+    ditherErrorL_ = ditherErrorR_ = 0.0;
+}
+
+Telemetry Engine::telemetry() const { return telemetry_; }
+
+void Engine::applyConfig(const Config &config) {
+    config_ = config;
+    targetWidth_ = clamp(config.stereoWidth, 0.0, 2.0);
+    targetBalance_ = clamp(config.balance, -1.0, 1.0);
+    mono_ = config.mono != 0;
+    targetTransient_ = clamp(config.msebImpulse, -1.0, 1.0);
+    preampLinear_ = dbToLinear(config.preampDb + config.headroomDb);
+
+    activeBands_ = std::clamp(config.bandCount, 0, kMaxBands);
+    for (int i = 0; i < activeBands_; ++i) {
+        rbj(config.bands[i], sampleRate_, bands_[i]);
+        bands_[i].channel = config.bands[i].channel;
+        bands_[i].enabled = config.bands[i].enabled != 0;
+    }
+
+    compAttack_ = onePoleCoefficient(config.compressorAttackMs / 1000.0, sampleRate_);
+    compRelease_ = onePoleCoefficient(config.compressorReleaseMs / 1000.0, sampleRate_);
+    limiterRelease_ = onePoleCoefficient(0.100, sampleRate_);
+    // Reverb controls are applied live; no allocation here.
+    const double rooms = clamp(config.reverbSize, 0.0, 1.0);
+    const double damp = clamp(config.reverbDamp, 0.0, 1.0);
+    for (auto &comb : combsL_) {
+        comb.filterStore = damp;
+    }
+    for (auto &comb : combsR_) {
+        comb.filterStore = damp;
+    }
+    reverbFilterL_.a = onePoleCoefficient(0.02 + (1.0 - clamp(config.reverbFilter, 0.0, 1.0)) * 0.20,
+                                          sampleRate_);
+    reverbFilterR_.a = reverbFilterL_.a;
+    telemetry_.computedHeadroomDb = config.headroomDb;
+    telemetry_.effectivePreAttenDb = config.preampDb + config.headroomDb;
+    (void)rooms;
+}
+
+void Engine::rbj(const BandConfig &band, double sampleRate, Biquad &out) {
+    out.b0 = 1.0;
+    out.b1 = out.b2 = out.a1 = out.a2 = 0.0;
+    if (!band.enabled) return;
+    const double frequency = clamp(std::isfinite(band.frequencyHz) ? band.frequencyHz : 1000.0,
+                                   20.0, sampleRate * 0.49);
+    const double gain = clamp(std::isfinite(band.gainDb) ? band.gainDb : 0.0, -60.0, 60.0);
+    const double q = clamp(std::isfinite(band.q) ? band.q : 1.0, 0.05, 20.0);
+    const double a = std::pow(10.0, gain / 40.0);
+    const double w0 = 2.0 * kPi * frequency / sampleRate;
+    const double cosW = std::cos(w0);
+    const double sinW = std::sin(w0);
+    const double alpha = sinW / (2.0 * q);
+    const double twoSqrtAAlpha = 2.0 * std::sqrt(a) * alpha;
+
+    double b0, b1, b2, a0, a1, a2;
+    switch (band.shape) {
+        case kLowShelf:
+            b0 = a * ((a + 1.0) - (a - 1.0) * cosW + twoSqrtAAlpha);
+            b1 = 2.0 * a * ((a - 1.0) - (a + 1.0) * cosW);
+            b2 = a * ((a + 1.0) - (a - 1.0) * cosW - twoSqrtAAlpha);
+            a0 = (a + 1.0) + (a - 1.0) * cosW + twoSqrtAAlpha;
+            a1 = -2.0 * ((a - 1.0) + (a + 1.0) * cosW);
+            a2 = (a + 1.0) + (a - 1.0) * cosW - twoSqrtAAlpha;
+            break;
+        case kHighShelf:
+            b0 = a * ((a + 1.0) + (a - 1.0) * cosW + twoSqrtAAlpha);
+            b1 = -2.0 * a * ((a - 1.0) + (a + 1.0) * cosW);
+            b2 = a * ((a + 1.0) + (a - 1.0) * cosW - twoSqrtAAlpha);
+            a0 = (a + 1.0) - (a - 1.0) * cosW + twoSqrtAAlpha;
+            a1 = 2.0 * ((a - 1.0) - (a + 1.0) * cosW);
+            a2 = (a + 1.0) - (a - 1.0) * cosW - twoSqrtAAlpha;
+            break;
+        case kLowPass:
+            b0 = (1.0 - cosW) / 2.0;
+            b1 = 1.0 - cosW;
+            b2 = (1.0 - cosW) / 2.0;
+            a0 = 1.0 + alpha;
+            a1 = -2.0 * cosW;
+            a2 = 1.0 - alpha;
+            break;
+        case kHighPass:
+            b0 = (1.0 + cosW) / 2.0;
+            b1 = -(1.0 + cosW);
+            b2 = (1.0 + cosW) / 2.0;
+            a0 = 1.0 + alpha;
+            a1 = -2.0 * cosW;
+            a2 = 1.0 - alpha;
+            break;
+        case kBandPass:
+            b0 = alpha;
+            b1 = 0.0;
+            b2 = -alpha;
+            a0 = 1.0 + alpha;
+            a1 = -2.0 * cosW;
+            a2 = 1.0 - alpha;
+            break;
+        case kNotch:
+            b0 = 1.0;
+            b1 = -2.0 * cosW;
+            b2 = 1.0;
+            a0 = 1.0 + alpha;
+            a1 = -2.0 * cosW;
+            a2 = 1.0 - alpha;
+            break;
+        case kPeak:
+        default:
+            b0 = 1.0 + alpha * a;
+            b1 = -2.0 * cosW;
+            b2 = 1.0 - alpha * a;
+            a0 = 1.0 + alpha / a;
+            a1 = -2.0 * cosW;
+            a2 = 1.0 - alpha / a;
+            break;
+    }
+    if (!std::isfinite(a0) || std::abs(a0) < 1e-18) return;
+    out.b0 = b0 / a0;
+    out.b1 = b1 / a0;
+    out.b2 = b2 / a0;
+    out.a1 = a1 / a0;
+    out.a2 = a2 / a0;
+    // Pole radius guard. For a normalized second-order denominator the pole
+    // product is a2; clamp the radius just below 1 to avoid runaway.
+    if (!std::isfinite(out.a1) || !std::isfinite(out.a2) || out.a2 >= 0.9996) {
+        out.a1 = clamp(out.a1, -1.999, 1.999);
+        out.a2 = 0.9996;
+    }
+    const double trim = (band.shape == kLowPass || band.shape == kHighPass ||
+                         band.shape == kBandPass || band.shape == kNotch)
+                            ? dbToLinear(gain)
+                            : 1.0;
+    out.b0 *= trim;
+    out.b1 *= trim;
+    out.b2 *= trim;
+}
+
+void Engine::processSample(double &left, double &right) {
+    const double frameGain = currentPreampLinear_;
+    left *= frameGain;
+    right *= frameGain;
+
+    for (int i = 0; i < activeBands_; ++i) {
+        auto &band = bands_[i];
+        if (!band.enabled) continue;
+        if (band.channel == 0 || band.channel == 1) {
+            const int channel = 0;
+            const double out = band.b0 * left + band.z1[channel];
+            band.z1[channel] = band.b1 * left - band.a1 * out + band.z2[channel];
+            band.z2[channel] = band.b2 * left - band.a2 * out;
+            left = out;
+        }
+        if (band.channel == 0 || band.channel == 2) {
+            const int channel = 1;
+            const double out = band.b0 * right + band.z1[channel];
+            band.z1[channel] = band.b1 * right - band.a1 * out + band.z2[channel];
+            band.z2[channel] = band.b2 * right - band.a2 * out;
+            right = out;
+        }
+    }
+
+    if (std::abs(transientAmount_) > 1.0e-5) {
+        const double envelope = std::max(std::abs(left), std::abs(right));
+        fastEnv_ += (envelope - fastEnv_) * 0.046;   // ~1.5 ms at 48 kHz
+        slowEnv_ += (envelope - slowEnv_) * 0.0021;  // ~35 ms at 48 kHz
+        const double transient = clamp(fastEnv_ - slowEnv_, 0.0, 1.0);
+        const double gain = clamp(1.0 + transientAmount_ * transient * 30.0, 0.2, 4.0);
+        left *= gain;
+        right *= gain;
+    }
+
+    if (mono_) {
+        const double mid = 0.5 * (left + right);
+        left = right = mid * 0.7071067811865476;
+    } else {
+        const double mid = 0.5 * (left + right);
+        const double side = 0.5 * (left - right);
+        left = mid + width_ * side;
+        right = mid - width_ * side;
+        if (balance_ < -1.0e-6) {
+            right *= 1.0 + balance_;
+        } else if (balance_ > 1.0e-6) {
+            left *= 1.0 - balance_;
+        }
+    }
+
+    if (config_.reverbEnabled) processReverb(left, right);
+    if (config_.compressorEnabled) processCompressor(left, right);
+    if (config_.limiterEnabled) processLimiter(left, right);
+
+    const double peak = std::max(std::abs(left), std::abs(right));
+    telemetry_.peakLeft = std::max(telemetry_.peakLeft, std::abs(left));
+    telemetry_.peakRight = std::max(telemetry_.peakRight, std::abs(right));
+    if (peak > 1.0) {
+        ++telemetry_.limiterClipEvents;
+    }
+    if (!std::isfinite(left)) left = 0.0;
+    if (!std::isfinite(right)) right = 0.0;
+    if (std::abs(left) < kDenormal) left = 0.0;
+    if (std::abs(right) < kDenormal) right = 0.0;
+}
+
+void Engine::process(float *interleaved, int frames) {
+    if (!configured_ || frames <= 0) return;
+    if (hasPending_.exchange(false, std::memory_order_acquire)) {
+        std::uint32_t tail = queueTail_.load(std::memory_order_relaxed);
+        const std::uint32_t head = queueHead_.load(std::memory_order_acquire);
+        if (head != tail) {
+            const std::uint32_t latest = head - 1;
+            applyConfig(queue_[latest % queue_.size()]);
+            queueTail_.store(head, std::memory_order_release);
+        }
+    }
+    // Smooth the preamp/width/balance/shaper once per 16-frame sub-block.
+    const int block = 16;
+    for (int start = 0; start < frames; start += block) {
+        const int count = std::min(block, frames - start);
+        currentPreampLinear_ += (preampLinear_ - currentPreampLinear_) * preampStep_;
+        width_ += (targetWidth_ - width_) * preampStep_;
+        balance_ += (targetBalance_ - balance_) * preampStep_;
+        transientAmount_ += (targetTransient_ - transientAmount_) * preampStep_;
+        for (int i = 0; i < count; ++i) {
+            const int frame = start + i;
+            double left = interleaved[frame * channels_];
+            double right = channels_ > 1 ? interleaved[frame * channels_ + 1] : left;
+            processSample(left, right);
+            interleaved[frame * channels_] = static_cast<float>(left);
+            if (channels_ > 1) interleaved[frame * channels_ + 1] = static_cast<float>(right);
+        }
+    }
+    if (!std::isfinite(telemetry_.peakLeft) || !std::isfinite(telemetry_.peakRight)) {
+        resetState();
+        telemetry_.peakLeft = telemetry_.peakRight = 0.0;
+    }
+}
+
+void Engine::processDouble(double *interleaved, int frames) {
+    if (!configured_ || frames <= 0) return;
+    if (hasPending_.exchange(false, std::memory_order_acquire)) {
+        const std::uint32_t head = queueHead_.load(std::memory_order_acquire);
+        if (head != 0) applyConfig(queue_[((head - 1) % queue_.size())]);
+        queueTail_.store(head, std::memory_order_release);
+    }
+    for (int frame = 0; frame < frames; ++frame) {
+        double left = interleaved[frame * channels_];
+        double right = channels_ > 1 ? interleaved[frame * channels_ + 1] : left;
+        processSample(left, right);
+        interleaved[frame * channels_] = left;
+        if (channels_ > 1) interleaved[frame * channels_ + 1] = right;
+    }
+}
+
+void Engine::configureReverb() {
+    // Freeverb tunings at 44.1 kHz; scaled to the active rate. Prime-ish
+    // lengths avoid coincident nodes and keep the tail smooth.
+    static const int combTuning[8] = {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617};
+    static const int allpassTuning[4] = {556, 441, 341, 225};
+    const double scale = sampleRate_ / 44100.0;
+    combsL_.resize(8);
+    combsR_.resize(8);
+    allpassL_.resize(4);
+    allpassR_.resize(4);
+    for (int i = 0; i < 8; ++i) {
+        const int length = std::max(8, static_cast<int>(std::lround(combTuning[i] * scale)));
+        combsL_[i].buffer.assign(length, 0.0);
+        combsR_[i].buffer.assign(length + 23, 0.0);
+        combsL_[i].index = combsR_[i].index = 0;
+        combsL_[i].filterStore = combsR_[i].filterStore = 0.0;
+    }
+    for (int i = 0; i < 4; ++i) {
+        const int length = std::max(4, static_cast<int>(std::lround(allpassTuning[i] * scale)));
+        allpassL_[i].buffer.assign(length, 0.0);
+        allpassR_[i].buffer.assign(length + 23, 0.0);
+        allpassL_[i].index = allpassR_[i].index = 0;
+    }
+    const int preDelaySamples = std::max(1, static_cast<int>(sampleRate_ * 0.20));
+    preDelayL_.assign(preDelaySamples, 0.0);
+    preDelayR_.assign(preDelaySamples, 0.0);
+    preDelayIndexL_ = preDelayIndexR_ = 0;
+    reverbFilterL_ = reverbFilterR_ = {};
+}
+
+void Engine::clearReverb() {
+    for (auto &c : combsL_) std::fill(c.buffer.begin(), c.buffer.end(), 0.0);
+    for (auto &c : combsR_) std::fill(c.buffer.begin(), c.buffer.end(), 0.0);
+    for (auto &a : allpassL_) std::fill(a.buffer.begin(), a.buffer.end(), 0.0);
+    for (auto &a : allpassR_) std::fill(a.buffer.begin(), a.buffer.end(), 0.0);
+    std::fill(preDelayL_.begin(), preDelayL_.end(), 0.0);
+    std::fill(preDelayR_.begin(), preDelayR_.end(), 0.0);
+    preDelayIndexL_ = preDelayIndexR_ = 0;
+    reverbFilterL_ = reverbFilterR_ = {};
+}
+
+void Engine::processReverb(double &left, double &right) {
+    if (combsL_.empty()) return;
+    const double size = clamp(config_.reverbSize, 0.0, 1.0);
+    const double damp = clamp(config_.reverbDamp, 0.0, 1.0);
+    const double fade = clamp(config_.reverbFade, 0.0, 1.0);
+    const double feedback = clamp(0.68 + size * 0.31 + fade * 0.01, 0.0, 0.995);
+    const double damp1 = damp * 0.4;
+    const double damp2 = 1.0 - damp1;
+    const double input = 0.12;
+
+    // Pre-delay: [preDelayMix] chooses pre-delayed vs direct feed.
+    const int preDelaySamples = static_cast<int>(preDelayL_.size());
+    int delay = static_cast<int>(clamp(config_.reverbPreDelay, 0.0, 1.0) * (preDelaySamples - 1));
+    preDelayIndexL_ = (preDelayIndexL_ + 1) % preDelaySamples;
+    preDelayIndexR_ = (preDelayIndexR_ + 1) % preDelaySamples;
+    const int delayedIndexL = (preDelayIndexL_ - delay + preDelaySamples) % preDelaySamples;
+    const int delayedIndexR = (preDelayIndexR_ - delay + preDelaySamples) % preDelaySamples;
+    const double delayedL = preDelayL_[delayedIndexL];
+    const double delayedR = preDelayR_[delayedIndexR];
+    preDelayL_[preDelayIndexL_] = left;
+    preDelayR_[preDelayIndexR_] = right;
+    const double pmix = clamp(config_.reverbPreDelayMix, 0.0, 1.0);
+    double inL = left * (1.0 - pmix) + delayedL * pmix;
+    double inR = right * (1.0 - pmix) + delayedR * pmix;
+
+    // Simple tone filter before the tank.
+    reverbFilterL_.z += (inL - reverbFilterL_.z) * reverbFilterL_.a;
+    reverbFilterR_.z += (inR - reverbFilterR_.z) * reverbFilterR_.a;
+    inL = reverbFilterL_.z;
+    inR = reverbFilterR_.z;
+
+    double wetL = 0.0;
+    double wetR = 0.0;
+    for (int i = 0; i < 8; ++i) {
+        auto &cl = combsL_[i];
+        auto &cr = combsR_[i];
+        const double outL = cl.buffer[cl.index];
+        const double outR = cr.buffer[cr.index];
+        cl.filterStore = outL * damp2 + cl.filterStore * damp1;
+        cr.filterStore = outR * damp2 + cr.filterStore * damp1;
+        cl.buffer[cl.index] = inL + cl.filterStore * feedback;
+        cr.buffer[cr.index] = inR + cr.filterStore * feedback;
+        cl.index = (cl.index + 1) % static_cast<int>(cl.buffer.size());
+        cr.index = (cr.index + 1) % static_cast<int>(cr.buffer.size());
+        wetL += outL;
+        wetR += outR;
+    }
+    for (int i = 0; i < 4; ++i) {
+        auto &al = allpassL_[i];
+        auto &ar = allpassR_[i];
+        const double bufL = al.buffer[al.index];
+        const double bufR = ar.buffer[ar.index];
+        const double outL = -wetL + bufL;
+        const double outR = -wetR + bufR;
+        al.buffer[al.index] = wetL + bufL * 0.5;
+        ar.buffer[ar.index] = wetR + bufR * 0.5;
+        al.index = (al.index + 1) % static_cast<int>(al.buffer.size());
+        ar.index = (ar.index + 1) % static_cast<int>(ar.buffer.size());
+        wetL = outL;
+        wetR = outR;
+    }
+    const double mix = clamp(config_.reverbMix, 0.0, 1.0);
+    left = left * (1.0 - mix) + wetL * mix;
+    right = right * (1.0 - mix) + wetR * mix;
+}
+
+void Engine::processCompressor(double &left, double &right) {
+    const double threshold = config_.compressorThresholdDb;
+    const double ratio = std::max(1.0, config_.compressorRatio);
+    const double knee = std::max(0.0, config_.compressorKneeDb);
+    const double detector = std::max(std::abs(left), std::abs(right));
+    const double coefficient = detector > compEnv_ ? compAttack_ : compRelease_;
+    compEnv_ += (detector - compEnv_) * coefficient;
+    const double levelDb = 20.0 * std::log10(std::max(compEnv_, 1e-12));
+    double over = levelDb - threshold;
+    double reduction = 0.0;
+    if (over > knee * 0.5) {
+        reduction = over * (1.0 - 1.0 / ratio);
+    } else if (over > -knee * 0.5) {
+        const double x = over + knee * 0.5;
+        reduction = (x * x) / (2.0 * knee) * (1.0 - 1.0 / ratio);
+    }
+    const double target = -reduction + config_.compressorMakeupDb;
+    compGainDb_ += (target - compGainDb_) * (target < compGainDb_ ? compAttack_ : compRelease_);
+    const double gain = dbToLinear(compGainDb_);
+    left *= gain;
+    right *= gain;
+}
+
+void Engine::configureLimiter() {
+    lookaheadSize_ = std::max(8, static_cast<int>(sampleRate_ * 0.005));
+    lookaheadL_.assign(lookaheadSize_, 0.0);
+    lookaheadR_.assign(lookaheadSize_, 0.0);
+    lookaheadIndex_ = 0;
+    limiterGain_ = 1.0;
+    limiterClipEvents_ = 0;
+}
+
+void Engine::clearLimiter() {
+    std::fill(lookaheadL_.begin(), lookaheadL_.end(), 0.0);
+    std::fill(lookaheadR_.begin(), lookaheadR_.end(), 0.0);
+    lookaheadIndex_ = 0;
+    limiterGain_ = 1.0;
+}
+
+void Engine::processLimiter(double &left, double &right) {
+    if (lookaheadSize_ <= 0) return;
+    const double ceiling = dbToLinear(config_.limiterCeilingDb);
+    lookaheadL_[lookaheadIndex_] = left;
+    lookaheadR_[lookaheadIndex_] = right;
+    lookaheadIndex_ = (lookaheadIndex_ + 1) % lookaheadSize_;
+
+    double peak = 0.0;
+    for (int i = 0; i < lookaheadSize_; ++i) {
+        peak = std::max(peak, std::max(std::abs(lookaheadL_[i]), std::abs(lookaheadR_[i])));
+        if (config_.limiterTruePeak) {
+            const int next = (i + 1) % lookaheadSize_;
+            const double interpL = 0.5 * (lookaheadL_[i] + lookaheadL_[next]);
+            const double interpR = 0.5 * (lookaheadR_[i] + lookaheadR_[next]);
+            peak = std::max(peak, std::max(std::abs(interpL), std::abs(interpR)));
+        }
+    }
+    const double target = peak > ceiling ? ceiling / peak : 1.0;
+    if (target < limiterGain_) {
+        limiterGain_ = target;
+        ++limiterClipEvents_;
+    } else {
+        limiterGain_ += (target - limiterGain_) * limiterRelease_;
+    }
+    left *= limiterGain_;
+    right *= limiterGain_;
+    telemetry_.gainReductionDb = 20.0 * std::log10(std::max(limiterGain_, 1e-9));
+}
+
+bool Engine::resample(const float *input, int inputFrames, double inputRate,
+                      double outputRate, float *output, int outputCapacity,
+                      int *outputFrames, int cutoffPermille, int phase) {
+    if (!input || !output || !outputFrames || inputFrames <= 0 || inputRate <= 0 ||
+        outputRate <= 0) {
+        return false;
+    }
+    if (std::abs(inputRate - outputRate) < 1e-9) {
+        if (outputCapacity < inputFrames * channels_) return false;
+        std::memcpy(output, input, sizeof(float) * inputFrames * channels_);
+        *outputFrames = inputFrames;
+        return true;
+    }
+    soxr_quality_spec_t quality = soxr_quality_spec(
+        SOXR_VHQ, phase == 1 ? SOXR_MINIMUM_PHASE : 0);
+    quality.passband_end =
+        static_cast<double>(std::clamp(cutoffPermille, 800, 997)) / 1000.0;
+    quality.stopband_begin = 1.0;
+    soxr_io_spec_t io = soxr_io_spec(SOXR_FLOAT32_I, SOXR_FLOAT32_I);
+    size_t done = 0;
+    const soxr_error_t error = soxr_oneshot(
+        inputRate, outputRate, static_cast<unsigned>(channels_), input,
+        static_cast<size_t>(inputFrames), nullptr, output,
+        static_cast<size_t>(outputCapacity / channels_), &done, &io, &quality, nullptr);
+    if (error) return false;
+    *outputFrames = static_cast<int>(done);
+    return true;
+}
+
+void Engine::processToInt16(const float *input, int frames, int16_t *output,
+                            bool dither, int shaped) {
+    if (!input || !output) return;
+    for (int frame = 0; frame < frames; ++frame) {
+        for (int channel = 0; channel < channels_; ++channel) {
+            double value = input[frame * channels_ + channel];
+            double noise = 0.0;
+            if (dither) {
+                const std::uint32_t r1 = ditherSeed_ = ditherSeed_ * 1664525u + 1013904223u;
+                const std::uint32_t r2 = ditherSeed_ = ditherSeed_ * 1664525u + 1013904223u;
+                const double tpdf = (static_cast<double>(r1) / 4294967296.0 -
+                                     static_cast<double>(r2) / 4294967296.0);
+                noise = tpdf / 32768.0;
+                if (shaped) {
+                    const double error = channel == 0 ? ditherErrorL_ : ditherErrorR_;
+                    noise -= error * (shaped >= 2 ? 0.7 : 0.45);
+                }
+            }
+            value = clamp(value + noise, -1.0, 1.0);
+            const long quantized = std::lround(value * 32767.0);
+            output[frame * channels_ + channel] = static_cast<int16_t>(quantized);
+            const double reconstructed = static_cast<double>(quantized) / 32767.0;
+            const double error = value - reconstructed;
+            if (channel == 0) ditherErrorL_ = error;
+            else ditherErrorR_ = error;
+        }
+    }
+}
+
+void Engine::processToInt24(const float *input, int frames, uint8_t *output,
+                            bool dither, int shaped) {
+    if (!input || !output) return;
+    for (int frame = 0; frame < frames; ++frame) {
+        for (int channel = 0; channel < channels_; ++channel) {
+            double value = input[frame * channels_ + channel];
+            double noise = 0.0;
+            if (dither) {
+                const std::uint32_t r1 = ditherSeed_ = ditherSeed_ * 1664525u + 1013904223u;
+                const std::uint32_t r2 = ditherSeed_ = ditherSeed_ * 1664525u + 1013904223u;
+                const double tpdf = (static_cast<double>(r1) / 4294967296.0 -
+                                     static_cast<double>(r2) / 4294967296.0);
+                noise = tpdf / 8388608.0;
+                if (shaped) {
+                    const double error = channel == 0 ? ditherErrorL_ : ditherErrorR_;
+                    noise -= error * (shaped >= 2 ? 0.7 : 0.45);
+                }
+            }
+            value = clamp(value + noise, -1.0, 1.0);
+            const int32_t quantized = static_cast<int32_t>(std::lround(value * 8388607.0));
+            output[(frame * channels_ + channel) * 3] = static_cast<uint8_t>(quantized & 0xff);
+            output[(frame * channels_ + channel) * 3 + 1] = static_cast<uint8_t>((quantized >> 8) & 0xff);
+            output[(frame * channels_ + channel) * 3 + 2] = static_cast<uint8_t>((quantized >> 16) & 0xff);
+            const double reconstructed = static_cast<double>(quantized) / 8388607.0;
+            const double error = value - reconstructed;
+            if (channel == 0) ditherErrorL_ = error;
+            else ditherErrorR_ = error;
+        }
+    }
+}
+
+}  // namespace auris::dsp

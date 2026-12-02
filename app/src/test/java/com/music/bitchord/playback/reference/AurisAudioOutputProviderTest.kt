@@ -16,7 +16,6 @@ import com.music.bitchord.data.settings.UnifiedMasterTopology
 import com.music.bitchord.playback.audio.drivers.OutputDriver
 import com.music.bitchord.playback.usb.UsbExclusiveArbiter
 import com.music.bitchord.ui.reference.MsebState
-import com.music.bitchord.ui.reference.PeqState
 import com.music.bitchord.ui.reference.PowerampEqState
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -43,7 +42,6 @@ class AurisAudioOutputProviderTest {
     private lateinit var previousTopology: UnifiedMasterTopology
     private lateinit var previousPawsModules: PowerampEqState
     private lateinit var previousMseb: MsebState
-    private lateinit var previousPeq: PeqState
 
     /** Router whose engines are "loaded" so HIBY_ONLY/CASCADE routes resolve. */
     private fun testRouter() = UnifiedAudioGraphRouter(
@@ -71,14 +69,12 @@ class AurisAudioOutputProviderTest {
         AppSettings.hibyFixedOutputRateHz.value = 0
         previousPawsModules = AppSettings.powerampEqState.value
         previousMseb = AppSettings.hibyMsebState.value
-        previousPeq = AppSettings.hibyPeqState.value
         AppSettings.audioEngineMode.value = AudioEngineMode.UNIFIED_MASTER
         AppSettings.unifiedMasterTopology.value = UnifiedMasterTopology.HIBY_ONLY
         // The module switches decide the route; these tests exercise the HiBy
         // terminal, so PAWS modules are off and the HiBy PEQ switch is on.
         AppSettings.powerampEqState.value = PowerampEqState(equEnabled = false, toneEnabled = false)
         AppSettings.hibyMsebState.value = MsebState(enabled = false)
-        AppSettings.hibyPeqState.value = PeqState(enabled = true)
     }
 
     @After
@@ -91,7 +87,6 @@ class AurisAudioOutputProviderTest {
         AppSettings.unifiedMasterTopology.value = previousTopology
         AppSettings.powerampEqState.value = previousPawsModules
         AppSettings.hibyMsebState.value = previousMseb
-        AppSettings.hibyPeqState.value = previousPeq
     }
 
     @Test

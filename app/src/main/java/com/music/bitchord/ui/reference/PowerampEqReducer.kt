@@ -120,6 +120,13 @@ object PowerampEqReducer {
     fun applyReverbBuiltIn(state: PowerampEqState, builtIn: PowerampReverbBuiltIn): PowerampEqState =
         state.normalized().copy(reverb = builtIn.toState().normalized())
 
+    fun updateCompressor(
+        state: PowerampEqState,
+        update: (PowerampCompressorState) -> PowerampCompressorState,
+    ): PowerampEqState = state.normalized().let { current ->
+        current.copy(compressor = update(current.compressor).normalized())
+    }
+
     fun resetReverb(state: PowerampEqState): PowerampEqState = state.normalized().copy(
         reverb = PowerampReverbState(enabled = state.reverb.enabled),
     )

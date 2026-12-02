@@ -12,7 +12,6 @@ import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.data.settings.UnifiedMasterTopology
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
-import com.music.bitchord.playback.reference.ExactParametricEq
 import com.music.bitchord.playback.reference.paws.PawsNativeProcessor
 
 /**
@@ -56,7 +55,7 @@ class DspChain(
     val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
     val loudness: LoudnessProcessor = LoudnessProcessor(),
     val paws: PawsNativeProcessor = PawsNativeProcessor(),
-    private val exactEq: ExactParametricEq = ExactParametricEq(),
+    private val exactEq: AurisDspProcessor = AurisDspProcessor(),
     /**
      * Stage-1 legacy isolation: when true the legacy built-in EQ, the custom
      * DSP processors and JamesDSP are hard-disconnected from the active
@@ -122,6 +121,10 @@ class DspChain(
      */
     private fun pawsRequested(): Boolean =
         audible() &&
+            // The exact 64-bit libaurisdsp path now owns processed playback on
+            // the phone speaker/Bluetooth route. PAWS remains available only on
+            // the USB/reference routes for legacy comparison.
+            !speakerOutput() &&
             AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
             // A loaded host is the precondition: without it the tap fails
             // closed (bypass) and telemetry carries the INIT FAILED detail.

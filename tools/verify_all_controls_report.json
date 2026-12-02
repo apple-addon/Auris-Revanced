@@ -48,7 +48,7 @@
       "toneHz": 8000.0,
       "requestedGainDb": -6.0,
       "q": 1.0,
-      "measuredDb": -3.0,
+      "measuredDb": -3.001,
       "expectedDb": -3.0,
       "status": "PASS"
     },
@@ -78,7 +78,7 @@
       "toneHz": 1000.0,
       "requestedGainDb": 0.0,
       "q": 4.0,
-      "measuredDb": -70.309,
+      "measuredDb": -153.329,
       "expectedDb": -240.0,
       "status": "PASS"
     },
@@ -146,7 +146,7 @@
       "control": "MSEB female overtones",
       "axis": 5,
       "toneHz": 3000.0,
-      "measuredDb": 4.001,
+      "measuredDb": 4.0,
       "minimumDb": 3.0,
       "status": "PASS"
     },
@@ -170,7 +170,7 @@
       "control": "MSEB air",
       "axis": 9,
       "toneHz": 16000.0,
-      "measuredDb": 4.98,
+      "measuredDb": 4.979,
       "minimumDb": 4.0,
       "status": "PASS"
     }

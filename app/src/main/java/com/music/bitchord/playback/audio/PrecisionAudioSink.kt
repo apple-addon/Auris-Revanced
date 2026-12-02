@@ -1401,10 +1401,14 @@ class PrecisionAudioSink(
      * what it is, a request for float, and honoured only where float is real.
      */
     private fun resolveTargetEncoding(preferred: PcmEncoding?, floatFormat: Format): PcmEncoding {
-        val wantsAbove16Bit = when (preferred) {
-            PcmEncoding.PCM_16BIT -> return PcmEncoding.PCM_16BIT
-            PcmEncoding.PCM_FLOAT, PcmEncoding.PCM_24BIT_PACKED, PcmEncoding.PCM_32BIT -> true
-            null -> enableFloatOutput
+        val wantsAbove16Bit = when {
+            AurisDspNative.available && !bitPerfect() -> true
+            preferred == PcmEncoding.PCM_16BIT -> return PcmEncoding.PCM_16BIT
+            preferred == PcmEncoding.PCM_FLOAT ||
+                preferred == PcmEncoding.PCM_24BIT_PACKED ||
+                preferred == PcmEncoding.PCM_32BIT -> true
+            preferred == null -> enableFloatOutput
+            else -> enableFloatOutput
         }
         return if (wantsAbove16Bit && floatIsNative(floatFormat)) {
             PcmEncoding.PCM_FLOAT

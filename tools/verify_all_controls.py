@@ -143,11 +143,19 @@ def rbj_response(shape: str, frequency: float, gain_db: float, q: float) -> floa
     return 20.0 * math.log10(max(abs(response) * trim, 1e-12))
 
 
-def analyze_gain(directory: str, scenario: str, tone_hz: float, app_preamp: float) -> float:
+def analyze_gain(
+    directory: str,
+    scenario: str,
+    tone_hz: float,
+    app_preamp: float,
+    output_encoding: str = "s16le",
+) -> float:
     import numpy as np  # noqa: PLC0415
 
     source = np.fromfile(os.path.join(directory, f"{scenario}_in.raw"), dtype="<i2").astype(float) / 32768
-    output = np.fromfile(os.path.join(directory, f"{scenario}_out.raw"), dtype="<i2").astype(float) / 32768
+    dtype = "<f4" if output_encoding == "float32le" else "<i2"
+    divisor = 1.0 if output_encoding == "float32le" else 32768.0
+    output = np.fromfile(os.path.join(directory, f"{scenario}_out.raw"), dtype=dtype).astype(float) / divisor
     count = min(len(source), len(output))
     source = source[:count].reshape(-1, 2)[:, 0]
     output = output[:count].reshape(-1, 2)[:, 0]
@@ -214,12 +222,12 @@ def device_suite() -> tuple[bool, list[dict]]:
         token = f"{int(time.time() * 1000)}-{uuid.uuid4().hex[:8]}"
         adb("shell", "rm", "-f", f"{REMOTE_DIR}/done.txt")
         adb("shell", "am", "force-stop", PACKAGE)
-        broadcast(scenario, token, extras)
+        broadcast(scenario, token, ["--ez", "direct", "true", *extras])
         if not wait_done(scenario, token):
             # The first broadcast can race a still-dying process after
             # force-stop on a slow device; retry once with the same token.
             adb("shell", "am", "force-stop", PACKAGE)
-            broadcast(scenario, token, extras)
+            broadcast(scenario, token, ["--ez", "direct", "true", *extras])
         if not wait_done(scenario, token):
             rows.append({"control": label, "status": "FAIL", "detail": "device timeout"})
             failures += 1
@@ -227,7 +235,9 @@ def device_suite() -> tuple[bool, list[dict]]:
         directory = tempfile.mkdtemp(prefix="auris_eq_")
         try:
             meta = pull(scenario, directory)
-            measured = analyze_gain(directory, scenario, tone, meta["appPreamp"])
+            measured = analyze_gain(
+                directory, scenario, tone, meta["appPreamp"], meta.get("outputEncoding", "s16le")
+            )
             expected = rbj_response(shape, tone, gain, q)
             if shape == "notch":
                 pass_ok = measured < -50.0
@@ -269,10 +279,10 @@ def device_suite() -> tuple[bool, list[dict]]:
             "--ei", "index", str(index), "--ei", "value", "100",
             "--ef", "freq", str(tone),
         ]
-        broadcast("mseb_slider", token, extras)
+        broadcast("mseb_slider", token, ["--ez", "direct", "true", *extras])
         if not wait_done("mseb_slider", token):
             adb("shell", "am", "force-stop", PACKAGE)
-            broadcast("mseb_slider", token, extras)
+            broadcast("mseb_slider", token, ["--ez", "direct", "true", *extras])
         if not wait_done("mseb_slider", token):
             rows.append({"control": label, "status": "FAIL", "detail": "device timeout"})
             failures += 1
@@ -280,7 +290,9 @@ def device_suite() -> tuple[bool, list[dict]]:
         directory = tempfile.mkdtemp(prefix="auris_mseb_")
         try:
             meta = pull("mseb_slider", directory)
-            measured = analyze_gain(directory, "mseb_slider", tone, meta["appPreamp"])
+            measured = analyze_gain(
+                directory, "mseb_slider", tone, meta["appPreamp"], meta.get("outputEncoding", "s16le")
+            )
             pass_ok = measured >= minimum
             rows.append({
                 "control": label,

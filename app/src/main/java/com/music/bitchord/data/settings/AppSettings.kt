@@ -670,7 +670,6 @@ object AppSettings {
     val powerampEqState = MutableStateFlow(PowerampEqState())
     val powerampPresetName = MutableStateFlow("User preset")
     val hibyMsebState = MutableStateFlow(MsebState(enabled = false))
-    val hibyPeqState = MutableStateFlow(PeqState(enabled = false))
     val audiophileAudioState = MutableStateFlow(AudiophileAudioState())
     private val audioSnapshotLock = Any()
 
@@ -2021,8 +2020,6 @@ object AppSettings {
             ?.trim()?.takeIf { it.isNotEmpty() } ?: "User preset"
         hibyMsebState.value = decodeMsebSnapshot(prefs.getString(KEY_HIBY_MSEB_STATE, null))
             .let { if (prefs.contains(KEY_HIBY_MSEB_STATE)) it else it.copy(enabled = false) }
-        hibyPeqState.value = decodePeqSnapshot(prefs.getString(KEY_HIBY_PEQ_STATE, null))
-            .let { if (prefs.contains(KEY_HIBY_PEQ_STATE)) it else it.copy(enabled = false) }
         audiophileAudioState.value = com.music.bitchord.ui.audiophile.AudiophileOutputRouting.reconcile(
             decodedAudiophile.copy(
                 qualityOptionsEnabled = derived.qualityOptionsActive,
@@ -4230,7 +4227,6 @@ object AppSettings {
     private const val KEY_POWERAMP_EQ_STATE = "poweramp_eq_state_v1"
     private const val KEY_POWERAMP_PRESET_NAME = "poweramp_preset_name"
     private const val KEY_HIBY_MSEB_STATE = "hiby_mseb_state_v1"
-    private const val KEY_HIBY_PEQ_STATE = "hiby_peq_state_v1"
     private const val KEY_AUDIOPHILE_AUDIO_STATE = "audiophile_audio_state_v1"
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
     private const val KEY_PLAYER_VOLUME = "player_volume"

@@ -1,0 +1,14 @@
+package com.music.bitchord.playback.audio
+
+/** JNI surface for the 64-bit double DSP engine. All buffers are direct/primitive. */
+internal object AurisDspNative {
+    val available: Boolean = runCatching { System.loadLibrary("aurisdsp") }.isSuccess
+
+    external fun nativeCreate(sampleRate: Int, channels: Int): Long
+    external fun nativeDestroy(handle: Long)
+    external fun nativeConfigure(handle: Long, sampleRate: Int, channels: Int)
+    external fun nativeSetConfig(handle: Long, config: DoubleArray): Boolean
+    external fun nativeProcess(handle: Long, samples: FloatArray, frames: Int)
+    external fun nativeReset(handle: Long)
+    external fun nativeTelemetry(handle: Long, out: DoubleArray)
+}

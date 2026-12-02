@@ -31,13 +31,11 @@ import com.music.bitchord.ui.audiophile.ResamplerSettingsState
 import com.music.bitchord.ui.audiophile.ResamplerType
 import com.music.bitchord.ui.audiophile.normalized
 import com.music.bitchord.ui.reference.MsebState
-import com.music.bitchord.ui.reference.PeqBand
-import com.music.bitchord.ui.reference.PeqDefaults
-import com.music.bitchord.ui.reference.PeqFilterType
-import com.music.bitchord.ui.reference.PeqState
 import com.music.bitchord.ui.reference.PowerampEqBand
 import com.music.bitchord.ui.reference.PowerampEqDefaults
 import com.music.bitchord.ui.reference.PowerampEqState
+import com.music.bitchord.ui.reference.PowerampFilterShape
+import com.music.bitchord.ui.reference.PowerampCompressorState
 import com.music.bitchord.ui.reference.PowerampReverbState
 import com.music.bitchord.ui.reference.normalized
 import kotlinx.serialization.json.Json
@@ -63,6 +61,7 @@ internal fun encodePowerampEqSnapshot(state: PowerampEqState): String = snapshot
             "equ" to state.equEnabled.json,
             "tone" to state.toneEnabled.json,
             "limiter" to state.limiterEnabled.json,
+            "truePeak" to state.truePeakLimiterEnabled.json,
             "parametric" to state.parametricMode.json,
             "preamp" to state.preampDb.json,
             "bands" to JsonArray(state.normalized().bands.map { band ->
@@ -71,6 +70,7 @@ internal fun encodePowerampEqSnapshot(state: PowerampEqState): String = snapshot
                     "g" to band.gainDb.json,
                     "q" to band.q.json,
                     "on" to band.enabled.json,
+                    "shape" to band.shape.name.json,
                 ))
             }),
             "bass" to state.bassGain.json,
@@ -80,6 +80,17 @@ internal fun encodePowerampEqSnapshot(state: PowerampEqState): String = snapshot
             "tempo" to state.tempo.json,
             "mono" to state.monoEnabled.json,
             "volume" to state.volume.json,
+            "compressor" to state.compressor.let { compressor ->
+                JsonObject(mapOf(
+                    "on" to compressor.enabled.json,
+                    "threshold" to compressor.thresholdDb.json,
+                    "ratio" to compressor.ratio.json,
+                    "attack" to compressor.attackMs.json,
+                    "release" to compressor.releaseMs.json,
+                    "knee" to compressor.kneeDb.json,
+                    "makeup" to compressor.makeupDb.json,
+                ))
+            },
             "reverb" to state.reverb.let { reverb ->
                 JsonObject(mapOf(
                     "on" to reverb.enabled.json,
@@ -107,6 +118,7 @@ internal fun decodePowerampEqSnapshot(encoded: String?): PowerampEqState = runCa
         equEnabled = root.boolean("equ", true),
         toneEnabled = root.boolean("tone", true),
         limiterEnabled = root.boolean("limiter", false),
+        truePeakLimiterEnabled = root.boolean("truePeak", true),
         parametricMode = root.boolean("parametric", false),
         preampDb = root.float("preamp", 0f),
         bands = root.array("bands")?.take(PowerampEqDefaults.BAND_COUNT)?.mapIndexed { index, element ->
@@ -116,6 +128,7 @@ internal fun decodePowerampEqSnapshot(encoded: String?): PowerampEqState = runCa
                 gainDb = band.float("g", 0f),
                 q = band.float("q", 1f),
                 enabled = band.boolean("on", true),
+                shape = band.enumValue("shape", PowerampFilterShape.PEAK),
             )
         } ?: PowerampEqDefaults.bands,
         bassGain = toneGain("bass"),
@@ -125,6 +138,17 @@ internal fun decodePowerampEqSnapshot(encoded: String?): PowerampEqState = runCa
         tempo = root.float("tempo", 1f),
         monoEnabled = root.boolean("mono", false),
         volume = root.float("volume", 1f),
+        compressor = root.objectOrNull("compressor")?.let { compressor ->
+            PowerampCompressorState(
+                enabled = compressor.boolean("on", false),
+                thresholdDb = compressor.float("threshold", -18f),
+                ratio = compressor.float("ratio", 4f),
+                attackMs = compressor.float("attack", 10f),
+                releaseMs = compressor.float("release", 120f),
+                kneeDb = compressor.float("knee", 6f),
+                makeupDb = compressor.float("makeup", 0f),
+            )
+        } ?: PowerampCompressorState(),
         reverb = root.objectOrNull("reverb")?.let { reverb ->
             PowerampReverbState(
                 enabled = reverb.boolean("on", false),
@@ -163,45 +187,6 @@ internal fun decodeMsebSnapshot(encoded: String?): MsebState = runCatching {
         values = root.array("values")?.map { it.floatOrNull() ?: 0f } ?: MsebState().values,
     ).normalized()
 }.getOrDefault(MsebState())
-
-internal fun encodePeqSnapshot(state: PeqState): String = snapshotJson.encodeToString(
-    JsonObject.serializer(),
-    JsonObject(mapOf(
-        "v" to 1.json,
-        "on" to state.enabled.json,
-        "name" to state.presetName.json,
-        "preamp" to state.preampDb.json,
-        "bands" to JsonArray(state.normalized().bands.map { band ->
-            JsonObject(mapOf(
-                "f" to band.frequencyHz.json,
-                "g" to band.gainDb.json,
-                "q" to band.q.json,
-                "type" to band.type.name.json,
-                "on" to band.enabled.json,
-            ))
-        }),
-    )),
-)
-
-internal fun decodePeqSnapshot(encoded: String?): PeqState = runCatching {
-    val root = encoded?.jsonRoot() ?: return PeqState()
-    root.requireVersion()
-    PeqState(
-        enabled = root.boolean("on", true),
-        presetName = root.string("name", "Custom"),
-        preampDb = root.float("preamp", 0f),
-        bands = root.array("bands")?.take(PeqDefaults.BAND_COUNT)?.mapIndexed { index, element ->
-            val band = element.jsonObject
-            PeqBand(
-                frequencyHz = band.float("f", PeqDefaults.frequenciesHz[index]),
-                gainDb = band.float("g", 0f),
-                q = band.float("q", 0.2f),
-                type = band.enumValue<PeqFilterType>("type", PeqFilterType.PEAK),
-                enabled = band.boolean("on", true),
-            )
-        } ?: PeqDefaults.bands,
-    ).normalized()
-}.getOrDefault(PeqState())
 
 internal fun encodeAudiophileSnapshot(state: AudiophileAudioState): String = snapshotJson.encodeToString(
     JsonObject.serializer(),

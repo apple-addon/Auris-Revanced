@@ -10,6 +10,7 @@ data class PowerampEqState(
     val equEnabled: Boolean = true,
     val toneEnabled: Boolean = true,
     val limiterEnabled: Boolean = false,
+    val truePeakLimiterEnabled: Boolean = true,
     val parametricMode: Boolean = false,
     val preampDb: Float = 0f,
     val bands: List<PowerampEqBand> = PowerampEqDefaults.bands,
@@ -22,6 +23,7 @@ data class PowerampEqState(
     val monoEnabled: Boolean = false,
     val volume: Float = 1f,
     val reverb: PowerampReverbState = PowerampReverbState(),
+    val compressor: PowerampCompressorState = PowerampCompressorState(),
     /**
      * Parametric channel selector. [PowerampChannelMode.L_PLUS_R] edits [bands] (linked);
      * [PowerampChannelMode.LEFT]/[RIGHT] edit the per-channel overrides, which fall back
@@ -56,6 +58,16 @@ data class PowerampEqBand(
     val q: Float = 1f,
     val enabled: Boolean = true,
     val shape: PowerampFilterShape = PowerampFilterShape.PEAK,
+)
+
+data class PowerampCompressorState(
+    val enabled: Boolean = false,
+    val thresholdDb: Float = -18f,
+    val ratio: Float = 4f,
+    val attackMs: Float = 10f,
+    val releaseMs: Float = 120f,
+    val kneeDb: Float = 6f,
+    val makeupDb: Float = 0f,
 )
 
 data class PowerampReverbState(
@@ -306,6 +318,7 @@ fun PowerampEqState.normalized(): PowerampEqState = copy(
     tempo = tempo.finiteOr(1f).coerceIn(0.5f, 3f),
     volume = volume.finiteOr(1f).coerceIn(0f, 1f),
     reverb = reverb.normalized(),
+    compressor = compressor.normalized(),
     leftBands = leftBands?.let { it.resizedTo(it.size) },
     rightBands = rightBands?.let { it.resizedTo(it.size) },
 )
@@ -364,6 +377,15 @@ fun PowerampEqBand.normalized(): PowerampEqBand = copy(
     ),
     gainDb = gainDb.finiteOr(0f).coerceIn(PowerampEqDefaults.MIN_DB, PowerampEqDefaults.MAX_DB),
     q = q.finiteOr(1f).coerceIn(PowerampEqDefaults.MIN_Q, PowerampEqDefaults.MAX_Q),
+)
+
+fun PowerampCompressorState.normalized(): PowerampCompressorState = copy(
+    thresholdDb = thresholdDb.finiteOr(-18f).coerceIn(-60f, 0f),
+    ratio = ratio.finiteOr(4f).coerceIn(1f, 20f),
+    attackMs = attackMs.finiteOr(10f).coerceIn(0.1f, 200f),
+    releaseMs = releaseMs.finiteOr(120f).coerceIn(10f, 1000f),
+    kneeDb = kneeDb.finiteOr(6f).coerceIn(0f, 24f),
+    makeupDb = makeupDb.finiteOr(0f).coerceIn(0f, 24f),
 )
 
 fun PowerampReverbState.normalized(): PowerampReverbState = copy(

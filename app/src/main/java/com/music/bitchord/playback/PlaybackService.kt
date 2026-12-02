@@ -94,6 +94,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.guava.future
 import com.music.bitchord.playback.audio.ContainerBitrate
 import com.music.bitchord.playback.audio.BitPerfectMixer
+import com.music.bitchord.playback.audio.AurisDspNative
 import com.music.bitchord.playback.audio.DspChain
 import com.music.bitchord.playback.audio.SimulatedAtmosProcessor
 import com.music.bitchord.playback.audio.LocalBitrateReading
@@ -8679,6 +8680,11 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun shouldEnableFloatOutput(): Boolean {
+        // The processed path is a 64-bit double engine; keep its float32 result
+        // from being quantized to 16-bit before AudioTrack.
+        if (AurisDspNative.available &&
+            AppSettings.audioEngineMode.value != AudioEngineMode.PURE_BIT_PERFECT
+        ) return true
         if (AppSettings.outputDriver.value in NATIVE_PCM_DRIVERS) return true
         val activeDevice = resolveActiveOutputDevice()
         val routeKind = resolveActiveRouteKind(activeDevice)
@@ -8877,27 +8883,16 @@ class PlaybackService : MediaLibraryService() {
                                     // EQ, tone and MSEB are app-side now; the
                                     // native tone stage must stay neutral.
                                     toneEnabled = false,
-                                    limiterEnabled = eq.limiterEnabled,
+                                    limiterEnabled = false,
                                     bassGain = 0f,
                                     trebleGain = 0f,
-                                    stereoWide = eq.stereoWidth,
-                                    balance = eq.balance,
-                                    monoEnabled = eq.monoEnabled,
+                                    stereoWide = 0f,
+                                    balance = 0f,
+                                    monoEnabled = false,
                                     // Tempo is Media3's playback speed now.
                                     tempo = 1f,
-                                    reverbEnabled = eq.reverb.enabled,
-                                    // Visual order [Damp, Filter, Fade, PreDelay,
-                                    // PreDelayMix, Size, Mix]; the host routes index i
-                                    // through the exact XML ids [7, 2, 3, 4, 6, 1, 5].
-                                    reverbValues = floatArrayOf(
-                                        eq.reverb.damp,
-                                        eq.reverb.filter,
-                                        eq.reverb.fade,
-                                        eq.reverb.preDelay,
-                                        eq.reverb.preDelayMix,
-                                        eq.reverb.size,
-                                        eq.reverb.mix,
-                                    ),
+                                    reverbEnabled = false,
+                                    reverbValues = FloatArray(7),
                                 ),
                             )
                             PawsTrace.event("SETTINGS.PAWS", "setControls returned")

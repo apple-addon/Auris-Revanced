@@ -6,7 +6,6 @@ import com.music.bitchord.ui.audiophile.AudiophileAudioState
 import com.music.bitchord.ui.audiophile.AutoAdvanceFading
 import com.music.bitchord.ui.audiophile.ReplayGainSource
 import com.music.bitchord.ui.reference.MsebState
-import com.music.bitchord.ui.reference.PeqState
 import com.music.bitchord.ui.reference.PowerampEqState
 import com.music.bitchord.ui.reference.normalized
 import org.junit.Assert.assertEquals
@@ -30,8 +29,6 @@ class AudioSettingsSnapshotsTest {
         val mseb = MsebState(enabled = false, presetName = "Night", range = 3, values = List(10) { it - 5f })
         assertEquals(mseb.normalized(), decodeMsebSnapshot(encodeMsebSnapshot(mseb)))
 
-        val peq = PeqState(enabled = false, presetName = "Desk", preampDb = -1f)
-        assertEquals(peq.normalized(), decodePeqSnapshot(encodePeqSnapshot(peq)))
     }
 
     @Test
@@ -74,7 +71,6 @@ class AudioSettingsSnapshotsTest {
     fun ` malformed snapshots fail to neutral defaults`() {
         assertEquals(PowerampEqState(), decodePowerampEqSnapshot("not-json"))
         assertEquals(MsebState(), decodeMsebSnapshot("{\"v\":99}"))
-        assertEquals(PeqState(), decodePeqSnapshot("[]"))
         assertFalse(decodeAudiophileSnapshot(null).qualityOptionsEnabled)
     }
 

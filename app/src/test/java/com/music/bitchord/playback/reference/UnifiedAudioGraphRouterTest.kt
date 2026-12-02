@@ -6,7 +6,6 @@ import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.data.settings.UnifiedMasterTopology
 import com.music.bitchord.playback.usb.UsbExclusiveArbiter
 import com.music.bitchord.ui.reference.MsebState
-import com.music.bitchord.ui.reference.PeqState
 import com.music.bitchord.ui.reference.PowerampEqState
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -23,7 +22,6 @@ class UnifiedAudioGraphRouterTest {
     private lateinit var previousTopology: UnifiedMasterTopology
     private lateinit var previousPaws: PowerampEqState
     private lateinit var previousMseb: MsebState
-    private lateinit var previousPeq: PeqState
     private var now = 5_000L
 
     @Before
@@ -32,7 +30,6 @@ class UnifiedAudioGraphRouterTest {
         previousTopology = AppSettings.unifiedMasterTopology.value
         previousPaws = AppSettings.powerampEqState.value
         previousMseb = AppSettings.hibyMsebState.value
-        previousPeq = AppSettings.hibyPeqState.value
         // No module switch on: the persisted topology decides.
         AppSettings.powerampEqState.value = PowerampEqState(equEnabled = false, toneEnabled = false)
         AppSettings.hibyMsebState.value = MsebState(enabled = false)
@@ -45,7 +42,6 @@ class UnifiedAudioGraphRouterTest {
         AppSettings.unifiedMasterTopology.value = previousTopology
         AppSettings.powerampEqState.value = previousPaws
         AppSettings.hibyMsebState.value = previousMseb
-        AppSettings.hibyPeqState.value = previousPeq
     }
 
     private fun router(
