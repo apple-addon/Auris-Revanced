@@ -1,0 +1,178 @@
+{
+  "jvm": true,
+  "device": true,
+  "rows": [
+    {
+      "control": "FLAT",
+      "shape": "peak",
+      "toneHz": 1000.0,
+      "requestedGainDb": 0.0,
+      "q": 1.0,
+      "measuredDb": -0.0,
+      "expectedDb": 0.0,
+      "status": "PASS"
+    },
+    {
+      "control": "PEAK 47Hz/+8/Q0.3",
+      "shape": "peak",
+      "toneHz": 47.0,
+      "requestedGainDb": 8.0,
+      "q": 0.3,
+      "measuredDb": 8.0,
+      "expectedDb": 8.0,
+      "status": "PASS"
+    },
+    {
+      "control": "PEAK 3210Hz/-9/Q10",
+      "shape": "peak",
+      "toneHz": 3210.0,
+      "requestedGainDb": -9.0,
+      "q": 10.0,
+      "measuredDb": -9.0,
+      "expectedDb": -9.0,
+      "status": "PASS"
+    },
+    {
+      "control": "LOW SHELF 200Hz/+6",
+      "shape": "low_shelf",
+      "toneHz": 200.0,
+      "requestedGainDb": 6.0,
+      "q": 0.7,
+      "measuredDb": 3.0,
+      "expectedDb": 3.0,
+      "status": "PASS"
+    },
+    {
+      "control": "HIGH SHELF 8kHz/-6",
+      "shape": "high_shelf",
+      "toneHz": 8000.0,
+      "requestedGainDb": -6.0,
+      "q": 1.0,
+      "measuredDb": -3.0,
+      "expectedDb": -3.0,
+      "status": "PASS"
+    },
+    {
+      "control": "LOW PASS 500Hz",
+      "shape": "low_pass",
+      "toneHz": 500.0,
+      "requestedGainDb": 0.0,
+      "q": 0.707,
+      "measuredDb": -3.012,
+      "expectedDb": -3.012,
+      "status": "PASS"
+    },
+    {
+      "control": "HIGH PASS 5kHz",
+      "shape": "high_pass",
+      "toneHz": 5000.0,
+      "requestedGainDb": 0.0,
+      "q": 0.707,
+      "measuredDb": -3.012,
+      "expectedDb": -3.012,
+      "status": "PASS"
+    },
+    {
+      "control": "NOTCH 1kHz/Q4",
+      "shape": "notch",
+      "toneHz": 1000.0,
+      "requestedGainDb": 0.0,
+      "q": 4.0,
+      "measuredDb": -70.309,
+      "expectedDb": -240.0,
+      "status": "PASS"
+    },
+    {
+      "control": "BAND PASS 2kHz/Q2",
+      "shape": "band_pass",
+      "toneHz": 2000.0,
+      "requestedGainDb": 0.0,
+      "q": 2.0,
+      "measuredDb": 0.0,
+      "expectedDb": 0.0,
+      "status": "PASS"
+    },
+    {
+      "control": "32-BAND, band 21 +6",
+      "shape": "peak",
+      "toneHz": 1000.0,
+      "requestedGainDb": 6.0,
+      "q": 1.0,
+      "measuredDb": 6.0,
+      "expectedDb": 6.0,
+      "status": "PASS"
+    },
+    {
+      "control": "MSEB temperature",
+      "axis": 0,
+      "toneHz": 100.0,
+      "measuredDb": 5.715,
+      "minimumDb": 4.0,
+      "status": "PASS"
+    },
+    {
+      "control": "MSEB bass extension",
+      "axis": 1,
+      "toneHz": 42.0,
+      "measuredDb": 6.0,
+      "minimumDb": 4.0,
+      "status": "PASS"
+    },
+    {
+      "control": "MSEB bass texture",
+      "axis": 2,
+      "toneHz": 96.0,
+      "measuredDb": 4.998,
+      "minimumDb": 3.5,
+      "status": "PASS"
+    },
+    {
+      "control": "MSEB thickness",
+      "axis": 3,
+      "toneHz": 240.0,
+      "measuredDb": 4.5,
+      "minimumDb": 3.0,
+      "status": "PASS"
+    },
+    {
+      "control": "MSEB voice",
+      "axis": 4,
+      "toneHz": 1100.0,
+      "measuredDb": 4.0,
+      "minimumDb": 3.0,
+      "status": "PASS"
+    },
+    {
+      "control": "MSEB female overtones",
+      "axis": 5,
+      "toneHz": 3000.0,
+      "measuredDb": 4.001,
+      "minimumDb": 3.0,
+      "status": "PASS"
+    },
+    {
+      "control": "MSEB sibilance LF",
+      "axis": 6,
+      "toneHz": 5600.0,
+      "measuredDb": 3.5,
+      "minimumDb": 2.5,
+      "status": "PASS"
+    },
+    {
+      "control": "MSEB sibilance HF",
+      "axis": 7,
+      "toneHz": 8600.0,
+      "measuredDb": 3.5,
+      "minimumDb": 2.5,
+      "status": "PASS"
+    },
+    {
+      "control": "MSEB air",
+      "axis": 9,
+      "toneHz": 16000.0,
+      "measuredDb": 4.98,
+      "minimumDb": 4.0,
+      "status": "PASS"
+    }
+  ]
+}

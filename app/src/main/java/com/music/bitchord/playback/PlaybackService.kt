@@ -8212,15 +8212,15 @@ class PlaybackService : MediaLibraryService() {
      * idle right now is the one the next transition will start a song on, so it
      * cannot be left on stale settings.
      */
-    /** PAWS tempo runs in its real TempoPluginService; never apply it twice through Media3. */
+    /**
+     * Tempo is owned by Media3's playback speed on every PCM route. PAWS'
+     * vendor tempo control is held at 1.0x because it did not change the tap
+     * length on device; leaving it enabled made the Poweramp tempo slider a
+     * no-op. PURE_BIT_PERFECT still stays exactly 1.0x.
+     */
     private fun playbackSpeedForCurrentEngine(): Float {
-        // PURE_BIT_PERFECT never resamples or time-stretches: speed stays 1.0x
-        // and Sonic is bypassed (params owned by the AudioTrack).
         if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) return 1f
-        val nativeTempo = AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
-            (AppSettings.referenceEngineMode.value == ReferenceEngineMode.POWERAMP ||
-                AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID)
-        return if (nativeTempo) 1f else AppSettings.playbackSpeed.value
+        return AppSettings.playbackSpeed.value
     }
 
     private fun applySettings(player: ExoPlayer) {
@@ -8874,14 +8874,17 @@ class PlaybackService : MediaLibraryService() {
                                     // linear gain may only attenuate (<=1), never boost.
                                     preampLinear = preampLinear,
                                     equEnabled = equEnabled,
-                                    toneEnabled = eq.toneEnabled,
+                                    // EQ, tone and MSEB are app-side now; the
+                                    // native tone stage must stay neutral.
+                                    toneEnabled = false,
                                     limiterEnabled = eq.limiterEnabled,
-                                    bassGain = eq.bassGain,
-                                    trebleGain = eq.trebleGain,
+                                    bassGain = 0f,
+                                    trebleGain = 0f,
                                     stereoWide = eq.stereoWidth,
                                     balance = eq.balance,
                                     monoEnabled = eq.monoEnabled,
-                                    tempo = eq.tempo,
+                                    // Tempo is Media3's playback speed now.
+                                    tempo = 1f,
                                     reverbEnabled = eq.reverb.enabled,
                                     // Visual order [Damp, Filter, Fade, PreDelay,
                                     // PreDelayMix, Size, Mix]; the host routes index i

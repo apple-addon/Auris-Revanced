@@ -258,6 +258,11 @@ private class PawsSelfTest(private val context: Context) {
                     enabled = true,
                     values = List(10) { if (it == index) value else 0f },
                 )
+                toneHz = intent.getFloatExtra("freq", 0.0f).toDouble()
+                if (toneHz > 0.0) {
+                    signalKind = "toneAt"
+                    signalSeconds = 2.0
+                }
             }
             "tone" -> {
                 tone = true
