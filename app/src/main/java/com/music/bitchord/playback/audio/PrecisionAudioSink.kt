@@ -451,7 +451,7 @@ class PrecisionAudioSink(
         // runs while the outgoing track still owns the DAC.
         if (!isAudible()) return false
         val session = exclusiveUsb ?: return false
-        if (!exclusiveWanted() || !bitPerfect()) return false
+        if (!exclusiveWanted()) return false
         if (format.channelCount !in 1..MAX_CHANNELS) {
             publishExclusiveUnavailable(
                 "This track has ${format.channelCount} channels; the Android mixer stays in the path",
@@ -468,13 +468,24 @@ class PrecisionAudioSink(
         // LastWave's order: release the mixer's claim before opening usbdevfs.
         runCatching { delegate.pause() }
         runCatching { delegate.flush() }
-        val dsdMode = dsdModeFor(format)
+        val pure = bitPerfect()
+        val dsdMode = if (pure) dsdModeFor(format) else null
+        // Bit-perfect sends the decoder's own bytes. Every other mode sends the
+        // exact DSP output, so the exclusive endpoint must be configured for
+        // that target encoding instead of the source encoding.
+        val target = targetOutputEncoding
+        val exclusiveFormat = if (pure || target == null) {
+            format
+        } else {
+            format.buildUpon().setPcmEncoding(target.toMedia3PcmEncoding()).build()
+        }
         val started = runCatching {
             session.configure(
-                format = format,
-                bitDepthHint = when (dsdMode) {
-                    DsdOutputMode.DOP -> 24
-                    DsdOutputMode.NATIVE_RAW -> 32
+                format = exclusiveFormat,
+                bitDepthHint = when {
+                    dsdMode == DsdOutputMode.DOP -> 24
+                    dsdMode == DsdOutputMode.NATIVE_RAW -> 32
+                    !pure && target != null -> target.bitDepth
                     else -> bitDepthHint()
                 },
                 dsdMode = dsdMode,
@@ -504,14 +515,18 @@ class PrecisionAudioSink(
             val rate = session.currentRateHz()
             val wire = if (bits > 0) "$bits-bit" else "PCM"
             AudioOutputStatus.publishOutputExactness(
-                exact = true,
-                detail = "USB exclusive: $wire / $rate Hz direct to the DAC",
+                exact = pure,
+                detail = if (pure) {
+                    "USB exclusive: $wire / $rate Hz direct to the DAC"
+                } else {
+                    "USB exclusive: exact app-side DSP, $wire / $rate Hz"
+                },
             )
             AudioOutputStatus.publishDsp(
                 decoderOutputEncoding = inputPcmEncoding?.let { encodingLabel(mapFromPcmEncoding(it)) },
-                dspFormat = "Float32 (bypassed)",
+                dspFormat = if (pure) "Float32 (bypassed)" else "Float32 RBJ cascade",
                 dspAvailable = true,
-                dspBypassed = true,
+                dspBypassed = pure,
             )
             AudioOutputStatus.publishExclusiveUsb(
                 active = true,
@@ -524,6 +539,25 @@ class PrecisionAudioSink(
                 "enc=$inputPcmEncoding ch=${format.channelCount} AudioTrack=idle",
         )
         return false
+    }
+
+    /** The DSP-processed equivalent of [tryExclusiveBuffer]. */
+    private fun tryExclusiveProcessed(
+        buffer: ByteBuffer,
+        presentationTimeUs: Long,
+        encoding: PcmEncoding,
+    ): ExclusiveOutcome {
+        val session = exclusiveUsb ?: return ExclusiveOutcome.FALL_THROUGH
+        if (!exclusiveActive || !exclusiveWanted()) return ExclusiveOutcome.FALL_THROUGH
+        if (session.isPaused()) return ExclusiveOutcome.BACKPRESSURE
+        if (session.write(buffer, presentationTimeUs, isFloatBuffer = encoding == PcmEncoding.PCM_FLOAT)) {
+            exclusiveEnded = false
+            return ExclusiveOutcome.CONSUMED
+        }
+        if (session.isStreamAlive()) return ExclusiveOutcome.BACKPRESSURE
+        Log.w(TAG, "exclusive USB stopped during DSP; falling back (${session.lastFailureReason})")
+        leaveExclusiveUsb(resume = true)
+        return ExclusiveOutcome.FALL_THROUGH
     }
 
     /** Leaves the userspace session and re-reports the AudioTrack path. */
@@ -578,7 +612,7 @@ class PrecisionAudioSink(
      * not re-prompt or re-open on every buffer.
      */
     private fun maybeAdoptExclusive() {
-        if (!exclusiveWanted() || !bitPerfect()) {
+        if (!exclusiveWanted()) {
             // A fresh ask starts a fresh attempt after an earlier refusal.
             exclusiveAdoptionSuppressed = false
             return
@@ -692,15 +726,15 @@ class PrecisionAudioSink(
                 )
             }
         }
-        if (exclusiveActive) {
+        if (exclusiveActive && bitPerfect()) {
             when (tryExclusiveBuffer(inputBuffer, presentationTimeUs)) {
                 ExclusiveOutcome.CONSUMED -> return true
                 ExclusiveOutcome.BACKPRESSURE -> return false
                 ExclusiveOutcome.FALL_THROUGH -> Unit
             }
-        } else {
+        } else if (!exclusiveActive) {
             maybeAdoptExclusive()
-            if (exclusiveActive) {
+            if (exclusiveActive && bitPerfect()) {
                 when (tryExclusiveBuffer(inputBuffer, presentationTimeUs)) {
                     ExclusiveOutcome.CONSUMED -> return true
                     ExclusiveOutcome.BACKPRESSURE -> return false
@@ -779,7 +813,10 @@ class PrecisionAudioSink(
         // The curve is the same one the exclusive USB route and the DAC's own
         // control use, so the slider means the same thing on every path.
         val mixerOutOfPath = skipDsp && mixerBypassed()
-        val appOwnsVolume = mixerOutOfPath || (nativeReferenceRequested() && !skipDsp)
+        // The exclusive session applies the listener level itself (DAC Feature
+        // Unit or its software gain). Scaling here too would attenuate twice.
+        val appOwnsVolume = !exclusiveActive &&
+            (mixerOutOfPath || (nativeReferenceRequested() && !skipDsp))
         val nativeGainCompensation = if (nativeReferenceRequested() &&
             AppSettings.referenceEngineMode.value != ReferenceEngineMode.POWERAMP
         ) {
@@ -817,16 +854,31 @@ class PrecisionAudioSink(
             publishTelemetry(inEncoding, outEncoding)
         }
 
-        // 1. Drain pending output from previous cycle if delegate had backpressure
+        // 1. Drain pending output from previous cycle if the endpoint had backpressure
         if (outputByteBuffer.hasRemaining()) {
-            val consumed = delegate.handleBuffer(
-                outputByteBuffer,
-                pendingPresentationTimeUs,
-                pendingAccessUnitCount,
-            )
-            if (!consumed || outputByteBuffer.hasRemaining()) {
-                // Delegate still busy; backpressure to renderer
-                return false
+            if (exclusiveActive && !bitPerfect()) {
+                when (tryExclusiveProcessed(outputByteBuffer, pendingPresentationTimeUs, outEncoding)) {
+                    ExclusiveOutcome.CONSUMED -> Unit
+                    ExclusiveOutcome.BACKPRESSURE -> return false
+                    ExclusiveOutcome.FALL_THROUGH -> {
+                        val consumed = delegate.handleBuffer(
+                            outputByteBuffer,
+                            pendingPresentationTimeUs,
+                            pendingAccessUnitCount,
+                        )
+                        if (!consumed || outputByteBuffer.hasRemaining()) return false
+                    }
+                }
+            } else {
+                val consumed = delegate.handleBuffer(
+                    outputByteBuffer,
+                    pendingPresentationTimeUs,
+                    pendingAccessUnitCount,
+                )
+                if (!consumed || outputByteBuffer.hasRemaining()) {
+                    // Delegate still busy; backpressure to renderer
+                    return false
+                }
             }
         }
 
@@ -847,7 +899,9 @@ class PrecisionAudioSink(
         // silently skipped under bit-perfect: if any stage is engaged,
         // isBypassed() is false and the block is decoded and processed. Bit-
         // perfect still passes through untouched when every stage is idle.
-        if (inEncoding == outEncoding && (dsdDirect || dspChain.isBypassed()) && userGain >= 0.999f) {
+        if (inEncoding == outEncoding && (dsdDirect || dspChain.isBypassed()) && userGain >= 0.999f &&
+            !(exclusiveActive && !bitPerfect())
+        ) {
             timestampedInputTimeUs = C.TIME_UNSET
             framesEmittedForInput = 0L
             if (!inputBuffer.hasRemaining()) return true
@@ -969,15 +1023,29 @@ class PrecisionAudioSink(
             pendingAccessUnitCount = blockAccessUnits
             framesEmittedForInput += decodedFrames
 
-            val consumed = delegate.handleBuffer(
-                outputByteBuffer,
-                blockTimeUs,
-                blockAccessUnits,
-            )
-
-            if (!consumed || outputByteBuffer.hasRemaining()) {
-                // Delegate could not accept all output frames in this cycle
-                return false
+            if (exclusiveActive && !bitPerfect()) {
+                when (tryExclusiveProcessed(outputByteBuffer, blockTimeUs, outEncoding)) {
+                    ExclusiveOutcome.CONSUMED -> Unit
+                    ExclusiveOutcome.BACKPRESSURE -> return false
+                    ExclusiveOutcome.FALL_THROUGH -> {
+                        val consumed = delegate.handleBuffer(
+                            outputByteBuffer,
+                            blockTimeUs,
+                            blockAccessUnits,
+                        )
+                        if (!consumed || outputByteBuffer.hasRemaining()) return false
+                    }
+                }
+            } else {
+                val consumed = delegate.handleBuffer(
+                    outputByteBuffer,
+                    blockTimeUs,
+                    blockAccessUnits,
+                )
+                if (!consumed || outputByteBuffer.hasRemaining()) {
+                    // Delegate could not accept all output frames in this cycle
+                    return false
+                }
             }
         }
 

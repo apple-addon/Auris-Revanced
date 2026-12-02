@@ -83,6 +83,7 @@ class PawsHostRuntime(
     private var pcmOwner = 0
     /** Guards the one deferred DSPI control application per direct session. */
     private var controlsApplied = false
+    private var lastReverbValues: FloatArray? = null
     private var producedFrames = 0L
     private var sessionOpenedMs = 0L
     private var firstPacketLogged = false
@@ -1134,17 +1135,31 @@ class PawsHostRuntime(
             Int::class.javaPrimitiveType, Int::class.javaPrimitiveType,
             Int::class.javaPrimitiveType,
         )
-        check(method.invoke(pipeline, pluginId, 1, 0, if (enabled) 1 else 0, 0, 0, 0) as Boolean) {
-            "PAWS reverb enable was rejected"
+        if (!enabled) {
+            check(method.invoke(pipeline, pluginId, 1, 0, 0, 0, 0, 0) as Boolean) {
+                "PAWS reverb disable was rejected"
+            }
+            lastReverbValues = null
+            return
         }
-        if (enabled) {
-            values.forEachIndexed { index, value ->
-                val parameter = PAWS_REVERB_PARAMETER_IDS[index]
-                check(method.invoke(pipeline, pluginId, 2, 0, parameter, value.toRawBits(), 0, 0) as Boolean) {
-                    "PAWS reverb parameter $parameter was rejected"
-                }
+        // Size is a room rebuild parameter, not a live coefficient. The vendor
+        // ignores a new size on an already-running room; drop the room, write
+        // the seven values, then enable it again. Other knobs still update live.
+        val previous = lastReverbValues
+        val rebuild = previous == null || previous[5] != values[5]
+        if (rebuild) {
+            method.invoke(pipeline, pluginId, 1, 0, 0, 0, 0, 0)
+        }
+        values.forEachIndexed { index, value ->
+            val parameter = PAWS_REVERB_PARAMETER_IDS[index]
+            check(method.invoke(pipeline, pluginId, 2, 0, parameter, value.toRawBits(), 0, 0) as Boolean) {
+                "PAWS reverb parameter $parameter was rejected"
             }
         }
+        check(method.invoke(pipeline, pluginId, 1, 0, 1, 0, 0, 0) as Boolean) {
+            "PAWS reverb enable was rejected"
+        }
+        lastReverbValues = values.copyOf()
     }
 
     /** Returns bytes accepted by the lock-free native input ring for the current generation. */

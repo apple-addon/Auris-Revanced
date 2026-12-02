@@ -2,7 +2,7 @@
 
 Date: 2026-12-02
 Branch: `Exclusive-V2`
-APK under test: `0468d3b71b21540bbbbf5b01653e0b06029d1f9d642c11cc701179847b995cae`
+APK under test: `fd3108d4713230b4633a784293f45f5e06d68613f4d637519f907c7ddf319176`
 
 ## What changed
 
@@ -118,8 +118,10 @@ Measured with L = 440 Hz and R = 1 kHz.
   and no `SETTINGS.ROUTE: requestOutputReconfiguration` from the toggle.
 - HiBy PEQ is gone from the Audio hub (`AudioSettingsPage.PEQ` and
   `AudioSettingsDialog.HibyPeq` removed) and is disabled on engine load.
-- Bit-perfect and USB exclusive still bypass DSP, so their samples stay
-  untouched. The hub reports them as saved-only.
+- Bit-perfect still bypasses DSP and USB exclusive raw writes, so its samples
+  stay untouched. USB exclusive in UNIFIED_MASTER now runs the same exact
+  app-side DSP and sends the processed bytes to the DAC; only PURE_BIT_PERFECT
+  takes the untouched path.
 
 ## Reproduce
 

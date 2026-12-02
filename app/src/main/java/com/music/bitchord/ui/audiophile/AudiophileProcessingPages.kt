@@ -114,8 +114,9 @@ fun ResamplerSettingsPage(
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
         item {
             Text(
-                text = "On the phone speaker Android's audio mixer owns the output rate. " +
-                    "These settings apply to the HiBy USB reference output.",
+                text = "These are saved requests. This build does not run an arbitrary " +
+                    "output-rate converter: Android's mixer or the HiBy output owns the rate, " +
+                    "and source samples are never up/downsampled by the app.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -124,6 +125,15 @@ fun ResamplerSettingsPage(
         item { ResamplerTypeSection(settings, callbacks) }
         item { ResamplerFilterSection(settings, callbacks) }
         item { ResamplerDitherSection(settings, callbacks) }
+        item {
+            Text(
+                text = "Dither is stored as a preference; the current PCM path sends " +
+                    "32-bit float or integer PCM without app-side dither.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+        }
         item { AudiophileRestoreButton(callbacks.onRestoreDefaults) }
     }
 }
