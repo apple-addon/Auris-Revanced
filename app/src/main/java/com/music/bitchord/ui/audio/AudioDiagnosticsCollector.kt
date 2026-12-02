@@ -109,11 +109,10 @@ object AudioDiagnosticsCollector {
         }
     }
 
-    /** Real HiBy readbacks: the PEQ response plus every output-rule key. */
+    /** Real HiBy readbacks: every output-rule key. */
     private fun hibyReadbacks(): Map<String, NativeSettingState<*>> {
         val host = ReferenceEngineLoader.hibyHost ?: return emptyMap()
         val states = linkedMapOf<String, NativeSettingState<*>>()
-        runCatching { host.readPeqResponse() }.getOrNull()?.let { states[it.key] = it }
         HibyHostRuntime.OUTPUT_RULE_KEYS.forEach { key ->
             runCatching { host.outputRule(key) }.getOrNull()?.let { states[key] = it }
         }

@@ -42,7 +42,7 @@ import com.music.bitchord.ui.policy.buildAudioPipelineExtension
 
 /**
  * The hub's own dialogs. The editor dialogs of the frozen contract
- * (EqualizerHub, HibyMseb, HibyPeq, Reverb) are never drawn here: they launch
+ * (EqualizerHub, HibyMseb, Reverb) are never drawn here: they launch
  * the matching full-screen editor instead.
  */
 @Composable
@@ -55,7 +55,6 @@ internal fun AudioSettingsHubDialogs(
         when (state.activeDialog) {
             AudioSettingsDialog.EqualizerHub -> onLaunchEditor(AudioSettingsPage.EQUALIZER)
             AudioSettingsDialog.HibyMseb -> onLaunchEditor(AudioSettingsPage.MSEB)
-            AudioSettingsDialog.HibyPeq -> onLaunchEditor(AudioSettingsPage.PEQ)
             AudioSettingsDialog.Reverb -> onLaunchEditor(AudioSettingsPage.REVERB)
             else -> Unit
         }
@@ -81,7 +80,6 @@ internal fun AudioSettingsHubDialogs(
         )
         AudioSettingsDialog.EqualizerHub,
         AudioSettingsDialog.HibyMseb,
-        AudioSettingsDialog.HibyPeq,
         AudioSettingsDialog.Reverb,
         -> Unit
     }

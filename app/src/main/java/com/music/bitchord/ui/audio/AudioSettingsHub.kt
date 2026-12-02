@@ -69,7 +69,6 @@ private val EDITOR_PAGES: List<Pair<AudioSettingsPage, String>> = listOf(
     AudioSettingsPage.OUTPUT_ROUTE to "Output route",
     AudioSettingsPage.EQUALIZER to "Equalizer",
     AudioSettingsPage.MSEB to "MSEB",
-    AudioSettingsPage.PEQ to "PEQ",
     AudioSettingsPage.REVERB to "Reverb",
     AudioSettingsPage.BALANCE_TEMPO to "Balance & tempo",
     AudioSettingsPage.RESAMPLER to "Resampler",

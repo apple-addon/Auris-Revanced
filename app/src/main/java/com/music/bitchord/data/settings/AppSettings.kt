@@ -3561,35 +3561,6 @@ object AppSettings {
                 "f=${b.frequencyHz} g=${b.gainDb} q=${b.q} on=${b.enabled} shape=${b.shape}"
             }}]",
         )
-        // Mirror Poweramp bands into HiBy only when HiBy is the active engine.
-        // In PAWS_ONLY and CASCADE the PAWS graph already applies the same
-        // bands; mirroring caused double EQ (clipping) and a full engine reload
-        // on every Equ toggle (10 s Armed/silence).
-        val mirrorHibyPeq = referenceEngineMode.value == ReferenceEngineMode.HIBY
-        PawsTrace.event(
-            "UI.EQ",
-            "mirrorHibyPeq=$mirrorHibyPeq refMode=${referenceEngineMode.value} " +
-                "hibyPeqBefore=${hibyPeqState.value.enabled}",
-        )
-        val peq = PeqState(
-            enabled = normalized.equEnabled,
-            // Mirroring Poweramp bands into the HiBy PEQ must not rename the
-            // HiBy preset to a bogus "Poweramp EQ" label in the PEQ editor.
-            presetName = hibyPeqState.value.presetName,
-            preampDb = normalized.preampDb.coerceIn(-12f, 12f),
-            bands = normalized.bands.mapIndexed { index, band ->
-                com.music.bitchord.ui.reference.PeqBand(
-                    frequencyHz = band.frequencyHz,
-                    gainDb = (band.gainDb + when (index) {
-                        0 -> if (normalized.toneEnabled) normalized.bassGain * 12f else 0f
-                        normalized.bands.lastIndex -> if (normalized.toneEnabled) normalized.trebleGain * 12f else 0f
-                        else -> 0f
-                    }).coerceIn(-12f, 12f),
-                    q = band.q,
-                    enabled = band.enabled,
-                )
-            },
-        ).normalized()
         val balance = normalized.balance.coerceIn(-1f, 1f)
         val tempo = normalized.tempo.coerceIn(0.5f, 3f)
         val volume = normalized.volume.coerceIn(0f, 1f)
@@ -3601,20 +3572,17 @@ object AppSettings {
                     .putFloat(KEY_EQ_BALANCE, balance)
                     .putFloat(KEY_SPEED, tempo)
                     .putFloat(KEY_PLAYER_VOLUME, volume)
-                if (mirrorHibyPeq) editor.putString(KEY_HIBY_PEQ_STATE, encodePeqSnapshot(peq))
                 val committed = editor.commit()
                 if (!committed) return
             }
             powerampEqState.value = normalized
             normalizedPresetName?.let { powerampPresetName.value = it }
-            if (mirrorHibyPeq) hibyPeqState.value = peq
             equalizerBalance.value = balance
             playbackSpeed.value = tempo
             playerVolume.value = volume
             PawsTrace.event(
                 "UI.EQ",
                 "published equ=${powerampEqState.value.equEnabled} " +
-                    "hibyPeqAfter=${hibyPeqState.value.enabled} " +
                     "refMode=${referenceEngineMode.value}",
             )
         }
@@ -3627,16 +3595,6 @@ object AppSettings {
                 !prefs.edit().putString(KEY_HIBY_MSEB_STATE, encodeMsebSnapshot(normalized)).commit()
             ) return
             hibyMsebState.value = normalized
-        }
-    }
-
-    fun setHibyPeqState(value: PeqState) {
-        val normalized = value.normalized()
-        synchronized(audioSnapshotLock) {
-            if (::prefs.isInitialized &&
-                !prefs.edit().putString(KEY_HIBY_PEQ_STATE, encodePeqSnapshot(normalized)).commit()
-            ) return
-            hibyPeqState.value = normalized
         }
     }
 

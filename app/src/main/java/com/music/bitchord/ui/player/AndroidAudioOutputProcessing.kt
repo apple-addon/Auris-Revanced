@@ -53,7 +53,6 @@ import com.music.bitchord.playback.preset.PawsBandType
 import com.music.bitchord.playback.preset.PeqBand as WirePeqBand
 import com.music.bitchord.playback.preset.PeqPreset
 import com.music.bitchord.playback.preset.PeqV1Codec
-import com.music.bitchord.playback.reference.NativeSettingState
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
 import com.music.bitchord.playback.reference.isNativeLoadFailure
 import com.music.bitchord.ui.policy.ProviderAudioSurface
@@ -65,14 +64,8 @@ import com.music.bitchord.ui.reference.PowerampFilterShape
 import com.music.bitchord.ui.reference.PowerampPresetIdentity
 import com.music.bitchord.ui.reference.PowerampProcessingState
 import com.music.bitchord.ui.reference.HiByMsebSurface
-import com.music.bitchord.ui.reference.HiByPeqSurface
 import com.music.bitchord.ui.reference.HiByPresetAction
 import com.music.bitchord.ui.reference.MsebState
-import com.music.bitchord.ui.reference.PeqBand
-import com.music.bitchord.ui.reference.PeqDefaults
-import com.music.bitchord.ui.reference.PeqFilterType
-import com.music.bitchord.ui.reference.PeqResponsePlanes
-import com.music.bitchord.ui.reference.PeqState
 import com.music.bitchord.ui.reference.PowerampEqHub
 import com.music.bitchord.ui.reference.PowerampEqLauncherTile
 import com.music.bitchord.ui.reference.PowerampEqState
@@ -90,9 +83,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The reference editors the Audio hub can open directly. */
-enum class ReferenceAudioEditor { POWERAMP, MSEB, PEQ }
+enum class ReferenceAudioEditor { POWERAMP, MSEB }
 
-private enum class OutputEditor { NONE, POWERAMP, MSEB, PEQ }
+private enum class OutputEditor { NONE, POWERAMP, MSEB }
 
 /** Android-only launchers mounted by the shared output drawer; editors own full-window scrollers. */
 @Composable
@@ -107,7 +100,6 @@ fun AndroidAudioOutputProcessing(
     val poweramp by AppSettings.powerampEqState.collectAsStateWithLifecycle()
     val powerampPresetName by AppSettings.powerampPresetName.collectAsStateWithLifecycle()
     val mseb by AppSettings.hibyMsebState.collectAsStateWithLifecycle()
-    val peq by AppSettings.hibyPeqState.collectAsStateWithLifecycle()
     val referenceMode by AppSettings.referenceEngineMode.collectAsStateWithLifecycle()
     val qualityOptions by AppSettings.qualityOptions.collectAsStateWithLifecycle()
     val providerAxes by AppSettings.providerAxes.collectAsStateWithLifecycle()
@@ -118,7 +110,6 @@ fun AndroidAudioOutputProcessing(
             when (initialEditor) {
                 ReferenceAudioEditor.POWERAMP -> OutputEditor.POWERAMP
                 ReferenceAudioEditor.MSEB -> OutputEditor.MSEB
-                ReferenceAudioEditor.PEQ -> OutputEditor.PEQ
                 null -> OutputEditor.NONE
             },
         )
@@ -131,34 +122,9 @@ fun AndroidAudioOutputProcessing(
         onEditorDismiss?.invoke()
     }
     var powerampPresetId by remember { mutableStateOf("user") }
-    var peqBand by remember { mutableIntStateOf(0) }
     var importTarget by remember { mutableStateOf(OutputEditor.NONE) }
     var renameMseb by remember { mutableStateOf(false) }
-    var renamePeq by remember { mutableStateOf(false) }
     var renamePoweramp by remember { mutableStateOf(false) }
-
-    // Native peq_response (two contiguous planes) for the PEQ graph. Re-read
-    // whenever the editor is open and the saved PEQ state changes; the
-    // PlaybackService applies the state on its own coroutine, so the short
-    // delay lets that write land. Null falls back to the offline biquad preview.
-    var peqResponse by remember { mutableStateOf<PeqResponsePlanes?>(null) }
-    LaunchedEffect(editor, peq) {
-        if (editor != OutputEditor.PEQ) {
-            peqResponse = null
-            return@LaunchedEffect
-        }
-        val host = ReferenceEngineLoader.hibyHost ?: return@LaunchedEffect
-        peqResponse = withContext(Dispatchers.IO) {
-            delay(120)
-            when (val readback = runCatching { host.readPeqResponse() }.getOrNull()) {
-                is NativeSettingState.Verified -> PeqResponsePlanes(
-                    grid = readback.value.grid.toList(),
-                    gains = readback.value.response.toList(),
-                )
-                else -> null
-            }
-        }
-    }
 
     // Production AutoEq source: the packaged assets/auto_eq.db (17,703 rows,
     // user_version 1001), never a replacement DB. All rows are listed so every entry
@@ -169,36 +135,28 @@ fun AndroidAudioOutputProcessing(
 
     // UNIFIED_MASTER is live only while PAWS is in the graph and streaming. The hub must
     // say "Live" only then; saved-only modes must never masquerade as processed audio.
-    val powerampProcessing = when (referenceMode) {
-        ReferenceEngineMode.BIT_PERFECT -> PowerampProcessingState.SAVED_ONLY
-        // HiBy's own renderer is USB-only. On the speaker the same UI is live
-        // because PAWS carries the folded Poweramp/MSEB/PEQ graph.
-        ReferenceEngineMode.HIBY -> if (engineStatus.pawsOutputActive) {
-            PowerampProcessingState.LIVE
-        } else {
-            PowerampProcessingState.UNAVAILABLE
-        }
-        ReferenceEngineMode.POWERAMP, ReferenceEngineMode.HYBRID -> when {
-            engineStatus.pawsOutputActive -> PowerampProcessingState.LIVE
-            engineStatus.paws.state.isNativeLoadFailure() -> PowerampProcessingState.SAVED_ONLY
-            else -> PowerampProcessingState.ARMED
-        }
+    // The exact Poweramp/MSEB cascade is app-side on every PCM route. PAWS only
+    // carries tone/limiter/stereo/balance/tempo/reverb now, so "live" follows
+    // the PCM path rather than the old mode-specific PAWS-only check.
+    val powerampProcessing = when {
+        referenceMode == ReferenceEngineMode.BIT_PERFECT -> PowerampProcessingState.SAVED_ONLY
+        engineStatus.pawsOutputActive || engineStatus.hibyOutputActive -> PowerampProcessingState.LIVE
+        engineStatus.paws.state.isNativeLoadFailure() ||
+            engineStatus.hiby.state.isNativeLoadFailure() -> PowerampProcessingState.SAVED_ONLY
+        else -> PowerampProcessingState.ARMED
     }
     val powerampProcessingDetail = when (referenceMode) {
         ReferenceEngineMode.BIT_PERFECT ->
             "Bit-perfect bypasses DSP. EQ, tone, limiter, balance, stereo, tempo and reverb are stored but not processed."
-        ReferenceEngineMode.HIBY -> if (engineStatus.pawsOutputActive) {
-            "Phone speaker: PAWS carries the folded Poweramp/MSEB/PEQ graph. On USB, HiBy PEQ owns the chain."
-        } else {
-            "HiBy PEQ owns the chain on USB; on the phone speaker PAWS carries the DSP when playback starts."
-        }
+        ReferenceEngineMode.HIBY ->
+            "Exact Poweramp EQ, tone and MSEB run app-side on the HiBy output; PAWS limiter/stereo/reverb are not in this topology."
         ReferenceEngineMode.POWERAMP, ReferenceEngineMode.HYBRID -> when {
             engineStatus.paws.state.isNativeLoadFailure() ->
-                "PAWS failed to load (${engineStatus.paws.detail}). Values are stored but not processed."
+                "PAWS failed to load (${engineStatus.paws.detail}). The exact EQ, tone and MSEB still run app-side; PAWS limiter/stereo/reverb are unavailable."
             engineStatus.pawsOutputActive ->
-                "PAWS native active. EQ, preamp, tone, limiter, balance, stereo, tempo, mono and reverb are live PAWS controls."
+                "Exact app-side EQ, tone and MSEB active. Limiter, balance, stereo, tempo, mono and reverb use PAWS."
             else ->
-                "PAWS graph ready, waiting for PCM. Values apply when playback starts."
+                "Exact EQ/tone/MSEB ready; PAWS limiter/stereo/reverb apply when PCM starts."
         }
     }
 
@@ -298,7 +256,6 @@ fun AndroidAudioOutputProcessing(
 
     fun sharePoweramp() = shareText(poweramp.toPeqPreset(powerampPresetName).let(PeqV1Codec::generateContent), "Share PEQ preset")
     fun shareMseb() = shareText(mseb.toWirePreset().let(MsebV1Codec::generateContent), "Share MSEB preset")
-    fun sharePeq() = shareText(peq.toWirePreset().let(PeqV1Codec::generateContent), "Share PEQ preset")
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -320,7 +277,6 @@ fun AndroidAudioOutputProcessing(
                             powerampPresetId = "user"
                         }
                         OutputEditor.MSEB -> AppSettings.setHibyMsebState(MsebV1Codec.decode(content).toEditorState(mseb.enabled))
-                        OutputEditor.PEQ -> AppSettings.setHibyPeqState(PeqV1Codec.decode(content).toEditorState(peq.enabled))
                         OutputEditor.NONE -> Unit
                     }
                 }.onFailure { toast("Preset import failed: ${it.message ?: "unsupported data"}") }
@@ -347,8 +303,6 @@ fun AndroidAudioOutputProcessing(
     )
     val neutralMseb = AudioPreset("neutral", "Neutral", setOf(AudioPresetTag.BUILT_IN))
     val userMseb = AudioPreset("user", mseb.presetName, setOf(AudioPresetTag.USER))
-    val neutralPeq = AudioPreset("neutral", "Neutral", setOf(AudioPresetTag.BUILT_IN, AudioPresetTag.PARAMETRIC))
-    val userPeq = AudioPreset("user", peq.presetName, setOf(AudioPresetTag.USER, AudioPresetTag.PARAMETRIC), previewGainsDb = peq.bands.map { it.gainDb })
 
     ProviderAudioTheme(provider = providerAxes.ui, surface = ProviderAudioSurface.EQ) {
         Column(
@@ -379,13 +333,6 @@ fun AndroidAudioOutputProcessing(
                 onClick = { editor = OutputEditor.MSEB },
                 onLongClick = ::shareMseb,
             )
-            ReferenceLauncherTile(
-                title = "HiBy PEQ",
-                subtitle = "${peq.presetName} · ${if (peq.enabled) "On" else "Off"} · hold to share",
-                onClick = { editor = OutputEditor.PEQ },
-                onLongClick = ::sharePeq,
-                tuneIcon = true,
-            )
             }
 
             when (editor) {
@@ -400,9 +347,9 @@ fun AndroidAudioOutputProcessing(
                                     ReferenceEngineMode.POWERAMP ->
                                         "PAWS PCM: ${if (engineStatus.pawsOutputActive) "active" else "ready/not streaming"}. EQ, preamp, tone, limiter, balance, stereo, tempo, mono and reverb use original PAWS controls. Volume uses Auris PCM gain."
                                     ReferenceEngineMode.HIBY ->
-                                        "PEQ bands and preamp are set and read back through HiBy. Balance/volume use Auris PCM; tempo uses Media3. PAWS-only reverb, stereo and mono remain unapplied."
+                                        "Exact app-side EQ, tone and MSEB feed the HiBy PCM output. Balance/volume use Auris PCM; tempo uses Media3. PAWS-only reverb, stereo and mono remain unapplied."
                                     ReferenceEngineMode.HYBRID ->
-                                        "PAWS controls feed HiBy PCM16 output without mirrored double EQ. HiBy MSEB/PEQ stay independent and use native readback; volume uses Auris PCM gain."
+                                        "Exact app-side EQ, tone and MSEB feed the HiBy PCM output without double EQ; volume uses Auris PCM gain."
                                     ReferenceEngineMode.BIT_PERFECT ->
                                         "Bit-perfect bypasses DSP. Editor choices are saved but are not processing audio."
                                 } + (autoEqStatus?.let { " AutoEq: $it." } ?: ""),
@@ -511,65 +458,27 @@ fun AndroidAudioOutputProcessing(
                         }
                     }
                 }
-                OutputEditor.PEQ -> {
-                    ProviderAudioTheme(provider = providerAxes.ui, surface = ProviderAudioSurface.PEQ) {
-                        ReferenceFullScreenDialog(
-                            title = "HiBy PEQ",
-                            onDismissRequest = ::closeEditor,
-                        ) {
-                            EditorStatus(
-                                // Same contract as MSEB: no "Saved only" state.
-                                "HiBy SmartAv PEQ · ${engineStatus.hiby.detail}. " +
-                                    "Live PCM is routed through the HiBy engine whenever the module is ON.",
-                            )
-                            HiByPeqSurface(
-                                state = peq,
-                                presets = listOf(userPeq, neutralPeq),
-                                selectedBand = peqBand,
-                                onSelectedBandChange = { peqBand = it },
-                                onStateChange = AppSettings::setHibyPeqState,
-                                response = peqResponse,
-                                onPresetSelected = { preset ->
-                                    if (preset.id == "neutral") {
-                                        AppSettings.setHibyPeqState(PeqState(enabled = peq.enabled, presetName = "Neutral"))
-                                    }
-                                },
-                                onAction = { action ->
-                                    when (action) {
-                                        HiByPresetAction.SAVE -> {
-                                            AppSettings.setHibyPeqState(peq.copy(presetName = "User preset"))
-                                            toast("PEQ preset saved")
-                                        }
-                                        HiByPresetAction.IMPORT -> import(OutputEditor.PEQ)
-                                        HiByPresetAction.SHARE -> sharePeq()
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
                 OutputEditor.NONE -> Unit
             }
         }
     }
 
-    if (renamePoweramp || renameMseb || renamePeq) {
+    if (renamePoweramp || renameMseb) {
         val initial = when {
             renamePoweramp -> powerampPresetName
-            renameMseb -> mseb.presetName
-            else -> peq.presetName
+            else -> mseb.presetName
         }
         var name by remember(initial) { mutableStateOf(initial) }
         AlertDialog(
             onDismissRequest = {
-                renamePoweramp = false; renameMseb = false; renamePeq = false
+                renamePoweramp = false; renameMseb = false
             },
             title = { Text("Rename preset") },
             text = {
                 OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Name") })
             },
             dismissButton = {
-                TextButton(onClick = { renamePoweramp = false; renameMseb = false; renamePeq = false }) { Text("Cancel") }
+                TextButton(onClick = { renamePoweramp = false; renameMseb = false }) { Text("Cancel") }
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -578,10 +487,9 @@ fun AndroidAudioOutputProcessing(
                         when {
                             renamePoweramp -> AppSettings.setPowerampEqState(poweramp, clean)
                             renameMseb -> AppSettings.setHibyMsebState(mseb.copy(presetName = clean))
-                            renamePeq -> AppSettings.setHibyPeqState(peq.copy(presetName = clean))
                         }
                     }
-                    renamePoweramp = false; renameMseb = false; renamePeq = false
+                    renamePoweramp = false; renameMseb = false
                 }) { Text("Save") }
             },
         )
@@ -651,28 +559,6 @@ private fun PowerampEqState.toPeqPreset(name: String) = PeqPreset(
     },
 )
 
-private fun PeqState.toWirePreset() = PeqPreset(
-    name = presetName,
-    preampDb = preampDb.toDouble(),
-    bands = normalized().bands.map { band ->
-        WirePeqBand(
-            when (band.type) {
-                PeqFilterType.PEAK -> 0
-                PeqFilterType.LOW_SHELF -> 1
-                PeqFilterType.HIGH_SHELF -> 2
-                PeqFilterType.LOW_PASS -> 3
-                PeqFilterType.HIGH_PASS -> 4
-                PeqFilterType.NOTCH -> 5
-                PeqFilterType.BAND_PASS -> 6
-            },
-            band.frequencyHz.toDouble(),
-            band.enabled,
-            band.gainDb.toDouble(),
-            band.q.toDouble(),
-        )
-    },
-)
-
 private fun MsebState.toWirePreset() = MsebPreset(
     datalist = normalized().values.map { it.toInt().coerceIn(-100, 100) },
     range = range,
@@ -687,29 +573,6 @@ private fun MsebPreset.toEditorState(enabled: Boolean) = MsebState(
     preampDb = 0f,
     range = range,
     values = datalist.map { it.toFloat().coerceIn(-100f, 100f) },
-).normalized()
-
-private fun PeqPreset.toEditorState(enabled: Boolean) = PeqState(
-    enabled = enabled,
-    presetName = name.ifBlank { "Imported PEQ" },
-    preampDb = preampDb.toFloat(),
-    bands = bands.map { band ->
-        PeqBand(
-            frequencyHz = band.frequencyHz.toFloat(),
-            gainDb = band.gainDb.toFloat(),
-            q = band.q.toFloat(),
-            enabled = band.enabled,
-            type = when (band.type) {
-                1 -> PeqFilterType.LOW_SHELF
-                2 -> PeqFilterType.HIGH_SHELF
-                3 -> PeqFilterType.LOW_PASS
-                4 -> PeqFilterType.HIGH_PASS
-                5 -> PeqFilterType.NOTCH
-                6 -> PeqFilterType.BAND_PASS
-                else -> PeqFilterType.PEAK
-            },
-        )
-    },
 ).normalized()
 
 private fun PeqPreset.toPowerampState(current: PowerampEqState) = current.copy(

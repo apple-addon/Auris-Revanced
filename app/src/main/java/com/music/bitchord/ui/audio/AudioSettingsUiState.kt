@@ -24,7 +24,6 @@ enum class AudioSettingsPage {
     OUTPUT_ROUTE,
     EQUALIZER,
     MSEB,
-    PEQ,
     REVERB,
     BALANCE_TEMPO,
     RESAMPLER,
@@ -41,7 +40,6 @@ sealed interface AudioSettingsDialog {
     data class ConfirmModeSwitch(val from: AudioEngineMode, val to: AudioEngineMode) : AudioSettingsDialog
     data object EqualizerHub : AudioSettingsDialog
     data object HibyMseb : AudioSettingsDialog
-    data object HibyPeq : AudioSettingsDialog
     data object Reverb : AudioSettingsDialog
     data object AudioPipeline : AudioSettingsDialog
     data object Diagnostics : AudioSettingsDialog

@@ -102,7 +102,6 @@ private fun AudioSettingsPage.toTarget(): AudioEditorTarget? = when (this) {
     AudioSettingsPage.EQUALIZER ->
         AudioEditorTarget.Reference(ReferenceAudioEditor.POWERAMP, PowerampEqPage.EQUALIZER)
     AudioSettingsPage.MSEB -> AudioEditorTarget.Reference(ReferenceAudioEditor.MSEB)
-    AudioSettingsPage.PEQ -> AudioEditorTarget.Reference(ReferenceAudioEditor.PEQ)
     AudioSettingsPage.REVERB ->
         AudioEditorTarget.Reference(ReferenceAudioEditor.POWERAMP, PowerampEqPage.REVERB)
     AudioSettingsPage.BALANCE_TEMPO ->

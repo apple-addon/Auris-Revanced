@@ -60,9 +60,10 @@ class PawsDspMessagesTest {
         assertEquals(13, message.size)
         assertEquals(2, message[8])
         assertEquals(0, message[9])
-        // Vendor Band.y(F): gainDb / 15 clamped to [-1, 1].
-        assertEquals((-0.1f).toRawBits(), message[10])
+        // Native 0x15 gain unit is 12.5 dB (device-calibrated), not Band.y's
+        // 15 dB display divisor: +6 dB must arrive as +6.0 dB, not +5.0.
+        assertEquals((-1.5f / 12.5f).toRawBits(), message[10])
         assertEquals(1, message[11])
-        assertEquals((2f / 15f).toRawBits(), message[12])
+        assertEquals((2f / 12.5f).toRawBits(), message[12])
     }
 }

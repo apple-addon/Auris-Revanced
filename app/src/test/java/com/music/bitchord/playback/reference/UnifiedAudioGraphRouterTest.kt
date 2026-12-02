@@ -36,7 +36,7 @@ class UnifiedAudioGraphRouterTest {
         // No module switch on: the persisted topology decides.
         AppSettings.powerampEqState.value = PowerampEqState(equEnabled = false, toneEnabled = false)
         AppSettings.hibyMsebState.value = MsebState(enabled = false)
-        AppSettings.hibyPeqState.value = PeqState(enabled = false)
+        AppSettings.hibyMsebState.value = MsebState(enabled = false)
     }
 
     @After
@@ -94,7 +94,7 @@ class UnifiedAudioGraphRouterTest {
         AppSettings.unifiedMasterTopology.value = UnifiedMasterTopology.HIBY_ONLY
 
         // HiBy module ON: HiBy is in the graph even under a PAWS-ish preference.
-        AppSettings.hibyPeqState.value = PeqState(enabled = true)
+        AppSettings.hibyMsebState.value = MsebState(enabled = true)
         assertEquals(UnifiedAudioGraphRouter.GraphRoute.HIBY_DIRECT, router(hiby = true).resolve())
         assertEquals(ReferenceEngineMode.HIBY, router(hiby = true).loadMode())
 
@@ -104,7 +104,7 @@ class UnifiedAudioGraphRouterTest {
         assertEquals(ReferenceEngineMode.HYBRID, router(hiby = true).loadMode())
 
         // Only PAWS ON: PAWS route, never "Saved only".
-        AppSettings.hibyPeqState.value = PeqState(enabled = false)
+        AppSettings.hibyMsebState.value = MsebState(enabled = false)
         assertEquals(UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB, router().resolve())
         assertEquals(ReferenceEngineMode.POWERAMP, router().loadMode())
     }
@@ -163,9 +163,9 @@ class UnifiedAudioGraphRouterTest {
     fun `unified preamp is one-way at or below 0dB on both engines`() {
         val router = router()
         // HiBy host is not loaded in unit tests; the dB verdict is still applied.
-        assertEquals(0f, router.applyUnifiedPreampDb(9f, peqEnabled = true))
+        assertEquals(0f, router.applyUnifiedPreampDb(9f))
         assertEquals(1f, router.pawsPreampLinear) // 0dB -> unity, never a boost
-        assertEquals(-6f, router.applyUnifiedPreampDb(-6f, peqEnabled = true))
+        assertEquals(-6f, router.applyUnifiedPreampDb(-6f))
         assertTrue(router.pawsPreampLinear < 1f)
         assertTrue(router.pawsPreampLinear > 0f)
     }

@@ -201,11 +201,21 @@ object ReferenceEngineLoader {
             hibyRuntime = runtime
             runtime.initialize(context)
             runtime.applyOutputRules()
+            // HiBy PEQ is not part of this build's UI: Poweramp's parametric
+            // editor is the single PEQ. Explicitly disable the native PEQ so a
+            // vendor default or a legacy saved state cannot double-filter.
+            runCatching { runtime.setPeq(false, 0f, emptyArray()) }
+                .onFailure { PawsTrace.warn("HIBY", "PEQ disable failed: ${it.message}") }
+            // MSEB is now the app-side exact cascade on every route. Disable
+            // the vendor module explicitly so no persisted native state can
+            // double-process the same ten axes.
+            runCatching { runtime.setMseb(false, IntArray(10), 0f) }
+                .onFailure { PawsTrace.warn("HIBY", "MSEB disable failed: ${it.message}") }
             mutableStatus.value = mutableStatus.value.copy(
                 hiby = NativeEngineStatus(
                     NativeLoadState.LOADED_ACTIVE,
                     "libhibyservice.so, exact JNI hosts and four plugin links verified",
-                    setOf("MSEB", "PEQ Combined", "OtHiByTrackUtils", "DSD", "USB"),
+                    setOf("MSEB", "OtHiByTrackUtils", "DSD", "USB"),
                 ),
             )
             Log.i(TAG, "HIBY native core and live DSP host loaded")

@@ -48,9 +48,11 @@ object PawsDspMessages {
         result[8] = bands.size
         bands.forEachIndexed { index, band ->
             result[9 + index * 2] = index
-            // Vendor Band.y(F): X = clamp(gainDb / 15, min, 1.0), and u21 sends
-            // Band.X. Raw dB overdrives the DSPI by 15x and clips.
-            result[10 + index * 2] = (band.gainDb / 15f).coerceIn(-1f, 1f).toRawBits()
+            // The native 0x15 handler scales the normalized value by 12.5 dB,
+            // not by Band.y's 15 dB display divisor: +6 dB sent as 6/15 came
+            // back +5.0 dB on the device. Send dB/12.5 so the measured boost
+            // equals the requested boost exactly.
+            result[10 + index * 2] = (band.gainDb / 12.5f).coerceIn(-1f, 1f).toRawBits()
         }
         return result
     }

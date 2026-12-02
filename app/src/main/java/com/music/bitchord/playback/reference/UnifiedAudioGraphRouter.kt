@@ -150,9 +150,8 @@ class UnifiedAudioGraphRouter(
             eq.rightBands?.any { it.enabled && it.gainDb != 0f } == true
     }
 
-    /** Any HiBy MSEB/PEQ module switch ON means the HiBy engine must process live PCM. */
-    private fun hibyModulesOn(): Boolean =
-        AppSettings.hibyMsebState.value.enabled || AppSettings.hibyPeqState.value.enabled
+    /** The HiBy MSEB module is the only HiBy DSP module exposed to the UI. */
+    private fun hibyModulesOn(): Boolean = AppSettings.hibyMsebState.value.enabled
 
     /** Pure resolution, without side effects (tests). */
     fun resolve(): GraphRoute {
@@ -214,15 +213,11 @@ class UnifiedAudioGraphRouter(
 
     /**
      * Applies the one-way `<= 0 dB` preamp headroom for the unified graph.
-     *
-     * HiBy side goes through `peq_global_param_peq` ONLY
-     * ([HibyHostRuntime.setPeqGlobal], layout `[enable, preampDb, en_preamp]`);
-     * `peq_global_param` is never referenced. The PAWS side gets the same
-     * one-way headroom as a linear preamp `<= 1`. Returns the applied dB.
+     * HiBy PEQ was removed; MSEB is part of the app-side exact cascade.
+     * The PAWS side gets the same one-way headroom as a linear preamp `<= 1`.
      */
-    fun applyUnifiedPreampDb(requestedPreampDb: Float, peqEnabled: Boolean): Float {
+    fun applyUnifiedPreampDb(requestedPreampDb: Float): Float {
         val headroomDb = CascadeHeadroomCalculator.oneWayHeadroomDb(requestedPreampDb)
-        ReferenceEngineLoader.hibyHost?.setPeqGlobal(peqEnabled, headroomDb)
         pawsPreampLinear = CascadeHeadroomCalculator.headroomLinear(headroomDb)
         return headroomDb
     }

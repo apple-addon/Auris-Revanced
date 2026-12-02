@@ -284,12 +284,9 @@ class AurisAudioOutputProvider(
                 "HiBy native output does not support offload or tunneling"
             }
             if (cascade) {
-                // One-way <=0 dB headroom on the HiBy preamp, via
-                // peq_global_param_peq only (cascadeAndUiPreampBinding).
-                router.applyUnifiedPreampDb(
-                    AppSettings.hibyPeqState.value.preampDb,
-                    AppSettings.hibyPeqState.value.enabled,
-                )
+                // HiBy PEQ was removed; the exact app-side EQ/MSEB owns preamp and headroom.
+                // Keep the one-way headroom at unity for the cascade gate.
+                router.applyUnifiedPreampDb(0f)
             }
             if (HibyNativeTrackWriter.configure(
                     outputConfig.sampleRate,

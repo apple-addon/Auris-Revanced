@@ -393,6 +393,7 @@ class AurisAudioOutputProviderTest {
         AppSettings.unifiedMasterTopology.value = UnifiedMasterTopology.CASCADE
         // Both engines have modules ON: the only honest route is the cascade.
         AppSettings.powerampEqState.value = PowerampEqState(equEnabled = true, toneEnabled = false)
+        AppSettings.hibyMsebState.value = MsebState(enabled = true)
         val provider = provider()
         try {
             // The cascade transport is S32_LE: whatever integer PCM Media3

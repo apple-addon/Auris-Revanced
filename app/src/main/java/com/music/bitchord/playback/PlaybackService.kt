@@ -120,19 +120,17 @@ import com.music.bitchord.playback.policy.ReplayGainSource as PolicyReplayGainSo
 import com.music.bitchord.ui.audiophile.ReplayGainMode
 import com.music.bitchord.ui.audiophile.ReplayGainSource as UiReplayGainSource
 import com.music.bitchord.ui.reference.MsebState
-import com.music.bitchord.ui.reference.PeqState
 import com.music.bitchord.ui.reference.PowerampEqState
 import com.music.bitchord.playback.reference.AurisAudioOutputProvider
 import com.music.bitchord.playback.reference.HibyNativeTrackWriter
 import com.music.bitchord.playback.reference.NativeLoadState
 import com.music.bitchord.playback.reference.NativeSettingState
 import com.music.bitchord.playback.reference.NativeStreamState
+import com.music.bitchord.playback.reference.ReferenceDiagnostics
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
-import com.music.bitchord.playback.reference.SpeakerHibyEq
 import com.music.bitchord.playback.reference.UnifiedAudioGraphRouter
 import com.music.bitchord.playback.reference.describe
 import com.music.bitchord.playback.reference.isNativeLoadFailure
-import com.music.bitchord.playback.reference.toHibyNativeFilterValue
 import com.music.bitchord.playback.reference.paws.PawsControlState
 import com.music.bitchord.playback.reference.paws.PawsEqBand
 import com.music.bitchord.playback.reference.paws.PawsTrace
@@ -380,8 +378,8 @@ private fun Song.canStartStation(): Boolean =
 private data class PawsControlInput(
     val eq: PowerampEqState,
     val mseb: MsebState,
-    val peq: PeqState,
     val pawsState: NativeLoadState,
+    val selfTest: Boolean = false,
 )
 
 class PlaybackService : MediaLibraryService() {
@@ -8739,8 +8737,6 @@ class PlaybackService : MediaLibraryService() {
     private data class ModuleRouting(
         val mode: AudioEngineMode,
         val topology: UnifiedMasterTopology,
-        val hibyMseb: Boolean,
-        val hibyPeq: Boolean,
     )
 
     private fun observeSettings() {
@@ -8755,19 +8751,15 @@ class PlaybackService : MediaLibraryService() {
             combine(
                 AppSettings.audioEngineMode,
                 AppSettings.unifiedMasterTopology,
-                AppSettings.hibyMsebState,
-                AppSettings.hibyPeqState,
-            ) { mode, topology, mseb, peq ->
-                // PAWS EQ/tone/limiter changes are live parameter updates via
-                // setControls; they must never reload the engine or rebuild the
-                // sink (that caused the 5 s Armed stall and full teardown).
-                ModuleRouting(mode, topology, mseb.enabled, peq.enabled)
+            ) { mode, topology ->
+                // EQ/MSEB are purchased by the app-side exact cascade; toggling
+                // either must never reload an engine or rebuild the sink.
+                ModuleRouting(mode, topology)
             }.distinctUntilChanged().collect { routing ->
                 val mode = routing.mode
                 PawsTrace.event(
                     "SETTINGS.ROUTE",
                     "emit mode=$mode topology=${routing.topology} " +
-                        "hibyMseb=${routing.hibyMseb} hibyPeq=${routing.hibyPeq} " +
                         "loadMode=${graphRouter.loadMode()} initial=$initialReferenceSettings",
                 )
                 withContext(Dispatchers.IO) {
@@ -8830,122 +8822,36 @@ class PlaybackService : MediaLibraryService() {
         }
         scope.launch {
             combine(
-                AppSettings.hibyMsebState,
-                AppSettings.hibyPeqState,
-                ReferenceEngineLoader.status,
-            ) { mseb, peq, snapshot -> Triple(mseb, peq, snapshot.hiby.state) }
-                .distinctUntilChanged()
-                .collect { (mseb, peq, _) ->
-                    val loadMode = graphRouter.loadMode()
-                    PawsTrace.event(
-                        "HIBY",
-                        "state mseb=${mseb.enabled} peq=${peq.enabled} bands=${peq.bands.size} " +
-                            "loadMode=$loadMode engine=${AppSettings.audioEngineMode.value}",
-                    )
-                    // PAWS_ONLY must never apply HiBy PEQ/MSEB: it would double-EQ
-                    // the PAWS graph and it is what produced the peq_global_param_pos
-                    // readback failure. HiBy is only in the graph for HIBY/CASCADE.
-                    if (AppSettings.audioEngineMode.value != AudioEngineMode.UNIFIED_MASTER ||
-                        loadMode == ReferenceEngineMode.POWERAMP
-                    ) {
-                        PawsTrace.event("HIBY", "skip apply: HiBy not in the active graph")
-                        return@collect
-                    }
-                    withContext(Dispatchers.IO) {
-                        runCatching {
-                            val host = ReferenceEngineLoader.hibyHost ?: return@runCatching
-                            val msebResult = host.setMseb(
-                                mseb.enabled,
-                                IntArray(mseb.values.size) { index -> mseb.values[index].roundToInt() },
-                                mseb.preampDb,
-                            )
-                            val peqResult = host.setPeq(
-                                peq.enabled,
-                                peq.preampDb,
-                                peq.bands.map { band ->
-                                    // HiBy peq_param caller order: on, Hz, Q, gain dB, filter.
-                                    // The runtime prepends the band index, so the native
-                                    // array is [index, on, Hz, Q, gain, type] — Q before gain.
-                                    // Only filter values 0..2 are verified; unverified UI
-                                    // types fall back to Peaking via toHibyNativeFilterValue.
-                                    floatArrayOf(
-                                        if (band.enabled) 1f else 0f,
-                                        band.frequencyHz,
-                                        band.q,
-                                        band.gainDb,
-                                        band.type.toHibyNativeFilterValue().toFloat(),
-                                    )
-                                }.toTypedArray(),
-                            )
-                            // Readback mismatches and errors come back as states,
-                            // not exceptions: surface them as failure text only.
-                            val failure = msebResult.failureText() ?: peqResult.failureText()
-                            PawsTrace.event(
-                                "HIBY",
-                                "applied msebFailure=${msebResult.failureText()} " +
-                                    "peqFailure=${peqResult.failureText()}",
-                            )
-                            if (failure != null) {
-                                ReferenceEngineLoader.markHibyOutput(
-                                    NativeStreamState.FAILED,
-                                    "INIT FAILED: $failure",
-                                )
-                            }
-                        }.onFailure {
-                            ReferenceEngineLoader.markHibyOutput(NativeStreamState.FAILED, "INIT FAILED: ${it.message}")
-                        }
-                    }
-                }
-        }
-        scope.launch {
-            combine(
                 AppSettings.powerampEqState,
                 AppSettings.hibyMsebState,
-                AppSettings.hibyPeqState,
                 ReferenceEngineLoader.status,
-            ) { eq, mseb, peq, snapshot ->
-                PawsControlInput(eq, mseb, peq, snapshot.paws.state)
+                ReferenceDiagnostics.selfTestActive,
+            ) { eq, mseb, snapshot, selfTest ->
+                PawsControlInput(eq, mseb, snapshot.paws.state, selfTest)
             }
                 .distinctUntilChanged()
                 .collect { input ->
+                    // The debug self-test owns the single PAWS graph while it
+                    // measures; the live settings must not overwrite a scenario.
+                    if (input.selfTest) return@collect
                     val eq = input.eq
                     val mseb = input.mseb
-                    val peq = input.peq
-                    val speaker = graphRouter.currentRoute() ==
-                        UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK
-                    val bands = if (speaker) {
-                        SpeakerHibyEq.bands(eq, mseb, peq)
-                    } else {
-                        eq.bands.map { band ->
-                            PawsEqBand(
-                                frequencyHz = band.frequencyHz.roundToInt(),
-                                gainDb = band.gainDb,
-                                q = band.q,
-                                // Native DSPI accepts types 0..5 only; the
-                                // seventh UI shape (Band pass) would make the
-                                // whole 0x14 structure fail validation.
-                                type = band.shape.ordinal.coerceIn(0, 5),
-                                enabled = eq.equEnabled && band.enabled,
-                                parametric = eq.parametricMode,
-                            )
-                        }
-                    }
-                    val hibySpeaker = speaker && (mseb.enabled || peq.enabled)
-                    val equEnabled = eq.equEnabled || hibySpeaker
-                    // The extra headroom is only for the software HiBy curve;
-                    // plain Poweramp EQ keeps its existing preamp behaviour.
-                    val preampLinear = if (hibySpeaker) {
-                        // The app scales the input instead: the vendor's
-                        // preamp is not guaranteed to sit before its S16
-                        // quantizer, and a +7 dB PEQ band clipped there.
-                        val headroom = SpeakerHibyEq.preampLinear(eq, mseb, peq)
-                        SpeakerHibyEq.appliedHeadroom = headroom
-                        PawsTrace.event("SETTINGS.PAWS", "software headroom=$headroom")
-                        1f
-                    } else {
-                        SpeakerHibyEq.appliedHeadroom = 1f
-                        10f.pow(eq.preampDb / 20f).coerceIn(0f, 1f)
-                    }
+                    // The app's exact RBJ cascade owns every EQ band
+                    // (Poweramp and MSEB) on every PCM route. PAWS keeps one
+                    // disabled slot so the DSPI structure stays valid, and
+                    // applies only tone/limiter/stereo/balance/reverb.
+                    val bands = listOf(
+                        PawsEqBand(
+                            frequencyHz = 1_000,
+                            gainDb = 0f,
+                            q = 1f,
+                            type = 2,
+                            enabled = false,
+                            parametric = false,
+                        ),
+                    )
+                    val equEnabled = false
+                    val preampLinear = 1f
                     PawsTrace.event(
                         "SETTINGS.PAWS",
                         "poweramp state equ=${eq.equEnabled} tone=${eq.toneEnabled} " +
@@ -8953,7 +8859,7 @@ class PlaybackService : MediaLibraryService() {
                             "preamp=${eq.preampDb} bass=${eq.bassGain} treble=${eq.trebleGain} " +
                             "width=${eq.stereoWidth} balance=${eq.balance} mono=${eq.monoEnabled} " +
                             "tempo=${eq.tempo} reverb=${eq.reverb.enabled} bands=${eq.bands.size} " +
-                            "speaker=$speaker hibyMseb=${mseb.enabled} hibyPeq=${peq.enabled}",
+                            "hibyMseb=${mseb.enabled}",
                     )
                     withContext(Dispatchers.IO) {
                         runCatching {

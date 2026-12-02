@@ -12,6 +12,7 @@ import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.data.settings.UnifiedMasterTopology
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
+import com.music.bitchord.playback.reference.ExactParametricEq
 import com.music.bitchord.playback.reference.paws.PawsNativeProcessor
 
 /**
@@ -55,6 +56,7 @@ class DspChain(
     val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
     val loudness: LoudnessProcessor = LoudnessProcessor(),
     val paws: PawsNativeProcessor = PawsNativeProcessor(),
+    private val exactEq: ExactParametricEq = ExactParametricEq(),
     /**
      * Stage-1 legacy isolation: when true the legacy built-in EQ, the custom
      * DSP processors and JamesDSP are hard-disconnected from the active
@@ -91,6 +93,9 @@ class DspChain(
             transition.configure(sampleRate, channelCount)
             loudness.configure(sampleRate, channelCount)
         }
+        // The exact RBJ EQ is the single Poweramp/MSEB EQ on every PCM route
+        // (speaker, Bluetooth, USB PAWS, HiBy), not just the phone speaker.
+        exactEq.configure(sampleRate, channelCount)
         if (pawsRequested()) {
             paws.configure(sampleRate, channelCount)
         }
@@ -132,6 +137,21 @@ class DspChain(
 
     private fun jamesDspSuppressed(): Boolean = pawsRequested()
 
+    /** Whether the exact EQ has anything to apply, so the sink cannot skip it. */
+    private fun exactEqActive(): Boolean {
+        if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) return false
+        val eq = AppSettings.powerampEqState.value
+        val mseb = AppSettings.hibyMsebState.value
+        val poweramp = (eq.equEnabled && (
+            eq.preampDb != 0f ||
+                eq.bands.any { it.enabled && it.gainDb != 0f } ||
+                eq.leftBands?.any { it.enabled && it.gainDb != 0f } == true ||
+                eq.rightBands?.any { it.enabled && it.gainDb != 0f } == true
+            )) || (eq.toneEnabled && (eq.bassGain != 0f || eq.trebleGain != 0f))
+        val hiby = mseb.enabled && (mseb.preampDb != 0f || mseb.values.any { it != 0f })
+        return poweramp || hiby
+    }
+
     /** Opens the graph on the audible side of a handoff, once it is audible. */
     private fun ensurePawsConfigured(block: AudioBlock) {
         if (paws.isConfigured) return
@@ -141,9 +161,9 @@ class DspChain(
 
     fun isBypassed(): Boolean {
         if (isolateLegacy) {
-            // Hard-disconnected legacy stages are never engaged, so only the
-            // PAWS tap can keep the chain out of bypass.
-            return currentSampleRate > 0 && !pawsRequested()
+            // Hard-disconnected legacy stages are never engaged; the exact EQ
+            // and the PAWS tap are the only stages that can alter the block.
+            return currentSampleRate > 0 && !pawsRequested() && !exactEqActive()
         }
         return currentSampleRate > 0 &&
             sing.level <= 0.001f &&
@@ -181,7 +201,16 @@ class DspChain(
 
         if (isolateLegacy) {
             // Stage-1: legacy EQ / custom DSP / JamesDSP are hard-disconnected
-            // from the active chain; only the unified graph's PAWS tap runs.
+            // from the active chain. The exact RBJ cascade is the single EQ on
+            // every route; PAWS keeps tone/limiter/stereo/reverb, and its
+            // three-shape DSPI EQ is kept flat.
+            if (AppSettings.audioEngineMode.value != AudioEngineMode.PURE_BIT_PERFECT) {
+                exactEq.process(
+                    block,
+                    AppSettings.powerampEqState.value,
+                    AppSettings.hibyMsebState.value,
+                )
+            }
             if (pawsRequested()) {
                 ensurePawsConfigured(block)
                 paws.process(block)
@@ -214,6 +243,7 @@ class DspChain(
         spatial.flush()
         equalizer.flush()
         jamesDsp.flush()
+        exactEq.reset()
         if (pawsRequested()) {
             paws.flush()
         } else if (paws.isConfigured) {
@@ -231,6 +261,7 @@ class DspChain(
         simAtmos.reset()
         equalizer.reset()
         jamesDsp.reset()
+        exactEq.reset()
         paws.reset()
         transition.reset()
         loudness.reset()

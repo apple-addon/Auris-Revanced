@@ -774,13 +774,15 @@ class PawsHostRuntime(
             // rejects the gain pairs (observed on device).
             if (sinkMode == PawsSinkMode.SINK_TAP) {
                 // The output is started and the tap ref is valid; try the real
-                // controls now. A rejection falls back to pipeline defaults
-                // without aborting the audio path.
-                runCatching { applyDesiredControls() }
+                // controls now. The vendor DSP thread can still reject the
+                // band structure before it has consumed PCM, so leave the
+                // retry armed: applyDeferredControls() runs after every write
+                // until one attempt succeeds.
+                controlsApplied = runCatching { applyDesiredControls() }
                     .onFailure {
                         Log.w(TAG, "PAWS controls deferred: ${rootReason(it)}")
-                        controlsApplied = false
                     }
+                    .isSuccess
             } else {
                 controlsApplied = false
             }
@@ -831,10 +833,12 @@ class PawsHostRuntime(
     @Synchronized
     fun applyDeferredControls(ownerToken: Int) {
         val session = sessions.current() ?: return
-        if (pcmOwner != ownerToken || session.sinkMode != PawsSinkMode.SINK_DIRECT || controlsApplied) return
-        controlsApplied = true
-        runCatching { applyDesiredControls() }
-            .onFailure { Log.w(TAG, "PAWS deferred controls rejected; pipeline defaults stay: ${rootReason(it)}") }
+        if (pcmOwner != ownerToken || controlsApplied) return
+        controlsApplied = runCatching { applyDesiredControls() }
+            .onFailure {
+                Log.w(TAG, "PAWS deferred controls rejected; retrying on the next block: ${rootReason(it)}")
+            }
+            .isSuccess
     }
 
     /**
@@ -1032,11 +1036,13 @@ class PawsHostRuntime(
         // host revision may have left X without the tone prefix.
         val bass = eq.javaClass.getField("x").get(eq)
         val treble = eq.javaClass.getField("y").get(eq)
-        setGain.invoke(bass, controls.bassGain)
-        setGain.invoke(treble, controls.trebleGain)
+        // Band.y takes dB, not the UI's 0..1 fraction. Passing 1.0 stored
+        // X=1/15 and made a 100% tone knob about 0.8 dB.
+        setGain.invoke(bass, controls.bassGain * TONE_MAX_DB)
+        setGain.invoke(treble, controls.trebleGain * TONE_MAX_DB)
         val full = ArrayList<PawsEqBand>(controls.bands.size + 2)
-        full += toneBand(bass, controls.toneEnabled, enabledField)
-        full += toneBand(treble, controls.toneEnabled, enabledField)
+        full += toneBand(bass, controls.toneEnabled, enabledField, controls.bassGain * TONE_MAX_DB)
+        full += toneBand(treble, controls.toneEnabled, enabledField, controls.trebleGain * TONE_MAX_DB)
 
         val array = java.lang.reflect.Array.newInstance(bandClass, controls.bands.size + 2)
         java.lang.reflect.Array.set(array, 0, bass)
@@ -1072,18 +1078,12 @@ class PawsHostRuntime(
         band: Any,
         enabled: Boolean,
         enabledField: java.lang.reflect.Field,
+        gainDb: Float,
     ): PawsEqBand {
         enabledField.setBoolean(band, enabled)
         val type = (band.javaClass.getMethod("A").invoke(band) as Int).coerceIn(0, 5)
         val frequency = band.javaClass.getMethod("B").invoke(band) as Int
         val q = band.javaClass.getMethod("А").invoke(band) as Float
-        // Band.X is the normalized dB/15 value; convert back so eqGains divides
-        // it by 15 exactly once.
-        val gainDb = try {
-            band.javaClass.getField("X").getFloat(band) * 15f
-        } catch (_: Throwable) {
-            0f
-        }
         return PawsEqBand(
             frequencyHz = frequency,
             gainDb = gainDb,
@@ -1405,6 +1405,8 @@ class PawsHostRuntime(
         const val TAG = "PawsHostRuntime"
         /** Sentinel for a direct session: PAWS owns the output, no sample is pulled. */
         private const val DIRECT_SESSION_REF = 1L
+        /** Native 0x15 gain unit (12.5 dB), also the tone knob's full-scale boost. */
+        private const val TONE_MAX_DB = 12.5f
         private const val CC_OUTPUT_INIT_VA = 0x31b210L
         private const val CC_OUTPUT_UNIQ = "com.auris.audioplayer/output.cc"
         /** Vendor output.cc default is 1800 ms; this is the start/seek silence. */

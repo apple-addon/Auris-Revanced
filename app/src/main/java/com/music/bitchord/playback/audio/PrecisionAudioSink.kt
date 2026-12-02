@@ -273,10 +273,8 @@ class PrecisionAudioSink(
             when (router.currentRoute()) {
                 UnifiedAudioGraphRouter.GraphRoute.HIBY_DIRECT,
                 UnifiedAudioGraphRouter.GraphRoute.CASCADE ->
-                    router.applyUnifiedPreampDb(
-                        AppSettings.hibyPeqState.value.preampDb,
-                        AppSettings.hibyPeqState.value.enabled,
-                    )
+                    // HiBy PEQ was removed; the exact app-side EQ/MSEB owns preamp and headroom.
+                    router.applyUnifiedPreampDb(0f)
                 else -> Unit
             }
         }
@@ -929,7 +927,7 @@ class PrecisionAudioSink(
                 graphRouter?.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.CASCADE
             ) {
                 val decision = CascadeHeadroomCalculator.decideFloat32ToS32(
-                    AppSettings.hibyPeqState.value.preampDb,
+                    0f,
                     audioBlock.samples,
                     0,
                     audioBlock.sampleCount,
