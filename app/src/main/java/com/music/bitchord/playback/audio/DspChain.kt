@@ -69,6 +69,12 @@ class DspChain(
      * so the idle half of a gapless handoff must not open a competing session.
      */
     private val audible: () -> Boolean = { true },
+    /**
+     * True while the live output is the phone speaker / Bluetooth AudioTrack
+     * path. HiBy's native renderer is USB-only, so on this route PAWS is the
+     * only DSP that can make MSEB/PEQ audible.
+     */
+    private val speakerOutput: () -> Boolean = { false },
 ) : FloatAudioProcessor {
 
     private var currentSampleRate: Int = 0
@@ -115,7 +121,10 @@ class DspChain(
             // A loaded host is the precondition: without it the tap fails
             // closed (bypass) and telemetry carries the INIT FAILED detail.
             ReferenceEngineLoader.pawsHost != null &&
-            (AppSettings.referenceEngineMode.value == ReferenceEngineMode.POWERAMP ||
+            // On the speaker the native HiBy renderer is not in the path; PAWS
+            // carries the software MSEB/PEQ curve instead of going silent.
+            (speakerOutput() ||
+                AppSettings.referenceEngineMode.value == ReferenceEngineMode.POWERAMP ||
                 AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID ||
                 // 2-mode schema: UNIFIED_MASTER with PAWS in the graph (PAWS_ONLY
                 // or the S32_LE cascade) runs the PAWS tap.

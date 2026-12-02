@@ -119,12 +119,16 @@ import com.music.bitchord.playback.policy.ReplayGainTagParser
 import com.music.bitchord.playback.policy.ReplayGainSource as PolicyReplayGainSource
 import com.music.bitchord.ui.audiophile.ReplayGainMode
 import com.music.bitchord.ui.audiophile.ReplayGainSource as UiReplayGainSource
+import com.music.bitchord.ui.reference.MsebState
+import com.music.bitchord.ui.reference.PeqState
+import com.music.bitchord.ui.reference.PowerampEqState
 import com.music.bitchord.playback.reference.AurisAudioOutputProvider
 import com.music.bitchord.playback.reference.HibyNativeTrackWriter
 import com.music.bitchord.playback.reference.NativeLoadState
 import com.music.bitchord.playback.reference.NativeSettingState
 import com.music.bitchord.playback.reference.NativeStreamState
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
+import com.music.bitchord.playback.reference.SpeakerHibyEq
 import com.music.bitchord.playback.reference.UnifiedAudioGraphRouter
 import com.music.bitchord.playback.reference.describe
 import com.music.bitchord.playback.reference.isNativeLoadFailure
@@ -373,6 +377,13 @@ private fun Song.canStartStation(): Boolean =
  * whole life; [CrossfadeController] rides on top of it as volume automation.
  */
 @UnstableApi
+private data class PawsControlInput(
+    val eq: PowerampEqState,
+    val mseb: MsebState,
+    val peq: PeqState,
+    val pawsState: NativeLoadState,
+)
+
 class PlaybackService : MediaLibraryService() {
 
     private var mediaSession: MediaLibrarySession? = null
@@ -8119,6 +8130,9 @@ class PlaybackService : MediaLibraryService() {
                 loudness = loudness,
                 isolateLegacy = true,
                 audible = { transition === activeFilter },
+                speakerOutput = {
+                    graphRouter.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK
+                },
             )
             return PrecisionAudioSink(
                 delegate = defaultSink,
@@ -8886,17 +8900,60 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             combine(
                 AppSettings.powerampEqState,
+                AppSettings.hibyMsebState,
+                AppSettings.hibyPeqState,
                 ReferenceEngineLoader.status,
-            ) { eq, snapshot -> eq to snapshot.paws.state }
+            ) { eq, mseb, peq, snapshot ->
+                PawsControlInput(eq, mseb, peq, snapshot.paws.state)
+            }
                 .distinctUntilChanged()
-                .collect { (eq, _) ->
+                .collect { input ->
+                    val eq = input.eq
+                    val mseb = input.mseb
+                    val peq = input.peq
+                    val speaker = graphRouter.currentRoute() ==
+                        UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK
+                    val bands = if (speaker) {
+                        SpeakerHibyEq.bands(eq, mseb, peq)
+                    } else {
+                        eq.bands.map { band ->
+                            PawsEqBand(
+                                frequencyHz = band.frequencyHz.roundToInt(),
+                                gainDb = band.gainDb,
+                                q = band.q,
+                                // Native DSPI accepts types 0..5 only; the
+                                // seventh UI shape (Band pass) would make the
+                                // whole 0x14 structure fail validation.
+                                type = band.shape.ordinal.coerceIn(0, 5),
+                                enabled = eq.equEnabled && band.enabled,
+                                parametric = eq.parametricMode,
+                            )
+                        }
+                    }
+                    val hibySpeaker = speaker && (mseb.enabled || peq.enabled)
+                    val equEnabled = eq.equEnabled || hibySpeaker
+                    // The extra headroom is only for the software HiBy curve;
+                    // plain Poweramp EQ keeps its existing preamp behaviour.
+                    val preampLinear = if (hibySpeaker) {
+                        // The app scales the input instead: the vendor's
+                        // preamp is not guaranteed to sit before its S16
+                        // quantizer, and a +7 dB PEQ band clipped there.
+                        val headroom = SpeakerHibyEq.preampLinear(eq, mseb, peq)
+                        SpeakerHibyEq.appliedHeadroom = headroom
+                        PawsTrace.event("SETTINGS.PAWS", "software headroom=$headroom")
+                        1f
+                    } else {
+                        SpeakerHibyEq.appliedHeadroom = 1f
+                        10f.pow(eq.preampDb / 20f).coerceIn(0f, 1f)
+                    }
                     PawsTrace.event(
                         "SETTINGS.PAWS",
                         "poweramp state equ=${eq.equEnabled} tone=${eq.toneEnabled} " +
                             "limit=${eq.limiterEnabled} par=${eq.parametricMode} " +
                             "preamp=${eq.preampDb} bass=${eq.bassGain} treble=${eq.trebleGain} " +
                             "width=${eq.stereoWidth} balance=${eq.balance} mono=${eq.monoEnabled} " +
-                            "tempo=${eq.tempo} reverb=${eq.reverb.enabled} bands=${eq.bands.size}",
+                            "tempo=${eq.tempo} reverb=${eq.reverb.enabled} bands=${eq.bands.size} " +
+                            "speaker=$speaker hibyMseb=${mseb.enabled} hibyPeq=${peq.enabled}",
                     )
                     withContext(Dispatchers.IO) {
                         runCatching {
@@ -8906,23 +8963,11 @@ class PlaybackService : MediaLibraryService() {
                             // the host and never collapsed into one master flag.
                             host.setControls(
                                 PawsControlState(
-                                    bands = eq.bands.map { band ->
-                                        PawsEqBand(
-                                            frequencyHz = band.frequencyHz.roundToInt(),
-                                            gainDb = band.gainDb,
-                                            q = band.q,
-                                            // Native DSPI accepts types 0..5 only; the
-                                            // seventh UI shape (Band pass) would make the
-                                            // whole 0x14 structure fail validation.
-                                            type = band.shape.ordinal.coerceIn(0, 5),
-                                            enabled = eq.equEnabled && band.enabled,
-                                            parametric = eq.parametricMode,
-                                        )
-                                    },
+                                    bands = bands,
                                     // One-way <=0 dB headroom on the PAWS preamp:
                                     // linear gain may only attenuate (<=1), never boost.
-                                    preampLinear = 10f.pow(eq.preampDb / 20f).coerceIn(0f, 1f),
-                                    equEnabled = eq.equEnabled,
+                                    preampLinear = preampLinear,
+                                    equEnabled = equEnabled,
                                     toneEnabled = eq.toneEnabled,
                                     limiterEnabled = eq.limiterEnabled,
                                     bassGain = eq.bassGain,

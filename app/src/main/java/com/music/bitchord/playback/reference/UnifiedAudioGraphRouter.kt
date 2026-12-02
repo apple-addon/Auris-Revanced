@@ -117,6 +117,12 @@ class UnifiedAudioGraphRouter(
 
     /** Which legacy reference mode the router needs loaded for the current module switches. */
     fun loadMode(): ReferenceEngineMode {
+        // No USB endpoint means the phone speaker/AudioTrack is the sink. HiBy's
+        // native renderer cannot reach it, so PAWS is the engine that must be
+        // loaded even when the persisted choice names HiBy.
+        if (!usbPresent() && AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER) {
+            return ReferenceEngineMode.POWERAMP
+        }
         val resolved = if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) {
             ReferenceEngineMode.BIT_PERFECT
         } else {

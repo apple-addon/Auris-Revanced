@@ -163,6 +163,24 @@ class PawsNativeProcessor(private val pcmFormat: Int = PawsAbi.PCM_FLOAT32) : Fl
                 System.arraycopy(block.samples, 0, warmupFingerprintInput, 0, warmupFingerprintInput.size)
                 warmupFingerprintIn = true
             }
+            val headroom = com.music.bitchord.playback.reference.SpeakerHibyEq.appliedHeadroom
+            if (headroom < 0.999f) {
+                var before = 0f
+                var after = 0f
+                for (index in 0 until samples) {
+                    val value = block.samples[index]
+                    val scaled = value * headroom
+                    if (kotlin.math.abs(value) > before) before = kotlin.math.abs(value)
+                    if (kotlin.math.abs(scaled) > after) after = kotlin.math.abs(scaled)
+                    block.samples[index] = scaled
+                }
+                if (PawsTrace.throttled("paws-input-headroom", 2000)) {
+                    PawsTrace.event(
+                        "PAWS.PROCESSOR",
+                        "input headroom=$headroom peakBefore=$before peakAfter=$after",
+                    )
+                }
+            }
             input.clear()
             PawsPcmConvert.encodeFloats(block.samples, 0, samples, pcmFormat, input)
             writeAll(host, byteCount)

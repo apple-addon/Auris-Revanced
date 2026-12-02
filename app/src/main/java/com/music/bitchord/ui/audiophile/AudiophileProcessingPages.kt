@@ -1,8 +1,12 @@
 package com.music.bitchord.ui.audiophile
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import java.util.Locale
 
 @Composable
@@ -108,6 +112,15 @@ fun ResamplerSettingsPage(
     modifier: Modifier = Modifier,
 ) {
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
+        item {
+            Text(
+                text = "On the phone speaker Android's audio mixer owns the output rate. " +
+                    "These settings apply to the HiBy USB reference output.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+        }
         item { ResamplerTypeSection(settings, callbacks) }
         item { ResamplerFilterSection(settings, callbacks) }
         item { ResamplerDitherSection(settings, callbacks) }
