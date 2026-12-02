@@ -88,6 +88,7 @@ data class EqualizerSettingsCallbacks(
 
 data class ResamplerSettingsCallbacks(
     val onTypeChange: (ResamplerType) -> Unit,
+    val onTargetRateHzChange: (Int) -> Unit,
     val onQualityChange: (ResamplerQuality) -> Unit,
     val onCutoffFrequencyPercentChange: (Float) -> Unit,
     val onPhaseChange: (ResamplerPhase) -> Unit,

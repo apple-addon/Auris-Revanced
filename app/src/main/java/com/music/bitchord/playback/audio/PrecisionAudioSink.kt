@@ -178,12 +178,20 @@ class PrecisionAudioSink(
      */
     private var exclusiveAdoptionSuppressed = false
 
-    /** Sample rate of the configured format, for timestamping split sub-blocks. */
+    /** Source sample rate of the configured format, for timestamping input frames. */
     private var configuredSampleRate: Int = 0
+    /** Rate the delegate/AudioTrack is actually configured for (L6 output rate). */
+    private var configuredOutputRate: Int = 0
     private val quantizer = AurisDspQuantizer()
     private var quantizerRate = 0
     private var quantizerChannels = 0
     private var quantizerScratch = ByteArray(0)
+    private val resampler = AurisDspResampler()
+    private var resamplingActive = false
+    private var resampledBlock: AudioBlock = AudioBlock(
+        channelCount = AudioBlock.DEFAULT_CHANNELS,
+        capacityFrames = DEFAULT_CAPACITY_FRAMES,
+    )
 
     /** The volume application point last published, for the pipeline readout. */
     @Volatile private var publishedVolumeApplication: VolumeApplication? = null
@@ -289,18 +297,83 @@ class PrecisionAudioSink(
                 val sampleRate = format.sampleRate
                 val channelCount = format.channelCount
 
-                // 1. Configure the Float32 DSP chain
+                // 1. Configure the Float32 DSP chain at the source rate. EQ,
+                //    tone, MSEB, reverb, compressor and limiter always run on
+                //    the source clock (L1-L5).
                 dspChain.configure(sampleRate, channelCount)
 
                 // 2. Ensure internal buffers are sized for max frames and channel count
                 ensureBuffers(channelCount)
                 configuredSampleRate = sampleRate
 
-                // 3. Determine target output encoding
+                // 2b. Resolve the L6 SoX state. Bypass, Source and an already
+                //     matching target all return the source rate and never
+                //     touch a sample. Bit-perfect is raw by definition.
+                val resamplerSettings = AppSettings.audiophileAudioState.value.resampler
+                val requestedRate = resamplerSettings.targetRateHz
+                resamplingActive = resamplerSettings.type ==
+                    com.music.bitchord.ui.audiophile.ResamplerType.SOX &&
+                    requestedRate > 0 &&
+                    requestedRate != sampleRate &&
+                    !bitPerfect()
+                configuredOutputRate = if (resamplingActive) requestedRate else sampleRate
+                if (resamplingActive) {
+                    resampler.configure(
+                        inputRate = sampleRate,
+                        outputRate = configuredOutputRate,
+                        channels = channelCount,
+                        cutoffPercent = resamplerSettings.cutoffFrequencyPercent,
+                        minimumPhase = resamplerSettings.phase ==
+                            com.music.bitchord.ui.audiophile.ResamplerPhase.MINIMUM,
+                    )
+                    val outputCapacity = kotlin.math.ceil(
+                        audioBlock.capacityFrames.toDouble() * configuredOutputRate / sampleRate,
+                    ).toInt() + 64
+                    if (resampledBlock.channelCount != channelCount ||
+                        resampledBlock.capacityFrames < outputCapacity
+                    ) {
+                        resampledBlock = AudioBlock(
+                            channelCount = channelCount,
+                            capacityFrames = outputCapacity,
+                        )
+                    } else {
+                        resampledBlock.reset(0)
+                    }
+                } else {
+                    resampler.release()
+                    resampledBlock.reset(0)
+                }
+                ensureOutputCapacity(
+                    maxOf(audioBlock.capacityFrames, resampledBlock.capacityFrames),
+                    channelCount,
+                )
+                val scratchBytes = maxOf(audioBlock.capacityFrames, resampledBlock.capacityFrames) *
+                    channelCount * 3
+                if (quantizerScratch.size < scratchBytes) quantizerScratch = ByteArray(scratchBytes)
+                val resamplerLabel = if (resamplingActive) {
+                    "SoX VHQ ${formatRateLabel(sampleRate)} → " +
+                        "${formatRateLabel(configuredOutputRate)} · " +
+                        String.format(
+                            java.util.Locale.US,
+                            "%.1f%% %s",
+                            resamplerSettings.cutoffFrequencyPercent,
+                            if (resamplerSettings.phase ==
+                                com.music.bitchord.ui.audiophile.ResamplerPhase.MINIMUM
+                            ) "Minimum" else "Linear",
+                        )
+                } else {
+                    "Resampler: Bypassed"
+                }
+                if (isAudible()) AudioOutputStatus.publishResampler(resamplerLabel)
+
+                // 3. Determine target output encoding. The delegate format is
+                //    built at the L6 output rate so AudioTrack opens there.
                 val floatFormat = format.buildUpon()
+                    .setSampleRate(configuredOutputRate)
                     .setPcmEncoding(C.ENCODING_PCM_FLOAT)
                     .build()
                 val pcm16Format = format.buildUpon()
+                    .setSampleRate(configuredOutputRate)
                     .setPcmEncoding(C.ENCODING_PCM_16BIT)
                     .build()
 
@@ -320,8 +393,9 @@ class PrecisionAudioSink(
                     else -> resolveTargetEncoding(preferred = preferred, floatFormat = floatFormat)
                 }
 
-                // 4. Configure delegate DefaultAudioSink
+                // 4. Configure delegate DefaultAudioSink at the L6 output rate.
                 val delegateFormat = format.buildUpon()
+                    .setSampleRate(configuredOutputRate)
                     .setPcmEncoding(targetEncoding.toMedia3PcmEncoding())
                     .build()
 
@@ -346,8 +420,12 @@ class PrecisionAudioSink(
                         targetOutputEncoding = targetEncoding.name,
                         enableFloatOutput = enableFloatOutput,
                         delegateEncoding = delegateFormat.pcmEncoding,
+                        outputRate = configuredOutputRate,
+                        resampler = resamplerLabel,
                     )
-                    if (startExclusiveIfWanted(format)) exclusiveAdoptionSuppressed = true
+                    if (startExclusiveIfWanted(format, configuredOutputRate)) {
+                        exclusiveAdoptionSuppressed = true
+                    }
                     requireExclusiveForRawDsd(format)
                     return
                 } catch (e: Exception) {
@@ -378,8 +456,12 @@ class PrecisionAudioSink(
                                 targetOutputEncoding = PcmEncoding.PCM_16BIT.name,
                                 enableFloatOutput = enableFloatOutput,
                                 delegateEncoding = pcm16Format.pcmEncoding,
+                                outputRate = configuredOutputRate,
+                                resampler = resamplerLabel,
                             )
-                            if (startExclusiveIfWanted(format)) exclusiveAdoptionSuppressed = true
+                            if (startExclusiveIfWanted(format, configuredOutputRate)) {
+                                exclusiveAdoptionSuppressed = true
+                            }
                             requireExclusiveForRawDsd(format)
                             return
                         } catch (e2: Exception) {
@@ -394,6 +476,11 @@ class PrecisionAudioSink(
                     isPrecisionActive = false
                     inputPcmEncoding = null
                     targetOutputEncoding = null
+                    resamplingActive = false
+                    resampler.release()
+                    resampledBlock.reset(0)
+                    configuredOutputRate = 0
+                    if (isAudible()) AudioOutputStatus.publishResampler(null)
                 }
             }
         }
@@ -406,6 +493,11 @@ class PrecisionAudioSink(
         inputPcmEncoding = null
         targetOutputEncoding = null
         configuredSampleRate = 0
+        configuredOutputRate = 0
+        resamplingActive = false
+        resampler.release()
+        resampledBlock.reset(0)
+        if (isAudible()) AudioOutputStatus.publishResampler(null)
         // Bit-perfect is a promise about decoded PCM; a bitstream that was
         // never decoded has nothing for it to promise.
         dspBypassLatched = false
@@ -449,7 +541,7 @@ class PrecisionAudioSink(
      * @return true when the failure is definitive for this format, so the
      *   caller can stop retrying until the next configure.
      */
-    private fun startExclusiveIfWanted(format: Format): Boolean {
+    private fun startExclusiveIfWanted(format: Format, outputRateHz: Int = format.sampleRate): Boolean {
         exclusiveActive = false
         // The crossfade standby must never claim the endpoint: its configure
         // runs while the outgoing track still owns the DAC.
@@ -478,11 +570,13 @@ class PrecisionAudioSink(
         // exact DSP output, so the exclusive endpoint must be configured for
         // that target encoding instead of the source encoding.
         val target = targetOutputEncoding
-        val exclusiveFormat = if (pure || target == null) {
-            format
-        } else {
-            format.buildUpon().setPcmEncoding(target.toMedia3PcmEncoding()).build()
-        }
+        val exclusiveRate = if (pure) format.sampleRate else outputRateHz
+        val exclusiveFormat = format.buildUpon()
+            .setSampleRate(exclusiveRate)
+            .apply {
+                if (!pure && target != null) setPcmEncoding(target.toMedia3PcmEncoding())
+            }
+            .build()
         val started = runCatching {
             session.configure(
                 format = exclusiveFormat,
@@ -498,11 +592,11 @@ class PrecisionAudioSink(
         // A DAC that latched a different clock would get source-rate bytes fed
         // to the wrong rate. PCM may use the mixer fallback; raw DSD/DoP is
         // rejected by requireExclusiveForRawDsd instead of becoming noise.
-        if (started && session.currentRateHz() != format.sampleRate) {
+        if (started && session.currentRateHz() != exclusiveRate) {
             val latched = session.currentRateHz()
             runCatching { session.reset() }
             publishExclusiveUnavailable(
-                "DAC clock ${latched} Hz for a ${format.sampleRate} Hz track; no resampling in bit-perfect",
+                "DAC clock ${latched} Hz for a ${exclusiveRate} Hz stream; no resampling on this route",
             )
             if (playing) runCatching { delegate.play() }
             return true
@@ -540,7 +634,7 @@ class PrecisionAudioSink(
         Log.i(
             TAG,
             "exclusive USB active rate=${session.currentRateHz()}Hz wireBits=${session.activeWireBits()} " +
-                "enc=$inputPcmEncoding ch=${format.channelCount} AudioTrack=idle",
+                "sourceRate=${format.sampleRate} enc=$inputPcmEncoding ch=${format.channelCount} AudioTrack=idle",
         )
         return false
     }
@@ -903,7 +997,8 @@ class PrecisionAudioSink(
         // silently skipped under bit-perfect: if any stage is engaged,
         // isBypassed() is false and the block is decoded and processed. Bit-
         // perfect still passes through untouched when every stage is idle.
-        if (inEncoding == outEncoding && (dsdDirect || dspChain.isBypassed()) && userGain >= 0.999f &&
+        if (inEncoding == outEncoding && (dsdDirect || dspChain.isBypassed()) &&
+            userGain >= 0.999f && !resamplingActive &&
             !(exclusiveActive && !bitPerfect())
         ) {
             timestampedInputTimeUs = C.TIME_UNSET
@@ -1002,21 +1097,50 @@ class PrecisionAudioSink(
                 }
             }
 
+            // L6: SoX VHQ runs after every DSP stage and before integer
+            // quantization. The native stream keeps its own phase history;
+            // the output block is preallocated at configure time.
+            var outputBlock = audioBlock
+            var outputFrames = decodedFrames
+            if (resamplingActive) {
+                val produced = resampler.process(
+                    input = audioBlock.samples,
+                    inputFrames = decodedFrames,
+                    output = resampledBlock.samples,
+                    outputCapacityFrames = resampledBlock.capacityFrames,
+                    channels = audioBlock.channelCount,
+                )
+                if (produced < 0) {
+                    Log.e(TAG, "SoX resampler failed at sourceFrame=$framesEmittedForInput; failing closed")
+                    return false
+                }
+                if (produced <= 0) {
+                    // soxr's FIR needs a few frames before its first output.
+                    // Keep the input timeline moving and wait for the next
+                    // decoder block; never hand the delegate a zero-byte buffer.
+                    framesEmittedForInput += decodedFrames
+                    continue
+                }
+                resampledBlock.setFrameCount(produced)
+                outputBlock = resampledBlock
+                outputFrames = produced
+            }
+
             // Encode processed samples to target PCM output buffer (Float32 or PCM16).
             // Integer USB exclusive output gets the native TPDF/noise-shaped
-            // quantizer; the float speaker path never does.
+            // quantizer at the L6 output rate; the float speaker path never does.
             val ditherMode = AppSettings.audiophileAudioState.value.resampler.dither
             val useDither = exclusiveActive && !bitPerfect() &&
                 ditherMode != com.music.bitchord.ui.audiophile.DitherMode.NONE &&
                 (outEncoding == PcmEncoding.PCM_16BIT ||
                     outEncoding == PcmEncoding.PCM_24BIT_PACKED)
             if (useDither) {
-                if (quantizerRate != configuredSampleRate || quantizerChannels != audioBlock.channelCount) {
-                    quantizer.configure(configuredSampleRate, audioBlock.channelCount)
-                    quantizerRate = configuredSampleRate
-                    quantizerChannels = audioBlock.channelCount
+                if (quantizerRate != configuredOutputRate || quantizerChannels != outputBlock.channelCount) {
+                    quantizer.configure(configuredOutputRate, outputBlock.channelCount)
+                    quantizerRate = configuredOutputRate
+                    quantizerChannels = outputBlock.channelCount
                 }
-                val bytes = decodedFrames * audioBlock.channelCount *
+                val bytes = outputFrames * outputBlock.channelCount *
                     (if (outEncoding == PcmEncoding.PCM_16BIT) 2 else 3)
                 if (quantizerScratch.size < bytes) quantizerScratch = ByteArray(bytes)
                 val shaped = when (ditherMode) {
@@ -1029,9 +1153,9 @@ class PrecisionAudioSink(
                     else -> 0
                 }
                 if (outEncoding == PcmEncoding.PCM_16BIT) {
-                    quantizer.quantize16(audioBlock.samples, decodedFrames, quantizerScratch, true, shaped)
+                    quantizer.quantize16(outputBlock.samples, outputFrames, quantizerScratch, true, shaped)
                 } else {
-                    quantizer.quantize24(audioBlock.samples, decodedFrames, quantizerScratch, true, shaped)
+                    quantizer.quantize24(outputBlock.samples, outputFrames, quantizerScratch, true, shaped)
                 }
                 outputByteBuffer.clear()
                 outputByteBuffer.put(quantizerScratch, 0, bytes)
@@ -1039,9 +1163,10 @@ class PrecisionAudioSink(
             } else {
                 outputByteBuffer.clear()
                 PcmBoundary.encode(
-                    sourceBlock = audioBlock,
+                    sourceBlock = outputBlock,
                     encoding = outEncoding,
                     outputBuffer = outputByteBuffer,
+                    framesToEncode = outputFrames,
                 )
                 outputByteBuffer.flip()
             }
@@ -1052,8 +1177,9 @@ class PrecisionAudioSink(
             } else {
                 advanced - pawsPreRollOffsetUs
             }
-            if (blockTimeUs != C.TIME_UNSET && configuredSampleRate > 0) {
-                processedEndUs = blockTimeUs + Util.sampleCountToDurationUs(decodedFrames.toLong(), configuredSampleRate)
+            if (blockTimeUs != C.TIME_UNSET && configuredOutputRate > 0) {
+                processedEndUs = blockTimeUs +
+                    Util.sampleCountToDurationUs(outputFrames.toLong(), configuredOutputRate)
             }
             // The access-unit count describes the whole decoder buffer, so it is
             // reported once, on the first piece of it.
@@ -1144,6 +1270,10 @@ class PrecisionAudioSink(
         outputByteBuffer.clear()
         outputByteBuffer.flip()
         audioBlock.clear()
+        // Drop the SoX FIR history so a seek/skip cannot leak the old song's
+        // tail into the next one. Synchronous and before the delegate flush.
+        resampler.reset()
+        resampledBlock.clear()
         pendingPresentationTimeUs = C.TIME_UNSET
         pendingAccessUnitCount = 0
         timestampedInputTimeUs = C.TIME_UNSET
@@ -1207,6 +1337,9 @@ class PrecisionAudioSink(
         outputByteBuffer.clear()
         outputByteBuffer.flip()
         audioBlock.clear()
+        resampler.release()
+        resamplingActive = false
+        resampledBlock.clear()
         pendingPresentationTimeUs = C.TIME_UNSET
         pendingAccessUnitCount = 0
         timestampedInputTimeUs = C.TIME_UNSET
@@ -1221,7 +1354,9 @@ class PrecisionAudioSink(
         targetOutputEncoding = null
         activeFormat = null
         configuredSampleRate = 0
+        configuredOutputRate = 0
         if (isAudible()) {
+            AudioOutputStatus.publishResampler(null)
             AudioOutputStatus.publishOutputExactness(exact = false, detail = null)
             AudioOutputStatus.publishExclusiveUsb(active = false, detail = null)
             AudioOutputStatus.publishDsp(
@@ -1333,6 +1468,8 @@ class PrecisionAudioSink(
         if (isAudible()) runCatching { exclusiveUsb?.release() }
         exclusiveActive = false
         exclusiveEnded = false
+        resampler.release()
+        quantizer.release()
         super.release()
     }
 
@@ -1489,13 +1626,22 @@ class PrecisionAudioSink(
             audioBlock.reset(0)
         }
 
-        val requiredCapacity = audioBlock.capacityFrames * channelCount * PcmEncoding.PCM_FLOAT.bytesPerSample
+        ensureOutputCapacity(audioBlock.capacityFrames, channelCount)
+    }
+
+    /** Sizes the encoded-output ring for the L6 rate without per-buffer allocation. */
+    private fun ensureOutputCapacity(frames: Int, channelCount: Int) {
+        val requiredCapacity = frames * channelCount * PcmEncoding.PCM_FLOAT.bytesPerSample
         if (outputByteBuffer.capacity() < requiredCapacity) {
             outputByteBuffer = ByteBuffer.allocateDirect(requiredCapacity).order(ByteOrder.nativeOrder())
         }
         outputByteBuffer.clear()
         outputByteBuffer.flip()
     }
+
+    private fun formatRateLabel(rateHz: Int): String =
+        if (rateHz % 1000 == 0) "${rateHz / 1000} kHz" else
+            String.format(java.util.Locale.US, "%.1f kHz", rateHz / 1000.0)
 
     /**
      * Reports whether the decoder's samples survive the trip to AudioTrack.
@@ -1628,12 +1774,18 @@ class PrecisionAudioSink(
         targetOutputEncoding: String,
         enableFloatOutput: Boolean,
         delegateEncoding: Int,
+        outputRate: Int = sampleRate,
+        resampler: String? = null,
     ) {
         if (BuildConfig.DEBUG) {
             try {
                 Log.d(
                     TAG,
-                    "configure() precisionActive=$precisionActive inputEncoding=$inputEncoding sr=$sampleRate ch=$channelCount targetOutputEncoding=$targetOutputEncoding enableFloatOutput=$enableFloatOutput delegateEncoding=$delegateEncoding",
+                    "configure() precisionActive=$precisionActive inputEncoding=$inputEncoding " +
+                        "sourceRate=$sampleRate outputRate=$outputRate ch=$channelCount " +
+                        "targetOutputEncoding=$targetOutputEncoding " +
+                        "enableFloatOutput=$enableFloatOutput delegateEncoding=$delegateEncoding " +
+                        "resampler=${resampler ?: "Resampler: Bypassed"}",
                 )
             } catch (_: Throwable) {
             }

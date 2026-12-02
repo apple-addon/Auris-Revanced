@@ -250,7 +250,9 @@ fun EqualizerSettingsState.normalized(): EqualizerSettingsState = copy(
 )
 
 fun ResamplerSettingsState.normalized(): ResamplerSettingsState = copy(
-    cutoffFrequencyPercent = cutoffFrequencyPercent.finiteOr(97f).coerceIn(80f, 99.7f),
+    targetRateHz = targetRateHz.takeIf { it in ResamplerSettingsState.TARGET_RATES_HZ } ?: 0,
+    cutoffFrequencyPercent = cutoffFrequencyPercent.finiteOr(97f).coerceIn(95f, 99.7f),
+    phase = if (phase == ResamplerPhase.INTERMEDIATE) ResamplerPhase.LINEAR else phase,
 )
 
 fun DirectVolumeControlState.normalized(): DirectVolumeControlState = copy(

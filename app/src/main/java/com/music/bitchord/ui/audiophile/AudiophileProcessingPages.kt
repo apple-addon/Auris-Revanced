@@ -114,9 +114,9 @@ fun ResamplerSettingsPage(
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
         item {
             Text(
-                text = "These are saved requests. This build does not run an arbitrary " +
-                    "output-rate converter: Android's mixer or the HiBy output owns the rate, " +
-                    "and source samples are never up/downsampled by the app.",
+                text = "SoX VHQ runs live at L6, after EQ, tone, MSEB, spatial, reverb, " +
+                    "compressor and the true-peak limiter, and before integer quantization. " +
+                    "Bypass keeps the source rate and modifies zero bits.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -127,8 +127,9 @@ fun ResamplerSettingsPage(
         item { ResamplerDitherSection(settings, callbacks) }
         item {
             Text(
-                text = "Dither is stored as a preference; the current PCM path sends " +
-                    "32-bit float or integer PCM without app-side dither.",
+                text = "Dither is applied by libaurisdsp only on integer USB exclusive " +
+                    "output. Float32 speaker/Bluetooth output and no-dither bit-perfect " +
+                    "paths add zero dither.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -149,12 +150,14 @@ private fun ResamplerTypeSection(settings: ResamplerSettingsState, callbacks: Re
             optionLabel = ResamplerType::label,
         )
         AudiophileChoiceChips(
-            label = "Quality",
-            options = ResamplerQuality.entries,
-            selected = settings.quality,
-            onSelect = callbacks.onQualityChange,
-            optionLabel = ResamplerQuality::label,
+            label = "Target sample rate",
+            options = ResamplerSettingsState.TARGET_RATES_HZ,
+            selected = settings.targetRateHz,
+            onSelect = callbacks.onTargetRateHzChange,
+            optionLabel = ResamplerSettingsState::targetRateLabel,
             enabled = settings.type == ResamplerType.SOX,
+            subtitle = "Source keeps the decoder rate. USB exclusive and the phone speaker " +
+                "open AudioTrack at the selected rate.",
         )
     }
 }
@@ -166,8 +169,8 @@ private fun ResamplerFilterSection(settings: ResamplerSettingsState, callbacks: 
         AudiophileFloatSliderRow(
             label = "Cutoff frequency ratio",
             value = settings.cutoffFrequencyPercent,
-            range = 80f..99.7f,
-            steps = 196,
+            range = 95f..99.7f,
+            steps = 46,
             valueText = String.format(Locale.US, "%.1f%%", settings.cutoffFrequencyPercent),
             enabled = sox,
             subtitle = "Factory default: 97.0%. Higher values retain more bandwidth near Nyquist.",
@@ -175,17 +178,14 @@ private fun ResamplerFilterSection(settings: ResamplerSettingsState, callbacks: 
         )
         AudiophileChoiceChips(
             label = "Phase response",
-            options = ResamplerPhase.entries,
-            selected = settings.phase,
+            options = listOf(ResamplerPhase.LINEAR, ResamplerPhase.MINIMUM),
+            selected = if (settings.phase == ResamplerPhase.MINIMUM) {
+                ResamplerPhase.MINIMUM
+            } else {
+                ResamplerPhase.LINEAR
+            },
             onSelect = callbacks.onPhaseChange,
             optionLabel = ResamplerPhase::label,
-            enabled = sox,
-        )
-        AudiophileSwitchRow(
-            label = "Steep filter",
-            subtitle = "Use a narrower transition band at the selected cutoff.",
-            checked = settings.steepFilterEnabled,
-            onCheckedChange = callbacks.onSteepFilterEnabledChange,
             enabled = sox,
         )
     }

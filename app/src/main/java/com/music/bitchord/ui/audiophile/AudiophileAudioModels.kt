@@ -185,17 +185,35 @@ enum class EqualizerLayout(val label: String) {
 }
 
 data class ResamplerSettingsState(
-    val type: ResamplerType = ResamplerType.SW,
-    val quality: ResamplerQuality = ResamplerQuality.HIGH,
+    val type: ResamplerType = ResamplerType.BYPASS,
+    /** 0 means "keep the source rate"; otherwise the requested output rate. */
+    val targetRateHz: Int = 0,
+    val quality: ResamplerQuality = ResamplerQuality.VERY_HIGH,
     val cutoffFrequencyPercent: Float = 97f,
     val phase: ResamplerPhase = ResamplerPhase.LINEAR,
     val steepFilterEnabled: Boolean = false,
     val dither: DitherMode = DitherMode.NONE,
-)
+) {
+    companion object {
+        /** Source first, then the standard audio clock families. */
+        val TARGET_RATES_HZ: List<Int> = listOf(0, 44_100, 48_000, 88_200, 96_000, 176_400, 192_000)
+
+        fun targetRateLabel(rateHz: Int): String = when (rateHz) {
+            0 -> "Source"
+            44_100 -> "44.1 kHz"
+            48_000 -> "48 kHz"
+            88_200 -> "88.2 kHz"
+            96_000 -> "96 kHz"
+            176_400 -> "176.4 kHz"
+            192_000 -> "192 kHz"
+            else -> "$rateHz Hz"
+        }
+    }
+}
 
 enum class ResamplerType(val label: String) {
-    SW("SW resampler"),
-    SOX("SoX resampler"),
+    BYPASS("Bypass"),
+    SOX("SoX VHQ"),
 }
 
 enum class ResamplerQuality(val label: String) {

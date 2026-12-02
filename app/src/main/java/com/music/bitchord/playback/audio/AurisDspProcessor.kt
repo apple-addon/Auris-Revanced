@@ -22,6 +22,11 @@ class AurisDspProcessor {
     private var lastConfig: DoubleArray? = null
     private val fallback = com.music.bitchord.playback.reference.ExactParametricEq()
 
+    /** Debug/telemetry only: when the last settings snapshot reached native. */
+    @Volatile
+    var lastConfigAppliedAtMs: Long = 0L
+        private set
+
     val isConfigured: Boolean get() = if (AurisDspNative.available) handle != 0L else sampleRate > 0
 
     fun configure(sampleRateHz: Int, channelCount: Int) {
@@ -56,6 +61,7 @@ class AurisDspProcessor {
             lastEq = eq
             lastMseb = mseb
             AurisDspNative.nativeSetConfig(handle, config)
+            lastConfigAppliedAtMs = android.os.SystemClock.elapsedRealtime()
         }
         AurisDspNative.nativeProcess(handle, block.samples, block.frameCount)
     }

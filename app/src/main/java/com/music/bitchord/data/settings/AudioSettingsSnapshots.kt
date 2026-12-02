@@ -249,6 +249,7 @@ internal fun encodeAudiophileSnapshot(state: AudiophileAudioState): String = sna
         "resampler" to state.resampler.let { value ->
             JsonObject(mapOf(
                 "type" to value.type.name.json,
+                "targetRate" to value.targetRateHz.json,
                 "quality" to value.quality.name.json,
                 "cutoff" to value.cutoffFrequencyPercent.json,
                 "phase" to value.phase.name.json,
@@ -349,8 +350,9 @@ internal fun decodeAudiophileSnapshot(encoded: String?): AudiophileAudioState = 
             layout = equalizer.enumValue("layout", EqualizerLayout.STANDARD),
         ).normalized(),
         resampler = ResamplerSettingsState(
-            type = resampler.enumValue("type", ResamplerType.SW),
-            quality = resampler.enumValue("quality", ResamplerQuality.HIGH),
+            type = resampler.enumValue("type", ResamplerType.BYPASS),
+            targetRateHz = resampler.int("targetRate", 0),
+            quality = resampler.enumValue("quality", ResamplerQuality.VERY_HIGH),
             cutoffFrequencyPercent = resampler.float("cutoff", 97f),
             phase = resampler.enumValue("phase", ResamplerPhase.LINEAR),
             steepFilterEnabled = resampler.boolean("steep", false),

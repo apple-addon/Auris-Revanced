@@ -455,6 +455,7 @@ fun AudioPipelineDialog(
                 else -> outputStatus.actualSampleRateHz
             }
             val isPassthrough = inRate != null && outRate != null && inRate == outRate
+            val liveResampler = outputStatus.resampler
             val ioRateText = if (inRate != null && outRate != null) {
                 "${rateText(inRate)} → ${rateText(outRate)}"
             } else if (inRate != null) {
@@ -469,15 +470,16 @@ fun AudioPipelineDialog(
                 dsdRateHz != null ->
                     "FIR decimation ×${dsdRateHz / DsdFormat.PCM_RATE}, ${DsdFormat.tapsFor(dsdRateHz)} taps"
                 inRate == null || outRate == null -> "—"
-                isPassthrough -> "None"
-                else -> "Resampler"
+                isPassthrough -> liveResampler ?: "Resampler: Bypassed"
+                else -> liveResampler ?: "SoX VHQ"
             }
             val cutoffText = if (dsdRateHz != null) rateText(DsdFilter.CUTOFF_HZ) else "—"
             val qualityText = when {
                 rawDsdOutput -> "Packed DSD unchanged; no PCM resampling or DSP"
                 dsdRateHz != null -> "DSD to PCM, full band below the cutoff"
                 inRate == null || outRate == null -> "—"
-                isPassthrough -> "Passthrough"
+                isPassthrough -> "Passthrough — zero bits changed"
+                liveResampler != null && liveResampler.startsWith("SoX") -> "Live SoX VHQ"
                 else -> "Resampled"
             }
 

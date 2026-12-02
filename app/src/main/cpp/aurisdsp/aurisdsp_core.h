@@ -123,6 +123,7 @@ private:
 
     void applyConfig(const Config &config);
     void computeBandCoefficients();
+    void smoothControls();
     void processSample(double &left, double &right);
     void processReverb(double &left, double &right);
     void processCompressor(double &left, double &right);
@@ -151,6 +152,26 @@ private:
     double balance_ = 0.0;
     double targetBalance_ = 0.0;
     int mono_ = 0;
+    double monoAmount_ = 0.0;
+    double targetMonoAmount_ = 0.0;
+    double reverbAmount_ = 0.0;
+    double targetReverbAmount_ = 0.0;
+    double compAmount_ = 0.0;
+    double targetCompAmount_ = 0.0;
+    double limiterAmount_ = 0.0;
+    double targetLimiterAmount_ = 0.0;
+    double controlStep_ = 0.0;
+    bool controlsInitialized_ = false;
+
+    // Per-band click-free gain / wet-mix smoothing.
+    std::array<double, kMaxBands> bandGainDb_{};
+    std::array<double, kMaxBands> bandTargetGainDb_{};
+    std::array<double, kMaxBands> bandMix_{};
+    std::array<double, kMaxBands> bandTargetMix_{};
+    std::array<double, kMaxBands> bandFreq_{};
+    std::array<double, kMaxBands> bandQ_{};
+    std::array<int, kMaxBands> bandShape_{};
+    std::array<int, kMaxBands> bandChannel_{};
 
     // Transient shaper state.
     double fastEnv_ = 0.0;
@@ -189,6 +210,9 @@ private:
     int preDelayIndexR_ = 0;
     OnePole reverbFilterL_;
     OnePole reverbFilterR_;
+    double reverbDcL_ = 0.0;
+    double reverbDcR_ = 0.0;
+    double reverbDcCoeff_ = 0.0;
 
     // Control queue: writer (UI/JNI) -> reader (audio thread).
     std::array<Config, 4> queue_{};
@@ -196,9 +220,16 @@ private:
     std::atomic<std::uint32_t> queueTail_{0};
     std::atomic<bool> hasPending_{false};
 
-    // Dither error feedback.
+    // Dither error feedback and the white-noise history for the 2nd-order
+    // high-pass dither filter.
     double ditherErrorL_ = 0.0;
     double ditherErrorR_ = 0.0;
+    double ditherError2L_ = 0.0;
+    double ditherError2R_ = 0.0;
+    double ditherNoise1L_ = 0.0;
+    double ditherNoise1R_ = 0.0;
+    double ditherNoise2L_ = 0.0;
+    double ditherNoise2R_ = 0.0;
     std::uint32_t ditherSeed_ = 0x12345678u;
 };
 

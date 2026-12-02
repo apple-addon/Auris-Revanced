@@ -221,6 +221,7 @@ private fun resamplerCallbacks(
     }
     return ResamplerSettingsCallbacks(
         onTypeChange = { value -> update { it.copy(type = value) } },
+        onTargetRateHzChange = { value -> update { it.copy(targetRateHz = value) } },
         onQualityChange = { value -> update { it.copy(quality = value) } },
         onCutoffFrequencyPercentChange = { value -> update { it.copy(cutoffFrequencyPercent = value) } },
         onPhaseChange = { value -> update { it.copy(phase = value) } },

@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <memory>
 
+#include <soxr.h>
+
 #include "aurisdsp_core.h"
 
 namespace {
@@ -168,4 +170,74 @@ Java_com_music_bitchord_playback_audio_AurisDspNative_nativeQuantize24(
                            dither == JNI_TRUE, shaped);
     env->ReleaseFloatArrayElements(input, samples, JNI_ABORT);
     env->ReleaseByteArrayElements(output, bytes, 0);
+}
+
+struct SoxrStream {
+    soxr_t handle = nullptr;
+    int inRate = 0;
+    int outRate = 0;
+    int channels = 0;
+};
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_music_bitchord_playback_audio_AurisDspNative_nativeResamplerCreate(
+        JNIEnv *, jobject, jint inRate, jint outRate, jint channels,
+        jint cutoffPermille, jboolean minimumPhase) {
+    if (inRate <= 0 || outRate <= 0 || channels < 1 || channels > 2) return 0;
+    soxr_quality_spec_t quality = soxr_quality_spec(
+        SOXR_VHQ, minimumPhase ? SOXR_MINIMUM_PHASE : 0);
+    quality.passband_end = static_cast<double>(std::clamp<int>(cutoffPermille, 800, 997)) / 1000.0;
+    quality.stopband_begin = 1.0;
+    soxr_io_spec_t io = soxr_io_spec(SOXR_FLOAT32_I, SOXR_FLOAT32_I);
+    soxr_error_t error = nullptr;
+    auto *stream = new SoxrStream();
+    stream->inRate = inRate;
+    stream->outRate = outRate;
+    stream->channels = channels;
+    stream->handle = soxr_create(inRate, outRate, channels, &error, &io, &quality, nullptr);
+    if (!stream->handle || error) {
+        delete stream;
+        return 0;
+    }
+    return reinterpret_cast<jlong>(stream);
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_music_bitchord_playback_audio_AurisDspNative_nativeResamplerProcess(
+        JNIEnv *env, jobject, jlong handle, jfloatArray input, jint inputFrames,
+        jfloatArray output, jint outputCapacityFrames) {
+    auto *stream = reinterpret_cast<SoxrStream *>(handle);
+    if (!stream || !input || !output) return -1;
+    auto *source = env->GetFloatArrayElements(input, nullptr);
+    auto *target = env->GetFloatArrayElements(output, nullptr);
+    if (!source || !target) {
+        if (source) env->ReleaseFloatArrayElements(input, source, JNI_ABORT);
+        if (target) env->ReleaseFloatArrayElements(output, target, JNI_ABORT);
+        return -1;
+    }
+    size_t inputDone = 0;
+    size_t outputDone = 0;
+    soxr_error_t error = soxr_process(
+        stream->handle, source, static_cast<size_t>(inputFrames), &inputDone,
+        target, static_cast<size_t>(outputCapacityFrames), &outputDone);
+    env->ReleaseFloatArrayElements(input, source, JNI_ABORT);
+    env->ReleaseFloatArrayElements(output, target, 0);
+    if (error) return -1;
+    return static_cast<jint>(outputDone);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_music_bitchord_playback_audio_AurisDspNative_nativeResamplerReset(
+        JNIEnv *, jobject, jlong handle) {
+    auto *stream = reinterpret_cast<SoxrStream *>(handle);
+    if (stream && stream->handle) soxr_clear(stream->handle);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_music_bitchord_playback_audio_AurisDspNative_nativeResamplerDestroy(
+        JNIEnv *, jobject, jlong handle) {
+    auto *stream = reinterpret_cast<SoxrStream *>(handle);
+    if (!stream) return;
+    if (stream->handle) soxr_delete(stream->handle);
+    delete stream;
 }

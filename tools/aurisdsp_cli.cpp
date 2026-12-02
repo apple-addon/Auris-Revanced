@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include <soxr.h>
+
 #include "aurisdsp_core.h"
 
 using auris::dsp::BandConfig;
@@ -118,12 +120,19 @@ int main(int argc, char **argv) {
         config.reverbPreDelay = argc > 7 ? std::atof(argv[7]) : 0.0;
         config.reverbPreDelayMix = argc > 8 ? std::atof(argv[8]) : 0.0;
         config.reverbMix = argc > 9 ? std::atof(argv[9]) : 1.0;
+        const char *rawPath = argc > 10 ? argv[10] : nullptr;
         engine.pushConfig(config);
-        const int frames = rate * 3;
+        const int frames = rate * 4;
         std::vector<double> data(static_cast<size_t>(frames) * 2, 0.0);
         data[0] = 0.5;
         data[1] = 0.5;
         engine.processDouble(data.data(), frames);
+        if (rawPath) {
+            if (std::FILE *file = std::fopen(rawPath, "wb")) {
+                std::fwrite(data.data(), sizeof(double), data.size(), file);
+                std::fclose(file);
+            }
+        }
         double peak = 0.0;
         for (int i = 0; i < frames; ++i) {
             peak = std::max(peak, std::abs(data[static_cast<size_t>(i) * 2]));
@@ -138,6 +147,8 @@ int main(int argc, char **argv) {
         printKey("tailRms100_500", rms(data, 2, rate / 10, rate / 2));
         std::printf(", ");
         printKey("lastAbove40DbSeconds", static_cast<double>(lastAbove) / rate);
+        std::printf(", ");
+        printKey("rt60", static_cast<double>(lastAbove) * 1.5 / rate);
         std::printf(", ");
         printKey("peak", peak);
         std::printf("}\n");
@@ -221,6 +232,102 @@ int main(int argc, char **argv) {
         std::printf("}\n");
         return 0;
     }
+    if (test == "sox") {
+        const int outRate = argc > 3 ? std::atoi(argv[3]) : 48000;
+        const int cutoffPermille = argc > 4 ? std::atoi(argv[4]) : 970;
+        const int phase = argc > 5 ? std::atoi(argv[5]) : 0;
+        const char *rawPath = argc > 6 ? argv[6] : nullptr;
+        const char *flushPath = argc > 7 ? argv[7] : nullptr;
+        const int frames = rate * 3;
+        std::vector<float> input(static_cast<size_t>(frames) * 2);
+        const double amplitude = std::pow(10.0, -3.0 / 20.0);
+        for (int i = 0; i < frames; ++i) {
+            const float v = static_cast<float>(amplitude * std::sin(2.0 * kPi * 19000.0 * i / rate));
+            input[static_cast<size_t>(i) * 2] = v;
+            input[static_cast<size_t>(i) * 2 + 1] = v;
+        }
+        std::vector<float> output;
+        int postFlushFrames = 0;
+        double postFlushPeak = 0.0;
+        if (rate == outRate) {
+            output = input;
+        } else {
+            soxr_quality_spec_t quality = soxr_quality_spec(
+                SOXR_VHQ, phase ? SOXR_MINIMUM_PHASE : 0);
+            quality.passband_end = static_cast<double>(std::clamp(cutoffPermille, 800, 997)) / 1000.0;
+            quality.stopband_begin = 1.0;
+            soxr_io_spec_t io = soxr_io_spec(SOXR_FLOAT32_I, SOXR_FLOAT32_I);
+            soxr_error_t error = nullptr;
+            soxr_t handle = soxr_create(rate, outRate, 2, &error, &io, &quality, nullptr);
+            if (!handle || error) {
+                std::fprintf(stderr, "soxr_create failed\n");
+                return 1;
+            }
+            std::vector<float> chunk(4096 * 2);
+            int offset = 0;
+            while (offset < frames) {
+                const int count = std::min(2048, frames - offset);
+                size_t idone = 0;
+                size_t odone = 0;
+                error = soxr_process(handle, input.data() + static_cast<size_t>(offset) * 2,
+                                     static_cast<size_t>(count), &idone, chunk.data(), 4096, &odone);
+                if (error) break;
+                output.insert(output.end(), chunk.begin(), chunk.begin() + odone * 2);
+                offset += static_cast<int>(idone);
+                if (idone == 0 && odone == 0) break;
+            }
+            for (;;) {
+                size_t odone = 0;
+                error = soxr_process(handle, nullptr, 0, nullptr, chunk.data(), 4096, &odone);
+                if (error || odone == 0) break;
+                output.insert(output.end(), chunk.begin(), chunk.begin() + odone * 2);
+            }
+            if (flushPath) {
+                soxr_clear(handle);
+                std::vector<float> silence(static_cast<size_t>(rate / 5) * 2, 0.0f);
+                size_t idone = 0;
+                size_t odone = 0;
+                error = soxr_process(handle, silence.data(), silence.size() / 2, &idone,
+                                     chunk.data(), 4096, &odone);
+                if (!error && odone > 0) {
+                    postFlushFrames = static_cast<int>(odone);
+                    for (size_t i = 0; i < odone * 2; ++i) {
+                        postFlushPeak = std::max(postFlushPeak,
+                                                 std::abs(static_cast<double>(chunk[i])));
+                    }
+                }
+            }
+            soxr_delete(handle);
+        }
+        if (rawPath) {
+            if (std::FILE *file = std::fopen(rawPath, "wb")) {
+                std::fwrite(output.data(), sizeof(float), output.size(), file);
+                std::fclose(file);
+            }
+        }
+        if (flushPath && rate != outRate) {
+            std::FILE *file = std::fopen(flushPath, "wb");
+            if (file) {
+                std::fwrite(&postFlushPeak, sizeof(double), 1, file);
+                std::fclose(file);
+            }
+        } else if (flushPath) {
+            std::FILE *file = std::fopen(flushPath, "wb");
+            if (file) {
+                const double zero = 0.0;
+                std::fwrite(&zero, sizeof(double), 1, file);
+                std::fclose(file);
+            }
+        }
+        std::printf("{");
+        printKey("outFrames", static_cast<double>(output.size() / 2));
+        std::printf(", ");
+        printKey("postFlushPeak", postFlushPeak);
+        std::printf(", ");
+        printKey("postFlushFrames", postFlushFrames);
+        std::printf("}\n");
+        return 0;
+    }
     if (test == "resample") {
         const double outRate = argc > 3 ? std::atof(argv[3]) : 48000.0;
         const int frames = rate;
@@ -238,6 +345,302 @@ int main(int argc, char **argv) {
         printKey("ok", ok ? 1 : 0);
         std::printf(", ");
         printKey("outFrames", outFrames);
+        std::printf("}\n");
+        return 0;
+    }
+    if (test == "quantize") {
+        const int mode = argc > 3 ? std::atoi(argv[3]) : 0;  // 0 none, 1 tpdf, 2 shaped
+        const char *path = argc > 4 ? argv[4] : nullptr;
+        const int frames = rate * 3;
+        std::vector<float> input(static_cast<size_t>(frames) * 2);
+        const double amplitude = std::pow(10.0, -90.0 / 20.0);
+        for (int i = 0; i < frames; ++i) {
+            const float v = static_cast<float>(amplitude * std::sin(2.0 * kPi * 1000.0 * i / rate));
+            input[static_cast<size_t>(i) * 2] = v;
+            input[static_cast<size_t>(i) * 2 + 1] = v;
+        }
+        std::vector<int16_t> output(static_cast<size_t>(frames) * 2);
+        engine.processToInt16(input.data(), frames, output.data(), mode != 0, mode >= 2 ? 2 : 0);
+        if (path) {
+            if (std::FILE *file = std::fopen(path, "wb")) {
+                std::fwrite(output.data(), sizeof(int16_t), output.size(), file);
+                std::fclose(file);
+            }
+        }
+        std::printf("{");
+        printKey("frames", frames);
+        std::printf("}\n");
+        return 0;
+    }
+    if (test == "floatbits") {
+        const char *path = argc > 3 ? argv[3] : nullptr;
+        const int frames = rate;
+        std::vector<float> input(static_cast<size_t>(frames) * 2);
+        for (int i = 0; i < frames; ++i) {
+            const float v = static_cast<float>(0.123456789 * std::sin(2.0 * kPi * 997.0 * i / rate));
+            input[static_cast<size_t>(i) * 2] = v;
+            input[static_cast<size_t>(i) * 2 + 1] = -v;
+        }
+        auto output = input;
+        Config config = baseConfig(rate, 2);
+        config.limiterEnabled = 0;
+        config.limiterTruePeak = 0;
+        engine.pushConfig(config);
+        engine.process(output.data(), frames);
+        double residual = 0.0;
+        for (size_t i = 0; i < input.size(); ++i) {
+            residual = std::max(residual, std::abs(static_cast<double>(input[i]) - output[i]));
+        }
+        if (path) {
+            if (std::FILE *file = std::fopen(path, "wb")) {
+                std::fwrite(output.data(), sizeof(float), output.size(), file);
+                std::fclose(file);
+            }
+        }
+        std::printf("{");
+        printKey("residual", residual);
+        std::printf("}\n");
+        return 0;
+    }
+    if (test == "dither") {
+        const int shaped = argc > 3 ? std::atoi(argv[3]) : 0;
+        std::vector<float> input(static_cast<size_t>(rate) * 2);
+        for (int i = 0; i < rate; ++i) {
+            const float v = static_cast<float>(0.0000316 * std::sin(2.0 * kPi * 1000.0 * i / rate));
+            input[static_cast<size_t>(i) * 2] = v;
+            input[static_cast<size_t>(i) * 2 + 1] = v;
+        }
+        std::vector<int16_t> output(static_cast<size_t>(rate) * 2);
+        engine.processToInt16(input.data(), rate, output.data(), shaped != 0, shaped);
+        double energy = 0.0;
+        for (auto v : output) energy += static_cast<double>(v) * v;
+        std::printf("{");
+        printKey("rmsLsb", std::sqrt(energy / output.size()));
+        std::printf("}\n");
+        return 0;
+    }
+    if (test == "zipper") {
+        const char *rawPath = argc > 3 ? argv[3] : nullptr;
+        Config config = baseConfig(rate, 2);
+        config.bandCount = 2;
+        config.bands[0].frequencyHz = 90.0;
+        config.bands[0].q = 0.7;
+        config.bands[0].gainDb = 0.0;
+        config.bands[0].enabled = 1;
+        config.bands[1].frequencyHz = 1000.0;
+        config.bands[1].q = 1.0;
+        config.bands[1].gainDb = 0.0;
+        config.bands[1].enabled = 1;
+        config.preampDb = -12.0;
+        engine.pushConfig(config);
+        const int frames = rate * 3;
+        std::vector<double> data(static_cast<size_t>(frames) * 2);
+        for (int i = 0; i < frames; ++i) {
+            const double v = 0.5 * std::sin(2.0 * kPi * 1000.0 * i / rate);
+            data[static_cast<size_t>(i) * 2] = v;
+            data[static_cast<size_t>(i) * 2 + 1] = v;
+        }
+        const int chunk = 320;  // 6.67 ms control update at 48 kHz
+        const double volumeCoefficient = 1.0 - std::exp(-(chunk / static_cast<double>(rate)) / 0.012);
+        double volumeDb = -12.0;
+        for (int offset = 0; offset < frames; offset += chunk) {
+            const int count = std::min(chunk, frames - offset);
+            const double t = static_cast<double>(offset) / frames;
+            config.bands[0].gainDb = 12.0 * std::sin(kPi * t);
+            config.bands[1].gainDb = -15.0 + 30.0 * t;
+            config.preampDb = -12.0 + 12.0 * t;
+            engine.pushConfig(config);
+            engine.processDouble(data.data() + static_cast<size_t>(offset) * 2, count);
+            const double targetVolumeDb = -12.0 + 12.0 * t;
+            volumeDb += (targetVolumeDb - volumeDb) * volumeCoefficient;
+            const double gain = std::pow(10.0, volumeDb / 20.0);
+            for (int i = 0; i < count; ++i) {
+                data[static_cast<size_t>(offset + i) * 2] *= gain;
+                data[static_cast<size_t>(offset + i) * 2 + 1] *= gain;
+            }
+        }
+        double peak = 0.0;
+        for (int i = rate; i < frames; ++i) {
+            peak = std::max(peak, std::abs(data[static_cast<size_t>(i) * 2]));
+        }
+        if (rawPath) {
+            if (std::FILE *file = std::fopen(rawPath, "wb")) {
+                std::fwrite(data.data(), sizeof(double), data.size(), file);
+                std::fclose(file);
+            }
+        }
+        std::printf("{");
+        printKey("peak", peak);
+        std::printf("}\n");
+        return 0;
+    }
+    if (test == "sox") {
+        const int outRate = argc > 3 ? std::atoi(argv[3]) : 48000;
+        const int cutoffPermille = argc > 4 ? std::atoi(argv[4]) : 970;
+        const int phase = argc > 5 ? std::atoi(argv[5]) : 0;
+        const char *rawPath = argc > 6 ? argv[6] : nullptr;
+        const char *flushPath = argc > 7 ? argv[7] : nullptr;
+        const int frames = rate * 3;
+        std::vector<float> input(static_cast<size_t>(frames) * 2);
+        const double amplitude = std::pow(10.0, -3.0 / 20.0);
+        for (int i = 0; i < frames; ++i) {
+            const float v = static_cast<float>(amplitude * std::sin(2.0 * kPi * 19000.0 * i / rate));
+            input[static_cast<size_t>(i) * 2] = v;
+            input[static_cast<size_t>(i) * 2 + 1] = v;
+        }
+        std::vector<float> output;
+        int postFlushFrames = 0;
+        double postFlushPeak = 0.0;
+        if (rate == outRate) {
+            output = input;
+        } else {
+            soxr_quality_spec_t quality = soxr_quality_spec(
+                SOXR_VHQ, phase ? SOXR_MINIMUM_PHASE : 0);
+            quality.passband_end = static_cast<double>(std::clamp(cutoffPermille, 800, 997)) / 1000.0;
+            quality.stopband_begin = 1.0;
+            soxr_io_spec_t io = soxr_io_spec(SOXR_FLOAT32_I, SOXR_FLOAT32_I);
+            soxr_error_t error = nullptr;
+            soxr_t handle = soxr_create(rate, outRate, 2, &error, &io, &quality, nullptr);
+            if (!handle || error) {
+                std::fprintf(stderr, "soxr_create failed\n");
+                return 1;
+            }
+            std::vector<float> chunk(4096 * 2);
+            int offset = 0;
+            while (offset < frames) {
+                const int count = std::min(2048, frames - offset);
+                size_t idone = 0;
+                size_t odone = 0;
+                error = soxr_process(handle, input.data() + static_cast<size_t>(offset) * 2,
+                                     static_cast<size_t>(count), &idone, chunk.data(), 4096, &odone);
+                if (error) break;
+                output.insert(output.end(), chunk.begin(), chunk.begin() + odone * 2);
+                offset += static_cast<int>(idone);
+                if (idone == 0 && odone == 0) break;
+            }
+            for (;;) {
+                size_t odone = 0;
+                error = soxr_process(handle, nullptr, 0, nullptr, chunk.data(), 4096, &odone);
+                if (error || odone == 0) break;
+                output.insert(output.end(), chunk.begin(), chunk.begin() + odone * 2);
+            }
+            if (flushPath) {
+                soxr_clear(handle);
+                std::vector<float> silence(static_cast<size_t>(rate / 5) * 2, 0.0f);
+                size_t idone = 0;
+                size_t odone = 0;
+                error = soxr_process(handle, silence.data(), silence.size() / 2, &idone,
+                                     chunk.data(), 4096, &odone);
+                if (!error && odone > 0) {
+                    postFlushFrames = static_cast<int>(odone);
+                    for (size_t i = 0; i < odone * 2; ++i) {
+                        postFlushPeak = std::max(postFlushPeak,
+                                                 std::abs(static_cast<double>(chunk[i])));
+                    }
+                }
+            }
+            soxr_delete(handle);
+        }
+        if (rawPath) {
+            if (std::FILE *file = std::fopen(rawPath, "wb")) {
+                std::fwrite(output.data(), sizeof(float), output.size(), file);
+                std::fclose(file);
+            }
+        }
+        if (flushPath && rate != outRate) {
+            std::FILE *file = std::fopen(flushPath, "wb");
+            if (file) {
+                std::fwrite(&postFlushPeak, sizeof(double), 1, file);
+                std::fclose(file);
+            }
+        } else if (flushPath) {
+            std::FILE *file = std::fopen(flushPath, "wb");
+            if (file) {
+                const double zero = 0.0;
+                std::fwrite(&zero, sizeof(double), 1, file);
+                std::fclose(file);
+            }
+        }
+        std::printf("{");
+        printKey("outFrames", static_cast<double>(output.size() / 2));
+        std::printf(", ");
+        printKey("postFlushPeak", postFlushPeak);
+        std::printf(", ");
+        printKey("postFlushFrames", postFlushFrames);
+        std::printf("}\n");
+        return 0;
+    }
+    if (test == "resample") {
+        const double outRate = argc > 3 ? std::atof(argv[3]) : 48000.0;
+        const int frames = rate;
+        std::vector<float> input(static_cast<size_t>(frames) * 2);
+        for (int i = 0; i < frames; ++i) {
+            const float v = static_cast<float>(0.1 * std::sin(2.0 * kPi * 19000.0 * i / rate));
+            input[static_cast<size_t>(i) * 2] = v;
+            input[static_cast<size_t>(i) * 2 + 1] = v;
+        }
+        std::vector<float> output(static_cast<size_t>(frames * outRate / rate + 4096) * 2);
+        int outFrames = 0;
+        const bool ok = engine.resample(input.data(), frames, rate, outRate, output.data(),
+                                        static_cast<int>(output.size()), &outFrames, 970, 0);
+        std::printf("{");
+        printKey("ok", ok ? 1 : 0);
+        std::printf(", ");
+        printKey("outFrames", outFrames);
+        std::printf("}\n");
+        return 0;
+    }
+    if (test == "quantize") {
+        const int mode = argc > 3 ? std::atoi(argv[3]) : 0;  // 0 none, 1 tpdf, 2 shaped
+        const char *path = argc > 4 ? argv[4] : nullptr;
+        const int frames = rate * 3;
+        std::vector<float> input(static_cast<size_t>(frames) * 2);
+        const double amplitude = std::pow(10.0, -90.0 / 20.0);
+        for (int i = 0; i < frames; ++i) {
+            const float v = static_cast<float>(amplitude * std::sin(2.0 * kPi * 1000.0 * i / rate));
+            input[static_cast<size_t>(i) * 2] = v;
+            input[static_cast<size_t>(i) * 2 + 1] = v;
+        }
+        std::vector<int16_t> output(static_cast<size_t>(frames) * 2);
+        engine.processToInt16(input.data(), frames, output.data(), mode != 0, mode >= 2 ? 2 : 0);
+        if (path) {
+            if (std::FILE *file = std::fopen(path, "wb")) {
+                std::fwrite(output.data(), sizeof(int16_t), output.size(), file);
+                std::fclose(file);
+            }
+        }
+        std::printf("{");
+        printKey("frames", frames);
+        std::printf("}\n");
+        return 0;
+    }
+    if (test == "floatbits") {
+        const char *path = argc > 3 ? argv[3] : nullptr;
+        const int frames = rate;
+        std::vector<float> input(static_cast<size_t>(frames) * 2);
+        for (int i = 0; i < frames; ++i) {
+            const float v = static_cast<float>(0.123456789 * std::sin(2.0 * kPi * 997.0 * i / rate));
+            input[static_cast<size_t>(i) * 2] = v;
+            input[static_cast<size_t>(i) * 2 + 1] = -v;
+        }
+        auto output = input;
+        Config config = baseConfig(rate, 2);
+        config.limiterEnabled = 0;
+        config.limiterTruePeak = 0;
+        engine.pushConfig(config);
+        engine.process(output.data(), frames);
+        double residual = 0.0;
+        for (size_t i = 0; i < input.size(); ++i) {
+            residual = std::max(residual, std::abs(static_cast<double>(input[i]) - output[i]));
+        }
+        if (path) {
+            if (std::FILE *file = std::fopen(path, "wb")) {
+                std::fwrite(output.data(), sizeof(float), output.size(), file);
+                std::fclose(file);
+            }
+        }
+        std::printf("{");
+        printKey("residual", residual);
         std::printf("}\n");
         return 0;
     }

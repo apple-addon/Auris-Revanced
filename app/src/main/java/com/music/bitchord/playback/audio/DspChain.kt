@@ -162,6 +162,12 @@ class DspChain(
         paws.configure(currentSampleRate, block.channelCount)
     }
 
+    /** Debug/telemetry only: exact-EQ config application timestamp. */
+    fun lastConfigAppliedAtMs(): Long = exactEq.lastConfigAppliedAtMs
+
+    /** Debug/telemetry only: copy the live native engine counters. */
+    fun exactEqTelemetry(out: DoubleArray) = exactEq.telemetry(out)
+
     fun isBypassed(): Boolean {
         if (isolateLegacy) {
             // Hard-disconnected legacy stages are never engaged; the exact EQ

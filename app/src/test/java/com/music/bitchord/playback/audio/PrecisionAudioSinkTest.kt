@@ -9,12 +9,16 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.audio.AudioSink
+import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.EqCurve
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerProcessor
 import com.music.bitchord.playback.SpatialAudioProcessor
 import com.music.bitchord.playback.TransitionFilterProcessor
+import com.music.bitchord.ui.audiophile.ResamplerPhase
+import com.music.bitchord.ui.audiophile.ResamplerSettingsState
+import com.music.bitchord.ui.audiophile.ResamplerType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -146,11 +150,13 @@ class PrecisionAudioSinkTest {
         delegate: AudioSink,
         enableFloatOutput: Boolean = true,
         dspChain: DspChain = idleDspChain(),
+        bitPerfect: () -> Boolean = { false },
     ): PrecisionAudioSink {
         return PrecisionAudioSink(
             delegate = delegate,
             dspChain = dspChain,
             enableFloatOutput = enableFloatOutput,
+            bitPerfect = bitPerfect,
         )
     }
 
@@ -160,6 +166,84 @@ class PrecisionAudioSinkTest {
         .setChannelCount(channelCount)
         .setSampleRate(48000)
         .build()
+
+    // ---- L6 SoX routing ----------------------------------------------------
+
+    @Test
+    fun `SoX target rate opens a raw float delegate at the target rate`() {
+        val previous = AppSettings.audiophileAudioState.value
+        try {
+            AppSettings.audiophileAudioState.value = previous.copy(
+                resampler = ResamplerSettingsState(
+                    type = ResamplerType.SOX,
+                    targetRateHz = 96_000,
+                    cutoffFrequencyPercent = 98f,
+                    phase = ResamplerPhase.LINEAR,
+                ),
+            )
+            val delegate = FakeAudioSink()
+            val sink = createSink(delegate)
+            sink.configure(
+                AudioSink.AudioSinkConfig.Builder(
+                    rawFormat(C.ENCODING_PCM_16BIT).buildUpon().setSampleRate(44_100).build(),
+                ).build(),
+            )
+            val configured = delegate.configuredConfig!!.format
+            assertEquals(96_000, configured.sampleRate)
+            assertEquals(C.ENCODING_PCM_FLOAT, configured.pcmEncoding)
+            assertEquals(MimeTypes.AUDIO_RAW, configured.sampleMimeType)
+            assertTrue(sink.isPrecisionActive)
+        } finally {
+            AppSettings.audiophileAudioState.value = previous
+        }
+    }
+
+    @Test
+    fun `Bypass and source target keep the source rate and zero resampling`() {
+        val previous = AppSettings.audiophileAudioState.value
+        try {
+            for (resampler in listOf(
+                ResamplerSettingsState(type = ResamplerType.BYPASS, targetRateHz = 96_000),
+                ResamplerSettingsState(type = ResamplerType.SOX, targetRateHz = 0),
+                ResamplerSettingsState(type = ResamplerType.SOX, targetRateHz = 44_100),
+            )) {
+                AppSettings.audiophileAudioState.value = previous.copy(resampler = resampler)
+                val delegate = FakeAudioSink()
+                val sink = createSink(delegate)
+                sink.configure(
+                    AudioSink.AudioSinkConfig.Builder(
+                        rawFormat(C.ENCODING_PCM_16BIT).buildUpon().setSampleRate(44_100).build(),
+                    ).build(),
+                )
+                assertEquals(resampler.toString(), 44_100, delegate.configuredConfig!!.format.sampleRate)
+            }
+        } finally {
+            AppSettings.audiophileAudioState.value = previous
+        }
+    }
+
+    @Test
+    fun `bit perfect forces the source rate even with SoX selected`() {
+        val previous = AppSettings.audiophileAudioState.value
+        try {
+            AppSettings.audiophileAudioState.value = previous.copy(
+                resampler = ResamplerSettingsState(
+                    type = ResamplerType.SOX,
+                    targetRateHz = 192_000,
+                ),
+            )
+            val delegate = FakeAudioSink()
+            val sink = createSink(delegate, bitPerfect = { true })
+            sink.configure(
+                AudioSink.AudioSinkConfig.Builder(
+                    rawFormat(C.ENCODING_PCM_16BIT).buildUpon().setSampleRate(48_000).build(),
+                ).build(),
+            )
+            assertEquals(48_000, delegate.configuredConfig!!.format.sampleRate)
+        } finally {
+            AppSettings.audiophileAudioState.value = previous
+        }
+    }
 
     // ---- Bit-exactness -----------------------------------------------------
     //

@@ -105,6 +105,12 @@ object AudioOutputStatus {
          */
         val dspBypassed: Boolean = false,
         /**
+         * Exact live L6 resampler state, e.g. `SoX VHQ 44.1 kHz → 96 kHz ·
+         * 98.0% Linear`, or `Resampler: Bypassed`. Null means the sink has not
+         * configured linear PCM yet.
+         */
+        val resampler: String? = null,
+        /**
          * Android 14's own bit-perfect mixer request for the active device, or
          * null when bit-perfect output is off and nothing is requested.
          *
@@ -221,6 +227,7 @@ object AudioOutputStatus {
                 dspFormat == other.dspFormat &&
                 dspAvailable == other.dspAvailable &&
                 dspBypassed == other.dspBypassed &&
+                resampler == other.resampler &&
                 bitPerfectMixer == other.bitPerfectMixer &&
                 exclusiveUsbActive == other.exclusiveUsbActive &&
                 exclusiveUsbDetail == other.exclusiveUsbDetail &&
@@ -270,6 +277,7 @@ object AudioOutputStatus {
             result = 31 * result + dspFormat.hashCode()
             result = 31 * result + dspAvailable.hashCode()
             result = 31 * result + dspBypassed.hashCode()
+            result = 31 * result + (resampler?.hashCode() ?: 0)
             result = 31 * result + (bitPerfectMixer?.hashCode() ?: 0)
             result = 31 * result + exclusiveUsbActive.hashCode()
             result = 31 * result + (exclusiveUsbDetail?.hashCode() ?: 0)
@@ -473,6 +481,13 @@ object AudioOutputStatus {
             dspAvailable = dspAvailable,
             dspBypassed = dspBypassed,
         )
+    }
+
+    /** Publishes the exact live L6 resampler state for the pipeline readout. */
+    fun publishResampler(description: String?) {
+        val snapshot = current.value
+        if (snapshot.resampler == description) return
+        current.value = snapshot.copy(resampler = description)
     }
 
     /**

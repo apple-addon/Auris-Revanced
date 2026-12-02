@@ -149,6 +149,64 @@ class AurisAudioOutputProviderTest {
     }
 
     @Test
+    fun `processed PCM never advertises offload across track format changes`() {
+        AppSettings.referenceEngineMode.value = ReferenceEngineMode.HIBY
+        AppSettings.unifiedMasterTopology.value = UnifiedMasterTopology.HIBY_ONLY
+        val provider = provider()
+        try {
+            // A gapless transition changes rate, depth and channel count; the
+            // processed path must answer "no offload" for every one of them.
+            for ((rate, encoding) in listOf(
+                44_100 to AudioFormat.ENCODING_PCM_16BIT,
+                48_000 to AudioFormat.ENCODING_PCM_24BIT_PACKED,
+                96_000 to AudioFormat.ENCODING_PCM_32BIT,
+                192_000 to AudioFormat.ENCODING_PCM_16BIT,
+            )) {
+                val config = formatConfig(encoding, rate)
+                val support = provider.getFormatSupport(config)
+                assertFalse("$rate/$encoding offload", support.isFormatSupportedForOffload)
+                assertFalse("$rate/$encoding gapless", support.isGaplessSupportedForOffload)
+                assertFalse("$rate/$encoding speed", support.isSpeedChangeSupportedForOffload)
+                val output = provider.getOutputConfig(config)
+                assertFalse("$rate/$encoding output offload", output.isOffload)
+                assertFalse("$rate/$encoding output tunneling", output.isTunneling)
+                assertFalse("$rate/$encoding output gapless", output.useOffloadGapless)
+                assertEquals("$rate/$encoding", encoding, output.encoding)
+            }
+        } finally {
+            provider.release()
+        }
+    }
+
+    @Test
+    fun `USB exclusive processed route is integer and offload free`() {
+        AppSettings.audioEngineMode.value = AudioEngineMode.UNIFIED_MASTER
+        AppSettings.unifiedMasterTopology.value = UnifiedMasterTopology.PAWS_ONLY
+        val provider = provider()
+        try {
+            for (encoding in listOf(
+                AudioFormat.ENCODING_PCM_16BIT,
+                AudioFormat.ENCODING_PCM_24BIT_PACKED,
+                AudioFormat.ENCODING_PCM_32BIT,
+            )) {
+                val config = formatConfig(encoding, 96_000)
+                val support = provider.getFormatSupport(config)
+                assertEquals(AudioOutputProvider.FORMAT_SUPPORTED_DIRECTLY, support.supportLevel)
+                assertFalse(support.isFormatSupportedForOffload)
+                assertFalse(support.isGaplessSupportedForOffload)
+                assertFalse(support.isSpeedChangeSupportedForOffload)
+                val output = provider.getOutputConfig(config)
+                assertEquals(encoding, output.encoding)
+                assertFalse(output.isOffload)
+                assertFalse(output.isTunneling)
+                assertFalse(output.useOffloadGapless)
+            }
+        } finally {
+            provider.release()
+        }
+    }
+
+    @Test
     fun `HiBy rejects non-raw formats before output creation`() {
         AppSettings.referenceEngineMode.value = ReferenceEngineMode.HIBY
         AppSettings.unifiedMasterTopology.value = UnifiedMasterTopology.HIBY_ONLY
