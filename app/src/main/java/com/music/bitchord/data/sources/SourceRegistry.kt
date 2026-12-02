@@ -199,11 +199,30 @@ object SourceRegistry {
             .map { kind ->
                 SourceConfig(
                     kind = kind,
-                    // JioSaavn arrives off after the forced opt-out migration.
-                    enabled = kind != SourceKind.JIOSAAVN,
+                    // JioSaavn is opt-in; YouTube Music is seeded off so a
+                    // fresh install starts on the Apple addon below.
+                    enabled = kind != SourceKind.JIOSAAVN && kind != SourceKind.YOUTUBE,
                     stock = true,
                 )
             }
+
+        // The Apple Music manifest this build starts with. Seeded as an
+        // ordinary addon row (removable), so a fresh install is Apple-first
+        // without hard-coding it into the catalogue reader.
+        val withApple = if (seeded.none { config ->
+                config.kind == SourceKind.ADDON &&
+                    AddonClient.normalizeBase(config.baseUrl) == DEFAULT_APPLE_ADDON_BASE_URL
+            }
+        ) {
+            seeded + SourceConfig(
+                kind = SourceKind.ADDON,
+                label = "Apple Music",
+                baseUrl = DEFAULT_APPLE_ADDON_BASE_URL,
+                enabled = true,
+            )
+        } else {
+            seeded
+        }
 
         // The retired built-in module is removed, while a custom module entered
         // by the user is preserved.
@@ -224,7 +243,7 @@ object SourceRegistry {
         // carries — a row pointing at a URL nothing serves any more. An
         // extension points at `sflx://`, which is the app's own address for
         // "the package that is installed", and that is a live source.
-        val migrated = seeded
+        val migrated = withApple
             .filterNot { it.kind == SourceKind.MODULE && !isExtension(it) }
             .map { config ->
                 if (config.kind == SourceKind.JIOSAAVN && forceJioSaavnOff) {
@@ -698,6 +717,10 @@ object SourceRegistry {
 
 
     private val BUILT_IN_KINDS = listOf(SourceKind.JIOSAAVN, SourceKind.YOUTUBE)
+
+    /** The Apple Music addon a fresh install starts with. */
+    const val DEFAULT_APPLE_ADDON_BASE_URL =
+        "https://music.csproject.org/a/sh_8a2e2865d39041660a07be8cb466aa26"
 
     /**
      * The host a source's address points at, for rows that have no name of

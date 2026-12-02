@@ -421,9 +421,11 @@ object AppSettings {
      */
     val providerAxes = MutableStateFlow(
         ProviderAxes(
-            ui = MusicProvider.YOUTUBE,
-            recommendation = MusicProvider.YOUTUBE,
-            source = MusicProvider.YOUTUBE,
+            // Fresh installs start on the bundled Apple Music addon. An
+            // install with stored axes keeps whatever the listener chose.
+            ui = MusicProvider.APPLE,
+            recommendation = MusicProvider.APPLE,
+            source = MusicProvider.APPLE,
         ),
     )
 
@@ -1083,7 +1085,7 @@ object AppSettings {
      * Off by default. It is a choice about what the app is allowed to do, not
      * about how it looks, so it is not implied by the Apple look.
      */
-    val appleOnlyCatalogue = MutableStateFlow(false)
+    val appleOnlyCatalogue = MutableStateFlow(true)
 
     /**
      * Whether the Apple look is on *and* the app is kept to Apple's
@@ -1943,14 +1945,18 @@ object AppSettings {
         // the source and recommendation axes, and starts on the default look
         // — the old switch chose a catalogue, and a catalogue is not a skin.
         providerAxes.value = ProviderAxes(
-            ui = MusicProvider.of(prefs.getString(KEY_PROVIDER_UI, null)),
+            ui = MusicProvider.of(
+                prefs.getString(KEY_PROVIDER_UI, null) ?: MusicProvider.APPLE.id,
+            ),
             recommendation = MusicProvider.of(
                 prefs.getString(KEY_PROVIDER_RECOMMENDATION, null)
-                    ?: legacyProviderId(prefs.getString(KEY_HOME_PROVIDER, null)),
+                    ?: legacyProviderId(prefs.getString(KEY_HOME_PROVIDER, null))
+                    ?: MusicProvider.APPLE.id,
             ),
             source = MusicProvider.of(
                 prefs.getString(KEY_PROVIDER_SOURCE, null)
-                    ?: legacyProviderId(prefs.getString(KEY_HOME_PROVIDER, null)),
+                    ?: legacyProviderId(prefs.getString(KEY_HOME_PROVIDER, null))
+                    ?: MusicProvider.APPLE.id,
             ),
         )
         // An install that still has the removed engine's name in its
@@ -2146,7 +2152,7 @@ object AppSettings {
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
         foldingNavBar.value = prefs.getBoolean(KEY_FOLDING_NAV_BAR, true)
         podcastsEnabled.value = prefs.getBoolean(KEY_PODCASTS_ENABLED, false)
-        appleOnlyCatalogue.value = prefs.getBoolean(KEY_APPLE_ONLY_CATALOGUE, false)
+        appleOnlyCatalogue.value = prefs.getBoolean(KEY_APPLE_ONLY_CATALOGUE, true)
         liquidGlassIntensity.value = prefs.getFloat(KEY_LIQUID_GLASS_INTENSITY, 1f)
             .coerceIn(MIN_LIQUID_GLASS_INTENSITY, MAX_LIQUID_GLASS_INTENSITY)
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
