@@ -112,12 +112,12 @@ int main(int argc, char **argv) {
         Config config = baseConfig(rate, 2);
         config.reverbEnabled = 1;
         config.reverbSize = size;
-        config.reverbDamp = 0.2;
-        config.reverbFilter = 0.8;
-        config.reverbFade = 0.5;
-        config.reverbPreDelay = 0.0;
-        config.reverbPreDelayMix = 0.0;
-        config.reverbMix = 1.0;
+        config.reverbDamp = argc > 4 ? std::atof(argv[4]) : 0.2;
+        config.reverbFilter = argc > 5 ? std::atof(argv[5]) : 0.8;
+        config.reverbFade = argc > 6 ? std::atof(argv[6]) : 0.5;
+        config.reverbPreDelay = argc > 7 ? std::atof(argv[7]) : 0.0;
+        config.reverbPreDelayMix = argc > 8 ? std::atof(argv[8]) : 0.0;
+        config.reverbMix = argc > 9 ? std::atof(argv[9]) : 1.0;
         engine.pushConfig(config);
         const int frames = rate * 3;
         std::vector<double> data(static_cast<size_t>(frames) * 2, 0.0);
@@ -125,11 +125,13 @@ int main(int argc, char **argv) {
         data[1] = 0.5;
         engine.processDouble(data.data(), frames);
         double peak = 0.0;
+        for (int i = 0; i < frames; ++i) {
+            peak = std::max(peak, std::abs(data[static_cast<size_t>(i) * 2]));
+        }
         int lastAbove = 0;
-        const double threshold = std::pow(10.0, -40.0 / 20.0);
+        const double threshold = std::max(peak * 0.01, 1e-12);
         for (int i = 0; i < frames; ++i) {
             const double v = std::abs(data[static_cast<size_t>(i) * 2]);
-            peak = std::max(peak, v);
             if (v > threshold) lastAbove = i;
         }
         std::printf("{");
@@ -162,10 +164,10 @@ int main(int argc, char **argv) {
         const bool enabled = argc > 3 ? std::atoi(argv[3]) != 0 : true;
         Config config = baseConfig(rate, 2);
         config.limiterEnabled = enabled ? 1 : 0;
-        config.limiterCeilingDb = 0.0;
+        config.limiterCeilingDb = -0.3;
         config.limiterTruePeak = 1;
         engine.pushConfig(config);
-        auto data = sine(rate, 1000.0, rate, 1.4);
+        auto data = sine(rate, 1000.0, rate, 4.0);
         engine.processDouble(data.data(), rate);
         double peak = 0.0;
         for (int i = rate / 3; i < rate; ++i) {
@@ -175,6 +177,47 @@ int main(int argc, char **argv) {
         printKey("peak", peak);
         std::printf(", ");
         printKey("rms", rms(data, 2, rate / 3, rate));
+        std::printf(", ");
+        printKey("truePeak", engine.telemetry().truePeak);
+        std::printf("}\n");
+        return 0;
+    }
+    if (test == "stress") {
+        Config config = baseConfig(rate, 2);
+        config.bandCount = 20;
+        for (int i = 0; i < 20; ++i) {
+            config.bands[i].frequencyHz = 30.0 * std::pow(700.0, i / 19.0);
+            config.bands[i].gainDb = 50.0;
+            config.bands[i].q = 1.0;
+            config.bands[i].shape = 0;
+            config.bands[i].enabled = 1;
+        }
+        config.limiterEnabled = 1;
+        config.limiterTruePeak = 1;
+        config.limiterCeilingDb = -0.3;
+        engine.pushConfig(config);
+        const int frames = rate * 60;
+        std::vector<double> data(static_cast<size_t>(frames) * 2);
+        std::uint32_t seed = 0x12345678u;
+        for (int i = 0; i < frames; ++i) {
+            seed = seed * 1664525u + 1013904223u;
+            const double noise = (static_cast<double>(seed) / 4294967296.0 - 0.5) * 0.2;
+            data[static_cast<size_t>(i) * 2] = noise;
+            data[static_cast<size_t>(i) * 2 + 1] = -noise;
+        }
+        engine.processDouble(data.data(), frames);
+        double peak = 0.0;
+        bool finite = true;
+        for (double v : data) {
+            if (!std::isfinite(v)) finite = false;
+            peak = std::max(peak, std::abs(v));
+        }
+        std::printf("{");
+        printKey("finite", finite ? 1 : 0);
+        std::printf(", ");
+        printKey("peak", peak);
+        std::printf(", ");
+        printKey("truePeak", engine.telemetry().truePeak);
         std::printf("}\n");
         return 0;
     }

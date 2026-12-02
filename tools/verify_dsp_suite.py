@@ -68,8 +68,14 @@ def main() -> int:
 
     lim_off = run("limiter", "48000", "0")
     lim_on = run("limiter", "48000", "1")
-    check("Limiter peak", lim_off["peak"] > 1.3 and lim_on["peak"] <= 1.001,
+    check("Limiter peak", lim_off["peak"] > 3.5 and lim_on["peak"] <= 1.001,
           f"{lim_off['peak']:.3f} -> {lim_on['peak']:.3f}", rows)
+    check("True-peak ceiling", lim_on.get("truePeak", 99.0) <= 0.978,
+          f"truePeak={lim_on.get('truePeak', 99):.4f}", rows)
+
+    stress = run("stress", "48000")
+    check("100 dB 60 s stress", stress["finite"] == 1 and stress["truePeak"] <= 1.0,
+          f"finite={stress['finite']:.0f} truePeak={stress['truePeak']:.3f}", rows)
 
     same = run("resample", "48000", "48000")
     up = run("resample", "44100", "48000")
@@ -85,7 +91,7 @@ def main() -> int:
 
     failures = sum(1 for row in rows if row["status"] != "PASS")
     print(f"\n{len(rows) - failures}/{len(rows)} PASS")
-    print("NOTE: 100 dB/60 s stress, true-peak 4x FIR and SoX stopband FFT are not yet in this CLI.")
+    print("NOTE: SoX stopband FFT, dither spectral shape and full 7-knob x 4-rate reverb matrix are still outside this CLI.")
     return 1 if failures else 0
 
 if __name__ == "__main__":

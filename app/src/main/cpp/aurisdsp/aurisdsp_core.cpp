@@ -546,6 +546,7 @@ void Engine::processLimiter(double &left, double &right) {
     }
     left *= limiterGain_;
     right *= limiterGain_;
+    telemetry_.truePeak = std::max(telemetry_.truePeak, peak * limiterGain_);
     telemetry_.gainReductionDb = 20.0 * std::log10(std::max(limiterGain_, 1e-9));
 }
 

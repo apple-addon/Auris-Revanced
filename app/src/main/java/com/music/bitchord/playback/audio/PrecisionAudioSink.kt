@@ -180,6 +180,10 @@ class PrecisionAudioSink(
 
     /** Sample rate of the configured format, for timestamping split sub-blocks. */
     private var configuredSampleRate: Int = 0
+    private val quantizer = AurisDspQuantizer()
+    private var quantizerRate = 0
+    private var quantizerChannels = 0
+    private var quantizerScratch = ByteArray(0)
 
     /** The volume application point last published, for the pipeline readout. */
     @Volatile private var publishedVolumeApplication: VolumeApplication? = null
@@ -998,14 +1002,49 @@ class PrecisionAudioSink(
                 }
             }
 
-            // Encode processed samples to target PCM output buffer (Float32 or PCM16)
-            outputByteBuffer.clear()
-            PcmBoundary.encode(
-                sourceBlock = audioBlock,
-                encoding = outEncoding,
-                outputBuffer = outputByteBuffer,
-            )
-            outputByteBuffer.flip()
+            // Encode processed samples to target PCM output buffer (Float32 or PCM16).
+            // Integer USB exclusive output gets the native TPDF/noise-shaped
+            // quantizer; the float speaker path never does.
+            val ditherMode = AppSettings.audiophileAudioState.value.resampler.dither
+            val useDither = exclusiveActive && !bitPerfect() &&
+                ditherMode != com.music.bitchord.ui.audiophile.DitherMode.NONE &&
+                (outEncoding == PcmEncoding.PCM_16BIT ||
+                    outEncoding == PcmEncoding.PCM_24BIT_PACKED)
+            if (useDither) {
+                if (quantizerRate != configuredSampleRate || quantizerChannels != audioBlock.channelCount) {
+                    quantizer.configure(configuredSampleRate, audioBlock.channelCount)
+                    quantizerRate = configuredSampleRate
+                    quantizerChannels = audioBlock.channelCount
+                }
+                val bytes = decodedFrames * audioBlock.channelCount *
+                    (if (outEncoding == PcmEncoding.PCM_16BIT) 2 else 3)
+                if (quantizerScratch.size < bytes) quantizerScratch = ByteArray(bytes)
+                val shaped = when (ditherMode) {
+                    com.music.bitchord.ui.audiophile.DitherMode.SHIBATA -> 2
+                    com.music.bitchord.ui.audiophile.DitherMode.F_WEIGHTED,
+                    com.music.bitchord.ui.audiophile.DitherMode.MODIFIED_E_WEIGHTED,
+                    com.music.bitchord.ui.audiophile.DitherMode.IMPROVED_E_WEIGHTED,
+                    com.music.bitchord.ui.audiophile.DitherMode.RECTANGULAR_HIGH_PASS,
+                    com.music.bitchord.ui.audiophile.DitherMode.TRIANGULAR_HIGH_PASS -> 1
+                    else -> 0
+                }
+                if (outEncoding == PcmEncoding.PCM_16BIT) {
+                    quantizer.quantize16(audioBlock.samples, decodedFrames, quantizerScratch, true, shaped)
+                } else {
+                    quantizer.quantize24(audioBlock.samples, decodedFrames, quantizerScratch, true, shaped)
+                }
+                outputByteBuffer.clear()
+                outputByteBuffer.put(quantizerScratch, 0, bytes)
+                outputByteBuffer.flip()
+            } else {
+                outputByteBuffer.clear()
+                PcmBoundary.encode(
+                    sourceBlock = audioBlock,
+                    encoding = outEncoding,
+                    outputBuffer = outputByteBuffer,
+                )
+                outputByteBuffer.flip()
+            }
 
             val advanced = advanceTimestamp(presentationTimeUs, framesEmittedForInput)
             val blockTimeUs = if (advanced == C.TIME_UNSET) {

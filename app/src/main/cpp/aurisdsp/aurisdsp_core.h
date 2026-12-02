@@ -71,6 +71,7 @@ struct Telemetry {
     double gainReductionDb = 0.0;
     double computedHeadroomDb = 0.0;
     double effectivePreAttenDb = 0.0;
+    double truePeak = 0.0;
     std::uint64_t limiterClipEvents = 0;
 };
 

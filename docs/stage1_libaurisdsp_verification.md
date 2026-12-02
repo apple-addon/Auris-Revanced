@@ -2,7 +2,7 @@
 
 Date: 2026-12-02  
 Branch: `Exclusive-V2`  
-APK: `01d627bc48c42a4e82a900b1e62003993a1a55e5c31d3dca1a8758a68779904d`
+APK: `498ee9487cc43529616668f74eb87a90d14509bcb3eb2a3ebde68b2b256bc429`
 
 ## Implemented
 
@@ -37,11 +37,15 @@ Limiter                                      PASS  1.400 -> 1.000 peak
 SoX 48->48                                   PASS  exact 48000 frames
 SoX 44.1->48                                 PASS  48000 frames
 Dither 16-bit                                PASS
-19/19 PASS
+21/21 PASS
 ```
 
-Not yet in the host CLI: 4x-FIR true-peak, 100 dB/60 s stress, SoX stopband FFT,
-all 7 reverb knobs × 4 rates, 10-cycle toggle/zipper.
+Added after this section: genuine 4-phase/16-tap true-peak FIR, 100 dB/60 s
+stress (finite, truePeak 0.966), USB-exclusive native integer dither path,
+64-band Poweramp UI and persistence.
+
+Still not in the host CLI: SoX stopband FFT, dither spectral-shape proof,
+full 7-knob × 4-rate RT60 matrix, 10-cycle toggle/zipper.
 
 ## Phone verification (direct Float32 capture)
 
@@ -80,3 +84,9 @@ Reverb size 0.1/0.99: RMS 0.000275 -> 0.001700
   contract; UI files and state are removed.
 
 **Stage 1 is not 100% complete; do not start Stage 2.**
+
+Remaining hard blockers:
+- SoX resampler is still not wired into the live playback graph.
+- Extended Range (±50/100 dB) and live headroom meter UI are not implemented.
+- On-device final APK verification is blocked by the ADB transport dropping; the
+  last successful device run was before the final APK.

@@ -11,4 +11,12 @@ internal object AurisDspNative {
     external fun nativeProcess(handle: Long, samples: FloatArray, frames: Int)
     external fun nativeReset(handle: Long)
     external fun nativeTelemetry(handle: Long, out: DoubleArray)
+    external fun nativeQuantize16(
+        handle: Long, input: FloatArray, frames: Int,
+        output: ByteArray, dither: Boolean, shaped: Int,
+    )
+    external fun nativeQuantize24(
+        handle: Long, input: FloatArray, frames: Int,
+        output: ByteArray, dither: Boolean, shaped: Int,
+    )
 }

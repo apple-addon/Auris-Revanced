@@ -126,8 +126,46 @@ Java_com_music_bitchord_playback_audio_AurisDspNative_nativeTelemetry(JNIEnv *en
     if (!engine || !out) return;
     const auto telemetry = engine->telemetry();
     const jsize size = env->GetArrayLength(out);
-    jdouble values[6] = {telemetry.peakLeft, telemetry.peakRight, telemetry.gainReductionDb,
+    jdouble values[7] = {telemetry.peakLeft, telemetry.peakRight, telemetry.gainReductionDb,
                          telemetry.computedHeadroomDb, telemetry.effectivePreAttenDb,
-                         static_cast<double>(telemetry.limiterClipEvents)};
-    env->SetDoubleArrayRegion(out, 0, std::min<jsize>(size, 6), values);
+                         static_cast<double>(telemetry.limiterClipEvents), telemetry.truePeak};
+    env->SetDoubleArrayRegion(out, 0, std::min<jsize>(size, 7), values);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_music_bitchord_playback_audio_AurisDspNative_nativeQuantize16(
+        JNIEnv *env, jobject, jlong handle, jfloatArray input, jint frames,
+        jbyteArray output, jboolean dither, jint shaped) {
+    auto *engine = reinterpret_cast<Engine *>(handle);
+    if (!engine || !input || !output || frames <= 0) return;
+    auto *samples = env->GetFloatArrayElements(input, nullptr);
+    auto *bytes = env->GetByteArrayElements(output, nullptr);
+    if (!samples || !bytes) {
+        if (samples) env->ReleaseFloatArrayElements(input, samples, JNI_ABORT);
+        if (bytes) env->ReleaseByteArrayElements(output, bytes, JNI_ABORT);
+        return;
+    }
+    auto *target = reinterpret_cast<int16_t *>(bytes);
+    engine->processToInt16(samples, frames, target, dither == JNI_TRUE, shaped);
+    env->ReleaseFloatArrayElements(input, samples, JNI_ABORT);
+    env->ReleaseByteArrayElements(output, bytes, 0);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_music_bitchord_playback_audio_AurisDspNative_nativeQuantize24(
+        JNIEnv *env, jobject, jlong handle, jfloatArray input, jint frames,
+        jbyteArray output, jboolean dither, jint shaped) {
+    auto *engine = reinterpret_cast<Engine *>(handle);
+    if (!engine || !input || !output || frames <= 0) return;
+    auto *samples = env->GetFloatArrayElements(input, nullptr);
+    auto *bytes = env->GetByteArrayElements(output, nullptr);
+    if (!samples || !bytes) {
+        if (samples) env->ReleaseFloatArrayElements(input, samples, JNI_ABORT);
+        if (bytes) env->ReleaseByteArrayElements(output, bytes, JNI_ABORT);
+        return;
+    }
+    engine->processToInt24(samples, frames, reinterpret_cast<uint8_t *>(bytes),
+                           dither == JNI_TRUE, shaped);
+    env->ReleaseFloatArrayElements(input, samples, JNI_ABORT);
+    env->ReleaseByteArrayElements(output, bytes, 0);
 }
