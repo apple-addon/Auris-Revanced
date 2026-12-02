@@ -171,7 +171,13 @@ fun AndroidAudioOutputProcessing(
     // say "Live" only then; saved-only modes must never masquerade as processed audio.
     val powerampProcessing = when (referenceMode) {
         ReferenceEngineMode.BIT_PERFECT -> PowerampProcessingState.SAVED_ONLY
-        ReferenceEngineMode.HIBY -> PowerampProcessingState.UNAVAILABLE
+        // HiBy's own renderer is USB-only. On the speaker the same UI is live
+        // because PAWS carries the folded Poweramp/MSEB/PEQ graph.
+        ReferenceEngineMode.HIBY -> if (engineStatus.pawsOutputActive) {
+            PowerampProcessingState.LIVE
+        } else {
+            PowerampProcessingState.UNAVAILABLE
+        }
         ReferenceEngineMode.POWERAMP, ReferenceEngineMode.HYBRID -> when {
             engineStatus.pawsOutputActive -> PowerampProcessingState.LIVE
             engineStatus.paws.state.isNativeLoadFailure() -> PowerampProcessingState.SAVED_ONLY
@@ -181,8 +187,11 @@ fun AndroidAudioOutputProcessing(
     val powerampProcessingDetail = when (referenceMode) {
         ReferenceEngineMode.BIT_PERFECT ->
             "Bit-perfect bypasses DSP. EQ, tone, limiter, balance, stereo, tempo and reverb are stored but not processed."
-        ReferenceEngineMode.HIBY ->
-            "HiBy PEQ owns this chain; Poweramp EQ, reverb, stereo and mono are stored but not applied."
+        ReferenceEngineMode.HIBY -> if (engineStatus.pawsOutputActive) {
+            "Phone speaker: PAWS carries the folded Poweramp/MSEB/PEQ graph. On USB, HiBy PEQ owns the chain."
+        } else {
+            "HiBy PEQ owns the chain on USB; on the phone speaker PAWS carries the DSP when playback starts."
+        }
         ReferenceEngineMode.POWERAMP, ReferenceEngineMode.HYBRID -> when {
             engineStatus.paws.state.isNativeLoadFailure() ->
                 "PAWS failed to load (${engineStatus.paws.detail}). Values are stored but not processed."
