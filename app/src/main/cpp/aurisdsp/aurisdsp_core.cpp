@@ -29,6 +29,22 @@ double sanitize(double value) {
     return std::isfinite(value) ? value : 0.0;
 }
 
+// Modified Bessel function I0 (Abramowitz & Stegun 9.8.1/9.8.2), accurate
+// enough for the Kaiser window and available on every NDK libc++.
+double besselI0(double x) {
+    const double ax = std::abs(x);
+    if (ax < 3.75) {
+        const double y = (x / 3.75) * (x / 3.75);
+        return 1.0 + y * (3.5156229 + y * (3.0899424 + y * (1.2067492 +
+            y * (0.2659732 + y * (0.0360768 + y * 0.0045813)))));
+    }
+    const double y = 3.75 / ax;
+    return (std::exp(ax) / std::sqrt(ax)) * (0.39894228 + y * (0.01328592 +
+        y * (0.00225319 + y * (-0.00157565 + y * (0.00916281 +
+        y * (-0.02057706 + y * (0.02635537 + y * (-0.01647633 +
+        y * 0.00392377))))))));
+}
+
 }  // namespace
 
 Engine::Engine() = default;
@@ -459,6 +475,27 @@ void Engine::processCompressor(double &left, double &right) {
 
 void Engine::configureLimiter() {
     lookaheadSize_ = std::max(8, static_cast<int>(sampleRate_ * 0.005));
+    // 4 phases x 16 taps, Kaiser-windowed sinc. Phase 0 is the sample itself;
+    // phases 1..3 estimate the inter-sample peaks at 1/4, 2/4, 3/4 sample.
+    constexpr double kBeta = 8.0;
+    const double i0Beta = besselI0(kBeta);
+    for (int phase = 0; phase < 4; ++phase) {
+        double sum = 0.0;
+        for (int tap = 0; tap < 16; ++tap) {
+            const double x = static_cast<double>(tap) - 7.5 + phase / 4.0;
+            const double sinc = std::abs(x) < 1e-12 ? 1.0 : std::sin(kPi * x) / (kPi * x);
+            const double r = (tap - 7.5) / 8.0;
+            const double window = besselI0(kBeta * std::sqrt(std::max(0.0, 1.0 - r * r))) / i0Beta;
+            truePeakCoefficients_[phase * 16 + tap] = sinc * window;
+            sum += truePeakCoefficients_[phase * 16 + tap];
+        }
+        if (std::abs(sum) > 1e-12) {
+            for (int tap = 0; tap < 16; ++tap) truePeakCoefficients_[phase * 16 + tap] /= sum;
+        }
+    }
+    truePeakHistoryL_.fill(0.0);
+    truePeakHistoryR_.fill(0.0);
+    truePeakHistoryIndex_ = 0;
     lookaheadL_.assign(lookaheadSize_, 0.0);
     lookaheadR_.assign(lookaheadSize_, 0.0);
     lookaheadIndex_ = 0;
@@ -480,14 +517,24 @@ void Engine::processLimiter(double &left, double &right) {
     lookaheadR_[lookaheadIndex_] = right;
     lookaheadIndex_ = (lookaheadIndex_ + 1) % lookaheadSize_;
 
+    truePeakHistoryL_[truePeakHistoryIndex_] = left;
+    truePeakHistoryR_[truePeakHistoryIndex_] = right;
+    truePeakHistoryIndex_ = (truePeakHistoryIndex_ + 1) % 16;
     double peak = 0.0;
     for (int i = 0; i < lookaheadSize_; ++i) {
         peak = std::max(peak, std::max(std::abs(lookaheadL_[i]), std::abs(lookaheadR_[i])));
-        if (config_.limiterTruePeak) {
-            const int next = (i + 1) % lookaheadSize_;
-            const double interpL = 0.5 * (lookaheadL_[i] + lookaheadL_[next]);
-            const double interpR = 0.5 * (lookaheadR_[i] + lookaheadR_[next]);
-            peak = std::max(peak, std::max(std::abs(interpL), std::abs(interpR)));
+    }
+    if (config_.limiterTruePeak) {
+        for (int phase = 0; phase < 4; ++phase) {
+            double trueL = 0.0;
+            double trueR = 0.0;
+            for (int tap = 0; tap < 16; ++tap) {
+                const int index = (truePeakHistoryIndex_ + tap) % 16;
+                const double coefficient = truePeakCoefficients_[phase * 16 + tap];
+                trueL += truePeakHistoryL_[index] * coefficient;
+                trueR += truePeakHistoryR_[index] * coefficient;
+            }
+            peak = std::max(peak, std::max(std::abs(trueL), std::abs(trueR)));
         }
     }
     const double target = peak > ceiling ? ceiling / peak : 1.0;

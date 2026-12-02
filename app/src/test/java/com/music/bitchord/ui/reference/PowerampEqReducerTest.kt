@@ -118,21 +118,21 @@ class PowerampEqReducerTest {
     @Test
     fun bandCountResizesBetweenFiveAndThirtyTwoWithLogSpacedIsoCenters() {
         val state = PowerampEqState()
-        val wide = PowerampEqReducer.setBandCount(state, 32)
-        assertEquals(32, wide.bands.size)
+        val wide = PowerampEqReducer.setBandCount(state, 64)
+        assertEquals(64, wide.bands.size)
         // Regenerated log-spaced across 20 Hz..20 kHz, never padded with 20 kHz.
         assertFloat(PowerampEqDefaults.MIN_FREQUENCY_HZ, wide.bands.first().frequencyHz)
         assertFloat(PowerampEqDefaults.MAX_FREQUENCY_HZ, wide.bands.last().frequencyHz)
         assertDistinctLogSpaced(wide.bands)
-        for (index in 0 until 32) {
-            assertFloat(PowerampEqDefaults.bandFrequency(index, 32), wide.bands[index].frequencyHz)
+        for (index in 0 until 64) {
+            assertFloat(PowerampEqDefaults.bandFrequency(index, 64), wide.bands[index].frequencyHz)
         }
         val narrow = PowerampEqReducer.setBandCount(state, 5)
         assertEquals(5, narrow.bands.size)
         assertFloat(PowerampEqDefaults.MIN_FREQUENCY_HZ, narrow.bands.first().frequencyHz)
         assertFloat(PowerampEqDefaults.MAX_FREQUENCY_HZ, narrow.bands.last().frequencyHz)
         assertDistinctLogSpaced(narrow.bands)
-        assertEquals(32, PowerampEqReducer.setBandCount(state, 100).bands.size)
+        assertEquals(64, PowerampEqReducer.setBandCount(state, 100).bands.size)
         assertEquals(5, PowerampEqReducer.setBandCount(state, 1).bands.size)
     }
 
@@ -154,10 +154,10 @@ class PowerampEqReducerTest {
     }
 
     @Test
-    fun parametricAddFromFiveThroughThirtyTwoProducesUniqueLogCenters() {
+    fun parametricAddFromFiveThroughSixtyFourProducesUniqueLogCenters() {
         var state = PowerampEqState(bands = PowerampEqDefaults.bandsOf(5))
-        repeat(27) { state = PowerampEqReducer.addBand(state) }
-        assertEquals(32, state.bands.size)
+        repeat(59) { state = PowerampEqReducer.addBand(state) }
+        assertEquals(64, state.bands.size)
         assertFloat(PowerampEqDefaults.MIN_FREQUENCY_HZ, state.bands.first().frequencyHz)
         assertFloat(PowerampEqDefaults.MAX_FREQUENCY_HZ, state.bands.last().frequencyHz)
         assertDistinctLogSpaced(state.bands)
@@ -168,13 +168,13 @@ class PowerampEqReducerTest {
     }
 
     @Test
-    fun addAndRemoveBandsRespectTheFiveToThirtyTwoBounds() {
+    fun addAndRemoveBandsRespectTheFiveToSixtyFourBounds() {
         var state = PowerampEqState()
         state = PowerampEqReducer.addBand(state)
         assertEquals(11, state.bands.size)
-        state = PowerampEqReducer.setBandCount(state, 32)
+        state = PowerampEqReducer.setBandCount(state, 64)
         assertEquals(state.bands.size, PowerampEqReducer.addBand(state).bands.size)
-        repeat(40) { state = PowerampEqReducer.removeBand(state, 0) }
+        repeat(59) { state = PowerampEqReducer.removeBand(state, 0) }
         assertEquals(PowerampEqDefaults.MIN_BAND_COUNT, state.bands.size)
         val six = PowerampEqDefaults.bandsOf(6)
         val removed = PowerampEqReducer.removeBand(PowerampEqState(bands = six), 2)

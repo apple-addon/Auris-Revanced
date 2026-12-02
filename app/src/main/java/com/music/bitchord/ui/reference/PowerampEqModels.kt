@@ -227,7 +227,7 @@ object PowerampEqDefaults {
     const val BAND_COUNT = 10
     /** Graphic/parametric band count is selectable in [MIN_BAND_COUNT]..[MAX_BAND_COUNT]. */
     const val MIN_BAND_COUNT = 5
-    const val MAX_BAND_COUNT = 32
+    const val MAX_BAND_COUNT = 64
     const val MIN_DB = -12f
     const val MAX_DB = 12f
     const val MIN_PREAMP_DB = -24f
@@ -324,7 +324,7 @@ fun PowerampEqState.normalized(): PowerampEqState = copy(
 )
 
 /**
- * Resizes the band list into the 5..32 contract.
+ * Resizes the band list into the 5..64 contract.
  *
  * A same-size call only normalizes values, preserving user-edited parametric centers.
  * A real resize regenerates [count] logarithmically spaced ISO centers across

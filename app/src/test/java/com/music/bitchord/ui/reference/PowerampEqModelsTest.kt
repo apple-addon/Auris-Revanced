@@ -58,7 +58,7 @@ class PowerampEqModelsTest {
     @Test
     fun bandCountContractIsFiveToThirtyTwoWithLogSpacedDefaults() {
         assertEquals(5, PowerampEqDefaults.MIN_BAND_COUNT)
-        assertEquals(32, PowerampEqDefaults.MAX_BAND_COUNT)
+        assertEquals(64, PowerampEqDefaults.MAX_BAND_COUNT)
         assertEquals(10, PowerampEqDefaults.BAND_COUNT)
         val bands32 = PowerampEqDefaults.bandsOf(32)
         assertEquals(32, bands32.size)
@@ -68,7 +68,7 @@ class PowerampEqModelsTest {
             assertTrue(bands32[index].frequencyHz > bands32[index - 1].frequencyHz)
         }
         assertEquals(5, PowerampEqDefaults.bandsOf(1).size)
-        assertEquals(32, PowerampEqDefaults.bandsOf(99).size)
+        assertEquals(64, PowerampEqDefaults.bandsOf(99).size)
     }
 
     @Test

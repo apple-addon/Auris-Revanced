@@ -121,7 +121,7 @@ internal fun decodePowerampEqSnapshot(encoded: String?): PowerampEqState = runCa
         truePeakLimiterEnabled = root.boolean("truePeak", true),
         parametricMode = root.boolean("parametric", false),
         preampDb = root.float("preamp", 0f),
-        bands = root.array("bands")?.take(PowerampEqDefaults.BAND_COUNT)?.mapIndexed { index, element ->
+        bands = root.array("bands")?.take(PowerampEqDefaults.MAX_BAND_COUNT)?.mapIndexed { index, element ->
             val band = element.jsonObject
             PowerampEqBand(
                 frequencyHz = band.float("f", PowerampEqDefaults.frequenciesHz[index]),

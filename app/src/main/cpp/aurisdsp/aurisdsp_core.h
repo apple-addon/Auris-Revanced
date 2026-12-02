@@ -166,6 +166,10 @@ private:
     // Limiter state.
     std::vector<double> lookaheadL_;
     std::vector<double> lookaheadR_;
+    std::array<double, 64> truePeakCoefficients_{};
+    std::array<double, 16> truePeakHistoryL_{};
+    std::array<double, 16> truePeakHistoryR_{};
+    int truePeakHistoryIndex_ = 0;
     int lookaheadSize_ = 0;
     int lookaheadIndex_ = 0;
     double limiterGain_ = 1.0;

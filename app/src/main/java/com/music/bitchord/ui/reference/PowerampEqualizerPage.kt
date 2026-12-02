@@ -101,7 +101,7 @@ internal fun PowerampEqualizerPage(
                 value = bands.size.toFloat(),
                 valueRange = PowerampEqDefaults.MIN_BAND_COUNT.toFloat()..PowerampEqDefaults.MAX_BAND_COUNT.toFloat(),
                 onValueChange = { onStateChange(PowerampEqReducer.setBandCount(state, it.roundToInt())) },
-                valueText = "${bands.size} (5–32)",
+                valueText = "${bands.size} (5–64)",
                 enabled = state.equEnabled,
                 steps = PowerampEqDefaults.MAX_BAND_COUNT - PowerampEqDefaults.MIN_BAND_COUNT - 1,
                 nudge = 1f,
@@ -304,7 +304,7 @@ private fun PowerampLiveStatusRow(
 /**
  * Parametric mode: L+R/L/R channel chips plus a horizontally scrollable row of colored
  * band cards. Tapping a card opens the full-window band editor; the trailing card adds a
- * band (up to 32) and each card can delete itself (down to 5).
+ * band (up to 64) and each card can delete itself (down to 5).
  */
 @Composable
 private fun PowerampParametricBandCards(
