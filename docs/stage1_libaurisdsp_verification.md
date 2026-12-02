@@ -2,7 +2,7 @@
 
 Date: 2026-12-02  
 Branch: `Exclusive-V2`  
-APK: `498ee9487cc43529616668f74eb87a90d14509bcb3eb2a3ebde68b2b256bc429`
+APK: `68fbcf58cb3ed0dc814dae769f00df1584bc7afd6a666c07f376dc51d8747c85`
 
 ## Implemented
 
@@ -42,7 +42,8 @@ Dither 16-bit                                PASS
 
 Added after this section: genuine 4-phase/16-tap true-peak FIR, 100 dB/60 s
 stress (finite, truePeak 0.966), USB-exclusive native integer dither path,
-64-band Poweramp UI and persistence.
+64-band Poweramp UI and persistence, extended ±50 dB toggle/persistence and a
+live headroom readout in the Poweramp hub.
 
 Still not in the host CLI: SoX stopband FFT, dither spectral-shape proof,
 full 7-knob × 4-rate RT60 matrix, 10-cycle toggle/zipper.

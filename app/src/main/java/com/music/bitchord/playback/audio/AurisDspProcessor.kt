@@ -135,7 +135,15 @@ class AurisDspProcessor {
         }
 
         val maxBoost = bands.maxOfOrNull { it[1] }?.coerceAtLeast(0.0) ?: 0.0
-        val headroomDb = if (maxBoost > 0.001) -(maxBoost + 1.5) else 0.0
+        val headroomDb = if (maxBoost > 0.001) {
+            if (eq.extendedRange) {
+                (-(maxBoost * 0.88 + 1.5)).coerceAtLeast(-54.0)
+            } else {
+                -(maxBoost + 1.5)
+            }
+        } else {
+            0.0
+        }
         val userPreamp = (if (eq.equEnabled) eq.preampDb.toDouble() else 0.0) +
             (if (mseb.enabled) mseb.preampDb.toDouble() else 0.0)
 

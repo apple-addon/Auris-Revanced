@@ -11,6 +11,7 @@ data class PowerampEqState(
     val toneEnabled: Boolean = true,
     val limiterEnabled: Boolean = false,
     val truePeakLimiterEnabled: Boolean = true,
+    val extendedRange: Boolean = false,
     val parametricMode: Boolean = false,
     val preampDb: Float = 0f,
     val bands: List<PowerampEqBand> = PowerampEqDefaults.bands,
@@ -309,7 +310,9 @@ enum class PowerampProcessingState(val label: String, val live: Boolean) {
 }
 
 fun PowerampEqState.normalized(): PowerampEqState = copy(
-    bands = bands.resizedTo(bands.size),
+    bands = bands.resizedTo(bands.size).map {
+        it.normalized(if (extendedRange) 50f else PowerampEqDefaults.MAX_DB)
+    },
     preampDb = preampDb.finiteOr(0f).coerceIn(PowerampEqDefaults.MIN_PREAMP_DB, PowerampEqDefaults.MAX_PREAMP_DB),
     bassGain = bassGain.finiteOr(0f).coerceIn(0f, 1f),
     trebleGain = trebleGain.finiteOr(0f).coerceIn(0f, 1f),
@@ -319,8 +322,16 @@ fun PowerampEqState.normalized(): PowerampEqState = copy(
     volume = volume.finiteOr(1f).coerceIn(0f, 1f),
     reverb = reverb.normalized(),
     compressor = compressor.normalized(),
-    leftBands = leftBands?.let { it.resizedTo(it.size) },
-    rightBands = rightBands?.let { it.resizedTo(it.size) },
+    leftBands = leftBands?.let { list ->
+        list.resizedTo(list.size).map {
+            it.normalized(if (extendedRange) 50f else PowerampEqDefaults.MAX_DB)
+        }
+    },
+    rightBands = rightBands?.let { list ->
+        list.resizedTo(list.size).map {
+            it.normalized(if (extendedRange) 50f else PowerampEqDefaults.MAX_DB)
+        }
+    },
 )
 
 /**
@@ -370,12 +381,12 @@ fun PowerampEqState.effectiveBands(channel: PowerampChannelMode = channelMode): 
         PowerampChannelMode.RIGHT -> rightBands ?: bands
     }
 
-fun PowerampEqBand.normalized(): PowerampEqBand = copy(
+fun PowerampEqBand.normalized(maxGainDb: Float = PowerampEqDefaults.MAX_DB): PowerampEqBand = copy(
     frequencyHz = frequencyHz.finiteOr(1_000f).coerceIn(
         PowerampEqDefaults.MIN_FREQUENCY_HZ,
         PowerampEqDefaults.MAX_FREQUENCY_HZ,
     ),
-    gainDb = gainDb.finiteOr(0f).coerceIn(PowerampEqDefaults.MIN_DB, PowerampEqDefaults.MAX_DB),
+    gainDb = gainDb.finiteOr(0f).coerceIn(-maxGainDb, maxGainDb),
     q = q.finiteOr(1f).coerceIn(PowerampEqDefaults.MIN_Q, PowerampEqDefaults.MAX_Q),
 )
 

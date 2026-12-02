@@ -62,6 +62,7 @@ internal fun encodePowerampEqSnapshot(state: PowerampEqState): String = snapshot
             "tone" to state.toneEnabled.json,
             "limiter" to state.limiterEnabled.json,
             "truePeak" to state.truePeakLimiterEnabled.json,
+            "extended" to state.extendedRange.json,
             "parametric" to state.parametricMode.json,
             "preamp" to state.preampDb.json,
             "bands" to JsonArray(state.normalized().bands.map { band ->
@@ -119,6 +120,7 @@ internal fun decodePowerampEqSnapshot(encoded: String?): PowerampEqState = runCa
         toneEnabled = root.boolean("tone", true),
         limiterEnabled = root.boolean("limiter", false),
         truePeakLimiterEnabled = root.boolean("truePeak", true),
+        extendedRange = root.boolean("extended", false),
         parametricMode = root.boolean("parametric", false),
         preampDb = root.float("preamp", 0f),
         bands = root.array("bands")?.take(PowerampEqDefaults.MAX_BAND_COUNT)?.mapIndexed { index, element ->

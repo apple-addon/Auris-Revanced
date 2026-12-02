@@ -118,7 +118,8 @@ internal fun PowerampEqualizerPage(
                         ReferenceVerticalFader(
                             label = formatFrequency(band.frequencyHz),
                             value = band.gainDb,
-                            valueRange = PowerampEqDefaults.MIN_DB..PowerampEqDefaults.MAX_DB,
+                            valueRange = if (state.extendedRange) -50f..50f else
+                                PowerampEqDefaults.MIN_DB..PowerampEqDefaults.MAX_DB,
                             onValueChange = { gain ->
                                 onStateChange(
                                     PowerampEqReducer.updateBand(state, index) { it.copy(gainDb = gain) },
@@ -139,6 +140,14 @@ internal fun PowerampEqualizerPage(
             }
         }
 
+        if (state.extendedRange) {
+            Text(
+                text = "Extended range is ON (±50 dB, up to 100 dB stacked). " +
+                    "Auto-headroom reserves up to -54 dB; watch the limiter and volume.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         ReferenceSection(title = "Tone") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -268,6 +277,15 @@ private fun PowerampLiveStatusRow(
         state.equEnabled -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.tertiary
     }
+    val boostSum = (state.bands + (state.leftBands ?: emptyList()) + (state.rightBands ?: emptyList()))
+        .filter { it.enabled }
+        .maxOfOrNull { it.gainDb.coerceAtLeast(0f) } ?: 0f
+    val preAtten = if (boostSum <= 0.001f) 0f else if (state.extendedRange) {
+        (-(boostSum * 0.88f + 1.5f)).coerceAtLeast(-54f)
+    } else {
+        -(boostSum + 1.5f)
+    }
+    val remaining = if (preAtten < 0f) -preAtten else 0f
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -292,6 +310,13 @@ private fun PowerampLiveStatusRow(
                 append(formatDb(state.preampDb))
                 append(" · limit ")
                 append(if (state.limiterEnabled) "on" else "off")
+                append(" · headroom ")
+                append(formatDb(preAtten))
+                append(" (boost ")
+                append(formatDb(boostSum))
+                append(", +")
+                append(String.format(Locale.US, "%.1f", remaining))
+                append(" dB)")
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -546,7 +571,8 @@ internal fun PowerampBandEditorDialog(
                     ReferenceSliderRow(
                         label = "Gain",
                         value = band.gainDb,
-                        valueRange = PowerampEqDefaults.MIN_DB..PowerampEqDefaults.MAX_DB,
+                        valueRange = if (state.extendedRange) -50f..50f else
+                            PowerampEqDefaults.MIN_DB..PowerampEqDefaults.MAX_DB,
                         onValueChange = { gain ->
                             onStateChange(
                                 PowerampEqReducer.updateChannelBand(state, channel, index) {
