@@ -216,12 +216,15 @@ object AudioConflictPolicy {
         return when {
             // Enabling either direct path must first retire a genuinely active
             // reference DSP graph. The HiBy case is also a USB ownership change.
-            (enablesAurisBitPerfect || enablesAurisUsb) && before.qualityDspActive ->
-                if (enablesAurisUsb && before.exclusiveUsbSink == ExclusiveUsbSink.HIBY_NATIVE) {
-                    AudioConflictKind.COMPETING_EXCLUSIVE_USB_SINKS
-                } else {
-                    AudioConflictKind.BIT_PERFECT_VS_QUALITY_DSP
-                }
+            // USB Exclusive runs the verified DSP -> SoX -> dither cascade, so
+            // selecting it no longer retires Quality Options. Only Perfect
+            // Bit Perfect needs the untouched-path confirmation.
+            enablesAurisBitPerfect && before.qualityDspActive ->
+                AudioConflictKind.BIT_PERFECT_VS_QUALITY_DSP
+
+            // HiBy native and Auris usbdevfs still cannot own one endpoint.
+            enablesAurisUsb && before.exclusiveUsbSink == ExclusiveUsbSink.HIBY_NATIVE ->
+                AudioConflictKind.COMPETING_EXCLUSIVE_USB_SINKS
 
             // The reverse request is real too: enabling DSP while Bit-perfect
             // owns the path cannot silently leave the new switch ineffectual.
@@ -256,7 +259,7 @@ object AudioConflictPolicy {
             AudioConflictKind.COMPETING_EXCLUSIVE_USB_SINKS -> when (request) {
                 is AudioPolicyChange.SetBitPerfect,
                 is AudioPolicyChange.SetOutputDriver,
-                -> requested.copy(qualityOptions = false)
+                -> requested
                 else -> requested.copy(
                     bitPerfect = false,
                     outputDriver = OutputDriver.AUDIO_TRACK,
@@ -342,7 +345,8 @@ object AudioConflictPolicy {
                     title = "Switch exclusive USB output?",
                     message = if (enablingAuris) {
                         "$current and Auris USB Exclusive cannot own the same USB device. " +
-                            "Quality Options will turn off before the Auris sink is enabled."
+                            "The HiBy native sink will be released before the Auris sink is enabled; " +
+                            "Quality Options and DSP stay on."
                     } else {
                         "$current and HiBy native USB cannot own the same USB device. " +
                             "The Auris sink will be released before HiBy native output is enabled."

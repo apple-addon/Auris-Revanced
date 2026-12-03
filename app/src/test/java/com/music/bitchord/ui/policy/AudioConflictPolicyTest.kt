@@ -124,14 +124,11 @@ class AudioConflictPolicyTest {
 
         val confirmed = AudioConflictPolicy.reduce(pending.state, AudioPolicyIntent.ConfirmConflict)
         assertEquals(
-            listOf(
-                AudioPolicyOperation.SetQualityOptions(false),
-                AudioPolicyOperation.SetOutputDriver(OutputDriver.USB_EXCLUSIVE),
-            ),
+            listOf(AudioPolicyOperation.SetOutputDriver(OutputDriver.USB_EXCLUSIVE)),
             confirmed.transaction?.operations,
         )
         assertEquals(
-            before.copy(qualityOptions = false, outputDriver = OutputDriver.USB_EXCLUSIVE),
+            before.copy(outputDriver = OutputDriver.USB_EXCLUSIVE),
             confirmed.state.settings,
         )
     }
@@ -178,6 +175,25 @@ class AudioConflictPolicyTest {
         assertEquals(OutputDriver.AUDIO_TRACK, confirmed.state.settings.outputDriver)
         assertEquals(ReferenceEngineMode.HYBRID, confirmed.state.settings.referenceEngineMode)
         assertEquals(ExclusiveUsbSink.HIBY_NATIVE, confirmed.state.settings.exclusiveUsbSink)
+    }
+
+    @Test
+    fun `selecting USB Exclusive keeps Quality Options and DSP on`() {
+        val before = AudioPolicySettings(
+            qualityOptions = true,
+            referenceEngineMode = ReferenceEngineMode.POWERAMP,
+            outputDriver = OutputDriver.AUDIO_TRACK,
+        )
+        val result = request(before, AudioPolicyChange.SetOutputDriver(OutputDriver.USB_EXCLUSIVE))
+        assertNull(result.state.pendingConflict)
+        assertEquals(
+            before.copy(outputDriver = OutputDriver.USB_EXCLUSIVE),
+            result.state.settings,
+        )
+        assertEquals(
+            listOf(AudioPolicyOperation.SetOutputDriver(OutputDriver.USB_EXCLUSIVE)),
+            result.transaction?.operations,
+        )
     }
 
     @Test

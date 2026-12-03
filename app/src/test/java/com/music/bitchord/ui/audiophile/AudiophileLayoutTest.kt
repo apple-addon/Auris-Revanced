@@ -47,6 +47,7 @@ class AudiophileLayoutTest {
             "Replay Gain (RG)",
             "Audio Focus",
             "Equalizer",
+            "HiBy MSEB & Spatial",
             "Resampler & Dither",
             "Direct Volume Control (DVC)",
             "Audio Outputs",
@@ -67,13 +68,13 @@ class AudiophileLayoutTest {
     }
 
     @Test
-    fun `quality options remains functional in advanced tweaks`() {
+    fun `advanced tweaks no longer exposes engine or usb hardware controls`() {
         showScreen(AudiophileAudioPage.ADVANCED_TWEAKS)
 
-        compose.onNodeWithText("Quality Options").assertIsDisplayed().performClick()
-
-        assertTrue(settings.qualityOptionsEnabled)
-        assertFalse(settings.advancedTweaks.referenceModeEnabled)
+        compose.onNodeWithText("Quality Options").assertDoesNotExist()
+        compose.onNodeWithText("Reference Mode").assertDoesNotExist()
+        compose.onNodeWithText("USB Volume Lock").assertDoesNotExist()
+        compose.onNodeWithText("Volume Levels").assertExists()
     }
 
     @Test
@@ -169,34 +170,75 @@ class AudiophileLayoutTest {
         )
         showScreen(AudiophileAudioPage.OUTPUT_PROFILE)
 
-        compose.onNodeWithText("32-bit PCM").performClick()
+        compose.onNodeWithText("Float32 Sample Format").performClick()
         compose.onNodeWithText("Large").performClick()
 
         val speaker = settings.outputs.first { it.id == AudioOutputRouteId.HI_RES }
             .profiles.first { it.id == "speaker" }
-        assertEquals(OutputSampleFormat.PCM_32, speaker.sampleFormat)
+        assertEquals(OutputSampleFormat.FLOAT_32, speaker.sampleFormat)
         assertEquals(OutputBufferPreset.LARGE, speaker.bufferPreset)
         assertTrue(speaker.noDvc)
         assertEquals(OutputDriver.AUDIO_TRACK, settings.outputDriver)
     }
 
     @Test
-    fun `output selection stays one hot and cast stays independent`() {
-        settings = AudiophileAudioState(
-            outputs = AudiophileAudioDefaults.outputRoutes.map { route ->
-                if (route.id == AudioOutputRouteId.CHROMECAST) route.copy(enabled = true) else route
-            },
-        )
+    fun `outputs hub has no global driver rows`() {
         showScreen(AudiophileAudioPage.OUTPUTS)
 
-        compose.onNodeWithText("Use Hi-Res Output").performClick()
+        compose.onNodeWithText("Output Drivers").assertDoesNotExist()
+        compose.onNodeWithText("Use Hi-Res Output").assertDoesNotExist()
+        compose.onNodeWithText("Use USB Exclusive Output").assertDoesNotExist()
+        compose.onNodeWithText("USB DAC").assertExists()
+        compose.onNodeWithText("Chromecast").assertExists()
+    }
 
-        assertEquals(OutputDriver.HI_RES, settings.outputDriver)
-        assertEquals(
-            listOf(AudioOutputRouteId.HI_RES),
-            settings.outputs.filter { it.enabled && it.id != AudioOutputRouteId.CHROMECAST }.map { it.id },
+    @Test
+    fun `speaker page never offers usb or dsd controls`() {
+        uiState = uiState.copy(
+            page = AudiophileAudioPage.OUTPUT_PROFILE,
+            selectedRouteId = AudioOutputRouteId.AUDIO_TRACK,
+            selectedProfileId = "speaker",
         )
-        assertTrue(settings.outputs.first { it.id == AudioOutputRouteId.CHROMECAST }.enabled)
+        showScreen(AudiophileAudioPage.OUTPUT_PROFILE)
+
+        compose.onNodeWithText("USB Exclusive").assertDoesNotExist()
+        compose.onNodeWithText("DSD Remastering").assertDoesNotExist()
+        compose.onNodeWithText("Perfect Bit Perfect").assertDoesNotExist()
+        compose.onNodeWithText("Float32 Sample Format").assertExists()
+    }
+
+    @Test
+    fun `usb dac page exposes full driver and bit perfect suite`() {
+        uiState = uiState.copy(
+            page = AudiophileAudioPage.OUTPUT_PROFILE,
+            selectedRouteId = AudioOutputRouteId.USB_EXCLUSIVE,
+            selectedProfileId = "usb_dac",
+        )
+        showScreen(AudiophileAudioPage.OUTPUT_PROFILE)
+
+        compose.onNodeWithText("USB Exclusive").assertExists()
+    }
+
+    @Test
+    fun `hiby mseb is reachable from the unified audio screen`() {
+        var opened = false
+        compose.setContent {
+            MaterialTheme {
+                AudiophileAudioSettingsScreen(
+                    settings = settings,
+                    audioInfo = AudioInfoState(),
+                    uiState = AudiophileAudioUiState(page = AudiophileAudioPage.HOME),
+                    onSettingsChange = { settings = it },
+                    onUiStateChange = { uiState = it },
+                    onExit = {},
+                    onResetEqualizerPresets = {},
+                    onResetReverbPresets = {},
+                    onOpenHibyMseb = { opened = true },
+                )
+            }
+        }
+        compose.onNodeWithText("HiBy MSEB & Spatial").performClick()
+        assertTrue(opened)
     }
 
     @Test
@@ -236,7 +278,6 @@ class AudiophileLayoutTest {
         compose.onNodeWithText("No DVC").assertDoesNotExist()
         compose.onNodeWithText("64-bit Pipeline").assertDoesNotExist()
         compose.onNodeWithText("DSD Remastering").assertDoesNotExist()
-        compose.onNodeWithText("Output Device").assertExists()
     }
 
     private fun showScreen(page: AudiophileAudioPage) {

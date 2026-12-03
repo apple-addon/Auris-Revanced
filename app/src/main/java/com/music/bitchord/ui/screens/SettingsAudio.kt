@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -31,19 +30,14 @@ import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.ui.audio.AudioEditorTarget
-import com.music.bitchord.ui.audio.AudioSettingsHubScreen
-import com.music.bitchord.ui.audio.AudioSettingsPage
 import com.music.bitchord.ui.audio.PlaybackBasicsSettings
 import com.music.bitchord.ui.audiophile.AudiophileAudioPage
-import com.music.bitchord.ui.player.ReferenceAudioEditor
-import com.music.bitchord.ui.reference.PowerampEqPage
 import java.util.Locale
 
 /**
- * The Audio category is one entry: the [AudioSettingsHubScreen]. Everything
- * audio — engine mode, signal path, outputs, editors and diagnostics — lives
- * inside the hub; the old maze of duplicate rows (streaming quality, output
- * precision, loudness and the legacy Equalizer row) is gone.
+ * The Audio category opens the single Poweramp-style Audio hierarchy. The old
+ * card-wrapped Audiophile section hub is gone; every audio editor is reached
+ * from the unified Audio screen or its output pages.
  */
 @Composable
 internal fun AudioSettings(
@@ -51,15 +45,7 @@ internal fun AudioSettings(
     sheets: SettingsSheets,
     onSources: () -> Unit,
     onAudioEditor: (AudioEditorTarget) -> Unit,
-    hubOpen: Boolean,
-    hubScroll: Int,
-    onHubOpenChange: (Boolean) -> Unit,
-    onHubScrollChange: (Int) -> Unit,
 ) {
-    val hubScrollState = androidx.compose.foundation.rememberScrollState(hubScroll)
-    DisposableEffect(hubScrollState) {
-        onDispose { onHubScrollChange(hubScrollState.value) }
-    }
     SearchableSettingsGroup(search, SettingsCategory.AUDIO) {
         row(
             "Audio settings",
@@ -78,14 +64,6 @@ internal fun AudioSettings(
                 onClick = { onAudioEditor(AudioEditorTarget.Page(AudiophileAudioPage.HOME)) },
             )
         }
-        row("Engine mode", "signal path", "unified master", "pure bit perfect", "diagnostics") {
-            SettingsRow(
-                icon = Icons.Rounded.GraphicEq,
-                title = "Engine mode & signal path",
-                subtitle = "Unified master, pure bit-perfect and the live four-stage path",
-                onClick = { onHubOpenChange(true) },
-            )
-        }
     }
     // Streaming/output basics stay on the Audio quality page; only engine
     // configuration lives behind the Audio hub.
@@ -93,44 +71,6 @@ internal fun AudioSettings(
         onSources = onSources,
         onRequestSeamlessUpgrade = { sheets.showSeamlessUpgradeConfirmation = true },
     )
-    if (hubOpen) {
-        AudioSettingsHubScreen(
-            scrollState = hubScrollState,
-            onDismiss = { onHubOpenChange(false) },
-            // Full-screen editors stay full-screen: the hub only launches them.
-            // Each row now opens its own destination; it is no longer collapsed
-            // into the single Audiophile home page. Keeping hubOpen true lets
-            // back return to the hub instead of the category page.
-            onLaunchEditor = { page ->
-                page.toTarget()?.let(onAudioEditor)
-            },
-            onSources = onSources,
-            onRequestSeamlessUpgrade = { sheets.showSeamlessUpgradeConfirmation = true },
-        )
-    }
-}
-
-/** Which full-screen destination one Audio hub row owns. */
-private fun AudioSettingsPage.toTarget(): AudioEditorTarget? = when (this) {
-    AudioSettingsPage.HOME, AudioSettingsPage.ENGINE_MODE -> AudioEditorTarget.Page(AudiophileAudioPage.HOME)
-    AudioSettingsPage.AUDIO_INFO -> AudioEditorTarget.Page(AudiophileAudioPage.AUDIO_INFO)
-    AudioSettingsPage.OUTPUTS, AudioSettingsPage.OUTPUT_ROUTE ->
-        AudioEditorTarget.Page(AudiophileAudioPage.OUTPUTS)
-    AudioSettingsPage.EQUALIZER ->
-        AudioEditorTarget.Reference(ReferenceAudioEditor.POWERAMP, PowerampEqPage.EQUALIZER)
-    AudioSettingsPage.MSEB -> AudioEditorTarget.Reference(ReferenceAudioEditor.MSEB)
-    AudioSettingsPage.REVERB ->
-        AudioEditorTarget.Reference(ReferenceAudioEditor.POWERAMP, PowerampEqPage.REVERB)
-    AudioSettingsPage.BALANCE_TEMPO ->
-        AudioEditorTarget.Reference(ReferenceAudioEditor.POWERAMP, PowerampEqPage.PLAYBACK)
-    AudioSettingsPage.RESAMPLER -> AudioEditorTarget.Page(AudiophileAudioPage.RESAMPLER)
-    AudioSettingsPage.DVC -> AudioEditorTarget.Page(AudiophileAudioPage.DIRECT_VOLUME_CONTROL)
-    AudioSettingsPage.CROSSFADE -> AudioEditorTarget.Page(AudiophileAudioPage.CROSSFADE_FADE_GAPLESS)
-    AudioSettingsPage.REPLAY_GAIN -> AudioEditorTarget.Page(AudiophileAudioPage.REPLAY_GAIN)
-    AudioSettingsPage.AUDIO_FOCUS -> AudioEditorTarget.Page(AudiophileAudioPage.AUDIO_FOCUS)
-    AudioSettingsPage.ADVANCED -> AudioEditorTarget.Page(AudiophileAudioPage.ADVANCED_TWEAKS)
-    // Diagnostics has its own in-hub dialog; audio pipeline likewise.
-    AudioSettingsPage.DIAGNOSTICS -> null
 }
 
 /** Which ceiling the open picker is editing. */

@@ -131,8 +131,8 @@ enum class ReferenceEngineMode(val label: String) {
 }
 
 /**
- * The frozen 2-mode audio schema (matches the frozen UI contract in
- * `ui/audio/AudioSettingsUiState.kt`): Mode 1 is PURE_BIT_PERFECT, Mode 2 is
+ * The frozen 2-mode audio schema (selected from the unified Audio screen's
+ * Bit Perfect page): Mode 1 is PURE_BIT_PERFECT, Mode 2 is
  * UNIFIED_MASTER. This is the authoritative persisted schema; the legacy
  * Quality Options / Bit-Perfect / Prefer USB DAC flags are migrated into it
  * once, one-way, and never read back to override it.

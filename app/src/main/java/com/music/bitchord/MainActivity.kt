@@ -5689,6 +5689,12 @@ private fun RootPage(
                                 contentPadding = PaddingValues(0.dp),
                                 initialPage = page,
                                 onExit = { nav.settingsSubScreen = null },
+                                onOpenPowerampEq = {
+                                    nav.settingsSubScreen = "reference:POWERAMP:EQUALIZER"
+                                },
+                                onOpenHibyMseb = {
+                                    nav.settingsSubScreen = "reference:MSEB"
+                                },
                             )
                         }
                     }

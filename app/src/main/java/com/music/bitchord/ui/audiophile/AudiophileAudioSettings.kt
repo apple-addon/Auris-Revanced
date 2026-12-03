@@ -60,6 +60,8 @@ fun AudiophileAudioSettingsScreen(
     onExit: () -> Unit,
     onResetEqualizerPresets: () -> Unit,
     onResetReverbPresets: () -> Unit,
+    onOpenPowerampEq: () -> Unit = {},
+    onOpenHibyMseb: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val callbacks = remember(
@@ -89,6 +91,8 @@ fun AudiophileAudioSettingsScreen(
         uiState = uiState,
         callbacks = callbacks,
         onCloseToPlayer = onExit,
+        onOpenPowerampEq = onOpenPowerampEq,
+        onOpenHibyMseb = onOpenHibyMseb,
         modifier = modifier,
     )
 }
@@ -101,6 +105,8 @@ fun AudiophileAudioSettingsScreen(
     uiState: AudiophileAudioUiState,
     callbacks: AudiophileAudioCallbacks,
     onCloseToPlayer: () -> Unit = callbacks.navigation.onBack,
+    onOpenPowerampEq: () -> Unit = {},
+    onOpenHibyMseb: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var searchOpen by remember { mutableStateOf(false) }
@@ -192,7 +198,11 @@ fun AudiophileAudioSettingsScreen(
             }
             Box(modifier = Modifier.fillMaxSize()) {
                 when (uiState.page) {
-                    AudiophileAudioPage.HOME -> AudiophileHomePage(callbacks.navigation)
+                    AudiophileAudioPage.HOME -> AudiophileHomePage(
+                        navigation = callbacks.navigation,
+                        onOpenPowerampEq = onOpenPowerampEq,
+                        onOpenHibyMseb = onOpenHibyMseb,
+                    )
                     AudiophileAudioPage.AUDIO_INFO -> Unit
                     AudiophileAudioPage.CROSSFADE_FADE_GAPLESS -> CrossfadeFadeGaplessSettingsPage(
                         settings = settings.crossfadeFadeGapless,
@@ -242,6 +252,9 @@ fun AudiophileAudioSettingsScreen(
                         route != null && profile != null -> OutputDeviceProfileSettingsPage(
                             routeId = route.id,
                             profile = profile,
+                            selectedDriver = settings.outputDriver,
+                            advancedTweaks = settings.advancedTweaks,
+                            advancedCallbacks = callbacks.advancedTweaks,
                             callbacks = callbacks.outputs,
                         )
                         route != null -> AudioOutputRouteSettingsPage(
@@ -266,8 +279,6 @@ fun AudiophileAudioSettingsScreen(
                     AudiophileAudioPage.ADVANCED_TWEAKS -> AdvancedTweaksSettingsPage(
                         settings = settings.advancedTweaks,
                         callbacks = callbacks.advancedTweaks,
-                        qualityOptionsEnabled = settings.qualityOptionsEnabled,
-                        qualityCallbacks = callbacks.qualityOptions,
                     )
                 }
             }
@@ -363,17 +374,12 @@ private fun AudioInfoDialog(
 }
 
 @Composable
-internal fun AudiophileHomePage(navigation: AudiophileNavigationCallbacks) {
+internal fun AudiophileHomePage(
+    navigation: AudiophileNavigationCallbacks,
+    onOpenPowerampEq: () -> Unit = {},
+    onOpenHibyMseb: () -> Unit = {},
+) {
     AudiophilePageList(modifier = Modifier.fillMaxSize()) {
-        item {
-            AudioLeftBarCallout(
-                title = "Audio",
-                paragraphs = listOf(
-                    "Auris keeps the verified Stage 1 DSP and Stage 2 USB paths intact. " +
-                        "These pages only choose how the already-verified pipeline is configured.",
-                ),
-            )
-        }
         item {
             AudioSettingNavRow(
                 title = "Audio Info",
@@ -404,7 +410,13 @@ internal fun AudiophileHomePage(navigation: AudiophileNavigationCallbacks) {
                 title = "Equalizer",
                 subtitle = "Poweramp EQ hub, tone, compressor, reverb, AutoEQ",
                 leadingIcon = Icons.Rounded.GraphicEq,
-                onClick = navigation.onOpenEqualizer,
+                onClick = onOpenPowerampEq,
+            )
+            AudioSettingNavRow(
+                title = "HiBy MSEB & Spatial",
+                subtitle = "10-axis MSEB tuning and HiBy spatial plugins",
+                leadingIcon = Icons.Rounded.Tune,
+                onClick = onOpenHibyMseb,
             )
             AudioSettingNavRow(
                 title = "Resampler & Dither",

@@ -1,6 +1,7 @@
 package com.music.bitchord.ui.screens
 
 import android.media.AudioFormat
+import android.media.AudioManager
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -10,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.settings.AppSettings
@@ -43,6 +45,8 @@ internal fun AudiophileAudioScreen(
     contentPadding: PaddingValues,
     initialPage: AudiophileAudioPage = AudiophileAudioPage.HOME,
     onExit: () -> Unit,
+    onOpenPowerampEq: () -> Unit = {},
+    onOpenHibyMseb: () -> Unit = {},
 ) {
     val settings by AppSettings.audiophileAudioState.collectAsStateWithLifecycle()
     val providerAxes by AppSettings.providerAxes.collectAsStateWithLifecycle()
@@ -50,6 +54,16 @@ internal fun AudiophileAudioScreen(
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
     val engines by ReferenceEngineLoader.status.collectAsStateWithLifecycle()
     val dsdOutputMode by AppSettings.dsdOutputMode.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val audioManager = remember(context) {
+        context.getSystemService(android.content.Context.AUDIO_SERVICE) as? AudioManager
+    }
+    val connectedKinds = remember(output) {
+        audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            ?.mapNotNull { audioOutputKind(it.type) }
+            ?.toSet()
+            .orEmpty()
+    }
     var uiState by remember(initialPage) {
         mutableStateOf(AudiophileAudioUiState(page = initialPage))
     }
@@ -127,7 +141,7 @@ internal fun AudiophileAudioScreen(
 
     ProviderAudioTheme(provider = providerAxes.ui, surface = ProviderAudioSurface.SETTINGS) {
         AudiophileAudioSettingsScreen(
-            settings = settings.withRuntimeOutputs(output, engines),
+            settings = settings.withRuntimeOutputs(output, engines, connectedKinds),
             audioInfo = audioInfo,
             uiState = uiState,
             launchRoot = initialPage,
@@ -140,6 +154,8 @@ internal fun AudiophileAudioScreen(
                     AppSettings.powerampEqState.value.copy(reverb = PowerampReverbState()),
                 )
             },
+            onOpenPowerampEq = onOpenPowerampEq,
+            onOpenHibyMseb = onOpenHibyMseb,
             modifier = Modifier.fillMaxSize().padding(contentPadding),
         )
     }
@@ -148,6 +164,7 @@ internal fun AudiophileAudioScreen(
 private fun AudiophileAudioState.withRuntimeOutputs(
     output: AudioOutputStatus.Snapshot,
     engines: ReferenceEngineSnapshot,
+    connectedKinds: Set<OutputDeviceKind>,
 ): AudiophileAudioState {
     val actualRate = engines.driverTelemetry?.sampleRateHz?.takeIf { it > 0 } ?: output.actualSampleRateHz
     val exclusiveBits = output.exclusiveUsbDetail
@@ -177,5 +194,25 @@ private fun AudiophileAudioState.withRuntimeOutputs(
         deviceName = output.deviceName,
         actualRateHz = actualRate,
         actualFormat = actualFormat,
+        connectedKinds = connectedKinds,
     )
+}
+
+private fun audioOutputKind(type: Int): OutputDeviceKind? = when (type) {
+    android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> OutputDeviceKind.SPEAKER
+    android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+    android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,
+    android.media.AudioDeviceInfo.TYPE_LINE_ANALOG,
+    android.media.AudioDeviceInfo.TYPE_AUX_LINE,
+    -> OutputDeviceKind.WIRED_HEADSET
+    android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+    android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+    android.media.AudioDeviceInfo.TYPE_BLE_HEADSET,
+    android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER,
+    -> OutputDeviceKind.BLUETOOTH
+    android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
+    android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
+    android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY,
+    -> OutputDeviceKind.USB_DAC
+    else -> null
 }

@@ -434,6 +434,7 @@ object AudiophileAudioDefaults {
     val standardSampleRates: List<Int> = listOf(44_100, 48_000)
     val highResolutionSampleRates: List<Int> = listOf(
         44_100, 48_000, 88_200, 96_000, 176_400, 192_000, 352_800, 384_000,
+        705_600, 768_000,
     )
 
     val outputRoutes: List<AudioOutputRouteState> = AudioOutputRouteId.entries.map(::defaultRoute)

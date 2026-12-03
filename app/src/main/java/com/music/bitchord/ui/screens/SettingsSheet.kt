@@ -321,10 +321,6 @@ fun SettingsScreen(
                 sheets = sheets,
                 onSources = onSources,
                 onAudioEditor = onAudioEditor,
-                hubOpen = audioHubOpen,
-                hubScroll = audioHubScroll,
-                onHubOpenChange = onAudioHubOpenChange,
-                onHubScrollChange = onAudioHubScrollChange,
             )
         }
         if (shows(SettingsCategory.PROVIDER)) {

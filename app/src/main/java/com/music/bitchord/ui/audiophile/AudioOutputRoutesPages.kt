@@ -58,9 +58,18 @@ fun AudioOutputsSettingsPage(
             deviceRows.forEach { (route, profile, icon) ->
                 AudioSettingNavRow(
                     title = profile.name,
-                    subtitle = "${outputRouteDriverLabel(route, settings.outputDriver)} · ${profile.connectionStatus.label}",
+                    subtitle = "${outputRouteDriverLabel(route, settings.outputDriver)} · " +
+                        if (profile.connectionStatus == OutputConnectionStatus.DISCONNECTED) {
+                            "Inactive"
+                        } else {
+                            profile.connectionStatus.label
+                        },
                     leadingIcon = icon,
-                    badgeText = if (profile.enabled) "Active" else null,
+                    badgeText = if (profile.connectionStatus == OutputConnectionStatus.ACTIVE) {
+                        "Active"
+                    } else {
+                        null
+                    },
                     onClick = {
                         if (profile.id.isNotBlank()) {
                             navigation.onOpenOutputProfile(route.id, profile.id)
@@ -69,20 +78,6 @@ fun AudioOutputsSettingsPage(
                         }
                     },
                 )
-            }
-        }
-        item {
-            AudiophileSection(title = "Output Drivers") {
-                settings.outputs
-                    .filter { it.id != AudioOutputRouteId.CHROMECAST }
-                    .forEach { route ->
-                        AudiophileSelectionRow(
-                            label = "Use ${outputRouteDriverLabel(route, settings.outputDriver)}",
-                            subtitle = route.id.description,
-                            selected = route.enabled,
-                            onSelect = { callbacks.onRouteSelected(route.id) },
-                        )
-                    }
             }
         }
         item {

@@ -1,6 +1,8 @@
 package com.music.bitchord.ui.audiophile
 
+import com.music.bitchord.playback.audio.drivers.OutputDriver
 import com.music.bitchord.ui.audio.AudioSettingsSearchIndex
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -35,10 +37,81 @@ class AudioSettingsRoutingPolicyTest {
     }
 
     @Test
-    fun `chromecast has no local dac or dsd controls`() {
-        assertFalse(showsLocalOutputControls(AudioOutputRouteId.CHROMECAST))
-        assertTrue(showsLocalOutputControls(AudioOutputRouteId.USB_EXCLUSIVE))
-        assertTrue(showsLocalOutputControls(AudioOutputRouteId.AUDIO_TRACK))
+    fun `only usb dac exposes bit perfect and dsd controls`() {
+        val usb = outputControlProfile(AudioOutputRouteId.USB_EXCLUSIVE, OutputDeviceKind.USB_DAC)
+        assertTrue(usb.showsBitPerfectControls)
+        assertTrue(usb.showsDsdControls)
+        assertTrue(usb.showsUsbHardware)
+
+        listOf(
+            outputControlProfile(AudioOutputRouteId.AUDIO_TRACK, OutputDeviceKind.SPEAKER),
+            outputControlProfile(AudioOutputRouteId.AUDIO_TRACK, OutputDeviceKind.WIRED_HEADSET),
+            outputControlProfile(AudioOutputRouteId.AUDIO_TRACK, OutputDeviceKind.BLUETOOTH),
+            outputControlProfile(AudioOutputRouteId.CHROMECAST, OutputDeviceKind.CHROMECAST),
+            outputControlProfile(AudioOutputRouteId.AUDIO_TRACK, OutputDeviceKind.OTHER),
+        ).forEach { control ->
+            assertFalse("$control bit perfect", control.showsBitPerfectControls)
+            assertFalse("$control dsd", control.showsDsdControls)
+            assertFalse("$control usb hardware", control.showsUsbHardware)
+            assertFalse("$control usb driver", control.allowsDriver(OutputDriver.USB_EXCLUSIVE))
+        }
+
+        val speaker = outputControlProfile(AudioOutputRouteId.AUDIO_TRACK, OutputDeviceKind.SPEAKER)
+        assertFalse(speaker.allowsDriver(OutputDriver.HI_RES))
+        assertTrue(usb.allowsDriver(OutputDriver.USB_EXCLUSIVE))
+        assertTrue(usb.allowsDriver(OutputDriver.HI_RES))
+
+        val wired = outputControlProfile(AudioOutputRouteId.AUDIO_TRACK, OutputDeviceKind.WIRED_HEADSET)
+        assertTrue(wired.allowsDriver(OutputDriver.HI_RES))
+        assertTrue(wired.showsSampleRate)
+        assertTrue(wired.showsSampleFormat)
+
+        val cast = outputControlProfile(AudioOutputRouteId.CHROMECAST, OutputDeviceKind.CHROMECAST)
+        assertTrue(cast.allowedDrivers.isEmpty())
+        assertFalse(cast.showsBufferAndDelay)
+        assertFalse(cast.showsEqualizerPreset)
+    }
+
+    @Test
+    fun `at most one output profile is active`() {
+        val state = AudiophileAudioState(outputDriver = OutputDriver.USB_EXCLUSIVE)
+        val active = AudiophileOutputRouting.applyRuntimeOutputs(
+            state = state,
+            activeKind = OutputDeviceKind.USB_DAC,
+            deviceName = "Shanling UA4",
+            actualRateHz = 44_100,
+            actualFormat = OutputSampleFormat.PCM_24,
+            connectedKinds = setOf(OutputDeviceKind.USB_DAC, OutputDeviceKind.SPEAKER),
+        )
+        val activeProfiles = active.outputs.flatMap { route -> route.profiles }
+            .filter { it.connectionStatus == OutputConnectionStatus.ACTIVE }
+        assertEquals(1, activeProfiles.size)
+        assertEquals(OutputDeviceKind.USB_DAC, activeProfiles.single().kind)
+    }
+
+    @Test
+    fun `active badge follows the live device when the saved driver is absent`() {
+        val state = AudiophileAudioState(outputDriver = OutputDriver.USB_EXCLUSIVE)
+        val active = AudiophileOutputRouting.applyRuntimeOutputs(
+            state = state,
+            activeKind = OutputDeviceKind.SPEAKER,
+            deviceName = "Phone",
+            actualRateHz = 48_000,
+            actualFormat = OutputSampleFormat.FLOAT_32,
+            connectedKinds = setOf(OutputDeviceKind.SPEAKER),
+        )
+        val activeProfiles = active.outputs.flatMap { route -> route.profiles }
+            .filter { it.connectionStatus == OutputConnectionStatus.ACTIVE }
+        assertEquals(1, activeProfiles.size)
+        assertEquals(OutputDeviceKind.SPEAKER, activeProfiles.single().kind)
+        assertEquals(
+            OutputConnectionStatus.ACTIVE,
+            active.outputs.first { it.id == AudioOutputRouteId.AUDIO_TRACK }.status,
+        )
+        assertEquals(
+            OutputConnectionStatus.DISCONNECTED,
+            active.outputs.first { it.id == AudioOutputRouteId.USB_EXCLUSIVE }.status,
+        )
     }
 
     @Test

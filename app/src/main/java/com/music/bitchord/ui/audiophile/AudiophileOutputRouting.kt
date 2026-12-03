@@ -49,27 +49,50 @@ object AudiophileOutputRouting {
         deviceName: String,
         actualRateHz: Int?,
         actualFormat: OutputSampleFormat?,
+        connectedKinds: Set<OutputDeviceKind> = emptySet(),
     ): AudiophileAudioState {
         val reconciled = reconcile(state)
         val selectedRouteId = routeFor(reconciled.outputDriver)
         val reportedName = deviceName.ifBlank { "system default" }
+        // The live route can be speaker even when the saved driver is a
+        // disconnected USB selection. Point Active at the route that actually
+        // owns the reported device, not merely at the saved preference.
+        val activeRouteId = when (activeKind) {
+            OutputDeviceKind.USB_DAC -> AudioOutputRouteId.USB_EXCLUSIVE
+            OutputDeviceKind.CHROMECAST -> AudioOutputRouteId.CHROMECAST
+            null -> null
+            else -> {
+                val preferred = reconciled.outputs.firstOrNull { it.id == selectedRouteId }
+                if (preferred?.profiles?.any { it.kind == activeKind } == true) {
+                    selectedRouteId
+                } else {
+                    AudioOutputRouteId.AUDIO_TRACK
+                }
+            }
+        }
         return reconciled.copy(
             outputs = reconciled.outputs.map { route ->
                 val selected = route.id == selectedRouteId
+                val activeRoute = route.id == activeRouteId
+                val connected = route.profiles.any { it.kind in connectedKinds }
+                val hasConnectionInfo = connectedKinds.isNotEmpty()
                 route.copy(
                     status = when {
                         route.id == AudioOutputRouteId.CHROMECAST && route.enabled ->
                             OutputConnectionStatus.CONNECTED
-                        selected -> OutputConnectionStatus.ACTIVE
-                        else -> OutputConnectionStatus.AVAILABLE
+                        activeRoute && (!hasConnectionInfo || connected) -> OutputConnectionStatus.ACTIVE
+                        selected && !connected && hasConnectionInfo -> OutputConnectionStatus.DISCONNECTED
+                        !hasConnectionInfo -> OutputConnectionStatus.AVAILABLE
+                        connected -> OutputConnectionStatus.AVAILABLE
+                        else -> OutputConnectionStatus.DISCONNECTED
                     },
-                    statusDetail = if (selected && route.id != AudioOutputRouteId.CHROMECAST) {
+                    statusDetail = if (activeRoute && route.id != AudioOutputRouteId.CHROMECAST) {
                         "Active device: $reportedName"
                     } else {
                         ""
                     },
                     profiles = route.profiles.map { profile ->
-                        val active = selected && when (profile.kind) {
+                        val active = activeRoute && when (profile.kind) {
                             OutputDeviceKind.NAMED -> profile.name == deviceName
                             else -> profile.kind == activeKind
                         }
@@ -81,13 +104,25 @@ object AudiophileOutputRouting {
                                 actualSampleFormat = actualFormat,
                             )
                             selected -> profile.copy(
-                                connectionStatus = OutputConnectionStatus.AVAILABLE,
-                                statusDetail = "Supported route; active device is $reportedName",
+                                connectionStatus = if (!hasConnectionInfo || profile.kind in connectedKinds) {
+                                    OutputConnectionStatus.AVAILABLE
+                                } else {
+                                    OutputConnectionStatus.DISCONNECTED
+                                },
+                                statusDetail = if (profile.kind in connectedKinds) {
+                                    "Connected; active device is $reportedName"
+                                } else {
+                                    ""
+                                },
                                 actualSampleRateHz = null,
                                 actualSampleFormat = null,
                             )
                             else -> profile.copy(
-                                connectionStatus = OutputConnectionStatus.AVAILABLE,
+                                connectionStatus = if (!hasConnectionInfo || profile.kind in connectedKinds) {
+                                    OutputConnectionStatus.AVAILABLE
+                                } else {
+                                    OutputConnectionStatus.DISCONNECTED
+                                },
                                 statusDetail = "",
                                 actualSampleRateHz = null,
                                 actualSampleFormat = null,

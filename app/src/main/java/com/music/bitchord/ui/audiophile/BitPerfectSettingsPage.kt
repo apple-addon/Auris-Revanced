@@ -1,5 +1,10 @@
 package com.music.bitchord.ui.audiophile
 
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.AudioEngineMode
+
+import com.music.bitchord.ui.audio.components.AudioLeftBarCallout
+
 import com.music.bitchord.ui.audio.components.AudioRotaryKnobRow
 
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +16,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 
 @Composable
@@ -21,7 +28,9 @@ fun BitPerfectSettingsPage(
     callbacks: BitPerfectSettingsCallbacks,
     modifier: Modifier = Modifier,
 ) {
+    val engineMode by AppSettings.audioEngineMode.collectAsStateWithLifecycle()
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
+        item { EngineModeSection(engineMode) }
         item { BitPerfectStatusSection(settings, info, showMore, callbacks.onShowMoreChange) }
         item {
             AudiophileSection(title = "Bit Perfect Modes") {
@@ -38,6 +47,25 @@ fun BitPerfectSettingsPage(
             }
         }
         item { AudiophileRestoreButton(callbacks.onRestoreDefaults) }
+    }
+}
+
+@Composable
+private fun EngineModeSection(mode: AudioEngineMode) {
+    AudiophileSection(title = "Engine Mode") {
+        AudiophileChoiceChips(
+            label = "Audio Engine",
+            subtitle = "Pure bit-perfect bypasses every DSP stage; Unified Master keeps the verified processing graph.",
+            options = AudioEngineMode.entries,
+            selected = mode,
+            onSelect = AppSettings::setAudioEngineMode,
+            optionLabel = { selected ->
+                when (selected) {
+                    AudioEngineMode.PURE_BIT_PERFECT -> "Pure bit-perfect"
+                    AudioEngineMode.UNIFIED_MASTER -> "Unified master"
+                }
+            },
+        )
     }
 }
 
@@ -108,8 +136,8 @@ internal fun BitPerfectControls(
 ) {
     AudiophileBooleanChoiceRow(
         label = "64-bit Pipeline",
-        subtitle = "Run the app-side EQ/MSEB/limiter cascade in Float64. " +
-            "The PAWS native tap remains Float32; USB PCM stays integer.",
+        subtitle = "Process EQ, MSEB, reverb, and limiter in 64-bit float " +
+            "(libaurisdsp.so), outputting Float32 on speaker/BT or 24/32-bit integer on USB DAC.",
         checked = settings.pipeline64Enabled,
         onCheckedChange = onPipeline64EnabledChange,
     )
@@ -127,7 +155,7 @@ internal fun BitPerfectControls(
     )
     AudiophileChoiceChips(
         label = "DSD rate",
-        options = DsdRate.entries,
+        options = DsdRate.entries.filter { it != DsdRate.DSD1024 },
         selected = settings.dsdRate,
         onSelect = onDsdRateChange,
         optionLabel = DsdRate::label,
@@ -156,6 +184,16 @@ internal fun BitPerfectControls(
         checked = settings.perfectBitPerfectEnabled,
         onCheckedChange = onPerfectBitPerfectEnabledChange,
     )
+    if (settings.perfectBitPerfectEnabled) {
+        AudioLeftBarCallout(
+            title = "Volume Warning!",
+            paragraphs = listOf(
+                "Perfect Bit Perfect sends the stream untouched. The app cannot change loudness " +
+                    "on the samples, so use the DAC's own volume control.",
+            ),
+            isWarning = true,
+        )
+    }
 }
 
 internal fun bitPerfectBadges(
