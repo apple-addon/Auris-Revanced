@@ -110,7 +110,8 @@ class AudioSettingsSnapshotsTest {
                 }
             },
         )
-        val decoded = decodeAudiophileSnapshot(encodeAudiophileSnapshot(state))
+        val legacyJson = encodeAudiophileSnapshot(state).replaceFirst("\"v\":2", "\"v\":1")
+        val decoded = decodeAudiophileSnapshot(legacyJson)
         val usb = decoded.outputs.first { it.id == AudioOutputRouteId.USB_EXCLUSIVE }
             .profiles.first()
         assertEquals(0, usb.sampleRateHz)

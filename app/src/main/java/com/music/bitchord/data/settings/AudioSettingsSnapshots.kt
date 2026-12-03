@@ -196,7 +196,7 @@ internal fun decodeMsebSnapshot(encoded: String?): MsebState = runCatching {
 internal fun encodeAudiophileSnapshot(state: AudiophileAudioState): String = snapshotJson.encodeToString(
     JsonObject.serializer(),
     JsonObject(mapOf(
-        "v" to 1.json,
+        "v" to 2.json,
         "quality" to state.qualityOptionsEnabled.json,
         "crossfade" to state.crossfadeFadeGapless.let { value ->
             JsonObject(mapOf(
@@ -304,6 +304,7 @@ internal fun decodeAudiophileSnapshot(encoded: String?): AudiophileAudioState = 
     val root = encoded?.jsonRoot() ?: return AudiophileAudioState()
     root.requireVersion()
     val defaults = AudiophileAudioState()
+    val legacyProfileDefaults = root.int("v", 1) < 2
     val crossfade = root.objectOrNull("crossfade")
     val replayGain = root.objectOrNull("replayGain")
     val focus = root.objectOrNull("focus")
@@ -391,7 +392,7 @@ internal fun decodeAudiophileSnapshot(encoded: String?): AudiophileAudioState = 
             emulatedMediaStream = advanced.boolean("emulated", false),
             audioThreadPriority = advanced.int("thread", 0),
         ).normalized(),
-        outputs = decodeOutputRoutes(root.array("outputs")) ?: defaults.outputs,
+        outputs = decodeOutputRoutes(root.array("outputs"), legacyProfileDefaults) ?: defaults.outputs,
     )
 }.getOrDefault(AudiophileAudioState())
 
@@ -434,7 +435,10 @@ private fun encodeOutputProfile(profile: OutputDeviceProfile) = JsonObject(mapOf
     "bitPerfect" to encodeBitPerfect(profile.bitPerfect),
 ))
 
-private fun decodeOutputRoutes(elements: List<JsonElement>?): List<AudioOutputRouteState>? {
+private fun decodeOutputRoutes(
+    elements: List<JsonElement>?,
+    legacyProfileDefaults: Boolean,
+): List<AudioOutputRouteState>? {
     elements ?: return null
     return elements.mapNotNull { element ->
         val route = element as? JsonObject ?: return@mapNotNull null
@@ -450,7 +454,7 @@ private fun decodeOutputRoutes(elements: List<JsonElement>?): List<AudioOutputRo
             // Profiles written before the Auto option existed always started
             // at 48 kHz / PCM16-24. They were display-only, so migrate that
             // untouched pair to Auto instead of keeping a fake fixed target.
-            val legacyAuto = storedRate == 48_000 &&
+            val legacyAuto = legacyProfileDefaults && storedRate == 48_000 &&
                 (storedFormat == OutputSampleFormat.PCM_16 ||
                     storedFormat == OutputSampleFormat.PCM_24)
             OutputDeviceProfile(
