@@ -41,7 +41,7 @@ def run(scenario: str, json_name: str, extras: list[str] | None = None, wait: in
         "--es", "scenario", scenario, "--es", "token", token,
     ]
     cmd.extend(extras or [])
-    adb(*cmd, timeout=20)
+    adb(*cmd, timeout=90)
     deadline = time.time() + wait
     while time.time() < deadline:
         time.sleep(1)
@@ -87,8 +87,13 @@ def gate0() -> dict:
           f"FU{data.get('featureUnitId')} {data.get('featureMinDb')}..{data.get('featureMaxDb')} dB "
           f"res={data.get('featureResDb')} dB")
     raw_dsd = any(alt.get("rawDsd") for alt in data.get("alts", []))
-    check("Gate 0 DSD/DoP descriptors", raw_dsd is False,
-          "no raw-DSD alt; PCM24 DoP path available")
+    raw_alts = [alt for alt in data.get("alts", []) if alt.get("rawDsd")]
+    check("Gate 0 DSD/DoP descriptors",
+          any(alt.get("alt") == 4 and alt.get("rawFormats") == 0x80000000 for alt in raw_alts)
+              and 705_600 in data.get("supportedRates", []),
+          f"raw alt(s)={[(a['alt'], hex(a['rawFormats'])) for a in raw_alts]}, "
+          f"705600={'705600' in [str(r) for r in data.get('supportedRates', [])]}, "
+          f"GET_RANGE={data.get('clockRangeBytes')}B")
     return data
 
 
@@ -96,7 +101,7 @@ def gate1() -> None:
     cases = [(44_100, 16)]
     cases += [(rate, 24) for rate in
               (32_000, 44_100, 48_000, 64_000, 88_200, 96_000, 128_000,
-               176_400, 192_000, 256_000, 352_800, 384_000, 512_000, 768_000)]
+               176_400, 192_000, 256_000, 352_800, 384_000, 512_000, 705_600, 768_000)]
     cases += [(rate, 32) for rate in (44_100, 48_000, 96_000, 384_000, 768_000)]
     worst = 0.0
     failures = []
@@ -151,6 +156,15 @@ def gate3() -> None:
           f"feedback={data.get('feedbackRateHz'):.1f}Hz "
           f"toggles={data.get('toggleCycles')} max={max(transitions) if transitions else -1}ms "
           f"peak={data.get('outputPeak'):.3f} xrun={data.get('xrunCount')}")
+    ext = run("usb_processed", "usb_processed.json",
+              ["--ei", "sourceRate", "44100", "--ei", "targetRate", "44100",
+               "--ei", "seconds", "4", "--ez", "extended", "true"])
+    check("Gate 3 Extended Range over USB",
+          ext.get("extended") is True and ext.get("outputPeak", 2.0) <= 0.9662 and
+          ext.get("xrunCount") == 0 and ext.get("transportStrikes") == 0 and
+          not ext.get("lastFailure"),
+          f"peak={ext.get('outputPeak'):.6f} xrun={ext.get('xrunCount')} "
+          f"strikes={ext.get('transportStrikes')}")
 
 
 def gate4() -> None:
@@ -176,6 +190,18 @@ def gate5() -> None:
               data.get("transportStrikes") == 0 and data.get("readbackRate") == rate)
         good.append(ok)
     check("Gate 5 DoP PCM24", all(good), "176.4 kHz / 352.8 kHz lock, exact DoP payload")
+    native = []
+    for dsd, carrier in ((2_822_400, 88_200), (5_644_800, 176_400),
+                         (11_289_600, 352_800), (22_579_200, 705_600)):
+        data = run("usb_dsd", f"usb_dsd_{dsd}.json",
+                   ["--ei", "dsdRate", str(dsd), "--ei", "seconds", "2"])
+        ok = (data.get("rawDsd") is True and data.get("alt") == 4 and
+              data.get("hashMatch") is True and data.get("xrunCount") == 0 and
+              data.get("transportStrikes") == 0 and
+              data.get("readbackRate") == carrier)
+        native.append(ok)
+    check("Gate 5 Native DSD_U32_BE", all(native),
+          "DSD64/128/256/512 -> alt4 at 88.2/176.4/352.8/705.6 kHz, exact payload")
 
 
 def gate6() -> None:

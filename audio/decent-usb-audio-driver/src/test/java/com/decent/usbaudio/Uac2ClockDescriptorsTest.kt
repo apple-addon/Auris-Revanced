@@ -1,6 +1,7 @@
 package com.decent.usbaudio
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class Uac2ClockDescriptorsTest {
@@ -45,6 +46,35 @@ class Uac2ClockDescriptorsTest {
         val layout = Uac2ClockDescriptors.parse(raw)
         // Selector id 9 must not be offered as a clock source to write.
         assertEquals(listOf(5), layout.candidateClockSourceIds())
+    }
+
+    private fun subRange(min: Int, max: Int, res: Int): ByteArray = byteArrayOf(
+        min.toByte(), (min shr 8).toByte(), (min shr 16).toByte(), (min shr 24).toByte(),
+        max.toByte(), (max shr 8).toByte(), (max shr 16).toByte(), (max shr 24).toByte(),
+        res.toByte(), (res shr 8).toByte(), (res shr 16).toByte(), (res shr 24).toByte(),
+    )
+
+    @Test
+    fun `GET_RANGE parses 705600 and every subrange past 258 bytes`() {
+        val ranges = buildList {
+            add(subRange(44_100, 768_000, 1))
+            for (i in 0 until 30) add(subRange(8_000 + i * 1_000, 9_000 + i * 1_000, 1))
+        }
+        val raw = byteArrayOf(
+            ranges.size.toByte(), (ranges.size shr 8).toByte(),
+        ) + ranges.reduce { acc, item -> acc + item }
+        val parsed = Uac2ClockDescriptors.parseSampleRateRange(raw)
+        assertEquals(31, parsed.size)
+        assertTrue(parsed.any { 705_600 in it.minHz..it.maxHz })
+        assertEquals(44_100, parsed.first().minHz)
+        assertEquals(38_000, parsed.last().maxHz)
+    }
+
+    @Test
+    fun `truncated GET_RANGE stops at complete subranges`() {
+        val raw = byteArrayOf(2, 0) + subRange(44_100, 48_000, 1) + byteArrayOf(1, 2, 3)
+        val parsed = Uac2ClockDescriptors.parseSampleRateRange(raw)
+        assertEquals(1, parsed.size)
     }
 
     @Test

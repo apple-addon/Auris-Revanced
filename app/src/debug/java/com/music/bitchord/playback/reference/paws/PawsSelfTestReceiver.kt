@@ -31,6 +31,7 @@ import com.music.bitchord.playback.audio.AurisDspResampler
 import com.music.bitchord.playback.audio.DspChain
 import com.music.bitchord.playback.audio.PcmEncoding
 import com.music.bitchord.playback.audio.PrecisionAudioSink
+import com.music.bitchord.playback.decoder.RawDsdUac2Packer
 import com.decent.usbaudio.ControlTransferPort
 import com.decent.usbaudio.DacQuirks
 import com.decent.usbaudio.Uac2ClockDescriptors
@@ -105,6 +106,8 @@ class PawsSelfTestReceiver : BroadcastReceiver() {
                     Stage2UsbProbe(app).descriptors(intent)
                 } else if (scenario == "usb_play" || scenario == "usb_dop") {
                     Stage2UsbProbe(app).play(scenario, intent)
+                } else if (scenario == "usb_dsd") {
+                    Stage2UsbProbe(app).dsd(intent)
                 } else if (scenario == "usb_volume") {
                     Stage2UsbProbe(app).volume(intent)
                 } else if (scenario == "usb_processed") {
@@ -995,6 +998,9 @@ internal class Stage2UsbProbe(private val context: Context) {
             val featureAttached = runCatching { feature.attach(raw) }.getOrDefault(false)
             val quirk = DacQuirks.forDevice(device.vendorId, device.productId)
             val rates = runCatching { usbAudio.querySupportedSampleRates() }.getOrDefault(emptyList())
+            val clockRange = runCatching { usbAudio.readClockRangeRaw(info.clockSourceId) }
+                .getOrDefault(ByteArray(0))
+            val clockRangeHex = clockRange.joinToString("") { "%02x".format(it) }
             val altArray = JSONArray()
             alts.forEach { alt ->
                 altArray.put(
@@ -1013,7 +1019,8 @@ internal class Stage2UsbProbe(private val context: Context) {
                         .put("dataInterval", alt.dataInterval)
                         .put("feedbackEndpoint", alt.feedbackEndpoint ?: -1)
                         .put("feedbackPacketSize", alt.feedbackPacketSize ?: -1)
-                        .put("feedbackInterval", alt.feedbackInterval ?: -1),
+                        .put("feedbackInterval", alt.feedbackInterval ?: -1)
+                        .put("rawFormats", alt.rawFormats),
                 )
             }
             val json = JSONObject()
@@ -1037,6 +1044,8 @@ internal class Stage2UsbProbe(private val context: Context) {
                 .put("bestAltSetting", info.bestAltSetting)
                 .put("bestBitDepth", info.bestBitDepth)
                 .put("supportedRates", JSONArray(rates))
+                .put("clockRangeBytes", clockRange.size)
+                .put("clockRangeHex", clockRangeHex)
                 .put("clockSources", JSONArray(layout.clockSourceIds))
                 .put("clockSelector", layout.clockSelectorId)
                 .put("clockSelectorPins", JSONArray(layout.clockSelectorPins))
@@ -1201,6 +1210,117 @@ internal class Stage2UsbProbe(private val context: Context) {
             runCatching { stream?.release() }
             usbAudio.closeDevice()
         }
+    }
+
+    fun dsd(intent: Intent): String {
+        val dsdRate = intent.getIntExtra("dsdRate", 2_822_400)
+        val carrier = dsdRate / 32
+        val seconds = intent.getIntExtra("seconds", 2).coerceIn(1, 10)
+        val usbAudio = UsbAudioDevice.getInstance(context)
+        val device = usbAudio.findUsbAudioDevice() ?: error("no USB audio device")
+        val info = usbAudio.openDevice(device) ?: error("openDevice failed: ${usbAudio.lastOpenError}")
+        var stream: UsbAudioStream? = null
+        try {
+            val alt = usbAudio.findRawDsdAltSetting(carrier, 2)
+                ?: error("no raw-DSD alt at carrier $carrier")
+            if (!alt.rawDsd || alt.bitResolution != 32) error("alt4 is not raw 32-bit DSD")
+            if (!usbAudio.setSampleRate(carrier)) error("SET_CUR $carrier failed")
+            if (!usbAudio.setAltSetting(alt.alternateSetting)) {
+                error("setAltSetting ${alt.alternateSetting} failed")
+            }
+            val quirk = DacQuirks.forDevice(device.vendorId, device.productId)
+            Thread.sleep(quirk.settleDelayMs.toLong())
+            val active = UsbAudioStream(
+                info.fd, info.interfaceId, info.endpointOutAddress, info.endpointFeedbackAddress,
+                carrier, 2, 32, info.maxPacketSize, info.dataInterval,
+                info.feedbackPacketSize, info.feedbackInterval,
+                settleDelayMs = quirk.settleDelayMs, continuousFeedback = true,
+            )
+            stream = active
+            active.configureAudioThread()
+            active.setContinuousFeedback(true)
+            if (!active.isReady) error("raw DSD stream not ready")
+            if (!active.start()) error("raw DSD start failed")
+            val frames = carrier * seconds
+            val input = dsdInterleaved(frames, dsdRate)
+            val wire = RawDsdUac2Packer(2).pack(input)
+            active.writeDsd(wire, 32)
+            Thread.sleep(250)
+            val submitted = active.submittedBytes.coerceIn(0L, wire.size.toLong()).toInt()
+            val expected = fnv1a(wire, submitted)
+            val json = JSONObject()
+                .put("scenario", "usb_dsd")
+                .put("dsdRate", dsdRate)
+                .put("carrierRate", carrier)
+                .put("alt", alt.alternateSetting)
+                .put("rawDsd", alt.rawDsd)
+                .put("rawFormats", alt.rawFormats)
+                .put("wireBits", 32)
+                .put("framesWritten", active.framesWritten)
+                .put("submittedBytes", active.submittedBytes)
+                .put("inputBytes", wire.size)
+                .put("inputFnv", expected)
+                .put("submittedFnv", active.submittedHash)
+                .put("hashMatch", expected == active.submittedHash)
+                .put("inputSha256", MessageDigest.getInstance("SHA-256").digest(wire)
+                    .joinToString("") { "%02x".format(it) })
+                .put("feedbackRateHz", active.feedbackRateHz)
+                .put("feedbackPpm", if (active.feedbackRateHz > 0)
+                    (active.feedbackRateHz / carrier - 1.0) * 1_000_000.0 else 0.0)
+                .put("feedbackCount", active.feedbackCount)
+                .put("xrunCount", active.xrunCount)
+                .put("transportStrikes", active.transportStrikes)
+                .put("detached", active.isDetached)
+                .put("readbackRate", usbAudio.readSampleRate())
+                .put("token", intent.getStringExtra("token") ?: "")
+            active.stop()
+            active.drainUrbs()
+            active.release()
+            stream = null
+            val directory = File(context.getExternalFilesDir(null), "paws_selftest").apply { mkdirs() }
+            File(directory, "usb_dsd_${dsdRate}.json").writeText(json.toString(2))
+            File(directory, "done.txt").writeText(
+                "usb_dsd ${intent.getStringExtra("token") ?: ""} ${System.currentTimeMillis()}\n",
+            )
+            return json.toString()
+        } finally {
+            runCatching { stream?.stop() }
+            runCatching { stream?.release() }
+            usbAudio.closeDevice()
+        }
+    }
+
+    /** Build interleaved DSD bytes in the 4-bytes-per-channel slot layout. */
+    private fun dsdInterleaved(frames: Int, dsdRate: Int): ByteArray {
+        val bits = frames * 32
+        val bytesPerChannel = bits / 8
+        val channels = 2
+        val perChannel = Array(channels) { ByteArray(bytesPerChannel) }
+        val integrators = DoubleArray(channels)
+        val frequency = 1_000.0
+        for (bitIndex in 0 until bits) {
+            val target = sin(2.0 * PI * frequency * bitIndex / dsdRate)
+            for (ch in 0 until channels) {
+                integrators[ch] += target
+                val bit = integrators[ch] >= 0.0
+                integrators[ch] -= if (bit) 1.0 else -1.0
+                if (bit) {
+                    val byteIndex = bitIndex / 8
+                    perChannel[ch][byteIndex] =
+                        (perChannel[ch][byteIndex].toInt() or (0x80 shr (bitIndex % 8))).toByte()
+                }
+            }
+        }
+        val interleaved = ByteArray(frames * channels * 4)
+        var destination = 0
+        for (frame in 0 until frames) {
+            for (slotByte in 0 until 4) {
+                for (ch in 0 until channels) {
+                    interleaved[destination++] = perChannel[ch][frame * 4 + slotByte]
+                }
+            }
+        }
+        return interleaved
     }
 
     fun yank(intent: Intent): String {
@@ -1700,7 +1820,7 @@ private class Stage2UsbProcessed(private val context: Context) {
         while (sourceFrames < totalSourceFrames) {
             val count = minOf(chunkFrames, totalSourceFrames - sourceFrames)
             val now = SystemClock.elapsedRealtime() - started
-            if (now >= nextToggle && toggleCycles < 10) {
+            if (!extended && now >= nextToggle && toggleCycles < 10) {
                 toggleOn = !toggleOn
                 baseEq = baseEq.copy(
                     equEnabled = toggleOn,

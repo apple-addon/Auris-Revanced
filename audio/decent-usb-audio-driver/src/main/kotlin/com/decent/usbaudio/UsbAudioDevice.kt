@@ -807,6 +807,22 @@ class UsbAudioDevice private constructor(private val context: Context) {
      * all Clock Source entities (supporting dual-crystal 44.1k+48k DACs) and
      * UAC 1.0 AudioStreaming Format Type I tSamFreq descriptor tables.
      */
+    /** Raw UAC2 GET_RANGE response for a clock source, for diagnostics. */
+    fun readClockRangeRaw(clockSourceId: Int): ByteArray {
+        val conn = connection ?: return ByteArray(0)
+        val buf = ByteArray(2048)
+        val ret = conn.controlTransfer(
+            0xA1,
+            0x02,
+            0x0100,
+            (clockSourceId shl 8) or 0,
+            buf,
+            buf.size,
+            500,
+        )
+        return if (ret > 0) buf.copyOf(ret) else ByteArray(0)
+    }
+
     fun querySupportedSampleRates(): List<Int> {
         if (cachedSupportedRates.isNotEmpty()) return cachedSupportedRates
         val conn = connection ?: return emptyList()
@@ -821,7 +837,7 @@ class UsbAudioDevice private constructor(private val context: Context) {
             if (detectedId > 0) add(detectedId)
             addAll(listOf(0x05, 0x09, 0x0A, 0x0B, 0x0C, 0x28, 0x29, 0x06, 0x07, 0x08, 0x10, 0x20))
         }.distinct()
-        val rangeBuf = ByteArray(258)
+        val rangeBuf = ByteArray(2048)
         val stopOnFirstHit = parsedClockSourceIds.size <= 1
         for (csId in candidateIds) {
             val wIndex = (csId shl 8) or 0
@@ -836,15 +852,12 @@ class UsbAudioDevice private constructor(private val context: Context) {
             )
             if (ret >= 14) {
                 val csRates = linkedSetOf<Int>()
-                val count = (rangeBuf[0].toInt() and 0xFF) or ((rangeBuf[1].toInt() and 0xFF) shl 8)
-                val maxEntries = ((ret - 2) / 12).coerceAtMost(count)
-                for (idx in 0 until maxEntries) {
-                    val base = 2 + idx * 12
-                    val dMin = readLeInt32(rangeBuf, base)
-                    val dMax = readLeInt32(rangeBuf, base + 4)
-                    val dRes = readLeInt32(rangeBuf, base + 8)
-                    if (dMin in 8000..1536000 && dMax >= dMin) {
-                        csRates += supportedStandardRatesInRange(dMin, dMax, dRes)
+                val ranges = Uac2ClockDescriptors.parseSampleRateRange(rangeBuf.copyOf(ret))
+                for (range in ranges) {
+                    if (range.minHz in 8000..1536000 && range.maxHz >= range.minHz) {
+                        csRates += supportedStandardRatesInRange(
+                            range.minHz, range.maxHz, range.resolutionHz,
+                        )
                     }
                 }
                 if (csRates.isNotEmpty()) {
@@ -904,6 +917,9 @@ class UsbAudioDevice private constructor(private val context: Context) {
         val hasDedicated441Crystal = parsedClockSelectorId > 0 ||
             parsedClockSourceIds.size >= 2 ||
             clockSourceRateMap.size >= 2 ||
+            clockSourceRateMap.values.any { perClock ->
+                perClock.any { it > 44100 && it % 44100 == 0 }
+            } ||
             rates.none { it % 48000 == 0 }
         if (!hasDedicated441Crystal) {
             val removed = rates.filter { it > 44100 && it % 44100 == 0 }

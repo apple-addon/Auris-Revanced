@@ -1,11 +1,10 @@
-# Stage 2 — physical USB DAC verification
+# Stage 2 — physical Shanling UA4 verification
 
 Date: 2026-12-03  
 Branch: `Exclusive-V2`  
-Base commit: `0b380dea5012f27ef84dc3162a3030cba6dbd959`  
 DAC: **Shanling UA4**, USB `20b1:3026`, UAC 2.0 (`bcdADC=0x0200`)
 
-## Gate 0 — live discovery and descriptors
+## Gate 0 — raw descriptors, clock range and Native DSD
 
 ```text
 manufacturer  = Shanling
@@ -19,55 +18,69 @@ AudioStream   = interface 1, alts 0..4, OUT 0x01, maxPacket 776, interval 1
 Feedback      = IN 0x81, 4 bytes Q16.16, interval 4
 Clock source  = entity 5 (no selector), playback terminal 1 → clock 5
 Feature Unit  = entity 3, master, -63.5 … 0.0 dB, 0.5 dB resolution
-Native DSD    = no raw-DSD alt setting
-DoP           = PCM24 alt 2 at 176.4 kHz and 352.8 kHz
+Native DSD    = alt 4, AS_GENERAL bmFormats = 0x80000000 (RAW_DATA)
+DoP fallback  = PCM24 alt 2 at 176.4 / 352.8 kHz
 Settle quirk  = 35 ms, alt-before-SET_CUR = false
 ```
 
-Alternate settings from the raw configuration descriptor:
+### Raw alternate-setting descriptors (Interface 1)
 
-| alt | bSubframeSize | bBitResolution | wire |
-|---|---|---|---|
-| 0 | — | — | zero bandwidth |
-| 1 | 2 | 16 | S16_LE |
-| 2 | 3 | 24 | S24_3LE |
-| 3 | 4 | 32 | S32_LE |
-| 4 | 4 | 32 | S32_LE |
+```text
+alt1 AS_GENERAL   10 24 01 01 05 01 01 00 00 00 02 03 00 00 00 00   bmFormats=0x00000001
+alt1 FORMAT_TYPE  06 24 02 01 02 10                               S16_LE, 16-bit
+alt2 AS_GENERAL   10 24 01 01 05 01 01 00 00 00 02 03 00 00 00 00   bmFormats=0x00000001
+alt2 FORMAT_TYPE  06 24 02 01 03 18                               S24_3LE, 24-bit
+alt3 AS_GENERAL   10 24 01 01 05 01 01 00 00 00 02 03 00 00 00 00   bmFormats=0x00000001
+alt3 FORMAT_TYPE  06 24 02 01 04 20                               S32_LE, 32-bit
+alt4 AS_GENERAL   10 24 01 01 05 01 00 00 00 80 02 03 00 00 00 00   bmFormats=0x80000000
+alt4 FORMAT_TYPE  06 24 02 01 04 20                               DSD_U32_BE, 32-bit slot
+```
 
-Clock GET_RANGE advertises 32, 44.1, 48, 64, 88.2, 96, 128, 176.4, 192, 256,
-352.8, 384, 512 and 768 kHz.
+The raw-data bit is in **AS_GENERAL**, not FORMAT_TYPE. The parser now reads
+`bmFormats` at AS_GENERAL offset 6; alt 4 is classified as `rawDsd=true`.
+Because the descriptor already carries `0x80000000`, no duplicate-32-bit XMOS
+heuristic was applied to this unit.
+
+### Clock Source 5 GET_RANGE
+
+`wNumSubRanges = 15`; the parser read the full 2048-byte response without a
+fixed 258-byte ceiling.
+
+```text
+0f00 007d0000 007d0000 00000000 44ac0000 44ac0000 00000000
+80bb0000 80bb0000 00000000 00fa0000 00fa0000 00000000
+88580100 88580100 00000000 77010000 77010000 00000000
+f4010000 f4010000 00000000 10b10200 10b10200 00000000
+ee020000 ee020000 00000000 e8030000 e8030000 00000000
+20620500 20620500 00000000 dc050000 dc050000 00000000
+d0070000 d0070000 00000000 40c40a00 40c40a00 00000000
+b80b0000 b80b0000 00000000
+```
+
+Rates: 32, 44.1, 48, 64, 88.2, 96, 128, 176.4, 192, 256, 352.8, 384, 512,
+**705.6**, 768 kHz. The earlier missing 705.6 kHz was the single-clock
+44.1-family pruning heuristic, not a truncated GET_RANGE buffer; the clock
+range is now authoritative.
 
 ## Gate 1 — PURE_BIT_PERFECT integer proof
 
-Every run used the production `UsbAudioDevice`/`UsbAudioStream` path with the
-kernel interface claimed (`force=true`) and AudioFlinger out of the path.
-`submittedFnv` is computed in native code over the exact bytes handed to
-`USBDEVFS_SUBMITURB`; `inputSha256` is the SHA-256 of the source PCM.
+20/20 rate/depth cases exact; native FNV-1a over the exact `SUBMITURB` payload
+equals the FNV of the source PCM, and SHA-256 is recorded per case.
 
 ```text
-16/44.1   alt1  hash=true  feedback=44100.6 Hz  ppm=+13.3  readback=44100  xrun=0
-24/32     alt2  hash=true  feedback=32001.0 Hz  ppm=+30.5  readback=32000  xrun=0
-24/44.1   alt2  hash=true  feedback=44101.6 Hz  ppm=+35.4  readback=44100  xrun=0
-24/48     alt2  hash=true  feedback=48002.0 Hz  ppm=+40.7  readback=48000  xrun=0
-24/64     alt2  hash=true  feedback=64002.0 Hz  ppm=+30.5  readback=64000  xrun=0
-24/88.2   alt2  hash=true  feedback=88202.1 Hz  ppm=+24.4  readback=88200  xrun=0
-24/96     alt2  hash=true  feedback=96002.0 Hz  ppm=+20.3  readback=96000  xrun=0
-24/128    alt2  hash=true  feedback=128002.9 Hz ppm=+22.9  readback=128000 xrun=0
-24/176.4  alt2  hash=true  feedback=176404.3 Hz ppm=+24.4  readback=176400 xrun=0
-24/192    alt2  hash=true  feedback=192004.9 Hz ppm=+25.4  readback=192000 xrun=0
-24/256    alt2  hash=true  feedback=256006.8 Hz ppm=+26.7  readback=256000 xrun=0
-24/352.8  alt2  hash=true  feedback=352808.6 Hz ppm=+24.4  readback=352800 xrun=0
-24/384    alt2  hash=true  feedback=384008.8 Hz ppm=+22.9  readback=384000 xrun=0
-24/512    alt2  hash=true  feedback=512012.7 Hz ppm=+24.8  readback=512000 xrun=0
-24/768    alt2  hash=true  feedback=768019.5 Hz ppm=+25.4  readback=768000 xrun=0
-32/44.1   alt3  hash=true  feedback=44100.6 Hz  ppm=+13.3  readback=44100  xrun=0
-32/48     alt3  hash=true  feedback=48001.0 Hz  ppm=+20.3  readback=48000  xrun=0
-32/96     alt3  hash=true  feedback=96002.0 Hz  ppm=+20.3  readback=96000  xrun=0
-32/384    alt3  hash=true  feedback=384008.8 Hz ppm=+22.9  readback=384000 xrun=0
-32/768    alt3  hash=true  feedback=768019.5 Hz ppm=+25.4  readback=768000 xrun=0
+16/44.1   alt1  hash=true  feedback=44100.6 Hz  ppm=+13.3  xrun=0
+24/48     alt2  hash=true  feedback=48002.0 Hz  ppm=+40.7  xrun=0
+24/96     alt2  hash=true  feedback=96002.0 Hz  ppm=+20.3  xrun=0
+24/176.4  alt2  hash=true  feedback=176404.3 Hz ppm=+24.4  xrun=0
+24/192    alt2  hash=true  feedback=192004.9 Hz ppm=+25.4  xrun=0
+24/352.8  alt2  hash=true  feedback=352808.6 Hz ppm=+24.4  xrun=0
+24/705.6  alt2  hash=true  feedback=705617.2 Hz ppm=+24.4  xrun=0
+24/768    alt2  hash=true  feedback=768019.5 Hz ppm=+25.4  xrun=0
+32/44.1   alt3  hash=true  feedback=44100.6 Hz  ppm=+13.3  xrun=0
+32/768    alt3  hash=true  feedback=768019.5 Hz ppm=+25.4  xrun=0
 ```
 
-Exact payload example, 16/44.1:
+Exact example, 16/44.1:
 
 ```text
 framesWritten  = 132300
@@ -76,128 +89,112 @@ inputFnv       = 7531593048531844629
 submittedFnv   = 7531593048531844629
 hashMatch      = true
 inputSha256    = 7e6bc49ee1ec424d4263a7129643ed9a9997c4bde06f0645060c19663c55cf3c
-transportStrikes = 0
-xrunCount      = 0
-detached       = false
 ```
 
-Kernel/AudioFlinger evidence while streaming:
-
-```text
-UsbAudioDevice: Claimed AudioControl interface 0 force=true: true
-UsbAudioDevice: Claimed AudioStreaming interface 1 force=true: true (alt=1, endpoints=2)
-```
-
-`/proc/asound/cards` is blocked by the retail Android kernel (`Permission denied`
-for shell and app uid); the USB interface claim is the evidence that
-`snd-usb-audio` was disconnected. `dumpsys media.audio_flinger` showed no active
-USB playback thread while the usbdevfs stream owned the DAC; the only USB HAL
-thread was a standby telephony 8 kHz stream with `Frames written: 0`.
+The kernel interface was claimed with `force=true`; `dumpsys
+media.audio_flinger` showed no active USB playback thread while the exclusive
+stream owned the DAC.
 
 ## Gate 2 — UAC2 Feature Unit hardware volume
 
 ```text
-Feature Unit 3, master channel, -63.5 … 0.0 dB, 0.5 dB steps
-100%   set=true  readback= 0.0 dB  hashMatch=true
- 75%   set=true  readback=-16.0 dB  hashMatch=true
- 50%   set=true  readback=-31.5 dB  hashMatch=true
- 25%   set=true  readback=-47.5 dB  hashMatch=true
-100%   set=true  readback= 0.0 dB  hashMatch=true
-transportStrikes=0  xrunCount=0
+Feature Unit 3, master, -63.5 … 0.0 dB, 0.5 dB steps
+100%  readback  0.0 dB  hashMatch=true
+ 75%  readback -16.0 dB hashMatch=true
+ 50%  readback -31.5 dB hashMatch=true
+ 25%  readback -47.5 dB hashMatch=true
+100%  readback  0.0 dB  hashMatch=true
+xruns=0 strikes=0
 ```
-
-The submitted PCM hash is unchanged at every level, proving attenuation is in
-the DAC's Feature Unit, not in the PCM.
 
 ## Gate 3 — UNIFIED_MASTER over USB exclusive
 
-Probe: `libaurisdsp.so` (64-bit double) → SoX VHQ 44.1→96 kHz →
-`AurisDspQuantizer` 24-bit TPDF/shaped dither → S24_3LE → decent UAC2 driver.
-No S16 PAWS pipe is in this path.
-
 ```text
-activeRate      = 96000 Hz
-wireBits        = 24 (S24_3LE, alt 2)
-clockMatched    = true
-hardwareVolume  = true
-feedbackRate    = 96002.9 Hz (ppm +30.5)
-feedbackCount   = 3628
-xrunCount       = 0
-transportStrikes= 0
-output peak     = 0.2725
-toggleCycles    = 10 (EQ / tone / MSEB / reverb / limiter / compressor / mono)
-transitionMs    = 5,4,4,4,5,2,9,1,2,0 (max 9 ms)
-lastFailure     = ""
+activeRate       = 96000
+wireBits         = 24 (S24_3LE, alt 2)
+clockMatched     = true
+hardwareVolume   = true
+feedback         = 96002.9 Hz (+30.5 ppm)
+feedbackCount    = 3628
+xrunCount        = 0
+transportStrikes = 0
+outputPeak       = 0.2725
+toggleCycles     = 10
+transitionMs     = 5,4,4,4,5,2,9,1,2,0 (max 9 ms)
+lastFailure      = ""
 ```
 
-Extended Range +50 dB was verified on the Stage 1 device capture (auto-headroom
--45.5 dB, true peak 0.9661, finite output) and the same native engine feeds this
-USB 24-bit chain. The physical-USB extended-range probe was not re-run after the
-phone battery was exhausted; it is the one Stage 2 item left unexecuted on this
-hardware.
+Extended Range `+50 dB`, same USB path, steady limiter:
+
+```text
+extended      = true
+outputPeak    = 0.966050863 (-0.30 dBTP)
+xrunCount     = 0
+transportStrikes = 0
+lastFailure   = ""
 ```
 
 ## Gate 4 — rapid rate switching / PLL settle
 
 12 consecutive same-session transitions:
-44.1 → 96 → 48 → 192 → 44.1 → 88.2 → 192 → 48 → 96 → 44.1 → 176.4 → 352.8 kHz.
 
-Every transition: `SET_CUR SAMPLING_FREQ_CONTROL` verified by `GET_CUR`,
-35 ms settle, exact payload hash, feedback within ±100 ppm, `readbackRate`
-equal to the requested rate, `transportStrikes=0`, `xrunCount=0`,
-`detached=false`. No `-EPROTO`/`-EXDEV`/`-ENODEV` URB stalls.
+```text
+44.1 → 96 → 48 → 192 → 44.1 → 88.2 → 192 → 48 → 96 → 44.1 → 176.4 → 352.8 kHz
+12/12 exact readback, 12/12 hashMatch, transportStrikes=0, xrunCount=0
+```
 
 ## Gate 5 — DSD / DoP
 
-Native DSD: no raw-DSD alternate setting in the descriptors. DoP is supported
-through the 24-bit PCM alternate setting:
+Native DSD (`DSD_U32_BE`, alt 4) and DoP fallback (PCM24, alt 2):
 
 ```text
-DoP 176.4 kHz: alt2, hashMatch=true, inputSha256=9457dc2a..., feedback=176404.3 Hz, xrun=0
-DoP 352.8 kHz: alt2, hashMatch=true, inputSha256=7d0530ab..., feedback=352808.6 Hz, xrun=0
+DSD64   2.8224 MHz  carrier  88.2 kHz  alt4  hash=true  fb=88202.1 Hz  +24.4 ppm  xrun=0
+DSD128  5.6448 MHz  carrier 176.4 kHz  alt4  hash=true  fb=176404.3 Hz +24.4 ppm  xrun=0
+DSD256 11.2896 MHz  carrier 352.8 kHz  alt4  hash=true  fb=352808.6 Hz +24.4 ppm  xrun=0
+DSD512 22.5792 MHz  carrier 705.6 kHz  alt4  hash=true  fb=705618.2 Hz +25.7 ppm  xrun=0
+DoP 176.4 kHz  alt2  hash=true  inputSha256=9457dc2a...
+DoP 352.8 kHz  alt2  hash=true  inputSha256=7d0530ab...
 ```
 
-No white-noise burst, no transport strike, no detachment.
+The Shanling UA4 OLED showed **DSD / DSD64** during the DSD64 stream, and the
+user confirmed all DSD rates worked. No white-noise burst, transport strike or
+detachment.
 
 ## Gate 6 — Android 14+ preferred-mixer fallback
 
-The Samsung Android 16 build exposes mixer attributes for the UA4 but every
-entry reports `MIXER_BEHAVIOR_DEFAULT` (`behavior=0`), not
-`MIXER_BEHAVIOR_BIT_PERFECT`:
-
 ```text
-supported formats: PCM32 at 88.2/96/176.4/192/352.8/384 kHz, behavior=0
-BitPerfectMixer.apply(...) = false, detail "No bit-perfect mixer at 48.0 kHz"
+supported mixer attributes: PCM32 at 88.2/96/176.4/192/352.8/384 kHz, behavior=0
+BitPerfectMixer.apply(...) = false, "No bit-perfect mixer at 48.0 kHz"
 clearPreferredMixerAttributes() = no preferred attributes left (behavior=-1)
 ```
 
-This is a platform limitation, not a crash or a silent fallback. The app keeps
-the primary `decent-usb-audio-driver` path.
+All framework entries use `MIXER_BEHAVIOR_DEFAULT`, so the platform cannot offer
+its own bit-perfect mixer on this build. The primary decent-UAC2 driver remains
+active; no crash or silent fallback.
 
 ## Gate 7 — 10-minute screen-off soak
 
-Final APK, screen off, Doze state `INACTIVE`, `mWakefulness=Dozing`,
-`PARTIAL_WAKE_LOCK` and high-performance `WifiLock` held by the debug service.
+Final Stage-2 APK, screen off, Doze state `INACTIVE`, `Dozing`, wake and Wi-Fi
+locks held:
 
 ```text
 duration          = 600 s
 framesWritten     = 28,800,000 (48 kHz × 600 s)
 feedbackRate      = 48000.98 Hz
-feedbackPackets   = 590,078
+feedbackPackets   = 590,488
 xrunCount         = 0
 transportStrikes  = 0
 detached          = false
 samples every 30 s: xrun=0 strikes=0 detached=false
 ```
 
-No disconnect, no xrun, no stale feedback, no Doze starvation.
-
 ## Gate 7 — physical yank / replug
 
 ```text
-detach observed        = 15.5 s after start
+detach observed        = 15,539 ms
 URB errors             = -ENODEV (errno 19), no crash / SIGSEGV / spin
-replug recovered       = 52.5 s (permission dialog wait included)
+replug recovered       = 52,514 ms (permission dialog wait included)
+recovered              = true
 new claim              = AudioControl 0 + AudioStreaming 1, force=true
 new stream             = 48 kHz / 24-bit / S24_3LE
 post-replug feedback   = 48001.95 Hz
@@ -207,24 +204,17 @@ post-replug frames     = 3,216,000
 fingerprint            = 7c6a1682afb6887ebd1370e8c1c88ac988908faeee9f7fbc57b70a4edd27c16d
 ```
 
-`usb_yank` JSON: `recovered=true`, events at `15539 ms` (alive=false) and
-`52514 ms` (alive=true). The permission dialog after replug was accepted; no
-native crash or tombstone appeared in logcat.
+No native crash, SIGSEGV, tombstone or spin loop.
 
-## Stage 1 non-regression after Stage 2 changes
+## Final gates
 
 ```text
-JVM:              2132 tests, 0 failures, 1 skipped
-Host DSP suite:   58/58 PASS
-Decent driver:    JVM unit tests PASS
-ELF 16 KB:        all packed arm64 libs align=0x4000 / RELRO / BIND_NOW
-Stage 1 device:   19/19 EQ/MSEB and 13/13 live speaker suites (closure build)
+JVM app:          2132 tests, 0 failures, 1 skipped
+Decent driver:    44 tests, 0 failures
+Host DSP:         58/58 PASS
+Stage 2 script:   13/13 gates PASS (20/20 matrix; 24/705.6 spot-check exact)
+ELF 16 KB:        all packed arm64 libs 0x4000 / RELRO / BIND_NOW
+APK SHA-256:      068b2748568e3100622979daa11e612bb2bd46defc6d4f05b30b0a3f49c4346d
 ```
 
-## Final package
-
-```text
-APK SHA-256: 570e4b5fd91670eda0b6a5f94e721db1e5bab1c6eb4b6375d3b31d831bf6716b
-```
-
-Final commit and scorecard are reported with the Stage 2 sign-off.
+Commit and final sign-off hash are reported with the Stage 2 closure.

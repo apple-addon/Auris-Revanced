@@ -70,8 +70,7 @@ class Uac2DsdDescriptorsTest {
         assertTrue(DacQuirks.forDevice(0x1234, 0x5678).keepAlive)
     }
 
-    private fun rawDsdAlt(): ByteArray = interfaceAlt(1) + formatAlt(
-        raw = true,
+    private fun rawDsdAlt(): ByteArray = interfaceAlt(1) + asGeneral(0x80000000L) + formatAlt(
         channels = 2,
         subframe = 4,
         bits = 32,
@@ -79,8 +78,7 @@ class Uac2DsdDescriptorsTest {
         rate = 88_200,
     ) + endpoint(0x01, 0x400, 1) + endpoint(0x83, 4, 1)
 
-    private fun dopAlt(): ByteArray = interfaceAlt(2) + formatAlt(
-        raw = false,
+    private fun dopAlt(): ByteArray = interfaceAlt(2) + asGeneral(1L) + formatAlt(
         channels = 2,
         subframe = 3,
         bits = 24,
@@ -91,15 +89,17 @@ class Uac2DsdDescriptorsTest {
         9, 0x04, 2, alt.toByte(), 2, 1, 2, 0x20, 0,
     )
 
-    private fun formatAlt(raw: Boolean, channels: Int, subframe: Int, bits: Int, rate: Int): ByteArray {
-        val format = if (raw) 0x80000000L else 0L
-        return byteArrayOf(
-            15, 0x24, 0x02, 0x01,
-            format.toByte(), (format shr 8).toByte(), (format shr 16).toByte(), (format shr 24).toByte(),
-            channels.toByte(), subframe.toByte(), bits.toByte(), 1,
-            rate.toByte(), (rate shr 8).toByte(), (rate shr 16).toByte(),
-        )
-    }
+    private fun asGeneral(formats: Long, channels: Int = 2): ByteArray = byteArrayOf(
+        16, 0x24, 0x01, 1, 5, 1,
+        formats.toByte(), (formats shr 8).toByte(), (formats shr 16).toByte(), (formats shr 24).toByte(),
+        channels.toByte(), 0x03, 0, 0, 0, 0,
+    )
+
+    private fun formatAlt(channels: Int, subframe: Int, bits: Int, rate: Int): ByteArray = byteArrayOf(
+        11, 0x24, 0x02, 0x01,
+        channels.toByte(), subframe.toByte(), bits.toByte(), 1,
+        rate.toByte(), (rate shr 8).toByte(), (rate shr 16).toByte(),
+    )
 
     private fun endpoint(address: Int, maxPacket: Int, interval: Int): ByteArray = byteArrayOf(
         7, 0x05, address.toByte(), 0x01,

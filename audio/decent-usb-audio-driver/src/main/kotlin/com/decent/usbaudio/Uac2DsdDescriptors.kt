@@ -17,6 +17,8 @@ data class UacStreamAltSetting(
     val feedbackEndpoint: Int?,
     val feedbackPacketSize: Int?,
     val feedbackInterval: Int?,
+    /** UAC2 AS_GENERAL bmFormats; bit 31 is RAW_DATA (native DSD). */
+    val rawFormats: Long = 0L,
 ) {
     fun accepts(sampleRateHz: Int): Boolean = when {
         sampleRatesHz.isNotEmpty() -> sampleRateHz in sampleRatesHz
@@ -45,6 +47,7 @@ object Uac2DsdDescriptors {
         var feedbackEndpoint: Int? = null,
         var feedbackPacketSize: Int? = null,
         var feedbackInterval: Int? = null,
+        var rawFormats: Long = 0L,
     )
 
     fun parse(raw: ByteArray): List<UacStreamAltSetting> {
@@ -68,8 +71,11 @@ object Uac2DsdDescriptors {
                     }
                 }
                 0x24 -> { // CS_INTERFACE
-                    if (length >= 3 && raw.u8(offset + 2) == 2) {
-                        parseFormatType(raw, offset, length, current)
+                    if (length >= 3) {
+                        when (raw.u8(offset + 2)) {
+                            0x01 -> parseAsGeneral(raw, offset, length, current)
+                            0x02 -> parseFormatType(raw, offset, length, current)
+                        }
                     }
                 }
                 0x05 -> { // ENDPOINT
@@ -112,31 +118,45 @@ object Uac2DsdDescriptors {
                 feedbackEndpoint = stream.feedbackEndpoint,
                 feedbackPacketSize = stream.feedbackPacketSize,
                 feedbackInterval = stream.feedbackInterval,
+                rawFormats = stream.rawFormats,
             )
+        }
+    }
+
+    /**
+     * UAC2 AS_GENERAL (subtype 0x01) carries the authoritative bmFormats
+     * DWORD. The raw-data bit lives here, not in FORMAT_TYPE; reading it from
+     * FORMAT_TYPE made the UA4's raw alt 4 look like a duplicate S32_LE PCM.
+     */
+    private fun parseAsGeneral(raw: ByteArray, offset: Int, length: Int, stream: Pending?) {
+        if (stream == null) return
+        if (stream.protocol >= 0x20 && length >= 16) {
+            val formats = raw.u32(offset + 6)
+            stream.rawFormats = formats
+            stream.rawDsd = formats and 0x80000000L != 0L
+            val channels = raw.u8(offset + 10)
+            if (channels > 0) stream.channels = channels
         }
     }
 
     private fun parseFormatType(raw: ByteArray, offset: Int, length: Int, stream: Pending?) {
         if (stream == null || raw.u8(offset + 3) != 1) return
-        if (stream.protocol >= 0x20 && length >= 12) {
-            // UAC2 Type-I: bmFormats is a little-endian DWORD. Bit 31 is
-            // raw (non-PCM) data, used by native-DSD alternate settings.
-            val formats = raw.u32(offset + 4)
-            stream.rawDsd = formats and 0x80000000L != 0L
-            stream.channels = raw.u8(offset + 8)
-            stream.subframeBytes = raw.u8(offset + 9)
-            stream.bitResolution = raw.u8(offset + 10)
-            val frequencyType = raw.u8(offset + 11)
-            parseRates(raw, offset + 12, offset + length, frequencyType, stream)
+        if (stream.protocol >= 0x20 && length >= 8) {
+            // UAC2 Type-I: bFormatType, bNrChannels, bSubslotSize,
+            // bBitResolution, bSamFreqType, tSamFreq[].
+            stream.channels = raw.u8(offset + 4)
+            stream.subframeBytes = raw.u8(offset + 5)
+            stream.bitResolution = raw.u8(offset + 6)
+            val frequencyType = raw.u8(offset + 7)
+            parseRates(raw, offset + 8, offset + length, frequencyType, stream)
         } else if (stream.protocol >= 0x20 && length >= 6) {
             // Some UAC2 DACs (Shanling UA4 and similar) emit the six-byte
             // vendor form: formatType, bSubslotSize, bBitResolution, with the
-            // channel count implicit in the stereo endpoint. Treat it as a
-            // stereo PCM alt so DoP selection can still see 24-bit PCM.
-            stream.channels = 2
+            // channel count carried by AS_GENERAL. Keep rawDsd from
+            // AS_GENERAL; it is already the authoritative bit.
+            if (stream.channels <= 0) stream.channels = 2
             stream.subframeBytes = raw.u8(offset + 4)
             stream.bitResolution = raw.u8(offset + 5)
-            stream.rawDsd = false
         } else if (stream.protocol < 0x20 && length >= 8) {
             stream.channels = raw.u8(offset + 4)
             stream.subframeBytes = raw.u8(offset + 5)

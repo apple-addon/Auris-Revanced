@@ -26,6 +26,12 @@ data class Uac2ClockLayout(
 }
 
 object Uac2ClockDescriptors {
+    data class SampleRateRange(
+        val minHz: Int,
+        val maxHz: Int,
+        val resolutionHz: Int,
+    )
+
     private const val DESC_INTERFACE = 0x04
     private const val DESC_CS_INTERFACE = 0x24
     private const val SUBTYPE_CLOCK_SOURCE = 0x0A
@@ -95,4 +101,33 @@ object Uac2ClockDescriptors {
         }
         return Uac2ClockLayout(sources, selectorId, selectorPins, terminalClock, terminalLink)
     }
+
+    /**
+     * Parse the UAC2 GET_RANGE response for CS_SAM_FREQ_CONTROL:
+     * wNumSubRanges (u16) followed by N x (dMin, dMax, dRes) int32 LE.
+     *
+     * The response has no total-length field, so the caller must supply every
+     * byte the control transfer returned. A buffer that stops at 258 bytes
+     * can truncate a DAC with more than 21 subranges; this parser has no such
+     * fixed ceiling.
+     */
+    fun parseSampleRateRange(raw: ByteArray): List<SampleRateRange> {
+        if (raw.size < 2) return emptyList()
+        val count = (raw[0].toInt() and 0xFF) or ((raw[1].toInt() and 0xFF) shl 8)
+        val available = (raw.size - 2) / 12
+        val entries = minOf(count, available)
+        return (0 until entries).mapNotNull { index ->
+            val base = 2 + index * 12
+            val min = readS32(raw, base)
+            val max = readS32(raw, base + 4)
+            val res = readS32(raw, base + 8)
+            if (min > 0 && max >= min) SampleRateRange(min, max, res) else null
+        }
+    }
+
+    private fun readS32(raw: ByteArray, offset: Int): Int =
+        (raw[offset].toInt() and 0xFF) or
+            ((raw[offset + 1].toInt() and 0xFF) shl 8) or
+            ((raw[offset + 2].toInt() and 0xFF) shl 16) or
+            (raw[offset + 3].toInt() shl 24)
 }
