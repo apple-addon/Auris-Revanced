@@ -90,3 +90,78 @@ fun OutputControlProfile.forbiddenDrivers(): Set<OutputDriver> =
 
 fun OutputControlProfile.allowsDriver(driver: OutputDriver): Boolean =
     driver in allowedDrivers
+
+/**
+ * Per-driver visibility. Every flag maps to a control whose backend already
+ * exists in Phase 1; unsupported backend controls stay out of the page.
+ */
+data class DriverControlFlags(
+    val sampleRate: Boolean = false,
+    val sampleFormat: Boolean = false,
+    val float32: Boolean = false,
+    val pipeline64: Boolean = false,
+    val followTrack: Boolean = false,
+    val perfectBitPerfect: Boolean = false,
+    val dsd: Boolean = false,
+    val buffer: Boolean = false,
+    val processing: Boolean = false,
+    val dolbyWarning: Boolean = false,
+    val usbHardware: Boolean = false,
+)
+
+fun driverControlFlags(control: OutputControlProfile, driver: OutputDriver): DriverControlFlags =
+    when (driver) {
+        OutputDriver.AUDIO_TRACK -> DriverControlFlags(
+            float32 = true,
+            buffer = true,
+            processing = true,
+        )
+        OutputDriver.OPENSL_ES -> DriverControlFlags(
+            sampleRate = true,
+            float32 = true,
+            buffer = true,
+            processing = true,
+            dolbyWarning = true,
+        )
+        OutputDriver.AAUDIO -> DriverControlFlags(
+            sampleRate = control != OutputControlProfile.OTHER,
+            pipeline64 = true,
+            followTrack = true,
+            perfectBitPerfect = control == OutputControlProfile.WIRED_HEADSET ||
+                control == OutputControlProfile.USB_DAC,
+            buffer = true,
+            processing = true,
+            dolbyWarning = true,
+        )
+        OutputDriver.HI_RES -> DriverControlFlags(
+            sampleRate = true,
+            sampleFormat = true,
+            pipeline64 = true,
+            followTrack = true,
+            perfectBitPerfect = control == OutputControlProfile.USB_DAC,
+            buffer = true,
+            processing = true,
+            dolbyWarning = true,
+        )
+        OutputDriver.USB_EXCLUSIVE,
+        OutputDriver.USB_SYSTEM_BIT_PERFECT,
+        -> DriverControlFlags(
+            sampleRate = true,
+            sampleFormat = true,
+            pipeline64 = true,
+            followTrack = true,
+            perfectBitPerfect = true,
+            dsd = true,
+            buffer = true,
+            processing = true,
+            usbHardware = true,
+        )
+    }
+
+fun castControlFlags(): DriverControlFlags = DriverControlFlags(
+    sampleRate = true,
+    sampleFormat = true,
+    pipeline64 = true,
+    buffer = true,
+    processing = true,
+)

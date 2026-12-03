@@ -150,6 +150,7 @@ fun AudioSettingNavRow(
     leadingIcon: ImageVector? = null,
     badgeText: String? = null,
     enabled: Boolean = true,
+    showChevron: Boolean = true,
     showDivider: Boolean = true,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -216,11 +217,13 @@ fun AudioSettingNavRow(
                     )
                 }
             }
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (showChevron) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         if (showDivider) AudioSettingsDivider()
     }

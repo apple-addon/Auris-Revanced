@@ -125,6 +125,14 @@ object AudiophileAudioReducer {
         profile.copy(bitPerfect = update(profile.bitPerfect).normalized())
     }
 
+    fun removeOutputProfile(
+        state: AudiophileAudioState,
+        routeId: AudioOutputRouteId,
+        profileId: String,
+    ): AudiophileAudioState = updateOutputRoute(state, routeId) { route ->
+        route.copy(profiles = route.profiles.filterNot { it.id == profileId })
+    }
+
     fun addNamedDevice(
         state: AudiophileAudioState,
         routeId: AudioOutputRouteId,
@@ -139,13 +147,39 @@ object AudiophileAudioReducer {
                 suffix += 1
                 id = "named-$suffix"
             }
+            // The named profile clones the generic device settings, then keeps
+            // its own independent copy from that point on.
+            val source = route.profiles.firstOrNull {
+                it.kind == if (routeId == AudioOutputRouteId.USB_EXCLUSIVE) {
+                    OutputDeviceKind.USB_DAC
+                } else {
+                    OutputDeviceKind.BLUETOOTH
+                }
+            } ?: route.profiles.firstOrNull { it.kind != OutputDeviceKind.NAMED }
+            val base = AudiophileAudioDefaults.defaultProfile(
+                routeId = routeId,
+                kind = OutputDeviceKind.NAMED,
+                name = trimmedName,
+                id = id,
+            )
             route.copy(
-                profiles = route.profiles + AudiophileAudioDefaults.defaultProfile(
-                    routeId = routeId,
-                    kind = OutputDeviceKind.NAMED,
-                    name = trimmedName,
-                    id = id,
-                ).copy(connectionStatus = OutputConnectionStatus.DISCONNECTED),
+                profiles = route.profiles + base.copy(
+                    enabled = source?.enabled ?: true,
+                    connectionStatus = OutputConnectionStatus.DISCONNECTED,
+                    sampleRateHz = source?.sampleRateHz ?: 0,
+                    sampleFormat = source?.sampleFormat ?: OutputSampleFormat.AUTO,
+                    bufferPreset = source?.bufferPreset ?: OutputBufferPreset.NORMAL,
+                    bufferMs = source?.bufferMs ?: 100,
+                    bufferCount = source?.bufferCount ?: 8,
+                    postFadeBufferCount = source?.postFadeBufferCount ?: 8,
+                    visualizationLyricsDelayMs = source?.visualizationLyricsDelayMs ?: 0,
+                    noDvc = source?.noDvc ?: false,
+                    noHeadroomGain = source?.noHeadroomGain ?: false,
+                    noEquTone = source?.noEquTone ?: false,
+                    noDuck = source?.noDuck ?: false,
+                    equalizerPresetId = source?.equalizerPresetId,
+                    bitPerfect = source?.bitPerfect ?: BitPerfectSettingsState(),
+                ),
             )
         }
     }

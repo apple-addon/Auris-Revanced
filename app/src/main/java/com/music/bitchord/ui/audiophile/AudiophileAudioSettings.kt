@@ -143,6 +143,7 @@ fun AudiophileAudioSettingsScreen(
             else -> route.id.label
         }
         AudiophileAudioPage.OUTPUT_PROFILE -> profile?.name ?: "Output Device"
+        AudiophileAudioPage.OUTPUT_ADVANCED_TWEAKS -> "Advanced Tweaks"
         AudiophileAudioPage.BIT_PERFECT -> "Bit Perfect"
         AudiophileAudioPage.ADVANCED_TWEAKS -> "Advanced Tweaks"
     }
@@ -270,6 +271,11 @@ fun AudiophileAudioSettingsScreen(
                             callbacks = callbacks.outputs,
                         )
                     }
+                    AudiophileAudioPage.OUTPUT_ADVANCED_TWEAKS -> AudioOutputsAdvancedSettingsPage(
+                        settings = settings.advancedTweaks,
+                        callbacks = callbacks.advancedTweaks,
+                        outputsCallbacks = callbacks.outputs,
+                    )
                     AudiophileAudioPage.BIT_PERFECT -> BitPerfectSettingsPage(
                         settings = settings.bitPerfect,
                         info = audioInfo,
@@ -385,68 +391,79 @@ internal fun AudiophileHomePage(
                 title = "Audio Info",
                 subtitle = "Detailed info about the audio processing and live pipeline telemetry. " +
                     "Also available by long-press on the player meta badge.",
-                leadingIcon = Icons.Rounded.Info,
                 onClick = navigation.onOpenAudioInfo,
+                showChevron = false,
+                showDivider = false,
             )
             AudioSettingNavRow(
                 title = "Crossfade, Fade, and Gapless",
                 subtitle = "Crossfade options, fade type and length, gapless",
-                leadingIcon = Icons.Rounded.SwapHoriz,
                 onClick = navigation.onOpenCrossfadeFadeGapless,
+                showChevron = false,
+                showDivider = false,
             )
             AudioSettingNavRow(
                 title = "Replay Gain (RG)",
                 subtitle = "Enable RG, set source, preamp values",
-                leadingIcon = Icons.Rounded.VolumeUp,
                 onClick = navigation.onOpenReplayGain,
+                showChevron = false,
+                showDivider = false,
             )
             AudioSettingNavRow(
                 title = "Audio Focus",
                 subtitle = "Pause, resume and duck volume on calls, notifications and start",
-                leadingIcon = Icons.Rounded.Call,
                 onClick = navigation.onOpenAudioFocus,
+                showChevron = false,
+                showDivider = false,
             )
             AudioSettingNavRow(
                 title = "Equalizer",
                 subtitle = "Poweramp EQ hub, tone, compressor, reverb, AutoEQ",
-                leadingIcon = Icons.Rounded.GraphicEq,
                 onClick = onOpenPowerampEq,
+                showChevron = false,
+                showDivider = false,
             )
             AudioSettingNavRow(
                 title = "HiBy MSEB & Spatial",
                 subtitle = "10-axis MSEB tuning and HiBy spatial plugins",
-                leadingIcon = Icons.Rounded.Tune,
                 onClick = onOpenHibyMseb,
+                showChevron = false,
+                showDivider = false,
             )
             AudioSettingNavRow(
                 title = "Resampler & Dither",
                 subtitle = "SoX VHQ resampler cutoff, phase, target rate and integer dither",
-                leadingIcon = Icons.Rounded.Tune,
                 onClick = navigation.onOpenResampler,
+                showChevron = false,
+                showDivider = false,
             )
             AudioSettingNavRow(
                 title = "Direct Volume Control (DVC)",
                 subtitle = "DVC options, UAC2 hardware volume, DVC for Bluetooth",
-                leadingIcon = Icons.Rounded.VolumeUp,
                 onClick = navigation.onOpenDirectVolumeControl,
+                showChevron = false,
+                showDivider = false,
             )
             AudioSettingNavRow(
                 title = "Audio Outputs",
                 subtitle = "Wired headset, speaker, Bluetooth, USB DAC, Chromecast and other outputs",
-                leadingIcon = Icons.Rounded.Speaker,
                 onClick = navigation.onOpenOutputs,
+                showChevron = false,
+                showDivider = false,
             )
             AudioSettingNavRow(
                 title = "Bit Perfect",
                 subtitle = "64-bit audio pipeline, follow track sample rate, DSD, Perfect Bit Perfect",
-                leadingIcon = Icons.Rounded.CheckCircle,
                 onClick = navigation.onOpenBitPerfect,
+                showChevron = false,
+                showDivider = false,
             )
             AudioSettingNavRow(
                 title = "Advanced Tweaks",
                 subtitle = "Volume levels, USB quirks, audio focus force, preset resets",
-                leadingIcon = Icons.Rounded.Settings,
                 onClick = navigation.onOpenAdvancedTweaks,
+                showChevron = false,
+                showDivider = false,
             )
         }
     }

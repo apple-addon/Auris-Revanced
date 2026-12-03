@@ -59,6 +59,7 @@ private fun navigationCallbacks(
      */
     fun parentOf(page: AudiophileAudioPage): AudiophileAudioPage = when (page) {
         AudiophileAudioPage.OUTPUT_PROFILE -> AudiophileAudioPage.OUTPUT_ROUTE
+        AudiophileAudioPage.OUTPUT_ADVANCED_TWEAKS -> AudiophileAudioPage.OUTPUTS
         AudiophileAudioPage.OUTPUT_ROUTE ->
             if (launchRoot == AudiophileAudioPage.OUTPUT_ROUTE) launchRoot
             else AudiophileAudioPage.OUTPUTS
@@ -102,6 +103,7 @@ private fun navigationCallbacks(
                 ),
             )
         },
+        onOpenOutputsAdvanced = { open(AudiophileAudioPage.OUTPUT_ADVANCED_TWEAKS) },
         onOpenBitPerfect = { open(AudiophileAudioPage.BIT_PERFECT) },
         onOpenAdvancedTweaks = { open(AudiophileAudioPage.ADVANCED_TWEAKS) },
     )
@@ -389,6 +391,9 @@ private fun outputCallbacks(
         onAddNamedDevice = { routeId, name ->
             onChange(AudiophileAudioReducer.addNamedDevice(state, routeId, name))
             if (name.isNotBlank()) onUiStateChange(uiState.copy(namedDeviceName = ""))
+        },
+        onRemoveOutputProfile = { routeId, profileId ->
+            onChange(AudiophileAudioReducer.removeOutputProfile(state, routeId, profileId))
         },
         onRestoreRouteDefaults = { routeId ->
             onChange(AudiophileAudioReducer.resetOutputRoute(state, routeId))

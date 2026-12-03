@@ -33,6 +33,7 @@ data class AudiophileNavigationCallbacks(
     val onOpenOutputs: () -> Unit,
     val onOpenOutputRoute: (AudioOutputRouteId) -> Unit,
     val onOpenOutputProfile: (AudioOutputRouteId, String) -> Unit,
+    val onOpenOutputsAdvanced: () -> Unit,
     val onOpenBitPerfect: () -> Unit,
     val onOpenAdvancedTweaks: () -> Unit,
 )
@@ -149,6 +150,7 @@ data class OutputSettingsCallbacks(
     val onPerfectBitPerfectEnabledChange: (AudioOutputRouteId, String, Boolean) -> Unit,
     val onNamedDeviceNameChange: (String) -> Unit,
     val onAddNamedDevice: (AudioOutputRouteId, String) -> Unit,
+    val onRemoveOutputProfile: (AudioOutputRouteId, String) -> Unit,
     val onRestoreRouteDefaults: (AudioOutputRouteId) -> Unit,
     val onRestoreProfileDefaults: (AudioOutputRouteId, String) -> Unit,
     val onRestoreAllOutputs: () -> Unit,

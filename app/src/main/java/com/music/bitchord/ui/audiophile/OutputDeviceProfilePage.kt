@@ -1,6 +1,17 @@
 package com.music.bitchord.ui.audiophile
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -39,29 +50,61 @@ fun OutputDeviceProfileSettingsPage(
     modifier: Modifier = Modifier,
 ) {
     val control = outputControlProfile(routeId, profile.kind)
+    val flags = if (control == OutputControlProfile.CHROMECAST) {
+        castControlFlags()
+    } else {
+        driverControlFlags(control, selectedDriver)
+    }
+    var showBufferDialog by remember { mutableStateOf(false) }
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
         item { OutputDriverSection(control, selectedDriver, callbacks.onRouteSelected) }
         item { OutputDeviceStatusSection(routeId, profile, callbacks) }
-        if (control.showsSampleRate || control.showsSampleFormat) {
-            item { OutputDeviceFormatSection(routeId, profile, control, callbacks) }
+        if (flags.sampleRate || flags.sampleFormat) {
+            item { OutputDeviceFormatSection(routeId, profile, control, selectedDriver, flags, callbacks) }
         }
-        if (control.showsFloat32Switch) {
+        if (flags.float32) {
             item { OutputDeviceFloat32Section(routeId, profile, callbacks) }
         }
-        if (control.showsUsbHardware) {
+        if (flags.dolbyWarning) {
+            item {
+                AudioLeftBarCallout(
+                    paragraphs = listOf(
+                        "Global sound effects, like Dolby, may force standard definition audio (48 kHz/16 bit).",
+                    ),
+                    isWarning = true,
+                )
+            }
+        }
+        if (flags.pipeline64 || flags.followTrack || flags.perfectBitPerfect || flags.dsd) {
+            item {
+                OutputDeviceBitPerfectSection(
+                    routeId = routeId,
+                    profile = profile,
+                    flags = flags,
+                    callbacks = callbacks,
+                )
+            }
+        }
+        if (flags.usbHardware) {
             item { UsbDacHardwareSection(advancedTweaks, advancedCallbacks) }
         }
-        if (control.showsBufferAndDelay) {
-            item { OutputDeviceBufferSection(routeId, profile, callbacks) }
+        if (flags.buffer) {
+            item {
+                AudioSettingNavRow(
+                    title = "Buffer Size",
+                    subtitle = "Preset: ${profile.bufferPreset.label}, ${profile.bufferMs} ms" +
+                        if (control != OutputControlProfile.CHROMECAST) " × ${profile.bufferCount}" else "",
+                    onClick = { showBufferDialog = true },
+                    showChevron = false,
+                    showDivider = false,
+                )
+            }
         }
-        if (control.showsProcessing) {
-            item { OutputDeviceProcessingSection(routeId, profile, callbacks) }
+        if (flags.processing) {
+            item { OutputDeviceProcessingSection(routeId, profile, callbacks, control) }
         }
         if (control.showsEqualizerPreset) {
             item { OutputDeviceEqualizerPresetSection(routeId, profile, callbacks) }
-        }
-        if (control.showsBitPerfectControls) {
-            item { OutputDeviceBitPerfectSection(routeId, profile, callbacks) }
         }
         item {
             AudiophileRestoreButton(
@@ -69,6 +112,15 @@ fun OutputDeviceProfileSettingsPage(
                 label = "Restore Defaults",
             )
         }
+    }
+    if (showBufferDialog) {
+        BufferSizeDialog(
+            profile = profile,
+            routeId = routeId,
+            simplified = control == OutputControlProfile.CHROMECAST,
+            callbacks = callbacks,
+            onDismiss = { showBufferDialog = false },
+        )
     }
 }
 
@@ -161,47 +213,74 @@ private fun OutputDeviceFormatSection(
     routeId: AudioOutputRouteId,
     profile: OutputDeviceProfile,
     control: OutputControlProfile,
+    selectedDriver: OutputDriver,
+    flags: DriverControlFlags,
     callbacks: OutputSettingsCallbacks,
 ) {
     AudiophileSection(title = "Sample rate & format") {
-        if (control.showsSampleRate) {
-            val rates = when (control) {
-                OutputControlProfile.WIRED_HEADSET,
-                OutputControlProfile.BLUETOOTH,
-                -> AudiophileAudioDefaults.highResolutionSampleRates.filter { it <= 192_000 }
+        if (flags.sampleRate) {
+            val rates = when {
+                control == OutputControlProfile.CHROMECAST -> listOf(44_100, 48_000, 96_000)
+                selectedDriver == OutputDriver.OPENSL_ES -> listOf(44_100, 48_000)
+                control == OutputControlProfile.SPEAKER -> listOf(44_100, 48_000, 96_000, 192_000)
+                control == OutputControlProfile.OTHER -> listOf(44_100, 48_000)
+                control == OutputControlProfile.BLUETOOTH -> listOf(
+                    44_100, 48_000, 88_200, 96_000, 176_400, 192_000,
+                )
                 else -> profile.supportedSampleRatesHz
-            }
+            }.distinct()
             AudiophileChoiceChips(
                 label = "Sample Rate",
-                subtitle = "Follow Track uses the stream's own rate. A fixed rate is resampled.",
+                subtitle = "The sample rate Auris uses for this output.",
                 options = listOf(0) + rates,
                 selected = profile.sampleRateHz,
                 onSelect = { callbacks.onSampleRateHzChange(routeId, profile.id, it) },
                 optionLabel = ::formatSampleRate,
-                enabled = rates.isNotEmpty(),
+                enabled = !profile.bitPerfect.followTrackSampleRate,
             )
+            if (profile.bitPerfect.followTrackSampleRate) {
+                Text(
+                    text = "Selected: Follow Track - Bit Perfect Option",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
-        if (control.showsSampleFormat) {
-            val formats = when (control) {
-                OutputControlProfile.WIRED_HEADSET -> listOf(
+        if (flags.sampleFormat) {
+            val formats = when {
+                control == OutputControlProfile.CHROMECAST -> listOf(
+                    OutputSampleFormat.AUTO,
+                    OutputSampleFormat.PCM_16,
+                    OutputSampleFormat.PCM_24_PACKED,
+                    OutputSampleFormat.PCM_24,
+                )
+                selectedDriver == OutputDriver.HI_RES || control == OutputControlProfile.USB_DAC -> listOf(
+                    OutputSampleFormat.AUTO,
+                    OutputSampleFormat.PCM_16,
+                    OutputSampleFormat.PCM_32,
+                    OutputSampleFormat.FLOAT_32,
+                    OutputSampleFormat.PCM_24,
+                    OutputSampleFormat.PCM_24_PACKED,
+                ) + if (control == OutputControlProfile.USB_DAC) listOf(
+                    OutputSampleFormat.DSD_NATIVE,
+                    OutputSampleFormat.DSD_OVER_PCM,
+                ) else emptyList()
+                else -> listOf(
                     OutputSampleFormat.AUTO,
                     OutputSampleFormat.PCM_16,
                     OutputSampleFormat.PCM_24,
                     OutputSampleFormat.FLOAT_32,
                 )
-                OutputControlProfile.USB_DAC -> OutputSampleFormat.entries
-                else -> emptyList()
             }
-            if (formats.isNotEmpty()) {
-                AudiophileChoiceChips(
-                    label = "Sample Format",
-                    subtitle = "The sample format Auris uses for this output.",
-                    options = formats,
-                    selected = profile.sampleFormat,
-                    onSelect = { callbacks.onSampleFormatChange(routeId, profile.id, it) },
-                    optionLabel = OutputSampleFormat::label,
-                )
-            }
+            AudiophileChoiceChips(
+                label = "Sample Format",
+                subtitle = "The sample format Auris uses for this output.",
+                options = formats,
+                selected = profile.sampleFormat,
+                onSelect = { callbacks.onSampleFormatChange(routeId, profile.id, it) },
+                optionLabel = OutputSampleFormat::label,
+            )
         }
     }
 }
@@ -340,12 +419,18 @@ private fun OutputDeviceProcessingSection(
     routeId: AudioOutputRouteId,
     profile: OutputDeviceProfile,
     callbacks: OutputSettingsCallbacks,
+    control: OutputControlProfile,
 ) {
     AudiophileSection(title = "Per-output processing") {
         AudiophileSwitchRow(
             label = "No DVC",
-            subtitle = "Disable Direct Volume Control for this device only.",
+            subtitle = if (control == OutputControlProfile.CHROMECAST) {
+                "DVC not supported"
+            } else {
+                "Disable Direct Volume Control for this device only."
+            },
             checked = profile.noDvc,
+            enabled = control != OutputControlProfile.CHROMECAST,
             onCheckedChange = { callbacks.onNoDvcChange(routeId, profile.id, it) },
         )
         AudiophileSwitchRow(
@@ -360,12 +445,21 @@ private fun OutputDeviceProcessingSection(
             checked = profile.noEquTone,
             onCheckedChange = { callbacks.onNoEquToneChange(routeId, profile.id, it) },
         )
-        AudiophileSwitchRow(
-            label = "No Duck",
-            subtitle = "Do not lower volume for short audio-focus changes on this device.",
-            checked = profile.noDuck,
-            onCheckedChange = { callbacks.onNoDuckChange(routeId, profile.id, it) },
-        )
+        if (control == OutputControlProfile.CHROMECAST) {
+            AudiophileSwitchRow(
+                label = "Ignore Audio Focus",
+                subtitle = "Keep the Cast stream running through short audio-focus changes.",
+                checked = profile.noDuck,
+                onCheckedChange = { callbacks.onNoDuckChange(routeId, profile.id, it) },
+            )
+        } else if (control != OutputControlProfile.USB_DAC) {
+            AudiophileSwitchRow(
+                label = "No Duck",
+                subtitle = "Do not lower volume for short audio-focus changes on this device.",
+                checked = profile.noDuck,
+                onCheckedChange = { callbacks.onNoDuckChange(routeId, profile.id, it) },
+            )
+        }
     }
 }
 
@@ -443,17 +537,20 @@ private fun OutputDeviceEqualizerPresetSection(
 private fun OutputDeviceBitPerfectSection(
     routeId: AudioOutputRouteId,
     profile: OutputDeviceProfile,
+    flags: DriverControlFlags,
     callbacks: OutputSettingsCallbacks,
 ) {
     AudiophileSection(title = "Bit Perfect for this device") {
-        AudioLeftBarCallout(
-            title = "Volume Warning!",
-            paragraphs = listOf(
-                "Perfect Bit Perfect sends the stream untouched. The app cannot change loudness " +
-                    "on the samples, so use the DAC's own volume control.",
-            ),
-            isWarning = true,
-        )
+        if (flags.perfectBitPerfect) {
+            AudioLeftBarCallout(
+                title = "Volume Warning!",
+                paragraphs = listOf(
+                    "Perfect Bit Perfect sends the stream untouched. The app cannot change loudness " +
+                        "on the samples, so use the DAC's own volume control.",
+                ),
+                isWarning = true,
+            )
+        }
         BitPerfectControls(
             settings = profile.bitPerfect,
             onPipeline64EnabledChange = {
@@ -475,6 +572,78 @@ private fun OutputDeviceBitPerfectSection(
             onPerfectBitPerfectEnabledChange = {
                 callbacks.onPerfectBitPerfectEnabledChange(routeId, profile.id, it)
             },
+            showPipeline64 = flags.pipeline64,
+            showFollowTrack = flags.followTrack,
+            showDsd = flags.dsd,
+            showPerfect = flags.perfectBitPerfect,
         )
     }
+}
+
+@Composable
+private fun BufferSizeDialog(
+    profile: OutputDeviceProfile,
+    routeId: AudioOutputRouteId,
+    simplified: Boolean,
+    callbacks: OutputSettingsCallbacks,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Buffer Size") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                Text(
+                    text = if (simplified) {
+                        "Chromecast buffer for ${profile.name}"
+                    } else {
+                        "Buffer options for ${profile.name}"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (!simplified) {
+                    AudiophileChoiceChips(
+                        label = "Preset",
+                        options = OutputBufferPreset.entries,
+                        selected = profile.bufferPreset,
+                        onSelect = { callbacks.onBufferPresetChange(routeId, profile.id, it) },
+                        optionLabel = OutputBufferPreset::label,
+                    )
+                    AudiophileIntSliderRow(
+                        label = "Buffers",
+                        value = profile.bufferCount,
+                        range = 1..16,
+                        valueText = "${profile.bufferCount}",
+                        onValueChange = { callbacks.onBufferCountChange(routeId, profile.id, it) },
+                    )
+                    AudiophileIntSliderRow(
+                        label = "Post-fade",
+                        value = profile.postFadeBufferCount,
+                        range = 1..16,
+                        valueText = "${profile.postFadeBufferCount}",
+                        onValueChange = { callbacks.onPostFadeBufferCountChange(routeId, profile.id, it) },
+                    )
+                }
+                AudiophileIntSliderRow(
+                    label = "Buffer ms",
+                    value = profile.bufferMs,
+                    range = 10..2_000,
+                    step = 10,
+                    valueText = "${profile.bufferMs} ms",
+                    onValueChange = { callbacks.onBufferMsChange(routeId, profile.id, it) },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("OK") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
 }

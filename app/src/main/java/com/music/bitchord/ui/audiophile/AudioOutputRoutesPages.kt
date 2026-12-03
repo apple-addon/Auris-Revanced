@@ -1,19 +1,42 @@
 package com.music.bitchord.ui.audiophile
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.SettingsInputComponent
 import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import com.music.bitchord.playback.audio.drivers.OutputDriver
 import com.music.bitchord.ui.audio.components.AudioLeftBarCallout
 import com.music.bitchord.ui.audio.components.AudioSettingNavRow
@@ -25,12 +48,10 @@ fun AudioOutputsSettingsPage(
     callbacks: OutputSettingsCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    // Device rows are canonical, independent of which driver is selected:
-    // AudioTrack owns the Speaker/Wired/Bluetooth/Other profiles, USB Exclusive
-    // owns the DAC profile, and Cast owns its own route.
     val localRoute = settings.outputs.firstOrNull { it.id == AudioOutputRouteId.AUDIO_TRACK }
     val usbRoute = settings.outputs.firstOrNull { it.id == AudioOutputRouteId.USB_EXCLUSIVE }
     val castRoute = settings.outputs.firstOrNull { it.id == AudioOutputRouteId.CHROMECAST }
+    var deleteTarget by remember { mutableStateOf<Pair<AudioOutputRouteId, String>?>(null) }
     val deviceRows = buildList {
         fun addKind(route: AudioOutputRouteState?, kind: OutputDeviceKind) {
             if (route == null) return
@@ -49,24 +70,60 @@ fun AudioOutputsSettingsPage(
             AudioLeftBarCallout(
                 title = "Per-output profiles",
                 paragraphs = listOf(
-                    "Auris may use different audio output drivers depending on the connected output device. " +
-                        "Each output keeps its own independent driver, sample rate and bit-perfect profile.",
+                    "Auris may use different audio output drivers depending on the connected output device.",
+                    "For the active named Bluetooth or USB device, a separate profile can be created with the + button.",
                 ),
             )
         }
         item {
             deviceRows.forEach { (route, profile, icon) ->
-                AudioSettingNavRow(
-                    title = profile.name,
-                    subtitle = "${outputRouteDriverLabel(route, settings.outputDriver)} · " +
-                        if (profile.connectionStatus == OutputConnectionStatus.DISCONNECTED) {
-                            "Inactive"
-                        } else {
-                            profile.connectionStatus.label
+                val named = if (
+                    route.runtimeDeviceName.isNotBlank() &&
+                    (profile.kind == OutputDeviceKind.USB_DAC || profile.kind == OutputDeviceKind.BLUETOOTH)
+                ) {
+                    route.profiles.firstOrNull {
+                        it.kind == OutputDeviceKind.NAMED && it.name == route.runtimeDeviceName
+                    }
+                } else {
+                    null
+                }
+                if (named != null) {
+                    PowerampOutputRow(
+                        title = named.name,
+                        driver = outputRouteDriverLabel(route, settings.outputDriver),
+                        activeLine = activeLine(named),
+                        icon = icon,
+                        trailing = {
+                            CircleAction(
+                                icon = Icons.Rounded.Close,
+                                description = "Delete output profile",
+                                onClick = { deleteTarget = route.id to named.id },
+                            )
                         },
-                    leadingIcon = icon,
-                    badgeText = if (profile.connectionStatus == OutputConnectionStatus.ACTIVE) {
-                        "Active"
+                        onClick = { navigation.onOpenOutputProfile(route.id, named.id) },
+                    )
+                }
+                val canCreate = named == null &&
+                    route.runtimeDeviceName.isNotBlank() &&
+                    profile.connectionStatus == OutputConnectionStatus.ACTIVE &&
+                    (profile.kind == OutputDeviceKind.USB_DAC || profile.kind == OutputDeviceKind.BLUETOOTH)
+                PowerampOutputRow(
+                    title = if (profile.kind == OutputDeviceKind.OTHER) {
+                        "Other Output Devices"
+                    } else {
+                        profile.name
+                    },
+                    driver = outputRouteDriverLabel(route, settings.outputDriver),
+                    activeLine = activeLine(profile),
+                    icon = icon,
+                    trailing = if (canCreate) {
+                        {
+                            CircleAction(
+                                icon = Icons.Rounded.Add,
+                                description = "Create output profile for ${route.runtimeDeviceName}",
+                                onClick = { callbacks.onAddNamedDevice(route.id, route.runtimeDeviceName) },
+                            )
+                        }
                     } else {
                         null
                     },
@@ -84,8 +141,10 @@ fun AudioOutputsSettingsPage(
             AudiophileSection(title = "Other") {
                 AudioSettingNavRow(
                     title = "Advanced Tweaks",
-                    subtitle = "Volume levels, USB quirks, audio focus force and preset resets",
-                    onClick = navigation.onOpenAdvancedTweaks,
+                    subtitle = "Output detection, speaker override and emulated media stream",
+                    onClick = navigation.onOpenOutputsAdvanced,
+                    showChevron = false,
+                    showDivider = false,
                 )
                 AudiophileRestoreButton(
                     onClick = callbacks.onRestoreAllOutputs,
@@ -94,9 +153,29 @@ fun AudioOutputsSettingsPage(
             }
         }
     }
+    deleteTarget?.let { (routeId, profileId) ->
+        val name = settings.outputs.firstOrNull { it.id == routeId }
+            ?.profiles?.firstOrNull { it.id == profileId }?.name.orEmpty()
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Delete Profile?") },
+            text = {
+                Text("$name — The output profile will be removed, the generic output settings will be used instead.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    callbacks.onRemoveOutputProfile(routeId, profileId)
+                    deleteTarget = null
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) { Text("Cancel") }
+            },
+        )
+    }
 }
 
-private fun outputDeviceIcon(kind: OutputDeviceKind) = when (kind) {
+private fun outputDeviceIcon(kind: OutputDeviceKind): ImageVector = when (kind) {
     OutputDeviceKind.SPEAKER -> Icons.Rounded.Speaker
     OutputDeviceKind.WIRED_HEADSET -> Icons.Rounded.Headphones
     OutputDeviceKind.BLUETOOTH -> Icons.Rounded.Bluetooth
@@ -105,6 +184,91 @@ private fun outputDeviceIcon(kind: OutputDeviceKind) = when (kind) {
     OutputDeviceKind.OTHER,
     OutputDeviceKind.NAMED,
     -> Icons.Rounded.MoreHoriz
+}
+
+@Composable
+private fun PowerampOutputRow(
+    title: String,
+    driver: String,
+    activeLine: String?,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(28.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = driver,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (activeLine != null) {
+                Text(
+                    text = activeLine,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        trailing?.invoke()
+    }
+}
+
+@Composable
+private fun CircleAction(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.size(38.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = description,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private fun activeLine(profile: OutputDeviceProfile): String? {
+    if (profile.connectionStatus != OutputConnectionStatus.ACTIVE) return null
+    val rate = profile.actualSampleRateHz ?: profile.sampleRateHz.takeIf { it > 0 }
+    val format = profile.actualSampleFormat ?: profile.sampleFormat
+    if (rate == null || format == OutputSampleFormat.AUTO) return "Active"
+    val bits = when (format) {
+        OutputSampleFormat.PCM_16 -> "16 bit"
+        OutputSampleFormat.PCM_24, OutputSampleFormat.PCM_24_PACKED -> "24 bit"
+        OutputSampleFormat.PCM_32, OutputSampleFormat.FLOAT_32 -> "32 bit"
+        OutputSampleFormat.DSD_NATIVE, OutputSampleFormat.DSD_OVER_PCM -> "1 bit"
+        OutputSampleFormat.AUTO -> return "Active"
+    }
+    return "Active (${formatSampleRate(rate)} $bits)"
 }
 
 @Composable

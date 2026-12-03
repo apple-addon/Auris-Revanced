@@ -115,6 +115,64 @@ class AudioSettingsRoutingPolicyTest {
     }
 
     @Test
+    fun `named profile clones generic settings and can be removed`() {
+        val initial = AudiophileAudioState()
+        val usb = initial.outputs.first { it.id == AudioOutputRouteId.USB_EXCLUSIVE }
+        val generic = usb.profiles.first { it.kind == OutputDeviceKind.USB_DAC }
+            .copy(sampleRateHz = 96_000, sampleFormat = OutputSampleFormat.PCM_24)
+        val state = initial.copy(
+            outputs = initial.outputs.map {
+                if (it.id == AudioOutputRouteId.USB_EXCLUSIVE) {
+                    it.copy(profiles = it.profiles.map { p -> if (p.id == generic.id) generic else p })
+                } else {
+                    it
+                }
+            },
+        )
+        val created = AudiophileAudioReducer.addNamedDevice(state, AudioOutputRouteId.USB_EXCLUSIVE, "Shanling UA4")
+        val profile = created.outputs.first { it.id == AudioOutputRouteId.USB_EXCLUSIVE }
+            .profiles.first { it.kind == OutputDeviceKind.NAMED }
+        assertEquals("Shanling UA4", profile.name)
+        assertEquals(96_000, profile.sampleRateHz)
+        assertEquals(OutputSampleFormat.PCM_24, profile.sampleFormat)
+
+        val removed = AudiophileAudioReducer.removeOutputProfile(
+            created,
+            AudioOutputRouteId.USB_EXCLUSIVE,
+            profile.id,
+        )
+        assertTrue(
+            removed.outputs.first { it.id == AudioOutputRouteId.USB_EXCLUSIVE }
+                .profiles.none { it.id == profile.id },
+        )
+    }
+
+    @Test
+    fun `driver flags hide unsupported controls`() {
+        val speaker = outputControlProfile(AudioOutputRouteId.AUDIO_TRACK, OutputDeviceKind.SPEAKER)
+        assertEquals(
+            DriverControlFlags(float32 = true, buffer = true, processing = true),
+            driverControlFlags(speaker, OutputDriver.AUDIO_TRACK),
+        )
+        val opensl = driverControlFlags(speaker, OutputDriver.OPENSL_ES)
+        assertTrue(opensl.sampleRate)
+        assertFalse(opensl.sampleFormat)
+        assertFalse(opensl.pipeline64)
+
+        val usb = outputControlProfile(AudioOutputRouteId.USB_EXCLUSIVE, OutputDeviceKind.USB_DAC)
+        val exclusive = driverControlFlags(usb, OutputDriver.USB_EXCLUSIVE)
+        assertTrue(exclusive.dsd)
+        assertTrue(exclusive.perfectBitPerfect)
+        assertTrue(exclusive.usbHardware)
+        assertFalse(driverControlFlags(usb, OutputDriver.AUDIO_TRACK).dsd)
+
+        val cast = castControlFlags()
+        assertTrue(cast.pipeline64)
+        assertFalse(cast.dsd)
+        assertFalse(cast.perfectBitPerfect)
+    }
+
+    @Test
     fun `search index resolves every entry`() {
         assertTrue(AudioSettingsSearchIndex.entries.isNotEmpty())
         AudioSettingsSearchIndex.entries.forEach { entry ->

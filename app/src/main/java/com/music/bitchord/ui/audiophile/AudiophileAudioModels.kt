@@ -41,6 +41,7 @@ enum class AudiophileAudioPage {
     OUTPUTS,
     OUTPUT_ROUTE,
     OUTPUT_PROFILE,
+    OUTPUT_ADVANCED_TWEAKS,
     BIT_PERFECT,
     ADVANCED_TWEAKS,
 }
@@ -315,6 +316,8 @@ data class AudioOutputRouteState(
     val available: Boolean = true,
     val status: OutputConnectionStatus = OutputConnectionStatus.AVAILABLE,
     val statusDetail: String = "",
+    /** Live device name, not persisted; used by the named-profile controls. */
+    val runtimeDeviceName: String = "",
     val profiles: List<OutputDeviceProfile> = emptyList(),
 )
 

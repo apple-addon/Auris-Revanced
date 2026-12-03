@@ -171,12 +171,10 @@ class AudiophileLayoutTest {
         showScreen(AudiophileAudioPage.OUTPUT_PROFILE)
 
         compose.onNodeWithText("Float32 Sample Format").performClick()
-        compose.onNodeWithText("Large").performClick()
 
         val speaker = settings.outputs.first { it.id == AudioOutputRouteId.HI_RES }
             .profiles.first { it.id == "speaker" }
         assertEquals(OutputSampleFormat.FLOAT_32, speaker.sampleFormat)
-        assertEquals(OutputBufferPreset.LARGE, speaker.bufferPreset)
         assertTrue(speaker.noDvc)
         assertEquals(OutputDriver.AUDIO_TRACK, settings.outputDriver)
     }
@@ -275,9 +273,9 @@ class AudiophileLayoutTest {
         showScreen(AudiophileAudioPage.OUTPUT_PROFILE)
 
         compose.onNodeWithText("Output unavailable").assertDoesNotExist()
-        compose.onNodeWithText("No DVC").assertDoesNotExist()
-        compose.onNodeWithText("64-bit Pipeline").assertDoesNotExist()
+        compose.onNodeWithText("DVC not supported", substring = true).assertExists()
         compose.onNodeWithText("DSD Remastering").assertDoesNotExist()
+        compose.onNodeWithText("Perfect Bit Perfect").assertDoesNotExist()
     }
 
     private fun showScreen(page: AudiophileAudioPage) {

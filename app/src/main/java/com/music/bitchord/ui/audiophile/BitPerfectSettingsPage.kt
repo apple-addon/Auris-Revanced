@@ -133,27 +133,31 @@ internal fun BitPerfectControls(
     onDsdRemaster48kFamilyEnabledChange: (Boolean) -> Unit,
     onDsdRemasterGainDbChange: (Float) -> Unit,
     onPerfectBitPerfectEnabledChange: (Boolean) -> Unit,
+    showPipeline64: Boolean = true,
+    showFollowTrack: Boolean = true,
+    showDsd: Boolean = true,
+    showPerfect: Boolean = true,
 ) {
-    AudiophileBooleanChoiceRow(
+    if (showPipeline64) AudiophileBooleanChoiceRow(
         label = "64-bit Pipeline",
         subtitle = "Process EQ, MSEB, reverb, and limiter in 64-bit float " +
             "(libaurisdsp.so), outputting Float32 on speaker/BT or 24/32-bit integer on USB DAC.",
         checked = settings.pipeline64Enabled,
         onCheckedChange = onPipeline64EnabledChange,
     )
-    AudiophileSwitchRow(
+    if (showFollowTrack) AudiophileSwitchRow(
         label = "Follow Track Sample Rate",
         subtitle = "Select a supported output rate for every track instead of forcing one rate.",
         checked = settings.followTrackSampleRate,
         onCheckedChange = onFollowTrackSampleRateChange,
     )
-    AudiophileBooleanChoiceRow(
+    if (showDsd) AudiophileBooleanChoiceRow(
         label = "DSD Remastering",
         subtitle = "Convert PCM-domain audio to a DSD stream for a compatible output.",
         checked = settings.dsdRemasteringEnabled,
         onCheckedChange = onDsdRemasteringEnabledChange,
     )
-    AudiophileChoiceChips(
+    if (showDsd) AudiophileChoiceChips(
         label = "DSD rate",
         options = DsdRate.entries.filter { it != DsdRate.DSD1024 },
         selected = settings.dsdRate,
@@ -161,14 +165,14 @@ internal fun BitPerfectControls(
         optionLabel = DsdRate::label,
         enabled = settings.dsdRemasteringEnabled,
     )
-    AudiophileSwitchRow(
+    if (showDsd) AudiophileSwitchRow(
         label = "48k-family DSD Remastering",
         subtitle = "Use 48 kHz-based DSD rates instead of the default 44.1 kHz family.",
         checked = settings.dsdRemaster48kFamilyEnabled,
         onCheckedChange = onDsdRemaster48kFamilyEnabledChange,
         enabled = settings.dsdRemasteringEnabled,
     )
-    AudioRotaryKnobRow(
+    if (showDsd) AudioRotaryKnobRow(
         title = "DSD Remaster Gain",
         value = settings.dsdRemasterGainDb,
         valueRange = -6f..0f,
@@ -178,13 +182,13 @@ internal fun BitPerfectControls(
         onValueChange = onDsdRemasterGainDbChange,
         onReset = { onDsdRemasterGainDbChange(-2f) },
     )
-    AudiophileBooleanChoiceRow(
+    if (showPerfect) AudiophileBooleanChoiceRow(
         label = "Perfect Bit Perfect",
         subtitle = "Temporarily bypass DSP, gains, and crossfade. Saved settings are not changed and can be combined with DSD Remastering.",
         checked = settings.perfectBitPerfectEnabled,
         onCheckedChange = onPerfectBitPerfectEnabledChange,
     )
-    if (settings.perfectBitPerfectEnabled) {
+    if (showPerfect && settings.perfectBitPerfectEnabled) {
         AudioLeftBarCallout(
             title = "Volume Warning!",
             paragraphs = listOf(

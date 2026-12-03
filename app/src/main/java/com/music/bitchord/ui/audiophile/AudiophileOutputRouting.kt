@@ -76,7 +76,15 @@ object AudiophileOutputRouting {
                 val activeRoute = route.id == activeRouteId
                 val connected = route.profiles.any { it.kind in connectedKinds }
                 val hasConnectionInfo = connectedKinds.isNotEmpty()
+                val namedMatch = if (activeRoute) {
+                    route.profiles.firstOrNull {
+                        it.kind == OutputDeviceKind.NAMED && it.name == deviceName
+                    }
+                } else {
+                    null
+                }
                 route.copy(
+                    runtimeDeviceName = if (activeRoute) reportedName else "",
                     status = when {
                         route.id == AudioOutputRouteId.CHROMECAST && route.enabled ->
                             OutputConnectionStatus.CONNECTED
@@ -92,9 +100,14 @@ object AudiophileOutputRouting {
                         ""
                     },
                     profiles = route.profiles.map { profile ->
-                        val active = activeRoute && when (profile.kind) {
-                            OutputDeviceKind.NAMED -> profile.name == deviceName
-                            else -> profile.kind == activeKind
+                        val active = if (activeRoute) {
+                            if (namedMatch != null) {
+                                profile.id == namedMatch.id
+                            } else {
+                                profile.kind == activeKind
+                            }
+                        } else {
+                            false
                         }
                         when {
                             active -> profile.copy(
