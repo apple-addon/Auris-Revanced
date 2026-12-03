@@ -794,12 +794,19 @@ object AudioOutputStatus {
         current.value = Snapshot()
     }
 
-    fun encodingLabel(snapshot: Snapshot): String = when (snapshot.actualEncoding) {
-        AudioFormat.ENCODING_PCM_FLOAT -> "32-bit float"
-        AudioFormat.ENCODING_PCM_24BIT_PACKED -> "24-bit PCM"
-        AudioFormat.ENCODING_PCM_32BIT -> "32-bit PCM"
-        AudioFormat.ENCODING_PCM_16BIT -> if (snapshot.floatFallback) "16-bit fallback" else "16-bit PCM"
-        null -> if (snapshot.floatFallback) "16-bit fallback" else snapshot.requestedPcmMode.label
-        else -> "PCM (${snapshot.actualEncoding})"
+    fun encodingLabel(snapshot: Snapshot): String {
+        if (snapshot.exclusiveUsbActive) {
+            val bits = snapshot.exclusiveUsbDetail
+                ?.let { Regex("(\\d+)-bit").find(it)?.groupValues?.getOrNull(1) }
+            return if (bits != null) "$bits-bit PCM" else "USB exclusive"
+        }
+        return when (snapshot.actualEncoding) {
+            AudioFormat.ENCODING_PCM_FLOAT -> "32-bit float"
+            AudioFormat.ENCODING_PCM_24BIT_PACKED -> "24-bit PCM"
+            AudioFormat.ENCODING_PCM_32BIT -> "32-bit PCM"
+            AudioFormat.ENCODING_PCM_16BIT -> if (snapshot.floatFallback) "16-bit fallback" else "16-bit PCM"
+            null -> if (snapshot.floatFallback) "16-bit fallback" else snapshot.requestedPcmMode.label
+            else -> "PCM (${snapshot.actualEncoding})"
+        }
     }
 }

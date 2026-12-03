@@ -445,14 +445,22 @@ private fun decodeOutputRoutes(elements: List<JsonElement>?): List<AudioOutputRo
             val kind = profile.enumValueOrNull<OutputDeviceKind>("kind") ?: return@mapNotNull null
             val profileId = profile.string("id", kind.name.lowercase())
             val profileDefaults = AudiophileAudioDefaults.defaultProfile(id, kind, id = profileId)
+            val storedRate = profile.int("rate", profileDefaults.sampleRateHz)
+            val storedFormat = profile.enumValue("format", profileDefaults.sampleFormat)
+            // Profiles written before the Auto option existed always started
+            // at 48 kHz / PCM16-24. They were display-only, so migrate that
+            // untouched pair to Auto instead of keeping a fake fixed target.
+            val legacyAuto = storedRate == 48_000 &&
+                (storedFormat == OutputSampleFormat.PCM_16 ||
+                    storedFormat == OutputSampleFormat.PCM_24)
             OutputDeviceProfile(
                 id = profileId,
                 kind = kind,
                 name = profile.string("name", kind.label),
                 enabled = profile.boolean("on", profileDefaults.enabled),
-                sampleRateHz = profile.int("rate", profileDefaults.sampleRateHz),
+                sampleRateHz = if (legacyAuto) 0 else storedRate,
                 supportedSampleRatesHz = profileDefaults.supportedSampleRatesHz,
-                sampleFormat = profile.enumValue("format", profileDefaults.sampleFormat),
+                sampleFormat = if (legacyAuto) OutputSampleFormat.AUTO else storedFormat,
                 bufferPreset = profile.enumValue("preset", profileDefaults.bufferPreset),
                 bufferMs = profile.int("bufferMs", profileDefaults.bufferMs),
                 bufferCount = profile.int("buffers", profileDefaults.bufferCount),

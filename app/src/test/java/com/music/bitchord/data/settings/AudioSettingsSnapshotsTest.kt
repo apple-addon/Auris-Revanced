@@ -92,6 +92,32 @@ class AudioSettingsSnapshotsTest {
     }
 
     @Test
+    fun `legacy fixed 48k profiles migrate to auto`() {
+        val base = AudiophileAudioState()
+        val state = base.copy(
+            outputs = base.outputs.map { route ->
+                if (route.id == AudioOutputRouteId.USB_EXCLUSIVE) {
+                    route.copy(
+                        profiles = route.profiles.map { profile ->
+                            profile.copy(
+                                sampleRateHz = 48_000,
+                                sampleFormat = com.music.bitchord.ui.audiophile.OutputSampleFormat.PCM_24,
+                            )
+                        },
+                    )
+                } else {
+                    route
+                }
+            },
+        )
+        val decoded = decodeAudiophileSnapshot(encodeAudiophileSnapshot(state))
+        val usb = decoded.outputs.first { it.id == AudioOutputRouteId.USB_EXCLUSIVE }
+            .profiles.first()
+        assertEquals(0, usb.sampleRateHz)
+        assertEquals(com.music.bitchord.ui.audiophile.OutputSampleFormat.AUTO, usb.sampleFormat)
+    }
+
+    @Test
     fun ` malformed snapshots fail to neutral defaults`() {
         assertEquals(PowerampEqState(), decodePowerampEqSnapshot("not-json"))
         assertEquals(MsebState(), decodeMsebSnapshot("{\"v\":99}"))

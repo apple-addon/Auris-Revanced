@@ -13,11 +13,14 @@ import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.audiophile.OutputSampleFormat
+import com.music.bitchord.ui.audiophile.usbOutputProfile
 import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.audio.usb.DirectAudioOutput
 import com.music.bitchord.playback.audio.drivers.DsdOutputMode
+import com.music.bitchord.playback.audio.drivers.OutputDriverTelemetry
 import com.music.bitchord.playback.audio.drivers.withPacking
 import com.music.bitchord.playback.reference.CascadeHeadroomCalculator
 import com.music.bitchord.playback.reference.NativeStreamState
@@ -82,6 +85,13 @@ class PrecisionAudioSink(
     private val enableFloatOutput: Boolean,
     val directAudioOutput: DirectAudioOutput? = null,
     private val preferredOutputEncodingProvider: ((Format) -> PcmEncoding?)? = null,
+    /**
+     * True when a granted USB DAC is present, even if the graph route is
+     * momentarily between topologies. The decent UAC2 terminal accepts
+     * integer PCM only, so this keeps the target encoding integer during a
+     * PURE -> UNIFIED rebuild instead of selecting Float32 and failing.
+     */
+    private val usbOutputExpected: () -> Boolean = { false },
     /**
      * Whether this sink is the one the listener can currently hear.
      *
@@ -311,12 +321,24 @@ class PrecisionAudioSink(
                 //     matching target all return the source rate and never
                 //     touch a sample. Bit-perfect is raw by definition.
                 val resamplerSettings = AppSettings.audiophileAudioState.value.resampler
-                val requestedRate = resamplerSettings.targetRateHz
-                resamplingActive = resamplerSettings.type ==
-                    com.music.bitchord.ui.audiophile.ResamplerType.SOX &&
-                    requestedRate > 0 &&
-                    requestedRate != sampleRate &&
-                    !bitPerfect()
+                val usbProfile = AppSettings.audiophileAudioState.value.usbOutputProfile()
+                val usbProfileActive = !bitPerfect() &&
+                    (usbOutputExpected() ||
+                        graphRouter?.currentRoute() in setOf(
+                            UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB,
+                            UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB,
+                        ))
+                val profileRate = usbProfile
+                    ?.takeIf { usbProfileActive && it.sampleRateHz > 0 }
+                    ?.sampleRateHz
+                    ?: 0
+                val requestedRate = if (profileRate > 0) profileRate else resamplerSettings.targetRateHz
+                resamplingActive = (profileRate > 0 && profileRate != sampleRate) ||
+                    (resamplerSettings.type ==
+                        com.music.bitchord.ui.audiophile.ResamplerType.SOX &&
+                        requestedRate > 0 &&
+                        requestedRate != sampleRate &&
+                        !bitPerfect())
                 configuredOutputRate = if (resamplingActive) requestedRate else sampleRate
                 if (resamplingActive) {
                     resampler.configure(
@@ -384,10 +406,18 @@ class PrecisionAudioSink(
                 val route = graphRouter?.currentRoute()
                 val cascadeRoute = route == UnifiedAudioGraphRouter.GraphRoute.CASCADE
                 val usbIntegerRoute = route == UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB ||
-                    route == UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB
+                    route == UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB ||
+                    usbOutputExpected()
                 val preferred = preferredOutputEncodingProvider?.invoke(format)
+                val profileEncoding = usbProfile
+                    ?.takeIf { usbProfileActive }
+                    ?.sampleFormat
+                    ?.toUsbPcmEncoding()
                 val targetEncoding = when {
                     cascadeRoute -> PcmEncoding.PCM_32BIT
+                    // An explicit USB profile format wins; Auto keeps the
+                    // device-derived integer depth below.
+                    usbIntegerRoute && profileEncoding != null -> profileEncoding
                     // Decent UAC2: the requested integer encoding is the target.
                     // Never collapse a 24/32-bit USB DAC path to 16-bit.
                     usbIntegerRoute && preferred != null -> preferred
@@ -549,6 +579,9 @@ class PrecisionAudioSink(
         if (!isAudible()) return false
         val session = exclusiveUsb ?: return false
         if (!exclusiveWanted()) return false
+        // The service arms the session on mode/DAC changes; arming again here
+        // is idempotent and covers a grant arriving between those emissions.
+        session.setWanted(true)
         if (format.channelCount !in 1..MAX_CHANNELS) {
             publishExclusiveUnavailable(
                 "This track has ${format.channelCount} channels; the Android mixer stays in the path",
@@ -631,6 +664,17 @@ class PrecisionAudioSink(
                 active = true,
                 detail = "$wire / $rate Hz via usbdevfs, AudioFlinger not in the path",
             )
+            ReferenceEngineLoader.markDriver(
+                OutputDriverTelemetry(
+                    driver = "USB Exclusive (usbdevfs)",
+                    sharing = "Exclusive",
+                    sampleRateHz = rate,
+                    bitDepth = bits,
+                    bufferMs = 0,
+                    xruns = 0,
+                    detail = "$wire / $rate Hz direct to the DAC; AudioFlinger not in the path",
+                ),
+            )
         }
         Log.i(
             TAG,
@@ -664,6 +708,21 @@ class PrecisionAudioSink(
 
     /** Leaves the userspace session and re-reports the AudioTrack path. */
     private fun leaveExclusiveUsb(resume: Boolean) {
+        val rate = configuredOutputRate.takeIf { it > 0 } ?: configuredSampleRate
+        val bits = targetOutputEncoding?.bitDepth?.takeIf { it > 0 } ?: 16
+        runCatching {
+            ReferenceEngineLoader.markDriver(
+                OutputDriverTelemetry(
+                    driver = "AudioTrack",
+                    sharing = "Shared",
+                    sampleRateHz = rate,
+                    bitDepth = bits,
+                    bufferMs = 0,
+                    xruns = 0,
+                    detail = "USB exclusive released; Android mixer is the fallback",
+                ),
+            )
+        }
         exclusiveActive = false
         exclusiveEnded = false
         runCatching { exclusiveUsb?.reset() }
@@ -1467,9 +1526,10 @@ class PrecisionAudioSink(
     }
 
     override fun release() {
-        // The standby is released on every handoff; closing the shared
-        // endpoint from there would cut the track that is still playing.
-        if (isAudible()) runCatching { exclusiveUsb?.release() }
+        // The exclusive session is service-owned and survives a renderer
+        // rebuild. Releasing it here let the outgoing player close the
+        // endpoint the new player had just opened, which is what made a
+        // PURE -> UNIFIED switch fall back to the speaker.
         exclusiveActive = false
         exclusiveEnded = false
         resampler.release()
@@ -1529,7 +1589,8 @@ class PrecisionAudioSink(
             // Decent UAC2 routes preserve the requested integer depth; direct
             // support means the delegate/provider can carry that exact encoding.
             if (route == UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB ||
-                route == UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB
+                route == UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB ||
+                usbOutputExpected()
             ) {
                 val preferred = preferredOutputEncodingProvider?.invoke(format) ?: PcmEncoding.PCM_32BIT
                 val usbFormat = format.buildUpon()
@@ -1839,4 +1900,23 @@ class PrecisionAudioSink(
 
         fun PcmEncoding.toMedia3PcmEncoding(): Int = mapFromPcmEncoding(this)
     }
+}
+
+/**
+ * Profile format -> the integer wire encoding the decent UAC2 endpoint can
+ * carry. Float is mapped to S32 instead of being sent as float; DSD formats
+ * are handled by the DSD path, not this PCM sink.
+ */
+private fun OutputSampleFormat.toUsbPcmEncoding(): PcmEncoding? = when (this) {
+    OutputSampleFormat.AUTO -> null
+    OutputSampleFormat.PCM_16 -> PcmEncoding.PCM_16BIT
+    OutputSampleFormat.PCM_24,
+    OutputSampleFormat.PCM_24_PACKED,
+    -> PcmEncoding.PCM_24BIT_PACKED
+    OutputSampleFormat.PCM_32,
+    OutputSampleFormat.FLOAT_32,
+    -> PcmEncoding.PCM_32BIT
+    OutputSampleFormat.DSD_NATIVE,
+    OutputSampleFormat.DSD_OVER_PCM,
+    -> null
 }

@@ -54,12 +54,10 @@ internal class PawsPcmSessionController(private val bridge: PawsBridgeBackend) {
     ): PawsPcmSession {
         sinkMode.requireSupported()
         PawsPcmPipeFormat.requireWavPipeFormat(pcmFormat)
-        if (pipeline64Requested) {
-            throw PawsReferenceException(
-                "UNRESOLVED: 64-bit pipeline — the PAWS WAV pipe carries PCM_FLOAT32/PCM_S32 " +
-                    "only and output.cc rejects PCM_FLOAT64; no Float64 path is faked",
-            )
-        }
+        // The app-side EQ/MSEB/limiter cascade already runs in Float64 in
+        // libaurisdsp; the PAWS tap itself is constrained to PCM_FLOAT32 by
+        // its WAV pipe and output.cc. Do not abort playback for a toggle that
+        // only names the app-side precision.
         require(sampleRate > 0 && channels > 0) { "PAWS PCM needs positive rate/channels" }
         PawsTrace.event(
             "PAWS.SESSION",

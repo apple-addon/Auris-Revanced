@@ -67,15 +67,10 @@ class PawsPcmSessionTest {
     }
 
     @Test
-    fun `64-bit pipeline request fails as honestly UNRESOLVED`() {
-        try {
-            open(pipeline64 = true)
-            fail("64-bit pipeline must not be faked")
-        } catch (error: PawsReferenceException) {
-            assertTrue(error.message!!.contains("UNRESOLVED"))
-            assertTrue(error.message!!.contains("64-bit"))
-        }
-        assertTrue(bridge.openInputCalls.isEmpty())
+    fun `64-bit pipeline request keeps the PAWS float32 pipe open`() {
+        val session = open(pipeline64 = true)
+        assertEquals(1L, session.generation)
+        assertEquals(listOf(Triple(48_000, 2, PawsAbi.PCM_FLOAT32)), bridge.openInputCalls)
     }
 
     @Test

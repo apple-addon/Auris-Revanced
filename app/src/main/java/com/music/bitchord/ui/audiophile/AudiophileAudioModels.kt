@@ -330,6 +330,12 @@ val AudioOutputRouteState.pageProfiles: List<OutputDeviceProfile>
         profiles
     }
 
+/** The enabled USB DAC profile that owns the exclusive endpoint, when present. */
+fun AudiophileAudioState.usbOutputProfile(): OutputDeviceProfile? =
+    outputs.firstOrNull { it.id == AudioOutputRouteId.USB_EXCLUSIVE }
+        ?.profiles
+        ?.firstOrNull { it.enabled && it.kind == OutputDeviceKind.USB_DAC }
+
 data class OutputDeviceProfile(
     val id: String,
     val kind: OutputDeviceKind,
@@ -337,10 +343,11 @@ data class OutputDeviceProfile(
     val enabled: Boolean = kind.defaultEnabled,
     val connectionStatus: OutputConnectionStatus = OutputConnectionStatus.UNKNOWN,
     val statusDetail: String = "",
-    val sampleRateHz: Int = 48_000,
+    /** 0 means Auto: follow the track (or the configured SoX target). */
+    val sampleRateHz: Int = 0,
     val supportedSampleRatesHz: List<Int> = AudiophileAudioDefaults.standardSampleRates,
     val actualSampleRateHz: Int? = null,
-    val sampleFormat: OutputSampleFormat = OutputSampleFormat.PCM_16,
+    val sampleFormat: OutputSampleFormat = OutputSampleFormat.AUTO,
     val actualSampleFormat: OutputSampleFormat? = null,
     val bufferPreset: OutputBufferPreset = OutputBufferPreset.NORMAL,
     val bufferMs: Int = 100,
@@ -382,6 +389,7 @@ enum class OutputConnectionStatus(val label: String) {
 }
 
 enum class OutputSampleFormat(val label: String) {
+    AUTO("Auto (device/track)"),
     PCM_16("16-bit PCM"),
     PCM_24("24-bit PCM"),
     PCM_24_PACKED("24-bit packed PCM"),
@@ -453,13 +461,8 @@ object AudiophileAudioDefaults {
             -> highResolutionSampleRates
             else -> standardSampleRates
         },
-        sampleFormat = when (routeId) {
-            AudioOutputRouteId.HI_RES,
-            AudioOutputRouteId.AAUDIO,
-            AudioOutputRouteId.USB_EXCLUSIVE,
-            -> OutputSampleFormat.PCM_24
-            else -> OutputSampleFormat.PCM_16
-        },
+        sampleRateHz = 0,
+        sampleFormat = OutputSampleFormat.AUTO,
         bufferPreset = if (routeId == AudioOutputRouteId.CHROMECAST) {
             OutputBufferPreset.LARGE
         } else {

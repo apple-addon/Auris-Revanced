@@ -524,10 +524,10 @@ internal fun formatMilliseconds(value: Int): String = when {
     else -> "$value ms"
 }
 
-internal fun formatSampleRate(value: Int): String = if (value % 1_000 == 0) {
-    String.format(Locale.US, "%.0f kHz", value / 1_000f)
-} else {
-    String.format(Locale.US, "%.1f kHz", value / 1_000f)
+internal fun formatSampleRate(value: Int): String = when {
+    value <= 0 -> "Auto (follow track)"
+    value % 1_000 == 0 -> String.format(Locale.US, "%.0f kHz", value / 1_000f)
+    else -> String.format(Locale.US, "%.1f kHz", value / 1_000f)
 }
 
 internal fun formatDb(value: Float): String = String.format(Locale.US, "%+.1f dB", value)

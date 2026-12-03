@@ -119,6 +119,7 @@ import com.music.bitchord.playback.policy.ReplayGainTags
 import com.music.bitchord.playback.policy.ReplayGainTagParser
 import com.music.bitchord.playback.policy.ReplayGainSource as PolicyReplayGainSource
 import com.music.bitchord.ui.audiophile.ReplayGainMode
+import com.music.bitchord.ui.audiophile.usbOutputProfile
 import com.music.bitchord.ui.audiophile.ReplayGainSource as UiReplayGainSource
 import com.music.bitchord.ui.reference.MsebState
 import com.music.bitchord.ui.reference.PowerampEqState
@@ -7294,6 +7295,17 @@ class PlaybackService : MediaLibraryService() {
                 Pair(null, TelemetryProvenance.UNKNOWN)
         }
 
+        val declared = NerdStats.declaredFormat(mediaId)
+        val declaredDepth = declared?.bitDepth
+        val measuredDepth = measured?.bitDepth
+        val sourceDepth = when {
+            declaredDepth != null && measuredDepth != null ->
+                // A decoder that reports a narrower integer PCM format is a
+                // genuine loss; a Float32 decode of a 24-bit master is not.
+                if (measuredDepth < declaredDepth) measuredDepth else declaredDepth
+            declaredDepth != null -> declaredDepth
+            else -> measuredDepth
+        }
         NerdStats.current.value = NerdStats.Snapshot(
             mimeType = dsd?.let { "audio/$it" } ?: format?.sampleMimeType,
             bitrateKbps = bitrate,
@@ -7301,8 +7313,8 @@ class PlaybackService : MediaLibraryService() {
             pcmDataRateKbps = if (isLossless) pcmDataRate else null,
             sampleRateHz = dsdRateHz ?: measured?.sampleRateHz,
             channels = measured?.channels,
-            bitDepth = if (dsd != null) 1 else if (isLossless) measured?.bitDepth else null,
-            claimed = NerdStats.declaredFormat(mediaId),
+            bitDepth = if (dsd != null) 1 else if (isLossless) sourceDepth else null,
+            claimed = declared,
             sourceName = currentSourceName(mediaId, player.currentMediaItem),
             container = when (format?.containerMimeType) {
                 "audio/x-dsf" -> "DSF"
@@ -8104,6 +8116,7 @@ class PlaybackService : MediaLibraryService() {
                         isAudible = { transition === activeFilter },
                         activeDevice = ::resolveActiveOutputDevice,
                         router = graphRouter,
+                        legacyUsbExclusive = { exclusiveUsbWanted() },
                     ),
                 )
                 .build()
@@ -8145,10 +8158,13 @@ class PlaybackService : MediaLibraryService() {
                         // terminal (sampleBits=32, formatType=1).
                         PcmEncoding.PCM_32BIT
                     } else if (route == UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB ||
-                        route == UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB
+                        route == UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB ||
+                        usbDacAttached()
                     ) {
                         // Decent UAC2: the DAC's own highest integer depth —
-                        // never float, never a forced 16-bit narrowing.
+                        // never float, never a forced 16-bit narrowing. The
+                        // descriptor check also covers the brief route
+                        // transition during a PURE -> UNIFIED rebuild.
                         preferredUsbIntegerEncoding()
                     } else if (AppSettings.outputDriver.value in NATIVE_PCM_DRIVERS) {
                         // The native endpoints accept interleaved Float32 only.
@@ -8183,21 +8199,21 @@ class PlaybackService : MediaLibraryService() {
                 // Do not attempt a claim until there is a DAC on the bus and
                 // the listener has granted direct access. The sink re-reads
                 // this per buffer, so a grant while a track plays is adopted.
-                // The legacy sink-level usbdevfs session only engages when the
-                // unified router has NO USB route — in the 2-mode schema the
-                // provider-level decent/HiBy terminal owns the DAC via the
-                // UsbExclusiveArbiter, and two owners must never coexist.
-                exclusiveWanted = {
-                    exclusiveUsbWanted() &&
-                        graphRouter.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK
-                },
-                // A decoded Float32 buffer cannot name the source's depth on
-                // its own; the stream's own figure is the honest hint for the
-                // wire format (otherwise the DAC alt falls back to 16-bit).
+                // The provider is held on AudioTrack while this session owns
+                // the DAC; see AurisAudioOutputProvider.legacyUsbExclusive.
+                exclusiveWanted = { exclusiveUsbWanted() },
+                // Use the encoding the DSP chain actually produced, so a
+                // 24-bit unified target opens the DAC's S24_3LE alt instead
+                // of falling back to the source's 16-bit depth.
                 bitDepthHint = {
-                    NerdStats.current.value?.bitDepth
-                        ?: currentAudioInputFormat?.let { bitDepthOf(it.pcmEncoding) }
+                    if (usbDacAttached()) {
+                        preferredUsbIntegerEncoding().bitDepth
+                    } else {
+                        NerdStats.current.value?.bitDepth
+                            ?: currentAudioInputFormat?.let { bitDepthOf(it.pcmEncoding) }
+                    }
                 },
+                usbOutputExpected = { usbDacAttached() },
                 // Which of the two sinks the listener can hear, told by the
                 // role its transition filter currently holds — [activeFilter]
                 // and [spareFilter] trade places at every handoff. Only the
@@ -8608,9 +8624,18 @@ class PlaybackService : MediaLibraryService() {
      * by the sink's per-buffer adoption attempt.
      */
     private fun exclusiveUsbWanted(): Boolean {
-        if (!AppSettings.bitPerfect.value && AppSettings.outputDriver.value != OutputDriver.USB_EXCLUSIVE) {
-            return false
-        }
+        // The sink-level usbdevfs session is the only path that can carry the
+        // full integer depth: DefaultAudioSink has float/16-bit only. Use it
+        // whenever a granted DAC is present in either engine mode, unless the
+        // listener explicitly picked a non-USB driver.
+        val modeWantsUsb = AppSettings.bitPerfect.value ||
+            AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER ||
+            AppSettings.outputDriver.value == OutputDriver.USB_EXCLUSIVE
+        return modeWantsUsb && usbDacAttached()
+    }
+
+    /** Granted USB DAC present, independent of the momentarily active graph route. */
+    private fun usbDacAttached(): Boolean {
         val dac = usbDacMonitor.state.value.dac ?: return false
         return dac.hasUsbPeripheral && dac.usbPermissionGranted
     }
@@ -8664,11 +8689,37 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * Decent UAC2 target depth: the DAC's own advertised integer encodings,
-     * highest first. Never float, and 16-bit only when the device offers no
-     * 24/32-bit alt at all — so a Shanling UA4 keeps its 24/32-bit path.
+     * Decent UAC2 target depth. Auto follows the stream's own depth; an
+     * explicit USB profile format wins. Never float on the wire, and never a
+     * forced 24-bit padding of a 16-bit master.
      */
     private fun preferredUsbIntegerEncoding(): PcmEncoding {
+        val profileFormat = AppSettings.audiophileAudioState.value
+            .usbOutputProfile()
+            ?.sampleFormat
+        if (usbDacAttached()) {
+            // Auto means the source depth: never invent a 24-bit wire for a
+            // 16-bit track, and never narrow a 24/32-bit one. The stream's own
+            // depth is the base quality the listener asked to preserve.
+            val sourceBits = NerdStats.current.value?.bitDepth
+                ?: currentAudioInputFormat?.let { bitDepthOf(it.pcmEncoding) }
+                ?: 24
+            return when (profileFormat) {
+                com.music.bitchord.ui.audiophile.OutputSampleFormat.PCM_16 ->
+                    PcmEncoding.PCM_16BIT
+                com.music.bitchord.ui.audiophile.OutputSampleFormat.PCM_24,
+                com.music.bitchord.ui.audiophile.OutputSampleFormat.PCM_24_PACKED,
+                -> PcmEncoding.PCM_24BIT_PACKED
+                com.music.bitchord.ui.audiophile.OutputSampleFormat.PCM_32,
+                com.music.bitchord.ui.audiophile.OutputSampleFormat.FLOAT_32,
+                -> PcmEncoding.PCM_32BIT
+                else -> when {
+                    sourceBits >= 32 -> PcmEncoding.PCM_32BIT
+                    sourceBits >= 24 -> PcmEncoding.PCM_24BIT_PACKED
+                    else -> PcmEncoding.PCM_16BIT
+                }
+            }
+        }
         val encodings = resolveActiveOutputDevice()?.encodings ?: IntArray(0)
         return when {
             encodings.isEmpty() -> PcmEncoding.PCM_32BIT
@@ -8680,6 +8731,12 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun shouldEnableFloatOutput(): Boolean {
+        // Keep decoder output at Float32 even when a USB DAC is attached. A
+        // 24-bit ALAC/FLAC must not be decoded to PCM16 before the sink sees
+        // it; PrecisionAudioSink then quantizes the same samples to the USB
+        // integer alt and the legacy exclusive session writes that alt.
+        // The dummy AudioTrack terminal used while the session owns the DAC
+        // accepts Float32, so nothing is narrowed on the way in.
         // The processed path is a 64-bit double engine; keep its float32 result
         // from being quantized to 16-bit before AudioTrack.
         if (AurisDspNative.available &&
@@ -8782,6 +8839,11 @@ class PlaybackService : MediaLibraryService() {
                     "SETTINGS.ROUTE",
                     "after ensureLoaded status=${ReferenceEngineLoader.status.value}",
                 )
+                // UNIFIED_MASTER with a granted DAC also uses the sink-level
+                // usbdevfs session: it is the only path that can carry 24/32-bit
+                // integer PCM. Arm it before the forced rebuild configures the
+                // new sink.
+                exclusiveUsb.setWanted(exclusiveUsbWanted())
                 applyPawsCrossfadeGuard()
                 graphRouter.currentRoute()
                 // Focus ownership follows the mode: leaving PURE releases the

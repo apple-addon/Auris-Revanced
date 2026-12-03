@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.AudioOutputStatus
+import com.music.bitchord.playback.audio.drivers.OutputDriver
 import com.music.bitchord.playback.AudioRouting
 import com.music.bitchord.playback.audio.TransportType
 import com.music.bitchord.playback.audio.drivers.DsdOutputMode
@@ -58,6 +59,10 @@ internal fun AudiophileAudioScreen(
         output.exclusiveUsbActive &&
         output.transportType == TransportType.DIRECT_USB
 
+    val exclusiveBits = output.exclusiveUsbDetail
+        ?.let { Regex("(\\d+)-bit").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
+    val exclusiveRate = output.exclusiveUsbDetail
+        ?.let { Regex("(\\d+) Hz").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
     val audioInfo = AudioInfoState(
         trackTitle = nerdStats?.sourceName ?: "No active track",
         source = listOfNotNull(
@@ -88,9 +93,16 @@ internal fun AudiophileAudioScreen(
             }
         },
         output = listOfNotNull(
-            AudioInfoEntry("Driver", engines.driverTelemetry?.driver ?: output.sink.ifBlank { "Not reported" }),
+            AudioInfoEntry(
+                "Driver",
+                if (output.exclusiveUsbActive) "USB Exclusive (usbdevfs)"
+                else engines.driverTelemetry?.driver ?: output.sink.ifBlank { "Not reported" },
+            ),
             AudioInfoEntry("Device", output.deviceName.ifBlank { "System default" }),
-            output.actualSampleRateHz?.let { AudioInfoEntry("Output stream rate", "$it Hz") },
+            (exclusiveRate ?: engines.driverTelemetry?.sampleRateHz ?: output.actualSampleRateHz)
+                ?.let { AudioInfoEntry("Output stream rate", "$it Hz") },
+            (exclusiveBits ?: engines.driverTelemetry?.bitDepth)?.takeIf { it > 0 }
+                ?.let { AudioInfoEntry("Output stream depth", "$it-bit") },
             engines.driverTelemetry?.sharing?.let { AudioInfoEntry("Sharing", it) },
             engines.driverTelemetry?.detail?.let { AudioInfoEntry("Driver detail", it) },
         ),
@@ -138,12 +150,19 @@ private fun AudiophileAudioState.withRuntimeOutputs(
     engines: ReferenceEngineSnapshot,
 ): AudiophileAudioState {
     val actualRate = engines.driverTelemetry?.sampleRateHz?.takeIf { it > 0 } ?: output.actualSampleRateHz
-    val actualFormat = when (output.actualEncoding) {
-        AudioFormat.ENCODING_PCM_16BIT -> OutputSampleFormat.PCM_16
-        AudioFormat.ENCODING_PCM_24BIT_PACKED -> OutputSampleFormat.PCM_24_PACKED
-        AudioFormat.ENCODING_PCM_32BIT -> OutputSampleFormat.PCM_32
-        AudioFormat.ENCODING_PCM_FLOAT -> OutputSampleFormat.FLOAT_32
-        else -> null
+    val exclusiveBits = output.exclusiveUsbDetail
+        ?.let { Regex("(\\d+)-bit").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
+    val actualFormat = when {
+        output.exclusiveUsbActive && exclusiveBits == 16 -> OutputSampleFormat.PCM_16
+        output.exclusiveUsbActive && exclusiveBits == 24 -> OutputSampleFormat.PCM_24_PACKED
+        output.exclusiveUsbActive && exclusiveBits == 32 -> OutputSampleFormat.PCM_32
+        else -> when (output.actualEncoding) {
+            AudioFormat.ENCODING_PCM_16BIT -> OutputSampleFormat.PCM_16
+            AudioFormat.ENCODING_PCM_24BIT_PACKED -> OutputSampleFormat.PCM_24_PACKED
+            AudioFormat.ENCODING_PCM_32BIT -> OutputSampleFormat.PCM_32
+            AudioFormat.ENCODING_PCM_FLOAT -> OutputSampleFormat.FLOAT_32
+            else -> null
+        }
     }
     val activeKind = when (output.routeKind) {
         AudioRouting.Kind.PHONE -> OutputDeviceKind.SPEAKER
@@ -153,7 +172,7 @@ private fun AudiophileAudioState.withRuntimeOutputs(
         AudioRouting.Kind.HDMI, AudioRouting.Kind.OTHER -> OutputDeviceKind.OTHER
     }
     return AudiophileOutputRouting.applyRuntimeOutputs(
-        state = this,
+        state = if (output.exclusiveUsbActive) copy(outputDriver = OutputDriver.USB_EXCLUSIVE) else this,
         activeKind = activeKind,
         deviceName = output.deviceName,
         actualRateHz = actualRate,

@@ -70,8 +70,8 @@ private fun OutputDeviceFormatSection(
     AudiophileSection(title = "Sample rate & format") {
         AudiophileChoiceChips(
             label = "Sample Rate",
-            subtitle = "The sample rate Auris uses for the output",
-            options = profile.supportedSampleRatesHz,
+            subtitle = "Auto follows the track. A fixed rate is resampled before the output.",
+            options = listOf(0) + profile.supportedSampleRatesHz,
             selected = profile.sampleRateHz,
             onSelect = { callbacks.onSampleRateHzChange(routeId, profile.id, it) },
             optionLabel = ::formatSampleRate,

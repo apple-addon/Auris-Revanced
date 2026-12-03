@@ -281,7 +281,7 @@ fun OutputDeviceProfile.normalized(): OutputDeviceProfile = copy(
         .filter { it in 8_000..768_000 }
         .distinct()
         .sorted(),
-    sampleRateHz = sampleRateHz.coerceIn(8_000, 768_000),
+    sampleRateHz = if (sampleRateHz == 0) 0 else sampleRateHz.coerceIn(8_000, 768_000),
     actualSampleRateHz = actualSampleRateHz?.coerceIn(8_000, 768_000),
     bufferMs = bufferMs.coerceIn(10, 2_000),
     bufferCount = bufferCount.coerceIn(1, 16),

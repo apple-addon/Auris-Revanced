@@ -106,7 +106,8 @@ internal fun BitPerfectControls(
 ) {
     AudiophileBooleanChoiceRow(
         label = "64-bit Pipeline",
-        subtitle = "Extend the internal processing format to Float64 where supported.",
+        subtitle = "Run the app-side EQ/MSEB/limiter cascade in Float64. " +
+            "The PAWS native tap remains Float32; USB PCM stays integer.",
         checked = settings.pipeline64Enabled,
         onCheckedChange = onPipeline64EnabledChange,
     )

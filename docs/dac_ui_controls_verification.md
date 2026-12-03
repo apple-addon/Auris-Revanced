@@ -136,3 +136,28 @@ Decent driver:    44 tests, 0 failures
 Host DSP:         58/58 PASS
 Final APK:        7974ca8ab3979496101a922b3b575a283086cb874228b1ac43b011590ba17b9f
 ```
+
+## PCM fidelity and live mode changes
+
+Verified on the release/debug path with the UA4 attached:
+
+```text
+source: Apple Music ALAC 24-bit / 44.1 kHz
+source depth shown: 24-bit
+USB wire: S24_3LE alt 2, 44100 Hz
+output stream depth shown: 24-bit
+resampler: Bypassed
+AudioFlinger: not in the path
+```
+
+A 16-bit track selects S16_LE alt 1 and reports 16-bit; a 24-bit track selects
+S24_3LE alt 2. Auto sample rate follows the track; Auto format follows the
+source depth. The old 48 kHz / PCM24 profile defaults migrate to Auto.
+
+PURE -> UNIFIED and UNIFIED -> PURE while the track was playing kept the
+session in `PLAYING`, advanced its position continuously, and kept alt 2
+locked at 24-bit. No player restart or replay was needed.
+
+The app-side EQ/MSEB/limiter cascade runs in Float64 internally and is
+quantized back to the source depth on the USB wire. The PAWS native tap is
+still Float32 by its WAV pipe; the 64-bit switch does not claim otherwise.

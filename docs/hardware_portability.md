@@ -67,6 +67,19 @@ recompile or per-device build:
 The first three are settings-only policies; the DSP chain, EQ coefficients and
 DSD rate selection are unchanged.
 
+### Source-faithful PCM
+
+- **Auto sample rate** follows the track. A fixed rate is only used when the
+  listener explicitly selects one.
+- **Auto sample format** follows the source depth: 16-bit -> S16_LE, 24-bit ->
+  S24_3LE, 32-bit -> S32_LE. A 16-bit track is not padded to 24-bit and a
+  24-bit track is not narrowed to 16-bit.
+- The app-side EQ/MSEB/limiter cascade runs in Float64 internally and is
+  quantized back to the source depth at the USB wire. Bit-perfect bypasses the
+  cascade entirely and writes the decoder's integer samples unchanged.
+- The 64-bit pipeline switch names the app-side precision. The PAWS native tap
+  is still limited to Float32 by its WAV pipe; it is not reported as Float64.
+
 ## Acceptance matrix for a new phone + DAC
 
 Run in this order. Do not mark a row PASS from configuration alone; each audio

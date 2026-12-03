@@ -45,6 +45,13 @@ class AurisAudioOutputProvider(
     private val isAudible: () -> Boolean = { true },
     activeDevice: () -> AudioDeviceInfo? = { null },
     private val router: UnifiedAudioGraphRouter = UnifiedAudioGraphRouter(),
+    /**
+     * True while [PrecisionAudioSink]'s usbdevfs session owns a granted DAC.
+     * The provider then keeps Media3 on AudioTrack: DefaultAudioSink has no
+     * 24/32-bit integer path of its own, and opening the decent terminal here
+     * as well would give the endpoint two owners.
+     */
+    private val legacyUsbExclusive: () -> Boolean = { false },
 ) : ForwardingAudioOutputProvider(
     AudioTrackAudioOutputProvider.Builder(context.applicationContext).build(),
 ) {
@@ -54,7 +61,19 @@ class AurisAudioOutputProvider(
     private val decentOutputs = mutableMapOf<Int, DecentUsbAudioOutput>()
 
     /** The one graph route this provider currently dispatches on. */
-    private fun route(): UnifiedAudioGraphRouter.GraphRoute = router.currentRoute()
+    private fun route(): UnifiedAudioGraphRouter.GraphRoute {
+        val resolved = router.currentRoute()
+        return if (legacyUsbExclusive() &&
+            (resolved == UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB ||
+                resolved == UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB)
+        ) {
+            // The sink writes integer PCM straight to usbdevfs; this terminal
+            // is only the paused fallback.
+            UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK
+        } else {
+            resolved
+        }
+    }
 
     override fun getFormatSupport(formatConfig: AudioOutputProvider.FormatConfig): AudioOutputProvider.FormatSupport =
         when (route()) {
@@ -429,7 +448,8 @@ class AurisAudioOutputProvider(
             "Decent UAC2 output accepts PCM16/PCM24_PACKED/PCM32, got pcmEncoding=${formatConfig.format.pcmEncoding}"
     }
 
-    private fun selectedDriver(): OutputDriver = AppSettings.outputDriver.value
+    private fun selectedDriver(): OutputDriver =
+        if (legacyUsbExclusive()) OutputDriver.AUDIO_TRACK else AppSettings.outputDriver.value
 
     /**
      * Legacy FALLBACK-route HiBy selection. The unified router owns the real
