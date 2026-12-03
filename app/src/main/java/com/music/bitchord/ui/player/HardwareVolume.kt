@@ -52,16 +52,13 @@ object HardwareVolume {
      * level when a key is pressed.
      */
     fun appOwnsTheLevel(): Boolean {
-        // With the mixer in the path, Android attenuates and the system's
-        // level is the truth. Bit-perfect is the promise that the samples
-        // reach the output unaltered, so it is also the promise that the
-        // mixer is not in the path — and the case where the app has to take
-        // the level itself.
-        if (!AppSettings.bitPerfect.value) return false
+        // USB Exclusive with Software volume keeps the system stream pinned
+        // at maximum, so Android's keys cannot move the audible level. The
+        // app owns the level whenever it is applying it to the samples, even
+        // outside PURE_BIT_PERFECT.
         return when (AudioOutputStatus.current.value.volumeApplication) {
-            VolumeApplication.APP_SOFTWARE,
-            VolumeApplication.DAC_HARDWARE,
-            -> true
+            VolumeApplication.APP_SOFTWARE -> true
+            VolumeApplication.DAC_HARDWARE -> AppSettings.bitPerfect.value
             VolumeApplication.SYSTEM_MIXER -> false
         }
     }

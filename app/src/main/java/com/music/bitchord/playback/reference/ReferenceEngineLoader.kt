@@ -200,7 +200,10 @@ object ReferenceEngineLoader {
             val runtime = HibyHostRuntime(host.classLoader)
             hibyRuntime = runtime
             runtime.initialize(context)
-            runtime.applyOutputRules()
+            // Output rules belong to the HiBy native USB sink. Hybrid/CASCADE
+            // uses the Auris usbdevfs sink, where applying HiBy's
+            // set_digital_vol rule and reading it back produces a false
+            // INIT FAILED even though the HiBy graph is not rendering PCM.
             // HiBy PEQ is not part of this build's UI: Poweramp's parametric
             // editor is the single PEQ. Explicitly disable the native PEQ so a
             // vendor default or a legacy saved state cannot double-filter.

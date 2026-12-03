@@ -8924,6 +8924,11 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.dsdOutputMode,
                 AppSettings.hibyUsbVolumeLock,
             ) { _, _, _ -> Unit }.collect {
+                // Only the HiBy native USB sink owns these output rules.
+                // Hybrid/CASCADE renders through Auris usbdevfs.
+                if (AppSettings.unifiedMasterTopology.value != UnifiedMasterTopology.HIBY_ONLY) {
+                    return@collect
+                }
                 withContext(Dispatchers.IO) {
                     val outcome = runCatching { ReferenceEngineLoader.hibyHost?.applyOutputRules() }
                     // Per-key states: a readback mismatch or error is surfaced as

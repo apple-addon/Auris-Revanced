@@ -434,7 +434,8 @@ private class MusicStreamVolume(private val context: Context) : SystemVolume {
         val system = read()
         val pinned = ListenerVolumePolicy.systemReadIsPinned(
             systemGain = system,
-            usbAttached = MediaVolumeProbe.usbOutputAttached(manager),
+            usbAttached = MediaVolumeProbe.usbOutputAttached(manager) ||
+                AudioOutputStatus.current.value.exclusiveUsbActive,
             appLevel = AppSettings.playerVolume.value,
         )
         if (pinned) {
@@ -475,7 +476,8 @@ private class MusicStreamVolume(private val context: Context) : SystemVolume {
         val system = read()
         val pinned = ListenerVolumePolicy.systemReadIsPinned(
             systemGain = system,
-            usbAttached = MediaVolumeProbe.usbOutputAttached(manager),
+            usbAttached = MediaVolumeProbe.usbOutputAttached(manager) ||
+                AudioOutputStatus.current.value.exclusiveUsbActive,
             appLevel = AppSettings.playerVolume.value,
         )
         if (pinned) {

@@ -385,7 +385,7 @@ class ExclusiveUsbOutput(
      */
     fun syncSystemVolume() {
         val system = MediaVolumeProbe.levelOf(audioManager)
-        val usbAttached = MediaVolumeProbe.usbOutputAttached(audioManager)
+        val usbAttached = MediaVolumeProbe.usbOutputAttached(audioManager) || active
         if (ListenerVolumePolicy.systemReadIsPinned(system, usbAttached, AppSettings.playerVolume.value)) {
             return
         }
