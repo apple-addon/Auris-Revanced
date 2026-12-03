@@ -328,11 +328,9 @@ static bool submitFeedbackUrb(UsbAudioContext *ctx) {
  * Process a completed feedback URB: parse the DAC's clock rate and
  * update calibratedFpmf for real-time clock tracking.
  */
-static int64_t g_feedbackCount = 0;
-
 static void handleFeedbackCompletion(UsbAudioContext *ctx) {
     ctx->feedbackInFlight = false;
-    g_feedbackCount++;
+    const int64_t feedbackCount = ctx->feedbackCount.fetch_add(1) + 1;
 
     if (ctx->feedbackUrb->iso_frame_desc[0].actual_length >=
             static_cast<unsigned>(ctx->feedbackPacketSize)) {
@@ -349,10 +347,11 @@ static void handleFeedbackCompletion(UsbAudioContext *ctx) {
         newFpmf *= period;
         if (newFpmf > nominal * 0.99 && newFpmf < nominal * 1.01) {
             ctx->calibratedFpmf = newFpmf;
+            ctx->feedbackRateHz.store(newFpmf * 8000.0, std::memory_order_relaxed);
             // Log only every 10000th feedback — logging in the audio path is expensive
-            if (g_feedbackCount % 10000 == 0) {
+            if (feedbackCount % 10000 == 0) {
                 LOGI("Feedback #%lld: fpmf=%.4f (%.1f Hz)",
-                     (long long)g_feedbackCount, newFpmf, newFpmf * 8000.0);
+                     (long long)feedbackCount, newFpmf, newFpmf * 8000.0);
             }
         }
     }
@@ -625,6 +624,11 @@ static jlong createContext(jint fd, jint ifId, jint epOut, jint epFb,
     ctx->recoveryAttempted.store(false);
     ctx->framesConsumed.store(0);
     ctx->stallDetected.store(false);
+    ctx->submittedHash.store(14695981039346656037ULL, std::memory_order_relaxed);
+    ctx->submittedBytes.store(0, std::memory_order_relaxed);
+    ctx->feedbackRateHz.store(0.0, std::memory_order_relaxed);
+    ctx->feedbackCount.store(0, std::memory_order_relaxed);
+    ctx->xrunCount.store(0, std::memory_order_relaxed);
     ctx->lastConsumeMs.store(nowMonotonicMs(), std::memory_order_release);
     // Ring duration is ms-derived and clamped to [16, 80] URBs; the array
     // itself stays allocated at the compile-time maximum.
@@ -718,6 +722,11 @@ Java_com_decent_usbaudio_UsbAudioStream_nativeUsbAudioStart(
     bumpRingEpoch(ctx);
     ctx->framesConsumed.store(0);
     ctx->stallDetected.store(false);
+    ctx->submittedHash.store(14695981039346656037ULL, std::memory_order_relaxed);
+    ctx->submittedBytes.store(0, std::memory_order_relaxed);
+    ctx->feedbackRateHz.store(0.0, std::memory_order_relaxed);
+    ctx->feedbackCount.store(0, std::memory_order_relaxed);
+    ctx->xrunCount.store(0, std::memory_order_relaxed);
     ctx->lastConsumeMs.store(nowMonotonicMs(), std::memory_order_release);
     // SCHED_FIFO prio 80 → nice -19 → mlock, best effort (see helper).
     LOGI("Start: thread priority = %s", configureAudioThreadPriority());
@@ -728,7 +737,8 @@ Java_com_decent_usbaudio_UsbAudioStream_nativeUsbAudioStart(
     double nominalFpmf = ctx->sampleRate * packetPeriod / 8000.0;
     ctx->calibratedFpmf = nominalFpmf;
 
-    if (ctx->endpointFeedback > 0 && USB_AUDIO_ENABLE_CONTINUOUS_FEEDBACK) {
+    if (ctx->endpointFeedback > 0 &&
+        (USB_AUDIO_ENABLE_CONTINUOUS_FEEDBACK || ctx->continuousFeedback)) {
         double fb = readFeedback(ctx->fd, ctx->endpointFeedback, ctx->feedbackPacketSize);
         if (fb > 0) {
             const double period = ctx->usbSpeed == USB_SPEED_FULL
@@ -997,6 +1007,11 @@ Java_com_decent_usbaudio_UsbAudioStream_nativeResumeFromFrame(
     ctx->frameAccumulator = 0.0;
     ctx->residualBytes = 0;
     ctx->stallDetected.store(false);
+    ctx->submittedHash.store(14695981039346656037ULL, std::memory_order_relaxed);
+    ctx->submittedBytes.store(0, std::memory_order_relaxed);
+    ctx->feedbackRateHz.store(0.0, std::memory_order_relaxed);
+    ctx->feedbackCount.store(0, std::memory_order_relaxed);
+    ctx->xrunCount.store(0, std::memory_order_relaxed);
     ctx->lastConsumeMs.store(nowMonotonicMs(), std::memory_order_release);
     LOGI("resumeFromFrame: %lld", (long long)frame);
 }
@@ -1006,6 +1021,41 @@ Java_com_decent_usbaudio_UsbAudioStream_nativeConfigureAudioThread(
         JNIEnv *env, jobject) {
     const char *result = configureAudioThreadPriority();
     return env->NewStringUTF(result);
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_decent_usbaudio_UsbAudioStream_nativeGetSubmittedHash(
+        JNIEnv *, jobject, jlong h) {
+    auto *ctx = reinterpret_cast<UsbAudioContext *>(h);
+    return ctx ? static_cast<jlong>(ctx->submittedHash.load(std::memory_order_relaxed)) : 0L;
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_decent_usbaudio_UsbAudioStream_nativeGetSubmittedBytes(
+        JNIEnv *, jobject, jlong h) {
+    auto *ctx = reinterpret_cast<UsbAudioContext *>(h);
+    return ctx ? static_cast<jlong>(ctx->submittedBytes.load(std::memory_order_relaxed)) : 0L;
+}
+
+JNIEXPORT jdouble JNICALL
+Java_com_decent_usbaudio_UsbAudioStream_nativeGetFeedbackRateHz(
+        JNIEnv *, jobject, jlong h) {
+    auto *ctx = reinterpret_cast<UsbAudioContext *>(h);
+    return ctx ? ctx->feedbackRateHz.load(std::memory_order_relaxed) : 0.0;
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_decent_usbaudio_UsbAudioStream_nativeGetFeedbackCount(
+        JNIEnv *, jobject, jlong h) {
+    auto *ctx = reinterpret_cast<UsbAudioContext *>(h);
+    return ctx ? static_cast<jlong>(ctx->feedbackCount.load(std::memory_order_relaxed)) : 0L;
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_decent_usbaudio_UsbAudioStream_nativeGetXrunCount(
+        JNIEnv *, jobject, jlong h) {
+    auto *ctx = reinterpret_cast<UsbAudioContext *>(h);
+    return ctx ? static_cast<jlong>(ctx->xrunCount.load(std::memory_order_relaxed)) : 0L;
 }
 
 } // extern "C" — pause for non-JNI functions used by native-audio-engine
@@ -1095,7 +1145,22 @@ void padS16LEToS24_3LE(const uint8_t *src, uint8_t *dst, int numSamples) {
  * Submit PCM data (already in the target bit depth) to the USB pipeline.
  * Used by both nativeUsbAudioWrite (float path) and nativeUsbAudioWriteRaw.
  */
+static uint64_t fnv1aHash(const uint8_t *data, int bytes, uint64_t hash) {
+    for (int i = 0; i < bytes; ++i) {
+        hash ^= data[i];
+        hash *= 1099511628211ULL;
+    }
+    return hash;
+}
+
 void submitPcmToUrbs(UsbAudioContext *ctx, const uint8_t *pcmData, int totalBytes) {
+    if (pcmData && totalBytes > 0) {
+        uint64_t hash = ctx->submittedHash.load(std::memory_order_relaxed);
+        hash = fnv1aHash(pcmData, totalBytes, hash);
+        ctx->submittedHash.store(hash, std::memory_order_relaxed);
+        ctx->submittedBytes.fetch_add(static_cast<uint64_t>(totalBytes),
+                                      std::memory_order_relaxed);
+    }
     // Prepend any residual bytes from the previous call to avoid
     // micro-discontinuities (pops) at buffer boundaries.
     const uint8_t *data = pcmData;
@@ -1198,6 +1263,7 @@ void submitPcmToUrbs(UsbAudioContext *ctx, const uint8_t *pcmData, int totalByte
                 // stops audio after ~2s and sticks ExoPlayer on BUFFERING.
                 LOGW("submitPcmToUrbs: reap timeout, inflight=%d — drain and continue",
                      ctx->urbsInFlight);
+                ctx->xrunCount.fetch_add(1, std::memory_order_relaxed);
                 drainAllUrbs(ctx);
                 continue;
             } else if (result < 0) {
@@ -1303,7 +1369,8 @@ Java_com_decent_usbaudio_UsbAudioStream_nativeUsbAudioWriteRaw(
     if (ctx->framesWritten % ctx->sampleRate < (int64_t)totalFrames) {
         LOGI("WriteRaw: %lld frames (~%.0f sec) inflight=%d inputBits=%d fpmf=%.4f fb#%lld",
              (long long)ctx->framesWritten, (double)ctx->framesWritten/ctx->sampleRate,
-             ctx->urbsInFlight, inputBitDepth, ctx->calibratedFpmf, (long long)g_feedbackCount);
+             ctx->urbsInFlight, inputBitDepth, ctx->calibratedFpmf,
+             (long long)ctx->feedbackCount.load(std::memory_order_relaxed));
     }
 }
 

@@ -128,6 +128,15 @@ object Uac2DsdDescriptors {
             stream.bitResolution = raw.u8(offset + 10)
             val frequencyType = raw.u8(offset + 11)
             parseRates(raw, offset + 12, offset + length, frequencyType, stream)
+        } else if (stream.protocol >= 0x20 && length >= 6) {
+            // Some UAC2 DACs (Shanling UA4 and similar) emit the six-byte
+            // vendor form: formatType, bSubslotSize, bBitResolution, with the
+            // channel count implicit in the stereo endpoint. Treat it as a
+            // stereo PCM alt so DoP selection can still see 24-bit PCM.
+            stream.channels = 2
+            stream.subframeBytes = raw.u8(offset + 4)
+            stream.bitResolution = raw.u8(offset + 5)
+            stream.rawDsd = false
         } else if (stream.protocol < 0x20 && length >= 8) {
             stream.channels = raw.u8(offset + 4)
             stream.subframeBytes = raw.u8(offset + 5)

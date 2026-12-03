@@ -1,6 +1,11 @@
 package com.music.bitchord.playback.reference.paws
 
 import android.content.BroadcastReceiver
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.net.wifi.WifiManager
+import android.os.PowerManager
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
@@ -20,13 +25,26 @@ import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.playback.audio.AudioBlock
 import com.music.bitchord.playback.audio.AurisDspProcessor
+import com.music.bitchord.playback.audio.AurisDspQuantizer
+import com.music.bitchord.playback.audio.BitPerfectMixer
+import com.music.bitchord.playback.audio.AurisDspResampler
 import com.music.bitchord.playback.audio.DspChain
 import com.music.bitchord.playback.audio.PcmEncoding
 import com.music.bitchord.playback.audio.PrecisionAudioSink
+import com.decent.usbaudio.ControlTransferPort
+import com.decent.usbaudio.DacQuirks
+import com.decent.usbaudio.Uac2ClockDescriptors
+import com.decent.usbaudio.Uac2DsdDescriptors
+import com.decent.usbaudio.Uac2FeatureUnitVolume
+import com.decent.usbaudio.UsbAudioDevice
+import com.decent.usbaudio.UsbAudioStream
+import com.music.bitchord.playback.usb.ExclusiveUsbOutput
+import com.music.bitchord.playback.usb.UsbDacMonitor
 import com.music.bitchord.playback.reference.ReferenceDiagnostics
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
 import com.music.bitchord.ui.reference.MsebState
 import com.music.bitchord.ui.reference.PowerampEqBand
+import com.music.bitchord.ui.reference.PowerampEqDefaults
 import com.music.bitchord.ui.reference.PowerampEqState
 import com.music.bitchord.ui.reference.PowerampFilterShape
 import com.music.bitchord.ui.reference.PowerampCompressorState
@@ -38,8 +56,13 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.ln
@@ -76,7 +99,25 @@ class PawsSelfTestReceiver : BroadcastReceiver() {
             val started = SystemClock.elapsedRealtime()
             ReferenceDiagnostics.selfTestActive.value = true
             try {
-                val result = if (scenario.startsWith("live_") || scenario == "toggle10") {
+                val result = if (scenario == "usb_permission") {
+                    Stage2UsbPermission(app).run(intent)
+                } else if (scenario == "usb_descriptors") {
+                    Stage2UsbProbe(app).descriptors(intent)
+                } else if (scenario == "usb_play" || scenario == "usb_dop") {
+                    Stage2UsbProbe(app).play(scenario, intent)
+                } else if (scenario == "usb_volume") {
+                    Stage2UsbProbe(app).volume(intent)
+                } else if (scenario == "usb_processed") {
+                    Stage2UsbProcessed(app).run(intent)
+                } else if (scenario == "usb_rates") {
+                    Stage2UsbProbe(app).rates(intent)
+                } else if (scenario == "usb_os_bitperfect") {
+                    Stage2OsBitPerfect(app).run(intent)
+                } else if (scenario == "usb_soak") {
+                    Stage2UsbProbe(app).soak(intent)
+                } else if (scenario == "usb_yank") {
+                    Stage2UsbProbe(app).yank(intent)
+                } else if (scenario.startsWith("live_") || scenario == "toggle10") {
                     Stage1Probe(app).run(scenario, intent)
                 } else {
                     PawsSelfTest(app).run(scenario, intent)
@@ -891,5 +932,957 @@ private class Stage1Probe(private val context: Context) {
         Log.i(TAG, "STAGE1 scenario=$scenario $json bytes=${rawBytes.size}")
         return "sinkFrames=${rawBytes.size / 8} rate=${trackConfig?.sampleRate} " +
             "encoding=${trackConfig?.encoding} underruns=$underruns"
+    }
+}
+
+
+/** Debug-only helper that triggers the real USB host permission dialog. */
+private class Stage2UsbPermission(private val context: Context) {
+    fun run(intent: Intent): String {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val monitor = UsbDacMonitor(context, scope)
+        try {
+            monitor.refresh()
+            val before = monitor.state.value.dac
+            monitor.requestPermission()
+            Thread.sleep(1_500)
+            monitor.refresh()
+            val dac = monitor.state.value.dac
+            val directory = File(context.getExternalFilesDir(null), "paws_selftest").apply { mkdirs() }
+            val json = JSONObject()
+                .put("name", dac?.name ?: "")
+                .put("vendorId", dac?.vendorId ?: -1)
+                .put("productId", dac?.productId ?: -1)
+                .put("sampleRates", JSONArray(dac?.sampleRatesHz ?: emptyList<Int>()))
+                .put("channelCounts", JSONArray(dac?.channelCounts ?: emptyList<Int>()))
+                .put("permissionGranted", dac?.usbPermissionGranted ?: false)
+                .put("hasUsbPeripheral", dac?.hasUsbPeripheral ?: false)
+                .put("beforePermission", before?.usbPermissionGranted ?: false)
+                .put("token", intent.getStringExtra("token") ?: "")
+            File(directory, "usb_permission.json").writeText(json.toString())
+            File(directory, "done.txt").writeText(
+                "usb_permission ${intent.getStringExtra("token") ?: ""} ${System.currentTimeMillis()}\n",
+            )
+            return json.toString()
+        } finally {
+            monitor.release()
+            scope.cancel()
+        }
+    }
+}
+
+
+/** Debug-only UAC descriptor / clock / Feature Unit dump. */
+internal class Stage2UsbProbe(private val context: Context) {
+    fun descriptors(intent: Intent): String {
+        val usbAudio = UsbAudioDevice.getInstance(context)
+        val device = usbAudio.findUsbAudioDevice() ?: error("no USB audio device")
+        val info = usbAudio.openDevice(device) ?: error("openDevice failed: ${usbAudio.lastOpenError}")
+        try {
+            val raw = info.connection.rawDescriptors ?: ByteArray(0)
+            val alts = Uac2DsdDescriptors.parse(raw)
+            val layout = Uac2ClockDescriptors.parse(raw, info.interfaceId)
+            val controlInterface = (0 until device.interfaceCount)
+                .map { device.getInterface(it) }
+                .firstOrNull { it.interfaceClass == 1 && it.interfaceSubclass == 1 }
+                ?.id ?: 0
+            val port = ControlTransferPort { requestType, request, value, index, buffer, timeoutMs ->
+                info.connection.controlTransfer(
+                    requestType, request, value, index, buffer, buffer.size, timeoutMs,
+                )
+            }
+            val feature = Uac2FeatureUnitVolume(port, controlInterface)
+            val featureAttached = runCatching { feature.attach(raw) }.getOrDefault(false)
+            val quirk = DacQuirks.forDevice(device.vendorId, device.productId)
+            val rates = runCatching { usbAudio.querySupportedSampleRates() }.getOrDefault(emptyList())
+            val altArray = JSONArray()
+            alts.forEach { alt ->
+                altArray.put(
+                    JSONObject()
+                        .put("interface", alt.interfaceNumber)
+                        .put("alt", alt.alternateSetting)
+                        .put("channels", alt.channels)
+                        .put("bSubframeSize", alt.subframeBytes)
+                        .put("bBitResolution", alt.bitResolution)
+                        .put("rates", JSONArray(alt.sampleRatesHz))
+                        .put("minRate", alt.minSampleRateHz)
+                        .put("maxRate", alt.maxSampleRateHz)
+                        .put("rawDsd", alt.rawDsd)
+                        .put("endpointOut", alt.endpointOut)
+                        .put("maxPacketSize", alt.maxPacketSize)
+                        .put("dataInterval", alt.dataInterval)
+                        .put("feedbackEndpoint", alt.feedbackEndpoint ?: -1)
+                        .put("feedbackPacketSize", alt.feedbackPacketSize ?: -1)
+                        .put("feedbackInterval", alt.feedbackInterval ?: -1),
+                )
+            }
+            val json = JSONObject()
+                .put("name", device.productName ?: device.deviceName)
+                .put("manufacturer", device.manufacturerName ?: "")
+                .put("serial", device.serialNumber ?: "")
+                .put("vendorId", device.vendorId)
+                .put("productId", device.productId)
+                .put("uacVersion", info.uacVersion)
+                .put("descriptorFingerprint", info.descriptorFingerprint)
+                .put("playbackInterfaceId", info.interfaceId)
+                .put("controlInterfaceId", controlInterface)
+                .put("endpointOut", info.endpointOutAddress)
+                .put("endpointFeedback", info.endpointFeedbackAddress)
+                .put("maxPacketSize", info.maxPacketSize)
+                .put("dataInterval", info.dataInterval)
+                .put("feedbackPacketSize", info.feedbackPacketSize)
+                .put("feedbackInterval", info.feedbackInterval)
+                .put("altSettingCount", info.altSettingCount)
+                .put("clockSourceId", info.clockSourceId)
+                .put("bestAltSetting", info.bestAltSetting)
+                .put("bestBitDepth", info.bestBitDepth)
+                .put("supportedRates", JSONArray(rates))
+                .put("clockSources", JSONArray(layout.clockSourceIds))
+                .put("clockSelector", layout.clockSelectorId)
+                .put("clockSelectorPins", JSONArray(layout.clockSelectorPins))
+                .put("playbackTerminalLink", layout.playbackTerminalLink)
+                .put("linkedClockSource", layout.linkedClockSourceId)
+                .put("featureAttached", featureAttached)
+                .put("featureUnitId", feature.featureUnitId)
+                .put("featureChannels", JSONArray(feature.channels.toList()))
+                .put("featureMinDb", feature.minDb())
+                .put("featureMaxDb", feature.maxDb())
+                .put("featureResDb", feature.resolutionDb())
+                .put("featureCurrentDb", feature.currentDb() ?: JSONObject.NULL)
+                .put("featureOriginalDb", feature.originalDb() ?: JSONObject.NULL)
+                .put("settleDelayMs", quirk.settleDelayMs)
+                .put("altBeforeSetCur", quirk.altBeforeSetCur)
+                .put("continuousFeedback", quirk.continuousFeedback)
+                .put("implicitFeedback", quirk.implicitFeedback)
+                .put("alts", altArray)
+                .put("token", intent.getStringExtra("token") ?: "")
+            val directory = File(context.getExternalFilesDir(null), "paws_selftest").apply { mkdirs() }
+            File(directory, "usb_raw.bin").writeBytes(raw)
+            File(directory, "usb_descriptors.json").writeText(json.toString(2))
+            File(directory, "done.txt").writeText(
+                "usb_descriptors ${intent.getStringExtra("token") ?: ""} ${System.currentTimeMillis()}\n",
+            )
+            return json.toString()
+        } finally {
+            usbAudio.closeDevice()
+        }
+    }
+
+    fun play(scenario: String, intent: Intent): String {
+        val rate = intent.getIntExtra("rate", 48_000)
+        val bits = intent.getIntExtra("bits", 24)
+        val seconds = intent.getIntExtra("seconds", 3).coerceIn(1, 15)
+        val dop = scenario == "usb_dop"
+        val usbAudio = UsbAudioDevice.getInstance(context)
+        val device = usbAudio.findUsbAudioDevice() ?: error("no USB audio device")
+        val info = usbAudio.openDevice(device) ?: error("openDevice failed: ${usbAudio.lastOpenError}")
+        var stream: UsbAudioStream? = null
+        var selectedAlt = 0
+        var selectedBits = bits
+        var inputPcm: ByteArray? = null
+        try {
+            if (dop) {
+                val dopAlt = usbAudio.findDopAltSetting(rate, 2)
+                    ?: error("DAC exposes no 24-bit DoP PCM alt at ${rate}Hz")
+                if (!usbAudio.setSampleRate(rate)) error("SET_CUR $rate failed")
+                if (!usbAudio.setAltSetting(dopAlt.alternateSetting)) {
+                    error("setAltSetting ${dopAlt.alternateSetting} failed")
+                }
+                Thread.sleep(DacQuirks.forDevice(device.vendorId, device.productId).settleDelayMs.toLong())
+                selectedAlt = dopAlt.alternateSetting
+                selectedBits = dopAlt.bitResolution
+                stream = UsbAudioStream(
+                    info.fd, info.interfaceId, info.endpointOutAddress, info.endpointFeedbackAddress,
+                    rate, 2, dopAlt.bitResolution, info.maxPacketSize, info.dataInterval,
+                    info.feedbackPacketSize, info.feedbackInterval,
+                    continuousFeedback = true,
+                ).also {
+                    it.configureAudioThread()
+                    it.setContinuousFeedback(true)
+                    if (!it.isReady) error("DoP stream not ready")
+                    it.start()
+                }
+                val frames = rate * seconds
+                val pcm = doPsilence(frames)
+                inputPcm = pcm
+                stream.writeRaw(pcm, 0x15)
+                Thread.sleep(250)
+            } else {
+                val alt = usbAudio.findAltSetting(bits, rate, 2)
+                    ?: error("no USB alt carries 2ch ${bits}-bit at ${rate}Hz")
+                selectedAlt = alt.first
+                selectedBits = alt.second
+                if (!usbAudio.setSampleRate(rate)) error("SET_CUR $rate failed")
+                if (!usbAudio.setAltSetting(alt.first)) error("setAltSetting ${alt.first} failed")
+                val quirk = DacQuirks.forDevice(device.vendorId, device.productId)
+                Thread.sleep(quirk.settleDelayMs.toLong())
+                stream = UsbAudioStream(
+                    info.fd, info.interfaceId, info.endpointOutAddress, info.endpointFeedbackAddress,
+                    rate, 2, alt.second, info.maxPacketSize, info.dataInterval,
+                    info.feedbackPacketSize, info.feedbackInterval,
+                    settleDelayMs = quirk.settleDelayMs,
+                    continuousFeedback = true,
+                ).also {
+                    it.configureAudioThread()
+                    it.setContinuousFeedback(true)
+                    if (!it.isReady) error("PCM stream not ready")
+                    it.start()
+                }
+                val frames = rate * seconds
+                val pcm = pcmSine(frames, rate, bits)
+                inputPcm = pcm
+                var offset = 0
+                val chunkFrames = 2048
+                while (offset < frames) {
+                    val count = minOf(chunkFrames, frames - offset)
+                    val bytes = when (bits) {
+                        16 -> count * 2 * 2
+                        24 -> count * 3 * 2
+                        else -> count * 4 * 2
+                    }
+                    val start = offset * (bytes / count)
+                    val end = start + bytes
+                    stream.writeRaw(pcm.copyOfRange(start, end), when (bits) {
+                        16 -> 0x02
+                        24 -> 0x15
+                        else -> 0x16
+                    })
+                    offset += count
+                }
+                Thread.sleep(250)
+            }
+            val active = stream ?: error("stream vanished")
+            val input = inputPcm ?: error("no input PCM")
+            val submittedBytes = active.submittedBytes
+            val submittedHash = active.submittedHash
+            val covered = submittedBytes.coerceIn(0L, input.size.toLong()).toInt()
+            val expectedFnv = fnv1a(input, covered)
+            val inputSha = MessageDigest.getInstance("SHA-256").digest(input)
+                .joinToString("") { "%02x".format(it) }
+            val feedbackHz = active.feedbackRateHz
+            val feedbackPpm = if (feedbackHz > 0.0) (feedbackHz / rate - 1.0) * 1_000_000.0 else 0.0
+            val json = JSONObject()
+                .put("scenario", scenario)
+                .put("rate", rate)
+                .put("bits", bits)
+                .put("seconds", seconds)
+                .put("dop", dop)
+                .put("alt", selectedAlt)
+                .put("wireBits", selectedBits)
+                .put("uacVersion", info.uacVersion)
+                .put("fingerprint", info.descriptorFingerprint)
+                .put("framesWritten", active.framesWritten)
+                .put("submittedBytes", submittedBytes)
+                .put("inputBytes", input.size)
+                .put("inputFnv", expectedFnv)
+                .put("submittedFnv", submittedHash)
+                .put("hashMatch", expectedFnv == submittedHash)
+                .put("inputSha256", inputSha)
+                .put("feedbackRateHz", feedbackHz)
+                .put("feedbackPpm", feedbackPpm)
+                .put("feedbackCount", active.feedbackCount)
+                .put("transportStrikes", active.transportStrikes)
+                .put("xrunCount", active.xrunCount)
+                .put("detached", active.isDetached)
+                .put("readbackRate", usbAudio.readSampleRate())
+                .put("token", intent.getStringExtra("token") ?: "")
+            active.stop()
+            active.drainUrbs()
+            active.release()
+            stream = null
+            val directory = File(context.getExternalFilesDir(null), "paws_selftest").apply { mkdirs() }
+            File(directory, "${scenario}_${rate}_${bits}.json").writeText(json.toString(2))
+            File(directory, "done.txt").writeText(
+                "$scenario ${intent.getStringExtra("token") ?: ""} ${System.currentTimeMillis()}\n",
+            )
+            return json.toString()
+        } finally {
+            runCatching { stream?.stop() }
+            runCatching { stream?.release() }
+            usbAudio.closeDevice()
+        }
+    }
+
+    fun yank(intent: Intent): String {
+        val rate = 48_000
+        val seconds = intent.getIntExtra("seconds", 90).coerceIn(15, 180)
+        val session = ExclusiveUsbOutput(context)
+        session.setWanted(true)
+        session.setListenerLevel(1.0f)
+        val format = Format.Builder()
+            .setSampleMimeType(MimeTypes.AUDIO_RAW)
+            .setPcmEncoding(AudioFormat.ENCODING_PCM_24BIT_PACKED)
+            .setSampleRate(rate)
+            .setChannelCount(2)
+            .build()
+        val events = JSONArray()
+        val chunk = pcmSine(rate / 10, rate, 24)
+        val monitorScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val monitor = UsbDacMonitor(context, monitorScope)
+        var askedPermission = false
+        val started = SystemClock.elapsedRealtime()
+        var recovered = false
+        var detachedAt = 0L
+        var previousAlive = false
+        var detachedHandled = false
+        var fed = 0L
+        val manager = context.getSystemService(Context.USB_SERVICE) as android.hardware.usb.UsbManager
+        try {
+            if (!session.configure(format, bitDepthHint = 24)) {
+                error("initial configure: ${session.lastFailureReason}")
+            }
+            val deadline = started + seconds * 1_000L
+            while (SystemClock.elapsedRealtime() < deadline) {
+                val alive = session.isStreamAlive()
+                if (alive != previousAlive) {
+                    events.put(
+                        JSONObject()
+                            .put("ms", SystemClock.elapsedRealtime() - started)
+                            .put("alive", alive)
+                            .put("active", session.isActive())
+                            .put("rate", session.currentRateHz())
+                            .put("failure", session.lastFailureReason ?: ""),
+                    )
+                    if (!alive) detachedAt = SystemClock.elapsedRealtime()
+                    previousAlive = alive
+                }
+                if (!alive) {
+                    // A physical yank leaves the old fd dead. Close it once,
+                    // then wait for a replugged device with a fresh grant;
+                    // resetting every retry only floods logcat.
+                    if (!detachedHandled) {
+                        session.reset()
+                        detachedHandled = true
+                    }
+                    val device = manager.deviceList.values.firstOrNull { dev ->
+                        (0 until dev.interfaceCount).any {
+                            dev.getInterface(it).interfaceClass ==
+                                android.hardware.usb.UsbConstants.USB_CLASS_AUDIO
+                        }
+                    }
+                    if (device != null && !manager.hasPermission(device) && !askedPermission) {
+                        askedPermission = true
+                        monitor.requestPermission()
+                    }
+                    if (device != null && manager.hasPermission(device) &&
+                        session.configure(format, bitDepthHint = 24)
+                    ) {
+                        recovered = true
+                        detachedHandled = false
+                        events.put(
+                            JSONObject()
+                                .put("ms", SystemClock.elapsedRealtime() - started)
+                                .put("alive", true)
+                                .put("active", true)
+                                .put("rate", session.currentRateHz())
+                                .put("failure", ""),
+                        )
+                    }
+                    Thread.sleep(500)
+                    continue
+                }
+                if (session.write(ByteBuffer.wrap(chunk), fed * 1_000_000L / rate, false)) {
+                    fed += chunk.size / 6
+                }
+                Thread.sleep(80)
+            }
+            val json = JSONObject()
+                .put("scenario", "usb_yank")
+                .put("rate", rate)
+                .put("recovered", recovered)
+                .put("framesWritten", session.framesWritten())
+                .put("feedbackRateHz", session.feedbackRateHz())
+                .put("xrunCount", session.xrunCount())
+                .put("transportStrikes", session.transportStrikes())
+                .put("detachedAtMs", if (detachedAt > 0) detachedAt - started else -1)
+                .put("events", events)
+                .put("token", intent.getStringExtra("token") ?: "")
+            val directory = File(context.getExternalFilesDir(null), "paws_selftest").apply { mkdirs() }
+            File(directory, "usb_yank.json").writeText(json.toString(2))
+            File(directory, "done.txt").writeText(
+                "usb_yank ${intent.getStringExtra("token") ?: ""} ${System.currentTimeMillis()}\n",
+            )
+            return json.toString()
+        } finally {
+            runCatching { session.reset() }
+            runCatching { session.release() }
+            runCatching { monitor.release() }
+            monitorScope.cancel()
+        }
+    }
+
+    fun soak(intent: Intent): String {
+        val seconds = intent.getIntExtra("seconds", 600).coerceIn(30, 900)
+        val rate = 48_000
+        val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        val wake = power?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Auris:Stage2Soak")?.apply {
+            setReferenceCounted(false)
+            acquire(seconds * 1_000L + 120_000L)
+        }
+        val wifiLock = wifi?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "Auris:Stage2Soak")?.apply {
+            setReferenceCounted(false)
+            acquire()
+        }
+        val usbAudio = UsbAudioDevice.getInstance(context)
+        var stream: UsbAudioStream? = null
+        try {
+            val device = usbAudio.findUsbAudioDevice() ?: error("no USB audio device")
+            val info = usbAudio.openDevice(device) ?: error("openDevice failed: ${usbAudio.lastOpenError}")
+            val alt = usbAudio.findAltSetting(24, rate, 2) ?: error("no 24-bit alt at $rate")
+            if (!usbAudio.setSampleRate(rate)) error("SET_CUR $rate failed")
+            if (!usbAudio.setAltSetting(alt.first)) error("setAltSetting failed")
+            val quirk = DacQuirks.forDevice(device.vendorId, device.productId)
+            Thread.sleep(quirk.settleDelayMs.toLong())
+            val active = UsbAudioStream(
+                info.fd, info.interfaceId, info.endpointOutAddress, info.endpointFeedbackAddress,
+                rate, 2, alt.second, info.maxPacketSize, info.dataInterval,
+                info.feedbackPacketSize, info.feedbackInterval,
+                settleDelayMs = quirk.settleDelayMs, continuousFeedback = true,
+            )
+            stream = active
+            active.configureAudioThread()
+            active.setContinuousFeedback(true)
+            if (!active.isReady) error("stream not ready")
+            if (!active.start()) error("start failed")
+            val chunk = pcmSine(rate, rate, 24)
+            val samples = JSONArray()
+            val started = SystemClock.elapsedRealtime()
+            var lastSample = 0L
+            for (second in 0 until seconds) {
+                active.writeRaw(chunk, 0x15)
+                val now = SystemClock.elapsedRealtime() - started
+                if (now - lastSample >= 30_000L) {
+                    lastSample = now
+                    samples.put(
+                        JSONObject()
+                            .put("elapsedMs", now)
+                            .put("framesWritten", active.framesWritten)
+                            .put("feedbackRateHz", active.feedbackRateHz)
+                            .put("feedbackCount", active.feedbackCount)
+                            .put("xrunCount", active.xrunCount)
+                            .put("transportStrikes", active.transportStrikes)
+                            .put("detached", active.isDetached),
+                    )
+                }
+            }
+            val json = JSONObject()
+                .put("scenario", "usb_soak")
+                .put("seconds", seconds)
+                .put("rate", rate)
+                .put("fingerprint", info.descriptorFingerprint)
+                .put("framesWritten", active.framesWritten)
+                .put("feedbackRateHz", active.feedbackRateHz)
+                .put("feedbackCount", active.feedbackCount)
+                .put("xrunCount", active.xrunCount)
+                .put("transportStrikes", active.transportStrikes)
+                .put("detached", active.isDetached)
+                .put("samples", samples)
+                .put("token", intent.getStringExtra("token") ?: "")
+            active.stop()
+            active.drainUrbs()
+            active.release()
+            stream = null
+            val directory = File(context.getExternalFilesDir(null), "paws_selftest").apply { mkdirs() }
+            File(directory, "usb_soak.json").writeText(json.toString(2))
+            File(directory, "done.txt").writeText(
+                "usb_soak ${intent.getStringExtra("token") ?: ""} ${System.currentTimeMillis()}\n",
+            )
+            return json.toString()
+        } finally {
+            runCatching { stream?.stop() }
+            runCatching { stream?.release() }
+            runCatching { usbAudio.closeDevice() }
+            runCatching { if (wake?.isHeld == true) wake.release() }
+            runCatching { if (wifiLock?.isHeld == true) wifiLock.release() }
+        }
+    }
+
+    fun rates(intent: Intent): String {
+        val rates = intArrayOf(
+            44_100, 96_000, 48_000, 192_000, 44_100, 88_200,
+            192_000, 48_000, 96_000, 44_100, 176_400, 352_800,
+        )
+        val usbAudio = UsbAudioDevice.getInstance(context)
+        val device = usbAudio.findUsbAudioDevice() ?: error("no USB audio device")
+        val info = usbAudio.openDevice(device) ?: error("openDevice failed: ${usbAudio.lastOpenError}")
+        val results = JSONArray()
+        try {
+            for (rate in rates) {
+                val alt = usbAudio.findAltSetting(24, rate, 2)
+                    ?: error("no 24-bit alt at $rate")
+                if (!usbAudio.setSampleRate(rate)) error("SET_CUR $rate failed")
+                if (!usbAudio.setAltSetting(alt.first)) error("setAltSetting $rate failed")
+                val quirk = DacQuirks.forDevice(device.vendorId, device.productId)
+                Thread.sleep(quirk.settleDelayMs.toLong())
+                val stream = UsbAudioStream(
+                    info.fd, info.interfaceId, info.endpointOutAddress, info.endpointFeedbackAddress,
+                    rate, 2, alt.second, info.maxPacketSize, info.dataInterval,
+                    info.feedbackPacketSize, info.feedbackInterval,
+                    settleDelayMs = quirk.settleDelayMs, continuousFeedback = true,
+                )
+                if (!stream.isReady) error("stream not ready at $rate")
+                stream.configureAudioThread()
+                stream.setContinuousFeedback(true)
+                if (!stream.start()) error("start failed at $rate")
+                val frames = rate / 2
+                val pcm = pcmSine(frames, rate, 24)
+                stream.writeRaw(pcm, 0x15)
+                Thread.sleep(80)
+                val bytes = stream.submittedBytes.coerceIn(0L, pcm.size.toLong()).toInt()
+                val expected = fnv1a(pcm, bytes)
+                val readback = usbAudio.readSampleRate()
+                results.put(
+                    JSONObject()
+                        .put("rate", rate)
+                        .put("alt", alt.first)
+                        .put("wireBits", alt.second)
+                        .put("readbackRate", readback)
+                        .put("submittedBytes", stream.submittedBytes)
+                        .put("hashMatch", expected == stream.submittedHash)
+                        .put("feedbackRateHz", stream.feedbackRateHz)
+                        .put("feedbackCount", stream.feedbackCount)
+                        .put("transportStrikes", stream.transportStrikes)
+                        .put("xrunCount", stream.xrunCount)
+                        .put("detached", stream.isDetached),
+                )
+                stream.stop()
+                stream.drainUrbs()
+                stream.release()
+            }
+            val json = JSONObject()
+                .put("scenario", "usb_rates")
+                .put("transitions", rates.size)
+                .put("results", results)
+                .put("fingerprint", info.descriptorFingerprint)
+                .put("token", intent.getStringExtra("token") ?: "")
+            val directory = File(context.getExternalFilesDir(null), "paws_selftest").apply { mkdirs() }
+            File(directory, "usb_rates.json").writeText(json.toString(2))
+            File(directory, "done.txt").writeText(
+                "usb_rates ${intent.getStringExtra("token") ?: ""} ${System.currentTimeMillis()}\n",
+            )
+            return json.toString()
+        } finally {
+            usbAudio.closeDevice()
+        }
+    }
+
+    fun volume(intent: Intent): String {
+        val rate = intent.getIntExtra("rate", 48_000)
+        val usbAudio = UsbAudioDevice.getInstance(context)
+        val device = usbAudio.findUsbAudioDevice() ?: error("no USB audio device")
+        val info = usbAudio.openDevice(device) ?: error("openDevice failed: ${usbAudio.lastOpenError}")
+        var stream: UsbAudioStream? = null
+        try {
+            val controlInterface = (0 until device.interfaceCount)
+                .map { device.getInterface(it) }
+                .firstOrNull { it.interfaceClass == 1 && it.interfaceSubclass == 1 }
+                ?.id ?: 0
+            val port = ControlTransferPort { requestType, request, value, index, buffer, timeoutMs ->
+                info.connection.controlTransfer(
+                    requestType, request, value, index, buffer, buffer.size, timeoutMs,
+                )
+            }
+            val feature = Uac2FeatureUnitVolume(port, controlInterface)
+            if (!feature.attach(info.connection.rawDescriptors ?: ByteArray(0))) {
+                error("No writable UAC Feature Unit volume control")
+            }
+            val original = feature.currentDb()
+            val alt = usbAudio.findAltSetting(24, rate, 2) ?: error("no 24-bit alt at $rate")
+            if (!usbAudio.setSampleRate(rate)) error("SET_CUR $rate failed")
+            if (!usbAudio.setAltSetting(alt.first)) error("setAltSetting ${alt.first} failed")
+            val quirk = DacQuirks.forDevice(device.vendorId, device.productId)
+            Thread.sleep(quirk.settleDelayMs.toLong())
+            stream = UsbAudioStream(
+                info.fd, info.interfaceId, info.endpointOutAddress, info.endpointFeedbackAddress,
+                rate, 2, alt.second, info.maxPacketSize, info.dataInterval,
+                info.feedbackPacketSize, info.feedbackInterval,
+                settleDelayMs = quirk.settleDelayMs, continuousFeedback = true,
+            ).also {
+                it.configureAudioThread()
+                it.setContinuousFeedback(true)
+                if (!it.isReady) error("stream not ready")
+                it.start()
+            }
+            val frames = rate * 4
+            val pcm = pcmSine(frames, rate, 24)
+            val levels = listOf(
+                1.00 to feature.maxDb(),
+                0.75 to (feature.minDb() + 0.75 * (feature.maxDb() - feature.minDb())),
+                0.50 to (feature.minDb() + 0.50 * (feature.maxDb() - feature.minDb())),
+                0.25 to (feature.minDb() + 0.25 * (feature.maxDb() - feature.minDb())),
+                1.00 to feature.maxDb(),
+            )
+            val results = JSONArray()
+            val chunkFrames = 2048
+            var offset = 0
+            var levelIndex = 0
+            val levelInterval = rate / 2
+            while (offset < frames) {
+                val count = minOf(chunkFrames, frames - offset)
+                val start = offset * 6
+                val end = start + count * 6
+                stream.writeRaw(pcm.copyOfRange(start, end), 0x15)
+                offset += count
+                if (levelIndex < levels.size && offset >= (levelIndex + 1) * levelInterval) {
+                    val (fraction, db) = levels[levelIndex]
+                    val set = feature.setDb(db)
+                    Thread.sleep(60)
+                    val bytes = stream.submittedBytes.coerceIn(0L, pcm.size.toLong()).toInt()
+                    val expected = fnv1a(pcm, bytes)
+                    results.put(
+                        JSONObject()
+                            .put("fraction", fraction)
+                            .put("db", db)
+                            .put("set", set)
+                            .put("readbackDb", feature.currentDb() ?: JSONObject.NULL)
+                            .put("submittedBytes", stream.submittedBytes)
+                            .put("hashMatch", expected == stream.submittedHash)
+                            .put("feedbackRateHz", stream.feedbackRateHz),
+                    )
+                    levelIndex++
+                }
+            }
+            val json = JSONObject()
+                .put("scenario", "usb_volume")
+                .put("rate", rate)
+                .put("featureUnitId", feature.featureUnitId)
+                .put("featureMinDb", feature.minDb())
+                .put("featureMaxDb", feature.maxDb())
+                .put("featureResDb", feature.resolutionDb())
+                .put("originalDb", original ?: JSONObject.NULL)
+                .put("levels", results)
+                .put("transportStrikes", stream.transportStrikes)
+                .put("xrunCount", stream.xrunCount)
+                .put("token", intent.getStringExtra("token") ?: "")
+            if (original != null) feature.setDb(original)
+            stream.stop()
+            stream.drainUrbs()
+            stream.release()
+            stream = null
+            val directory = File(context.getExternalFilesDir(null), "paws_selftest").apply { mkdirs() }
+            File(directory, "usb_volume.json").writeText(json.toString(2))
+            File(directory, "done.txt").writeText(
+                "usb_volume ${intent.getStringExtra("token") ?: ""} ${System.currentTimeMillis()}\n",
+            )
+            return json.toString()
+        } finally {
+            runCatching { stream?.stop() }
+            runCatching { stream?.release() }
+            usbAudio.closeDevice()
+        }
+    }
+
+    private fun fnv1a(bytes: ByteArray, length: Int): Long {
+        var hash = -3750763034362895579L
+        for (index in 0 until length) {
+            hash = hash xor (bytes[index].toLong() and 0xFF)
+            hash *= 1099511628211L
+        }
+        return hash
+    }
+
+    private fun pcmSine(frames: Int, rate: Int, bits: Int): ByteArray {
+        val bytesPer = bits / 8
+        val out = ByteArray(frames * 2 * bytesPer)
+        val amplitude = 0.25
+        var index = 0
+        for (frame in 0 until frames) {
+            val value = amplitude * sin(2.0 * PI * 1_000.0 * frame / rate)
+            for (channel in 0 until 2) {
+                when (bits) {
+                    16 -> {
+                        val sample = (value * 32767.0).roundToInt().toShort().toInt()
+                        out[index++] = (sample and 0xFF).toByte()
+                        out[index++] = ((sample shr 8) and 0xFF).toByte()
+                    }
+                    24 -> {
+                        val sample = (value * 8388607.0).roundToInt()
+                        out[index++] = (sample and 0xFF).toByte()
+                        out[index++] = ((sample shr 8) and 0xFF).toByte()
+                        out[index++] = ((sample shr 16) and 0xFF).toByte()
+                    }
+                    else -> {
+                        val sample = (value * 2147483647.0).roundToInt()
+                        out[index++] = (sample and 0xFF).toByte()
+                        out[index++] = ((sample shr 8) and 0xFF).toByte()
+                        out[index++] = ((sample shr 16) and 0xFF).toByte()
+                        out[index++] = ((sample shr 24) and 0xFF).toByte()
+                    }
+                }
+            }
+        }
+        return out
+    }
+
+    private fun doPsilence(frames: Int): ByteArray {
+        val out = ByteArray(frames * 2 * 3)
+        var index = 0
+        var marker = 0x05
+        for (frame in 0 until frames) {
+            for (channel in 0 until 2) {
+                // DSD silence pattern, packed as a 24-bit DoP word.
+                out[index++] = marker.toByte()
+                out[index++] = 0x69.toByte()
+                out[index++] = 0x96.toByte()
+                marker = if (marker == 0x05) 0xFA else 0x05
+            }
+        }
+        return out
+    }
+}
+
+
+/** Debug-only UNIFIED_MASTER chain: native DSP -> SoX -> 24-bit dither -> DAC. */
+private class Stage2UsbProcessed(private val context: Context) {
+    fun run(intent: Intent): String {
+        val sourceRate = intent.getIntExtra("sourceRate", 44_100)
+        val targetRate = intent.getIntExtra("targetRate", sourceRate)
+        val sox = targetRate != sourceRate
+        val seconds = intent.getIntExtra("seconds", 4).coerceIn(1, 15)
+        val dither = intent.getBooleanExtra("dither", true)
+        val extended = intent.getBooleanExtra("extended", false)
+        val session = ExclusiveUsbOutput(context)
+        session.setWanted(true)
+        session.setListenerLevel(1.0f)
+        val outFormat = Format.Builder()
+            .setSampleMimeType(MimeTypes.AUDIO_RAW)
+            .setPcmEncoding(AudioFormat.ENCODING_PCM_24BIT_PACKED)
+            .setSampleRate(targetRate)
+            .setChannelCount(2)
+            .build()
+        if (!session.configure(outFormat, bitDepthHint = 24)) {
+            return "FAIL ${session.lastFailureReason ?: "configure failed"}"
+        }
+        val processor = AurisDspProcessor().apply { configure(sourceRate, 2) }
+        val resampler = AurisDspResampler()
+        if (sox) {
+            resampler.configure(sourceRate, targetRate, 2, 98f, false)
+        }
+        val quantizer = AurisDspQuantizer()
+        quantizer.configure(targetRate, 2)
+        val block = AudioBlock(2, 4096)
+        val outCapacity = kotlin.math.ceil(4096.0 * targetRate / sourceRate).toInt() + 64
+        val outBlock = AudioBlock(2, outCapacity)
+        val bytes = ByteArray(outCapacity * 2 * 3)
+        val output = ByteBuffer.wrap(bytes)
+        var baseEq = PowerampEqState(
+            equEnabled = true,
+            toneEnabled = true,
+            limiterEnabled = true,
+            truePeakLimiterEnabled = true,
+            bands = PowerampEqDefaults.bands.mapIndexed { index, band ->
+                if (index == 5) band.copy(gainDb = if (extended) 50f else 6f) else band
+            },
+            extendedRange = extended,
+            bassGain = 0.35f,
+            trebleGain = 0.25f,
+            reverb = PowerampReverbState(enabled = false),
+            compressor = PowerampCompressorState(enabled = false),
+        )
+        var mseb = MsebState(enabled = true, values = List(10) { 35f })
+        var sourceFrames = 0
+        var written = 0L
+        var sourceRms = 0.0
+        var outputRms = 0.0
+        var outputPeak = 0.0
+        var sourceSamples = 0L
+        var outputSamples = 0L
+        val transitionMs = ArrayList<Long>()
+        val toggleMarks = ArrayList<Long>()
+        val started = SystemClock.elapsedRealtime()
+        var nextToggle = 250L
+        var toggleOn = false
+        var pendingToggleAt = 0L
+        var toggleCycles = 0
+        val totalSourceFrames = sourceRate * seconds
+        val chunkFrames = 1024
+        while (sourceFrames < totalSourceFrames) {
+            val count = minOf(chunkFrames, totalSourceFrames - sourceFrames)
+            val now = SystemClock.elapsedRealtime() - started
+            if (now >= nextToggle && toggleCycles < 10) {
+                toggleOn = !toggleOn
+                baseEq = baseEq.copy(
+                    equEnabled = toggleOn,
+                    toneEnabled = toggleOn,
+                    limiterEnabled = toggleOn,
+                    monoEnabled = toggleOn,
+                    reverb = baseEq.reverb.copy(enabled = toggleOn),
+                    compressor = baseEq.compressor.copy(enabled = toggleOn),
+                )
+                mseb = mseb.copy(enabled = toggleOn)
+                pendingToggleAt = SystemClock.elapsedRealtime()
+                toggleMarks += now
+                toggleCycles++
+                nextToggle += 250L
+            }
+            block.clear()
+            for (index in 0 until count) {
+                val value = (0.10 * sin(2.0 * PI * 1_000.0 * (sourceFrames + index) / sourceRate)).toFloat()
+                block.samples[index * 2] = value
+                block.samples[index * 2 + 1] = value
+                sourceRms += value * value
+                sourceSamples++
+            }
+            block.setFrameCount(count)
+            processor.process(block, baseEq, mseb)
+            var outFrames = count
+            var sampleBlock = block
+            if (sox) {
+                outFrames = resampler.process(
+                    block.samples, count, outBlock.samples, outBlock.capacityFrames, 2,
+                )
+                if (outFrames <= 0) {
+                    sourceFrames += count
+                    continue
+                }
+                outBlock.setFrameCount(outFrames)
+                sampleBlock = outBlock
+            }
+            quantizer.quantize24(
+                sampleBlock.samples,
+                outFrames,
+                bytes,
+                dither,
+                2,
+            )
+            val byteCount = outFrames * 2 * 3
+            output.clear()
+            output.put(bytes, 0, byteCount)
+            output.flip()
+            while (!session.write(output, sourceFrames * 1_000_000L / sourceRate, false)) {
+                Thread.sleep(2)
+                output.rewind()
+            }
+            written += byteCount
+            for (index in 0 until outFrames) {
+                val sample = ((bytes[index * 6].toInt() and 0xFF) or
+                    ((bytes[index * 6 + 1].toInt() and 0xFF) shl 8) or
+                    (bytes[index * 6 + 2].toInt() shl 16)) / 8388608.0
+                outputRms += sample * sample
+                outputSamples++
+                if (kotlin.math.abs(sample) > outputPeak) outputPeak = kotlin.math.abs(sample)
+            }
+            if (pendingToggleAt > 0L) {
+                val appliedAt = processor.lastConfigAppliedAtMs
+                if (appliedAt >= pendingToggleAt) {
+                    transitionMs += appliedAt - pendingToggleAt
+                    pendingToggleAt = 0L
+                }
+            }
+            sourceFrames += count
+            val target = started + sourceFrames * 1_000L / sourceRate
+            val current = SystemClock.elapsedRealtime()
+            if (current < target) Thread.sleep(target - current)
+        }
+        val json = JSONObject()
+            .put("scenario", "usb_processed")
+            .put("sourceRate", sourceRate)
+            .put("targetRate", targetRate)
+            .put("sox", sox)
+            .put("dither", dither)
+            .put("extended", extended)
+            .put("seconds", seconds)
+            .put("configured", true)
+            .put("activeRate", session.currentRateHz())
+            .put("wireBits", session.activeWireBits())
+            .put("clockMatched", session.isClockMatched())
+            .put("hardwareVolume", session.hasHardwareVolumeControl())
+            .put("framesWritten", session.framesWritten())
+            .put("submittedBytes", session.submittedBytes())
+            .put("feedbackRateHz", session.feedbackRateHz())
+            .put("feedbackCount", session.feedbackCount())
+            .put("xrunCount", session.xrunCount())
+            .put("transportStrikes", session.transportStrikes())
+            .put("sourceRmsDb", 20.0 * kotlin.math.log10(kotlin.math.sqrt(sourceRms / sourceSamples.coerceAtLeast(1))))
+            .put("outputRmsDb", 20.0 * kotlin.math.log10(kotlin.math.sqrt(outputRms / outputSamples.coerceAtLeast(1))))
+            .put("outputPeak", outputPeak)
+            .put("toggleCycles", toggleCycles)
+            .put("toggleMarks", JSONArray(toggleMarks))
+            .put("transitionMs", JSONArray(transitionMs))
+            .put("lastFailure", session.lastFailureReason ?: "")
+            .put("token", intent.getStringExtra("token") ?: "")
+        session.flush()
+        session.setPaused(true)
+        session.reset()
+        session.release()
+        resampler.release()
+        quantizer.release()
+        processor.release()
+        val directory = File(context.getExternalFilesDir(null), "paws_selftest").apply { mkdirs() }
+        File(directory, "usb_processed.json").writeText(json.toString(2))
+        File(directory, "done.txt").writeText(
+            "usb_processed ${intent.getStringExtra("token") ?: ""} ${System.currentTimeMillis()}\n",
+        )
+        return json.toString()
+    }
+}
+
+
+/** Debug-only Android 14+ preferred-mixer bit-perfect fallback probe. */
+private class Stage2OsBitPerfect(private val context: Context) {
+    fun run(intent: Intent): String {
+        val manager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            ?: error("no AudioManager")
+        val device = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .firstOrNull { it.type == android.media.AudioDeviceInfo.TYPE_USB_DEVICE ||
+                it.type == android.media.AudioDeviceInfo.TYPE_USB_HEADSET ||
+                it.type == android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY }
+            ?: error("no USB output device")
+        val supported = runCatching { manager.getSupportedMixerAttributes(device) }
+            .getOrDefault(emptyList())
+        val candidates = JSONArray()
+        supported.forEach { mixer ->
+            candidates.put(
+                JSONObject()
+                    .put("encoding", mixer.format.encoding)
+                    .put("rate", mixer.format.sampleRate)
+                    .put("channels", Integer.bitCount(mixer.format.channelMask))
+                    .put("behavior", mixer.mixerBehavior),
+            )
+        }
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+        val first = BitPerfectMixer.apply(
+            manager, device, true, 48_000, 2,
+            AudioFormat.ENCODING_PCM_24BIT_PACKED, attributes,
+        )
+        val second = BitPerfectMixer.apply(
+            manager, device, true, 96_000, 2,
+            AudioFormat.ENCODING_PCM_24BIT_PACKED, attributes,
+        )
+        val third = BitPerfectMixer.apply(
+            manager, device, true, 96_000, 2,
+            AudioFormat.ENCODING_PCM_32BIT, attributes,
+        )
+        val preferred = runCatching {
+            manager.getPreferredMixerAttributes(attributes, device)
+        }.getOrNull()
+        BitPerfectMixer.clear(manager)
+        val afterClear = runCatching {
+            manager.getPreferredMixerAttributes(attributes, device)
+        }.getOrNull()
+        val json = JSONObject()
+            .put("device", device.productName?.toString() ?: "")
+            .put("firstActive", first?.active ?: false)
+            .put("firstDetail", first?.detail ?: "")
+            .put("secondActive", second?.active ?: false)
+            .put("secondDetail", second?.detail ?: "")
+            .put("thirdActive", third?.active ?: false)
+            .put("thirdDetail", third?.detail ?: "")
+            .put("supportedMixerAttributes", candidates)
+            .put("preferredRate", preferred?.format?.sampleRate ?: -1)
+            .put("preferredEncoding", preferred?.format?.encoding ?: -1)
+            .put("preferredBehavior", preferred?.mixerBehavior ?: -1)
+            .put("afterClearBehavior", afterClear?.mixerBehavior ?: -1)
+            .put("token", intent.getStringExtra("token") ?: "")
+        val directory = File(context.getExternalFilesDir(null), "paws_selftest").apply { mkdirs() }
+        File(directory, "usb_os_bitperfect.json").writeText(json.toString(2))
+        File(directory, "done.txt").writeText(
+            "usb_os_bitperfect ${intent.getStringExtra("token") ?: ""} ${System.currentTimeMillis()}\n",
+        )
+        return json.toString()
     }
 }

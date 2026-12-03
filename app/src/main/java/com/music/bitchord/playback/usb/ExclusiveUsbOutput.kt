@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import com.decent.usbaudio.DacQuirkProfile
 import com.decent.usbaudio.DacQuirks
 import com.decent.usbaudio.UsbAudioDevice
 import com.decent.usbaudio.UsbAudioStream
@@ -139,6 +140,10 @@ class ExclusiveUsbOutput(
         appContext.getSharedPreferences("bitchord_exclusive_usb", Context.MODE_PRIVATE)
 
     init {
+        // Shanling UA4: its async feedback endpoint is 4-byte Q16.16 and
+        // tracks the clock cleanly; keep it polled so the UI can show the
+        // live rate and the driver can pace packets from the DAC's clock.
+        DacQuirks.install(0x20B1, 0x3026, DacQuirkProfile(continuousFeedback = true))
         clearBlockedDevices()
     }
 
@@ -233,7 +238,7 @@ class ExclusiveUsbOutput(
 
     @Volatile private var featureVolumeAttached = false
 
-    fun isActive(): Boolean = active
+    fun isActive(): Boolean = active && stream?.isDetached != true
 
     fun isDsdActive(): Boolean = active && activeDsd
 
@@ -268,15 +273,28 @@ class ExclusiveUsbOutput(
         return dacCurrentDb
     }
 
-    fun currentRateHz(): Int = if (active) configuredRateHz else 0
+    fun currentRateHz(): Int = if (isActive()) configuredRateHz else 0
 
-    fun activeWireBits(): Int = if (active) activeWireBits else 0
+    fun activeWireBits(): Int = if (isActive()) activeWireBits else 0
 
     fun lastHardwareRateHz(): Int = lastHardwareRate
 
     fun supportedHardwareRatesHz(): List<Int> = usbAudio.querySupportedSampleRates()
 
     fun framesWritten(): Long = stream?.framesWritten ?: 0L
+
+    /** Stage-2 telemetry: DAC async-feedback clock, in Hz. */
+    fun feedbackRateHz(): Double = stream?.feedbackRateHz ?: 0.0
+
+    fun feedbackCount(): Long = stream?.feedbackCount ?: 0L
+
+    fun xrunCount(): Long = stream?.xrunCount ?: 0L
+
+    fun transportStrikes(): Int = stream?.transportStrikes ?: 0
+
+    fun submittedBytes(): Long = stream?.submittedBytes ?: 0L
+
+    fun submittedHash(): Long = stream?.submittedHash ?: 0L
 
     fun isPaused(): Boolean = paused
 
@@ -317,7 +335,8 @@ class ExclusiveUsbOutput(
     }
 
     /** True while the isochronous stream is still accepting PCM. */
-    fun isStreamAlive(): Boolean = active && stream?.isAlive == true
+    fun isStreamAlive(): Boolean =
+        active && stream?.isAlive == true && stream?.isDetached != true
 
     /**
      * True while PCM is actively queued/writing to the DAC or a USB write
@@ -325,7 +344,7 @@ class ExclusiveUsbOutput(
      * on wall-clock time when the USB pipeline is starved.
      */
     fun isStreamingAudio(): Boolean {
-        if (!active || paused || stream?.isAlive != true) return false
+        if (!isStreamAlive() || paused) return false
         if (writingInProgress || queuedBytes > 0) return true
         val last = lastWriteElapsedMs
         return last > 0L && (SystemClock.elapsedRealtime() - last) in 0L..750L
@@ -485,7 +504,7 @@ class ExclusiveUsbOutput(
      * isochronous pipeline is that pending audio.
      */
     fun hasPendingData(): Boolean =
-        active && (queuedBytes > 0 || (!paused && stream?.isAlive == true))
+        isStreamAlive() && (queuedBytes > 0 || !paused)
 
     fun flush() {
         synchronized(pcmLock) {
@@ -618,7 +637,7 @@ class ExclusiveUsbOutput(
         val bits = if (sourceBits > 0) sourceBits else (if (floatSource) 24 else 16)
         val reuse = stream
         if (reuse != null &&
-            reuse.isAlive &&
+            reuse.isAlive && !reuse.isDetached &&
             currentDeviceKey == deviceKey &&
             configuredRateHz == sampleRate &&
             configuredChannelCount == channelCount &&
@@ -655,8 +674,8 @@ class ExclusiveUsbOutput(
         usbAudio.closeDevice()
         connection = null
         currentDeviceKey = deviceKey
-        keepAliveEnabled = keepAliveRequested ||
-            DacQuirks.forDevice(usbDevice.vendorId, usbDevice.productId).keepAlive
+        val quirk = DacQuirks.forDevice(usbDevice.vendorId, usbDevice.productId)
+        keepAliveEnabled = keepAliveRequested || quirk.keepAlive
         val info = usbAudio.openDevice(usbDevice)
             ?: return failLocked("openDevice failed" + (usbAudio.lastOpenError?.let { ": $it" } ?: ""))
         // Fills clockSourceRateMap, which lets setSampleRate() prefer the
@@ -779,6 +798,8 @@ class ExclusiveUsbOutput(
             dataInterval,
             feedbackPacketSize,
             feedbackInterval,
+            settleDelayMs = quirk.settleDelayMs,
+            continuousFeedback = quirk.continuousFeedback,
         )
         if (!created.isReady || !created.start()) {
             created.release()

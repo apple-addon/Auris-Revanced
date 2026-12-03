@@ -654,6 +654,9 @@ class PrecisionAudioSink(
         }
         if (session.isStreamAlive()) return ExclusiveOutcome.BACKPRESSURE
         Log.w(TAG, "exclusive USB stopped during DSP; falling back (${session.lastFailureReason})")
+        // A physical detach is recoverable at the same fingerprint once the
+        // device is replugged and the grant returns; do not latch the refusal.
+        exclusiveAdoptionSuppressed = false
         leaveExclusiveUsb(resume = true)
         return ExclusiveOutcome.FALL_THROUGH
     }

@@ -212,6 +212,15 @@ struct UsbAudioContext {
     std::atomic<int64_t> lastConsumeMs;
     /** Set when the 250 ms zero-consumption stall guard fired. */
     std::atomic<bool> stallDetected;
+
+    /** Debug/Stage-2 proof: FNV-1a over the exact bytes handed to SUBMITURB. */
+    std::atomic<uint64_t> submittedHash{14695981039346656037ULL};
+    std::atomic<uint64_t> submittedBytes{0};
+    /** Async-feedback clock as reported by the DAC, in Hz. */
+    std::atomic<double> feedbackRateHz{0.0};
+    std::atomic<int64_t> feedbackCount{0};
+    /** Ring-full reap timeouts that had to drain to recover (USB xruns). */
+    std::atomic<uint64_t> xrunCount{0};
 };
 
 // ── Functions accessible from native-audio-engine ──────────────────

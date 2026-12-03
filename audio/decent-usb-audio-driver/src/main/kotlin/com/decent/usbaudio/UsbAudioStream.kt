@@ -192,6 +192,26 @@ class UsbAudioStream(
     val isDetached: Boolean
         get() = nativeHandle != 0L && nativeIsDetached(nativeHandle)
 
+    /** FNV-1a over the exact bytes handed to USBDEVFS_SUBMITURB. */
+    val submittedHash: Long
+        get() = if (nativeHandle != 0L) nativeGetSubmittedHash(nativeHandle) else 0L
+
+    /** Payload bytes covered by [submittedHash]. */
+    val submittedBytes: Long
+        get() = if (nativeHandle != 0L) nativeGetSubmittedBytes(nativeHandle) else 0L
+
+    /** DAC async-feedback clock in Hz (0 until feedback is seen). */
+    val feedbackRateHz: Double
+        get() = if (nativeHandle != 0L) nativeGetFeedbackRateHz(nativeHandle) else 0.0
+
+    /** Completed async-feedback packets since start. */
+    val feedbackCount: Long
+        get() = if (nativeHandle != 0L) nativeGetFeedbackCount(nativeHandle) else 0L
+
+    /** Ring-full reap timeouts that had to drain to recover. */
+    val xrunCount: Long
+        get() = if (nativeHandle != 0L) nativeGetXrunCount(nativeHandle) else 0L
+
     /** Frames actually packed into submitted URBs — the last-consumed frame. */
     val framesConsumed: Long
         get() = if (nativeHandle != 0L) nativeGetFramesConsumed(nativeHandle) else 0L
@@ -295,6 +315,11 @@ class UsbAudioStream(
     private external fun nativeUsbAudioDestroy(handle: Long)
     private external fun nativeIsRunning(handle: Long): Boolean
     private external fun nativeGetFramesWritten(handle: Long): Long
+    private external fun nativeGetSubmittedHash(handle: Long): Long
+    private external fun nativeGetSubmittedBytes(handle: Long): Long
+    private external fun nativeGetFeedbackRateHz(handle: Long): Double
+    private external fun nativeGetFeedbackCount(handle: Long): Long
+    private external fun nativeGetXrunCount(handle: Long): Long
 
     companion object {
         private const val TAG = "UsbAudioStream"

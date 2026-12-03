@@ -47,6 +47,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
@@ -2426,6 +2427,7 @@ object AppSettings {
     private fun watchConnection(context: Context) {
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return
         var pendingCheck: Job? = null
+        val networkTag = "BitChordNet"
 
         // A connected network is not the same thing as a working one. Wi-Fi
         // with no internet behind it — the router is up, the line is down —
@@ -2478,17 +2480,49 @@ object AppSettings {
             }.getOrNull()
         }
         refresh()
-        runCatching {
+        android.util.Log.i(
+            networkTag,
+            "network initial up=${actuallyUp()} streaming=${streamingAvailableFlow.value} " +
+                "active=${manager.activeNetwork} metered=${meteredConnection.value}",
+        )
+        val registered = runCatching {
             manager.registerDefaultNetworkCallback(
                 object : ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: Network) = refresh()
-                    override fun onLost(network: Network) = refresh()
+                    override fun onAvailable(network: Network) {
+                        android.util.Log.i(networkTag, "network available=$network")
+                        refresh()
+                    }
+                    override fun onLost(network: Network) {
+                        android.util.Log.i(networkTag, "network lost=$network")
+                        refresh()
+                    }
                     override fun onCapabilitiesChanged(
                         network: Network,
                         capabilities: NetworkCapabilities,
-                    ) = refresh()
+                    ) {
+                        android.util.Log.i(
+                            networkTag,
+                            "network caps=$network validated=" +
+                                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) +
+                                " internet=" +
+                                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                        )
+                        refresh()
+                    }
                 },
             )
+        }
+        if (registered.isFailure) {
+            android.util.Log.e(networkTag, "network callback registration failed", registered.exceptionOrNull())
+        }
+        // A callback can be missed across a Wi-Fi/data handover, and a detector
+        // that only listens has no way back. Re-check while the verdict is
+        // offline so a working network always clears the banner.
+        networkScope.launch {
+            while (isActive) {
+                delay(2_000)
+                if (!streamingAvailableFlow.value) refresh()
+            }
         }
     }
 
