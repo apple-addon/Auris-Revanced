@@ -32,6 +32,28 @@ reported as audio-verified.
 | Extended Range ±50 dB | +50 dB on USB | peak 0.966051, xruns 0 |
 | Parametric mode | on/off | engine output unchanged; UI editor only |
 
+### Randomized frequency validation
+
+Twelve deterministic random cases, log-spaced 35 Hz … 18 kHz, random shape,
+gain (−9…+9 dB) and Q (0.2…8), compared against the exact RBJ response:
+
+```text
+ 0  8538.6 Hz peak       -8.20 dB Q0.38   -8.200 / -8.200 PASS
+ 1   190.1 Hz low shelf  -7.46 dB Q5.45   -3.731 / -3.730 PASS
+ 2    79.1 Hz high shelf -7.32 dB Q1.45   -3.669 / -3.660 PASS
+ 3 10134.6 Hz low pass    0.00 dB Q2.55   +8.131 / +8.131 PASS
+ 4  2454.5 Hz high pass   0.00 dB Q3.18  +10.049 / +10.049 PASS
+ 5   238.0 Hz band pass   0.00 dB Q1.56   +0.000 / +0.000 PASS
+ 6  1169.9 Hz notch       0.00 dB Q1.39 -152.535 / -240.0 PASS
+ 7  1917.2 Hz peak       -8.37 dB Q3.35   -8.370 / -8.370 PASS
+ 8   624.4 Hz low shelf  +8.86 dB Q0.20   +4.430 / +4.430 PASS
+ 9  8458.2 Hz high shelf -1.08 dB Q0.60   -0.540 / -0.540 PASS
+10  4968.3 Hz low pass    0.00 dB Q0.51   -5.848 / -5.849 PASS
+11  7924.0 Hz high pass   0.00 dB Q5.85  +15.343 / +15.343 PASS
+```
+
+12/12 PASS, tolerance 0.20 dB; notch passes by the −50 dB floor check.
+
 ### Bug found and fixed
 
 Stereo expand `0` was written directly to the native width parameter, whose
