@@ -49,6 +49,7 @@ class ExclusiveUsbOutput(
 
     @Volatile private var wanted = false
     @Volatile private var active = false
+    @Volatile private var activeSinceMs = 0L
     @Volatile private var clockMatched = false
     @Volatile private var hardwareVolume = false
     @Volatile private var configuredRateHz = 0
@@ -386,9 +387,10 @@ class ExclusiveUsbOutput(
     fun syncSystemVolume() {
         val system = MediaVolumeProbe.levelOf(audioManager)
         val usbAttached = MediaVolumeProbe.usbOutputAttached(audioManager) || active
-        if (ListenerVolumePolicy.systemReadIsPinned(system, usbAttached, AppSettings.playerVolume.value)) {
-            return
-        }
+        val attachPin = usbAttached && system >= 0.999f &&
+            AppSettings.playerVolume.value < 0.999f &&
+            active && SystemClock.elapsedRealtime() - activeSinceMs < 2_000L
+        if (attachPin) return
         AppSettings.setPlayerVolume(system)
     }
 
@@ -889,6 +891,7 @@ class ExclusiveUsbOutput(
         configuredRateHz = effectiveSampleRate
         configuredChannelCount = channelCount
         active = true
+        activeSinceMs = SystemClock.elapsedRealtime()
         lastFailureReason = null
         lastFailureRetryable = false
         paused = transportPaused

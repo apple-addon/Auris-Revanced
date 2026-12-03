@@ -425,6 +425,9 @@ private class MusicStreamVolume(private val context: Context) : SystemVolume {
 
     private fun read(): Float = MediaVolumeProbe.levelOf(manager)
 
+    private var wasExclusive = false
+    private var exclusiveSinceMs = 0L
+
     /**
      * The level to start with: the system's, unless the system is pinning
      * it, in which case the app's own remembered level is the one the
@@ -474,15 +477,21 @@ private class MusicStreamVolume(private val context: Context) : SystemVolume {
         // A hardware key or the system panel moved the level: the audio path
         // has to hear about it too.
         val system = read()
-        val pinned = ListenerVolumePolicy.systemReadIsPinned(
-            systemGain = system,
-            usbAttached = MediaVolumeProbe.usbOutputAttached(manager) ||
-                AudioOutputStatus.current.value.exclusiveUsbActive,
-            appLevel = AppSettings.playerVolume.value,
-        )
-        if (pinned) {
-            // Android's own pin, not the listener's choice: the app's level
-            // stands, and the bar keeps showing it.
+        val exclusive = AudioOutputStatus.current.value.exclusiveUsbActive
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (exclusive && !wasExclusive) {
+            wasExclusive = true
+            exclusiveSinceMs = now
+        }
+        if (!exclusive) wasExclusive = false
+        // On USB attach Android pins the stream at maximum. Ignore that one
+        // transition so the listener's saved software level is not slammed to
+        // full. After the attach window, a key/panel change is the listener's
+        // and must be adopted — including the final 15/15 step.
+        val attachPin = exclusive && system >= 0.999f &&
+            AppSettings.playerVolume.value < 0.999f &&
+            now - exclusiveSinceMs < 2_000L
+        if (attachPin) {
             _level.value = AppSettings.playerVolume.value
             return
         }

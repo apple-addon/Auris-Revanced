@@ -57,7 +57,9 @@ object HardwareVolume {
         // app owns the level whenever it is applying it to the samples, even
         // outside PURE_BIT_PERFECT.
         return when (AudioOutputStatus.current.value.volumeApplication) {
-            VolumeApplication.APP_SOFTWARE -> true
+            // Software volume is mirrored by the system stream, so Android
+            // must keep the key handling and its own panel visible.
+            VolumeApplication.APP_SOFTWARE -> false
             VolumeApplication.DAC_HARDWARE -> AppSettings.bitPerfect.value
             VolumeApplication.SYSTEM_MIXER -> false
         }
