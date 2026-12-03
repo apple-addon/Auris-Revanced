@@ -325,9 +325,9 @@ private class PawsSelfTest(private val context: Context) {
                 )
             }
             "poweramp_band" -> {
-                val index = intent.getIntExtra("band", 4).coerceIn(0, 31)
+                val index = intent.getIntExtra("band", 4).coerceIn(0, 63)
                 val gain = intent.getFloatExtra("gain", 6.0f).toDouble().toFloat()
-                val count = intent.getIntExtra("bands", 10).coerceIn(5, 32)
+                val count = intent.getIntExtra("bands", 10).coerceIn(5, 64)
                 toneHz = intent.getFloatExtra("freq", 0.0f).toDouble()
                 val bands = List(count) { bandIndex ->
                     PowerampEqBand(
@@ -369,7 +369,10 @@ private class PawsSelfTest(private val context: Context) {
                     values = List(10) { if (it == index) value else 0f },
                 )
                 toneHz = intent.getFloatExtra("freq", 0.0f).toDouble()
-                if (toneHz > 0.0) {
+                if (index == 8) {
+                    signalKind = "impulse"
+                    signalSeconds = 3.0
+                } else if (toneHz > 0.0) {
                     signalKind = "toneAt"
                     signalSeconds = 2.0
                 }
@@ -378,6 +381,12 @@ private class PawsSelfTest(private val context: Context) {
                 tone = true
                 bass = intent.getFloatExtra("bass", 0.0f).toDouble().toFloat().coerceIn(0f, 1f)
                 treble = intent.getFloatExtra("treble", 0.0f).toDouble().toFloat().coerceIn(0f, 1f)
+                val at = intent.getFloatExtra("freq", 0.0f).toDouble()
+                if (at > 0.0) {
+                    toneHz = at
+                    signalKind = "toneAt"
+                    signalSeconds = 2.0
+                }
             }
             "balance" -> {
                 balance = intent.getFloatExtra("balance", 0.0f).toDouble().toFloat().coerceIn(-1f, 1f)

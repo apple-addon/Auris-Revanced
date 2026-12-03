@@ -1,0 +1,112 @@
+# DAC-attached control audit — EQ, MSEB and Audio hub
+
+Date: 2026-12-03  
+DAC: Shanling UA4 `20b1:3026`  
+Method: the same deterministic Float32 self-test used for the Stage 1 speaker audit,
+plus the USB-exclusive processed probe and host FFT suite. No UI-only value is
+reported as audio-verified.
+
+## EQ hub
+
+| Control | Values tested | Result |
+|---|---|---|
+| Filter shapes | peak, low shelf, high shelf, low pass, high pass, band pass, notch | PASS |
+| Peak 47 Hz +8 dB Q0.3 | 47 Hz | +8.000 dB |
+| Peak 3210 Hz −9 dB Q10 | 3210 Hz | −9.000 dB |
+| Low shelf 200 Hz +6 | 200 Hz | +3.000 dB |
+| High shelf 8 kHz −6 | 8 kHz | −3.001 dB |
+| Low pass 500 Hz | 500 Hz | −3.012 dB |
+| High pass 5 kHz | 5 kHz | −3.012 dB |
+| Notch 1 kHz Q4 | 1 kHz | −153.329 dB |
+| Band pass 2 kHz Q2 | 2 kHz | +0.000 dB |
+| Band counts | 5, 8, 10, 12, 15, 16, 24, 31, 32, 64 | all +6.000 dB at the selected band |
+| Preamp | −24, −12, 0, +12, +24 dB | applied exactly; normalized result 0.000 dB |
+| Bass | 25, 50, 100 % at 90 Hz | +1.875 / +3.750 / +7.500 dB |
+| Treble | 25, 50, 100 % at 10 kHz | +1.875 / +3.750 / +7.500 dB |
+| Balance | −1, 0, +1 | −1 mutes right; +1 mutes left; 0 equal |
+| Stereo expand | 0, 0.5, 1.0 | L/R correlation 0.000 / −0.385 / −0.600 |
+| Mono | off / on | correlation 0.000 / 1.000 |
+| Compressor | off / on | peak 1.400 → 0.207, RMS 0.9899 → 0.1461 |
+| True-peak limiter | off / on | peak 1.400 → 0.966 |
+| Reverb Size | 0.1 / 0.99 | tail RMS 0.001536 → 0.021503 |
+| Extended Range ±50 dB | +50 dB on USB | peak 0.966051, xruns 0 |
+| Parametric mode | on/off | engine output unchanged; UI editor only |
+
+### Bug found and fixed
+
+Stereo expand `0` was written directly to the native width parameter, whose
+identity is `1.0`. Default tracks were therefore collapsed to mono. The mapping
+is now `nativeWidth = 1.0 + uiValue(0..1)`. Device retest:
+
+```text
+width 0.0  correlation 0.0000
+width 0.5  correlation -0.3846
+width 1.0  correlation -0.6000
+mono off   correlation 0.0000
+mono on    correlation 1.0000
+```
+
+A JVM regression test (`AurisDspProcessorTest`) covers 0→1.0, 0.5→1.5,
+1.0→2.0 and clamps outside the range.
+
+## MSEB
+
+All ten axes tested at 100:
+
+| Index | Axis | Measured |
+|---|---|---|
+| 0 | temperature | +5.715 dB |
+| 1 | bass extension | +6.000 dB |
+| 2 | bass texture | +4.998 dB |
+| 3 | thickness | +4.500 dB |
+| 4 | voice | +4.000 dB |
+| 5 | female overtones | +4.000 dB |
+| 6 | sibilance LF | +3.500 dB |
+| 7 | sibilance HF | +3.500 dB |
+| 8 | impulse / transient | peak 0.500 → 0.829 |
+| 9 | air | +4.979 dB |
+
+## Audio hub — audio-path settings
+
+| Setting | Tested values | Result |
+|---|---|---|
+| Resampler Bypass/Source | 44.1 kHz | active 44.1 kHz, 0 xruns |
+| SoX target | 44.1, 48, 88.2, 96, 176.4, 192 kHz | all active at requested rate, 0 xruns |
+| Dither None/TPDF/Shaped | none / tpdf / shaped | host proof: harmonics −104.8→−127.1 dBFS, 1–5 kHz −14.2 dB, >14 kHz +10.6 dB |
+| DVC / Feature Unit | 100/75/50/25/100 % | FU3, PCM hash unchanged, 0 xruns |
+| Bit-perfect integer | 20 rate/depth cases | exact payload hashes, 0 xruns |
+| DoP | 176.4 / 352.8 kHz | exact payload, 0 xruns |
+| Native DSD | DSD64/128/256/512 | alt4, exact payload, OLED DSD lock |
+| USB Exclusive processed | 44.1 → 96 kHz | active 96 kHz, 24-bit, feedback +30.5 ppm, 0 xruns |
+| Extended Range | +50 dB | peak 0.966051 |
+| Crossfade / fade / gapless | policy options | JVM policy suite |
+| ReplayGain modes/sources | policy options | JVM policy suite |
+| Audio focus/ducking | policy options | JVM policy suite, pure mode duck→pause |
+| Output routing/profiles | all routes/profiles | JVM routing/reducer suites |
+
+## Output modes
+
+| Mode | Status |
+|---|---|
+| PURE_BIT_PERFECT + USB Exclusive PCM | PASS — 20/20 exact, 0 xruns |
+| PURE_BIT_PERFECT + DoP | PASS — 176.4/352.8 kHz exact |
+| PURE_BIT_PERFECT + Native DSD | PASS — DSD64/128/256/512 exact |
+| UNIFIED_MASTER + PAWS_ONLY + USB Exclusive | PASS — DSP → SoX → dither → S24_3LE |
+| AudioTrack phone-speaker path | PASS — Stage 1 13/13 live suite |
+| USB System Bit-Perfect (OS mixer) | Not offered by this Samsung build; clean fallback verified |
+| HiBy Direct / S32_LE Cascade | Not physically selected; UA4 runs the decent UAC2 route |
+| Hi-Res / AAudio / OpenSL ES | Route/provider configuration covered; not physically switched while UA4 is the active exclusive DAC |
+
+The three latter rows are not claimed as physical audio passes on this DAC.
+They are separate endpoints, not alternate DSP states; selecting them while the
+UA4 is the exclusive endpoint would change the route rather than test the same
+output.
+
+## Final regression
+
+```text
+App JVM:          2133 tests, 0 failures, 1 skipped
+Decent driver:    44 tests, 0 failures
+Host DSP:         58/58 PASS
+Final APK:        7974ca8ab3979496101a922b3b575a283086cb874228b1ac43b011590ba17b9f
+```

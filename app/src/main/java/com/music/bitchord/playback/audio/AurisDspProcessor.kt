@@ -158,7 +158,9 @@ class AurisDspProcessor {
         out += channels.toDouble()
         out += userPreamp
         out += headroomDb
-        out += eq.stereoWidth.toDouble()
+        // UI 0 = identity, 1 = full expansion. The native engine's width
+        // parameter is 1 = identity, so 0 must not collapse stereo to mono.
+        out += engineStereoWidth(eq.stereoWidth)
         out += eq.balance.toDouble()
         out += if (eq.monoEnabled) 1.0 else 0.0
         out += if (eq.reverb.enabled) 1.0 else 0.0
@@ -199,3 +201,12 @@ class AurisDspProcessor {
         PowerampFilterShape.NOTCH -> 6
     }
 }
+
+
+/**
+ * UI stereo-expand 0..1 maps to the native width parameter 1..2. Zero is
+ * identity, not mono; the previous raw mapping collapsed every default
+ * stereo track to mono.
+ */
+internal fun engineStereoWidth(uiValue: Float): Double =
+    1.0 + uiValue.coerceIn(0f, 1f).toDouble()

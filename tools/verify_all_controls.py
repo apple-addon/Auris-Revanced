@@ -215,6 +215,15 @@ def device_suite() -> tuple[bool, list[dict]]:
                                       "--es", "shape", "peak", "--ef", "freq", "1000"],
          "peak", 1000.0, 6.0, 1.0, "32-BAND, band 21 +6"),
     ]
+    for count in (5, 8, 12, 15, 16, 24, 31, 64):
+        cases.append((
+            f"count{count}",
+            "poweramp_band",
+            ["--ei", "band", str(count // 2), "--ei", "bands", str(count),
+             "--ef", "gain", "6", "--ef", "q", "1",
+             "--es", "shape", "peak", "--ef", "freq", "1000"],
+            "peak", 1000.0, 6.0, 1.0, f"{count}-BAND, band {count // 2 + 1} +6",
+        ))
 
     rows: list[dict] = []
     failures = 0

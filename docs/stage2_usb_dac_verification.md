@@ -214,7 +214,8 @@ Decent driver:    44 tests, 0 failures
 Host DSP:         58/58 PASS
 Stage 2 script:   13/13 gates PASS (20/20 matrix; 24/705.6 spot-check exact)
 ELF 16 KB:        all packed arm64 libs 0x4000 / RELRO / BIND_NOW
-APK SHA-256:      068b2748568e3100622979daa11e612bb2bd46defc6d4f05b30b0a3f49c4346d
+APK SHA-256:      7974ca8ab3979496101a922b3b575a283086cb874228b1ac43b011590ba17b9f
 ```
 
 Commit and final sign-off hash are reported with the Stage 2 closure.
+The DAC-attached control audit is in `docs/dac_ui_controls_verification.md`.
