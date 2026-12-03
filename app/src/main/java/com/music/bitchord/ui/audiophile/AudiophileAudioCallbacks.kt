@@ -21,6 +21,8 @@ data class AudiophileAudioCallbacks(
 
 data class AudiophileNavigationCallbacks(
     val onBack: () -> Unit,
+    /** Search result jump; opens any page in the hierarchy directly. */
+    val onOpenPage: (AudiophileAudioPage) -> Unit,
     val onOpenAudioInfo: () -> Unit,
     val onOpenCrossfadeFadeGapless: () -> Unit,
     val onOpenReplayGain: () -> Unit,
@@ -156,6 +158,7 @@ data class AdvancedTweaksCallbacks(
     val onReferenceModeEnabledChange: (Boolean) -> Unit,
     val onReferenceModeChange: (ReferenceMode) -> Unit,
     val onUsbVolumeLockEnabledChange: (Boolean) -> Unit,
+    val onUsbSoftwareVolumeEnabledChange: (Boolean) -> Unit,
     val onUsbGainCompensationEnabledChange: (Boolean) -> Unit,
     val onUsbGainCompensationDbChange: (Float) -> Unit,
     val onUsbAsyncFeedbackModeChange: (UsbAsyncFeedbackMode) -> Unit,

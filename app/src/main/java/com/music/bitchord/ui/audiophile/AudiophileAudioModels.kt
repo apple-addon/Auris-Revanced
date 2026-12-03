@@ -275,6 +275,8 @@ data class AdvancedTweaksState(
     val referenceModeEnabled: Boolean = false,
     val referenceMode: ReferenceMode = ReferenceMode.POWERAMP,
     val usbVolumeLockEnabled: Boolean = false,
+    /** Default on: apply the player level to samples, keep the DAC knob fixed. */
+    val usbSoftwareVolumeEnabled: Boolean = true,
     val usbGainCompensationEnabled: Boolean = false,
     val usbGainCompensationDb: Float = 0f,
     val usbAsyncFeedbackMode: UsbAsyncFeedbackMode = UsbAsyncFeedbackMode.AUTO,
@@ -329,6 +331,18 @@ val AudioOutputRouteState.pageProfiles: List<OutputDeviceProfile>
     } else {
         profiles
     }
+
+/**
+ * Route selection that can never fall through to an "unavailable" page. A
+ * persisted route wins; otherwise the factory route for that id is opened so
+ * every output stays editable while disconnected.
+ */
+fun AudiophileAudioState.outputRouteOrDefault(id: AudioOutputRouteId?): AudioOutputRouteState? =
+    outputs.firstOrNull { it.id == id } ?: id?.let(AudiophileAudioDefaults::defaultRoute)
+
+/** Profile selection with the same rule: a missing profile falls back to the route's first. */
+fun AudioOutputRouteState.outputProfileOrDefault(id: String?): OutputDeviceProfile? =
+    profiles.firstOrNull { it.id == id } ?: pageProfiles.firstOrNull() ?: profiles.firstOrNull()
 
 /** The enabled USB DAC profile that owns the exclusive endpoint, when present. */
 fun AudiophileAudioState.usbOutputProfile(): OutputDeviceProfile? =

@@ -1189,7 +1189,13 @@ private fun BitChordApp(
     // Each reader (the player, the mini player, the glass bar) reads this
     // instead, and is invalidated only when the combined answer changes.
     val playPauseBusy by remember {
-        derivedStateOf(structuralEqualityPolicy()) { player.isLoading || awaitingPartyStart }
+        derivedStateOf(structuralEqualityPolicy()) {
+            // Buffering only replaces the transport glyph while the player is
+            // actually trying to play. A paused player can still be BUFFERING
+            // after a route change; showing a spinner there made a paused
+            // track look like it was loading forever.
+            (player.isLoading && player.transportActive) || awaitingPartyStart
+        }
     }
     // Listening in a party whose host has taken the controls. Read once here
     // and handed to every surface, so the player, the mini player and the glass
@@ -1242,7 +1248,11 @@ private fun BitChordApp(
             val party = ListenTogether.state.value
             if (party.controlsLocked && !party.playback.isPlaying && !c.isPlaying) {
                 showHostOnlyNotice()
-            } else if (c.isPlaying) {
+            } else if (c.playWhenReady) {
+                // Intent, not isPlaying: during source resolution and
+                // buffering isPlaying is false while the player is already
+                // trying to play. Testing isPlaying here turned a pause tap
+                // into a second play, so the track started later on its own.
                 c.pause()
             } else {
                 c.play()
@@ -4810,7 +4820,7 @@ private fun BitChordApp(
                                     },
                                 ),
                                 song = player.song,
-                                isPlaying = player.isPlaying,
+                                isPlaying = player.transportActive,
                                 isLoading = playPauseBusy,
                                 onPlayPause = { togglePlayPause() },
                                 onNext = { controller?.seekToNextMediaItem() },
@@ -4863,7 +4873,7 @@ private fun BitChordApp(
                             player.song?.let { song ->
                                 MiniPlayer(
                                     song = song,
-                                    isPlaying = player.isPlaying,
+                                    isPlaying = player.transportActive,
                                     isLoading = playPauseBusy,
                                     hazeState = hazeState,
                                     onPlayPause = {
@@ -4910,7 +4920,7 @@ private fun BitChordApp(
                     reduceDynamicBlur = reduceDynamicBlur,
                     glassPill = glassActive,
                     hazeState = hazeState,
-                    isPlaying = player.isPlaying,
+                    isPlaying = player.transportActive,
                     isLoading = playPauseBusy,
                     controlsLocked = controlsLocked,
                     onBlockedControl = showHostOnlyNotice,

@@ -1,12 +1,17 @@
 package com.music.bitchord.ui.audiophile
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.SettingsInputComponent
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.music.bitchord.ui.audio.components.AudioTelemetryRow
 
 @Composable
 fun OutputDeviceProfileSettingsPage(
@@ -15,13 +20,18 @@ fun OutputDeviceProfileSettingsPage(
     callbacks: OutputSettingsCallbacks,
     modifier: Modifier = Modifier,
 ) {
+    val localHardware = showsLocalOutputControls(routeId)
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
         item { OutputDeviceStatusSection(routeId, profile, callbacks) }
         item { OutputDeviceFormatSection(routeId, profile, callbacks) }
-        item { OutputDeviceBufferSection(routeId, profile, callbacks) }
-        item { OutputDeviceProcessingSection(routeId, profile, callbacks) }
+        if (localHardware) {
+            item { OutputDeviceBufferSection(routeId, profile, callbacks) }
+            item { OutputDeviceProcessingSection(routeId, profile, callbacks) }
+        }
         item { OutputDeviceEqualizerPresetSection(routeId, profile, callbacks) }
-        item { OutputDeviceBitPerfectSection(routeId, profile, callbacks) }
+        if (localHardware) {
+            item { OutputDeviceBitPerfectSection(routeId, profile, callbacks) }
+        }
         item {
             AudiophileRestoreButton(
                 onClick = { callbacks.onRestoreProfileDefaults(routeId, profile.id) },
@@ -30,6 +40,13 @@ fun OutputDeviceProfileSettingsPage(
         }
     }
 }
+
+/**
+ * Chromecast is a network sink: local DAC controls (DVC, 64-bit pipeline,
+ * DSD remastering, native DSD/DoP, buffer tuning) do not exist there.
+ */
+internal fun showsLocalOutputControls(routeId: AudioOutputRouteId): Boolean =
+    routeId != AudioOutputRouteId.CHROMECAST
 
 @Composable
 private fun OutputDeviceStatusSection(
@@ -45,18 +62,37 @@ private fun OutputDeviceStatusSection(
             onCheckedChange = { callbacks.onProfileEnabledChange(routeId, profile.id, it) },
         )
         AudiophileBadges(outputProfileBadges(profile))
-        if (profile.statusDetail.isNotBlank()) {
-            AudiophileValueRow(label = "Status detail", value = profile.statusDetail)
-        }
-        AudiophileValueRow(
-            label = "Selected",
+        AudioTelemetryRow(
+            icon = Icons.Rounded.CheckCircle,
+            label = "Status",
+            value = profile.connectionStatus.label,
+        )
+        AudioTelemetryRow(
+            icon = Icons.Rounded.SettingsInputComponent,
+            label = "Output Device",
+            value = profile.name,
+        )
+        AudioTelemetryRow(
+            icon = Icons.Rounded.GraphicEq,
+            label = "Sample Format",
             value = "${formatSampleRate(profile.sampleRateHz)} · ${profile.sampleFormat.label}",
         )
         profile.actualSampleRateHz?.let { actualRate ->
-            AudiophileValueRow(label = "Actual sample rate", value = formatSampleRate(actualRate))
+            AudioTelemetryRow(
+                icon = Icons.Rounded.GraphicEq,
+                label = "Actual Sample Rate",
+                value = formatSampleRate(actualRate),
+            )
         }
         profile.actualSampleFormat?.let { actualFormat ->
-            AudiophileValueRow(label = "Actual format", value = actualFormat.label)
+            AudioTelemetryRow(
+                icon = Icons.Rounded.GraphicEq,
+                label = "Actual Format",
+                value = actualFormat.label,
+            )
+        }
+        if (profile.statusDetail.isNotBlank()) {
+            AudiophileValueRow(label = "Status detail", value = profile.statusDetail)
         }
     }
 }
@@ -80,7 +116,10 @@ private fun OutputDeviceFormatSection(
         AudiophileChoiceChips(
             label = "Sample Format",
             subtitle = "The sample format Auris uses for the output",
-            options = OutputSampleFormat.entries,
+            options = OutputSampleFormat.entries.filterNot { format ->
+                routeId == AudioOutputRouteId.CHROMECAST &&
+                    (format == OutputSampleFormat.DSD_NATIVE || format == OutputSampleFormat.DSD_OVER_PCM)
+            },
             selected = profile.sampleFormat,
             onSelect = { callbacks.onSampleFormatChange(routeId, profile.id, it) },
             optionLabel = OutputSampleFormat::label,

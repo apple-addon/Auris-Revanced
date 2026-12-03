@@ -43,7 +43,7 @@ import java.util.Locale
  * The Audio category is one entry: the [AudioSettingsHubScreen]. Everything
  * audio — engine mode, signal path, outputs, editors and diagnostics — lives
  * inside the hub; the old maze of duplicate rows (streaming quality, output
- * precision, loudness, the legacy Equalizer row and JamesDSP) is gone.
+ * precision, loudness and the legacy Equalizer row) is gone.
  */
 @Composable
 internal fun AudioSettings(
@@ -61,11 +61,28 @@ internal fun AudioSettings(
         onDispose { onHubScrollChange(hubScrollState.value) }
     }
     SearchableSettingsGroup(search, SettingsCategory.AUDIO) {
-        row("Audiophile section", "audio hub", "engine mode", "signal path", "diagnostics", "bit perfect", "unified master") {
+        row(
+            "Audio settings",
+            "poweramp layout",
+            "audio info",
+            "outputs",
+            "bit perfect",
+            "usb dac",
+            "resampler",
+            "equalizer",
+        ) {
             SettingsRow(
                 icon = Icons.Rounded.GraphicEq,
-                title = "Audiophile section",
-                subtitle = "Engine mode, signal path, outputs and diagnostics in one place",
+                title = "Audio settings",
+                subtitle = "Poweramp-style audio, outputs, DSP and bit-perfect pages",
+                onClick = { onAudioEditor(AudioEditorTarget.Page(AudiophileAudioPage.HOME)) },
+            )
+        }
+        row("Engine mode", "signal path", "unified master", "pure bit perfect", "diagnostics") {
+            SettingsRow(
+                icon = Icons.Rounded.GraphicEq,
+                title = "Engine mode & signal path",
+                subtitle = "Unified master, pure bit-perfect and the live four-stage path",
                 onClick = { onHubOpenChange(true) },
             )
         }

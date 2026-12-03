@@ -693,7 +693,13 @@ class PrecisionAudioSink(
         val session = exclusiveUsb ?: return ExclusiveOutcome.FALL_THROUGH
         if (!exclusiveActive || !exclusiveWanted()) return ExclusiveOutcome.FALL_THROUGH
         if (session.isPaused()) return ExclusiveOutcome.BACKPRESSURE
-        if (session.write(buffer, presentationTimeUs, isFloatBuffer = encoding == PcmEncoding.PCM_FLOAT)) {
+        if (session.write(
+                buffer,
+                presentationTimeUs,
+                isFloatBuffer = encoding == PcmEncoding.PCM_FLOAT,
+                rawPcmEncoding = encoding.toMedia3PcmEncoding(),
+            )
+        ) {
             exclusiveEnded = false
             return ExclusiveOutcome.CONSUMED
         }
@@ -834,11 +840,9 @@ class PrecisionAudioSink(
         // where it does not. The samples stay bit-exact either way, and the
         // sound still gets quieter.
         val exclusiveLevel = AppSettings.playerVolume.value.coerceIn(0f, 1f)
-        if (AppSettings.bitPerfect.value) {
-            if (exclusiveLevel != exclusiveLevelApplied) {
-                exclusiveLevelApplied = exclusiveLevel
-                runCatching { session.setListenerLevel(exclusiveLevel) }
-            }
+        if (exclusiveLevel != exclusiveLevelApplied) {
+            exclusiveLevelApplied = exclusiveLevel
+            runCatching { session.setListenerLevel(exclusiveLevel) }
         }
         // The session applies the level either in the DAC's own control or
         // on the samples; either way the app is the one doing it.
@@ -887,20 +891,16 @@ class PrecisionAudioSink(
                 )
             }
         }
+        // A DAC attached mid-track has to be claimed in every mode, not only
+        // PURE: processed playback also belongs on the usbdevfs endpoint once
+        // the grant exists. Adoption is rate-limited and refused when another
+        // sink owns the session.
+        if (!exclusiveActive) maybeAdoptExclusive()
         if (exclusiveActive && bitPerfect()) {
             when (tryExclusiveBuffer(inputBuffer, presentationTimeUs)) {
                 ExclusiveOutcome.CONSUMED -> return true
                 ExclusiveOutcome.BACKPRESSURE -> return false
                 ExclusiveOutcome.FALL_THROUGH -> Unit
-            }
-        } else if (!exclusiveActive) {
-            maybeAdoptExclusive()
-            if (exclusiveActive && bitPerfect()) {
-                when (tryExclusiveBuffer(inputBuffer, presentationTimeUs)) {
-                    ExclusiveOutcome.CONSUMED -> return true
-                    ExclusiveOutcome.BACKPRESSURE -> return false
-                    ExclusiveOutcome.FALL_THROUGH -> Unit
-                }
             }
         }
         if (!isPrecisionActive) {
@@ -1484,10 +1484,9 @@ class PrecisionAudioSink(
 
     override fun play() {
         playing = true
-        if (exclusiveActive) {
-            runCatching { exclusiveUsb?.setPaused(false) }
-            return
-        }
+        // The service owns the usbdevfs transport gate. Unpausing here raced
+        // the listener's pause and let queued audio keep playing.
+        if (exclusiveActive) return
         super.play()
     }
 

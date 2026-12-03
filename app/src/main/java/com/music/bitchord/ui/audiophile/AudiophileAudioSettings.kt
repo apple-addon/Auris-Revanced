@@ -1,28 +1,52 @@
 package com.music.bitchord.ui.audiophile
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.music.bitchord.ui.audio.AudioSettingsSearchIndex
+import com.music.bitchord.ui.audio.components.AudioLeftBarCallout
+import com.music.bitchord.ui.audio.components.AudioSettingNavRow
+import com.music.bitchord.ui.audio.components.AudioSettingsSearchField
+import com.music.bitchord.ui.audio.components.AudioSettingsTopBar
 
 /** Stateful-host entry point: persist both snapshots and handle exit when already at Audio home. */
 @Composable
@@ -64,6 +88,7 @@ fun AudiophileAudioSettingsScreen(
         audioInfo = audioInfo,
         uiState = uiState,
         callbacks = callbacks,
+        onCloseToPlayer = onExit,
         modifier = modifier,
     )
 }
@@ -75,25 +100,37 @@ fun AudiophileAudioSettingsScreen(
     audioInfo: AudioInfoState,
     uiState: AudiophileAudioUiState,
     callbacks: AudiophileAudioCallbacks,
+    onCloseToPlayer: () -> Unit = callbacks.navigation.onBack,
     modifier: Modifier = Modifier,
 ) {
-    // Hardware back follows the same stack as the top-bar arrow: child ->
-    // launch root -> Settings, never straight to the app home tab.
-    BackHandler { callbacks.navigation.onBack() }
-    val route = settings.outputs.firstOrNull { it.id == uiState.selectedRouteId }
-    val profile = route?.profiles?.firstOrNull { it.id == uiState.selectedProfileId }
+    var searchOpen by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    // Hardware back follows the same stack as the top-bar arrow: close the
+    // search first, then child -> launch root -> Settings.
+    BackHandler {
+        if (searchOpen) {
+            searchOpen = false
+            searchQuery = ""
+        } else {
+            callbacks.navigation.onBack()
+        }
+    }
+    val route = settings.outputRouteOrDefault(uiState.selectedRouteId)
+    // A route with no persisted profile still opens: device pages are always
+    // editable, even while the hardware is disconnected.
+    val profile = route?.outputProfileOrDefault(uiState.selectedProfileId)
     val title = when (uiState.page) {
         AudiophileAudioPage.HOME -> "Audio"
         AudiophileAudioPage.AUDIO_INFO -> "Audio Info"
         AudiophileAudioPage.CROSSFADE_FADE_GAPLESS -> "Crossfade, Fade, and Gapless"
-        AudiophileAudioPage.REPLAY_GAIN -> "Replay Gain"
+        AudiophileAudioPage.REPLAY_GAIN -> "Replay Gain (RG)"
         AudiophileAudioPage.AUDIO_FOCUS -> "Audio Focus"
         AudiophileAudioPage.EQUALIZER -> "Equalizer Settings"
-        AudiophileAudioPage.RESAMPLER -> "Resampler"
-        AudiophileAudioPage.DIRECT_VOLUME_CONTROL -> "Direct Volume Control"
+        AudiophileAudioPage.RESAMPLER -> "Resampler & Dither"
+        AudiophileAudioPage.DIRECT_VOLUME_CONTROL -> "Direct Volume Control (DVC)"
         AudiophileAudioPage.OUTPUTS -> "Audio Outputs"
         AudiophileAudioPage.OUTPUT_ROUTE -> when {
-            route == null -> "Audio Output"
+            route == null -> "Audio Outputs"
             route.id == AudioOutputRouteId.USB_EXCLUSIVE &&
                 settings.outputDriver == com.music.bitchord.playback.audio.drivers.OutputDriver.USB_SYSTEM_BIT_PERFECT ->
                 settings.outputDriver.label
@@ -103,109 +140,224 @@ fun AudiophileAudioSettingsScreen(
         AudiophileAudioPage.BIT_PERFECT -> "Bit Perfect"
         AudiophileAudioPage.ADVANCED_TWEAKS -> "Advanced Tweaks"
     }
+    if (uiState.page == AudiophileAudioPage.AUDIO_INFO) {
+        AudioInfoDialog(
+            info = audioInfo,
+            qualityOptionsEnabled = settings.qualityOptionsEnabled,
+            onDismiss = callbacks.navigation.onBack,
+        )
+        return
+    }
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = { AudiophileTopBar(title, callbacks.navigation.onBack) },
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            AudioSettingsTopBar(
+                title = if (searchOpen) "Search Audio" else title,
+                onBack = callbacks.navigation.onBack,
+                onSearchClick = {
+                    searchOpen = !searchOpen
+                    if (!searchOpen) searchQuery = ""
+                },
+                onCloseToPlayer = onCloseToPlayer,
+            )
+        },
     ) { contentPadding ->
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(contentPadding)
                 .navigationBarsPadding(),
         ) {
-            when (uiState.page) {
-                AudiophileAudioPage.HOME -> AudiophileHomePage(callbacks.navigation)
-                AudiophileAudioPage.AUDIO_INFO -> AudioInfoPage(
-                    info = audioInfo,
-                    qualityOptionsEnabled = settings.qualityOptionsEnabled,
+            if (searchOpen) {
+                AudioSettingsSearchField(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    onClose = { searchOpen = false },
                 )
-                AudiophileAudioPage.CROSSFADE_FADE_GAPLESS -> CrossfadeFadeGaplessSettingsPage(
-                    settings = settings.crossfadeFadeGapless,
-                    callbacks = callbacks.crossfadeFadeGapless,
+                AudioSettingsSearchResults(
+                    query = searchQuery,
+                    onOpenPage = {
+                        searchOpen = false
+                        searchQuery = ""
+                        callbacks.navigation.onOpenPage(it)
+                    },
+                    onOpenRoute = {
+                        searchOpen = false
+                        searchQuery = ""
+                        callbacks.navigation.onOpenOutputRoute(it)
+                    },
                 )
-                AudiophileAudioPage.REPLAY_GAIN -> ReplayGainSettingsPage(
-                    settings = settings.replayGain,
-                    callbacks = callbacks.replayGain,
-                )
-                AudiophileAudioPage.AUDIO_FOCUS -> AudioFocusSettingsPage(
-                    settings = settings.audioFocus,
-                    callbacks = callbacks.audioFocus,
-                )
-                AudiophileAudioPage.EQUALIZER -> EqualizerSettingsPage(
-                    settings = settings.equalizer,
-                    callbacks = callbacks.equalizer,
-                )
-                AudiophileAudioPage.RESAMPLER -> ResamplerSettingsPage(
-                    settings = settings.resampler,
-                    callbacks = callbacks.resampler,
-                )
-                AudiophileAudioPage.DIRECT_VOLUME_CONTROL -> DirectVolumeControlSettingsPage(
-                    settings = settings.directVolumeControl,
-                    callbacks = callbacks.directVolumeControl,
-                )
-                AudiophileAudioPage.OUTPUTS -> AudioOutputsSettingsPage(
-                    settings = settings,
-                    navigation = callbacks.navigation,
-                    callbacks = callbacks.outputs,
-                )
-                AudiophileAudioPage.OUTPUT_ROUTE -> if (route != null) {
-                    AudioOutputRouteSettingsPage(
-                        route = route,
-                        selectedDriver = settings.outputDriver,
-                        namedDeviceName = uiState.namedDeviceName,
+                return@Column
+            }
+            Box(modifier = Modifier.fillMaxSize()) {
+                when (uiState.page) {
+                    AudiophileAudioPage.HOME -> AudiophileHomePage(callbacks.navigation)
+                    AudiophileAudioPage.AUDIO_INFO -> Unit
+                    AudiophileAudioPage.CROSSFADE_FADE_GAPLESS -> CrossfadeFadeGaplessSettingsPage(
+                        settings = settings.crossfadeFadeGapless,
+                        callbacks = callbacks.crossfadeFadeGapless,
+                    )
+                    AudiophileAudioPage.REPLAY_GAIN -> ReplayGainSettingsPage(
+                        settings = settings.replayGain,
+                        callbacks = callbacks.replayGain,
+                    )
+                    AudiophileAudioPage.AUDIO_FOCUS -> AudioFocusSettingsPage(
+                        settings = settings.audioFocus,
+                        callbacks = callbacks.audioFocus,
+                    )
+                    AudiophileAudioPage.EQUALIZER -> EqualizerSettingsPage(
+                        settings = settings.equalizer,
+                        callbacks = callbacks.equalizer,
+                    )
+                    AudiophileAudioPage.RESAMPLER -> ResamplerSettingsPage(
+                        settings = settings.resampler,
+                        callbacks = callbacks.resampler,
+                    )
+                    AudiophileAudioPage.DIRECT_VOLUME_CONTROL -> DirectVolumeControlSettingsPage(
+                        settings = settings.directVolumeControl,
+                        callbacks = callbacks.directVolumeControl,
+                    )
+                    AudiophileAudioPage.OUTPUTS -> AudioOutputsSettingsPage(
+                        settings = settings,
                         navigation = callbacks.navigation,
                         callbacks = callbacks.outputs,
                     )
-                } else {
-                    UnavailableOutputPage(callbacks.navigation.onBack)
-                }
-                AudiophileAudioPage.OUTPUT_PROFILE -> if (route != null && profile != null) {
-                    OutputDeviceProfileSettingsPage(
-                        routeId = route.id,
-                        profile = profile,
-                        callbacks = callbacks.outputs,
+                    AudiophileAudioPage.OUTPUT_ROUTE -> if (route != null) {
+                        AudioOutputRouteSettingsPage(
+                            route = route,
+                            selectedDriver = settings.outputDriver,
+                            namedDeviceName = uiState.namedDeviceName,
+                            navigation = callbacks.navigation,
+                            callbacks = callbacks.outputs,
+                        )
+                    } else {
+                        AudioOutputsSettingsPage(
+                            settings = settings,
+                            navigation = callbacks.navigation,
+                            callbacks = callbacks.outputs,
+                        )
+                    }
+                    AudiophileAudioPage.OUTPUT_PROFILE -> when {
+                        route != null && profile != null -> OutputDeviceProfileSettingsPage(
+                            routeId = route.id,
+                            profile = profile,
+                            callbacks = callbacks.outputs,
+                        )
+                        route != null -> AudioOutputRouteSettingsPage(
+                            route = route,
+                            selectedDriver = settings.outputDriver,
+                            namedDeviceName = uiState.namedDeviceName,
+                            navigation = callbacks.navigation,
+                            callbacks = callbacks.outputs,
+                        )
+                        else -> AudioOutputsSettingsPage(
+                            settings = settings,
+                            navigation = callbacks.navigation,
+                            callbacks = callbacks.outputs,
+                        )
+                    }
+                    AudiophileAudioPage.BIT_PERFECT -> BitPerfectSettingsPage(
+                        settings = settings.bitPerfect,
+                        info = audioInfo,
+                        showMore = uiState.bitPerfectShowMore,
+                        callbacks = callbacks.bitPerfect,
                     )
-                } else {
-                    UnavailableOutputPage(callbacks.navigation.onBack)
+                    AudiophileAudioPage.ADVANCED_TWEAKS -> AdvancedTweaksSettingsPage(
+                        settings = settings.advancedTweaks,
+                        callbacks = callbacks.advancedTweaks,
+                        qualityOptionsEnabled = settings.qualityOptionsEnabled,
+                        qualityCallbacks = callbacks.qualityOptions,
+                    )
                 }
-                AudiophileAudioPage.BIT_PERFECT -> BitPerfectSettingsPage(
-                    settings = settings.bitPerfect,
-                    info = audioInfo,
-                    showMore = uiState.bitPerfectShowMore,
-                    callbacks = callbacks.bitPerfect,
-                )
-                AudiophileAudioPage.ADVANCED_TWEAKS -> AdvancedTweaksSettingsPage(
-                    settings = settings.advancedTweaks,
-                    callbacks = callbacks.advancedTweaks,
-                    qualityOptionsEnabled = settings.qualityOptionsEnabled,
-                    qualityCallbacks = callbacks.qualityOptions,
-                )
             }
         }
     }
 }
 
 @Composable
-private fun AudiophileTopBar(title: String, onBack: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surface) {
-        Row(
+private fun AudioSettingsSearchResults(
+    query: String,
+    onOpenPage: (AudiophileAudioPage) -> Unit,
+    onOpenRoute: (AudioOutputRouteId) -> Unit,
+) {
+    val results = AudioSettingsSearchIndex.search(query)
+    AudiophilePageList(modifier = Modifier.fillMaxSize()) {
+        if (results.isEmpty()) {
+            item {
+                Text(
+                    text = "No audio settings match \"$query\".",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else {
+            results.forEach { entry ->
+                item(key = entry.title + entry.subtitle) {
+                    AudioSettingNavRow(
+                        title = entry.title,
+                        subtitle = entry.subtitle,
+                        onClick = {
+                            entry.route?.let(onOpenRoute)
+                                ?: entry.page?.let(onOpenPage)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AudioInfoDialog(
+    info: AudioInfoState,
+    qualityOptionsEnabled: Boolean,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 4.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 18.dp)
+                .heightIn(max = 680.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = "Audio Info",
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 10.dp),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Close Audio Info")
+                    }
+                }
+                AudioInfoPage(
+                    info = info,
+                    qualityOptionsEnabled = qualityOptionsEnabled,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                )
             }
-            Text(
-                text = title,
-                modifier = Modifier.weight(1f).padding(end = 16.dp),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-            )
         }
     }
 }
@@ -214,58 +366,76 @@ private fun AudiophileTopBar(title: String, onBack: () -> Unit) {
 internal fun AudiophileHomePage(navigation: AudiophileNavigationCallbacks) {
     AudiophilePageList(modifier = Modifier.fillMaxSize()) {
         item {
-            AudiophileSection {
-                AudiophileNavigationRow(
-                    title = "Audio Info",
-                    subtitle = "Detailed info about the audio processing",
-                    onClick = navigation.onOpenAudioInfo,
-                )
-                AudiophileNavigationRow(
-                    title = "Crossfade, Fade, and Gapless",
-                    subtitle = "Crossfade options, fade type and length, gapless",
-                    onClick = navigation.onOpenCrossfadeFadeGapless,
-                )
-                AudiophileNavigationRow(
-                    title = "Replay Gain",
-                    subtitle = "Enable RG, set source, preamp values",
-                    onClick = navigation.onOpenReplayGain,
-                )
-                AudiophileNavigationRow(
-                    title = "Audio Focus",
-                    subtitle = "Pause/Resume/Duck volume on calls/notifications/start",
-                    onClick = navigation.onOpenAudioFocus,
-                )
-                AudiophileNavigationRow(
-                    title = "Equalizer",
-                    subtitle = "Equalizer settings, number of bands, frequencies",
-                    onClick = navigation.onOpenEqualizer,
-                )
-                AudiophileNavigationRow(
-                    title = "Resampler",
-                    subtitle = "Resampling/dither settings",
-                    onClick = navigation.onOpenResampler,
-                )
-                AudiophileNavigationRow(
-                    title = "Direct Volume Control (DVC)",
-                    subtitle = "DVC options, DVC for Bluetooth",
-                    onClick = navigation.onOpenDirectVolumeControl,
-                )
-                AudiophileNavigationRow(
-                    title = "Audio Outputs",
-                    subtitle = "Wired Headset, Bluetooth, USB, Chromecast, and other outputs",
-                    onClick = navigation.onOpenOutputs,
-                )
-                AudiophileNavigationRow(
-                    title = "Bit Perfect",
-                    subtitle = "64-bit audio pipeline, Perfect Bit Perfect",
-                    onClick = navigation.onOpenBitPerfect,
-                )
-                AudiophileNavigationRow(
-                    title = "Advanced Tweaks",
-                    subtitle = "Volume levels, MusicFX, equalizer/reverb presets reset",
-                    onClick = navigation.onOpenAdvancedTweaks,
-                )
-            }
+            AudioLeftBarCallout(
+                title = "Audio",
+                paragraphs = listOf(
+                    "Auris keeps the verified Stage 1 DSP and Stage 2 USB paths intact. " +
+                        "These pages only choose how the already-verified pipeline is configured.",
+                ),
+            )
+        }
+        item {
+            AudioSettingNavRow(
+                title = "Audio Info",
+                subtitle = "Detailed info about the audio processing and live pipeline telemetry. " +
+                    "Also available by long-press on the player meta badge.",
+                leadingIcon = Icons.Rounded.Info,
+                onClick = navigation.onOpenAudioInfo,
+            )
+            AudioSettingNavRow(
+                title = "Crossfade, Fade, and Gapless",
+                subtitle = "Crossfade options, fade type and length, gapless",
+                leadingIcon = Icons.Rounded.SwapHoriz,
+                onClick = navigation.onOpenCrossfadeFadeGapless,
+            )
+            AudioSettingNavRow(
+                title = "Replay Gain (RG)",
+                subtitle = "Enable RG, set source, preamp values",
+                leadingIcon = Icons.Rounded.VolumeUp,
+                onClick = navigation.onOpenReplayGain,
+            )
+            AudioSettingNavRow(
+                title = "Audio Focus",
+                subtitle = "Pause, resume and duck volume on calls, notifications and start",
+                leadingIcon = Icons.Rounded.Call,
+                onClick = navigation.onOpenAudioFocus,
+            )
+            AudioSettingNavRow(
+                title = "Equalizer",
+                subtitle = "Poweramp EQ hub, tone, compressor, reverb, AutoEQ",
+                leadingIcon = Icons.Rounded.GraphicEq,
+                onClick = navigation.onOpenEqualizer,
+            )
+            AudioSettingNavRow(
+                title = "Resampler & Dither",
+                subtitle = "SoX VHQ resampler cutoff, phase, target rate and integer dither",
+                leadingIcon = Icons.Rounded.Tune,
+                onClick = navigation.onOpenResampler,
+            )
+            AudioSettingNavRow(
+                title = "Direct Volume Control (DVC)",
+                subtitle = "DVC options, UAC2 hardware volume, DVC for Bluetooth",
+                leadingIcon = Icons.Rounded.VolumeUp,
+                onClick = navigation.onOpenDirectVolumeControl,
+            )
+            AudioSettingNavRow(
+                title = "Audio Outputs",
+                subtitle = "Wired headset, speaker, Bluetooth, USB DAC, Chromecast and other outputs",
+                leadingIcon = Icons.Rounded.Speaker,
+                onClick = navigation.onOpenOutputs,
+            )
+            AudioSettingNavRow(
+                title = "Bit Perfect",
+                subtitle = "64-bit audio pipeline, follow track sample rate, DSD, Perfect Bit Perfect",
+                leadingIcon = Icons.Rounded.CheckCircle,
+                onClick = navigation.onOpenBitPerfect,
+            )
+            AudioSettingNavRow(
+                title = "Advanced Tweaks",
+                subtitle = "Volume levels, USB quirks, audio focus force, preset resets",
+                leadingIcon = Icons.Rounded.Settings,
+                onClick = navigation.onOpenAdvancedTweaks,
+            )
         }
     }
 }
@@ -302,21 +472,5 @@ fun AudioInfoPage(
 private fun AudioInfoSection(title: String, entries: List<AudioInfoEntry>) {
     AudiophileSection(title = title) {
         entries.forEach { entry -> AudiophileValueRow(label = entry.label, value = entry.value) }
-    }
-}
-
-@Composable
-private fun UnavailableOutputPage(onBack: () -> Unit) {
-    AudiophilePageList(modifier = Modifier.fillMaxSize()) {
-        item {
-            AudiophileSection(title = "Output unavailable") {
-                Text(
-                    text = "This route or device is no longer available. Return to the output list and choose another device.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(onClick = onBack) { Text("Back to outputs") }
-            }
-        }
     }
 }

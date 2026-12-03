@@ -88,7 +88,3 @@ add_subdirectory(aurisdsp)
 # Real AAudio/OpenSL ES PCM-float endpoints used by AurisAudioOutputProvider.
 # Construction/open failures propagate to Media3; there is no silent fallback.
 add_subdirectory(native_outputs)
-
-# JamesDSP's native engine, running in-process on BitChord's own Float32
-# playback stream. See jamesdsp/CMakeLists.txt and JamesDspProcessor.kt.
-add_subdirectory(jamesdsp)

@@ -120,7 +120,7 @@ class AudioFidelityTest {
         )
 
         assertEquals(100 - 12 - 12, result.score)
-        assertTrue(result.deductions.any { it.label.contains("cannot carry") })
+        assertTrue(result.deductions.any { it.label.contains("narrower") })
     }
 
     @Test
@@ -171,19 +171,6 @@ class AudioFidelityTest {
     }
 
     @Test
-    fun disconnectedJamesDspNoLongerDeducts() {
-        val result = AudioFidelity.assess(
-            AudioFidelity.Inputs(
-                routeKind = AudioRouting.Kind.USB,
-                outputExact = true,
-                jamesDspActive = true, // stale switch from a disconnected stage
-            ),
-        )
-        assertFalse(result.deductions.any { it.label.contains("JamesDSP") })
-        assertFalse(result.activeEffects.any { it.contains("JamesDSP") })
-    }
-
-    @Test
     fun theListenersOwnVolumeOnTheSamplesIsDeducted() {
         // A bit-perfect route gives up the mixer's gain, so the app puts the
         // level back on the samples. That is a change to the samples, and
@@ -200,5 +187,37 @@ class AudioFidelityTest {
 
         assertEquals(100 - 4, result.score)
         assertTrue(result.deductions.any { it.label.contains("volume") })
+    }
+
+    @Test
+    fun `dsp running at the same depth is not an encoding loss`() {
+        val result = AudioFidelity.assess(
+            AudioFidelity.Inputs(
+                routeKind = AudioRouting.Kind.USB,
+                exclusiveUsbActive = true,
+                outputExact = false,
+                sourceBitDepth = 24,
+                outputBitDepth = 24,
+                equalizerActive = true,
+            ),
+        )
+
+        assertFalse(result.deductions.any { it.label.contains("depth") })
+        assertTrue(result.deductions.any { it.label == "Equalizer" })
+    }
+
+    @Test
+    fun `a truly narrower output is deducted`() {
+        val result = AudioFidelity.assess(
+            AudioFidelity.Inputs(
+                routeKind = AudioRouting.Kind.USB,
+                exclusiveUsbActive = true,
+                outputExact = false,
+                sourceBitDepth = 24,
+                outputBitDepth = 16,
+            ),
+        )
+
+        assertTrue(result.deductions.any { it.label.contains("depth") })
     }
 }

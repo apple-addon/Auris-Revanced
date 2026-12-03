@@ -73,6 +73,7 @@ private fun navigationCallbacks(
                 if (parent == uiState.page) onExit() else open(parent)
             }
         },
+        onOpenPage = ::open,
         onOpenAudioInfo = { open(AudiophileAudioPage.AUDIO_INFO) },
         onOpenCrossfadeFadeGapless = { open(AudiophileAudioPage.CROSSFADE_FADE_GAPLESS) },
         onOpenReplayGain = { open(AudiophileAudioPage.REPLAY_GAIN) },
@@ -414,6 +415,9 @@ private fun advancedTweaksCallbacks(
         onReferenceModeEnabledChange = { value -> update { it.copy(referenceModeEnabled = value) } },
         onReferenceModeChange = { value -> update { it.copy(referenceMode = value) } },
         onUsbVolumeLockEnabledChange = { value -> update { it.copy(usbVolumeLockEnabled = value) } },
+        onUsbSoftwareVolumeEnabledChange = { value ->
+            update { it.copy(usbSoftwareVolumeEnabled = value) }
+        },
         onUsbGainCompensationEnabledChange = { value ->
             update { it.copy(usbGainCompensationEnabled = value) }
         },

@@ -153,7 +153,7 @@ private fun bitExactVerdict(
     // running. What is left to report is whether the source encoding survived
     // the sink and whether the system's own mixer was taken out of the path.
     dspBypassed && outputExact && mixerBitPerfect ->
-        "Yes (bit-perfect: JamesDSP and system mixer bypassed)"
+        "Yes (bit-perfect: DSP and system mixer bypassed)"
     dspBypassed && outputExact ->
         "Yes (DSP bypassed; the system mixer may resample)"
     dspBypassed -> "No — bit-perfect requested, ${outputExactDetail ?: "the route cannot carry the source"}"
@@ -238,7 +238,6 @@ fun AudioPipelineDialog(
     val simulatedAtmos by AppSettings.simulatedAtmos.collectAsStateWithLifecycle()
     val loudnessNormalization by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
     val singLevel by AppSettings.singLevel.collectAsStateWithLifecycle()
-    val jamesDspEnabled by AppSettings.jamesDspEnabled.collectAsStateWithLifecycle()
     val dsdOutputMode by AppSettings.dsdOutputMode.collectAsStateWithLifecycle()
     val qualityOptions by AppSettings.qualityOptions.collectAsStateWithLifecycle()
     val referenceMode by AppSettings.referenceEngineMode.collectAsStateWithLifecycle()
@@ -375,6 +374,16 @@ fun AudioPipelineDialog(
                 else -> "${nerdStats?.channels} (Surround)"
             }
 
+            val sourceDepth = nerdStats?.bitDepth
+            val outputDepth = when {
+                outputStatus.exclusiveUsbActive -> outputStatus.exclusiveUsbDetail
+                    ?.let { Regex("(\\d+)-bit").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull() }
+                outputStatus.actualEncoding == AudioFormat.ENCODING_PCM_FLOAT -> 32
+                outputStatus.actualEncoding == AudioFormat.ENCODING_PCM_24BIT_PACKED -> 24
+                outputStatus.actualEncoding == AudioFormat.ENCODING_PCM_32BIT -> 32
+                outputStatus.actualEncoding == AudioFormat.ENCODING_PCM_16BIT -> 16
+                else -> null
+            }
             val fidelity = AudioFidelity.assess(
                 AudioFidelity.Inputs(
                     routeKind = outputStatus.routeKind,
@@ -382,6 +391,8 @@ fun AudioPipelineDialog(
                     directPlaybackActual = outputStatus.directPlaybackActual,
                     bitPerfectMixerActive = outputStatus.bitPerfectMixer?.active == true,
                     outputExact = outputStatus.outputExact,
+                    sourceBitDepth = sourceDepth,
+                    outputBitDepth = outputDepth,
                     dspAvailable = outputStatus.dspAvailable,
                     dspBypassed = outputStatus.dspBypassed,
                     loudnessActive = loudnessNormalization && outputStatus.loudnessGainDb != null,
@@ -389,7 +400,6 @@ fun AudioPipelineDialog(
                     spatialActive = spatialAudio,
                     simAtmosActive = simulatedAtmos,
                     vocalCutActive = singLevel > 0.001f,
-                    jamesDspActive = jamesDspEnabled,
                     dsd = dsdRateHz != null,
                     volumeInSoftware = outputStatus.volumeApplication ==
                         VolumeApplication.APP_SOFTWARE && outputStatus.volumeGain < 0.999f,

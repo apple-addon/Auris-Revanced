@@ -8,32 +8,33 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.music.bitchord.ui.audio.components.AudioLeftBarCallout
+import com.music.bitchord.ui.audio.components.AudioPillChipFlowRow
+import com.music.bitchord.ui.audio.components.AudioRestoreDefaultsRow
+import com.music.bitchord.ui.audio.components.AudioSettingNavRow
+import com.music.bitchord.ui.audio.components.AudioSliderRow
+import com.music.bitchord.ui.audio.components.AudioSwitchRow
+import com.music.bitchord.ui.audio.components.AudioSettingsDivider
+import com.music.bitchord.ui.audio.theme.AudioSettingsTokens
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -55,14 +56,19 @@ internal fun AudiophileSection(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Column(modifier = modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    Column(modifier = modifier.fillMaxWidth()) {
         if (title != null) {
             Text(
                 text = title,
-                modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 4.dp),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(
+                    start = AudioSettingsTokens.screenPadding,
+                    end = AudioSettingsTokens.screenPadding,
+                    top = AudioSettingsTokens.sectionTopPadding,
+                    bottom = AudioSettingsTokens.sectionBottomPadding,
+                ),
+                fontSize = AudioSettingsTokens.overlineSize,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         content()
@@ -78,35 +84,14 @@ internal fun AudiophileSwitchRow(
     subtitle: String? = null,
     enabled: Boolean = true,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .toggleable(
-                    value = checked,
-                    enabled = enabled,
-                    role = Role.Switch,
-                    onValueChange = onCheckedChange,
-                )
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            AudiophileRowText(
-                title = label,
-                subtitle = subtitle,
-                enabled = enabled,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(
-                checked = checked,
-                onCheckedChange = null,
-                enabled = enabled,
-            )
-        }
-        AudiophileRowDivider()
-    }
+    AudioSwitchRow(
+        title = label,
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        subtitle = subtitle,
+        enabled = enabled,
+    )
 }
 
 @Composable
@@ -118,34 +103,13 @@ internal fun AudiophileNavigationRow(
     value: String? = null,
     enabled: Boolean = true,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(enabled = enabled, onClick = onClick)
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            AudiophileRowText(
-                title = title,
-                subtitle = listOfNotNull(subtitle, value).joinToString("\n").takeIf(String::isNotEmpty),
-                enabled = enabled,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = if (enabled) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                },
-            )
-        }
-        AudiophileRowDivider()
-    }
+    AudioSettingNavRow(
+        title = title,
+        subtitle = listOfNotNull(subtitle, value).joinToString("\n").takeIf(String::isNotEmpty),
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+    )
 }
 
 @Composable
@@ -156,53 +120,26 @@ internal fun AudiophileValueRow(
     subtitle: String? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        AudiophileRowText(
-            title = label,
-            subtitle = listOfNotNull(subtitle, value).joinToString("\n").takeIf(String::isNotEmpty),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-        )
-        AudiophileRowDivider()
-    }
-}
-
-@Composable
-private fun AudiophileRowText(
-    title: String,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    enabled: Boolean = true,
-) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (enabled) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            },
-        )
-        if (subtitle != null) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AudioSettingsTokens.screenPadding, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
             Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (enabled) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                },
+                text = label,
+                fontSize = AudioSettingsTokens.titleSize,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = listOfNotNull(subtitle, value).joinToString("\n"),
+                fontSize = AudioSettingsTokens.subtitleSize,
+                lineHeight = AudioSettingsTokens.subtitleLineHeight,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        AudioSettingsDivider()
     }
-}
-
-@Composable
-private fun AudiophileRowDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(start = 16.dp),
-        thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-    )
 }
 
 /** Poweramp-style single-choice row: one-way radio semantics with a selected check. */
@@ -225,17 +162,35 @@ internal fun AudiophileSelectionRow(
                     role = Role.RadioButton,
                     onClick = onSelect,
                 )
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(
+                    horizontal = AudioSettingsTokens.screenPadding,
+                    vertical = 12.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AudiophileRowText(
-                title = label,
-                subtitle = subtitle,
-                enabled = enabled,
+            Column(
                 modifier = Modifier.weight(1f),
-            )
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text(
+                    text = label,
+                    fontSize = AudioSettingsTokens.titleSize,
+                    color = if (enabled) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    },
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        fontSize = AudioSettingsTokens.subtitleSize,
+                        lineHeight = AudioSettingsTokens.subtitleLineHeight,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (selected) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
@@ -248,7 +203,7 @@ internal fun AudiophileSelectionRow(
                 )
             }
         }
-        AudiophileRowDivider()
+        AudioSettingsDivider()
     }
 }
 
@@ -268,7 +223,12 @@ internal fun <T> AudiophileSelectionGroup(
             label = label,
             subtitle = subtitle,
             enabled = enabled,
-            modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 4.dp),
+            modifier = Modifier.padding(
+                start = AudioSettingsTokens.screenPadding,
+                end = AudioSettingsTokens.screenPadding,
+                top = 12.dp,
+                bottom = 4.dp,
+            ),
         )
         options.forEach { option ->
             AudiophileSelectionRow(
@@ -281,7 +241,6 @@ internal fun <T> AudiophileSelectionGroup(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun <T> AudiophileChoiceChips(
     label: String,
@@ -294,25 +253,22 @@ internal fun <T> AudiophileChoiceChips(
     subtitle: String? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AudioSettingsTokens.screenPadding, vertical = 12.dp),
+        ) {
             AudiophileChoiceHeading(label = label, subtitle = subtitle, enabled = enabled)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                options.forEach { option ->
-                    FilterChip(
-                        selected = selected == option,
-                        onClick = { onSelect(option) },
-                        label = { Text(optionLabel(option)) },
-                        enabled = enabled,
-                        shape = CircleShape,
-                    )
-                }
-            }
+            AudioPillChipFlowRow(
+                options = options,
+                selected = selected,
+                onSelect = onSelect,
+                modifier = Modifier.padding(top = 10.dp),
+                enabled = enabled,
+                optionLabel = optionLabel,
+            )
         }
-        AudiophileRowDivider()
+        AudioSettingsDivider()
     }
 }
 
@@ -325,15 +281,15 @@ internal fun AudiophileBooleanChoiceRow(
     subtitle: String? = null,
     enabled: Boolean = true,
 ) {
-    AudiophileChoiceChips(
-        label = label,
-        options = listOf(true, false),
-        selected = checked,
-        onSelect = onCheckedChange,
+    // A two-state setting is a switch. Auto/Enable/Disable pills are reserved
+    // for settings that really have three states.
+    AudioSwitchRow(
+        title = label,
+        checked = checked,
+        onCheckedChange = onCheckedChange,
         modifier = modifier,
-        optionLabel = { value -> if (value) "Enable" else "Disable" },
-        enabled = enabled,
         subtitle = subtitle,
+        enabled = enabled,
     )
 }
 
@@ -344,10 +300,10 @@ private fun AudiophileChoiceHeading(
     enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyLarge,
+            fontSize = AudioSettingsTokens.titleSize,
             color = if (enabled) {
                 MaterialTheme.colorScheme.onSurface
             } else {
@@ -357,7 +313,8 @@ private fun AudiophileChoiceHeading(
         if (subtitle != null) {
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                fontSize = AudioSettingsTokens.subtitleSize,
+                lineHeight = AudioSettingsTokens.subtitleLineHeight,
                 color = if (enabled) {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 } else {
@@ -383,18 +340,20 @@ internal fun AudiophileIntSliderRow(
 ) {
     require(step > 0) { "step must be positive" }
     val intervals = ((range.last - range.first) / step).coerceAtLeast(1)
-    AudiophileSliderFrame(label, valueText, subtitle, modifier) {
-        Slider(
-            value = value.coerceIn(range).toFloat(),
-            onValueChange = { raw ->
-                val snapped = range.first + ((raw - range.first) / step).roundToInt() * step
-                onValueChange(snapped.coerceIn(range))
-            },
-            valueRange = range.first.toFloat()..range.last.toFloat(),
-            steps = steps ?: (intervals - 1).coerceAtLeast(0),
-            enabled = enabled,
-        )
-    }
+    AudioSliderRow(
+        title = label,
+        valueText = valueText,
+        value = value.coerceIn(range).toFloat(),
+        valueRange = range.first.toFloat()..range.last.toFloat(),
+        onValueChange = { raw ->
+            val snapped = range.first + ((raw - range.first) / step).roundToInt() * step
+            onValueChange(snapped.coerceIn(range))
+        },
+        modifier = modifier,
+        steps = steps ?: (intervals - 1).coerceAtLeast(0),
+        hint = subtitle,
+        enabled = enabled,
+    )
 }
 
 @Composable
@@ -409,57 +368,17 @@ internal fun AudiophileFloatSliderRow(
     enabled: Boolean = true,
     subtitle: String? = null,
 ) {
-    AudiophileSliderFrame(label, valueText, subtitle, modifier) {
-        Slider(
-            value = value.coerceIn(range.start, range.endInclusive),
-            onValueChange = onValueChange,
-            valueRange = range,
-            steps = steps,
-            enabled = enabled,
-        )
-    }
-}
-
-@Composable
-private fun AudiophileSliderFrame(
-    label: String,
-    valueText: String,
-    subtitle: String?,
-    modifier: Modifier,
-    slider: @Composable () -> Unit,
-) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = label,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    text = valueText,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            slider()
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        AudiophileRowDivider()
-    }
+    AudioSliderRow(
+        title = label,
+        valueText = valueText,
+        value = value,
+        valueRange = range,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        steps = steps,
+        hint = subtitle,
+        enabled = enabled,
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -469,34 +388,34 @@ internal fun AudiophileBadges(
     modifier: Modifier = Modifier,
 ) {
     FlowRow(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = AudioSettingsTokens.screenPadding, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         badges.forEach { badge ->
             val container = when (badge.tone) {
                 AudioStatusBadgeTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerHighest
-                AudioStatusBadgeTone.ACTIVE -> MaterialTheme.colorScheme.secondaryContainer
-                AudioStatusBadgeTone.SUCCESS -> MaterialTheme.colorScheme.tertiaryContainer
+                AudioStatusBadgeTone.ACTIVE -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                AudioStatusBadgeTone.SUCCESS -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
                 AudioStatusBadgeTone.WARNING -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
                 AudioStatusBadgeTone.ERROR -> MaterialTheme.colorScheme.errorContainer
             }
             val content = when (badge.tone) {
                 AudioStatusBadgeTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
-                AudioStatusBadgeTone.ACTIVE -> MaterialTheme.colorScheme.onSecondaryContainer
-                AudioStatusBadgeTone.SUCCESS -> MaterialTheme.colorScheme.onTertiaryContainer
+                AudioStatusBadgeTone.ACTIVE,
+                AudioStatusBadgeTone.SUCCESS,
+                -> MaterialTheme.colorScheme.primary
                 AudioStatusBadgeTone.WARNING,
                 AudioStatusBadgeTone.ERROR,
                 -> MaterialTheme.colorScheme.onErrorContainer
             }
-            Surface(
-                shape = MaterialTheme.shapes.small,
-                color = container,
-            ) {
+            Surface(shape = CircleShape, color = container) {
                 Text(
                     text = badge.label,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                    fontSize = 12.sp,
                     color = content,
                 )
             }
@@ -508,15 +427,25 @@ internal fun AudiophileBadges(
 internal fun AudiophileRestoreButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    label: String = "Restore defaults",
+    label: String = "Restore Defaults",
 ) {
-    TextButton(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-    ) {
-        Icon(Icons.Rounded.Restore, contentDescription = null)
-        Text(text = label, modifier = Modifier.padding(start = 8.dp))
-    }
+    AudioRestoreDefaultsRow(onClick = onClick, modifier = modifier, label = label)
+}
+
+/** Kept for call sites that render a left-bar note rather than a card. */
+@Composable
+internal fun AudiophileCallout(
+    paragraphs: List<String>,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    isWarning: Boolean = false,
+) {
+    AudioLeftBarCallout(
+        paragraphs = paragraphs,
+        modifier = modifier,
+        title = title,
+        isWarning = isWarning,
+    )
 }
 
 internal fun formatMilliseconds(value: Int): String = when {

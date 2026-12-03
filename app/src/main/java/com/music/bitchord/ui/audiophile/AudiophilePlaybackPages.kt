@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.audiophile
 
+import com.music.bitchord.ui.audio.components.AudioRotaryKnobRow
+
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -185,24 +187,24 @@ private fun ReplayGainModeSection(settings: ReplayGainState, callbacks: ReplayGa
 private fun ReplayGainPreampSection(settings: ReplayGainState, callbacks: ReplayGainCallbacks) {
     val enabled = settings.mode != ReplayGainMode.OFF
     AudiophileSection(title = "Preamp") {
-        AudiophileFloatSliderRow(
-            label = "RG preamp",
-            value = settings.rgPreampDb,
-            range = -15f..15f,
-            steps = 299,
-            valueText = formatDb(settings.rgPreampDb),
-            enabled = enabled,
+        AudioRotaryKnobRow(
+            title = "RG preamp",
             subtitle = "Applied to songs which contain Replay Gain information.",
+            value = settings.rgPreampDb,
+            valueRange = -15f..15f,
+            valueLabel = formatDb(settings.rgPreampDb),
+            enabled = enabled,
             onValueChange = callbacks.onRgPreampDbChange,
+            onReset = { callbacks.onRgPreampDbChange(0f) },
         )
-        AudiophileFloatSliderRow(
-            label = "Preamp for songs without RG info",
+        AudioRotaryKnobRow(
+            title = "Preamp for songs without RG info",
             value = settings.noRgPreampDb,
-            range = -15f..15f,
-            steps = 299,
-            valueText = formatDb(settings.noRgPreampDb),
+            valueRange = -15f..15f,
+            valueLabel = formatDb(settings.noRgPreampDb),
             enabled = enabled,
             onValueChange = callbacks.onNoRgPreampDbChange,
+            onReset = { callbacks.onNoRgPreampDbChange(0f) },
         )
     }
 }

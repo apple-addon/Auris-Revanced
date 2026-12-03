@@ -111,6 +111,13 @@ class ExclusiveUsbOutput(
     @Volatile private var lastWriteElapsedMs = 0L
     @Volatile private var writingInProgress = false
     @Volatile private var paused = false
+    /**
+     * The listener's transport state, independent of the lifetime of any one
+     * usbdevfs session. A DAC hot-plug tears the session down and opens a new
+     * one while the player may be paused; the new session must inherit that
+     * pause instead of starting in the playing state and draining buffers.
+     */
+    @Volatile private var transportPaused = false
     private var featureVolume: UacFeatureVolume? = null
     /** True when the DAC answered GET_CUR for its clock during this session. */
     @Volatile private var clockReadbackSupported = false
@@ -303,10 +310,12 @@ class ExclusiveUsbOutput(
      */
     fun setPaused(value: Boolean) {
         if (!value) revalidateClockOnResume()
+        transportPaused = value
         paused = value
         if (value) {
             lastWriteElapsedMs = 0L
         }
+        Log.i(TAG, "exclusive transport paused=$value active=$active queued=$queuedBytes")
         synchronized(pcmLock) {
             pcmLock.notifyAll()
         }
@@ -436,6 +445,7 @@ class ExclusiveUsbOutput(
         buffer: ByteBuffer,
         presentationTimeUs: Long,
         isFloatBuffer: Boolean = useFloatWrite,
+        rawPcmEncoding: Int = sourceEncoding,
     ): Boolean {
         if (!buffer.hasRemaining()) return true
         if (paused) return false
@@ -454,29 +464,72 @@ class ExclusiveUsbOutput(
             startMediaTimeUs = presentationTimeUs.coerceAtLeast(0L)
             startMediaTimeNeedsInit = false
         }
-        val gain = softwareGain()
-        val chunk = if (isFloatBuffer) {
+        // Slice the sink's buffer into a few milliseconds each. The writer
+        // checks pause and the listener's level between slices, so a stop or
+        // a volume step is heard now rather than after the whole buffer has
+        // been submitted to the DAC. The samples stay unscaled in the queue;
+        // gain is applied at write time so a level change also covers audio
+        // that was decoded ahead of the DAC.
+        val bytesPerSample = when {
+            isFloatBuffer -> Float.SIZE_BYTES
+            rawPcmEncoding == C.ENCODING_PCM_16BIT -> 2
+            rawPcmEncoding == C.ENCODING_PCM_24BIT -> 3
+            else -> 4
+        }
+        val frameBytes = (bytesPerSample * configuredChannelCount).coerceAtLeast(1)
+        val framesPerSlice = (configuredRateHz / 200).coerceAtLeast(24)
+        val sliceBytes = (framesPerSlice * frameBytes).coerceAtLeast(frameBytes)
+        val chunks = ArrayList<QueuedPcm>(4)
+        if (isFloatBuffer) {
             val floats = FloatArray(size / Float.SIZE_BYTES)
             buffer.order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(floats)
             buffer.position(buffer.limit())
-            ExclusivePcmGain.apply(floats, gain)
-            QueuedPcm(floats, null, 0, size)
+            val samplesPerSlice = (framesPerSlice * configuredChannelCount).coerceAtLeast(1)
+            var offset = 0
+            while (offset < floats.size) {
+                val count = minOf(samplesPerSlice, floats.size - offset)
+                val part = if (offset == 0 && count == floats.size) {
+                    floats
+                } else {
+                    floats.copyOfRange(offset, offset + count)
+                }
+                chunks += QueuedPcm(part, null, 0, count * Float.SIZE_BYTES)
+                offset += count
+            }
         } else {
-            val encoding = writeRawEncoding(sourceEncoding)
+            val encoding = writeRawEncoding(rawPcmEncoding)
             if (encoding < 0) return false
             val bytes = ByteArray(size)
             buffer.get(bytes)
-            if (!activeDsd && gain < 1f - 1e-6f && gain >= 0f) {
-                scalePcmBytes(bytes, encoding, gain)
+            if (activeDsd) {
+                chunks += QueuedPcm(null, bytes, encoding, size)
+            } else {
+                var offset = 0
+                while (offset < bytes.size) {
+                    var count = minOf(sliceBytes, bytes.size - offset)
+                    // Keep every slice frame-aligned; only the tail can be short.
+                    if (offset + count < bytes.size) {
+                        count -= count % frameBytes
+                        if (count <= 0) count = minOf(sliceBytes, bytes.size - offset)
+                    }
+                    val part = if (offset == 0 && count == bytes.size) {
+                        bytes
+                    } else {
+                        bytes.copyOfRange(offset, offset + count)
+                    }
+                    chunks += QueuedPcm(null, part, encoding, count)
+                    offset += count
+                }
             }
-            QueuedPcm(null, bytes, encoding, size)
         }
         synchronized(pcmLock) {
             // A pause that lands mid-copy must not drop a buffer the caller
             // already handed over; the writer waits while paused anyway.
             if (writerStop) return false
-            pcmQueue.addLast(chunk)
-            queuedBytes += size
+            for (chunk in chunks) {
+                pcmQueue.addLast(chunk)
+                queuedBytes += chunk.byteSize
+            }
             pcmLock.notifyAll()
         }
         return true
@@ -515,7 +568,7 @@ class ExclusiveUsbOutput(
             // Seek only flushes the sink. ExoPlayer does not call play()
             // again, so a pause flag left set here means every later buffer
             // is refused and the DAC stays silent while the bar moves on.
-            paused = false
+            paused = transportPaused
             pcmLock.notifyAll()
         }
     }
@@ -534,7 +587,7 @@ class ExclusiveUsbOutput(
         if (running.isAlive) return false
         if (!running.start()) return false
         synchronized(lock) {
-            paused = false
+            paused = transportPaused
             mediaTimeBaseFrames = running.framesWritten
         }
         Log.i(TAG, "seek rearmed clock=${running.framesWritten} startUs=$startMediaTimeUs")
@@ -557,7 +610,7 @@ class ExclusiveUsbOutput(
             pcmQueue.clear()
             queuedBytes = 0
             flushRequested = true
-            paused = false
+            paused = transportPaused
             pcmLock.notifyAll()
         }
         synchronized(lock) {
@@ -654,7 +707,7 @@ class ExclusiveUsbOutput(
                     clockMatched = true
                     clockReadbackSupported = true
                 }
-                paused = false
+                paused = transportPaused
                 startMediaTimeNeedsInit = true
                 mediaTimeBaseFrames = reuse.framesWritten
                 lastClockCheckMs = SystemClock.elapsedRealtime()
@@ -838,7 +891,7 @@ class ExclusiveUsbOutput(
         active = true
         lastFailureReason = null
         lastFailureRetryable = false
-        paused = false
+        paused = transportPaused
         startMediaTimeNeedsInit = true
         startMediaTimeUs = 0L
         mediaTimeBaseFrames = 0L
@@ -884,7 +937,7 @@ class ExclusiveUsbOutput(
             TAG,
             "decent USB started ${usbDevice.productName} ${effectiveSampleRate}Hz " +
                 "alt=$alt wireBits=$wireBits reported=$reported clockMatched=$clockMatched " +
-                "hardwareVolume=$hardwareVolume",
+                "hardwareVolume=$hardwareVolume transportPaused=$transportPaused",
         )
 
         ensureVolumeObserverLocked()
@@ -1100,6 +1153,16 @@ class ExclusiveUsbOutput(
             maybeApplyVolume()
             maybeReapplyDacLevel()
             if (!target.isAlive) break
+            // Software level is applied here, not when the buffer was queued:
+            // a slider move then covers decoded-ahead audio immediately.
+            val gain = softwareGain()
+            if (!activeDsd && gain < 1f - 1e-6f) {
+                if (next.floats != null) {
+                    ExclusivePcmGain.apply(next.floats, gain)
+                } else if (next.raw != null && next.encoding != 0) {
+                    scalePcmBytes(next.raw, next.encoding, gain)
+                }
+            }
             writingInProgress = true
             lastWriteElapsedMs = SystemClock.elapsedRealtime()
             try {
@@ -1216,7 +1279,7 @@ class ExclusiveUsbOutput(
         startMediaTimeNeedsInit = true
         startMediaTimeUs = 0L
         mediaTimeBaseFrames = 0L
-        paused = false
+        paused = transportPaused
         if (closeDevice) unregisterVolumeObserverLocked()
     }
 

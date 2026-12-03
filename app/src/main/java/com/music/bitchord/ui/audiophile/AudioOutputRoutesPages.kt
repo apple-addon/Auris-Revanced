@@ -2,12 +2,21 @@ package com.music.bitchord.ui.audiophile
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.SettingsInputComponent
+import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.music.bitchord.playback.audio.drivers.OutputDriver
+import com.music.bitchord.ui.audio.components.AudioLeftBarCallout
+import com.music.bitchord.ui.audio.components.AudioSettingNavRow
 
 @Composable
 fun AudioOutputsSettingsPage(
@@ -16,19 +25,91 @@ fun AudioOutputsSettingsPage(
     callbacks: OutputSettingsCallbacks,
     modifier: Modifier = Modifier,
 ) {
+    // Device rows are canonical, independent of which driver is selected:
+    // AudioTrack owns the Speaker/Wired/Bluetooth/Other profiles, USB Exclusive
+    // owns the DAC profile, and Cast owns its own route.
+    val localRoute = settings.outputs.firstOrNull { it.id == AudioOutputRouteId.AUDIO_TRACK }
+    val usbRoute = settings.outputs.firstOrNull { it.id == AudioOutputRouteId.USB_EXCLUSIVE }
+    val castRoute = settings.outputs.firstOrNull { it.id == AudioOutputRouteId.CHROMECAST }
+    val deviceRows = buildList {
+        fun addKind(route: AudioOutputRouteState?, kind: OutputDeviceKind) {
+            if (route == null) return
+            val profile = route.profiles.firstOrNull { it.kind == kind } ?: return
+            add(Triple(route, profile, outputDeviceIcon(kind)))
+        }
+        addKind(localRoute, OutputDeviceKind.SPEAKER)
+        addKind(localRoute, OutputDeviceKind.WIRED_HEADSET)
+        addKind(localRoute, OutputDeviceKind.BLUETOOTH)
+        addKind(usbRoute, OutputDeviceKind.USB_DAC)
+        addKind(castRoute, OutputDeviceKind.CHROMECAST)
+        addKind(localRoute, OutputDeviceKind.OTHER)
+    }
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
-        settings.outputs.forEach { route ->
-            item(key = route.id.name) {
-                AudioOutputRouteSummary(route, settings.outputDriver, navigation, callbacks)
+        item {
+            AudioLeftBarCallout(
+                title = "Per-output profiles",
+                paragraphs = listOf(
+                    "Auris may use different audio output drivers depending on the connected output device. " +
+                        "Each output keeps its own independent driver, sample rate and bit-perfect profile.",
+                ),
+            )
+        }
+        item {
+            deviceRows.forEach { (route, profile, icon) ->
+                AudioSettingNavRow(
+                    title = profile.name,
+                    subtitle = "${outputRouteDriverLabel(route, settings.outputDriver)} · ${profile.connectionStatus.label}",
+                    leadingIcon = icon,
+                    badgeText = if (profile.enabled) "Active" else null,
+                    onClick = {
+                        if (profile.id.isNotBlank()) {
+                            navigation.onOpenOutputProfile(route.id, profile.id)
+                        } else {
+                            navigation.onOpenOutputRoute(route.id)
+                        }
+                    },
+                )
             }
         }
         item {
-            AudiophileRestoreButton(
-                onClick = callbacks.onRestoreAllOutputs,
-                label = "Restore all output defaults",
-            )
+            AudiophileSection(title = "Output Drivers") {
+                settings.outputs
+                    .filter { it.id != AudioOutputRouteId.CHROMECAST }
+                    .forEach { route ->
+                        AudiophileSelectionRow(
+                            label = "Use ${outputRouteDriverLabel(route, settings.outputDriver)}",
+                            subtitle = route.id.description,
+                            selected = route.enabled,
+                            onSelect = { callbacks.onRouteSelected(route.id) },
+                        )
+                    }
+            }
+        }
+        item {
+            AudiophileSection(title = "Other") {
+                AudioSettingNavRow(
+                    title = "Advanced Tweaks",
+                    subtitle = "Volume levels, USB quirks, audio focus force and preset resets",
+                    onClick = navigation.onOpenAdvancedTweaks,
+                )
+                AudiophileRestoreButton(
+                    onClick = callbacks.onRestoreAllOutputs,
+                    label = "Restore Defaults",
+                )
+            }
         }
     }
+}
+
+private fun outputDeviceIcon(kind: OutputDeviceKind) = when (kind) {
+    OutputDeviceKind.SPEAKER -> Icons.Rounded.Speaker
+    OutputDeviceKind.WIRED_HEADSET -> Icons.Rounded.Headphones
+    OutputDeviceKind.BLUETOOTH -> Icons.Rounded.Bluetooth
+    OutputDeviceKind.USB_DAC -> Icons.Rounded.SettingsInputComponent
+    OutputDeviceKind.CHROMECAST -> Icons.Rounded.Cast
+    OutputDeviceKind.OTHER,
+    OutputDeviceKind.NAMED,
+    -> Icons.Rounded.MoreHoriz
 }
 
 @Composable

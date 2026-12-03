@@ -27,7 +27,6 @@ import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
 import com.music.bitchord.playback.reference.paws.PawsTrace
-import com.music.bitchord.playback.audio.JamesDspConfig
 import com.music.bitchord.playback.audio.drivers.DsdOutputMode
 import com.music.bitchord.playback.audio.drivers.OutputDriver
 import com.music.bitchord.ui.audiophile.AudiophileAudioState
@@ -890,34 +889,6 @@ object AppSettings {
      * makes the row say that preset's name again instead of "Custom" forever.
      */
     val equalizerPreset = MutableStateFlow(EqualizerPreset.FLAT)
-
-    // ---- JamesDSP ---------------------------------------------------------
-    //
-    // A second, native tone/space stage after BitChord's own equaliser. It is
-    // deliberately opt-in and neutral by default: bass, widening, tube drive
-    // and reverb all start at zero, so turning the engine on alone does not
-    // change the sound beyond its final safety limiter. See
-    // `JamesDspProcessor` for why this runs in-process rather than capturing
-    // the audio session.
-    val jamesDspEnabled = MutableStateFlow(false)
-
-    /** Auto bass boost, 0..15 dB. Zero means the effect is bypassed. */
-    val jamesDspBassGainDb = MutableStateFlow(0f)
-
-    /** Stereo widening, 0 or 20..80. Zero means bypassed. */
-    val jamesDspStereoLevel = MutableStateFlow(0f)
-
-    /** Vacuum-tube harmonic drive, 0..100. Zero means bypassed. */
-    val jamesDspTubeLevel = MutableStateFlow(0f)
-
-    /** -1 is off; otherwise an SF2 reverb preset index (0..18). */
-    val jamesDspReverbPreset = MutableStateFlow(-1)
-
-    /** Pre-level trim, -15..+15 dB. */
-    val jamesDspPreGainDb = MutableStateFlow(0f)
-
-    /** Final limiter, at -1 dBFS. Off leaves only the engine's 0 dB clamp. */
-    val jamesDspLimiter = MutableStateFlow(true)
 
     val playbackSpeed = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
@@ -2077,15 +2048,6 @@ object AppSettings {
         equalizerBalance.value = prefs.getFloat(KEY_EQ_BALANCE, 0f).coerceIn(-1f, 1f)
         equalizerBands.value = readEqualizerBands()
         equalizerPreset.value = EqualizerPreset.matching(equalizerBands.value)
-        jamesDspEnabled.value = prefs.getBoolean(KEY_JAMESDSP_ENABLED, false)
-        jamesDspBassGainDb.value = prefs.getFloat(KEY_JAMESDSP_BASS_DB, 0f).coerceIn(0f, 15f)
-        jamesDspStereoLevel.value = JamesDspConfig.safeStereoLevel(
-            prefs.getFloat(KEY_JAMESDSP_STEREO, 0f),
-        )
-        jamesDspTubeLevel.value = prefs.getFloat(KEY_JAMESDSP_TUBE, 0f).coerceIn(0f, 100f)
-        jamesDspReverbPreset.value = prefs.getInt(KEY_JAMESDSP_REVERB, -1).coerceIn(-1, 18)
-        jamesDspPreGainDb.value = prefs.getFloat(KEY_JAMESDSP_PREGAIN_DB, 0f).coerceIn(-15f, 15f)
-        jamesDspLimiter.value = prefs.getBoolean(KEY_JAMESDSP_LIMITER, true)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
@@ -2753,46 +2715,6 @@ object AppSettings {
     fun setEqualizerEnabled(value: Boolean) {
         equalizerEnabled.value = value
         prefs.edit().putBoolean(KEY_EQ_ENABLED, value).apply()
-    }
-
-    fun setJamesDspEnabled(value: Boolean) {
-        jamesDspEnabled.value = value
-        prefs.edit().putBoolean(KEY_JAMESDSP_ENABLED, value).apply()
-    }
-
-    fun setJamesDspBassGain(value: Float) {
-        val clamped = value.coerceIn(0f, 15f)
-        jamesDspBassGainDb.value = clamped
-        prefs.edit().putFloat(KEY_JAMESDSP_BASS_DB, clamped).apply()
-    }
-
-    fun setJamesDspStereoLevel(value: Float) {
-        val clamped = JamesDspConfig.safeStereoLevel(value)
-        jamesDspStereoLevel.value = clamped
-        prefs.edit().putFloat(KEY_JAMESDSP_STEREO, clamped).apply()
-    }
-
-    fun setJamesDspTubeLevel(value: Float) {
-        val clamped = value.coerceIn(0f, 100f)
-        jamesDspTubeLevel.value = clamped
-        prefs.edit().putFloat(KEY_JAMESDSP_TUBE, clamped).apply()
-    }
-
-    fun setJamesDspReverbPreset(value: Int) {
-        val clamped = value.coerceIn(-1, 18)
-        jamesDspReverbPreset.value = clamped
-        prefs.edit().putInt(KEY_JAMESDSP_REVERB, clamped).apply()
-    }
-
-    fun setJamesDspPreGain(value: Float) {
-        val clamped = value.coerceIn(-15f, 15f)
-        jamesDspPreGainDb.value = clamped
-        prefs.edit().putFloat(KEY_JAMESDSP_PREGAIN_DB, clamped).apply()
-    }
-
-    fun setJamesDspLimiter(value: Boolean) {
-        jamesDspLimiter.value = value
-        prefs.edit().putBoolean(KEY_JAMESDSP_LIMITER, value).apply()
     }
 
     fun setEqualizerMode(value: EqualizerMode) {
@@ -4282,13 +4204,6 @@ object AppSettings {
     private const val KEY_EQ_FOCUSED = "equalizer_focused"
     private const val KEY_EQ_BALANCE = "equalizer_balance"
     private const val KEY_EQ_BANDS = "equalizer_bands"
-    private const val KEY_JAMESDSP_ENABLED = "jamesdsp_enabled"
-    private const val KEY_JAMESDSP_BASS_DB = "jamesdsp_bass_db"
-    private const val KEY_JAMESDSP_STEREO = "jamesdsp_stereo_level"
-    private const val KEY_JAMESDSP_TUBE = "jamesdsp_tube_level"
-    private const val KEY_JAMESDSP_REVERB = "jamesdsp_reverb_preset"
-    private const val KEY_JAMESDSP_PREGAIN_DB = "jamesdsp_pregain_db"
-    private const val KEY_JAMESDSP_LIMITER = "jamesdsp_limiter"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_APP_UI = "app_ui"

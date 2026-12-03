@@ -70,6 +70,12 @@ private fun UsbAdvancedSection(settings: AdvancedTweaksState, callbacks: Advance
             onCheckedChange = callbacks.onUsbVolumeLockEnabledChange,
         )
         AudiophileSwitchRow(
+            label = "Software volume",
+            subtitle = "Apply the player level to the samples and keep the DAC knob fixed. Off uses the DAC's own volume control.",
+            checked = settings.usbSoftwareVolumeEnabled,
+            onCheckedChange = callbacks.onUsbSoftwareVolumeEnabledChange,
+        )
+        AudiophileSwitchRow(
             label = "USB Gain Compensation",
             subtitle = "Compensate for a fixed DAC or amplifier gain without altering per-output headroom.",
             checked = settings.usbGainCompensationEnabled,

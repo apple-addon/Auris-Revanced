@@ -40,6 +40,10 @@ object AudioFidelity {
         val bitPerfectMixerActive: Boolean = false,
         /** Whether the output encoding carries the decoder's samples intact. */
         val outputExact: Boolean = false,
+        /** Source bit depth, when the lossless stream states it. */
+        val sourceBitDepth: Int? = null,
+        /** Actual wire/route bit depth, when measured. */
+        val outputBitDepth: Int? = null,
         /** False when the stream is a compressed bitstream the DSP never sees. */
         val dspAvailable: Boolean = true,
         /** True when the listener deliberately took every DSP stage out. */
@@ -48,7 +52,6 @@ object AudioFidelity {
         val equalizerActive: Boolean = false,
         val spatialActive: Boolean = false,
         val vocalCutActive: Boolean = false,
-        val jamesDspActive: Boolean = false,
         val simAtmosActive: Boolean = false,
         /** DSD has no native output path here, so it is always converted to PCM. */
         val dsd: Boolean = false,
@@ -117,8 +120,14 @@ object AudioFidelity {
         if (!inputs.exclusiveUsbActive && inputs.routeKind == AudioRouting.Kind.BLUETOOTH) {
             deductions += Deduction("Bluetooth re-encodes the stream", BLUETOOTH_CODEC_POINTS)
         }
-        if (inputs.dspAvailable && !inputs.outputExact) {
-            deductions += Deduction("Output cannot carry the source encoding", NARROW_ENCODING_POINTS)
+        val narrowedOutput = when {
+            !inputs.dspAvailable -> false
+            inputs.sourceBitDepth != null && inputs.outputBitDepth != null ->
+                inputs.outputBitDepth < inputs.sourceBitDepth
+            else -> !inputs.outputExact
+        }
+        if (narrowedOutput) {
+            deductions += Deduction("Output depth is narrower than the source", NARROW_ENCODING_POINTS)
         }
         if (inputs.volumeInSoftware) {
             deductions += Deduction(
@@ -156,9 +165,8 @@ object AudioFidelity {
                 if (inputs.vocalCutActive) {
                     add("Vocal cut" to VOCAL_CUT_POINTS)
                 }
-                // JamesDSP is deliberately absent: it was disconnected from the
-                // active processor chain (Stage-1), so a stale enabled flag
-                // must not penalize a path it no longer touches.
+                // There is no native tone stage any more, so no stale switch
+                // from one can penalize a path it does not touch.
                 if (inputs.simAtmosActive) {
                     add("Simulated Dolby Atmos" to SPATIAL_POINTS)
                 }

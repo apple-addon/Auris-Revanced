@@ -52,6 +52,13 @@ data class PlayerState(
     val song: Song? = null,
     val isPlaying: Boolean = false,
     /**
+     * What the play/pause control should show: the listener's intent, not the
+     * momentary renderer state. `isPlaying` is false during source resolution
+     * and buffering even though the player is already trying to play, which
+     * made the button show "play" and turned a pause tap into another play.
+     */
+    val transportActive: Boolean = false,
+    /**
      * The playhead. A field rather than a value: its identity never changes, so
      * carrying it here costs no invalidation — see [PlaybackPosition].
      */
@@ -396,6 +403,8 @@ class PlayerReads internal constructor(
 
     val song: Song? by derived { it.song }
     val isPlaying: Boolean by derived { it.isPlaying }
+    /** Play intent for the transport glyph, including buffering. */
+    val transportActive: Boolean by derived { it.transportActive }
     val durationMs: Long by derived { it.durationMs }
     val error: String? by derived { it.error }
     val isLoading: Boolean by derived { it.isLoading }
@@ -466,6 +475,8 @@ fun rememberPlayerReads(controller: MediaController?): PlayerReads {
             state = state.copy(
                 song = item?.toSong(),
                 isPlaying = player.isPlaying,
+                transportActive = player.playWhenReady &&
+                    player.playbackState != Player.STATE_ENDED,
                 durationMs = playbackDurationMs(
                     player.duration,
                     item?.claimedDurationMs() ?: 0L,

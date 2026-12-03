@@ -113,7 +113,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Strip symbol tables from our own CMake-built .so (ffmpeg/jamesdsp/
+        // Strip symbol tables from our own CMake-built .so (ffmpeg/
         // analysis/dsd/usb). The big prebuilt libs arrive already stripped.
         ndk {
             debugSymbolLevel = "none"

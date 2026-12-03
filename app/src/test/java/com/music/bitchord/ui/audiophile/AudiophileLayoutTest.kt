@@ -44,10 +44,10 @@ class AudiophileLayoutTest {
         val titles = listOf(
             "Audio Info",
             "Crossfade, Fade, and Gapless",
-            "Replay Gain",
+            "Replay Gain (RG)",
             "Audio Focus",
             "Equalizer",
-            "Resampler",
+            "Resampler & Dither",
             "Direct Volume Control (DVC)",
             "Audio Outputs",
             "Bit Perfect",
@@ -124,7 +124,7 @@ class AudiophileLayoutTest {
     }
 
     @Test
-    fun `boolean pills are honest enable disable choices without auto`() {
+    fun `two state booleans are switches not enable disable pills`() {
         compose.setContent {
             MaterialTheme {
                 AudiophileBooleanChoiceRow(
@@ -140,12 +140,12 @@ class AudiophileLayoutTest {
         }
 
         compose.onNodeWithText("Auto").assertDoesNotExist()
-        compose.onNodeWithText("Enable").performClick()
+        compose.onNodeWithText("Enable").assertDoesNotExist()
+        compose.onNodeWithText("Disable").assertDoesNotExist()
+        compose.onNodeWithText("64-bit Pipeline").performClick()
         assertTrue(settings.bitPerfect.pipeline64Enabled)
-        compose.onNodeWithText("Enable").assertIsSelected()
-        compose.onNodeWithText("Disable").performClick()
+        compose.onNodeWithText("64-bit Pipeline").performClick()
         assertFalse(settings.bitPerfect.pipeline64Enabled)
-        compose.onNodeWithText("Disable").assertIsSelected()
     }
 
     @Test
@@ -197,6 +197,46 @@ class AudiophileLayoutTest {
             settings.outputs.filter { it.enabled && it.id != AudioOutputRouteId.CHROMECAST }.map { it.id },
         )
         assertTrue(settings.outputs.first { it.id == AudioOutputRouteId.CHROMECAST }.enabled)
+    }
+
+    @Test
+    fun `inactive output route still opens its editable page`() {
+        settings = settings.copy(
+            outputs = settings.outputs.map { route ->
+                if (route.id == AudioOutputRouteId.USB_EXCLUSIVE) {
+                    route.copy(
+                        available = false,
+                        status = OutputConnectionStatus.DISCONNECTED,
+                    )
+                } else {
+                    route
+                }
+            },
+        )
+        uiState = uiState.copy(
+            page = AudiophileAudioPage.OUTPUT_ROUTE,
+            selectedRouteId = AudioOutputRouteId.USB_EXCLUSIVE,
+        )
+        showScreen(AudiophileAudioPage.OUTPUT_ROUTE)
+
+        compose.onNodeWithText("Output unavailable").assertDoesNotExist()
+        compose.onNodeWithText("USB Exclusive Output").assertExists()
+    }
+
+    @Test
+    fun `chromecast profile exposes no local dac dsd or dvc controls`() {
+        uiState = uiState.copy(
+            page = AudiophileAudioPage.OUTPUT_PROFILE,
+            selectedRouteId = AudioOutputRouteId.CHROMECAST,
+            selectedProfileId = "chromecast",
+        )
+        showScreen(AudiophileAudioPage.OUTPUT_PROFILE)
+
+        compose.onNodeWithText("Output unavailable").assertDoesNotExist()
+        compose.onNodeWithText("No DVC").assertDoesNotExist()
+        compose.onNodeWithText("64-bit Pipeline").assertDoesNotExist()
+        compose.onNodeWithText("DSD Remastering").assertDoesNotExist()
+        compose.onNodeWithText("Output Device").assertExists()
     }
 
     private fun showScreen(page: AudiophileAudioPage) {

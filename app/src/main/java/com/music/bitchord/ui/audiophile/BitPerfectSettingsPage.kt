@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.audiophile
 
+import com.music.bitchord.ui.audio.components.AudioRotaryKnobRow
+
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
@@ -138,15 +140,15 @@ internal fun BitPerfectControls(
         onCheckedChange = onDsdRemaster48kFamilyEnabledChange,
         enabled = settings.dsdRemasteringEnabled,
     )
-    AudiophileFloatSliderRow(
-        label = "Remaster gain",
+    AudioRotaryKnobRow(
+        title = "DSD Remaster Gain",
         value = settings.dsdRemasterGainDb,
-        range = -6f..0f,
-        steps = 59,
-        valueText = formatDb(settings.dsdRemasterGainDb),
+        valueRange = -6f..0f,
+        valueLabel = formatDb(settings.dsdRemasterGainDb),
         enabled = settings.dsdRemasteringEnabled,
-        subtitle = "Factory default: -2.0 dB.",
+        subtitle = "Factory default: -2.0 dB. Double-tap or long-press to reset.",
         onValueChange = onDsdRemasterGainDbChange,
+        onReset = { onDsdRemasterGainDbChange(-2f) },
     )
     AudiophileBooleanChoiceRow(
         label = "Perfect Bit Perfect",

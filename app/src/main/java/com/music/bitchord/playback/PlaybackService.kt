@@ -3,6 +3,8 @@ package com.music.bitchord.playback
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.hardware.usb.UsbConstants
+import android.hardware.usb.UsbManager
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
@@ -664,10 +666,7 @@ class PlaybackService : MediaLibraryService() {
     private val graphRouter by lazy {
         UnifiedAudioGraphRouter(
             arbiter = usbArbiter,
-            usbPresent = {
-                val dac = usbDacMonitor.state.value.dac
-                dac?.hasUsbPeripheral == true && dac.usbPermissionGranted
-            },
+            usbPresent = { usbDacAttached() },
         )
     }
 
@@ -715,6 +714,18 @@ class PlaybackService : MediaLibraryService() {
     private val replayGainSamples = ConcurrentHashMap<String, ReplayGainSample>()
     private val outputDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
+            // A USB DAC is adopted by the running sink on its next buffer.
+            // Rebuilding the player here reloads the current source — on a
+            // slow addon that is exactly the "loading again" gap after the
+            // DAC is plugged in, and it also loses the prepared position.
+            if (addedDevices.any { AudioRouting.kindOf(it.type) == AudioRouting.Kind.USB }) {
+                if (player != null) {
+                    ensureUsbPermission()
+                    exclusiveUsb.setWanted(exclusiveUsbWanted())
+                    publishExclusiveUsbAvailability()
+                    return
+                }
+            }
             // Plugging something in moves the music to it. Always — a choice
             // made an hour ago about the speaker is not a standing instruction
             // to ignore the headphones now going in, and there is no row in the
@@ -724,6 +735,17 @@ class PlaybackService : MediaLibraryService() {
             requestOutputReconfiguration()
         }
         override fun onAudioDevicesRemoved(removedDevices: Array<AudioDeviceInfo>) {
+            // The sink already falls back when its usbdevfs stream dies. A
+            // rebuild here would reload the track for an unplug, and forgetting
+            // a chosen DAC would emit through AudioRouting.selectedId and cause
+            // the same rebuild indirectly.
+            if (removedDevices.any { AudioRouting.kindOf(it.type) == AudioRouting.Kind.USB } &&
+                player != null
+            ) {
+                exclusiveUsb.setWanted(exclusiveUsbWanted())
+                publishExclusiveUsbAvailability()
+                return
+            }
             // A chosen output that has been unplugged is no longer a choice.
             // Left set, its id matches nothing — and ids are reused, so it
             // would eventually match whatever device the framework hands that
@@ -1128,9 +1150,12 @@ class PlaybackService : MediaLibraryService() {
          */
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             // usbdevfs has no AudioTrack to pause; the writer's own gate has
-            // to follow the listener's transport state. playWhenReady stays
-            // true while buffering, so this does not lock out seek pre-fill.
-            if (AppSettings.bitPerfect.value) exclusiveUsb.setPaused(!playWhenReady)
+            // to follow the listener's transport state in UNIFIED_MASTER too,
+            // not only PURE_BIT_PERFECT. Track it even before a DAC exists:
+            // a hot-plug opens a new session while the player may already be
+            // paused, and that session must inherit the pause instead of
+            // starting the DAC on its own.
+            exclusiveUsb.setPaused(!playWhenReady)
             // PURE_BIT_PERFECT owns focus here: duck becomes pause, and a real
             // user pause releases the request (a focus-caused pause keeps it).
             if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) {
@@ -1872,6 +1897,10 @@ class PlaybackService : MediaLibraryService() {
         // History pings fire once a track is actually audible — both when
         // playback starts and when the queue moves on while already playing.
         lastRepeatMode = exoPlayer.repeatMode
+        // The listener can move to a player that is already paused; no
+        // playWhenReady callback follows for that move, so seed the shared
+        // usbdevfs gate from the player taking over.
+        exclusiveUsb.setPaused(!exoPlayer.playWhenReady)
         exoPlayer.addListener(playbackListener)
     }
 
@@ -8086,7 +8115,7 @@ class PlaybackService : MediaLibraryService() {
                         AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT,
                 )
                 // Stage-1 legacy isolation: the custom processor array is EMPTY —
-                // legacy built-in EQ, the DspChain DSP processors and JamesDSP are
+                // legacy built-in EQ and the DspChain DSP processors are
                 // hard-disconnected from the active DefaultAudioSink chain and only
                 // live in the isolated DspChain upstream of this sink. The only
                 // processors that may touch audio here are SilenceSkipping and
@@ -8129,10 +8158,8 @@ class PlaybackService : MediaLibraryService() {
             // them for the same reason: it belongs to the listener and
             // the whole session, while the transition filter belongs to
             // one handoff and has to have the last word on it.
-            // Stage-1: the legacy EQ/DSP/JamesDSP stages are hard-disconnected
-            // from this active chain; only the unified graph's PAWS tap runs.
-            // JamesDSP is not even constructed or updated any more — it is gone
-            // from the active processor chain and its telemetry.
+            // Stage-1: the legacy EQ/DSP stages are hard-disconnected from
+            // this active chain; only the unified graph's PAWS tap runs.
             val dspChain = DspChain(
                 sing = sing,
                 spatial = spatial,
@@ -8166,6 +8193,10 @@ class PlaybackService : MediaLibraryService() {
                         // descriptor check also covers the brief route
                         // transition during a PURE -> UNIFIED rebuild.
                         preferredUsbIntegerEncoding()
+                    } else if (route == UnifiedAudioGraphRouter.GraphRoute.HIBY_DIRECT) {
+                        // OtHiByTrackUtils has no verified float formatType;
+                        // only PCM16/24-packed/32 with formatType=1.
+                        PcmEncoding.PCM_16BIT
                     } else if (AppSettings.outputDriver.value in NATIVE_PCM_DRIVERS) {
                         // The native endpoints accept interleaved Float32 only.
                         PcmEncoding.PCM_FLOAT
@@ -8623,21 +8654,29 @@ class PlaybackService : MediaLibraryService() {
      * the monitor directly means a grant that arrives mid-track is picked up
      * by the sink's per-buffer adoption attempt.
      */
-    private fun exclusiveUsbWanted(): Boolean {
-        // The sink-level usbdevfs session is the only path that can carry the
-        // full integer depth: DefaultAudioSink has float/16-bit only. Use it
-        // whenever a granted DAC is present in either engine mode, unless the
-        // listener explicitly picked a non-USB driver.
-        val modeWantsUsb = AppSettings.bitPerfect.value ||
+    private fun exclusiveUsbWanted(): Boolean = usbPathRequested() && usbDacAttached()
+
+    /** Whether the selected mode/profile asks for the userspace USB path. */
+    private fun usbPathRequested(): Boolean =
+        AppSettings.bitPerfect.value ||
             AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER ||
             AppSettings.outputDriver.value == OutputDriver.USB_EXCLUSIVE
-        return modeWantsUsb && usbDacAttached()
-    }
 
     /** Granted USB DAC present, independent of the momentarily active graph route. */
     private fun usbDacAttached(): Boolean {
-        val dac = usbDacMonitor.state.value.dac ?: return false
-        return dac.hasUsbPeripheral && dac.usbPermissionGranted
+        val dac = usbDacMonitor.state.value.dac
+        if (dac?.hasUsbPeripheral == true && dac.usbPermissionGranted) return true
+        // The monitor can lag a player rebuild or a permission grant. Ask the
+        // USB bus directly before declaring that no DAC is attached: a stale
+        // false here drops the route to AudioFlinger and resamples 44.1 to 48.
+        val manager = getSystemService(UsbManager::class.java) ?: return false
+        val device = manager.deviceList.values.firstOrNull { dev ->
+            (0 until dev.interfaceCount).any { index ->
+                runCatching { dev.getInterface(index).interfaceClass }.getOrNull() ==
+                    UsbConstants.USB_CLASS_AUDIO
+            }
+        } ?: return false
+        return runCatching { manager.hasPermission(device) }.getOrDefault(false)
     }
 
     /**
@@ -8731,6 +8770,14 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun shouldEnableFloatOutput(): Boolean {
+        // HiBy's OtHiByTrackUtils accepts verified integer PCM only. Letting
+        // DefaultAudioSink convert the delegate target to Float32 makes the
+        // provider reject it and the track skip.
+        if (graphRouter.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.HIBY_DIRECT ||
+            graphRouter.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.CASCADE
+        ) {
+            return false
+        }
         // Keep decoder output at Float32 even when a USB DAC is attached. A
         // 24-bit ALAC/FLAC must not be decoded to PCM16 before the sink sees
         // it; PrecisionAudioSink then quantizes the same samples to the USB
@@ -8841,8 +8888,10 @@ class PlaybackService : MediaLibraryService() {
                 )
                 // UNIFIED_MASTER with a granted DAC also uses the sink-level
                 // usbdevfs session: it is the only path that can carry 24/32-bit
-                // integer PCM. Arm it before the forced rebuild configures the
-                // new sink.
+                // integer PCM. Ask for the grant if this is the first launch
+                // with a persisted USB profile, then arm the session before
+                // the forced rebuild configures the new sink.
+                if (usbPathRequested()) ensureUsbPermission()
                 exclusiveUsb.setWanted(exclusiveUsbWanted())
                 applyPawsCrossfadeGuard()
                 graphRouter.currentRoute()
@@ -9024,6 +9073,27 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         scope.launch {
+            // The DAC hardware control is not always reachable (or the listener
+            // asked to keep the DAC knob fixed). Apply the player level to the
+            // shared usbdevfs session immediately, not only on the next buffer.
+            AppSettings.playerVolume.collect { level ->
+                exclusiveUsb.setListenerLevel(level)
+            }
+        }
+        scope.launch {
+            // Software volume is the default. It keeps the DAC knob fixed and
+            // puts the listener's level on the samples. USB Volume Lock also
+            // selects this path for compatibility with existing profiles.
+            combine(
+                AppSettings.audiophileAudioState,
+                AppSettings.hibyUsbVolumeLock,
+            ) { state, locked ->
+                state.advancedTweaks.usbSoftwareVolumeEnabled || locked
+            }.distinctUntilChanged().collect { software ->
+                exclusiveUsb.setForceSoftwareVolume(software)
+            }
+        }
+        scope.launch {
             AppSettings.bitPerfect.collect { enabled ->
                 if (enabled) ensureUsbPermission()
                 exclusiveUsb.setWanted(exclusiveUsbWanted())
@@ -9039,8 +9109,14 @@ class PlaybackService : MediaLibraryService() {
                 .map { st -> st.dac?.let { Triple(it.vendorId, it.productId, it.usbPermissionGranted) } }
                 .distinctUntilChanged()
                 .collect {
-                    if (AppSettings.bitPerfect.value) ensureUsbPermission()
-                    exclusiveUsb.setWanted(exclusiveUsbWanted())
+                    if (usbPathRequested()) ensureUsbPermission()
+                    val usbWanted = exclusiveUsbWanted()
+                    exclusiveUsb.setWanted(usbWanted)
+                    // Do NOT rebuild the players here. This state emits on
+                    // every USB/audio-device callback; rebuilding on it aborted
+                    // the source load and skipped tracks. A grant that arrives
+                    // mid-track is adopted by the sink; a fresh app start has
+                    // the grant before configure.
                     if (!AppSettings.bitPerfect.value) {
                         lastUsbAvailabilityDetail = null
                         AudioOutputStatus.publishExclusiveUsb(active = false, detail = null)

@@ -18,15 +18,10 @@ import com.music.bitchord.playback.reference.paws.PawsNativeProcessor
  * Composite DSP chain executing BitChord's custom audio processors in their canonical sequence:
  *
  * AudioBlock(Float32) -> VocalCutProcessor -> SpatialAudioProcessor -> EqualizerProcessor
- *   -> JamesDspProcessor -> TransitionFilterProcessor -> LoudnessProcessor -> AudioBlock(Float32)
+ *   -> TransitionFilterProcessor -> LoudnessProcessor -> AudioBlock(Float32)
  *
  * Sing's vocal cut runs first: it removes the center the other stages would
  * otherwise widen, equalise and level along with everything else.
- *
- * JamesDSP runs after the equaliser and before the per-track transition and
- * loudness stages. It is a tone/space stage here, not a second output chain:
- * its own limiter protects the boosts it applies, then LoudnessProcessor has
- * the last word on level. It is bypassed entirely when switched off.
  *
  * Operates purely on in-place Float32 audio blocks without intermediate fixed-point quantization,
  * preserving full dynamic range and headroom.
@@ -51,14 +46,13 @@ class DspChain(
     val spatial: SpatialAudioProcessor = SpatialAudioProcessor(),
     val simAtmos: SimulatedAtmosProcessor = SimulatedAtmosProcessor(),
     val equalizer: EqualizerProcessor = EqualizerProcessor(),
-    val jamesDsp: JamesDspProcessor = JamesDspProcessor(),
     val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
     val loudness: LoudnessProcessor = LoudnessProcessor(),
     val paws: PawsNativeProcessor = PawsNativeProcessor(),
     private val exactEq: AurisDspProcessor = AurisDspProcessor(),
     /**
      * Stage-1 legacy isolation: when true the legacy built-in EQ, the custom
-     * DSP processors and JamesDSP are hard-disconnected from the active
+     * DSP processors are hard-disconnected from the active
      * chain — only the unified graph's PAWS/HiBy/S32_LE cascade (via
      * UnifiedAudioGraphRouter) may touch audio. The chain PlaybackService
      * builds for the player sets this; direct test constructions keep the
@@ -88,7 +82,6 @@ class DspChain(
             spatial.configure(sampleRate, channelCount)
             simAtmos.configure(sampleRate, channelCount)
             equalizer.configure(sampleRate, channelCount)
-            jamesDsp.configure(sampleRate, channelCount)
             transition.configure(sampleRate, channelCount)
             loudness.configure(sampleRate, channelCount)
         }
@@ -138,8 +131,6 @@ class DspChain(
                 // or the S32_LE cascade) runs the PAWS tap.
                 AppSettings.unifiedMasterTopology.value != UnifiedMasterTopology.HIBY_ONLY)
 
-    private fun jamesDspSuppressed(): Boolean = pawsRequested()
-
     /** Whether the exact EQ has anything to apply, so the sink cannot skip it. */
     private fun exactEqActive(): Boolean {
         if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) return false
@@ -180,7 +171,6 @@ class DspChain(
             !simAtmos.enabled &&
             !equalizer.isEnabled &&
             !pawsRequested() &&
-            (jamesDspSuppressed() || !jamesDsp.isEnabled) &&
             !transition.isEngaged &&
             loudness.isParked()
     }
@@ -209,7 +199,7 @@ class DspChain(
         }
 
         if (isolateLegacy) {
-            // Stage-1: legacy EQ / custom DSP / JamesDSP are hard-disconnected
+            // Stage-1: legacy EQ and custom DSP are hard-disconnected
             // from the active chain. The exact RBJ cascade is the single EQ on
             // every route; PAWS keeps tone/limiter/stereo/reverb, and its
             // three-shape DSPI EQ is kept flat.
@@ -237,9 +227,8 @@ class DspChain(
         if (pawsRequested()) {
             ensurePawsConfigured(block)
             paws.process(block)
-        } else {
-            if (paws.isConfigured) paws.reset()
-            jamesDsp.process(block)
+        } else if (paws.isConfigured) {
+            paws.reset()
         }
         transition.process(block)
         loudness.process(block)
@@ -251,7 +240,6 @@ class DspChain(
         simAtmos.flush()
         spatial.flush()
         equalizer.flush()
-        jamesDsp.flush()
         exactEq.reset()
         if (pawsRequested()) {
             paws.flush()
@@ -269,7 +257,6 @@ class DspChain(
         spatial.reset()
         simAtmos.reset()
         equalizer.reset()
-        jamesDsp.reset()
         exactEq.reset()
         paws.reset()
         transition.reset()

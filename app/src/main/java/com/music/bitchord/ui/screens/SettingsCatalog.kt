@@ -84,7 +84,6 @@ object SettingsCatalog {
             "audio.seamless_quality_upgrades",
             "audio.auto_upgrade_local_storage",
             "audio.equalizer",
-            "audio.jamesdsp",
         ),
         SettingsCategory.PROVIDER to listOf(
             "provider.apple_master",
