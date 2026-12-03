@@ -4008,7 +4008,14 @@ class PlaybackService : MediaLibraryService() {
      * the song you are listening to, which is whichever one the session is on.
      */
     private fun setSessionOwner(target: ExoPlayer, owns: Boolean) {
-        target.setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ shouldHandleAudioFocus(owns))
+        val handleFocus = shouldHandleAudioFocus(owns)
+        // Leaving PURE_BIT_PERFECT: release the app-managed focus request
+        // before ExoPlayer asks for focus. If both requests are live, the
+        // framework delivers LOSS to the pure listener and that listener
+        // pauses the track — which is the pause heard when Perfect Bit
+        // Perfect was switched off mid-song.
+        if (owns && handleFocus) abandonPureFocus()
+        target.setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ handleFocus)
         target.setHandleAudioBecomingNoisy(owns)
     }
 
@@ -8876,6 +8883,12 @@ class PlaybackService : MediaLibraryService() {
                     "emit mode=$mode topology=${routing.topology} " +
                         "loadMode=${graphRouter.loadMode()} initial=$initialReferenceSettings",
                 )
+                // Leaving PURE must release the app-managed request before the
+                // engine load below (seconds on a cold module). The settings
+                // collector can re-enable ExoPlayer focus as soon as the mode
+                // lands; if the pure request is still held at that moment, the
+                // framework reports LOSS to it and it pauses the track.
+                if (mode != AudioEngineMode.PURE_BIT_PERFECT) abandonPureFocus()
                 withContext(Dispatchers.IO) {
                     if (mode == AudioEngineMode.UNIFIED_MASTER) {
                         // Module switches decide which real engines are needed;
@@ -8899,12 +8912,16 @@ class PlaybackService : MediaLibraryService() {
                 exclusiveUsb.setWanted(exclusiveUsbWanted())
                 applyPawsCrossfadeGuard()
                 graphRouter.currentRoute()
-                // Focus ownership follows the mode: leaving PURE releases the
-                // app-managed request, and both players re-apply their focus
-                // handling to the rebuilt audio attributes.
-                if (mode != AudioEngineMode.PURE_BIT_PERFECT) abandonPureFocus()
+                // Both players re-apply their focus handling to the rebuilt
+                // audio attributes.
                 player?.let { setSessionOwner(it, owns = true) }
                 spare?.let { setSessionOwner(it, owns = false) }
+                // Entering PURE while already playing must take the app-managed
+                // request now: onPlayWhenReadyChanged will not fire because the
+                // player stays playing.
+                if (mode == AudioEngineMode.PURE_BIT_PERFECT && player?.playWhenReady == true) {
+                    requestPureFocus()
+                }
                 // Reference processors open their PCM graph at sink configure;
                 // a same-encoding switch still needs a fresh renderer pair. The
                 // initial emission only loads the host: restoreQueue still owns
@@ -9107,7 +9124,10 @@ class PlaybackService : MediaLibraryService() {
                 if (enabled) ensureUsbPermission()
                 exclusiveUsb.setWanted(exclusiveUsbWanted())
                 publishExclusiveUsbAvailability()
-                requestOutputReconfiguration()
+                // The engine-mode flow owns the renderer rebuild. Rebuilding
+                // here as well raced it and captured the momentary pause from
+                // the first rebuild, leaving the player paused when Perfect
+                // Bit Perfect was switched off.
             }
         }
         scope.launch {
