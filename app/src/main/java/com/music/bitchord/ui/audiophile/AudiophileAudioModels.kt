@@ -1,6 +1,9 @@
 package com.music.bitchord.ui.audiophile
 
+import com.music.bitchord.playback.audio.drivers.DsdPackingMode
 import com.music.bitchord.playback.audio.drivers.OutputDriver
+import com.music.bitchord.playback.usb.UsbAsyncFeedbackMode
+import com.music.bitchord.playback.usb.UsbRateSwitchSequence
 
 /** Immutable snapshot for the complete Audio settings hierarchy. */
 data class AudiophileAudioState(
@@ -274,6 +277,10 @@ data class AdvancedTweaksState(
     val usbVolumeLockEnabled: Boolean = false,
     val usbGainCompensationEnabled: Boolean = false,
     val usbGainCompensationDb: Float = 0f,
+    val usbAsyncFeedbackMode: UsbAsyncFeedbackMode = UsbAsyncFeedbackMode.AUTO,
+    val usbRateSwitchSequence: UsbRateSwitchSequence = UsbRateSwitchSequence.STANDARD,
+    val usbPllSettleMs: Int = 35,
+    val dsdPackingMode: DsdPackingMode = DsdPackingMode.U32_BE,
     val volumeLevels: Int = 0,
     val volumeSteps: Int = 0,
     val musicFxEnabled: Boolean = false,

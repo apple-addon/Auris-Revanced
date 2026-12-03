@@ -12,6 +12,7 @@ import com.decent.usbaudio.DacQuirks
 import com.decent.usbaudio.Uac2ClockController
 import com.decent.usbaudio.UsbAudioDevice
 import com.decent.usbaudio.UsbAudioStream
+import com.music.bitchord.data.settings.AppSettings
 import java.nio.ByteBuffer
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -106,7 +107,15 @@ class DecentUsbAudioOutput(
         if (alt.second < wireBits) {
             fail("USB alt ${alt.first} narrows ${wireBits}-bit to ${alt.second}-bit at ${sampleRateHz} Hz")
         }
-        val quirk = DacQuirks.forDevice(device.vendorId, device.productId)
+        val tweaks = AppSettings.audiophileAudioState.value.advancedTweaks
+        val quirk = UsbQuirkPolicy.resolve(
+            base = DacQuirks.forDevice(device.vendorId, device.productId),
+            uacVersion = info.uacVersion,
+            hasFeedbackEndpoint = info.endpointFeedbackAddress > 0,
+            asyncFeedbackMode = tweaks.usbAsyncFeedbackMode,
+            rateSwitchSequence = tweaks.usbRateSwitchSequence,
+            settleDelayMs = tweaks.usbPllSettleMs,
+        )
         // Quirk-ordered SET_CUR <rate> + settle + GET_CUR verify. A write that
         // is not confirmed by read-back fails with the exact values.
         when (val rate = usbAudio.applyRateChange(sampleRateHz, alt.first, quirk)) {
@@ -127,6 +136,8 @@ class DecentUsbAudioOutput(
             info.dataInterval,
             info.feedbackPacketSize,
             info.feedbackInterval,
+            settleDelayMs = quirk.settleDelayMs,
+            continuousFeedback = quirk.continuousFeedback,
         )
         if (!stream.isReady) {
             stream.release()

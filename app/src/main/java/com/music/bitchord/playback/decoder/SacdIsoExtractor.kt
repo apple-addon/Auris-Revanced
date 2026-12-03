@@ -20,12 +20,15 @@ import com.music.bitchord.playback.dsd.DsdRawBlock
 import java.io.EOFException
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.ByteOrder
 
 /** Raw-DSD SACD extractor with an exact 75 Hz index and optional PCM fallback. */
 @UnstableApi
 class SacdIsoExtractor(
     private val trackIndex: Int = 0,
     private val transport: Transport = Transport.DOP,
+    /** Byte order of each 32-bit slot on Transport.RAW_UAC2. */
+    private val rawByteOrder: ByteOrder = ByteOrder.BIG_ENDIAN,
 ) : Extractor {
     enum class Transport { DOP, RAW_UAC2, PCM }
 
@@ -124,7 +127,7 @@ class SacdIsoExtractor(
                 write(packed, raw.timeUs)
             }
             Transport.RAW_UAC2 -> {
-                val packed = rawUac2.pack(raw.bytes)
+                val packed = rawUac2.pack(raw.bytes, byteOrder = rawByteOrder)
                 write(packed, raw.timeUs)
             }
             Transport.PCM -> {

@@ -1,5 +1,8 @@
 package com.music.bitchord.data.settings
 
+import com.music.bitchord.playback.audio.drivers.DsdPackingMode
+import com.music.bitchord.playback.usb.UsbAsyncFeedbackMode
+import com.music.bitchord.playback.usb.UsbRateSwitchSequence
 import com.music.bitchord.ui.audiophile.AdvancedTweaksState
 import com.music.bitchord.ui.audiophile.AudioFocusState
 import com.music.bitchord.ui.audiophile.AudioFocusDuckPolicy
@@ -274,6 +277,10 @@ internal fun encodeAudiophileSnapshot(state: AudiophileAudioState): String = sna
                 "usbLock" to value.usbVolumeLockEnabled.json,
                 "gainOn" to value.usbGainCompensationEnabled.json,
                 "gain" to value.usbGainCompensationDb.json,
+                "asyncFeedback" to value.usbAsyncFeedbackMode.name.json,
+                "rateSwitch" to value.usbRateSwitchSequence.name.json,
+                "pllSettle" to value.usbPllSettleMs.json,
+                "dsdPacking" to value.dsdPackingMode.name.json,
                 "levels" to value.volumeLevels.json,
                 "steps" to value.volumeSteps.json,
                 "musicFx" to value.musicFxEnabled.json,
@@ -372,6 +379,10 @@ internal fun decodeAudiophileSnapshot(encoded: String?): AudiophileAudioState = 
             usbVolumeLockEnabled = advanced.boolean("usbLock", false),
             usbGainCompensationEnabled = advanced.boolean("gainOn", false),
             usbGainCompensationDb = advanced.float("gain", 0f),
+            usbAsyncFeedbackMode = advanced.enumValue("asyncFeedback", UsbAsyncFeedbackMode.AUTO),
+            usbRateSwitchSequence = advanced.enumValue("rateSwitch", UsbRateSwitchSequence.STANDARD),
+            usbPllSettleMs = advanced.int("pllSettle", 35),
+            dsdPackingMode = advanced.enumValue("dsdPacking", DsdPackingMode.U32_BE),
             volumeLevels = advanced.int("levels", 0),
             volumeSteps = advanced.int("steps", 0),
             musicFxEnabled = advanced.boolean("musicFx", false),

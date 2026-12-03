@@ -1287,7 +1287,7 @@ class UsbAudioDevice private constructor(private val context: Context) {
             currentDevice?.vendorId ?: -1, currentDevice?.productId ?: -1,
         ),
     ): Uac2ClockController.RateResult {
-        val controller = Uac2ClockController(controlPort())
+        val controller = Uac2ClockController(controlPort(), settleMs = quirk.settleDelayMs)
         val layout = clockLayout()
         for (step in RateChangePlan.steps(quirk.altBeforeSetCur, targetAlt, quirk.settleDelayMs)) {
             when (step) {

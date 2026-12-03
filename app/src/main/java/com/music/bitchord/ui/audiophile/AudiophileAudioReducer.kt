@@ -265,6 +265,7 @@ fun BitPerfectSettingsState.normalized(): BitPerfectSettingsState = copy(
 
 fun AdvancedTweaksState.normalized(): AdvancedTweaksState = copy(
     usbGainCompensationDb = usbGainCompensationDb.finiteOr(0f).coerceIn(-12f, 12f),
+    usbPllSettleMs = usbPllSettleMs.coerceIn(0, 100),
     volumeLevels = volumeLevels.coerceIn(0, 256),
     volumeSteps = volumeSteps.coerceIn(0, 256),
     audioThreadPriority = audioThreadPriority.coerceIn(-2, 3),

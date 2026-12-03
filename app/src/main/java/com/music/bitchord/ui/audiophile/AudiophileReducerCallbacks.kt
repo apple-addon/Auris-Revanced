@@ -418,6 +418,10 @@ private fun advancedTweaksCallbacks(
             update { it.copy(usbGainCompensationEnabled = value) }
         },
         onUsbGainCompensationDbChange = { value -> update { it.copy(usbGainCompensationDb = value) } },
+        onUsbAsyncFeedbackModeChange = { value -> update { it.copy(usbAsyncFeedbackMode = value) } },
+        onUsbRateSwitchSequenceChange = { value -> update { it.copy(usbRateSwitchSequence = value) } },
+        onUsbPllSettleMsChange = { value -> update { it.copy(usbPllSettleMs = value) } },
+        onDsdPackingModeChange = { value -> update { it.copy(dsdPackingMode = value) } },
         onVolumeLevelsChange = { value -> update { it.copy(volumeLevels = value) } },
         onVolumeStepsChange = { value -> update { it.copy(volumeSteps = value) } },
         onMusicFxEnabledChange = { value -> update { it.copy(musicFxEnabled = value) } },

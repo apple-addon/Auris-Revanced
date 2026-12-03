@@ -3,6 +3,9 @@ package com.music.bitchord.ui.audiophile
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.music.bitchord.playback.audio.drivers.DsdPackingMode
+import com.music.bitchord.playback.usb.UsbAsyncFeedbackMode
+import com.music.bitchord.playback.usb.UsbRateSwitchSequence
 
 @Composable
 fun AdvancedTweaksSettingsPage(
@@ -80,6 +83,38 @@ private fun UsbAdvancedSection(settings: AdvancedTweaksState, callbacks: Advance
             valueText = formatDb(settings.usbGainCompensationDb),
             enabled = settings.usbGainCompensationEnabled,
             onValueChange = callbacks.onUsbGainCompensationDbChange,
+        )
+        AudiophileChoiceChips(
+            label = "Async feedback",
+            options = UsbAsyncFeedbackMode.entries,
+            selected = settings.usbAsyncFeedbackMode,
+            onSelect = callbacks.onUsbAsyncFeedbackModeChange,
+            optionLabel = UsbAsyncFeedbackMode::label,
+            subtitle = "Auto uses continuous feedback for any UAC2 DAC with an explicit async feedback endpoint.",
+        )
+        AudiophileChoiceChips(
+            label = "Native DSD packing",
+            options = DsdPackingMode.entries,
+            selected = settings.dsdPackingMode,
+            onSelect = callbacks.onDsdPackingModeChange,
+            optionLabel = DsdPackingMode::label,
+            subtitle = "U32_BE is the verified default. U32_LE byte-swaps 4-byte slots; DoP only never sends raw DSD.",
+        )
+        AudiophileChoiceChips(
+            label = "Rate-switch sequence",
+            options = UsbRateSwitchSequence.entries,
+            selected = settings.usbRateSwitchSequence,
+            onSelect = callbacks.onUsbRateSwitchSequenceChange,
+            optionLabel = UsbRateSwitchSequence::label,
+            subtitle = "Drop Alt-0 first for DACs that reject SET_CUR while a streaming alternate is active.",
+        )
+        AudiophileIntSliderRow(
+            label = "PLL settle delay",
+            value = settings.usbPllSettleMs,
+            range = 0..100,
+            valueText = "${settings.usbPllSettleMs} ms",
+            subtitle = "Wait after SET_CUR before GET_CUR verification. Default 35 ms.",
+            onValueChange = callbacks.onUsbPllSettleMsChange,
         )
     }
 }

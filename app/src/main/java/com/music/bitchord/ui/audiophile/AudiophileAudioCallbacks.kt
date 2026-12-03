@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.audiophile
 
+import com.music.bitchord.playback.audio.drivers.DsdPackingMode
+import com.music.bitchord.playback.usb.UsbAsyncFeedbackMode
+import com.music.bitchord.playback.usb.UsbRateSwitchSequence
+
 /** Explicit control callbacks, grouped to keep constructors and Compose capture sets small. */
 data class AudiophileAudioCallbacks(
     val navigation: AudiophileNavigationCallbacks,
@@ -154,6 +158,10 @@ data class AdvancedTweaksCallbacks(
     val onUsbVolumeLockEnabledChange: (Boolean) -> Unit,
     val onUsbGainCompensationEnabledChange: (Boolean) -> Unit,
     val onUsbGainCompensationDbChange: (Float) -> Unit,
+    val onUsbAsyncFeedbackModeChange: (UsbAsyncFeedbackMode) -> Unit,
+    val onUsbRateSwitchSequenceChange: (UsbRateSwitchSequence) -> Unit,
+    val onUsbPllSettleMsChange: (Int) -> Unit,
+    val onDsdPackingModeChange: (DsdPackingMode) -> Unit,
     val onVolumeLevelsChange: (Int) -> Unit,
     val onVolumeStepsChange: (Int) -> Unit,
     val onMusicFxEnabledChange: (Boolean) -> Unit,

@@ -41,16 +41,31 @@ descriptor-driven, but only this pair has passed the full physical scorecard.
 
 | Area | Current behavior | Risk on new hardware |
 |---|---|---|
-| UA4 quirk | `DacQuirks.install(0x20B1, 0x3026, continuousFeedback = true)` | New async DAC may need its own profile; default is no continuous feedback |
-| Native DSD byte order | `RawDsdUac2Packer` defaults to big-endian | LE-native DAC gets wrong bit order in Native Raw; use DoP |
+| Async feedback | `Auto` enables continuous feedback for any UAC2 DAC with an explicit feedback IN endpoint; UA4 needs no VID:PID entry | A UAC1 async DAC or a DAC without a feedback endpoint still needs the explicit `Continuous` choice |
+| Native DSD byte order | `U32_BE` is the verified default; `U32_LE` byte-swaps each four-byte slot; `DoP only` refuses raw slots | A DAC with a non-standard DSD container still needs DoP or a new profile |
 | Native DSD availability | Only when `RAW_DATA` is advertised | Many DACs expose DoP only; Native Raw selection fails cleanly |
 | DoP availability | Needs a 24-bit PCM alt at 176.4/352.8 kHz | DSD64-only DAC supports only 176.4 kHz |
 | Clock readback | Fails closed if SET_CUR is untrusted and GET_CUR is absent | A DAC with unusual clock IDs may refuse bit-perfect rather than play at the wrong speed |
-| Rate-change ordering | Default: alt active → SET_CUR → settle | Some DACs need `altBeforeSetCur = true` or a longer settle |
+| Rate-change ordering | `Standard` or `Drop Alt-0 first`; PLL settle 0–100 ms, default 35 ms | Some DACs need the drop-ordering or a longer settle |
 | USB host | Phone must supply OTG power and permit raw usbfs isochronous URBs | Bus-powered DACs can brown out on weak ports |
 | Background life | Foreground service + wake lock | OEM battery managers can still kill long playback |
 | Non-USB outputs | AudioTrack / AAudio / OpenSL ES / HiBy routes | Entirely phone-specific; unaffected by the DAC |
 | USB System Bit-Perfect | OS mixer route | Not offered by this Samsung build; other vendors differ |
+
+## Runtime compatibility controls
+
+These are under **Audiophile → Advanced tweaks → USB audio** and need no
+recompile or per-device build:
+
+| Setting | Values | What it changes |
+|---|---|---|
+| Async feedback | Auto / Continuous / Nominal | Auto is descriptor-driven for UAC2; the UA4 resolves to Continuous exactly as before |
+| Native DSD packing | U32_BE / U32_LE / DoP only | U32_LE swaps the four bytes in each channel slot; DoP only forces the 24-bit carrier instead of raw slots |
+| Rate-switch sequence | Standard / Drop Alt-0 first | Drop Alt-0 first for DACs that reject SET_CUR while streaming |
+| PLL settle delay | 0–100 ms, default 35 | Wait after SET_CUR before GET_CUR verification |
+
+The first three are settings-only policies; the DSP chain, EQ coefficients and
+DSD rate selection are unchanged.
 
 ## Acceptance matrix for a new phone + DAC
 
@@ -91,8 +106,8 @@ and xrun check.
    do not force a rate the DAC did not state.
 2. **Rate change fails** — add a `DacQuirkProfile` for that VID:PID with
    `altBeforeSetCur = true` and/or a longer `settleDelayMs`.
-3. **Long soak drifts/xruns** — add `continuousFeedback = true` for that
-   async DAC (the UA4 profile is the reference), then rerun the 600 s soak.
+3. **Long soak drifts/xruns** — select `Continuous` for that async DAC, then
+   rerun the 600 s soak; if it still drifts, add a per-device quirk profile.
 4. **No GET_CUR readback** — keep fail-closed behavior unless the descriptor
    graph names the clock and the write is trusted; never play at an unverified
    rate.

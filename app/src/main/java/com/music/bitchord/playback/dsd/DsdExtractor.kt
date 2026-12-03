@@ -21,7 +21,9 @@ import androidx.media3.extractor.metadata.id3.Id3Decoder
 import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.audio.drivers.DsdOutputMode
+import com.music.bitchord.playback.audio.drivers.DsdPackingMode
 import com.music.bitchord.playback.audio.drivers.OutputDriver
+import com.music.bitchord.playback.audio.drivers.withPacking
 import com.music.bitchord.playback.decoder.SacdIsoExtractor
 import java.io.EOFException
 import java.nio.ByteBuffer
@@ -52,14 +54,23 @@ class DsdExtractorsFactory(
         *delegate.createExtractors(uri, responseHeaders),
     )
 
-    private fun sacdExtractor(): Extractor = SacdIsoExtractor(
-        trackIndex = sacdTrackIndex,
-        transport = sacdTransportFor(
-            mode = AppSettings.dsdOutputMode.value,
-            exclusiveRawRequested = AppSettings.bitPerfect.value ||
-                AppSettings.outputDriver.value == OutputDriver.USB_EXCLUSIVE,
-        ),
-    )
+    private fun sacdExtractor(): Extractor {
+        val packing = AppSettings.audiophileAudioState.value.advancedTweaks.dsdPackingMode
+        val mode = AppSettings.dsdOutputMode.value.withPacking(packing)
+        return SacdIsoExtractor(
+            trackIndex = sacdTrackIndex,
+            transport = sacdTransportFor(
+                mode = mode,
+                exclusiveRawRequested = AppSettings.bitPerfect.value ||
+                    AppSettings.outputDriver.value == OutputDriver.USB_EXCLUSIVE,
+            ),
+            rawByteOrder = if (packing == DsdPackingMode.U32_LE) {
+                ByteOrder.LITTLE_ENDIAN
+            } else {
+                ByteOrder.BIG_ENDIAN
+            },
+        )
+    }
 }
 
 /** Packed DSD is offered only to the userspace exclusive path; all other routes get PCM. */

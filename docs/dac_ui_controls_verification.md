@@ -101,6 +101,10 @@ All ten axes tested at 100:
 | Native DSD | DSD64/128/256/512 | alt4, exact payload, OLED DSD lock |
 | USB Exclusive processed | 44.1 → 96 kHz | active 96 kHz, 24-bit, feedback +30.5 ppm, 0 xruns |
 | Extended Range | +50 dB | peak 0.966051 |
+| Async feedback | Auto / Continuous / Nominal | Auto resolves UA4 from its UAC2 feedback endpoint; JVM policy suite |
+| Native DSD packing | U32_BE / U32_LE / DoP only | U32_BE device-verified; U32_LE packer and DoP-only routing JVM-tested |
+| Rate-switch sequence | Standard / Drop Alt-0 first | JVM policy suite; UA4 runs Standard |
+| PLL settle delay | 0 / 35 / 70 / 100 ms | JVM clamp/round-trip suite; UA4 default 35 ms |
 | Crossfade / fade / gapless | policy options | JVM policy suite |
 | ReplayGain modes/sources | policy options | JVM policy suite |
 | Audio focus/ducking | policy options | JVM policy suite, pure mode duck→pause |

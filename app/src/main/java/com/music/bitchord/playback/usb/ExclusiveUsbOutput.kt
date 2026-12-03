@@ -16,7 +16,6 @@ import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
-import com.decent.usbaudio.DacQuirkProfile
 import com.decent.usbaudio.DacQuirks
 import com.decent.usbaudio.UsbAudioDevice
 import com.decent.usbaudio.UsbAudioStream
@@ -140,10 +139,9 @@ class ExclusiveUsbOutput(
         appContext.getSharedPreferences("bitchord_exclusive_usb", Context.MODE_PRIVATE)
 
     init {
-        // Shanling UA4: its async feedback endpoint is 4-byte Q16.16 and
-        // tracks the clock cleanly; keep it polled so the UI can show the
-        // live rate and the driver can pace packets from the DAC's clock.
-        DacQuirks.install(0x20B1, 0x3026, DacQuirkProfile(continuousFeedback = true))
+        // Async feedback is selected by UsbQuirkPolicy from the descriptors:
+        // Auto enables continuous polling for any UAC2 DAC that advertises an
+        // explicit feedback IN endpoint, so the UA4 needs no special entry.
         clearBlockedDevices()
     }
 
@@ -674,10 +672,18 @@ class ExclusiveUsbOutput(
         usbAudio.closeDevice()
         connection = null
         currentDeviceKey = deviceKey
-        val quirk = DacQuirks.forDevice(usbDevice.vendorId, usbDevice.productId)
-        keepAliveEnabled = keepAliveRequested || quirk.keepAlive
         val info = usbAudio.openDevice(usbDevice)
             ?: return failLocked("openDevice failed" + (usbAudio.lastOpenError?.let { ": $it" } ?: ""))
+        val tweaks = AppSettings.audiophileAudioState.value.advancedTweaks
+        val quirk = UsbQuirkPolicy.resolve(
+            base = DacQuirks.forDevice(usbDevice.vendorId, usbDevice.productId),
+            uacVersion = info.uacVersion,
+            hasFeedbackEndpoint = info.endpointFeedbackAddress > 0,
+            asyncFeedbackMode = tweaks.usbAsyncFeedbackMode,
+            rateSwitchSequence = tweaks.usbRateSwitchSequence,
+            settleDelayMs = tweaks.usbPllSettleMs,
+        )
+        keepAliveEnabled = keepAliveRequested || quirk.keepAlive
         // Fills clockSourceRateMap, which lets setSampleRate() prefer the
         // crystal whose GET_RANGE actually covers the track rate.
         usbAudio.querySupportedSampleRates()
@@ -704,25 +710,40 @@ class ExclusiveUsbOutput(
             else -> usbAudio.findAltSetting(bits, effectiveSampleRate, channelCount)
                 ?: return failLocked("no USB alt carries ${channelCount}ch ${bits}-bit at ${effectiveSampleRate}Hz")
         }
-        var rateSetBefore = usbAudio.setSampleRate(effectiveSampleRate)
-        if (!usbAudio.setAltSetting(alt)) {
-            // DoP may use another PCM24 alt. Raw UAC2 must retain its real
-            // raw-DSD alt; a generic PCM alt would reinterpret the DSD slots.
+        // DoP may use another PCM24 alt. Raw UAC2 must retain its real
+        // raw-DSD alt; a generic PCM alt would reinterpret the DSD slots.
+        fun armStreamingAlt(): Boolean {
+            if (usbAudio.setAltSetting(alt)) return true
             val fallbackAlt = if (effectiveDsdMode == DsdOutputMode.NATIVE_RAW) {
                 null
             } else {
                 usbAudio.findAltSetting(24, effectiveSampleRate, channelCount)
             }
-            if (fallbackAlt != null && fallbackAlt.first != alt && usbAudio.setAltSetting(fallbackAlt.first)) {
+            if (fallbackAlt != null && fallbackAlt.first != alt &&
+                usbAudio.setAltSetting(fallbackAlt.first)
+            ) {
                 alt = fallbackAlt.first
                 wireBits = fallbackAlt.second
-            } else {
-                return failLocked("setAltSetting $alt failed")
+                return true
             }
+            return false
         }
+
+        // Drop Alt-0 first is the quirk for DACs that reject or mis-apply
+        // SET_CUR while a streaming alternate is active. The settle delay is
+        // applied in both orderings, before GET_CUR is trusted.
+        if (quirk.altBeforeSetCur) usbAudio.setAltSetting(0)
+        var rateSetBefore = usbAudio.setSampleRate(effectiveSampleRate)
+        if (quirk.settleDelayMs > 0) Thread.sleep(quirk.settleDelayMs.toLong())
+        if (!armStreamingAlt()) return failLocked("setAltSetting $alt failed")
         var reported = usbAudio.readSampleRate()
         if (!rateSetBefore || (reported > 0 && reported != effectiveSampleRate)) {
+            if (quirk.altBeforeSetCur) usbAudio.setAltSetting(0)
             rateSetBefore = usbAudio.setSampleRate(effectiveSampleRate)
+            if (quirk.settleDelayMs > 0) Thread.sleep(quirk.settleDelayMs.toLong())
+            if (quirk.altBeforeSetCur && !armStreamingAlt()) {
+                return failLocked("setAltSetting $alt failed after rate retry")
+            }
             reported = usbAudio.readSampleRate()
         }
         // A DAC's PLL needs a moment to relock, and GET_CUR can report the

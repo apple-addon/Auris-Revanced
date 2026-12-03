@@ -1,5 +1,8 @@
 package com.music.bitchord.data.settings
 
+import com.music.bitchord.playback.audio.drivers.DsdPackingMode
+import com.music.bitchord.playback.usb.UsbAsyncFeedbackMode
+import com.music.bitchord.playback.usb.UsbRateSwitchSequence
 import com.music.bitchord.ui.audiophile.AudioOutputRouteId
 import com.music.bitchord.ui.audiophile.AudioOutputRouteState
 import com.music.bitchord.ui.audiophile.AudiophileAudioState
@@ -65,6 +68,27 @@ class AudioSettingsSnapshotsTest {
         assertEquals(ReplayGainSource.SMART, decoded.replayGain.source)
         assertTrue(decoded.outputs.first { it.id == AudioOutputRouteId.AAUDIO }.enabled)
         assertTrue(decoded.outputs.all { it.actualIsRuntimeOnly })
+    }
+
+    @Test
+    fun `usb portability controls round trip with the advanced snapshot`() {
+        val base = AudiophileAudioState()
+        val state = base.copy(
+            advancedTweaks = base.advancedTweaks.copy(
+                usbAsyncFeedbackMode = UsbAsyncFeedbackMode.NOMINAL,
+                usbRateSwitchSequence = UsbRateSwitchSequence.DROP_ALT_FIRST,
+                usbPllSettleMs = 70,
+                dsdPackingMode = DsdPackingMode.U32_LE,
+            ),
+        )
+        val decoded = decodeAudiophileSnapshot(encodeAudiophileSnapshot(state))
+        assertEquals(UsbAsyncFeedbackMode.NOMINAL, decoded.advancedTweaks.usbAsyncFeedbackMode)
+        assertEquals(
+            UsbRateSwitchSequence.DROP_ALT_FIRST,
+            decoded.advancedTweaks.usbRateSwitchSequence,
+        )
+        assertEquals(70, decoded.advancedTweaks.usbPllSettleMs)
+        assertEquals(DsdPackingMode.U32_LE, decoded.advancedTweaks.dsdPackingMode)
     }
 
     @Test

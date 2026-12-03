@@ -18,6 +18,7 @@ import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.audio.usb.DirectAudioOutput
 import com.music.bitchord.playback.audio.drivers.DsdOutputMode
+import com.music.bitchord.playback.audio.drivers.withPacking
 import com.music.bitchord.playback.reference.CascadeHeadroomCalculator
 import com.music.bitchord.playback.reference.NativeStreamState
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
@@ -1603,7 +1604,10 @@ class PrecisionAudioSink(
         ) {
             return null
         }
-        return AppSettings.dsdOutputMode.value.takeIf { it != DsdOutputMode.PCM }
+        val packing = AppSettings.audiophileAudioState.value.advancedTweaks.dsdPackingMode
+        return AppSettings.dsdOutputMode.value
+            .withPacking(packing)
+            .takeIf { it != DsdOutputMode.PCM }
     }
 
     private fun shouldActivatePrecision(format: Format): Boolean {
