@@ -148,6 +148,39 @@ class AudioSettingsRoutingPolicyTest {
     }
 
     @Test
+    fun `driver choice is stored per device profile`() {
+        val initial = AudiophileAudioState()
+        val usb = AudiophileAudioReducer.updateOutputProfileDriver(
+            initial,
+            AudioOutputRouteId.USB_EXCLUSIVE,
+            "usb_dac",
+            OutputDriver.AAUDIO,
+        )
+        val speaker = AudiophileAudioReducer.updateOutputProfileDriver(
+            usb,
+            AudioOutputRouteId.AUDIO_TRACK,
+            "speaker",
+            OutputDriver.AUDIO_TRACK,
+        )
+        assertEquals(
+            OutputDriver.AAUDIO,
+            speaker.outputs.first { it.id == AudioOutputRouteId.USB_EXCLUSIVE }
+                .profiles.first { it.id == "usb_dac" }.driver,
+        )
+        assertEquals(
+            OutputDriver.AUDIO_TRACK,
+            speaker.outputs.first { it.id == AudioOutputRouteId.AUDIO_TRACK }
+                .profiles.first { it.id == "speaker" }.driver,
+        )
+        // The wired profile was never touched by either selection.
+        assertEquals(
+            null,
+            speaker.outputs.first { it.id == AudioOutputRouteId.AUDIO_TRACK }
+                .profiles.first { it.id == "wired_headset" }.driver,
+        )
+    }
+
+    @Test
     fun `driver flags hide unsupported controls`() {
         val speaker = outputControlProfile(AudioOutputRouteId.AUDIO_TRACK, OutputDeviceKind.SPEAKER)
         assertEquals(

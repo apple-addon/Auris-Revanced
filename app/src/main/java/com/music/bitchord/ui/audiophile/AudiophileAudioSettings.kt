@@ -45,6 +45,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.music.bitchord.ui.audio.AudioSettingsSearchIndex
 import com.music.bitchord.ui.audio.components.AudioLeftBarCallout
 import com.music.bitchord.ui.audio.components.AudioSettingNavRow
+import com.music.bitchord.ui.audio.components.AudioSettingsGroupCard
 import com.music.bitchord.ui.audio.components.AudioSettingsSearchField
 import com.music.bitchord.ui.audio.components.AudioSettingsTopBar
 
@@ -387,84 +388,83 @@ internal fun AudiophileHomePage(
 ) {
     AudiophilePageList(modifier = Modifier.fillMaxSize()) {
         item {
-            AudioSettingNavRow(
-                title = "Audio Info",
-                subtitle = "Detailed info about the audio processing and live pipeline telemetry. " +
-                    "Also available by long-press on the player meta badge.",
-                onClick = navigation.onOpenAudioInfo,
-                showChevron = false,
-                showDivider = false,
-            )
-            AudioSettingNavRow(
-                title = "Crossfade, Fade, and Gapless",
-                subtitle = "Crossfade options, fade type and length, gapless",
-                onClick = navigation.onOpenCrossfadeFadeGapless,
-                showChevron = false,
-                showDivider = false,
-            )
-            AudioSettingNavRow(
-                title = "Replay Gain (RG)",
-                subtitle = "Enable RG, set source, preamp values",
-                onClick = navigation.onOpenReplayGain,
-                showChevron = false,
-                showDivider = false,
-            )
-            AudioSettingNavRow(
-                title = "Audio Focus",
-                subtitle = "Pause, resume and duck volume on calls, notifications and start",
-                onClick = navigation.onOpenAudioFocus,
-                showChevron = false,
-                showDivider = false,
-            )
-            AudioSettingNavRow(
-                title = "Equalizer",
-                subtitle = "Poweramp EQ hub, tone, compressor, reverb, AutoEQ",
-                onClick = onOpenPowerampEq,
-                showChevron = false,
-                showDivider = false,
-            )
-            AudioSettingNavRow(
-                title = "HiBy MSEB & Spatial",
-                subtitle = "10-axis MSEB tuning and HiBy spatial plugins",
-                onClick = onOpenHibyMseb,
-                showChevron = false,
-                showDivider = false,
-            )
-            AudioSettingNavRow(
-                title = "Resampler & Dither",
-                subtitle = "SoX VHQ resampler cutoff, phase, target rate and integer dither",
-                onClick = navigation.onOpenResampler,
-                showChevron = false,
-                showDivider = false,
-            )
-            AudioSettingNavRow(
-                title = "Direct Volume Control (DVC)",
-                subtitle = "DVC options, UAC2 hardware volume, DVC for Bluetooth",
-                onClick = navigation.onOpenDirectVolumeControl,
-                showChevron = false,
-                showDivider = false,
-            )
-            AudioSettingNavRow(
-                title = "Audio Outputs",
-                subtitle = "Wired headset, speaker, Bluetooth, USB DAC, Chromecast and other outputs",
-                onClick = navigation.onOpenOutputs,
-                showChevron = false,
-                showDivider = false,
-            )
-            AudioSettingNavRow(
-                title = "Bit Perfect",
-                subtitle = "64-bit audio pipeline, follow track sample rate, DSD, Perfect Bit Perfect",
-                onClick = navigation.onOpenBitPerfect,
-                showChevron = false,
-                showDivider = false,
-            )
-            AudioSettingNavRow(
-                title = "Advanced Tweaks",
-                subtitle = "Volume levels, USB quirks, audio focus force, preset resets",
-                onClick = navigation.onOpenAdvancedTweaks,
-                showChevron = false,
-                showDivider = false,
-            )
+            AudioSettingsGroupCard(header = "Audio") {
+                AudioSettingNavRow(
+                    title = "Audio Info",
+                    subtitle = "Detailed info about the audio processing and live pipeline telemetry. " +
+                        "Also available by long-press on the player meta badge.",
+                    onClick = navigation.onOpenAudioInfo,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "Crossfade, Fade, and Gapless",
+                    subtitle = "Crossfade options, fade type and length, gapless",
+                    onClick = navigation.onOpenCrossfadeFadeGapless,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "Replay Gain (RG)",
+                    subtitle = "Enable RG, set source, preamp values",
+                    onClick = navigation.onOpenReplayGain,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "Audio Focus",
+                    subtitle = "Pause, resume and duck volume on calls, notifications and start",
+                    onClick = navigation.onOpenAudioFocus,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "Equalizer",
+                    subtitle = "Poweramp EQ hub, tone, compressor, reverb, AutoEQ",
+                    onClick = onOpenPowerampEq,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "HiBy MSEB & Spatial",
+                    subtitle = "10-axis MSEB tuning and HiBy spatial plugins",
+                    onClick = onOpenHibyMseb,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "Resampler & Dither",
+                    subtitle = "SoX VHQ resampler cutoff, phase, target rate and integer dither",
+                    onClick = navigation.onOpenResampler,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "Direct Volume Control (DVC)",
+                    subtitle = "DVC options, UAC2 hardware volume, DVC for Bluetooth",
+                    onClick = navigation.onOpenDirectVolumeControl,
+                    showChevron = false,
+                )
+            }
+        }
+        item {
+            AudioSettingsGroupCard(header = "Output") {
+                AudioSettingNavRow(
+                    title = "Audio Outputs",
+                    subtitle = "Wired headset, speaker, Bluetooth, USB DAC, Chromecast and other outputs",
+                    onClick = navigation.onOpenOutputs,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "Bit Perfect",
+                    subtitle = "64-bit audio pipeline, follow track sample rate, DSD, Perfect Bit Perfect",
+                    onClick = navigation.onOpenBitPerfect,
+                    showChevron = false,
+                )
+            }
+        }
+        item {
+            AudioSettingsGroupCard(header = "Other") {
+                AudioSettingNavRow(
+                    title = "Advanced Tweaks",
+                    subtitle = "Volume levels, USB quirks, audio focus force, preset resets",
+                    onClick = navigation.onOpenAdvancedTweaks,
+                    showChevron = false,
+                )
+            }
         }
     }
 }

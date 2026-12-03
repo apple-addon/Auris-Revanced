@@ -165,3 +165,17 @@ fun castControlFlags(): DriverControlFlags = DriverControlFlags(
     buffer = true,
     processing = true,
 )
+
+
+fun defaultDriverFor(control: OutputControlProfile): OutputDriver? = when (control) {
+    OutputControlProfile.SPEAKER,
+    OutputControlProfile.WIRED_HEADSET,
+    OutputControlProfile.BLUETOOTH,
+    OutputControlProfile.OTHER,
+    -> OutputDriver.AUDIO_TRACK
+    OutputControlProfile.USB_DAC -> OutputDriver.USB_EXCLUSIVE
+    OutputControlProfile.CHROMECAST -> null
+}
+
+fun effectiveDriver(control: OutputControlProfile, profile: OutputDeviceProfile): OutputDriver? =
+    profile.driver ?: defaultDriverFor(control)

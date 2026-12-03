@@ -328,6 +328,9 @@ private fun outputCallbacks(
         onProfileEnabledChange = { routeId, profileId, value ->
             profile(routeId, profileId) { it.copy(enabled = value) }
         },
+        onProfileDriverChange = { routeId, profileId, driver ->
+            onChange(AudiophileAudioReducer.updateOutputProfileDriver(state, routeId, profileId, driver))
+        },
         onSampleRateHzChange = { routeId, profileId, value ->
             profile(routeId, profileId) { it.copy(sampleRateHz = value) }
         },

@@ -34,6 +34,7 @@ import com.music.bitchord.ui.audio.components.AudioSettingNavRow
 import com.music.bitchord.ui.audio.components.AudioSliderRow
 import com.music.bitchord.ui.audio.components.AudioSwitchRow
 import com.music.bitchord.ui.audio.components.AudioSettingsDivider
+import com.music.bitchord.ui.audio.components.AudioSettingsGroupCard
 import com.music.bitchord.ui.audio.theme.AudioSettingsTokens
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -56,23 +57,7 @@ internal fun AudiophileSection(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        if (title != null) {
-            Text(
-                text = title,
-                modifier = Modifier.padding(
-                    start = AudioSettingsTokens.screenPadding,
-                    end = AudioSettingsTokens.screenPadding,
-                    top = AudioSettingsTokens.sectionTopPadding,
-                    bottom = AudioSettingsTokens.sectionBottomPadding,
-                ),
-                fontSize = AudioSettingsTokens.overlineSize,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        content()
-    }
+    AudioSettingsGroupCard(header = title, content = content)
 }
 
 @Composable

@@ -358,6 +358,8 @@ data class OutputDeviceProfile(
     val kind: OutputDeviceKind,
     val name: String,
     val enabled: Boolean = kind.defaultEnabled,
+    /** Per-device driver choice. Null means the device's factory default. */
+    val driver: OutputDriver? = null,
     val connectionStatus: OutputConnectionStatus = OutputConnectionStatus.UNKNOWN,
     val statusDetail: String = "",
     /** 0 means Auto: follow the track (or the configured SoX target). */

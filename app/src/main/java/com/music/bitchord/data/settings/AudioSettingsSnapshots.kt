@@ -1,6 +1,7 @@
 package com.music.bitchord.data.settings
 
 import com.music.bitchord.playback.audio.drivers.DsdPackingMode
+import com.music.bitchord.playback.audio.drivers.OutputDriver
 import com.music.bitchord.playback.usb.UsbAsyncFeedbackMode
 import com.music.bitchord.playback.usb.UsbRateSwitchSequence
 import com.music.bitchord.ui.audiophile.AdvancedTweaksState
@@ -423,6 +424,7 @@ private fun encodeOutputProfile(profile: OutputDeviceProfile) = JsonObject(mapOf
     "kind" to profile.kind.name.json,
     "name" to profile.name.json,
     "on" to profile.enabled.json,
+    "driver" to (profile.driver?.name?.json ?: JsonNull),
     "rate" to profile.sampleRateHz.json,
     "format" to profile.sampleFormat.name.json,
     "preset" to profile.bufferPreset.name.json,
@@ -464,6 +466,7 @@ private fun decodeOutputRoutes(
                 kind = kind,
                 name = profile.string("name", kind.label),
                 enabled = profile.boolean("on", profileDefaults.enabled),
+                driver = profile.enumValueOrNull<OutputDriver>("driver"),
                 sampleRateHz = if (legacyAuto) 0 else storedRate,
                 supportedSampleRatesHz = profileDefaults.supportedSampleRatesHz,
                 sampleFormat = if (legacyAuto) OutputSampleFormat.AUTO else storedFormat,

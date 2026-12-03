@@ -820,12 +820,10 @@ object AppSettings {
      * quality rung already handles real object-based mixes — so it lives
      * beside [spatialAudio] and runs in the same DSP chain.
      *
-     * On by default. Nothing about the effect itself is decided here — this
-     * is the value a fresh install starts from, and the value a listener who
-     * turns it off stays off at, because the switch is read from the stored
-     * preference when there is one.
+     * Off by default. A fresh install keeps the unprocessed stereo image
+     * until the listener deliberately enables the effect.
      */
-    val simulatedAtmos = MutableStateFlow(true)
+    val simulatedAtmos = MutableStateFlow(false)
 
     /**
      * Apple Music Sing equivalent: how much of the center-mixed lead vocal to
@@ -2033,9 +2031,8 @@ object AppSettings {
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
         liquidGlassHaptics.value = prefs.getBoolean(KEY_LIQUID_GLASS_HAPTICS, true)
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
-        // On by default: see [simulatedAtmos]. A listener who has turned it
-        // off keeps it off — the stored preference wins over the default.
-        simulatedAtmos.value = prefs.getBoolean(KEY_SIMULATED_ATMOS, true)
+        // Off by default: see [simulatedAtmos]. A stored choice still wins.
+        simulatedAtmos.value = prefs.getBoolean(KEY_SIMULATED_ATMOS, false)
         singLevel.value = prefs.getFloat(KEY_SING_LEVEL, 0f).coerceIn(0f, 1f)
         singMethod.value = SingMethod.fromName(prefs.getString(KEY_SING_METHOD, null))
         equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)

@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.audiophile
 
+import com.music.bitchord.playback.audio.drivers.OutputDriver
+
 import com.music.bitchord.playback.audio.drivers.DsdPackingMode
 import com.music.bitchord.playback.usb.UsbAsyncFeedbackMode
 import com.music.bitchord.playback.usb.UsbRateSwitchSequence
@@ -129,6 +131,7 @@ data class OutputSettingsCallbacks(
     val onRouteSelected: (AudioOutputRouteId) -> Unit,
     val onChromecastEnabledChange: (Boolean) -> Unit,
     val onProfileEnabledChange: (AudioOutputRouteId, String, Boolean) -> Unit,
+    val onProfileDriverChange: (AudioOutputRouteId, String, OutputDriver) -> Unit,
     val onSampleRateHzChange: (AudioOutputRouteId, String, Int) -> Unit,
     val onSampleFormatChange: (AudioOutputRouteId, String, OutputSampleFormat) -> Unit,
     val onBufferPresetChange: (AudioOutputRouteId, String, OutputBufferPreset) -> Unit,

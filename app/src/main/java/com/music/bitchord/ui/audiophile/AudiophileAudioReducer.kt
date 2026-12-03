@@ -116,6 +116,22 @@ object AudiophileAudioReducer {
         )
     }
 
+    fun updateOutputProfileDriver(
+        state: AudiophileAudioState,
+        routeId: AudioOutputRouteId,
+        profileId: String,
+        driver: OutputDriver,
+    ): AudiophileAudioState {
+        val updated = updateOutputProfile(state, routeId, profileId) { it.copy(driver = driver) }
+        val profile = updated.outputs.firstOrNull { it.id == routeId }
+            ?.profiles?.firstOrNull { it.id == profileId }
+        return if (profile?.connectionStatus == OutputConnectionStatus.ACTIVE) {
+            AudiophileOutputRouting.reconcile(updated, driver)
+        } else {
+            updated
+        }
+    }
+
     fun updateOutputBitPerfect(
         state: AudiophileAudioState,
         routeId: AudioOutputRouteId,
@@ -165,6 +181,7 @@ object AudiophileAudioReducer {
             route.copy(
                 profiles = route.profiles + base.copy(
                     enabled = source?.enabled ?: true,
+                    driver = source?.driver,
                     connectionStatus = OutputConnectionStatus.DISCONNECTED,
                     sampleRateHz = source?.sampleRateHz ?: 0,
                     sampleFormat = source?.sampleFormat ?: OutputSampleFormat.AUTO,
@@ -334,6 +351,7 @@ fun OutputDeviceProfile.resetDefaults(routeId: AudioOutputRouteId): OutputDevice
     val defaults = AudiophileAudioDefaults.defaultProfile(routeId, kind, name, id)
     return copy(
         enabled = kind.defaultEnabled,
+        driver = null,
         sampleRateHz = defaults.sampleRateHz,
         sampleFormat = defaults.sampleFormat,
         bufferPreset = defaults.bufferPreset,

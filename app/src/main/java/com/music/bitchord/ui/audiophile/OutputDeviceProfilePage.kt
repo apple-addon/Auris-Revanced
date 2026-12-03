@@ -50,17 +50,19 @@ fun OutputDeviceProfileSettingsPage(
     modifier: Modifier = Modifier,
 ) {
     val control = outputControlProfile(routeId, profile.kind)
+    val deviceDriver = effectiveDriver(control, profile)
+    val activeDriver = deviceDriver ?: selectedDriver
     val flags = if (control == OutputControlProfile.CHROMECAST) {
         castControlFlags()
     } else {
-        driverControlFlags(control, selectedDriver)
+        driverControlFlags(control, activeDriver)
     }
     var showBufferDialog by remember { mutableStateOf(false) }
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
-        item { OutputDriverSection(control, selectedDriver, callbacks.onRouteSelected) }
+        item { OutputDriverSection(routeId, control, profile, callbacks) }
         item { OutputDeviceStatusSection(routeId, profile, callbacks) }
         if (flags.sampleRate || flags.sampleFormat) {
-            item { OutputDeviceFormatSection(routeId, profile, control, selectedDriver, flags, callbacks) }
+            item { OutputDeviceFormatSection(routeId, profile, control, activeDriver, flags, callbacks) }
         }
         if (flags.float32) {
             item { OutputDeviceFloat32Section(routeId, profile, callbacks) }
@@ -126,9 +128,10 @@ fun OutputDeviceProfileSettingsPage(
 
 @Composable
 private fun OutputDriverSection(
+    routeId: AudioOutputRouteId,
     control: OutputControlProfile,
-    selectedDriver: OutputDriver,
-    onSelectRoute: (AudioOutputRouteId) -> Unit,
+    profile: OutputDeviceProfile,
+    callbacks: OutputSettingsCallbacks,
 ) {
     AudiophileSection(title = "Output Driver") {
         if (control == OutputControlProfile.CHROMECAST) {
@@ -141,12 +144,13 @@ private fun OutputDriverSection(
                 enabled = false,
             )
         } else {
+            val effective = effectiveDriver(control, profile)
             AudiophileChoiceChips(
                 label = "Output Driver",
                 subtitle = "Drivers that physically work on this output.",
                 options = control.allowedDrivers,
-                selected = selectedDriver,
-                onSelect = { driver -> onSelectRoute(AudiophileOutputRouting.routeFor(driver)) },
+                selected = effective ?: control.allowedDrivers.first(),
+                onSelect = { driver -> callbacks.onProfileDriverChange(routeId, profile.id, driver) },
                 optionLabel = OutputDriver::label,
             )
         }
