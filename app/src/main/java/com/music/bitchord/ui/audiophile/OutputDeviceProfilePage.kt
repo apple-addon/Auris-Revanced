@@ -30,7 +30,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.unit.dp
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.playback.audio.drivers.DsdPackingMode
 import com.music.bitchord.playback.audio.drivers.OutputDriver
 import com.music.bitchord.playback.usb.UsbAsyncFeedbackMode
@@ -544,6 +547,10 @@ private fun OutputDeviceBitPerfectSection(
     flags: DriverControlFlags,
     callbacks: OutputSettingsCallbacks,
 ) {
+    val engineMode by AppSettings.audioEngineMode.collectAsStateWithLifecycle()
+    val effectiveBitPerfect = profile.bitPerfect.copy(
+        perfectBitPerfectEnabled = engineMode == AudioEngineMode.PURE_BIT_PERFECT,
+    )
     AudiophileSection(title = "Bit Perfect for this device") {
         if (flags.perfectBitPerfect) {
             AudioLeftBarCallout(
@@ -556,7 +563,7 @@ private fun OutputDeviceBitPerfectSection(
             )
         }
         BitPerfectControls(
-            settings = profile.bitPerfect,
+            settings = effectiveBitPerfect,
             onPipeline64EnabledChange = {
                 callbacks.onPipeline64EnabledChange(routeId, profile.id, it)
             },
@@ -573,8 +580,11 @@ private fun OutputDeviceBitPerfectSection(
             onDsdRemasterGainDbChange = {
                 callbacks.onDsdRemasterGainDbChange(routeId, profile.id, it)
             },
-            onPerfectBitPerfectEnabledChange = {
-                callbacks.onPerfectBitPerfectEnabledChange(routeId, profile.id, it)
+            onPerfectBitPerfectEnabledChange = { enabled ->
+                callbacks.onPerfectBitPerfectEnabledChange(routeId, profile.id, enabled)
+                AppSettings.setAudioEngineMode(
+                    if (enabled) AudioEngineMode.PURE_BIT_PERFECT else AudioEngineMode.UNIFIED_MASTER,
+                )
             },
             showPipeline64 = flags.pipeline64,
             showFollowTrack = flags.followTrack,

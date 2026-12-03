@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -26,6 +27,7 @@ import com.music.bitchord.ui.audiophile.AudioInfoEntry
 import com.music.bitchord.ui.audiophile.AudioOutputRouteId
 import com.music.bitchord.ui.audiophile.AudiophileAudioState
 import com.music.bitchord.ui.audiophile.AudiophileOutputRouting
+import com.music.bitchord.ui.audiophile.OutputConnectionStatus
 import com.music.bitchord.ui.audiophile.OutputDeviceKind
 import com.music.bitchord.ui.audiophile.OutputSampleFormat
 import com.music.bitchord.ui.audiophile.AudioInfoState
@@ -33,6 +35,8 @@ import com.music.bitchord.ui.audiophile.AudioStatusBadge
 import com.music.bitchord.ui.audiophile.AudiophileAudioPage
 import com.music.bitchord.ui.audiophile.AudioStatusBadgeTone
 import com.music.bitchord.ui.audiophile.AudiophileAudioSettingsScreen
+import com.music.bitchord.ui.audiophile.effectiveDriver
+import com.music.bitchord.ui.audiophile.outputControlProfile
 import com.music.bitchord.ui.audiophile.AudiophileAudioUiState
 import com.music.bitchord.ui.policy.ProviderAudioSurface
 import com.music.bitchord.ui.policy.ProviderAudioTheme
@@ -139,9 +143,27 @@ internal fun AudiophileAudioScreen(
         },
     )
 
+    val runtimeSettings = settings.withRuntimeOutputs(output, engines, connectedKinds)
+    val activeProfileDriver = runtimeSettings.outputs
+        .asSequence()
+        .flatMap { route -> route.profiles.asSequence().map { profile -> route to profile } }
+        .firstOrNull { (_, profile) -> profile.connectionStatus == OutputConnectionStatus.ACTIVE }
+        ?.let { (route, profile) ->
+            effectiveDriver(outputControlProfile(route.id, profile.kind), profile)
+        }
+    // Keep the single playback route aligned with the connected device's own
+    // profile driver. Without this the USB page could show USB Exclusive while
+    // the service still used the last global driver, leaving AudioFlinger in
+    // the path.
+    LaunchedEffect(activeProfileDriver, runtimeSettings.outputDriver) {
+        if (activeProfileDriver != null && activeProfileDriver != runtimeSettings.outputDriver) {
+            AppSettings.setOutputDriver(activeProfileDriver)
+        }
+    }
+
     ProviderAudioTheme(provider = providerAxes.ui, surface = ProviderAudioSurface.SETTINGS) {
         AudiophileAudioSettingsScreen(
-            settings = settings.withRuntimeOutputs(output, engines, connectedKinds),
+            settings = runtimeSettings,
             audioInfo = audioInfo,
             uiState = uiState,
             launchRoot = initialPage,

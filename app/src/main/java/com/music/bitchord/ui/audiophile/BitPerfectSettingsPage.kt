@@ -29,20 +29,34 @@ fun BitPerfectSettingsPage(
     modifier: Modifier = Modifier,
 ) {
     val engineMode by AppSettings.audioEngineMode.collectAsStateWithLifecycle()
+    val perfect = engineMode == AudioEngineMode.PURE_BIT_PERFECT
+    val effectiveSettings = settings.copy(perfectBitPerfectEnabled = perfect)
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
-        item { EngineModeSection(engineMode) }
-        item { BitPerfectStatusSection(settings, info, showMore, callbacks.onShowMoreChange) }
+        item { EngineSection() }
+        item { BitPerfectStatusSection(effectiveSettings, info, showMore, callbacks.onShowMoreChange) }
         item {
             AudiophileSection(title = "Bit Perfect Modes") {
                 BitPerfectControls(
-                    settings = settings,
+                    settings = effectiveSettings,
                     onPipeline64EnabledChange = callbacks.onPipeline64EnabledChange,
                     onFollowTrackSampleRateChange = callbacks.onFollowTrackSampleRateChange,
                     onDsdRemasteringEnabledChange = callbacks.onDsdRemasteringEnabledChange,
                     onDsdRateChange = callbacks.onDsdRateChange,
                     onDsdRemaster48kFamilyEnabledChange = callbacks.onDsdRemaster48kFamilyEnabledChange,
                     onDsdRemasterGainDbChange = callbacks.onDsdRemasterGainDbChange,
-                    onPerfectBitPerfectEnabledChange = callbacks.onPerfectBitPerfectEnabledChange,
+                    onPerfectBitPerfectEnabledChange = { enabled ->
+                        callbacks.onPerfectBitPerfectEnabledChange(enabled)
+                        // The one mode is Hybrid (PAWS + HiBy). Perfect Bit
+                        // Perfect is the only bypass switch: it maps to the
+                        // existing PURE_BIT_PERFECT engine state.
+                        AppSettings.setAudioEngineMode(
+                            if (enabled) {
+                                AudioEngineMode.PURE_BIT_PERFECT
+                            } else {
+                                AudioEngineMode.UNIFIED_MASTER
+                            },
+                        )
+                    },
                 )
             }
         }
@@ -51,20 +65,12 @@ fun BitPerfectSettingsPage(
 }
 
 @Composable
-private fun EngineModeSection(mode: AudioEngineMode) {
-    AudiophileSection(title = "Engine Mode") {
-        AudiophileChoiceChips(
+private fun EngineSection() {
+    AudiophileSection(title = "Engine") {
+        AudiophileValueRow(
             label = "Audio Engine",
-            subtitle = "Pure bit-perfect bypasses every DSP stage; Unified Master keeps the verified processing graph.",
-            options = AudioEngineMode.entries,
-            selected = mode,
-            onSelect = AppSettings::setAudioEngineMode,
-            optionLabel = { selected ->
-                when (selected) {
-                    AudioEngineMode.PURE_BIT_PERFECT -> "Pure bit-perfect"
-                    AudioEngineMode.UNIFIED_MASTER -> "Unified master"
-                }
-            },
+            value = "Hybrid (PAWS + HiBy)",
+            subtitle = "One unified engine. Perfect Bit Perfect is the only bypass.",
         )
     }
 }

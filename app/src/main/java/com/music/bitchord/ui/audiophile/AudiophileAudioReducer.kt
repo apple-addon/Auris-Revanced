@@ -122,10 +122,31 @@ object AudiophileAudioReducer {
         profileId: String,
         driver: OutputDriver,
     ): AudiophileAudioState {
-        val updated = updateOutputProfile(state, routeId, profileId) { it.copy(driver = driver) }
-        val profile = updated.outputs.firstOrNull { it.id == routeId }
-            ?.profiles?.firstOrNull { it.id == profileId }
-        return if (profile?.connectionStatus == OutputConnectionStatus.ACTIVE) {
+        var updated = updateOutputProfile(state, routeId, profileId) { it.copy(driver = driver) }
+        val route = updated.outputs.firstOrNull { it.id == routeId }
+        val profile = route?.profiles?.firstOrNull { it.id == profileId }
+        // Editing the generic USB/Bluetooth row while its named profile is
+        // active keeps both copies on the same driver, so the named row does
+        // not silently override the page the listener just edited.
+        if (route != null && profile != null &&
+            profile.kind != OutputDeviceKind.NAMED &&
+            (profile.kind == OutputDeviceKind.USB_DAC || profile.kind == OutputDeviceKind.BLUETOOTH)
+        ) {
+            val namedActive = route.profiles.firstOrNull {
+                it.kind == OutputDeviceKind.NAMED && it.connectionStatus == OutputConnectionStatus.ACTIVE
+            }
+            if (namedActive != null) {
+                updated = updateOutputProfile(updated, routeId, namedActive.id) {
+                    it.copy(driver = driver)
+                }
+            }
+        }
+        // The generic USB/Bluetooth row is inactive while a named profile is
+        // active, but editing it still belongs to the connected device route.
+        val connectedDeviceRoute = route?.runtimeDeviceName?.isNotBlank() == true &&
+            (profile?.kind == OutputDeviceKind.USB_DAC ||
+                profile?.kind == OutputDeviceKind.BLUETOOTH)
+        return if (profile?.connectionStatus == OutputConnectionStatus.ACTIVE || connectedDeviceRoute) {
             AudiophileOutputRouting.reconcile(updated, driver)
         } else {
             updated

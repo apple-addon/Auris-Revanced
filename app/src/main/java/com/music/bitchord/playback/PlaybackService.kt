@@ -120,6 +120,10 @@ import com.music.bitchord.playback.policy.ReplayGainSettings
 import com.music.bitchord.playback.policy.ReplayGainTags
 import com.music.bitchord.playback.policy.ReplayGainTagParser
 import com.music.bitchord.playback.policy.ReplayGainSource as PolicyReplayGainSource
+import com.music.bitchord.ui.audiophile.AudioOutputRouteId
+import com.music.bitchord.ui.audiophile.OutputDeviceKind
+import com.music.bitchord.ui.audiophile.effectiveDriver
+import com.music.bitchord.ui.audiophile.outputControlProfile
 import com.music.bitchord.ui.audiophile.ReplayGainMode
 import com.music.bitchord.ui.audiophile.usbOutputProfile
 import com.music.bitchord.ui.audiophile.ReplayGainSource as UiReplayGainSource
@@ -9100,6 +9104,42 @@ class PlaybackService : MediaLibraryService() {
                 publishExclusiveUsbAvailability()
                 requestOutputReconfiguration()
             }
+        }
+        scope.launch {
+            // The playback route must follow the profile belonging to the
+            // device that is actually connected. Without this, a USB page can
+            // display USB Exclusive while the service still uses the last
+            // global driver, leaving AudioFlinger in the path.
+            AudioOutputStatus.current
+                .map { Triple(it.routeKind, it.deviceName, it.exclusiveUsbActive) }
+                .distinctUntilChanged()
+                .collect { (kind, name, _) ->
+                    val state = AppSettings.audiophileAudioState.value
+                    val routeId = when (kind) {
+                        AudioRouting.Kind.PHONE,
+                        AudioRouting.Kind.WIRED,
+                        AudioRouting.Kind.BLUETOOTH,
+                        -> AudioOutputRouteId.AUDIO_TRACK
+                        AudioRouting.Kind.USB -> AudioOutputRouteId.USB_EXCLUSIVE
+                        else -> return@collect
+                    }
+                    val profileKind = when (kind) {
+                        AudioRouting.Kind.PHONE -> OutputDeviceKind.SPEAKER
+                        AudioRouting.Kind.WIRED -> OutputDeviceKind.WIRED_HEADSET
+                        AudioRouting.Kind.BLUETOOTH -> OutputDeviceKind.BLUETOOTH
+                        AudioRouting.Kind.USB -> OutputDeviceKind.USB_DAC
+                        else -> null
+                    } ?: return@collect
+                    val route = state.outputs.firstOrNull { it.id == routeId } ?: return@collect
+                    val profile = route.profiles.firstOrNull {
+                        it.kind == OutputDeviceKind.NAMED && it.name == name
+                    } ?: route.profiles.firstOrNull { it.kind == profileKind } ?: return@collect
+                    val driver = effectiveDriver(outputControlProfile(route.id, profile.kind), profile)
+                        ?: return@collect
+                    if (AppSettings.outputDriver.value != driver) {
+                        AppSettings.setOutputDriver(driver)
+                    }
+                }
         }
         scope.launch {
             // Attach/detach and the permission grant both land here. Only a

@@ -652,8 +652,8 @@ object AppSettings {
      */
     val audioEngineMode = MutableStateFlow(AudioEngineMode.UNIFIED_MASTER)
 
-    /** UNIFIED_MASTER sub-topology: PAWS_ONLY, HIBY_ONLY or CASCADE (S32_LE bridge). */
-    val unifiedMasterTopology = MutableStateFlow(UnifiedMasterTopology.PAWS_ONLY)
+    /** One unified engine: Hybrid (PAWS + HiBy) via the CASCADE bridge. */
+    val unifiedMasterTopology = MutableStateFlow(UnifiedMasterTopology.CASCADE)
 
     val outputDriver = MutableStateFlow(OutputDriver.AUDIO_TRACK)
     val dsdOutputMode = MutableStateFlow(DsdOutputMode.PCM)
@@ -754,14 +754,10 @@ object AppSettings {
      * that suits one track hurts at the next. Every streaming service
      * normalizes by default for the same reason.
      *
-     * The case against it is that a constant gain is still a multiplication,
-     * so this is the first thing in BitChord that is *on* out of the box and
-     * alters samples. Rather than hide that, the Audio Pipeline readout names
-     * it: its Bit-exact row reports the first stage in the chain that is
-     * altering samples, and switching this off is the first thing a listener
-     * chasing an untouched signal would do.
+     * Off by default: a constant gain is still a multiplication, so a fresh
+     * install leaves the samples untouched until the listener opts in.
      */
-    val loudnessNormalization = MutableStateFlow(true)
+    val loudnessNormalization = MutableStateFlow(false)
 
     /** Skip loudness normalization while the active output is the phone's own speaker. */
     val loudnessOffOnSpeaker = MutableStateFlow(true)
@@ -1874,6 +1870,7 @@ object AppSettings {
         // stale persisted Bit-Perfect/Prefer USB DAC can never override the
         // schema (or the UsbExclusiveArbiter) after the first launch.
         migrateLegacyAudioMode()
+        migrateQuietAudioDefaults()
         val schemaPresent = prefs.contains(KEY_AUDIO_ENGINE_MODE)
         audioEngineMode.value = runCatching {
             AudioEngineMode.valueOf(
@@ -1881,12 +1878,7 @@ object AppSettings {
                     ?: AudioEngineMode.UNIFIED_MASTER.name,
             )
         }.getOrDefault(AudioEngineMode.UNIFIED_MASTER)
-        unifiedMasterTopology.value = runCatching {
-            UnifiedMasterTopology.valueOf(
-                prefs.getString(KEY_UNIFIED_MASTER_TOPOLOGY, UnifiedMasterTopology.PAWS_ONLY.name)
-                    ?: UnifiedMasterTopology.PAWS_ONLY.name,
-            )
-        }.getOrDefault(UnifiedMasterTopology.PAWS_ONLY)
+        unifiedMasterTopology.value = UnifiedMasterTopology.CASCADE
         audioQualityWifi.value = readQuality(KEY_QUALITY_WIFI)
         audioQualityCellular.value = readQuality(KEY_QUALITY_CELLULAR)
         upgradeLengthSlackSeconds.value = prefs.getInt(
@@ -2020,7 +2012,7 @@ object AppSettings {
         loudnessNormalization.value = if (schemaPresent) {
             derived.loudnessNormalizationEnabled
         } else {
-            prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, true)
+            prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, false)
         }
         loudnessOffOnSpeaker.value = prefs.getBoolean(KEY_LOUDNESS_OFF_ON_SPEAKER, true)
         // The old `dolby_atmos` preference is deliberately not read any more.
@@ -2291,6 +2283,20 @@ object AppSettings {
      * are never consulted again — stale flags cannot override the
      * UsbExclusiveArbiter or re-arm the old Quality Options conflict path.
      */
+    /**
+     * One-time switch to an unprocessed default: loudness normalization and
+     * simulated Dolby Atmos both start off. A listener who deliberately turns
+     * either back on keeps that choice because this runs only once.
+     */
+    private fun migrateQuietAudioDefaults() {
+        if (prefs.getBoolean(KEY_QUIET_AUDIO_DEFAULTS_MIGRATED, false)) return
+        prefs.edit()
+            .putBoolean(KEY_LOUDNESS_NORMALIZATION, false)
+            .putBoolean(KEY_SIMULATED_ATMOS, false)
+            .putBoolean(KEY_QUIET_AUDIO_DEFAULTS_MIGRATED, true)
+            .commit()
+    }
+
     private fun migrateLegacyAudioMode() {
         // One-way: once the schema key exists, legacy flags are never consulted.
         if (prefs.contains(KEY_AUDIO_ENGINE_MODE)) return
@@ -3318,17 +3324,18 @@ object AppSettings {
      */
     fun setAudioEngineMode(
         mode: AudioEngineMode,
-        topology: UnifiedMasterTopology = unifiedMasterTopology.value,
+        topology: UnifiedMasterTopology = UnifiedMasterTopology.CASCADE,
     ) {
+        val forcedTopology = UnifiedMasterTopology.CASCADE
         synchronized(audioPolicyLock) {
             if (::prefs.isInitialized &&
                 !prefs.edit()
                     .putString(KEY_AUDIO_ENGINE_MODE, mode.name)
-                    .putString(KEY_UNIFIED_MASTER_TOPOLOGY, topology.name)
+                    .putString(KEY_UNIFIED_MASTER_TOPOLOGY, forcedTopology.name)
                     .commit()
             ) return
             audioEngineMode.value = mode
-            unifiedMasterTopology.value = topology
+            unifiedMasterTopology.value = forcedTopology
             applyDerivedAudioMode()
             syncAudioPolicyState()
         }
@@ -4189,6 +4196,7 @@ object AppSettings {
     private const val KEY_LIQUID_GLASS_HAPTICS = "liquid_glass_haptics"
     private const val KEY_HIDE_STATUS_BAR_IN_PLAYER = "hide_status_bar_in_player"
     private const val KEY_SIMULATED_ATMOS = "simulated_atmos"
+    private const val KEY_QUIET_AUDIO_DEFAULTS_MIGRATED = "quiet_audio_defaults_migrated"
     /** Sticky: read back at every launch, written only by [setOfflineMode]. */
     private const val KEY_OFFLINE_MODE = "offline_mode"
     /** Stored by name so an unknown value falls back rather than crashing. */
