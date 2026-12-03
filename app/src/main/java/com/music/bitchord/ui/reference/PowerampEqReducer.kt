@@ -120,6 +120,25 @@ object PowerampEqReducer {
     fun applyReverbBuiltIn(state: PowerampEqState, builtIn: PowerampReverbBuiltIn): PowerampEqState =
         state.normalized().copy(reverb = builtIn.toState().normalized())
 
+    /**
+     * Enables reverb with an audible starting room when every knob is still at
+     * its zero default. A toggle that produces no sound until the listener
+     * also discovers the Mix knob reads as broken.
+     */
+    fun setReverbEnabled(state: PowerampEqState, enabled: Boolean): PowerampEqState =
+        updateReverb(state) { current ->
+            if (enabled && current.isNeutral()) {
+                PowerampReverbBuiltIns.byName("Light Reverb")?.toState()
+                    ?: current.copy(enabled = true, mix = 0.35f)
+            } else {
+                current.copy(enabled = enabled)
+            }
+        }
+
+    private fun PowerampReverbState.isNeutral(): Boolean =
+        damp == 0f && filter == 0f && fade == 0f && preDelay == 0f &&
+            preDelayMix == 0f && size == 0f && mix == 0f
+
     fun updateCompressor(
         state: PowerampEqState,
         update: (PowerampCompressorState) -> PowerampCompressorState,

@@ -8226,12 +8226,13 @@ class PlaybackService : MediaLibraryService() {
                 // takes effect on the next decoder buffer and needs no rebuild
                 // of the player when the output encoding itself is unchanged.
                 bitPerfect = {
-                    // Only the 2-mode schema (or an explicit legacy USB driver
-                    // choice) can promise bit-perfect; a stale reference-mode
-                    // value must not bypass DSP inside UNIFIED_MASTER.
+                    // Only the 2-mode schema (or the explicit legacy system
+                    // bit-perfect driver) can promise bit-perfect. USB
+                    // Exclusive is the normal processed usbdevfs route: it
+                    // must run the exact EQ/tone/MSEB/reverb chain in
+                    // UNIFIED_MASTER instead of silently bypassing it.
                     AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT ||
                         AppSettings.bitPerfect.value ||
-                        AppSettings.outputDriver.value == OutputDriver.USB_EXCLUSIVE ||
                         AppSettings.outputDriver.value == OutputDriver.USB_SYSTEM_BIT_PERFECT
                 },
                 // The userspace USB session, when a DAC has granted access.

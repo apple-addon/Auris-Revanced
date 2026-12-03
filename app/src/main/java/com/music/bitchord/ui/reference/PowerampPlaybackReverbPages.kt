@@ -183,9 +183,7 @@ internal fun PowerampReverbPage(
                 label = "Reverb enabled",
                 checked = reverb.enabled,
                 onCheckedChange = { enabled ->
-                    onStateChange(
-                        PowerampEqReducer.updateReverb(state) { it.copy(enabled = enabled) },
-                    )
+                    onStateChange(PowerampEqReducer.setReverbEnabled(state, enabled))
                 },
             )
             PowerampReverbDials(state, onStateChange)

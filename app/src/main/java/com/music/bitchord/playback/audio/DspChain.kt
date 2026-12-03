@@ -131,7 +131,7 @@ class DspChain(
                 // or the S32_LE cascade) runs the PAWS tap.
                 AppSettings.unifiedMasterTopology.value != UnifiedMasterTopology.HIBY_ONLY)
 
-    /** Whether the exact EQ has anything to apply, so the sink cannot skip it. */
+    /** Whether the exact DSP has anything to apply, so the sink cannot skip it. */
     private fun exactEqActive(): Boolean {
         if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) return false
         val eq = AppSettings.powerampEqState.value
@@ -141,7 +141,19 @@ class DspChain(
                 eq.bands.any { it.enabled && it.gainDb != 0f } ||
                 eq.leftBands?.any { it.enabled && it.gainDb != 0f } == true ||
                 eq.rightBands?.any { it.enabled && it.gainDb != 0f } == true
-            )) || (eq.toneEnabled && (eq.bassGain != 0f || eq.trebleGain != 0f))
+            )) ||
+            (eq.toneEnabled && (eq.bassGain != 0f || eq.trebleGain != 0f)) ||
+            // These are all processed by AurisDspProcessor too. Leaving them
+            // out of this gate let the sink take its byte-identical
+            // passthrough whenever EQ/tone/MSEB were flat, so enabling only
+            // reverb (or compressor, limiter, width, balance or mono) was
+            // silently inaudible.
+            eq.reverb.enabled ||
+            eq.compressor.enabled ||
+            eq.limiterEnabled ||
+            eq.stereoWidth != 0f ||
+            eq.balance != 0f ||
+            eq.monoEnabled
         val hiby = mseb.enabled && (mseb.preampDb != 0f || mseb.values.any { it != 0f })
         return poweramp || hiby
     }

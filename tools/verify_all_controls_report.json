@@ -103,6 +103,86 @@
       "status": "PASS"
     },
     {
+      "control": "5-BAND, band 3 +6",
+      "shape": "peak",
+      "toneHz": 1000.0,
+      "requestedGainDb": 6.0,
+      "q": 1.0,
+      "measuredDb": 6.0,
+      "expectedDb": 6.0,
+      "status": "PASS"
+    },
+    {
+      "control": "8-BAND, band 5 +6",
+      "shape": "peak",
+      "toneHz": 1000.0,
+      "requestedGainDb": 6.0,
+      "q": 1.0,
+      "measuredDb": 6.0,
+      "expectedDb": 6.0,
+      "status": "PASS"
+    },
+    {
+      "control": "12-BAND, band 7 +6",
+      "shape": "peak",
+      "toneHz": 1000.0,
+      "requestedGainDb": 6.0,
+      "q": 1.0,
+      "measuredDb": 6.0,
+      "expectedDb": 6.0,
+      "status": "PASS"
+    },
+    {
+      "control": "15-BAND, band 8 +6",
+      "shape": "peak",
+      "toneHz": 1000.0,
+      "requestedGainDb": 6.0,
+      "q": 1.0,
+      "measuredDb": 6.0,
+      "expectedDb": 6.0,
+      "status": "PASS"
+    },
+    {
+      "control": "16-BAND, band 9 +6",
+      "shape": "peak",
+      "toneHz": 1000.0,
+      "requestedGainDb": 6.0,
+      "q": 1.0,
+      "measuredDb": 6.0,
+      "expectedDb": 6.0,
+      "status": "PASS"
+    },
+    {
+      "control": "24-BAND, band 13 +6",
+      "shape": "peak",
+      "toneHz": 1000.0,
+      "requestedGainDb": 6.0,
+      "q": 1.0,
+      "measuredDb": 6.0,
+      "expectedDb": 6.0,
+      "status": "PASS"
+    },
+    {
+      "control": "31-BAND, band 16 +6",
+      "shape": "peak",
+      "toneHz": 1000.0,
+      "requestedGainDb": 6.0,
+      "q": 1.0,
+      "measuredDb": 6.0,
+      "expectedDb": 6.0,
+      "status": "PASS"
+    },
+    {
+      "control": "64-BAND, band 33 +6",
+      "shape": "peak",
+      "toneHz": 1000.0,
+      "requestedGainDb": 6.0,
+      "q": 1.0,
+      "measuredDb": 6.0,
+      "expectedDb": 6.0,
+      "status": "PASS"
+    },
+    {
       "control": "MSEB temperature",
       "axis": 0,
       "toneHz": 100.0,

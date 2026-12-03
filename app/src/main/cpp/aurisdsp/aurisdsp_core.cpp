@@ -117,15 +117,24 @@ void Engine::applyConfig(const Config &config) {
     targetReverbAmount_ = config.reverbEnabled ? 1.0 : 0.0;
     targetCompAmount_ = config.compressorEnabled ? 1.0 : 0.0;
     targetLimiterAmount_ = config.limiterEnabled ? 1.0 : 0.0;
+    targetTransient_ = clamp(config.msebImpulse, -1.0, 1.0);
+    preampLinear_ = dbToLinear(config.preampDb + config.headroomDb);
     if (!controlsInitialized_) {
+        // The first config after configure()/reset is the start of a track,
+        // not a live knob move. Snap the safety-critical controls instead of
+        // gliding from identity: a +6 dB EQ needs its -7.5 dB headroom from
+        // the very first sample, or the opening transient clips for the 12 ms
+        // the smoother takes to catch up.
+        currentPreampLinear_ = preampLinear_;
+        width_ = targetWidth_;
+        balance_ = targetBalance_;
+        transientAmount_ = targetTransient_;
         monoAmount_ = targetMonoAmount_;
         reverbAmount_ = targetReverbAmount_;
         compAmount_ = targetCompAmount_;
         limiterAmount_ = targetLimiterAmount_;
         controlsInitialized_ = true;
     }
-    targetTransient_ = clamp(config.msebImpulse, -1.0, 1.0);
-    preampLinear_ = dbToLinear(config.preampDb + config.headroomDb);
 
     const int previousBands = activeBands_;
     activeBands_ = std::clamp(config.bandCount, 0, kMaxBands);

@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.ReferenceEngineMode
+import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.preset.AutoEqDatabase
 import com.music.bitchord.playback.preset.AutoEqEntry
 import com.music.bitchord.playback.preset.AutoEqPreset
@@ -104,6 +105,7 @@ fun AndroidAudioOutputProcessing(
     val qualityOptions by AppSettings.qualityOptions.collectAsStateWithLifecycle()
     val providerAxes by AppSettings.providerAxes.collectAsStateWithLifecycle()
     val engineStatus by ReferenceEngineLoader.status.collectAsStateWithLifecycle()
+    val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
 
     var editor by remember(initialEditor) {
         mutableStateOf(
@@ -133,14 +135,18 @@ fun AndroidAudioOutputProcessing(
     var autoEqPresets by remember { mutableStateOf<List<AudioPreset>>(emptyList()) }
     var autoEqStatus by remember { mutableStateOf<String?>(null) }
 
-    // UNIFIED_MASTER is live only while PAWS is in the graph and streaming. The hub must
-    // say "Live" only then; saved-only modes must never masquerade as processed audio.
-    // The exact Poweramp/MSEB cascade is app-side on every PCM route. PAWS only
-    // carries tone/limiter/stereo/balance/tempo/reverb now, so "live" follows
-    // the PCM path rather than the old mode-specific PAWS-only check.
+    // The exact Poweramp/MSEB/tone/reverb cascade is app-side on every PCM
+    // route. It can be live while both native PAWS/HiBy stream statuses are
+    // closed (USB CASCADE renders through usbdevfs). Read the sink's own DSP
+    // state so the hub does not flip between "Live" and "Armed" on tabs while
+    // the same audio is still being processed.
+    val exactDspLive = outputStatus.dspAvailable &&
+        !outputStatus.dspBypassed &&
+        outputStatus.decoderOutputEncoding != null
     val powerampProcessing = when {
         referenceMode == ReferenceEngineMode.BIT_PERFECT -> PowerampProcessingState.SAVED_ONLY
-        engineStatus.pawsOutputActive || engineStatus.hibyOutputActive -> PowerampProcessingState.LIVE
+        engineStatus.pawsOutputActive || engineStatus.hibyOutputActive || exactDspLive ->
+            PowerampProcessingState.LIVE
         engineStatus.paws.state.isNativeLoadFailure() ||
             engineStatus.hiby.state.isNativeLoadFailure() -> PowerampProcessingState.SAVED_ONLY
         else -> PowerampProcessingState.ARMED
@@ -149,14 +155,14 @@ fun AndroidAudioOutputProcessing(
         ReferenceEngineMode.BIT_PERFECT ->
             "Bit-perfect bypasses DSP. EQ, tone, limiter, balance, stereo, tempo and reverb are stored but not processed."
         ReferenceEngineMode.HIBY ->
-            "Exact Poweramp EQ, tone and MSEB run app-side on the HiBy output; PAWS limiter/stereo/reverb are not in this topology."
+            "Exact app-side EQ, tone, MSEB, reverb, compressor, limiter, balance, stereo and mono feed the HiBy PCM output. Volume uses Auris PCM gain."
         ReferenceEngineMode.POWERAMP, ReferenceEngineMode.HYBRID -> when {
             engineStatus.paws.state.isNativeLoadFailure() ->
-                "PAWS failed to load (${engineStatus.paws.detail}). The exact EQ, tone and MSEB still run app-side; PAWS limiter/stereo/reverb are unavailable."
-            engineStatus.pawsOutputActive ->
-                "Exact app-side EQ, tone and MSEB active. Limiter, balance, stereo, tempo, mono and reverb use PAWS."
+                "PAWS failed to load (${engineStatus.paws.detail}). The exact EQ, tone, MSEB, reverb, compressor, limiter, balance, stereo and mono still run app-side."
+            engineStatus.pawsOutputActive || exactDspLive ->
+                "Exact app-side EQ, tone, MSEB, reverb, compressor, limiter, balance, stereo and mono active."
             else ->
-                "Exact EQ/tone/MSEB ready; PAWS limiter/stereo/reverb apply when PCM starts."
+                "Exact EQ, tone, MSEB and reverb are ready; processing starts with the first PCM buffer."
         }
     }
 
@@ -345,11 +351,11 @@ fun AndroidAudioOutputProcessing(
                             EditorStatus(
                                 when (referenceMode) {
                                     ReferenceEngineMode.POWERAMP ->
-                                        "PAWS PCM: ${if (engineStatus.pawsOutputActive) "active" else "ready/not streaming"}. EQ, preamp, tone, limiter, balance, stereo, tempo, mono and reverb use original PAWS controls. Volume uses Auris PCM gain."
+                                        "Exact app-side EQ, tone, MSEB, reverb, compressor, limiter, balance, stereo and mono; volume uses Auris PCM gain."
                                     ReferenceEngineMode.HIBY ->
-                                        "Exact app-side EQ, tone and MSEB feed the HiBy PCM output. Balance/volume use Auris PCM; tempo uses Media3. PAWS-only reverb, stereo and mono remain unapplied."
+                                        "Exact app-side EQ, tone, MSEB, reverb, compressor, limiter, balance, stereo and mono feed the HiBy PCM output; volume uses Auris PCM gain."
                                     ReferenceEngineMode.HYBRID ->
-                                        "Exact app-side EQ, tone and MSEB feed the HiBy PCM output without double EQ; volume uses Auris PCM gain."
+                                        "Exact app-side EQ, tone, MSEB, reverb, compressor, limiter, balance, stereo and mono feed the HiBy PCM output without double EQ; volume uses Auris PCM gain."
                                     ReferenceEngineMode.BIT_PERFECT ->
                                         "Bit-perfect bypasses DSP. Editor choices are saved but are not processing audio."
                                 } + (autoEqStatus?.let { " AutoEq: $it." } ?: ""),

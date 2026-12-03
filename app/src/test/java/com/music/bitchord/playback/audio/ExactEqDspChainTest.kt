@@ -6,6 +6,7 @@ import com.music.bitchord.ui.reference.MsebState
 import com.music.bitchord.ui.reference.PowerampEqBand
 import com.music.bitchord.ui.reference.PowerampEqState
 import com.music.bitchord.ui.reference.PowerampFilterShape
+import com.music.bitchord.ui.reference.PowerampReverbState
 import kotlin.math.PI
 import kotlin.math.log10
 import kotlin.math.sin
@@ -87,6 +88,19 @@ class ExactEqDspChainTest {
         }
         val measured = 20 * log10(sqrt(sumOut / counted) / (sqrt(sumIn / counted) * preamp))
         assertEquals(6.0, measured, 0.08)
+    }
+
+    @Test
+    fun reverbOnlyIsNotSkippedAsBypassed() {
+        AppSettings.powerampEqState.value = PowerampEqState(
+            equEnabled = false,
+            toneEnabled = false,
+            bands = List(10) { PowerampEqBand(frequencyHz = 1_000f) },
+            reverb = PowerampReverbState(enabled = true, mix = 0.5f),
+        )
+        val chain = DspChain(isolateLegacy = true)
+        chain.configure(SAMPLE_RATE, 2)
+        assertFalse("reverb-only exact DSP must not be skipped as bypassed", chain.isBypassed())
     }
 
     private companion object {

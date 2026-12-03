@@ -60,6 +60,17 @@ class PowerampEqReducerTest {
     }
 
     @Test
+    fun enablingNeutralReverbStartsWithAnAudibleRoom() {
+        val enabled = PowerampEqReducer.setReverbEnabled(PowerampEqState(), true)
+        assertTrue(enabled.reverb.enabled)
+        assertTrue(enabled.reverb.mix > 0f)
+        assertTrue(enabled.reverb.filter > 0f || enabled.reverb.fade > 0f)
+        val disabled = PowerampEqReducer.setReverbEnabled(enabled, false)
+        assertFalse(disabled.reverb.enabled)
+        assertEquals(enabled.reverb.copy(enabled = false), disabled.reverb)
+    }
+
+    @Test
     fun everyReverbControlUsesAnImmutableAtomicSnapshot() {
         val original = PowerampEqState()
         val changed = PowerampEqReducer.updateReverb(original) {

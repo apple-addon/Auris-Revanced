@@ -109,6 +109,25 @@ int main(int argc, char **argv) {
         std::printf("}\n");
         return 0;
     }
+    if (test == "startup") {
+        // A +6 dB band carries -7.5 dB auto-headroom. The very first samples
+        // of a new track must already be attenuated; smoothing up from unity
+        // clips the opening transient.
+        Config config = oneBand(rate, 1000.0, 6.0, 1.0, 0);
+        config.headroomDb = -7.5;
+        engine.pushConfig(config);
+        const int frames = 1024;
+        auto data = sine(rate, 1000.0, frames, 0.8);
+        engine.processDouble(data.data(), frames);
+        double firstPeak = 0.0;
+        for (int i = 0; i < 128; ++i) {
+            firstPeak = std::max(firstPeak, std::abs(data[static_cast<size_t>(i) * 2]));
+        }
+        std::printf("{");
+        printKey("firstPeak", firstPeak);
+        std::printf("}\n");
+        return 0;
+    }
     if (test == "reverb") {
         const double size = argc > 3 ? std::atof(argv[3]) : 0.5;
         Config config = baseConfig(rate, 2);

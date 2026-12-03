@@ -369,6 +369,14 @@ def main() -> int:
         check("True-peak ceiling", lim_on.get("truePeak", 99.0) <= 0.978,
               f"truePeak={lim_on.get('truePeak', 99):.4f}", rows)
 
+        startup = run("startup", "48000")
+        check(
+            "Startup headroom before first sample",
+            startup["firstPeak"] <= 1.0,
+            f"first128Peak={startup['firstPeak']:.3f}",
+            rows,
+        )
+
         stress = run("stress", "48000")
         check("100 dB 60 s stress", stress["finite"] == 1 and stress["truePeak"] <= 1.0,
               f"finite={stress['finite']:.0f} truePeak={stress['truePeak']:.3f}", rows)

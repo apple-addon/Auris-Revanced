@@ -1,5 +1,7 @@
 package com.music.bitchord.playback.audio
 
+import android.util.Log
+import com.music.bitchord.BuildConfig
 import com.music.bitchord.ui.reference.MsebState
 import com.music.bitchord.ui.reference.PeqFilterType
 import com.music.bitchord.ui.reference.PowerampEqState
@@ -57,11 +59,28 @@ class AurisDspProcessor {
         if (handle == 0L || block.frameCount == 0) return
         if (eq !== lastEq || mseb !== lastMseb || lastConfig == null) {
             val config = buildConfig(eq, mseb, sampleRate, channels)
-            lastConfig = config
-            lastEq = eq
-            lastMseb = mseb
-            AurisDspNative.nativeSetConfig(handle, config)
-            lastConfigAppliedAtMs = android.os.SystemClock.elapsedRealtime()
+            // The native side owns a four-entry SPSC control queue. A fast
+            // knob drag can fill it, and the old code still marked the
+            // rejected snapshot as applied, so the final value of the drag
+            // was lost. Keep the last accepted snapshot as the identity and
+            // retry on the next audio buffer until native accepts it.
+            if (AurisDspNative.nativeSetConfig(handle, config)) {
+                lastConfig = config
+                lastEq = eq
+                lastMseb = mseb
+                lastConfigAppliedAtMs = android.os.SystemClock.elapsedRealtime()
+                if (BuildConfig.DEBUG) {
+                    Log.d(
+                        "AurisDsp",
+                        "config equ=${eq.equEnabled} tone=${eq.toneEnabled} " +
+                            "bass=${eq.bassGain} treble=${eq.trebleGain} " +
+                            "reverb=${eq.reverb.enabled}/${eq.reverb.mix} " +
+                            "comp=${eq.compressor.enabled} limiter=${eq.limiterEnabled} " +
+                            "width=${eq.stereoWidth} balance=${eq.balance} mono=${eq.monoEnabled} " +
+                            "bands=${eq.bands.count { it.enabled && it.gainDb != 0f }}",
+                    )
+                }
+            }
         }
         AurisDspNative.nativeProcess(handle, block.samples, block.frameCount)
     }
@@ -119,8 +138,11 @@ class AurisDspProcessor {
             }
         }
         if (eq.toneEnabled) {
-            band(90.0, (eq.bassGain.coerceIn(0f, 1f) * 15f).toDouble(), 0.7, 1)
-            band(10_000.0, (eq.trebleGain.coerceIn(0f, 1f) * 15f).toDouble(), 0.7, 2)
+            // Tone is stereo. Channel 1/2 would put bass only in the left ear
+            // and treble only in the right, which is exactly the imbalance
+            // that made the two dials feel broken.
+            band(90.0, (eq.bassGain.coerceIn(0f, 1f) * 15f).toDouble(), 0.7, 1, 0)
+            band(10_000.0, (eq.trebleGain.coerceIn(0f, 1f) * 15f).toDouble(), 0.7, 2, 0)
         }
         if (mseb.enabled) {
             fun v(index: Int): Double {
@@ -128,8 +150,11 @@ class AurisDspProcessor {
                 return (if (raw.isFinite()) raw else 0f).toDouble() / 100.0
             }
             val temperature = v(0) * 6.0
-            band(220.0, temperature, 0.7, 1)
-            band(3_500.0, -temperature, 0.7, 2)
+            // MSEB is a stereo tone control. The temperature tilt and air
+            // shelf must reach both channels; the old 1/2 channel ids split
+            // the tilt across the ears.
+            band(220.0, temperature, 0.7, 1, 0)
+            band(3_500.0, -temperature, 0.7, 2, 0)
             band(42.0, v(1) * 6.0, 0.7, 0)
             band(95.0, v(2) * 5.0, 0.9, 0)
             band(240.0, v(3) * 4.5, 0.9, 0)
@@ -137,10 +162,34 @@ class AurisDspProcessor {
             band(3_000.0, v(5) * 4.0, 1.1, 0)
             band(5_600.0, v(6) * 3.5, 1.4, 0)
             band(8_600.0, v(7) * 3.5, 1.4, 0)
-            band(13_000.0, v(9) * 6.0, 0.7, 2)
+            band(13_000.0, v(9) * 6.0, 0.7, 2, 0)
         }
 
         val maxBoost = bands.maxOfOrNull { it[1] }?.coerceAtLeast(0.0) ?: 0.0
+        // Auto-headroom is sized for the largest single band. Several boosted
+        // bands (or tone plus a band) can still peak above full scale at the
+        // same instant, and the CASCADE PAWS tap would hard-clip that. Let the
+        // native true-peak limiter catch only those overlapping-boost cases;
+        // a single boosted band keeps its existing level.
+        val cumulativeBoost = run {
+            var left = 0.0
+            var right = 0.0
+            bands.forEach { band ->
+                val gain = band[1].coerceAtLeast(0.0)
+                when (band[4].toInt()) {
+                    1 -> left += gain
+                    2 -> right += gain
+                    else -> {
+                        left += gain
+                        right += gain
+                    }
+                }
+            }
+            maxOf(left, right)
+        }
+        val userPreamp = (if (eq.equEnabled) eq.preampDb.toDouble() else 0.0) +
+            (if (mseb.enabled) mseb.preampDb.toDouble() else 0.0)
+        val safetyLimiter = cumulativeBoost > maxBoost + 0.001 || userPreamp > 0.001
         val headroomDb = if (maxBoost > 0.001) {
             if (eq.extendedRange) {
                 (-(maxBoost * 0.88 + 1.5)).coerceAtLeast(-54.0)
@@ -150,8 +199,6 @@ class AurisDspProcessor {
         } else {
             0.0
         }
-        val userPreamp = (if (eq.equEnabled) eq.preampDb.toDouble() else 0.0) +
-            (if (mseb.enabled) mseb.preampDb.toDouble() else 0.0)
 
         val out = ArrayList<Double>(27 + bands.size * 6)
         out += sampleRate.toDouble()
@@ -178,7 +225,7 @@ class AurisDspProcessor {
         out += eq.compressor.releaseMs.toDouble()
         out += eq.compressor.kneeDb.toDouble()
         out += eq.compressor.makeupDb.toDouble()
-        out += if (eq.limiterEnabled) 1.0 else 0.0
+        out += if (eq.limiterEnabled || safetyLimiter) 1.0 else 0.0
         out += if (eq.truePeakLimiterEnabled) -0.3 else 0.0
         out += if (eq.truePeakLimiterEnabled) 1.0 else 0.0
         out += if (mseb.enabled) {
