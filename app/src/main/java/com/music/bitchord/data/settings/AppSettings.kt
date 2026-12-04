@@ -3521,19 +3521,21 @@ object AppSettings {
         val balance = normalized.balance.coerceIn(-1f, 1f)
         val tempo = normalized.tempo.coerceIn(0.5f, 3f)
         synchronized(audioSnapshotLock) {
-            if (::prefs.isInitialized) {
-                val editor = prefs.edit()
-                    .putString(KEY_POWERAMP_EQ_STATE, encodePowerampEqSnapshot(normalized))
-                    .putString(KEY_POWERAMP_PRESET_NAME, normalizedPresetName ?: powerampPresetName.value)
-                    .putFloat(KEY_EQ_BALANCE, balance)
-                    .putFloat(KEY_SPEED, tempo)
-                val committed = editor.commit()
-                if (!committed) return
-            }
+            // Publish first. The live graph must hear a slider immediately;
+            // a synchronous commit() can block the UI thread for seconds and
+            // leaves the audio on the previous snapshot until it returns.
             powerampEqState.value = normalized
             normalizedPresetName?.let { powerampPresetName.value = it }
             equalizerBalance.value = balance
             playbackSpeed.value = tempo
+            if (::prefs.isInitialized) {
+                prefs.edit()
+                    .putString(KEY_POWERAMP_EQ_STATE, encodePowerampEqSnapshot(normalized))
+                    .putString(KEY_POWERAMP_PRESET_NAME, normalizedPresetName ?: powerampPresetName.value)
+                    .putFloat(KEY_EQ_BALANCE, balance)
+                    .putFloat(KEY_SPEED, tempo)
+                    .apply()
+            }
             // Volume is owned by the player/system volume path, not by an EQ
             // snapshot. Writing the snapshot's old dial here made a later EQ
             // change slam the listener's current level back to a stale value.
@@ -3548,10 +3550,10 @@ object AppSettings {
     fun setHibyMsebState(value: MsebState) {
         val normalized = value.normalized()
         synchronized(audioSnapshotLock) {
-            if (::prefs.isInitialized &&
-                !prefs.edit().putString(KEY_HIBY_MSEB_STATE, encodeMsebSnapshot(normalized)).commit()
-            ) return
             hibyMsebState.value = normalized
+            if (::prefs.isInitialized) {
+                prefs.edit().putString(KEY_HIBY_MSEB_STATE, encodeMsebSnapshot(normalized)).apply()
+            }
         }
     }
 
