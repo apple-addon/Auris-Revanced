@@ -445,11 +445,12 @@ fun AndroidAudioOutputProcessing(
                             onDismissRequest = ::closeEditor,
                         ) {
                             EditorStatus(
-                                // No "Saved only"/Quality Options state: a HiBy
-                                // module switch that is ON routes live PCM through
-                                // the engine, and this line reports the real state.
-                                "HiBy DspUtil MSEB · ${engineStatus.hiby.detail}. " +
-                                    "Live PCM is routed through the HiBy engine whenever the module is ON.",
+                                // MSEB is the exact app-side cascade on every
+                                // PCM route. The native HiBy DspUtil host is not
+                                // the thing processing it, so its load state is
+                                // not a useful status here.
+                                "Exact app-side MSEB · 64-bit RBJ cascade. " +
+                                    "Live changes apply to the current PCM path.",
                             )
                             HiByMsebSurface(
                                 state = mseb,

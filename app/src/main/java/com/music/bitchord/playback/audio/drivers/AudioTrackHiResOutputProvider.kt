@@ -4,10 +4,12 @@ import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTrack
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioOutputProvider
 import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
+import androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider
 import androidx.media3.exoplayer.audio.ForwardingAudioOutputProvider
 import com.music.bitchord.playback.audio.DirectAudioProbe
 
@@ -19,7 +21,18 @@ class AudioTrackHiResOutputProvider private constructor(
     private val directState: DirectState,
 ) : ForwardingAudioOutputProvider(
     AudioTrackAudioOutputProvider.Builder(context.applicationContext)
+        .setAudioTrackBufferSizeProvider(
+            DefaultAudioTrackBufferSizeProvider.Builder()
+                .setMinPcmBufferDurationUs(5_000)
+                .setTargetPcmBufferDurationUs(25_000)
+                .setMaxPcmBufferDurationUs(100_000)
+                .setPcmBufferMultiplicationFactor(1)
+                .build(),
+        )
         .setAudioTrackBuilderModifier { builder, config ->
+            runCatching {
+                builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+            }
             if (!config.isOffload && !config.isTunneling && directState.allowed == true) {
                 directState.applied = runCatching {
                     builder.javaClass.getMethod("setFlags", Int::class.javaPrimitiveType)

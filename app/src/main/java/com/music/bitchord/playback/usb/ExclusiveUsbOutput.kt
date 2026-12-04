@@ -1314,7 +1314,11 @@ class ExclusiveUsbOutput(
         const val RAW_PCM16 = 2
         const val RAW_PCM24 = 0x15
         const val RAW_PCM32 = 0x16
-        const val MAX_QUEUED_BYTES = 512 * 1024
+        // Keep decoded-ahead PCM small: EQ/reverb is baked in before this
+        // queue, so anything sitting here is heard with the previous curve.
+        // 64 KB is ~0.25 s at 44.1 kHz/24-bit and ~55 ms at 192 kHz/24-bit,
+        // while still giving the writer enough to absorb scheduling jitter.
+        const val MAX_QUEUED_BYTES = 64 * 1024
         val FLUSH_MARKER = QueuedPcm(null, null, -1, 0)
         val IDLE_MARKER = QueuedPcm(null, null, -2, 0)
 

@@ -77,7 +77,8 @@ class AurisDspProcessor {
                             "reverb=${eq.reverb.enabled}/${eq.reverb.mix} " +
                             "comp=${eq.compressor.enabled} limiter=${eq.limiterEnabled} " +
                             "width=${eq.stereoWidth} balance=${eq.balance} mono=${eq.monoEnabled} " +
-                            "bands=${eq.bands.count { it.enabled && it.gainDb != 0f }}",
+                            "bands=${eq.bands.count { it.enabled && it.gainDb != 0f }} " +
+                            "mseb=${mseb.enabled}/${mseb.values.joinToString(",")}",
                     )
                 }
             }
