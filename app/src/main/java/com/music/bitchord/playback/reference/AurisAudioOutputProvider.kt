@@ -529,8 +529,12 @@ class AurisAudioOutputProvider(
             "AAudio and OpenSL ES require the Media3 Float32 PCM path"
         config.isOffload || config.isTunneling ->
             "AAudio and OpenSL ES do not implement offload or tunneling"
-        config.usePlaybackParameters ->
-            "Native output playback parameters are unavailable; Media3 must apply them upstream"
+        // Media3 marks the config as using playback parameters whenever its
+        // AudioTrack playback-param path is enabled, even at 1.0x. The native
+        // output retains those parameters without applying them; rejecting
+        // that harmless 1.0x marker made every buffer retry configure and
+        // produced the rapid play/pause loop. Real speed changes are rejected
+        // by the 1.0x check above.
         Integer.bitCount(config.channelMask) !in 1..32 ->
             "Native output channel mask is empty or exceeds 32 channels"
         else -> null
