@@ -361,6 +361,17 @@ private class PawsSelfTest(private val context: Context) {
                     bands = bands,
                 )
             }
+            "mseb_preamp" -> {
+                val db = intent.getFloatExtra("db", 0.0f).coerceIn(-24f, 24f)
+                mseb = MsebState(
+                    enabled = true,
+                    preampDb = db,
+                    values = List(10) { 0f },
+                )
+                signalKind = "toneAt"
+                toneHz = intent.getFloatExtra("freq", 1000.0f).toDouble()
+                signalSeconds = 2.0
+            }
             "mseb_slider" -> {
                 val index = intent.getIntExtra("index", 0).coerceIn(0, 9)
                 val value = intent.getIntExtra("value", 100).toFloat().coerceIn(-100f, 100f)
@@ -538,11 +549,11 @@ private class PawsSelfTest(private val context: Context) {
                 .put("inputEncoding", "s16le")
                 .put("outputEncoding", outputEncoding)
                 .put("preampLinear", preampLinear.toDouble())
-                .put(
-                    "appPreamp",
-                    com.music.bitchord.playback.reference.ExactParametricEq()
-                        .effectivePreamp(eq, mseb).toDouble(),
-                )
+                // The exact native cascade no longer applies static headroom.
+                // User preamp is part of the requested effect, not a
+                // normalization term, so response/gain measurements start at
+                // unity.
+                .put("appPreamp", 1.0)
                 .put("signalKind", signalKind)
                 .put("toneHz", toneHz)
                 .put("equEnabled", controls.equEnabled)

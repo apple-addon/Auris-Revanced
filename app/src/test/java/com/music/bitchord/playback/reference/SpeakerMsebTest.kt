@@ -7,6 +7,7 @@ import kotlin.math.PI
 import kotlin.math.log10
 import kotlin.math.sin
 import kotlin.math.sqrt
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -81,6 +82,46 @@ class SpeakerMsebTest {
         val low = gainFor(axis = 0, toneHz = 100.0)
         val high = gainFor(axis = 0, toneHz = 12_000.0)
         assertTrue("temperature low=$low high=$high", low > 3.0 && high < -3.0)
+    }
+
+    @Test
+    fun msebPreampIsExactWithFlatAxes() {
+        val mseb = MsebState(
+            enabled = true,
+            preampDb = 6f,
+            values = List(10) { 0f },
+        )
+        val eq = PowerampEqState(equEnabled = false, toneEnabled = false)
+        val processor = ExactParametricEq()
+        processor.configure(SAMPLE_RATE, 2)
+        val block = AudioBlock(2, 960)
+        var sumIn = 0.0
+        var sumOut = 0.0
+        var count = 0L
+        for (frame in 0 until SAMPLE_RATE) {
+            val position = frame % 960
+            if (position == 0) block.setFrameCount(960)
+            val value = (0.1 * sin(2.0 * PI * 1_000.0 * frame / SAMPLE_RATE)).toFloat()
+            block.samples[position * 2] = value
+            block.samples[position * 2 + 1] = value
+            if (position == 959) {
+                val input = FloatArray(960) { block.samples[it * 2] }
+                processor.process(block, eq, mseb)
+                if (frame > SAMPLE_RATE / 2) {
+                    for (i in 0 until 960) {
+                        sumIn += input[i].toDouble() * input[i]
+                        for (channel in 0..1) {
+                            val output = block.samples[i * 2 + channel]
+                            sumOut += output.toDouble() * output
+                        }
+                        count++
+                    }
+                }
+            }
+        }
+        val inputRms = sqrt(sumIn / count)
+        val outputRms = sqrt(sumOut / (count * 2))
+        assertEquals(6.0, 20 * log10(outputRms / inputRms), 0.03)
     }
 
     @Test
