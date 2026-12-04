@@ -61,14 +61,11 @@ object AudiophileOutputRouting {
             OutputDeviceKind.USB_DAC -> AudioOutputRouteId.USB_EXCLUSIVE
             OutputDeviceKind.CHROMECAST -> AudioOutputRouteId.CHROMECAST
             null -> null
-            else -> {
-                val preferred = reconciled.outputs.firstOrNull { it.id == selectedRouteId }
-                if (preferred?.profiles?.any { it.kind == activeKind } == true) {
-                    selectedRouteId
-                } else {
-                    AudioOutputRouteId.AUDIO_TRACK
-                }
-            }
+            // Every local device row is rendered from the AUDIO_TRACK route,
+            // whichever local driver is selected. Marking a driver-specific
+            // route (AAudio, OpenSL ES, Hi-Res) active left the visible Speaker
+            // row reading Available while sound was plainly coming out of it.
+            else -> AudioOutputRouteId.AUDIO_TRACK
         }
         return reconciled.copy(
             outputs = reconciled.outputs.map { route ->

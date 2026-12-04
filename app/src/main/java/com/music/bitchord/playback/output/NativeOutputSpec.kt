@@ -35,21 +35,30 @@ data class NativeOutputSpec(
             require(!config.isOffload && !config.isTunneling) {
                 "Native outputs do not implement offload or tunneling"
             }
-            require(!config.usePlaybackParameters) {
-                "Native outputs require Media3 to apply playback parameters upstream"
-            }
+            // Media3 sets this marker whenever its AudioTrack playback-param
+            // path is enabled, including at 1.0x. The provider rejects real
+            // non-1.0x speed before this conversion; at 1.0x the native output
+            // simply retains the parameters. Rejecting the marker here caused
+            // configure to fail on every buffer and rebuild the player.
             val channels = Integer.bitCount(config.channelMask)
             require(channels > 0) { "Output channel mask is empty" }
             val frameBytes = channels * Float.SIZE_BYTES
+            // Both zero and a large Media3 target let AAudio/OpenSL sit on the
+            // HAL's ~0.8 s endpoint buffer. That is not just latency: closing
+            // the stream on a live driver switch waits for it to drain, and the
+            // wait was measured at over two seconds on the built-in speaker.
+            // Cap native endpoints at 50 ms; Media3's smaller target still wins.
+            val fiftyMs = (config.sampleRate / 20).coerceAtLeast(1)
+            val media3Frames = if (config.bufferSize > 0) {
+                config.bufferSize / frameBytes
+            } else {
+                fiftyMs
+            }
             return NativeOutputSpec(
                 sampleRateHz = config.sampleRate,
                 channelCount = channels,
                 audioSessionId = config.audioSessionId,
-                requestedBufferFrames = if (config.bufferSize > 0) {
-                    config.bufferSize / frameBytes
-                } else {
-                    0
-                },
+                requestedBufferFrames = media3Frames.coerceIn(1, fiftyMs),
             )
         }
     }

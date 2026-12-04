@@ -32,7 +32,26 @@ class NativeOutputSpecTest {
         }
         expectInvalid { NativeOutputSpec.fromMedia3(outputConfig(offload = true)) }
         expectInvalid { NativeOutputSpec.fromMedia3(outputConfig(tunneling = true)) }
-        expectInvalid { NativeOutputSpec.fromMedia3(outputConfig(usePlaybackParameters = true)) }
+    }
+
+    @Test
+    fun `missing Media3 buffer target becomes a 50 ms native buffer`() {
+        val spec = NativeOutputSpec.fromMedia3(outputConfig(bufferSize = 0))
+        assertEquals(2_400, spec.requestedBufferFrames)
+    }
+
+    @Test
+    fun `large Media3 buffer target is capped at 50 ms for a native stream`() {
+        val spec = NativeOutputSpec.fromMedia3(outputConfig(bufferSize = 480_000))
+        assertEquals(2_400, spec.requestedBufferFrames)
+    }
+
+    @Test
+    fun `playback-parameter marker is accepted at unit speed`() {
+        val config = outputConfig(usePlaybackParameters = true)
+        val spec = NativeOutputSpec.fromMedia3(config)
+        assertEquals(48_000, spec.sampleRateHz)
+        assertEquals(2, spec.channelCount)
     }
 
     @Test

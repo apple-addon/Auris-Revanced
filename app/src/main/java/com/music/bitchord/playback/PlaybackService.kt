@@ -775,6 +775,33 @@ class PlaybackService : MediaLibraryService() {
      */
     private var spare: ExoPlayer? = null
 
+    /**
+     * A player's sink plus the factory for its output provider.
+     *
+     * Holding the [DefaultAudioSink] is what makes a local driver switch
+     * seamless: [DefaultAudioSink.setAudioOutputProvider] flushes the current
+     * output and configures the new one on the next buffer, so the player,
+     * decoder, queue and position all stay in place. Rebuilding the players
+     * instead reloads the source and leaves an audible gap.
+     */
+    private class LiveSink(
+        val sink: DefaultAudioSink,
+        val providerFactory: () -> AurisAudioOutputProvider,
+    ) {
+        /** Set immediately after the player is built; the sink belongs to it. */
+        var player: ExoPlayer? = null
+    }
+
+    private var liveSinkA: LiveSink? = null
+    private var liveSinkB: LiveSink? = null
+
+    /**
+     * Driver the currently built players were last switched to. Used to tell a
+     * local-to-local switch (safe to apply live) from a route change that still
+     * needs a fresh renderer pair.
+     */
+    private var liveOutputDriver: OutputDriver = OutputDriver.AUDIO_TRACK
+
     private var crossfade: CrossfadeController? = null
     // PAWS owns one process-global PCM graph. Never feed it both halves of a
     // blend; the listener's fade choices remain persisted and resume on exit.
@@ -1844,7 +1871,7 @@ class PlaybackService : MediaLibraryService() {
             transitionFilterA,
             loudnessA,
             ownsSession = true,
-        )
+        ) { sink, providerFactory -> liveSinkA = LiveSink(sink, providerFactory) }
         val sparePlayer = buildPlayer(
             singProcessorB,
             spatialAudioProcessorB,
@@ -1853,7 +1880,10 @@ class PlaybackService : MediaLibraryService() {
             transitionFilterB,
             loudnessB,
             ownsSession = false,
-        )
+        ) { sink, providerFactory -> liveSinkB = LiveSink(sink, providerFactory) }
+        liveSinkA?.player = exoPlayer
+        liveSinkB?.player = sparePlayer
+        liveOutputDriver = AppSettings.outputDriver.value
         player = exoPlayer
         spare = sparePlayer
         // Both sinks feed the same session id, so the system equalizer and any
@@ -3935,8 +3965,11 @@ class PlaybackService : MediaLibraryService() {
         filter: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
         ownsSession: Boolean,
+        onSink: (DefaultAudioSink, () -> AurisAudioOutputProvider) -> Unit = { _, _ -> },
     ): ExoPlayer = ExoPlayer.Builder(this)
-        .setRenderersFactory(silenceSkippingRenderers(sing, spatial, simAtmos, equalizer, filter, loudness))
+        .setRenderersFactory(
+            silenceSkippingRenderers(sing, spatial, simAtmos, equalizer, filter, loudness, onSink),
+        )
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
         .setLoadControl(farBufferingLoadControl())
         .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ shouldHandleAudioFocus(ownsSession))
@@ -7855,6 +7888,24 @@ class PlaybackService : MediaLibraryService() {
         .build()
 
     /**
+     * The single provider every renderer and every live driver switch shares.
+     *
+     * [isAudible] is bound to the player's own transition processor: during a
+     * crossfade both sinks run, and only the audible one may publish output
+     * telemetry.
+     */
+    private fun audioOutputProvider(
+        context: Context,
+        transition: TransitionFilterProcessor,
+    ) = AurisAudioOutputProvider(
+        context = context,
+        isAudible = { transition === activeFilter },
+        activeDevice = ::resolveActiveOutputDevice,
+        router = graphRouter,
+        legacyUsbExclusive = { exclusiveUsbWanted() },
+    )
+
+    /**
      * Renderers whose audio sink only skips silence worth skipping.
      *
      * Media3's stock threshold is 100ms, which eats the breaths, rests and
@@ -7871,6 +7922,7 @@ class PlaybackService : MediaLibraryService() {
         equalizer: EqualizerProcessor,
         transition: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
+        onSink: (DefaultAudioSink, () -> AurisAudioOutputProvider) -> Unit,
     ) = object : DefaultRenderersFactory(this) {
         init {
             // Do not force PCM_FLOAT onto an OEM speaker mixer merely because
@@ -8150,16 +8202,11 @@ class PlaybackService : MediaLibraryService() {
                 // (PURE_BIT_PERFECT / PAWS->USB), HiBy native, or the S32_LE
                 // cascade. The HiBy/cascade branches are real
                 // OtHiByTrackUtils output, not a DSP label.
-                .setAudioOutputProvider(
-                    AurisAudioOutputProvider(
-                        context = context,
-                        isAudible = { transition === activeFilter },
-                        activeDevice = ::resolveActiveOutputDevice,
-                        router = graphRouter,
-                        legacyUsbExclusive = { exclusiveUsbWanted() },
-                    ),
-                )
+                .setAudioOutputProvider(audioOutputProvider(context, transition))
                 .build()
+            // Kept so a local driver change can replace the provider on this
+            // exact sink without rebuilding the player. See [LiveSink].
+            onSink(defaultSink) { audioOutputProvider(context, transition) }
 
             // Transition filtering last of the three: widening is a
             // property of the track, and a bass swap that ran before it
@@ -8507,6 +8554,42 @@ class PlaybackService : MediaLibraryService() {
         AudioOutputStatus.publishNegotiation(negotiation)
 
         return negotiation.output.encoding
+    }
+
+    /**
+     * Replaces the output provider on the sinks already attached to both
+     * players. [DefaultAudioSink.setAudioOutputProvider] flushes the old
+     * output and configures the replacement on the next buffer, so the
+     * player, decoder, queue and playhead survive the switch.
+     */
+    private fun switchOutputProviderLive(): Boolean {
+        val sinks = listOfNotNull(liveSinkA, liveSinkB)
+        if (sinks.isEmpty()) return false
+        var queued = false
+        sinks.forEach { live ->
+            val owner = live.player ?: return@forEach
+            val looper = runCatching { owner.playbackLooper }.getOrNull() ?: return@forEach
+            queued = true
+            // The sink is owned by the playback thread. A direct call from the
+            // main thread raced an in-flight write; calling it here, at the
+            // front of the queue, swaps between renderer iterations. The
+            // output release itself is non-blocking, so this wait is only the
+            // renderer's current buffer, not the HAL close.
+            Handler(looper).postAtFrontOfQueue {
+                runCatching {
+                    live.sink.setAudioOutputProvider(live.providerFactory())
+                }.onSuccess {
+                    TrackLog.i(
+                        "AUDIO_OUT",
+                        "live driver switch applied: ${AppSettings.outputDriver.value}",
+                    )
+                }.onFailure { failure ->
+                    TrackLog.w("AUDIO_OUT", "live driver switch rejected — ${failure.message}")
+                    Handler(mainLooper).post { requestOutputReconfiguration(forceRebuild = true) }
+                }
+            }
+        }
+        return queued
     }
 
     private fun requestOutputReconfiguration(forceRebuild: Boolean = false) {
@@ -9091,12 +9174,25 @@ class PlaybackService : MediaLibraryService() {
         }
         scope.launch {
             AppSettings.outputDriver.drop(1).collect { driver ->
+                val previous = liveOutputDriver
                 if (driver == OutputDriver.USB_EXCLUSIVE) ensureUsbPermission()
                 exclusiveUsb.setWanted(exclusiveUsbWanted())
                 publishExclusiveUsbAvailability()
-                // AAudio and OpenSL ES are different live endpoints even when
-                // both use Float32; reusing the old sink would ignore the switch.
-                requestOutputReconfiguration(forceRebuild = true)
+                // Local PCM drivers share the same float stream and the same
+                // player. Swap the provider under the running sink so the
+                // source is not reloaded: a rebuild here was the audible gap
+                // when moving between AudioTrack, AAudio and OpenSL ES.
+                val live = driver in LIVE_DRIVER_SWITCH &&
+                    previous in LIVE_DRIVER_SWITCH &&
+                    shouldEnableFloatOutput() == configuredFloatOutput &&
+                    switchOutputProviderLive()
+                liveOutputDriver = driver
+                if (live) {
+                    TrackLog.i("AUDIO_OUT", "live driver switch: $previous -> $driver")
+                    applyOutputRoute()
+                } else {
+                    requestOutputReconfiguration(forceRebuild = true)
+                }
             }
         }
         scope.launch {
@@ -11733,6 +11829,20 @@ class PlaybackService : MediaLibraryService() {
 
     private companion object {
         val NATIVE_PCM_DRIVERS = setOf(OutputDriver.AAUDIO, OutputDriver.OPENSL_ES)
+
+        /**
+         * Drivers that can replace each other under a running player.
+         *
+         * They all reach the sink as interleaved float PCM, so nothing upstream
+         * has to be rebuilt — only the output provider changes. USB, HiBy and
+         * the Cast routes keep the full rebuild: their encoding or endpoint is
+         * genuinely different.
+         */
+        val LIVE_DRIVER_SWITCH = setOf(
+            OutputDriver.AUDIO_TRACK,
+            OutputDriver.AAUDIO,
+            OutputDriver.OPENSL_ES,
+        )
 
         const val MEDIA_ROOT_ID = "root"
         const val MEDIA_RECENTS_ID = "recents"

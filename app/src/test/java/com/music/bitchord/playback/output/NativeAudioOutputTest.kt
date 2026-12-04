@@ -219,7 +219,12 @@ class NativeAudioOutputTest {
     }
 
     private fun output(backend: FakeBackend): NativeAudioOutput =
-        NativeAudioOutput.createForTesting(NativeOutputDriver.AAUDIO, spec, backend)
+        NativeAudioOutput.createForTesting(
+            NativeOutputDriver.AAUDIO,
+            spec,
+            backend,
+            closeExecutor = java.util.concurrent.Executor { it.run() },
+        )
 
     private fun expectWriteError(block: () -> Unit): AudioOutput.WriteException {
         try {

@@ -588,6 +588,9 @@ class AurisAudioOutputProvider(
     }
 
     override fun release() {
+        // NativeAudioOutput.release() detaches its handle immediately and
+        // closes it on a daemon thread, so this loop is cheap even when the
+        // sink is swapping providers under a playing track.
         nativeOutputs.values.toList().forEach { output -> runCatching { output.release() } }
         nativeOutputs.clear()
         decentOutputs.values.toList().forEach { output -> runCatching { output.release() } }

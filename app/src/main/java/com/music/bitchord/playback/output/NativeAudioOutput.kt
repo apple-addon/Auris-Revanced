@@ -9,6 +9,7 @@ import androidx.media3.exoplayer.audio.AudioOutput
 import androidx.media3.exoplayer.audio.AudioOutputProvider
 import java.nio.ByteBuffer
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 
 /**
  * Media3 1.11-compatible PCM-float output backed by one native driver instance.
@@ -26,11 +27,15 @@ class NativeAudioOutput internal constructor(
     val driver: NativeOutputDriver,
     private val spec: NativeOutputSpec,
     private val backend: NativeOutputBackend,
+    @Volatile
     private var nativeHandle: Long,
     private val nanoTime: () -> Long = System::nanoTime,
+    private val closeExecutor: java.util.concurrent.Executor = RELEASE_EXECUTOR,
+    private val releaseLock: Any = Any(),
 ) : AudioOutput {
     private val listeners = CopyOnWriteArrayList<AudioOutput.Listener>()
     private var playbackParameters = PlaybackParameters.DEFAULT
+    @Volatile
     private var released = false
     private var playing = false
     private var writePending = false
@@ -136,23 +141,24 @@ class NativeAudioOutput internal constructor(
         writePending = false
     }
 
-    @Synchronized
     override fun release() {
-        if (released) return
-        // Capture final facts before the handle becomes invalid. Release still
-        // runs if telemetry allocation fails.
-        try {
-            refreshTelemetry()
-        } finally {
+        val handle = synchronized(releaseLock) {
+            if (released) return
             released = true
-            val handle = nativeHandle
+            val held = nativeHandle
             nativeHandle = 0L
-            try {
-                if (handle != 0L) backend.release(handle)
-            } finally {
-                lastTelemetry = lastTelemetry.copy(released = true)
-                listeners.forEach { it.onReleased() }
-            }
+            held
+        }
+        // No final snapshot here, and no synchronous stop. A live driver
+        // switch calls this from the playback thread: a snapshot can block in
+        // AAudio's HAL, and requestStop waits for the renderer's current
+        // buffer. Detach first, close on the daemon, and let the old stream
+        // finish only the buffer already queued. This was measured smooth on
+        // AAudio -> AudioTrack/OpenSL ES; stopping inline brought the lag back.
+        lastTelemetry = lastTelemetry.copy(released = true)
+        listeners.forEach { it.onReleased() }
+        if (handle != 0L) {
+            closeExecutor.execute { runCatching { backend.release(handle) } }
         }
     }
 
@@ -228,10 +234,15 @@ class NativeAudioOutput internal constructor(
         Integer.bitCount(otherOutputConfig.channelMask) == spec.channelCount &&
         !otherOutputConfig.isOffload &&
         !otherOutputConfig.isTunneling &&
-        !otherOutputConfig.usePlaybackParameters
+        (!otherOutputConfig.usePlaybackParameters || playbackParameters.speed == 1f)
 
-    /** A fresh native snapshot; unknown facts remain null. */
-    @Synchronized
+    /**
+     * A fresh native snapshot; unknown facts remain null.
+     *
+     * Deliberately not synchronized on the output: the settings page polls
+     * this while the renderer writes, and holding the same monitor made a
+     * driver switch wait behind an AAudio timestamp query.
+     */
     fun telemetry(): NativeOutputTelemetry {
         if (!released) refreshTelemetry()
         return lastTelemetry
@@ -282,6 +293,11 @@ class NativeAudioOutput internal constructor(
         private const val HEAP_STAGING_BYTES = 64 * 1024
         private const val STALL_AFTER_NS = 200_000_000L
 
+        /** Serial daemon for closing handles a live switch has detached. */
+        private val RELEASE_EXECUTOR = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "auris-native-release").apply { isDaemon = true }
+        }
+
         /**
          * Requests exclusive + low-latency AAudio first. Only an open failure
          * retries as shared + low-latency; there is no fallback after streaming.
@@ -324,6 +340,7 @@ class NativeAudioOutput internal constructor(
             backend: NativeOutputBackend,
             handle: Long = 1L,
             nanoTime: () -> Long = System::nanoTime,
-        ) = NativeAudioOutput(driver, spec, backend, handle, nanoTime)
+            closeExecutor: java.util.concurrent.Executor = RELEASE_EXECUTOR,
+        ) = NativeAudioOutput(driver, spec, backend, handle, nanoTime, closeExecutor)
     }
 }
