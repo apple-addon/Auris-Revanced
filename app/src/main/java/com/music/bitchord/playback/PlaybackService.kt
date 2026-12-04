@@ -786,6 +786,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private class LiveSink(
         val sink: DefaultAudioSink,
+        var provider: AurisAudioOutputProvider,
         val providerFactory: () -> AurisAudioOutputProvider,
     ) {
         /** Set immediately after the player is built; the sink belongs to it. */
@@ -1871,7 +1872,9 @@ class PlaybackService : MediaLibraryService() {
             transitionFilterA,
             loudnessA,
             ownsSession = true,
-        ) { sink, providerFactory -> liveSinkA = LiveSink(sink, providerFactory) }
+        ) { sink, provider, providerFactory ->
+            liveSinkA = LiveSink(sink, provider, providerFactory)
+        }
         val sparePlayer = buildPlayer(
             singProcessorB,
             spatialAudioProcessorB,
@@ -1880,7 +1883,9 @@ class PlaybackService : MediaLibraryService() {
             transitionFilterB,
             loudnessB,
             ownsSession = false,
-        ) { sink, providerFactory -> liveSinkB = LiveSink(sink, providerFactory) }
+        ) { sink, provider, providerFactory ->
+            liveSinkB = LiveSink(sink, provider, providerFactory)
+        }
         liveSinkA?.player = exoPlayer
         liveSinkB?.player = sparePlayer
         liveOutputDriver = AppSettings.outputDriver.value
@@ -3965,7 +3970,8 @@ class PlaybackService : MediaLibraryService() {
         filter: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
         ownsSession: Boolean,
-        onSink: (DefaultAudioSink, () -> AurisAudioOutputProvider) -> Unit = { _, _ -> },
+        onSink: (DefaultAudioSink, AurisAudioOutputProvider, () -> AurisAudioOutputProvider) -> Unit =
+            { _, _, _ -> },
     ): ExoPlayer = ExoPlayer.Builder(this)
         .setRenderersFactory(
             silenceSkippingRenderers(sing, spatial, simAtmos, equalizer, filter, loudness, onSink),
@@ -7922,7 +7928,7 @@ class PlaybackService : MediaLibraryService() {
         equalizer: EqualizerProcessor,
         transition: TransitionFilterProcessor,
         loudness: LoudnessProcessor,
-        onSink: (DefaultAudioSink, () -> AurisAudioOutputProvider) -> Unit,
+        onSink: (DefaultAudioSink, AurisAudioOutputProvider, () -> AurisAudioOutputProvider) -> Unit,
     ) = object : DefaultRenderersFactory(this) {
         init {
             // Do not force PCM_FLOAT onto an OEM speaker mixer merely because
@@ -8154,6 +8160,7 @@ class PlaybackService : MediaLibraryService() {
             enableFloatOutput: Boolean,
             enableAudioTrackPlaybackParams: Boolean,
         ): AudioSink {
+            val outputProvider = audioOutputProvider(context, transition)
             val defaultSink = DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
                 // Speed handled by the AudioTrack itself on a float-capable
@@ -8202,11 +8209,13 @@ class PlaybackService : MediaLibraryService() {
                 // (PURE_BIT_PERFECT / PAWS->USB), HiBy native, or the S32_LE
                 // cascade. The HiBy/cascade branches are real
                 // OtHiByTrackUtils output, not a DSP label.
-                .setAudioOutputProvider(audioOutputProvider(context, transition))
+                .setAudioOutputProvider(outputProvider)
                 .build()
             // Kept so a local driver change can replace the provider on this
             // exact sink without rebuilding the player. See [LiveSink].
-            onSink(defaultSink) { audioOutputProvider(context, transition) }
+            onSink(defaultSink, outputProvider) {
+                audioOutputProvider(context, transition)
+            }
 
             // Transition filtering last of the three: widening is a
             // property of the track, and a bass swap that ran before it
@@ -8576,8 +8585,14 @@ class PlaybackService : MediaLibraryService() {
             // output release itself is non-blocking, so this wait is only the
             // renderer's current buffer, not the HAL close.
             Handler(looper).postAtFrontOfQueue {
+                val next = live.providerFactory()
                 runCatching {
-                    live.sink.setAudioOutputProvider(live.providerFactory())
+                    // Silences the endpoint the sink is leaving before the
+                    // replacement opens. Without this AAudio kept playing its
+                    // queued buffer under the new AudioTrack.
+                    live.provider.stopForSwitch()
+                    live.sink.setAudioOutputProvider(next)
+                    live.provider = next
                 }.onSuccess {
                     TrackLog.i(
                         "AUDIO_OUT",

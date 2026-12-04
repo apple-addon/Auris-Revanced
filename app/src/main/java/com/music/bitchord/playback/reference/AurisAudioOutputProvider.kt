@@ -587,6 +587,17 @@ class AurisAudioOutputProvider(
         )
     }
 
+    /**
+     * Silences every live native endpoint before the sink opens its
+     * replacement. Called on the playback thread from a live driver switch.
+     */
+    fun stopForSwitch() {
+        nativeOutputs.values.toList().forEach { output ->
+            runCatching { output.releaseForSwitch() }
+        }
+        nativeOutputs.clear()
+    }
+
     override fun release() {
         // NativeAudioOutput.release() detaches its handle immediately and
         // closes it on a daemon thread, so this loop is cheap even when the

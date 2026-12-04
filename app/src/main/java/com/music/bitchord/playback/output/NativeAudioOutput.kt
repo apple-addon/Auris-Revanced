@@ -141,6 +141,31 @@ class NativeAudioOutput internal constructor(
         writePending = false
     }
 
+    /**
+     * Stops the endpoint before a live driver swap opens its replacement.
+     *
+     * [release] deliberately lets the old stream drain its already-queued
+     * buffer; that is fine when the player is being torn down, but during a
+     * switch the replacement starts immediately and the old stream would still
+     * be heard underneath it. This call is made on the playback thread at the
+     * front of its queue, so requestStop is not racing a write.
+     */
+    fun releaseForSwitch() {
+        val handle = synchronized(releaseLock) {
+            if (released) return
+            val held = nativeHandle
+            if (held != 0L) runCatching { backend.stop(held) }
+            released = true
+            nativeHandle = 0L
+            held
+        }
+        lastTelemetry = lastTelemetry.copy(released = true)
+        listeners.forEach { it.onReleased() }
+        if (handle != 0L) {
+            closeExecutor.execute { runCatching { backend.release(handle) } }
+        }
+    }
+
     override fun release() {
         val handle = synchronized(releaseLock) {
             if (released) return
