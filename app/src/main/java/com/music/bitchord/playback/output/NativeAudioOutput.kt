@@ -154,7 +154,14 @@ class NativeAudioOutput internal constructor(
         val handle = synchronized(releaseLock) {
             if (released) return
             val held = nativeHandle
-            if (held != 0L) runCatching { backend.stop(held) }
+            if (held != 0L) {
+                // Discard the endpoint's queued audio before stopping it.
+                // requestStop alone lets the HAL play out what it already
+                // holds, which on AAudio was heard for seconds after the UI
+                // switch. flush pauses and clears that queue first.
+                runCatching { backend.flush(held) }
+                runCatching { backend.stop(held) }
+            }
             released = true
             nativeHandle = 0L
             held

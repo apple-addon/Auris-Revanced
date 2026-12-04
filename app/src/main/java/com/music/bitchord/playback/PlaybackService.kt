@@ -8581,15 +8581,13 @@ class PlaybackService : MediaLibraryService() {
             queued = true
             // The sink is owned by the playback thread. A direct call from the
             // main thread raced an in-flight write; calling it here, at the
-            // front of the queue, swaps between renderer iterations. The
-            // output release itself is non-blocking, so this wait is only the
-            // renderer's current buffer, not the HAL close.
+            // front of the queue, swaps between renderer iterations.
             Handler(looper).postAtFrontOfQueue {
                 val next = live.providerFactory()
                 runCatching {
-                    // Silences the endpoint the sink is leaving before the
-                    // replacement opens. Without this AAudio kept playing its
-                    // queued buffer under the new AudioTrack.
+                    // Flush and stop the endpoint the sink is leaving before
+                    // the replacement opens. RequestStop alone let AAudio play
+                    // out its queued buffer for seconds under the new driver.
                     live.provider.stopForSwitch()
                     live.sink.setAudioOutputProvider(next)
                     live.provider = next
