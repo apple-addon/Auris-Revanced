@@ -3,6 +3,7 @@ package com.music.bitchord.playback.reference
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.media.AudioTrack
 import androidx.annotation.OptIn
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackParameters
@@ -10,6 +11,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioOutput
 import androidx.media3.exoplayer.audio.AudioOutputProvider
 import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
+import androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider
 import androidx.media3.exoplayer.audio.ForwardingAudioOutputProvider
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AudioEngineMode
@@ -53,7 +55,27 @@ class AurisAudioOutputProvider(
      */
     private val legacyUsbExclusive: () -> Boolean = { false },
 ) : ForwardingAudioOutputProvider(
-    AudioTrackAudioOutputProvider.Builder(context.applicationContext).build(),
+    AudioTrackAudioOutputProvider.Builder(context.applicationContext)
+        // Ask the platform for its fast path. Without this the media
+        // AudioTrack is opened on the deep-buffer output and its minimum
+        // buffer alone is ~800 ms, so a live EQ move is heard long after the
+        // slider stops.
+        .setAudioTrackBuilderModifier { builder, _ ->
+            builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+        }
+        // Media3's default multiplies the platform minimum buffer by 8. On
+        // this device that becomes a four-second AudioTrack, so every
+        // EQ/reverb change is heard seconds after the slider. Keep it to a
+        // normal 100 ms target, capped at 200 ms.
+        .setAudioTrackBufferSizeProvider(
+            DefaultAudioTrackBufferSizeProvider.Builder()
+                .setMinPcmBufferDurationUs(5_000)
+                .setTargetPcmBufferDurationUs(25_000)
+                .setMaxPcmBufferDurationUs(100_000)
+                .setPcmBufferMultiplicationFactor(1)
+                .build(),
+        )
+        .build(),
 ) {
     private val appContext = context.applicationContext
     private val hiRes = AudioTrackHiResOutputProvider(context, activeDevice)
