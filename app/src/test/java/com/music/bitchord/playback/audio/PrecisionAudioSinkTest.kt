@@ -1257,8 +1257,8 @@ class PrecisionAudioSinkTest {
             .build()
         sink.configure(AudioSink.AudioSinkConfig.Builder(format).build())
 
-        // 8192 frames > DEFAULT_CAPACITY_FRAMES (4096)
-        val totalFrames = 8192
+        // Two decode buffers' worth of frames.
+        val totalFrames = PrecisionAudioSink.DEFAULT_CAPACITY_FRAMES * 2
         val inputBuffer = ByteBuffer.allocateDirect(totalFrames * 2 * 2).order(ByteOrder.LITTLE_ENDIAN)
         for (i in 0 until totalFrames * 2) {
             inputBuffer.putShort(1000.toShort())
@@ -1268,7 +1268,7 @@ class PrecisionAudioSinkTest {
         val handled = sink.handleBuffer(inputBuffer, 0L, 1)
         assertTrue(handled)
         assertFalse(inputBuffer.hasRemaining())
-        // Should have called delegate twice (4096 + 4096)
+        // One delegate call per DSP block.
         assertEquals(2, fakeDelegate.handleBufferCallCount)
     }
 
@@ -1290,7 +1290,7 @@ class PrecisionAudioSinkTest {
         // Set high preamp (+6 dB ~= 2x gain)
         eq.setTuning(enabled = true, com.music.bitchord.playback.EqCurve(FloatArray(10), FloatArray(10), 6.0f), balance = 0f)
 
-        val frameCount = 2048
+        val frameCount = PrecisionAudioSink.DEFAULT_CAPACITY_FRAMES * 2
         val inputBuffer = ByteBuffer.allocateDirect(frameCount * 2 * 4).order(ByteOrder.LITTLE_ENDIAN)
         for (i in 0 until frameCount * 2) {
             inputBuffer.putFloat(0.25f)
@@ -1302,7 +1302,7 @@ class PrecisionAudioSinkTest {
         val delegateBuffer = fakeDelegate.lastHandledBuffer
         assertNotNull(delegateBuffer)
         // Check steady-state samples at the end of the block after glide settles
-        delegateBuffer!!.position((frameCount - 1) * 2 * 4)
+        delegateBuffer!!.position((PrecisionAudioSink.DEFAULT_CAPACITY_FRAMES - 1) * 2 * 4)
         val leftSample = delegateBuffer.getFloat()
         val rightSample = delegateBuffer.getFloat()
         // With +6dB preamp (~1.995x), 0.25f becomes ~0.50f
@@ -1328,7 +1328,7 @@ class PrecisionAudioSinkTest {
         // Set high preamp (+6 dB ~= 2x gain)
         eq.setTuning(enabled = true, com.music.bitchord.playback.EqCurve(FloatArray(10), FloatArray(10), 6.0f), balance = 0f)
 
-        val frameCount = 2048
+        val frameCount = PrecisionAudioSink.DEFAULT_CAPACITY_FRAMES * 2
         val inputBuffer = ByteBuffer.allocateDirect(frameCount * 2 * 2).order(ByteOrder.LITTLE_ENDIAN)
         // 8192 = 0.25f in PCM16
         for (i in 0 until frameCount * 2) {
@@ -1341,7 +1341,7 @@ class PrecisionAudioSinkTest {
         val delegateBuffer = fakeDelegate.lastHandledBuffer
         assertNotNull(delegateBuffer)
         // Check steady-state samples at the end of the block in PCM16
-        delegateBuffer!!.position((frameCount - 1) * 2 * 2)
+        delegateBuffer!!.position((PrecisionAudioSink.DEFAULT_CAPACITY_FRAMES - 1) * 2 * 2)
         val leftSample = delegateBuffer.getShort()
         val rightSample = delegateBuffer.getShort()
         // 8192 with +6dB preamp (~2x) becomes ~16384 in PCM16

@@ -1861,7 +1861,10 @@ class PrecisionAudioSink(
 
     companion object {
         private const val TAG = "PrecisionAudioSink"
-        const val DEFAULT_CAPACITY_FRAMES: Int = 4096
+        // Small enough that a live EQ/reverb change reaches the next DSP
+        // block in roughly 23 ms at 44.1 kHz instead of waiting for a 93 ms
+        // decode buffer. CPU cost stays negligible for the 64-bit cascade.
+        const val DEFAULT_CAPACITY_FRAMES: Int = 1024
 
         /** How often an unclaimed exclusive session is retried mid-track. */
         private const val EXCLUSIVE_RETRY_MS = 5_000L
