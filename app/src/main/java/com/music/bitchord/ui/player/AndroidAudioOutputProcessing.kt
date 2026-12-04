@@ -140,9 +140,7 @@ fun AndroidAudioOutputProcessing(
     // closed (USB CASCADE renders through usbdevfs). Read the sink's own DSP
     // state so the hub does not flip between "Live" and "Armed" on tabs while
     // the same audio is still being processed.
-    val exactDspLive = outputStatus.dspAvailable &&
-        !outputStatus.dspBypassed &&
-        outputStatus.decoderOutputEncoding != null
+    val exactDspLive = outputStatus.dspAvailable && !outputStatus.dspBypassed
     val powerampProcessing = when {
         referenceMode == ReferenceEngineMode.BIT_PERFECT -> PowerampProcessingState.SAVED_ONLY
         engineStatus.pawsOutputActive || engineStatus.hibyOutputActive || exactDspLive ->
@@ -368,7 +366,19 @@ fun AndroidAudioOutputProcessing(
                                 processing = powerampProcessing,
                                 processingDetail = powerampProcessingDetail,
                                 responsePreviewFor = autoEqPreviewLoader,
-                                onStateChange = { AppSettings.setPowerampEqState(it) },
+                                onStateChange = { next ->
+                                    val volumeChanged = next.volume != poweramp.volume
+                                    AppSettings.setPowerampEqState(next)
+                                    if (volumeChanged) {
+                                        // This dial is the same listener level as
+                                        // the player bar. Route it through the
+                                        // host so the system stream, the bar and
+                                        // the app gain move together; otherwise
+                                        // the system observer reads the old
+                                        // stream level and undoes the knob.
+                                        PlayerPlatform.host.volume.set(next.volume)
+                                    }
+                                },
                                 onUiStateChange = { powerampUi = it },
                                 onPresetSelected = { preset ->
                                     powerampPresetId = preset.id

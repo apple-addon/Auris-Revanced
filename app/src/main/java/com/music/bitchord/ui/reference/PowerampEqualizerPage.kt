@@ -280,12 +280,11 @@ private fun PowerampLiveStatusRow(
     val boostSum = (state.bands + (state.leftBands ?: emptyList()) + (state.rightBands ?: emptyList()))
         .filter { it.enabled }
         .maxOfOrNull { it.gainDb.coerceAtLeast(0f) } ?: 0f
-    val preAtten = if (boostSum <= 0.001f) 0f else if (state.extendedRange) {
-        (-(boostSum * 0.88f + 1.5f)).coerceAtLeast(-54f)
-    } else {
-        -(boostSum + 1.5f)
-    }
-    val remaining = if (preAtten < 0f) -preAtten else 0f
+    val safetyLimiter = boostSum > 0.001f ||
+        state.preampDb > 0.001f ||
+        state.reverb.enabled ||
+        state.compressor.enabled ||
+        state.stereoWidth > 0f
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -309,14 +308,14 @@ private fun PowerampLiveStatusRow(
                 append(" · preamp ")
                 append(formatDb(state.preampDb))
                 append(" · limit ")
-                append(if (state.limiterEnabled) "on" else "off")
-                append(" · headroom ")
-                append(formatDb(preAtten))
-                append(" (boost ")
-                append(formatDb(boostSum))
-                append(", +")
-                append(String.format(Locale.US, "%.1f", remaining))
-                append(" dB)")
+                append(
+                    when {
+                        state.limiterEnabled -> "on"
+                        safetyLimiter -> "off + safety"
+                        else -> "off"
+                    },
+                )
+                append(" · headroom +0.0 dB")
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

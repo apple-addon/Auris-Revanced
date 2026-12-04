@@ -3,7 +3,7 @@ package com.music.bitchord.ui.reference
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -59,7 +59,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -375,6 +378,12 @@ internal fun ReferenceVerticalFader(
     }
 }
 
+private fun dialAngle(position: Offset, width: Int, height: Int): Double =
+    atan2(
+        (position.y - height / 2f).toDouble(),
+        (position.x - width / 2f).toDouble(),
+    )
+
 @Composable
 internal fun ReferenceDial(
     label: String,
@@ -415,15 +424,33 @@ internal fun ReferenceDial(
                 .pointerInput(enabled, valueRange) {
                     if (!enabled) return@pointerInput
                     var draggedValue = latestValue
-                    detectVerticalDragGestures(
-                        onDragStart = { draggedValue = latestValue },
-                        onVerticalDrag = { change, dragAmount ->
+                    var lastAngle = 0.0
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            draggedValue = latestValue
+                            lastAngle = dialAngle(offset, size.width, size.height)
+                        },
+                        onDrag = { change, _ ->
                             change.consume()
-                            if (span > 0f) {
-                                draggedValue = (draggedValue - dragAmount / size.height * span)
-                                    .coerceIn(valueRange.start, valueRange.endInclusive)
-                                latestOnChange(draggedValue)
+                            if (span <= 0f) return@detectDragGestures
+                            val dx = change.position.x - size.width / 2f
+                            val dy = change.position.y - size.height / 2f
+                            // Crossing the dead centre makes the polar angle
+                            // meaningless; keep the last angle instead.
+                            if (hypot(dx, dy) < minOf(size.width, size.height) * 0.10f) {
+                                return@detectDragGestures
                             }
+                            val angle = dialAngle(change.position, size.width, size.height)
+                            var delta = angle - lastAngle
+                            while (delta > PI) delta -= 2.0 * PI
+                            while (delta < -PI) delta += 2.0 * PI
+                            lastAngle = angle
+                            // The visible arc is 270 degrees. Angular travel is
+                            // relative, so sliding around the rim adjusts the
+                            // value without a vertical drag or a jump.
+                            draggedValue = (draggedValue + delta.toFloat() / (1.5f * PI.toFloat()) * span)
+                                .coerceIn(valueRange.start, valueRange.endInclusive)
+                            latestOnChange(draggedValue)
                         },
                     )
                 },

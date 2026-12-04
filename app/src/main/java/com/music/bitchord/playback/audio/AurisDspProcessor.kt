@@ -165,12 +165,10 @@ class AurisDspProcessor {
             band(13_000.0, v(9) * 6.0, 0.7, 2, 0)
         }
 
-        val maxBoost = bands.maxOfOrNull { it[1] }?.coerceAtLeast(0.0) ?: 0.0
-        // Auto-headroom is sized for the largest single band. Several boosted
-        // bands (or tone plus a band) can still peak above full scale at the
-        // same instant, and the CASCADE PAWS tap would hard-clip that. Let the
-        // native true-peak limiter catch only those overlapping-boost cases;
-        // a single boosted band keeps its existing level.
+        // No static auto-headroom. Lowering the whole track by the largest
+        // boost made every EQ/tone/PEQ move sound like a volume drop. The
+        // native true-peak limiter is engaged whenever anything can boost, so
+        // peaks are caught without a permanent gain cut.
         val cumulativeBoost = run {
             var left = 0.0
             var right = 0.0
@@ -189,16 +187,9 @@ class AurisDspProcessor {
         }
         val userPreamp = (if (eq.equEnabled) eq.preampDb.toDouble() else 0.0) +
             (if (mseb.enabled) mseb.preampDb.toDouble() else 0.0)
-        val safetyLimiter = cumulativeBoost > maxBoost + 0.001 || userPreamp > 0.001
-        val headroomDb = if (maxBoost > 0.001) {
-            if (eq.extendedRange) {
-                (-(maxBoost * 0.88 + 1.5)).coerceAtLeast(-54.0)
-            } else {
-                -(maxBoost + 1.5)
-            }
-        } else {
-            0.0
-        }
+        val safetyLimiter = cumulativeBoost > 0.001 || userPreamp > 0.001 ||
+            eq.reverb.enabled || eq.compressor.enabled || eq.stereoWidth > 0f
+        val headroomDb = 0.0
 
         val out = ArrayList<Double>(27 + bands.size * 6)
         out += sampleRate.toDouble()

@@ -74,6 +74,7 @@ class DspChain(
 
     private var currentSampleRate: Int = 0
     private var processCounter: Long = 0L
+    private var exactTelemetryCounter: Long = 0L
 
     override fun configure(sampleRate: Int, channelCount: Int) {
         this.currentSampleRate = sampleRate
@@ -221,6 +222,19 @@ class DspChain(
                     AppSettings.powerampEqState.value,
                     AppSettings.hibyMsebState.value,
                 )
+                if (BuildConfig.DEBUG) {
+                    exactTelemetryCounter++
+                    if (exactTelemetryCounter % 250L == 0L) {
+                        val telemetry = DoubleArray(7)
+                        exactEq.telemetry(telemetry)
+                        Log.d(
+                            TAG,
+                            "exact peak=${"%.4f".format(telemetry[0])}/${"%.4f".format(telemetry[1])} " +
+                                "truePeak=${"%.4f".format(telemetry[5])} " +
+                                "clip=${telemetry[6].toLong()} pre=${"%.1f".format(telemetry[4])}dB",
+                        )
+                    }
+                }
             }
             if (pawsRequested()) {
                 ensurePawsConfigured(block)
