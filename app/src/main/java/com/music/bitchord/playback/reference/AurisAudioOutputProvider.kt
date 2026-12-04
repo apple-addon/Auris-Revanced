@@ -75,6 +75,9 @@ class AurisAudioOutputProvider(
         }
     }
 
+    private fun hibyReady(): Boolean =
+        ReferenceEngineLoader.status.value.hiby.state == NativeLoadState.LOADED_ACTIVE
+
     override fun getFormatSupport(formatConfig: AudioOutputProvider.FormatConfig): AudioOutputProvider.FormatSupport =
         when (route()) {
             UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB,
@@ -457,7 +460,8 @@ class AurisAudioOutputProvider(
      * Quality Options gate — the 2-mode schema decides.
      */
     private fun hibySelected(): Boolean =
-        AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
+        hibyReady() &&
+            AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
             selectedDriver() == OutputDriver.AUDIO_TRACK &&
             (AppSettings.referenceEngineMode.value == ReferenceEngineMode.HIBY ||
                 AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID)
