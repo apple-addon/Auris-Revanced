@@ -1234,6 +1234,7 @@ class PlaybackService : MediaLibraryService() {
             // throw in here used to cost the listener the whole app at the
             // one moment they can least afford it: the end of a track.
             guardPlaybackStep("track transition", mediaItem?.mediaId) {
+            NerdStats.beginTiming(mediaItem?.mediaId)
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             val exoPlayer = player ?: return
@@ -1504,6 +1505,11 @@ class PlaybackService : MediaLibraryService() {
             eventTime: AnalyticsListener.EventTime,
             playoutStartSystemTimeMs: Long,
         ) {
+            val firstAudio = NerdStats.timingFor(eventTime.mediaId())?.firstAudioAtMs == null
+            NerdStats.onFirstAudio(eventTime.mediaId())
+            if (firstAudio) {
+                NerdStats.timingLine(eventTime.mediaId())?.let { TrackLog.i("TTFS", it) }
+            }
             val cutAt = swapCutAt ?: return
             swapCutAt = null
             TrackLog.d(
@@ -1520,6 +1526,7 @@ class PlaybackService : MediaLibraryService() {
          * and opening an audio track. Only the first is ours to shorten.
          */
         override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
+            if (state == Player.STATE_READY) NerdStats.onReady(eventTime.mediaId())
             val cutAt = swapCutAt ?: return
             if (state == Player.STATE_READY) {
                 TrackLog.d(
@@ -1537,6 +1544,7 @@ class PlaybackService : MediaLibraryService() {
             initializationDurationMs: Long,
         ) {
             AudioOutputStatus.publishDecoder(decoderName)
+            NerdStats.onDecoderReady(eventTime.mediaId())
             TrackLog.i(
                 "AUDIO_OUT",
                 "decoder=$decoderName initialized in ${initializationDurationMs}ms",
@@ -1555,14 +1563,32 @@ class PlaybackService : MediaLibraryService() {
             eventTime: AnalyticsListener.EventTime,
             audioTrackConfig: AudioSink.AudioTrackConfig,
         ) {
+            val channels = AudioOutputStatus.channelCountOf(audioTrackConfig.channelConfig)
             AudioOutputStatus.publishAudioTrack(
                 encoding = audioTrackConfig.encoding,
                 sampleRateHz = audioTrackConfig.sampleRate,
                 bufferSize = audioTrackConfig.bufferSize,
+                channelCount = channels,
             )
+            val requested = currentAudioInputFormat
+            val requestedRate = requested?.sampleRate?.takeIf { it > 0 }
+            val requestedChannels = requested?.channelCount?.takeIf { it > 0 }
+            if ((requestedRate != null && requestedRate != audioTrackConfig.sampleRate) ||
+                (requestedChannels != null && requestedChannels != channels)
+            ) {
+                TrackLog.w(
+                    "AUDIO_OUT",
+                    "AudioTrack format differs from decoder: " +
+                        "requested=${requestedRate ?: "?"}Hz/${requestedChannels ?: "?"}ch " +
+                        "actual=${audioTrackConfig.sampleRate}Hz/${channels}ch " +
+                        "enc=${audioTrackConfig.encoding} mask=0x${Integer.toHexString(audioTrackConfig.channelConfig)}",
+                    about = eventTime.mediaId(),
+                )
+            }
             TrackLog.i(
                 "AUDIO_OUT",
-                "AudioTrack ${audioTrackConfig.sampleRate}Hz encoding=${audioTrackConfig.encoding} " +
+                "AudioTrack ${audioTrackConfig.sampleRate}Hz/${channels}ch enc=${audioTrackConfig.encoding} " +
+                    "mask=0x${Integer.toHexString(audioTrackConfig.channelConfig)} " +
                     "active=${player?.currentMediaItem?.mediaId ?: "-"} vol=${player?.volume} " +
                     "standby=${spare?.currentMediaItem?.mediaId ?: "-"} svol=${spare?.volume}",
                 about = eventTime.mediaId(),
@@ -1833,7 +1859,10 @@ class PlaybackService : MediaLibraryService() {
             // track's bytes it is fetching; this is the seam where both are in
             // hand. See [StreamContainer].
             streamResolver.resolveDataSpec(dataSpec).also { resolved ->
-                mediaIdIn(dataSpec.uri)?.let { StreamContainer.served(it, resolved.uri.toString()) }
+                mediaIdIn(dataSpec.uri)?.let {
+                    StreamContainer.served(it, resolved.uri.toString())
+                    NerdStats.onStreamResolved(it)
+                }
                 // The same seam tells the cache whose file it is writing, which
                 // decides whether the entry outlives the track — see
                 // [AudioCache.Origin].
@@ -11989,7 +12018,7 @@ class PlaybackService : MediaLibraryService() {
         const val DISCORD_TEARDOWN_TIMEOUT_MS = 3_000L
 
         /** Upper bound per range; [PlayerClient.rangeBytesFor] narrows it per client. */
-        const val STREAM_CHUNK_BYTES = 1L * 1024 * 1024
+        const val STREAM_CHUNK_BYTES = 2L * 1024 * 1024
 
         /** Shortest gap "skip silence" is allowed to touch. */
         const val MIN_SILENCE_US = 1_000_000L
@@ -11998,7 +12027,7 @@ class PlaybackService : MediaLibraryService() {
         const val FAR_BUFFER_MS = 15 * 60 * 1000
 
         /** ~6 minutes at 160kbps: a whole track, for all but the longest. */
-        const val FAR_BUFFER_BYTES = 8 * 1024 * 1024
+        const val FAR_BUFFER_BYTES = 12 * 1024 * 1024
 
         /**
          * A short nudge backwards, and no more: this shares the byte ceiling

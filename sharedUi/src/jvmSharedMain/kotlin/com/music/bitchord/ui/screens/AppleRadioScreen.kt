@@ -3,6 +3,7 @@ package com.music.bitchord.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -34,11 +36,15 @@ import com.music.bitchord.data.model.AppleEditorialLink
 import com.music.bitchord.data.model.AppleRadioRow
 import com.music.bitchord.data.model.AppleRadioShelf
 import com.music.bitchord.data.model.CARD_ART_PX
+import com.music.bitchord.data.model.RadioStation
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.AppleTokens
+import com.music.bitchord.ui.components.AppleLargeTitle
+import com.music.bitchord.ui.components.AppleSectionHeader
+import com.music.bitchord.ui.components.AppleLiveBadge
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.PullToRefresh
 import com.music.bitchord.ui.components.feedSkeleton
@@ -59,6 +65,8 @@ fun AppleRadioScreen(
     onItemClick: (ShelfItem, String) -> Unit,
     onLinkClick: (AppleEditorialLink) -> Unit = { },
     onRowClick: (AppleRadioRow) -> Unit = { },
+    liveStations: List<RadioStation> = emptyList(),
+    onLiveStationClick: (RadioStation) -> Unit = {},
     onRetry: () -> Unit,
     refreshing: Boolean,
     onRefresh: () -> Unit,
@@ -79,18 +87,64 @@ fun AppleRadioScreen(
             contentPadding = contentPadding,
         ) {
             if (title != null) {
-                item(key = "apple-radio:title") {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(
-                            start = PAGE_GUTTER,
-                            end = PAGE_GUTTER,
-                            top = 12.dp,
-                            bottom = 14.dp,
-                        ),
-                    )
+                item(key = "apple-radio:title") { AppleLargeTitle(title = title) }
+            }
+            if (liveStations.isNotEmpty()) {
+                item(key = "apple-radio:live-header") {
+                    AppleRadioHeader("Live Stations")
+                }
+                item(key = "apple-radio:live") {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
+                        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        items(liveStations, key = { "live:${it.id}" }) { station ->
+                            Column(
+                                Modifier
+                                    .width(150.dp)
+                                    .clickable { onLiveStationClick(station) },
+                            ) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(1f)
+                                        .clip(RoundedCornerShape(AppleTokens.CornerMedium))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                ) {
+                                    AsyncImage(
+                                        model = station.artworkUrl?.artworkAt(CARD_ART_PX),
+                                        contentDescription = station.name,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                    if (station.isLive) {
+                                        AppleLiveBadge(
+                                            Modifier.align(Alignment.TopStart).padding(8.dp),
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = station.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val under = station.provider ?: station.subtitle
+                                if (!under.isNullOrBlank()) {
+                                    Text(
+                                        text = under,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
             when (val page = state) {

@@ -1,9 +1,15 @@
 package com.music.bitchord.data
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import okhttp3.Cache
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.ResponseBody
 import okio.Buffer
 import okio.BufferedSource
@@ -243,6 +249,30 @@ object Http {
             response
         } else {
             response.newBuilder().header("Cache-Control", "no-store").build()
+        }
+    }
+
+    private val preconnectScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * Warms DNS, TCP and TLS for [url] without waiting for the caller.
+     *
+     * A HEAD is used only as a carrier: a CDN may answer 403/405 to it, but the
+     * connection and TLS session are already standing by the time it does, and
+     * the next real GET reuses them. Never lets a failure escape into playback.
+     */
+    fun preconnect(url: String) {
+        val parsed = url.toHttpUrlOrNull() ?: return
+        preconnectScope.launch {
+            runCatching {
+                val request = Request.Builder().url(parsed).head().build()
+                client.newBuilder()
+                    .callTimeout(2, TimeUnit.SECONDS)
+                    .build()
+                    .newCall(request)
+                    .execute()
+                    .close()
+            }
         }
     }
 

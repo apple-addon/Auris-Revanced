@@ -120,7 +120,10 @@ class PageInputsEqualityTest {
 
     private fun constructorFields(type: Class<*>): List<Class<*>> =
         type.declaredConstructors.maxBy { it.parameterCount }.parameterTypes
-            .filterNot { it.name == "kotlin.jvm.internal.DefaultConstructorMarker" }
+            .filterNot {
+                it.name == "kotlin.jvm.internal.DefaultConstructorMarker" ||
+                    it.name == "kotlinx.serialization.internal.SerializationConstructorMarker"
+            }
 
     @Test fun `every PageInputs field compares by value or is a lifetime holder`() {
         val inputs = Class.forName("com.music.bitchord.PageInputs")

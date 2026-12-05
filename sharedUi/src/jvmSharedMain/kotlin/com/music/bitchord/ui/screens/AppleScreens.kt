@@ -27,6 +27,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,11 @@ import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.AppleTokens
+import com.music.bitchord.ui.components.AppleLargeTitle
+import com.music.bitchord.ui.components.AppleSectionHeader
+import com.music.bitchord.ui.components.AppleMotionArtwork
+import com.music.bitchord.ui.components.AppleLiveBadge
+import com.music.bitchord.ui.components.AppleLibraryCategoryRow
 import com.music.bitchord.ui.components.LazyContent
 import com.music.bitchord.ui.components.uniqueKeys
 import com.music.bitchord.ui.components.PAGE_GUTTER
@@ -58,15 +64,18 @@ import com.music.bitchord.ui.components.verticalShelfPassThrough
 import org.jetbrains.compose.resources.stringResource
 import com.music.bitchord.sharedui.resources.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.TrendingUp
 
 /**
  * Apple's Home page: every Listen Now group in Apple's own order.
  *
  * A group marked as a feature row keeps all of its large cards; ordinary
  * groups remain horizontal shelves. No item is consumed as a decorative hero
- * and then omitted from the page, and Apple Home deliberately has no pull
- * gesture.
+ * and then omitted from the page. Apple Home is refreshable in 7.0.3, so the
+ * page keeps the same pull gesture as the reference.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppleHomeScreen(
     state: UiState<List<HomeShelf>>,
@@ -75,50 +84,63 @@ fun AppleHomeScreen(
     isPlaying: Boolean,
     onItemClick: (ShelfItem, String) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)? = null,
+    onShelfHeaderClick: ((HomeShelf) -> Unit)? = null,
     onRetry: () -> Unit,
+    refreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
+    pullState: PullToRefreshState = rememberPullToRefreshState(),
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues,
     title: String? = null,
+    avatarUrl: String? = null,
+    avatarInitials: String? = null,
+    onAvatarClick: (() -> Unit)? = null,
+    onMore: (() -> Unit)? = null,
 ) {
-    // Apple's Home has no pull-to-refresh. A reload keeps the last valid page
-    // in the ViewModel until Apple supplies a complete replacement.
-    LazyColumn(
-        state = listState,
-        modifier = modifier.fillMaxSize(),
-        contentPadding = contentPadding,
+    // Apple's Home is refreshable in 7.0.3 (`listen_now_refresh_layout`).
+    // A reload keeps the last valid page in the ViewModel until Apple supplies
+    // a complete replacement.
+    PullToRefresh(
+        refreshing = refreshing,
+        onRefresh = onRefresh,
+        state = pullState,
+        modifier = modifier,
     ) {
-        if (title != null) {
-            item(key = "apple:title") {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(
-                        start = PAGE_GUTTER,
-                        end = PAGE_GUTTER,
-                        top = 12.dp,
-                        bottom = 14.dp,
-                    ),
-                )
-            }
-        }
-        when (val page = state) {
-            is UiState.Loading -> feedSkeleton(firstIsHero = false)
-            is UiState.Error -> item(key = "apple:error") {
-                MessageState(
-                    message = page.message,
-                    actionLabel = stringResource(Res.string.retry),
-                    onAction = onRetry,
-                )
-            }
-            is UiState.Success -> {
-                page.data.forEachIndexed { index, shelf ->
-                    appleHomeShelf(
-                        index = index,
-                        shelf = shelf,
-                        onItemClick = onItemClick,
-                        onItemLongPress = onItemLongPress,
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+        ) {
+            if (title != null) {
+                item(key = "apple:title") {
+                    AppleLargeTitle(
+                        title = title,
+                        avatarUrl = avatarUrl,
+                        avatarInitials = avatarInitials,
+                        onAvatarClick = onAvatarClick,
+                        onMore = onMore,
                     )
+                }
+            }
+            when (val page = state) {
+                is UiState.Loading -> feedSkeleton(firstIsHero = false)
+                is UiState.Error -> item(key = "apple:error") {
+                    MessageState(
+                        message = page.message,
+                        actionLabel = stringResource(Res.string.retry),
+                        onAction = onRetry,
+                    )
+                }
+                is UiState.Success -> {
+                    page.data.forEachIndexed { index, shelf ->
+                        appleHomeShelf(
+                            index = index,
+                            shelf = shelf,
+                            onItemClick = onItemClick,
+                            onItemLongPress = onItemLongPress,
+                            onShelfHeaderClick = onShelfHeaderClick,
+                        )
+                    }
                 }
             }
         }
@@ -131,13 +153,14 @@ private fun LazyListScope.appleHomeShelf(
     shelf: HomeShelf,
     onItemClick: (ShelfItem, String) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
+    onShelfHeaderClick: ((HomeShelf) -> Unit)?,
 ) {
     val shelfKey = "apple:shelf:$index:${shelf.title}"
     val songList = shelf.layout != "hero" && shelf.layout != "concert" &&
         shelf.items.isNotEmpty() && shelf.items.all { it.videoId != null }
     if (songList) {
         item(key = shelfKey, contentType = LazyContent.HEADER) {
-            AppleShelfHeading(shelf = shelf, onShelfHeaderClick = null)
+            AppleShelfHeading(shelf = shelf, onShelfHeaderClick = onShelfHeaderClick)
         }
         val keys = uniqueKeys(shelf.items) { it.videoId ?: it.title }
         itemsIndexed(
@@ -167,6 +190,7 @@ private fun LazyListScope.appleHomeShelf(
                 shelf = shelf,
                 onItemClick = onItemClick,
                 onItemLongPress = onItemLongPress,
+                onShelfHeaderClick = onShelfHeaderClick,
             )
         }
     }
@@ -197,6 +221,7 @@ fun AppleBrowseScreen(
      * a way into the whole group, so the heading has to answer a tap.
      */
     onShelfHeaderClick: ((HomeShelf) -> Unit)? = null,
+    onOpenCharts: (() -> Unit)? = null,
     onRetry: () -> Unit,
     refreshing: Boolean,
     onRefresh: () -> Unit,
@@ -218,16 +243,15 @@ fun AppleBrowseScreen(
         ) {
             if (title != null) {
                 item(key = "apple-browse:title") {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(
-                            start = PAGE_GUTTER,
-                            end = PAGE_GUTTER,
-                            top = 12.dp,
-                            bottom = 14.dp,
-                        ),
+                    AppleLargeTitle(title = title)
+                }
+            }
+            if (onOpenCharts != null) {
+                item(key = "apple-browse:charts") {
+                    AppleLibraryCategoryRow(
+                        label = "Top Charts",
+                        icon = Icons.Rounded.TrendingUp,
+                        onClick = onOpenCharts,
                     )
                 }
             }
@@ -264,26 +288,9 @@ private fun AppleShelfHeading(
     shelf: HomeShelf,
     onShelfHeaderClick: ((HomeShelf) -> Unit)?,
 ) {
-    Text(
-        // Apple's headings carry a chevron, because a heading over a row
-        // is a way into more of it rather than a label — and it is the
-        // heading that is tapped, not just the arrow after it.
-        text = shelf.title + "  \u203A",
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = onShelfHeaderClick != null) {
-                onShelfHeaderClick?.invoke(shelf)
-            }
-            .padding(
-                start = PAGE_GUTTER,
-                end = PAGE_GUTTER,
-                top = 18.dp,
-                bottom = 8.dp,
-            ),
+    AppleSectionHeader(
+        title = shelf.title,
+        onSeeAll = onShelfHeaderClick?.let { { it(shelf) } },
     )
 }
 
@@ -382,6 +389,15 @@ private fun AppleShelfCarousel(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
+                        AppleMotionArtwork(
+                            url = item.motionArtworkUrl,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                        if (item.isLive) {
+                            AppleLiveBadge(
+                                Modifier.align(Alignment.TopStart).padding(8.dp),
+                            )
+                        }
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -458,6 +474,13 @@ private fun AppleHeroCarousel(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
+                    AppleMotionArtwork(
+                        url = item.motionTallUrl ?: item.motionArtworkUrl,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                    if (item.isLive) {
+                        AppleLiveBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
+                    }
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)

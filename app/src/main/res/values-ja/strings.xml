@@ -614,6 +614,7 @@
     <string name="open_playlist">プレイリストを開く</string>
     <string name="pin">ピン留め</string>
     <string name="unpin">ピン留めを解除</string>
+    <string name="collaborate">コラボレーション</string>
     <string name="rename">名前を変更</string>
     <string name="downloading">ダウンロード中</string>
     <string name="delete_playlist">プレイリストを削除</string>

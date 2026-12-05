@@ -2,13 +2,18 @@ package com.music.bitchord.data.lyrics
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Collections
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Where the player gets its lyrics.
@@ -31,14 +36,14 @@ import java.util.concurrent.ConcurrentHashMap
  *  - [LrcLib], [Musixmatch], [KuGou] — line-synced only, but between them
  *    almost always up, and [KuGou] carries a lot that the others don't.
  *
- * Every enabled source is asked *at the same time*, but their answers are
- * taken in [order]: the loop awaits them one at a time in that sequence, so a
- * lower-priority source finishing first never preempts one still pending
- * ahead of it. Asked one after another instead, a miss on each source would
- * cost its own round trip before the next was even tried, and a track with no
- * lyrics anywhere would spend the best part of a minute finding that out with
- * eight of them. Run together, a miss costs whatever the slowest one needed
- * to still be waited on took.
+ * Enabled sources are raced a few at a time — at most [MAX_CONCURRENT_SOURCES]
+ * in flight, each given [SOURCE_TIMEOUT_MS] — and their answers are still taken
+ * in [order]: the loop awaits them one at a time in that sequence, so a
+ * lower-priority source finishing first never preempts one still pending ahead
+ * of it. Raced together, a miss on each source costs one round trip rather than
+ * one per source; the cap keeps a long list of providers from opening a
+ * connection to every host at once, and the deadline keeps the one host having
+ * a bad morning from holding up the rest.
  *
  * A word-timed answer wins outright. Failing that, a line-timed one is taken
  * from the highest-priority source that had it — better a whole line lighting
@@ -53,18 +58,25 @@ import java.util.concurrent.ConcurrentHashMap
  * [BiniLyrics] is also the one that hands them out, reporting the ISRC of
  * whatever its own search matched.
  *
- * So the recording is settled *before* anybody is asked for words: one small
- * search against [BiniLyrics], whose answer is a name every other source can
- * use. It costs a round trip at the head of the lookup, which is why it is
- * capped at [IDENTIFY_TIMEOUT_MS] and why its result is kept against the video
- * id — a track asked about twice pays for this once. A downloaded or local file
- * can skip it entirely: its own tags name the recording, which is what the
- * [isrc] parameter is for.
+ * So the recording is settled *in* the race rather than in front of it: one
+ * small search against [BiniLyrics], run beside the source requests so it no
+ * longer adds a round trip before the first of them starts. It is capped at
+ * [IDENTIFY_TIMEOUT_MS], sources that can use an ISRC give it a short
+ * [IDENTIFY_WAIT_MS] head start and otherwise ask by name, and its result is
+ * kept against the video id — a track asked about twice pays for this once. A
+ * downloaded or local file can skip it entirely: its own tags name the
+ * recording, which is what the [isrc] parameter is for.
  *
- * Only run when the user has [LyricsSource.BINI_LYRICS] enabled. It is a
- * request to a third party like any other, and a source somebody has turned off
- * is a source this app does not contact — not even for something it would only
- * use to help the sources they left on.
+ * A finished lookup is also kept by ISRC for [LYRICS_CACHE_TTL_NANOS], so
+ * another video naming the same recording is answered without asking anybody
+ * again. Only a timed or word-synced winner is stored — a plain fallback is
+ * worth retrying — and only while it is still a source the listener has
+ * enabled.
+ *
+ * The identify is only run when the user has [LyricsSource.BINI_LYRICS]
+ * enabled. It is a request to a third party like any other, and a source
+ * somebody has turned off is a source this app does not contact — not even for
+ * something it would only use to help the sources they left on.
  */
 object LyricsRepository {
 
@@ -116,38 +128,64 @@ object LyricsRepository {
         val searchTitle = title.forLyricsSearch()
         val searchArtist = artist.artistForLyricsSearch()
 
-        // Settled before anyone is asked for words, so every source that can
-        // name the recording does. What the caller knows beats what we worked
-        // out last time, and both beat asking again.
+        // What the caller knows beats what we worked out last time, and both
+        // beat asking again. A recording already answered for within the TTL
+        // needs neither the identify nor the race below.
         val known = isrc?.takeIf { it.isNotBlank() } ?: isrcs[videoId]
-        val hit = if (known == null) {
-            identify(videoId, searchTitle, searchArtist, durationMs, album, sequence)
-        } else {
-            null
-        }
-        val recording = known ?: hit?.isrc?.takeIf { it.isNotBlank() }
+        cachedLyrics(known, sources, prioritizeSyllableSync)?.let { return@coroutineScope it }
+
+        // The identify that used to run before the race, now riding beside it.
+        // UNDISPATCHED so it takes its permit and reaches the network before
+        // any source job is launched; the suspending call returns control
+        // immediately, so this does not hold the lookup up. Sources that can
+        // use an ISRC give it a short head start below; the rest do not wait
+        // for it at all.
+        val permits = Semaphore(MAX_CONCURRENT_SOURCES)
+        val identified = AtomicReference<BiniLyrics.Hit?>(null)
+        val identify: Deferred<BiniLyrics.Hit?>? =
+            if (known == null && LyricsSource.BINI_LYRICS in sequence) {
+                async(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
+                    permits.withPermit {
+                        withTimeoutOrNull(IDENTIFY_TIMEOUT_MS) {
+                            runCatching {
+                                BiniLyrics.identify(searchTitle, searchArtist, durationMs, album)
+                            }.getOrNull()
+                        }?.also { hit ->
+                            identified.set(hit)
+                            remember(videoId, hit.isrc)
+                        }
+                    }
+                }
+            } else {
+                null
+            }
         val documents = SharedDocuments(this)
 
         // Genius is a plain text web scraper. To preserve bandwidth and avoid rate-limiting,
         // it starts lazily and is only contacted if all higher-priority synced sources miss.
         val racing: List<Pair<LyricsSource, Deferred<Result?>>> = sequence.map { source ->
-            val startMode = if (source == LyricsSource.GENIUS) kotlinx.coroutines.CoroutineStart.LAZY else kotlinx.coroutines.CoroutineStart.DEFAULT
+            val startMode = if (source == LyricsSource.GENIUS) CoroutineStart.LAZY else CoroutineStart.DEFAULT
             source to async(Dispatchers.IO, start = startMode) {
-                onSourceStarted?.invoke(source)
                 try {
-                    val found = fetch(
-                        source,
-                        videoId,
-                        searchTitle,
-                        searchArtist,
-                        durationMs,
-                        album,
-                        recording,
-                        hit,
-                        documents::get,
-                    )?.let { result(source, it) }
-                    onSourceResult?.invoke(source, found)
-                    found
+                    permits.withPermit {
+                        onSourceStarted?.invoke(source)
+                        val found = withTimeoutOrNull(SOURCE_TIMEOUT_MS) {
+                            val (hit, recording) = recordingFor(source, known, identify)
+                            fetch(
+                                source,
+                                videoId,
+                                searchTitle,
+                                searchArtist,
+                                durationMs,
+                                album,
+                                recording,
+                                hit,
+                                documents::get,
+                            )
+                        }?.let { result(source, it) }
+                        onSourceResult?.invoke(source, found)
+                        found
+                    }
                 } catch (cancelled: CancellationException) {
                     onSourceCancelled?.invoke(source)
                     throw cancelled
@@ -165,17 +203,22 @@ object LyricsRepository {
                 if (lineSynced != null && source == LyricsSource.GENIUS) continue
 
                 val found = runCatching { job.await() }.getOrNull() ?: continue
-                if (found.lines.any { it.isWordSynced }) return@coroutineScope found
+                if (found.lines.any { it.isWordSynced }) {
+                    rememberLyrics(currentRecording(known, identified), found)
+                    return@coroutineScope found
+                }
                 if (!prioritizeSyllableSync && found.lines.any { it.timeMs > 0 }) {
+                    rememberLyrics(currentRecording(known, identified), found)
                     return@coroutineScope found
                 }
                 if (lineSynced == null) lineSynced = found
             }
-            lineSynced
+            lineSynced?.also { rememberLyrics(currentRecording(known, identified), it) }
         } finally {
             // Whoever lost the race is no longer worth waiting on, and
             // coroutineScope will not return while they are still running.
             racing.forEach { it.second.cancel() }
+            identify?.cancel()
             documents.cancel()
         }
     }
@@ -188,12 +231,13 @@ object LyricsRepository {
         durationMs: Long,
         album: String?,
         isrc: String?,
-        /** What [identify] already found, where it ran; saves a second search. */
+        /** What the ISRC identify already found, where it ran; saves a second search. */
         hit: BiniLyrics.Hit?,
         /** Fetches a document once per lookup, however many sources want it. */
         get: suspend (String) -> String?,
     ): List<LyricLine>? {
         val found = when (source) {
+            LyricsSource.APPLE_MUSIC -> appleProvider?.invoke(videoId)
             LyricsSource.LRC_RED -> LrcRed.lyrics(title, artist, durationMs, isrc, get)
             LyricsSource.BETTER_LYRICS -> BetterLyrics.lyrics(title, artist, durationMs, album)
             LyricsSource.BETTER_LYRICS_PORTATO -> BetterLyrics.portato(title, artist, durationMs, album)
@@ -247,6 +291,15 @@ object LyricsRepository {
      * it.
      */
     @Volatile
+    /**
+     * Full Apple Music lyrics for the listener's own subscription.
+     *
+     * The addon holds the account token, so the host installs a fetcher here
+     * and the repository asks it like any other source.  The hook keeps the
+     * shared lyrics engine free of an app/addon dependency.
+     */
+    var appleProvider: (suspend (String) -> List<LyricLine>?)? = null
+
     var extensionProvider: ExtensionProvider? = null
 
     /**
@@ -300,39 +353,78 @@ object LyricsRepository {
         Result(source, lines.withBackgroundVocals())
 
     /**
-     * Longest the lookup will wait to find out which recording this is.
+     * At most this many providers are contacted at once.
      *
-     * Short on purpose. Knowing the recording makes every match better, but not
-     * knowing it only puts things back where they were a release ago, and a
-     * lyrics panel sitting empty because one host is having a slow morning is a
-     * worse failure than a fuzzy match.
+     * The order can name sixteen sources, and asking every one of them
+     * together meant a socket to each host opening for a single track. Three
+     * keeps the race overlapping enough that a miss costs one round trip,
+     * without making a dead host the only thing in flight.
      */
-    private const val IDENTIFY_TIMEOUT_MS = 2_500L
+    private const val MAX_CONCURRENT_SOURCES = 3
 
     /**
-     * The one request made before the race: which recording is this?
+     * Longest one provider has to answer.
      *
-     * Skipped entirely when the source that answers it is switched off, and
-     * given up on rather than waited out — see [IDENTIFY_TIMEOUT_MS]. What it
-     * finds is remembered, so a track pays for this once rather than once per
-     * lookup, and the hit is handed back so [BiniLyrics] need not search twice.
+     * A lyrics panel that is still empty after the second chorus is of no use
+     * to anyone, and the sources behind this one are the better answer. The
+     * deadline covers the identify wait below as well as the provider's own
+     * request.
      */
-    private suspend fun identify(
-        videoId: String,
-        title: String,
-        artist: String,
-        durationMs: Long,
-        album: String?,
-        sequence: List<LyricsSource>,
-    ): BiniLyrics.Hit? {
-        if (LyricsSource.BINI_LYRICS !in sequence) return null
-        val hit = withTimeoutOrNull(IDENTIFY_TIMEOUT_MS) {
-            runCatching { BiniLyrics.identify(title, artist, durationMs, album) }.getOrNull()
+    private const val SOURCE_TIMEOUT_MS = 1_500L
+
+    /**
+     * Longest the lookup will wait to find out which recording this is.
+     *
+     * Runs inside the race and under the same cap as the sources. Short on
+     * purpose: knowing the recording makes every match better, but not knowing
+     * it only puts things back where they were a release ago, and a lyrics
+     * panel sitting empty because one host is having a slow morning is a worse
+     * failure than a fuzzy match.
+     */
+    private const val IDENTIFY_TIMEOUT_MS = 1_500L
+
+    /**
+     * How long an ISRC-capable source gives the identify before asking by name.
+     *
+     * Enough for the search — which is small — to take its head start, and
+     * short enough that a slow identify still leaves most of
+     * [SOURCE_TIMEOUT_MS] for the source's own request. Without an ISRC these
+     * sources simply search the way they did before it existed.
+     */
+    private const val IDENTIFY_WAIT_MS = 500L
+
+    /**
+     * The recording and the identify hit for one source, if either is known.
+     *
+     * The hit is handed back so [BiniLyrics] need not search twice; every
+     * other source only has a use for the ISRC. Answered without either when
+     * the source that performs the identify is switched off.
+     */
+    private suspend fun recordingFor(
+        source: LyricsSource,
+        known: String?,
+        identify: Deferred<BiniLyrics.Hit?>?,
+    ): Pair<BiniLyrics.Hit?, String?> {
+        if (known != null) return null to known
+        val job = identify ?: return null to null
+        val hit = when (source) {
+            // This source is the identify: take its answer rather than asking
+            // the same question a second time.
+            LyricsSource.BINI_LYRICS -> job.await()
+            // These two can match on an ISRC, so they give the identify the
+            // head start documented on [IDENTIFY_WAIT_MS].
+            LyricsSource.LRC_RED, LyricsSource.LYRICS_PLUS ->
+                withTimeoutOrNull(IDENTIFY_WAIT_MS) { job.await() }
+            else -> null
         }
-        if (hit == null) return null
-        remember(videoId, hit.isrc)
-        return hit
+        return hit to hit?.isrc?.takeIf { it.isNotBlank() }
     }
+
+    /** The recording this lookup has settled on, if it has settled on one. */
+    private fun currentRecording(
+        known: String?,
+        identified: AtomicReference<BiniLyrics.Hit?>,
+    ): String? = known ?: identified.get()?.isrc?.takeIf { it.isNotBlank() }
 
     /** How many recordings to keep in hand; see [isrcs]. */
     private const val REMEMBERED = 100
@@ -355,6 +447,88 @@ object LyricsRepository {
         if (isrc.isNullOrBlank() || videoId.isEmpty()) return
         isrcs.put(videoId, isrc)
     }
+
+    /** A finished answer, and when it arrived; see [lyricsByIsrc]. */
+    private class CachedLyrics(val result: Result, val atNanos: Long)
+
+    /** How many recordings' worth of finished lyrics to keep in hand. */
+    private const val CACHED_RECORDINGS = 200
+
+    /** How long a finished answer stays good. */
+    private const val LYRICS_CACHE_TTL_NANOS = 24L * 60L * 60L * 1_000_000_000L
+
+    /**
+     * Finished lyrics by ISRC, kept for a day.
+     *
+     * An ISRC names one recording, so the words that answered for it answer
+     * for every video that turns out to be the same recording — the single and
+     * the album cut, or the same track found through two different rows. The
+     * lookup is expensive by design (a race across several hosts), so this is
+     * the one thing worth remembering across it.
+     *
+     * In memory only, and bounded: an answer here is a convenience, not a
+     * store, and a cache that outlives the process would need invalidation it
+     * cannot get from a third party.
+     */
+    private val lyricsByIsrc: MutableMap<String, CachedLyrics> = Collections.synchronizedMap(
+        object : LinkedHashMap<String, CachedLyrics>(CACHED_RECORDINGS, 0.75f, true) {
+            override fun removeEldestEntry(eldest: Map.Entry<String, CachedLyrics>) = size > CACHED_RECORDINGS
+        },
+    )
+
+    private fun cachedLyrics(
+        isrc: String?,
+        sources: Set<LyricsSource>,
+        prioritizeSyllableSync: Boolean,
+    ): Result? {
+        val key = cacheKey(isrc) ?: return null
+        val cached = lyricsByIsrc[key] ?: return null
+        if (System.nanoTime() - cached.atNanos >= LYRICS_CACHE_TTL_NANOS) return null
+        // A source switched off since the answer was stored is still a source
+        // this app must not answer from: the cache is a shortcut past the
+        // network, not past the listener's choices.
+        if (cached.result.source !in sources || cached.result.source.hidden) return null
+        // A merely line-synced answer is not what prioritising syllable sync
+        // asked for; let the race try for a word-synced one.
+        if (prioritizeSyllableSync && cached.result.lines.none { it.isWordSynced }) return null
+        // Only an answer the race itself would have taken at once is worth
+        // returning here. Plain text with no timings is the last resort, and
+        // serving it from cache would keep the next lookup from trying the
+        // timed sources that are behind it.
+        if (cached.result.lines.none { it.isWordSynced || it.timeMs > 0 }) return null
+        if (!cached.result.isRecordingScoped()) return null
+        return cached.result
+    }
+
+    private fun rememberLyrics(isrc: String?, result: Result) {
+        val key = cacheKey(isrc) ?: return
+        // Same rule as [cachedLyrics]: a plain fallback is not worth pinning
+        // for a day, because a later lookup should still try for timings.
+        if (result.lines.none { it.isWordSynced || it.timeMs > 0 }) return
+        if (!result.isRecordingScoped()) return
+        lyricsByIsrc[key] = CachedLyrics(result, System.nanoTime())
+    }
+
+    /**
+     * Whether these words are about the recording rather than about the video.
+     *
+     * Caching is keyed by ISRC, which names a recording and not a video. The
+     * three sources below answer for the latter — a caption track belongs to
+     * one upload, and SimpMusic's index is keyed by the video id — so their
+     * lines must not be handed to a different video that happens to share the
+     * recording's ISRC.
+     */
+    private fun Result.isRecordingScoped(): Boolean = when (source) {
+        LyricsSource.SIMP_MUSIC,
+        LyricsSource.YOUTUBE_TRANSCRIPT,
+        LyricsSource.YOUTUBE_MUSIC,
+        -> false
+        else -> true
+    }
+
+    /** ISRCs are compared and cached without their spacing or case. */
+    private fun cacheKey(isrc: String?): String? =
+        isrc?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(Locale.ROOT)
 
     /**
      * Documents fetched during one lookup, by URL, so two sources after the

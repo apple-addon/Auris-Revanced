@@ -40,6 +40,11 @@ enum class LyricsSource(
     // [LRC_RED] is ahead of all of them: it is where [BINI_LYRICS] gets its
     // documents now, so asking it directly is the same Apple timing without
     // the middleman, and it is the one a dead mirror can't take down with it.
+    APPLE_MUSIC(
+        baseLabel = "Apple Music",
+        baseDetail = "Full lyrics from your own Apple Music account",
+        wordSynced = true,
+    ),
     LRC_RED(
         baseLabel = "lrc.red",
         baseDetail = "Apple timings by recording, syllable by syllable",

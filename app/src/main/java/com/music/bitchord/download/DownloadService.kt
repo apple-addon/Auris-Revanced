@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
@@ -21,6 +22,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /**
  * Keeps the process alive while the download queue drains, and says so.
@@ -136,8 +138,10 @@ class DownloadService : Service() {
                 continue
             }
             idleFor = 0L
+            // The title the notification should carry; the post itself comes
+            // from [reflectProgress] when the track's running state lands, so
+            // starting one is not an extra update of its own.
             current = song
-            postNotification()
 
             // Its own job, so one track can be cancelled out from under the
             // loop without taking the rest of the queue with it.
@@ -148,13 +152,67 @@ class DownloadService : Service() {
         }
     }
 
-    /** Repost as the running track advances, slowly enough not to thrash the shade. */
+    /**
+     * Repost as the queue advances, but only when there is something new to say.
+     *
+     * A chunk written is not news: several tracks report progress four times a
+     * second each, and reposting for every one of those redraws the shade for a
+     * bar that has moved a fraction of a percent. So a progress update is
+     * posted once the average has moved [PROGRESS_NOTIFICATION_STEP] points, or
+     * once [PROGRESS_NOTIFICATION_INTERVAL_MS] has gone by — whichever comes
+     * first, so a slow queue still looks alive.
+     *
+     * A track starting, finishing or failing is news, and is never held back:
+     * the shape of [Downloads.active] changes when one of those happens, and
+     * the update goes out at once so the count and the title can't lag behind
+     * the work. Completion and failure in particular must not wait for the
+     * next 5% or two seconds.
+     */
     private suspend fun reflectProgress() {
-        Downloads.active.collect {
+        var lastPostAt = 0L
+        var lastPercent = -1
+        var lastShape: List<Pair<String, String>>? = null
+        Downloads.active.collect { active ->
+            val percent = progressPercent(active.values.filterIsInstance<DownloadState.Running>())
+            val shape = notificationShape(active)
+            val now = SystemClock.elapsedRealtime()
+            val changed = shape != lastShape
+            val moved = abs(percent - lastPercent) >= PROGRESS_NOTIFICATION_STEP
+            val due = lastShape == null || changed || moved ||
+                now - lastPostAt >= PROGRESS_NOTIFICATION_INTERVAL_MS
+            if (!due) return@collect
             postNotification()
-            delay(PROGRESS_REFRESH_MS)
+            lastPostAt = now
+            lastPercent = percent
+            lastShape = shape
         }
     }
+
+    /**
+     * The two halves of the notification that are not progress: which tracks
+     * are in the queue and what each is doing.
+     *
+     * Fractions are deliberately left out — those are what the 5%/2s gate is
+     * for. A change in this list is a start, a finish, or a failure.
+     */
+    private fun notificationShape(active: Map<String, DownloadState>): List<Pair<String, String>> =
+        active.entries
+            .map { (id, state) ->
+                id to when (state) {
+                    DownloadState.Queued -> "queued"
+                    is DownloadState.Running -> "running"
+                    is DownloadState.Failed -> "failed"
+                }
+            }
+            .sortedBy { it.first }
+
+    /** The aggregate bar: the average of the tracks currently in flight. */
+    private fun progressPercent(running: List<DownloadState.Running>): Int =
+        running
+            .takeIf { it.isNotEmpty() }
+            ?.let { states -> states.sumOf { it.fraction.toDouble() } / states.size }
+            ?.times(100)?.toInt()
+            ?: 0
 
     private fun shutdown(stopWork: Boolean) {
         if (stopWork) drain?.cancel()
@@ -199,11 +257,7 @@ class DownloadService : Service() {
         // Several tracks are in flight, so the bar is the average across them
         // rather than any one track's — a bar that jumped backwards every time
         // a different worker happened to report last would be worse than no bar.
-        val percent = runningStates
-            .takeIf { it.isNotEmpty() }
-            ?.let { states -> states.sumOf { it.fraction.toDouble() } / states.size }
-            ?.times(100)?.toInt()
-            ?: 0
+        val percent = progressPercent(runningStates)
 
         val song = current
         val title = when {
@@ -264,8 +318,23 @@ class DownloadService : Service() {
 
         const val ACTION_CANCEL_ALL = "com.music.bitchord.download.CANCEL_ALL"
 
-        /** Four updates a second is smooth; the shade coalesces anything faster anyway. */
-        const val PROGRESS_REFRESH_MS = 250L
+        /**
+         * How far the average has to move before the notification is reposted.
+         *
+         * A bar that moves in 5% steps reads as moving; one that moves a
+         * fraction of a percent per chunk reads as a notification that is
+         * updating for no reason.
+         */
+        const val PROGRESS_NOTIFICATION_STEP = 5
+
+        /**
+         * The longest the notification is left alone while work continues.
+         *
+         * The other half of the gate: a queue of long tracks can take a while
+         * to cross a 5% line even though it is making progress, and a
+         * notification that has not changed in two seconds looks stuck.
+         */
+        const val PROGRESS_NOTIFICATION_INTERVAL_MS = 2_000L
 
         /**
          * How many tracks are fetched at once.

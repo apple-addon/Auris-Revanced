@@ -21,7 +21,7 @@ class ProviderLyricsTest {
 
     @Test
     fun `the imported providers are exposed`() {
-        assertEquals(18, LyricsSource.entries.size)
+        assertEquals(19, LyricsSource.entries.size)
         assertTrue(LyricsSource.offered.containsAll(listOf(
             LyricsSource.BETTER_LYRICS_PORTATO,
             LyricsSource.PAXSENIX_SPOTIFY,
@@ -36,7 +36,7 @@ class ProviderLyricsTest {
     fun `hidden providers are kept but never offered`() {
         assertTrue(LyricsSource.entries.containsAll(listOf(LyricsSource.SIMP_MUSIC, LyricsSource.MEGALOBIZ)))
         assertTrue(LyricsSource.offered.none { it.hidden })
-        assertEquals(LyricsSource.LRC_RED, LyricsSource.offered.first())
+        assertEquals(LyricsSource.APPLE_MUSIC, LyricsSource.offered.first())
     }
 
     @Test
@@ -47,11 +47,17 @@ class ProviderLyricsTest {
         // added by an upgrade lands beside the one it was declared behind
         // rather than wherever the old list happened to be.
         val saved = listOf(LyricsSource.LRCLIB) +
-            (LyricsSource.entries - LyricsSource.LRC_RED - LyricsSource.LRCLIB - LyricsSource.EXTENSION)
+            (LyricsSource.entries - LyricsSource.APPLE_MUSIC - LyricsSource.LRC_RED -
+                LyricsSource.LRCLIB - LyricsSource.EXTENSION)
         val ordered = LyricsSource.ordered(saved)
         assertEquals(
-            listOf(LyricsSource.LRC_RED, LyricsSource.EXTENSION, LyricsSource.LRCLIB),
-            ordered.take(3),
+            listOf(
+                LyricsSource.APPLE_MUSIC,
+                LyricsSource.LRC_RED,
+                LyricsSource.EXTENSION,
+                LyricsSource.LRCLIB,
+            ),
+            ordered.take(4),
         )
         assertEquals(LyricsSource.offered.toSet(), ordered.toSet())
         assertEquals(ordered.size, ordered.distinct().size)

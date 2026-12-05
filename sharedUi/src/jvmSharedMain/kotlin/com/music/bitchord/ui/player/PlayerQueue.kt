@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -252,6 +253,7 @@ internal fun InlineQueue(
     modifier: Modifier = Modifier,
 ) {
     val motionMode = rememberMotionMode()
+    val history by PlayerPlatform.host.queueHistory.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }.collect(onScrollingChange)
@@ -375,6 +377,27 @@ internal fun InlineQueue(
                         AutoplayHeading(hasTracks = tracks.autoplay.isNotEmpty(), modifier = queueMotion(motionMode))
                     }
                     queueSection(tracks.autoplay, QueueSection.AUTOPLAY, drag, controlsLocked, onJumpTo, onRemove, motionMode)
+                }
+                val previousPlays = history.filterNot {
+                    it.videoId == queue.getOrNull(currentIndex)?.videoId
+                }
+                if (previousPlays.isNotEmpty()) {
+                    item(key = "history-heading") {
+                        QueueHeading(
+                            title = stringResource(Res.string.queue_history),
+                            modifier = Modifier.padding(top = 16.dp, bottom = 6.dp),
+                        )
+                    }
+                    items(previousPlays.take(20), key = { song -> "history:${song.videoId}" }) { song ->
+                        InlineQueueRow(
+                            song = song,
+                            isCurrent = false,
+                            onClick = {},
+                            onRemove = {},
+                            locked = true,
+                            modifier = queueMotion(motionMode),
+                        )
+                    }
                 }
             }
             // The held row, drawn over the list where the finger is. Positioned

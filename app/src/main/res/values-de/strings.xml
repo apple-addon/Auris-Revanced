@@ -633,6 +633,7 @@
     <string name="open_playlist">Playlist öffnen</string>
     <string name="pin">Anheften</string>
     <string name="unpin">Lösen</string>
+    <string name="collaborate">Zusammenarbeiten</string>
     <string name="rename">Umbenennen</string>
     <string name="downloading">Wird heruntergeladen</string>
     <string name="delete_playlist">Playlist löschen</string>

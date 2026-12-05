@@ -22,7 +22,10 @@ import com.music.bitchord.BuildConfig
 import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.canvas.SpotifyToken
 import com.music.bitchord.data.lyrics.LyricsSource
+import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerPreset
@@ -1160,6 +1163,9 @@ object AppSettings {
      */
     val animatedCanvas = MutableStateFlow(true)
 
+    /** Apple's "Reduce Now Playing Motion": play the moving backdrop slower. */
+    val reducePlayerMotion = MutableStateFlow(false)
+
     /**
      * Whether [animatedCanvas] is allowed to actually stream on a metered
      * connection, as distinct from the switch that turns the feature off
@@ -1562,6 +1568,19 @@ object AppSettings {
 
     /** How many playlists [pinnedPlaylists] can hold at once. */
     const val MAX_PINNED_PLAYLISTS = 5
+
+    /**
+     * Apple's Library pins: up to six pieces of music the listener keeps at
+     * the top of the Library page. The reference lets any album, artist,
+     * playlist or song be pinned, so this stores the row rather than a bare
+     * id — reopening the page needs the title and art even offline.
+     */
+    val applePins = MutableStateFlow<List<ShelfItem>>(emptyList())
+
+    const val MAX_APPLE_PINS = 6
+
+    private val applePinJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val applePinSerializer = ListSerializer(ShelfItem.serializer())
 
     // ── Scrobbling ──────────────────────────────────────────────────────
 
@@ -2123,6 +2142,7 @@ object AppSettings {
         }
         updateEffectiveMotion()
         animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, !lowEndDevice)
+        reducePlayerMotion.value = prefs.getBoolean(KEY_REDUCE_PLAYER_MOTION, false)
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, false)
         spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
         prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
@@ -2216,6 +2236,7 @@ object AppSettings {
             com.music.bitchord.data.webdav.WebDavConfig.hostOf(webdavUrl.value),
         )
         pinnedPlaylists.value = readPinnedPlaylists()
+        applePins.value = readApplePins()
         discordToken.value = authStore.discordToken.orEmpty()
         discordUsername.value = prefs.getString(KEY_DISCORD_USERNAME, "").orEmpty()
         discordName.value = prefs.getString(KEY_DISCORD_NAME, "").orEmpty()
@@ -3155,6 +3176,11 @@ object AppSettings {
         setPrioritizeSyllableSync(false)
     }
 
+    fun setReducePlayerMotion(value: Boolean) {
+        reducePlayerMotion.value = value
+        prefs.edit().putBoolean(KEY_REDUCE_PLAYER_MOTION, value).apply()
+    }
+
     fun setAnimatedCanvas(value: Boolean) {
         animatedCanvas.value = value
         prefs.edit().putBoolean(KEY_ANIMATED_CANVAS, value).apply()
@@ -4030,6 +4056,46 @@ object AppSettings {
         return stored.split(",").filter { it.isNotBlank() }
     }
 
+
+    /** Pins or unpins one Apple Library row, returning whether it is pinned. */
+    fun toggleApplePin(item: ShelfItem): Boolean {
+        val key = item.applePinKey() ?: return false
+        val current = applePins.value
+        val updated = when {
+            current.any { it.applePinKey() == key } -> current.filterNot { it.applePinKey() == key }
+            current.size >= MAX_APPLE_PINS -> return false
+            else -> current + item.copy(motionArtworkUrl = null, motionTallUrl = null)
+        }
+        applePins.value = updated
+        writeApplePins(updated)
+        return updated.any { it.applePinKey() == key }
+    }
+
+    fun isApplePinned(item: ShelfItem): Boolean {
+        val key = item.applePinKey() ?: return false
+        return applePins.value.any { it.applePinKey() == key }
+    }
+
+    private fun ShelfItem.applePinKey(): String? =
+        browseId?.takeIf { it.isNotBlank() }
+            ?: videoId?.takeIf { it.isNotBlank() }
+            ?: stationId?.takeIf { it.isNotBlank() }
+
+    private fun readApplePins(): List<ShelfItem> {
+        val raw = prefs.getString(KEY_APPLE_PINS, null) ?: return emptyList()
+        return runCatching { applePinJson.decodeFromString(applePinSerializer, raw) }
+            .getOrDefault(emptyList())
+            .take(MAX_APPLE_PINS)
+    }
+
+    private fun writeApplePins(items: List<ShelfItem>) {
+        runCatching {
+            prefs.edit()
+                .putString(KEY_APPLE_PINS, applePinJson.encodeToString(applePinSerializer, items))
+                .apply()
+        }
+    }
+
     /** Forgets the account: token and cached profile. */
     fun clearDiscordAccount() {
         setDiscordToken("")
@@ -4284,7 +4350,9 @@ object AppSettings {
     private const val KEY_SHOW_HI_RES_BADGE = "show_hi_res_badge"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
+    private const val KEY_APPLE_PINS = "apple_pins"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
+    private const val KEY_REDUCE_PLAYER_MOTION = "reduce_player_motion"
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"
     private const val KEY_SPOTIFY_CANVAS_AUTO_HIDE = "spotify_canvas_auto_hide"
     private const val KEY_PRIORITIZE_SPOTIFY_CANVAS = "prioritize_spotify_canvas"

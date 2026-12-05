@@ -83,6 +83,21 @@ internal object AppleSources {
     /** An ordinary curator and the complete playlist catalogue it publishes. */
     const val CURATOR_PREFIX = "apple:curator:"
 
+    /** A music video, played from Apple's own preview asset. */
+    const val MUSIC_VIDEO_PREFIX = "apple:mv:"
+
+    /** An Apple TV show, opened as its episode list. */
+    const val TV_SHOW_PREFIX = "apple:tvshow:"
+
+    /** An Apple TV movie, played straight from its catalogue id. */
+    const val TV_MOVIE_PREFIX = "apple:movie:"
+
+    /** An Apple Music artist-uploaded Video Extra. */
+    const val VIDEO_EXTRA_PREFIX = "apple:videoextra:"
+
+    /** An Apple Music editorial multi-room, the page behind Search Categories. */
+    const val MULTIROOM_PREFIX = "apple:multiroom:"
+
 
     /**
      * An album in the listener's own library.
@@ -147,6 +162,20 @@ internal object AppleSources {
         AppleCatalogue.library(handle.baseUrl, collection, offset, limit).map { it.tracks }
 
     /**
+     * Every row of one library collection.
+     *
+     * A purchased TV/movie library can be larger than the service's 100-row
+     * page; the category pages are complete lists, so they walk every page
+     * rather than stopping at the first one.
+     */
+    suspend fun libraryAll(
+        handle: Handle,
+        collection: String,
+        pageSize: Int = 100,
+    ): Result<List<AppleItem>> =
+        AppleCatalogue.libraryAll(handle.baseUrl, collection, pageSize)
+
+    /**
      * The tracks of one library collection.
      */
     suspend fun libraryTracks(
@@ -166,6 +195,146 @@ internal object AppleSources {
     ): Result<List<AppleItem>> =
         AppleCatalogue.catalogTracks(handle.baseUrl, kind, id)
 
+    /** One Apple page with its metadata and related shelves. */
+    suspend fun catalogDetail(
+        handle: Handle,
+        kind: String,
+        id: String,
+    ): Result<com.music.bitchord.data.apple.AppleRecommendationResponse> =
+        AppleCatalogue.catalogDetail(handle.baseUrl, kind, id)
+
+    /** Apple's charts, as the rows the Top Charts page draws. */
+    suspend fun charts(
+        handle: Handle,
+        genre: String = "",
+        types: String = "songs,albums,playlists",
+        limit: Int = 25,
+    ): Result<AppleChartsResponse> =
+        AppleCatalogue.charts(handle.baseUrl, types, genre, limit = limit)
+
+    /** Apple's role-by-role credits for one recording. */
+    suspend fun credits(handle: Handle, songId: String): Result<AppleCreditsResponse> =
+        AppleCatalogue.credits(handle.baseUrl, songId)
+
+    /** Apple's metadata and preview assets for one music video. */
+    suspend fun musicVideo(handle: Handle, videoId: String): Result<AppleMusicVideo> =
+        AppleCatalogue.musicVideo(handle.baseUrl, videoId)
+
+    /** The signed-in account's Apple Music social profile. */
+    suspend fun socialProfile(handle: Handle): Result<AppleSocialProfileEnvelope> =
+        AppleCatalogue.socialProfile(handle.baseUrl)
+
+    /** Apple Music profile search. */
+    suspend fun socialSearch(
+        handle: Handle,
+        query: String,
+        limit: Int = 25,
+    ): Result<AppleSocialSearchEnvelope> =
+        AppleCatalogue.socialSearch(handle.baseUrl, query, limit)
+
+    /** One public Apple Music profile by handle or `sp.` id. */
+    suspend fun socialPublicProfile(
+        handle: Handle,
+        identifier: String,
+    ): Result<AppleSocialProfile> =
+        AppleCatalogue.socialPublicProfile(handle.baseUrl, identifier)
+
+    /** Collaboration state of one Apple library playlist. */
+    suspend fun playlistCollaboration(
+        handle: Handle,
+        playlistId: String,
+    ): Result<ApplePlaylistCollaboration> =
+        AppleCatalogue.playlistCollaboration(handle.baseUrl, playlistId)
+
+    /** Enable collaboration on one Apple library playlist. */
+    suspend fun enableCollaboration(
+        handle: Handle,
+        playlistId: String,
+        openInvitation: Boolean,
+    ): Result<ApplePlaylistCollaboration> =
+        AppleCatalogue.enableCollaboration(handle.baseUrl, playlistId, openInvitation)
+
+    /** Full Apple Music lyrics for one catalogue song. */
+    suspend fun lyrics(handle: Handle, songId: String): Result<AppleLyricsResponse> =
+        AppleCatalogue.lyrics(handle.baseUrl, songId)
+
+    /** One Apple TV show and the episodes this account can play. */
+    suspend fun tvShow(handle: Handle, showId: String): Result<AppleTvShow> =
+        AppleCatalogue.tvShow(handle.baseUrl, showId)
+
+    /** Apple TV+'s own home shelves. */
+    suspend fun tvPlusHome(handle: Handle): Result<AppleTvPlusPage> =
+        AppleCatalogue.tvPlusHome(handle.baseUrl)
+
+    /** Apple TV+ search, in Apple's own shelf order. */
+    suspend fun tvPlusSearch(handle: Handle, query: String): Result<AppleTvPlusPage> =
+        AppleCatalogue.tvPlusSearch(handle.baseUrl, query)
+
+    /** A playable Apple TV episode or movie, as the addon's HLS descriptor. */
+    suspend fun tvPlayback(
+        handle: Handle,
+        kind: String,
+        contentId: String,
+        maxHeight: Int = 540,
+    ): Result<AppleTvPlayback> =
+        AppleCatalogue.tvPlayback(handle.baseUrl, kind, contentId, maxHeight)
+
+    /** Rename a library playlist and replace its description. */
+    suspend fun updatePlaylist(
+        handle: Handle,
+        playlistId: String,
+        name: String,
+        description: String? = null,
+    ): Result<Unit> =
+        AppleCatalogue.updatePlaylist(handle.baseUrl, playlistId, name, description).map { Unit }
+
+    /** Rewrite a library playlist in a new track order, returning its new id. */
+    suspend fun reorderPlaylist(
+        handle: Handle,
+        playlistId: String,
+        order: List<String>,
+    ): Result<String?> =
+        AppleCatalogue.reorderPlaylist(handle.baseUrl, playlistId, order)
+            .map { response -> response.id }
+
+    /** Save an Auris-only cover for an Apple library playlist. */
+    suspend fun setPlaylistCover(
+        handle: Handle,
+        playlistId: String,
+        imageBytes: ByteArray,
+        contentType: String,
+    ): Result<ApplePlaylistCover> =
+        AppleCatalogue.setPlaylistCover(
+            handle.baseUrl,
+            playlistId,
+            imageBytes,
+            contentType,
+        )
+
+    /** Reset an Auris-only cover to Apple's own artwork. */
+    suspend fun resetPlaylistCover(
+        handle: Handle,
+        playlistId: String,
+    ): Result<ApplePlaylistCover> =
+        AppleCatalogue.resetPlaylistCover(handle.baseUrl, playlistId)
+
+    /** Remove recordings from one Apple library playlist. */
+    suspend fun removeFromPlaylist(
+        handle: Handle,
+        playlistId: String,
+        songIds: List<String>,
+    ): Result<AppleWriteResponse> =
+        AppleCatalogue.removeFromPlaylist(handle.baseUrl, playlistId, songIds)
+
+    /** Add or remove one catalogue item from the listener's Apple library. */
+    suspend fun setLibrary(
+        handle: Handle,
+        kind: String,
+        id: String,
+        add: Boolean,
+    ): Result<Unit> =
+        AppleCatalogue.setLibrary(handle.baseUrl, kind, id, add).map { Unit }
+
     /**
      * Apple's own search, as this app's rows.
      *
@@ -180,18 +349,75 @@ internal object AppleSources {
         offset: Int = 0,
     ): Result<List<SearchResult>> =
         AppleCatalogue.search(handle.baseUrl, query, types, limit, offset).map { response ->
+            val requested = types.split(',')
+                .map { it.trim().lowercase() }
+                .filter { it.isNotBlank() }
+                .toSet()
             buildList {
-                response.tracks.forEach { item ->
-                    add(SearchResult.Track(item.song(handle.configId)))
+                if ("songs" in requested) {
+                    response.tracks.forEach { item ->
+                        add(SearchResult.Track(item.song(handle.configId)))
+                    }
                 }
-                response.albums.forEach { item ->
-                    add(SearchResult.Browse(item.browseItem()))
+                if ("albums" in requested) {
+                    response.albums.forEach { item ->
+                        add(SearchResult.Browse(item.browseItem()))
+                    }
                 }
-                response.playlists.forEach { item ->
-                    add(SearchResult.Browse(item.browseItem()))
+                if ("playlists" in requested) {
+                    response.playlists.forEach { item ->
+                        add(SearchResult.Browse(item.browseItem()))
+                    }
                 }
-                response.artists.forEach { item ->
-                    add(SearchResult.Browse(item.browseItem()))
+                if ("artists" in requested) {
+                    response.artists.forEach { item ->
+                        add(SearchResult.Browse(item.browseItem()))
+                    }
+                }
+                if ("music-videos" in requested) {
+                    response.musicVideos.forEach { item ->
+                        add(SearchResult.Browse(item.browseItem()))
+                    }
+                }
+                if ("stations" in requested) {
+                    response.stations.forEach { station ->
+                        add(
+                            SearchResult.Browse(
+                                BrowseItem(
+                                    browseId = AppleSources.STATION_PREFIX + station.id,
+                                    title = station.name,
+                                    subtitle = station.provider ?: station.subtitle.orEmpty(),
+                                    thumbnailUrl = station.artworkURL,
+                                    type = BrowseType.OTHER,
+                                ),
+                            ),
+                        )
+                    }
+                }
+                if ("curators" in requested) {
+                    response.curators.forEach { item ->
+                        add(
+                            SearchResult.Browse(
+                                BrowseItem(
+                                    browseId = AppleSources.CURATOR_PREFIX + item.id,
+                                    title = item.title,
+                                    subtitle = item.artist,
+                                    thumbnailUrl = item.artworkURL,
+                                    type = BrowseType.OTHER,
+                                ),
+                            ),
+                        )
+                    }
+                }
+                if ("video-extras" in requested) {
+                    response.videoExtras.forEach { item ->
+                        add(SearchResult.Browse(item.browseItem()))
+                    }
+                }
+                if ("categories" in requested) {
+                    response.categories.forEach { item ->
+                        add(SearchResult.Browse(item.browseItem()))
+                    }
                 }
             }
         }
@@ -480,6 +706,7 @@ internal fun AppleItem.song(configId: String): Song = Song(
     atmosAvailable = hasAtmos,
     hiResAvailable = hasHiRes,
     catalogueDateAddedMs = appleDateAddedMillis(dateAdded),
+    isExplicit = explicit ?: contentRating?.equals("explicit", ignoreCase = true),
 )
 
 internal fun appleDateAddedMillis(value: String?): Long? = value?.let { timestamp ->
@@ -515,6 +742,30 @@ internal fun AppleItem.shelfItem(
             browseId = null,
             externalUrl = url?.takeIf { it.startsWith("https://music.apple.com/") },
         )
+        "music-video" -> ShelfItem(
+            title = title,
+            subtitle = artist.ifBlank { album },
+            thumbnailUrl = artworkURL,
+            videoId = null,
+            browseId = AppleSources.MUSIC_VIDEO_PREFIX + (catalogId ?: id),
+            externalUrl = null,
+        )
+        "tv-show" -> ShelfItem(
+            title = title,
+            subtitle = artist.ifBlank { album },
+            thumbnailUrl = artworkURL,
+            videoId = null,
+            browseId = AppleSources.TV_SHOW_PREFIX + (catalogId ?: id),
+            externalUrl = null,
+        )
+        "movie" -> ShelfItem(
+            title = title,
+            subtitle = artist.ifBlank { album },
+            thumbnailUrl = artworkURL,
+            videoId = null,
+            browseId = AppleSources.TV_MOVIE_PREFIX + (catalogId ?: id),
+            externalUrl = null,
+        )
         else -> ShelfItem(
             title = title,
             subtitle = artist.ifBlank { album },
@@ -529,9 +780,20 @@ internal fun AppleItem.shelfItem(
         description = description,
         stationId = id.takeIf { type.equals("station", true) || type.equals("stations", true) },
         isLive = isLive,
+        isEpisode = isEpisode,
         editorialType = type,
+        motionArtworkUrl = motionArtworkURL,
+        motionTallUrl = motionTallURL,
+        explicit = explicit ?: contentRating?.equals("explicit", ignoreCase = true) == true,
+        dateAdded = dateAdded,
     )
 }
+
+/**
+ * Catalogue ids are the Adam ids Apple's uploaded-video endpoint accepts.
+ * A malformed editorial row stays visible without pretending it can play.
+ */
+private val UPLOADED_VIDEO_ID_RE = Regex("""\d{5,}""")
 
 /** The page this row opens, when it is a page and not a track. */
 internal fun AppleItem.browseIdOf(): String? = when (type.lowercase()) {
@@ -539,6 +801,17 @@ internal fun AppleItem.browseIdOf(): String? = when (type.lowercase()) {
     "playlist" -> AppleSources.CPAGE_PREFIX + id
     "artist" -> AppleSources.ARTIST_PREFIX + id
     "station" -> AppleSources.STATION_PREFIX + id
+    "music-video" -> AppleSources.MUSIC_VIDEO_PREFIX + id
+    "video-extra", "video-extras", "uploaded-video", "uploaded-videos" ->
+        if (UPLOADED_VIDEO_ID_RE.matches(id)) {
+            AppleSources.VIDEO_EXTRA_PREFIX + id
+        } else {
+            null
+        }
+    "category", "multiroom", "multi-room" -> AppleSources.MULTIROOM_PREFIX + id
+    "tv-show" -> AppleSources.TV_SHOW_PREFIX + id
+    "movie" -> AppleSources.TV_MOVIE_PREFIX + id
+    "curator", "apple-curator", "apple-curators" -> AppleSources.CURATOR_PREFIX + id
     else -> null
 }
 
@@ -574,7 +847,8 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
         )
         "station", "stations" -> ShelfItem(
             title = name,
-            subtitle = artistName.ifBlank { provider.orEmpty() },
+            subtitle = episodeScheduleText(airTimeStart, durationMs)
+                .ifBlank { artistName.ifBlank { provider.orEmpty() } },
             thumbnailUrl = artworkURL,
             videoId = null,
             browseId = AppleSources.STATION_PREFIX + id,
@@ -601,7 +875,55 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
             videoId = null,
             browseId = AppleSources.GENRE_PREFIX + id,
         )
-        "music-video", "music-videos",
+        "music-video", "music-videos" -> ShelfItem(
+            title = name,
+            subtitle = artistName,
+            thumbnailUrl = artworkURL,
+            videoId = null,
+            browseId = AppleSources.MUSIC_VIDEO_PREFIX + id,
+            externalUrl = null,
+        )
+        "video-extra", "video-extras", "uploaded-video", "uploaded-videos" -> ShelfItem(
+            title = name,
+            subtitle = artistName,
+            thumbnailUrl = artworkURL,
+            videoId = null,
+            browseId = if (UPLOADED_VIDEO_ID_RE.matches(id)) {
+                AppleSources.VIDEO_EXTRA_PREFIX + id
+            } else {
+                null
+            },
+            externalUrl = if (UPLOADED_VIDEO_ID_RE.matches(id)) {
+                null
+            } else {
+                url?.takeIf { it.startsWith("http") }
+            },
+            description = description,
+        )
+        "category", "multiroom", "multi-room" -> ShelfItem(
+            title = name,
+            subtitle = artistName,
+            thumbnailUrl = artworkURL,
+            videoId = null,
+            browseId = AppleSources.MULTIROOM_PREFIX + id,
+            externalUrl = null,
+        )
+        "tv-show", "tv-shows" -> ShelfItem(
+            title = name,
+            subtitle = artistName,
+            thumbnailUrl = artworkURL,
+            videoId = null,
+            browseId = AppleSources.TV_SHOW_PREFIX + id,
+            externalUrl = null,
+        )
+        "movie", "movies" -> ShelfItem(
+            title = name,
+            subtitle = artistName,
+            thumbnailUrl = artworkURL,
+            videoId = null,
+            browseId = AppleSources.TV_MOVIE_PREFIX + id,
+            externalUrl = null,
+        )
         "uploaded-video", "uploaded-videos",
         "music-movie", "music-movies" -> ShelfItem(
             title = name,
@@ -628,6 +950,7 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
         badge = badge,
         description = description,
         isLive = isLive,
+        isEpisode = isEpisode,
         editorialType = type,
         heroKind = heroKind,
         designTag = designTag,
@@ -747,7 +1070,30 @@ internal fun AppleItem.browseItem(): BrowseItem = BrowseItem(
         "artist" -> BrowseType.ARTIST
         else -> BrowseType.OTHER
     },
+    externalUrl = if (
+        type.equals("tv-show", true) || type.equals("movie", true)
+    ) {
+        url?.takeIf { it.startsWith("https://music.apple.com/") }
+    } else {
+        null
+    },
 )
+
+/** Apple's broadcast time and runtime, as a card row can show it. */
+private fun episodeScheduleText(start: String?, durationMs: Long): String {
+    val whenText = runCatching {
+        java.time.OffsetDateTime.parse(start)
+            .atZoneSameInstant(java.time.ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d · h:mm a"))
+    }.getOrNull().orEmpty()
+    val minutes = (durationMs / 60_000L).toInt()
+    val length = if (minutes > 0) {
+        if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m" else "${minutes}m"
+    } else {
+        ""
+    }
+    return listOf(whenText, length).filter { it.isNotBlank() }.joinToString(" · ")
+}
 
 /** A runtime as a display string, the way the rows show it. */
 internal fun durationText(ms: Long): String {

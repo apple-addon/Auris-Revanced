@@ -39,6 +39,60 @@ enum class TelemetryProvenance {
  */
 object NerdStats {
 
+    /** One track's first-sound stages, measured from the media selection. */
+    data class TrackTiming(
+        val requestedAtMs: Long = System.nanoTime() / 1_000_000,
+        val resolvedAtMs: Long? = null,
+        val firstByteAtMs: Long? = null,
+        val decoderAtMs: Long? = null,
+        val readyAtMs: Long? = null,
+        val firstAudioAtMs: Long? = null,
+    )
+
+    private val timings = ConcurrentHashMap<String, TrackTiming>()
+
+    private fun markTiming(mediaId: String?, transform: (TrackTiming) -> TrackTiming) {
+        if (mediaId.isNullOrBlank()) return
+        if (timings.size >= 64) timings.clear()
+        timings.compute(mediaId) { _, current -> transform(current ?: TrackTiming()) }
+    }
+
+    fun beginTiming(mediaId: String?) {
+        if (mediaId.isNullOrBlank()) return
+        if (timings.size >= 64) timings.clear()
+        timings[mediaId] = TrackTiming()
+    }
+
+    fun onStreamResolved(mediaId: String?) = markTiming(mediaId) {
+        if (it.resolvedAtMs != null) it else it.copy(resolvedAtMs = System.nanoTime() / 1_000_000)
+    }
+
+    fun onFirstByte(mediaId: String?) = markTiming(mediaId) {
+        if (it.firstByteAtMs != null) it else it.copy(firstByteAtMs = System.nanoTime() / 1_000_000)
+    }
+
+    fun onDecoderReady(mediaId: String?) = markTiming(mediaId) {
+        if (it.decoderAtMs != null) it else it.copy(decoderAtMs = System.nanoTime() / 1_000_000)
+    }
+
+    fun onReady(mediaId: String?) = markTiming(mediaId) {
+        if (it.readyAtMs != null) it else it.copy(readyAtMs = System.nanoTime() / 1_000_000)
+    }
+
+    fun onFirstAudio(mediaId: String?) = markTiming(mediaId) {
+        if (it.firstAudioAtMs != null) it else it.copy(firstAudioAtMs = System.nanoTime() / 1_000_000)
+    }
+
+    fun timingFor(mediaId: String?): TrackTiming? = mediaId?.let(timings::get)
+
+    fun timingLine(mediaId: String?): String? {
+        val t = timingFor(mediaId) ?: return null
+        fun since(stamp: Long?) = stamp?.let { "${it - t.requestedAtMs}ms" } ?: "-"
+        return "TTFS ${mediaId?.take(12)} resolved=${since(t.resolvedAtMs)} " +
+            "firstByte=${since(t.firstByteAtMs)} decoder=${since(t.decoderAtMs)} " +
+            "ready=${since(t.readyAtMs)} firstAudio=${since(t.firstAudioAtMs)}"
+    }
+
     class Snapshot(
         val mimeType: String?,
         val bitrateKbps: Int?,

@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.os.FileObserver
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import com.music.bitchord.data.DebugLog as Log
@@ -16,6 +18,8 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.download.DownloadStore
 import com.music.bitchord.download.Downloads
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
@@ -24,6 +28,38 @@ object LocalMediaRepository {
 
     private const val TAG = "BitChord"
     private const val MIN_LOCAL_MUSIC_DURATION_MS = 30_000L
+
+    /**
+     * How long a scan is reused when no file event has invalidated it.
+     *
+     * The observer is the real invalidation: this is only the fallback for
+     * the folders it cannot watch — a music folder created later, a removable
+     * volume, or an event the platform swallowed.
+     */
+    private const val LOCAL_SCAN_TTL_MS = 60_000L
+
+    private data class LocalScan(
+        val key: String,
+        val songs: List<Song>,
+        val scannedAt: Long,
+    )
+
+    private val scanLock = Any()
+    private val scanMutex = Mutex()
+
+    @Volatile
+    private var cachedScan: LocalScan? = null
+
+    /** Filesystem events that can change what the scan would return. */
+    private val mutatingEvents =
+        FileObserver.CREATE or FileObserver.DELETE or FileObserver.MOVED_FROM or
+            FileObserver.MOVED_TO or FileObserver.MODIFY or FileObserver.ATTRIB or
+            FileObserver.CLOSE_WRITE or FileObserver.DELETE_SELF or FileObserver.MOVE_SELF
+
+    private val observers = mutableListOf<FileObserver>()
+
+    @Volatile
+    private var observersInstalled = false
 
     // `mp4` only ever reaches this list as an audio row — MediaStore files a
     // video .mp4 under Video, not Audio — so it is the audio-only MP4s Dolby
@@ -188,10 +224,103 @@ object LocalMediaRepository {
         takeUnless { it.isNullOrBlank() || it == "<unknown>" }
 
     /**
-     * Queries MediaStore for all audio files available on the device.
+     * Every eligible track MediaStore knows about.
+     *
+     * The scan is cached. A second visit within [LOCAL_SCAN_TTL_MS], or
+     * before a [FileObserver] sees the music folder change, is answered from
+     * the last result instead of walking every audio row on the device again.
      */
-    suspend fun getLocalMusic(context: Context): List<Song> = withContext(Dispatchers.IO) {
-        if (!hasStoragePermission(context)) return@withContext emptyList()
+    suspend fun getLocalMusic(context: Context): List<Song> =
+        getLocalMusicPage(context, Int.MAX_VALUE, 0)
+
+    /**
+     * A page of local music, in the same order [getLocalMusic] returns.
+     *
+     * Pagination is applied to the cached scan: a stable sort needs the whole
+     * index once, and every page after that is a slice. Callers that only
+     * show the first screenful therefore still scan once, not once per page.
+     */
+    suspend fun getLocalMusicPage(context: Context, limit: Int, offset: Int): List<Song> =
+        withContext(Dispatchers.IO) {
+            if (limit <= 0) return@withContext emptyList()
+            if (!hasStoragePermission(context)) return@withContext emptyList()
+            installObservers(context)
+            val key = scanKey()
+            val songs = scanMutex.withLock {
+                val cached = synchronized(scanLock) { cachedScan }
+                val now = System.currentTimeMillis()
+                if (cached != null && cached.key == key && now - cached.scannedAt < LOCAL_SCAN_TTL_MS) {
+                    cached.songs
+                } else {
+                    scanLocalMusic(context).also { scanned ->
+                        synchronized(scanLock) {
+                            cachedScan = LocalScan(key, scanned, System.currentTimeMillis())
+                        }
+                    }
+                }
+            }
+            val start = offset.coerceAtLeast(0)
+            if (start >= songs.size) return@withContext emptyList()
+            val end = (start.toLong() + limit.toLong()).coerceAtMost(songs.size.toLong()).toInt()
+            if (start == 0 && end == songs.size) songs else songs.subList(start, end).toList()
+        }
+
+    /** Forces the next [getLocalMusic] to read MediaStore again. */
+    fun invalidateLocalMusicCache() {
+        synchronized(scanLock) { cachedScan = null }
+    }
+
+    private fun scanKey(): String =
+        "${AppSettings.filterNonMusicAudio.value}|" +
+            "${AppSettings.localMusicFolderUri.value}|" +
+            Downloads.saved.value.hashCode()
+
+    /**
+     * Watches the directories a music scan can see, so a file copied in or
+     * deleted is reflected on the next read rather than at the end of a TTL.
+     *
+     * FileObserver is not recursive; the music root, the app's downloads
+     * folder and the listener's chosen folder are the places the scan is
+     * built from. Anything deeper under Music is caught by the root's events
+     * for the folder itself, and by [LOCAL_SCAN_TTL_MS] as the fallback.
+     */
+    private fun installObservers(context: Context) {
+        if (observersInstalled) return
+        synchronized(scanLock) {
+            if (observersInstalled) return
+            observersInstalled = true
+            val dirs = linkedSetOf<File>()
+            runCatching {
+                val musicRoot = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
+                dirs += musicRoot
+                // The app's own downloads live one level down, and FileObserver
+                // is not recursive: without this the folder a download lands in
+                // is the one folder whose events the scan never sees.
+                dirs += File(musicRoot, DownloadStore.FOLDER)
+            }
+            context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)?.let(dirs::add)
+            selectedFolder(AppSettings.localMusicFolderUri.value)?.absolutePath?.let { dirs += File(it) }
+            dirs.filter { it.isDirectory }.forEach { dir ->
+                runCatching {
+                    val observer = object : FileObserver(dir.absolutePath, FileObserver.ALL_EVENTS) {
+                        override fun onEvent(event: Int, path: String?) {
+                            if (event and mutatingEvents != 0) invalidateLocalMusicCache()
+                        }
+                    }
+                    observer.startWatching()
+                    observers += observer
+                }.onFailure {
+                    Log.w(TAG, "Could not watch ${dir.name} for music changes: ${it.message}")
+                }
+            }
+            // Nothing watched (no accessible folder yet) is not an installed
+            // observer: try again on the next read instead of waiting out TTLs.
+            observersInstalled = observers.isNotEmpty()
+        }
+    }
+
+    private fun scanLocalMusic(context: Context): List<Song> {
+        if (!hasStoragePermission(context)) return emptyList()
 
         val songs = mutableListOf<Song>()
         // This scan runs over every audio file on the device, which includes
@@ -309,7 +438,7 @@ object LocalMediaRepository {
             }
         }.onFailure { Log.w(TAG, "Failed scanning device local music: ${it.message}") }
 
-        songs
+        return songs
     }
 
     /** Human-readable path for the folder setting without exposing provider internals. */

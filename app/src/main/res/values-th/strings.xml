@@ -645,6 +645,7 @@
     <string name="open_playlist">เปิดเพลย์ลิสต์</string>
     <string name="pin">ปักหมุด</string>
     <string name="unpin">ยกเลิกปักหมุด</string>
+    <string name="collaborate">ร่วมมือ</string>
     <string name="rename">เปลี่ยนชื่อ</string>
     <string name="downloading">กำลังดาวน์โหลด</string>
     <string name="delete_playlist">ลบเพลย์ลิสต์</string>

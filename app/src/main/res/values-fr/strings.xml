@@ -634,6 +634,7 @@
     <string name="open_playlist">Ouvrir la playlist</string>
     <string name="pin">Épingler</string>
     <string name="unpin">Désépingler</string>
+    <string name="collaborate">Collaborer</string>
     <string name="rename">Renommer</string>
     <string name="downloading">Téléchargement</string>
     <string name="delete_playlist">Supprimer la playlist</string>

@@ -8,11 +8,14 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
@@ -42,6 +45,19 @@ object AppleCatalogue {
         explicitNulls = false
         coerceInputValues = true
     }
+
+    /**
+     * One cached addon client per catalogue base URL.
+     *
+     * `/search/browse` goes through the addon client's [AddonClient] cache
+     * rather than a raw GET, so moving between Search and a shelf reuses the
+     * answer. The map matters: constructing a client per call would create a
+     * fresh cache per call and cache nothing.
+     */
+    private val addonClients = ConcurrentHashMap<String, AddonClient>()
+
+    private fun addonFor(baseUrl: String): AddonClient =
+        addonClients.getOrPut(baseUrl) { AddonClient(baseUrl) }
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -225,13 +241,27 @@ object AppleCatalogue {
         baseUrl: String,
         kind: String,
         id: String,
-    ): Result<List<AppleItem>> =
+    ): Result<List<AppleItem>> = catalogDetail(baseUrl, kind, id).map { it.tracks }
+
+    /**
+     * An Apple album, playlist or artist page, with the catalogue metadata and
+     * related shelves the addon publishes alongside its tracks.
+     *
+     * The track-only route is still the contract older addons implement, so a
+     * missing `meta`/`related` is an ordinary empty answer rather than a
+     * failure.
+     */
+    suspend fun catalogDetail(
+        baseUrl: String,
+        kind: String,
+        id: String,
+    ): Result<AppleRecommendationResponse> =
         get(
             baseUrl,
             listOf("catalog", kind, id),
             emptyMap(),
             AppleRecommendationResponse.serializer(),
-        ).map { it.tracks }
+        )
 
     /**
      * Apple's own search, over the catalogue the listener chose.
@@ -255,6 +285,248 @@ object AppleCatalogue {
             AppleSearchResponse.serializer(),
         )
 
+    /** Apple's charts, by genre and chart name. */
+    suspend fun charts(
+        baseUrl: String,
+        types: String = "songs,albums,playlists",
+        genre: String = "",
+        chart: String = "most-played",
+        limit: Int = 25,
+    ): Result<AppleChartsResponse> =
+        get(
+            baseUrl,
+            listOf("charts"),
+            buildMap {
+                put("types", types)
+                put("chart", chart)
+                put("limit", limit.toString())
+                if (genre.isNotBlank()) put("genre", genre)
+            },
+            AppleChartsResponse.serializer(),
+        )
+
+    /** Apple's music-video metadata and preview assets. */
+    suspend fun musicVideo(baseUrl: String, videoId: String): Result<AppleMusicVideo> =
+        get(
+            baseUrl,
+            listOf("music-video", videoId),
+            emptyMap(),
+            AppleMusicVideo.serializer(),
+        )
+
+    /**
+     * The full Widevine stream for one Apple Music music video.
+     *
+     * The addon mints the stream through Apple's webPlayback endpoint, keeps
+     * the account tokens, and answers with the same addon-proxied HLS manifest
+     * and license broker an Apple TV episode uses. The phone's own CDM does the
+     * decrypting; no Apple token or content key reaches the app.
+     */
+    suspend fun musicVideoPlayback(
+        baseUrl: String,
+        videoId: String,
+        maxHeight: Int = 1080,
+    ): Result<AppleTvPlayback> =
+        get(
+            baseUrl,
+            listOf("tv", "music-video", videoId, "play"),
+            mapOf("maxHeight" to maxHeight.toString()),
+            AppleTvPlaybackResponse.serializer(),
+        ).map { it.playback }
+
+    /** The signed-in account's own Apple Music social profile. */
+    suspend fun socialProfile(baseUrl: String): Result<AppleSocialProfileEnvelope> =
+        get(
+            baseUrl,
+            listOf("social", "profile"),
+            emptyMap(),
+            AppleSocialProfileEnvelope.serializer(),
+        )
+
+    /** Apple Music profile search. */
+    suspend fun socialSearch(
+        baseUrl: String,
+        query: String,
+        limit: Int = 25,
+    ): Result<AppleSocialSearchEnvelope> =
+        get(
+            baseUrl,
+            listOf("social", "search"),
+            mapOf("q" to query, "limit" to limit.toString()),
+            AppleSocialSearchEnvelope.serializer(),
+        )
+
+    /** One public Apple Music profile by handle or `sp.` id. */
+    suspend fun socialPublicProfile(
+        baseUrl: String,
+        identifier: String,
+    ): Result<AppleSocialProfile> =
+        get(
+            baseUrl,
+            listOf("social", "profile", identifier),
+            emptyMap(),
+            AppleSocialProfile.serializer(),
+        )
+
+    /** Collaboration state of one Apple library playlist. */
+    suspend fun playlistCollaboration(
+        baseUrl: String,
+        playlistId: String,
+    ): Result<ApplePlaylistCollaboration> =
+        get(
+            baseUrl,
+            listOf("social", "playlist", playlistId),
+            emptyMap(),
+            ApplePlaylistCollaboration.serializer(),
+        )
+
+    /** Enable collaboration on an Apple library playlist. */
+    suspend fun enableCollaboration(
+        baseUrl: String,
+        playlistId: String,
+        openInvitation: Boolean = true,
+    ): Result<ApplePlaylistCollaboration> =
+        postJson(
+            baseUrl,
+            listOf("social", "playlist", playlistId, "collaboration"),
+            """{"openInvitation":${if (openInvitation) "true" else "false"}}""",
+            ApplePlaylistCollaboration.serializer(),
+        )
+
+    /** Full Apple Music TTML lyrics for one catalogue song. */
+    suspend fun lyrics(baseUrl: String, songId: String): Result<AppleLyricsResponse> =
+        get(
+            baseUrl,
+            listOf("lyrics", songId),
+            emptyMap(),
+            AppleLyricsResponse.serializer(),
+        )
+
+    /** One Apple TV show and the episodes the account can play. */
+    suspend fun tvShow(baseUrl: String, showId: String): Result<AppleTvShow> =
+        get(
+            baseUrl,
+            listOf("tv", "show", showId),
+            emptyMap(),
+            AppleTvShow.serializer(),
+        )
+
+    /** Apple TV+'s own home shelves: shows and movies, in Apple's order. */
+    suspend fun tvPlusHome(baseUrl: String): Result<AppleTvPlusPage> =
+        get(
+            baseUrl,
+            listOf("tv", "tvplus", "home"),
+            emptyMap(),
+            AppleTvPlusPage.serializer(),
+        )
+
+    /** Apple TV+ search, as the public TV web page renders it. */
+    suspend fun tvPlusSearch(baseUrl: String, query: String): Result<AppleTvPlusPage> =
+        get(
+            baseUrl,
+            listOf("tv", "tvplus", "search"),
+            mapOf("q" to query),
+            AppleTvPlusPage.serializer(),
+        )
+
+    /**
+     * A playable Apple TV episode or movie.
+     *
+     * The addon answers with an HLS manifest and a Widevine license endpoint;
+     * both are absolute URLs on the addon, because the phone's CDM asks the
+     * addon for the license and the player reads the manifest from there.
+     */
+    suspend fun tvPlayback(
+        baseUrl: String,
+        kind: String,
+        contentId: String,
+        maxHeight: Int = 540,
+    ): Result<AppleTvPlayback> =
+        get(
+            baseUrl,
+            listOf("tv", kind, contentId, "play"),
+            mapOf("maxHeight" to maxHeight.toString()),
+            AppleTvPlaybackResponse.serializer(),
+        ).map { it.playback }
+
+    /** Rename a library playlist and replace its description. */
+    suspend fun updatePlaylist(
+        baseUrl: String,
+        playlistId: String,
+        name: String,
+        description: String? = null,
+    ): Result<AppleWriteResponse> =
+        postForm(
+            baseUrl,
+            listOf("playlist", "update"),
+            buildMap {
+                put("id", playlistId)
+                put("name", name)
+                if (description != null) put("description", description)
+            },
+        )
+
+    /** Rewrite a library playlist in a new track order, returning its new id. */
+    suspend fun reorderPlaylist(
+        baseUrl: String,
+        playlistId: String,
+        order: List<String>,
+    ): Result<AppleWriteResponse> =
+        postForm(
+            baseUrl,
+            listOf("playlist", "reorder"),
+            mapOf("id" to playlistId, "order" to order.joinToString(",")),
+        )
+
+    /** Save an Auris-only cover for an Apple library playlist, raw bytes. */
+    suspend fun setPlaylistCover(
+        baseUrl: String,
+        playlistId: String,
+        imageBytes: ByteArray,
+        contentType: String,
+    ): Result<ApplePlaylistCover> =
+        postBytes(
+            baseUrl,
+            listOf("cover", playlistId),
+            imageBytes,
+            contentType.ifBlank { "application/octet-stream" },
+            ApplePlaylistCover.serializer(),
+        )
+
+    /** Remove the Auris-only cover, returning the playlist to Apple's artwork. */
+    suspend fun resetPlaylistCover(
+        baseUrl: String,
+        playlistId: String,
+    ): Result<ApplePlaylistCover> =
+        postJson(
+            baseUrl,
+            listOf("cover", playlistId, "reset"),
+            "{}",
+            ApplePlaylistCover.serializer(),
+        )
+
+    /** Apple's role-by-role credits for one recording. */
+    suspend fun credits(baseUrl: String, songId: String): Result<AppleCreditsResponse> =
+        get(
+            baseUrl,
+            listOf("credits", songId),
+            emptyMap(),
+            AppleCreditsResponse.serializer(),
+        )
+
+    /** Add or remove one catalogue item from the listener's Apple library. */
+    suspend fun setLibrary(
+        baseUrl: String,
+        kind: String,
+        id: String,
+        add: Boolean,
+    ): Result<AppleWriteResponse> =
+        postForm(
+            baseUrl,
+            listOf("library", if (add) "add" else "remove"),
+            mapOf("kind" to kind, "ids" to id),
+        )
+
     /**
      * Apple's album, playlist and artist rows for one search query.
      */
@@ -263,13 +535,12 @@ object AppleCatalogue {
         query: String,
         types: String = "albums,playlists,artists",
         limit: Int = 15,
-    ): Result<AppleSearchResponse> =
-        get(
-            baseUrl,
-            listOf("search", "browse"),
-            mapOf("q" to query, "types" to types, "limit" to limit.toString()),
-            AppleSearchResponse.serializer(),
-        )
+    ): Result<AppleSearchResponse> {
+        val text = addonFor(baseUrl).browse(query, types, limit).getOrElse {
+            return Result.failure(it)
+        }
+        return runCatching { json.decodeFromString(AppleSearchResponse.serializer(), text) }
+    }
 
     /** Apple's catalogue genres: the wall its own search page opens with. */
     suspend fun genres(baseUrl: String, limit: Int = 40): Result<List<AppleGenre>> =
@@ -561,26 +832,80 @@ object AppleCatalogue {
         }
     }
 
-    private suspend fun <T> post(
+    /**
+     * A POST whose body is JSON and whose failure keeps the addon's message.
+     *
+     * The social routes answer with a typed error — `needs_apple_friends`,
+     * `apple_signature_required` — and the sheet has to say which one happened.
+     * A bare status code would turn every one of them into "request failed".
+     */
+    /**
+     * A POST whose body is the uploaded file itself.
+     *
+     * Covers are sent as their exact original bytes, not base64: a 24 MP
+     * photo must not grow by a third before nginx sees it.
+     */
+    private suspend fun <T> postBytes(
         baseUrl: String,
         segments: List<String>,
-        params: Map<String, String>,
+        bytes: ByteArray,
+        contentType: String,
         serializer: kotlinx.serialization.KSerializer<T>,
     ): Result<T> = withContext(Dispatchers.IO) {
         runCatching {
             val request = Request.Builder()
-                .url(endpoint(baseUrl, segments, params))
-                .post("".toRequestBody())
+                .url(endpoint(baseUrl, segments, emptyMap()))
+                .post(bytes.toRequestBody(contentType.toMediaType()))
                 .build()
             http.newCall(request).execute().use { response ->
                 val text = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
-                    throw AppleException("Apple Music request failed (${response.code})")
+                    throw AppleException(
+                        addonError(text) ?: "Apple Music request failed (${response.code})",
+                    )
+                }
+                json.decodeFromString(serializer, text)
+            }
+        }.onFailure { failure ->
+            if (failure !is kotlinx.coroutines.CancellationException) {
+                TrackLog.d(TAG, "POST ${segments.joinToString("/")} failed: ${failure.message}")
+            }
+        }
+    }
+
+    private suspend fun <T> postJson(
+        baseUrl: String,
+        segments: List<String>,
+        body: String,
+        serializer: kotlinx.serialization.KSerializer<T>,
+    ): Result<T> = withContext(Dispatchers.IO) {
+        runCatching {
+            val request = Request.Builder()
+                .url(endpoint(baseUrl, segments, emptyMap()))
+                .post(body.toRequestBody("application/json".toMediaType()))
+                .build()
+            http.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    throw AppleException(
+                        addonError(text) ?: "Apple Music request failed (${response.code})",
+                    )
                 }
                 json.decodeFromString(serializer, text)
             }
         }
     }
+
+    /** The message inside the addon's `{"error": {"message": ...}}`. */
+    private fun addonError(text: String): String? = runCatching {
+        json.parseToJsonElement(text)
+            .jsonObject["error"]
+            ?.jsonObject
+            ?.get("message")
+            ?.jsonPrimitive
+            ?.content
+            ?.takeIf { it.isNotBlank() }
+    }.getOrNull()
 
     private suspend fun postForm(
         baseUrl: String,
@@ -652,6 +977,31 @@ class AppleException(message: String) : Exception(message)
 @kotlinx.serialization.Serializable
 data class AppleRecommendationResponse(
     @kotlinx.serialization.SerialName("tracks") val tracks: List<AppleItem> = emptyList(),
+    /** Catalogue metadata for an opened album, playlist or artist page. */
+    @kotlinx.serialization.SerialName("meta") val meta: ApplePageMeta? = null,
+    /** Related shelves — More By, Appears On, You Might Also Like, etc. */
+    @kotlinx.serialization.SerialName("related") val related: List<AppleShelf> = emptyList(),
+)
+
+/** Apple's own metadata for one opened page. */
+@kotlinx.serialization.Serializable
+data class ApplePageMeta(
+    @kotlinx.serialization.SerialName("title") val title: String = "",
+    @kotlinx.serialization.SerialName("subtitle") val subtitle: String = "",
+    @kotlinx.serialization.SerialName("description") val description: String = "",
+    @kotlinx.serialization.SerialName("releaseDate") val releaseDate: String? = null,
+    @kotlinx.serialization.SerialName("copyright") val copyright: String? = null,
+    @kotlinx.serialization.SerialName("recordLabel") val recordLabel: String? = null,
+    @kotlinx.serialization.SerialName("trackCount") val trackCount: Int? = null,
+    @kotlinx.serialization.SerialName("durationMs") val durationMs: Long? = null,
+    @kotlinx.serialization.SerialName("curator") val curator: String? = null,
+    @kotlinx.serialization.SerialName("lastModified") val lastModified: String? = null,
+    @kotlinx.serialization.SerialName("heroArtworkURL") val heroArtworkURL: String? = null,
+    @kotlinx.serialization.SerialName("motionArtworkURL") val motionArtworkURL: String? = null,
+    @kotlinx.serialization.SerialName("motionTallURL") val motionTallURL: String? = null,
+    @kotlinx.serialization.SerialName("audioBadges") val audioBadges: List<String> = emptyList(),
+    @kotlinx.serialization.SerialName("digitalMaster") val digitalMaster: Boolean = false,
+    @kotlinx.serialization.SerialName("inLibrary") val inLibrary: Boolean? = null,
 )
 
 /** The addon's answer to a search. */
@@ -662,6 +1012,220 @@ data class AppleSearchResponse(
     @kotlinx.serialization.SerialName("playlists") val playlists: List<AppleItem> = emptyList(),
     @kotlinx.serialization.SerialName("artists") val artists: List<AppleItem> = emptyList(),
     @kotlinx.serialization.SerialName("stations") val stations: List<AppleStation> = emptyList(),
+    @kotlinx.serialization.SerialName("musicVideos") val musicVideos: List<AppleItem> = emptyList(),
+    @kotlinx.serialization.SerialName("curators") val curators: List<AppleItem> = emptyList(),
+    @kotlinx.serialization.SerialName("videoExtras") val videoExtras: List<AppleItem> = emptyList(),
+    @kotlinx.serialization.SerialName("categories") val categories: List<AppleItem> = emptyList(),
+    @kotlinx.serialization.SerialName("profiles") val profiles: List<AppleItem> = emptyList(),
+    @kotlinx.serialization.SerialName("genres") val genres: List<AppleItem> = emptyList(),
+    @kotlinx.serialization.SerialName("radioShows") val radioShows: List<AppleItem> = emptyList(),
+    @kotlinx.serialization.SerialName("radioEpisodes") val radioEpisodes: List<AppleItem> = emptyList(),
+    @kotlinx.serialization.SerialName("lyrics") val lyrics: List<AppleItem> = emptyList(),
+)
+
+/** Apple's chart page, as songs, albums and playlists. */
+@kotlinx.serialization.Serializable
+data class AppleChartsResponse(
+    @kotlinx.serialization.SerialName("songs") val songs: List<AppleItem> = emptyList(),
+    @kotlinx.serialization.SerialName("albums") val albums: List<AppleItem> = emptyList(),
+    @kotlinx.serialization.SerialName("playlists") val playlists: List<AppleItem> = emptyList(),
+    @kotlinx.serialization.SerialName("musicVideos") val musicVideos: List<AppleItem> = emptyList(),
+    @kotlinx.serialization.SerialName("chart") val chart: String = "most-played",
+    @kotlinx.serialization.SerialName("genre") val genre: String = "",
+)
+
+/** Apple's role-by-role song credits. */
+@kotlinx.serialization.Serializable
+data class AppleCreditsResponse(
+    @kotlinx.serialization.SerialName("songId") val songId: String = "",
+    @kotlinx.serialization.SerialName("sections") val sections: List<AppleCreditSection> = emptyList(),
+)
+
+@kotlinx.serialization.Serializable
+data class AppleCreditSection(
+    @kotlinx.serialization.SerialName("kind") val kind: String = "",
+    @kotlinx.serialization.SerialName("title") val title: String = "",
+    @kotlinx.serialization.SerialName("artists") val artists: List<AppleCreditArtist> = emptyList(),
+)
+
+@kotlinx.serialization.Serializable
+data class AppleCreditArtist(
+    @kotlinx.serialization.SerialName("name") val name: String = "",
+    @kotlinx.serialization.SerialName("roles") val roles: List<String> = emptyList(),
+    @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
+)
+
+/** Apple's own metadata and preview assets for one music video. */
+@kotlinx.serialization.Serializable
+data class AppleMusicVideo(
+    @kotlinx.serialization.SerialName("id") val id: String = "",
+    @kotlinx.serialization.SerialName("title") val title: String = "",
+    @kotlinx.serialization.SerialName("artist") val artist: String = "",
+    @kotlinx.serialization.SerialName("album") val album: String = "",
+    @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
+    @kotlinx.serialization.SerialName("durationMs") val durationMs: Long = 0,
+    @kotlinx.serialization.SerialName("releaseDate") val releaseDate: String? = null,
+    @kotlinx.serialization.SerialName("genreNames") val genreNames: List<String> = emptyList(),
+    @kotlinx.serialization.SerialName("contentRating") val contentRating: String? = null,
+    @kotlinx.serialization.SerialName("url") val url: String? = null,
+    @kotlinx.serialization.SerialName("previewURL") val previewURL: String? = null,
+    @kotlinx.serialization.SerialName("hlsURL") val hlsURL: String? = null,
+    @kotlinx.serialization.SerialName("has4K") val has4K: Boolean = false,
+    @kotlinx.serialization.SerialName("hasHDR") val hasHDR: Boolean = false,
+)
+
+/** Apple Music's full lyrics document for one song. */
+@kotlinx.serialization.Serializable
+data class AppleLyricsResponse(
+    @kotlinx.serialization.SerialName("id") val id: String = "",
+    @kotlinx.serialization.SerialName("ttml") val ttml: String = "",
+    @kotlinx.serialization.SerialName("wordSynced") val wordSynced: Boolean = false,
+)
+
+/** One Apple TV show, as the addon's episode browser reads it. */
+@kotlinx.serialization.Serializable
+data class AppleTvShow(    @kotlinx.serialization.SerialName("id") val id: String = "",
+    @kotlinx.serialization.SerialName("title") val title: String = "",
+    @kotlinx.serialization.SerialName("description") val description: String = "",
+    @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
+    @kotlinx.serialization.SerialName("episodes") val episodes: List<AppleTvEpisode> = emptyList(),
+)
+
+/** One episode row under a show, with the id its playback session needs. */
+@kotlinx.serialization.Serializable
+data class AppleTvEpisode(
+    @kotlinx.serialization.SerialName("id") val id: String = "",
+    @kotlinx.serialization.SerialName("type") val type: String = "",
+    @kotlinx.serialization.SerialName("title") val title: String = "",
+    @kotlinx.serialization.SerialName("showTitle") val showTitle: String = "",
+    @kotlinx.serialization.SerialName("seasonNumber") val seasonNumber: Int? = null,
+    @kotlinx.serialization.SerialName("episodeNumber") val episodeNumber: Int? = null,
+    @kotlinx.serialization.SerialName("durationMs") val durationMs: Long = 0,
+    @kotlinx.serialization.SerialName("description") val description: String = "",
+    @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
+    @kotlinx.serialization.SerialName("url") val url: String? = null,
+)
+
+/**
+ * The addon's playback descriptor for one Apple TV episode/movie or one full
+ * Apple Music music video.
+ *
+ * [manifestURL] is the addon's proxied HLS playlist. [licenseURL] is where the
+ * phone's Widevine CDM sends its challenge; the addon forwards it to Apple, so
+ * no Apple token or content key ever reaches the app.
+ */
+@kotlinx.serialization.Serializable
+data class AppleTvPlayback(
+    @kotlinx.serialization.SerialName("type") val type: String = "",
+    @kotlinx.serialization.SerialName("drm") val drm: String = "",
+    @kotlinx.serialization.SerialName("manifestURL") val manifestURL: String = "",
+    @kotlinx.serialization.SerialName("licenseURL") val licenseURL: String = "",
+    @kotlinx.serialization.SerialName("url") val url: String = "",
+    @kotlinx.serialization.SerialName("durationMs") val durationMs: Long = 0,
+    @kotlinx.serialization.SerialName("title") val title: String = "",
+    /** The performing artist for a music video; empty for TV titles. */
+    @kotlinx.serialization.SerialName("artist") val artist: String = "",
+    @kotlinx.serialization.SerialName("showTitle") val showTitle: String = "",
+    @kotlinx.serialization.SerialName("seasonNumber") val seasonNumber: Int? = null,
+    @kotlinx.serialization.SerialName("episodeNumber") val episodeNumber: Int? = null,
+    @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
+)
+
+@kotlinx.serialization.Serializable
+data class AppleTvPlaybackResponse(
+    @kotlinx.serialization.SerialName("playback") val playback: AppleTvPlayback = AppleTvPlayback(),
+)
+
+/** One Apple TV+ browse or search page, as tv.apple.com publishes it. */
+@kotlinx.serialization.Serializable
+data class AppleTvPlusPage(
+    @kotlinx.serialization.SerialName("storefront") val storefront: String = "",
+    @kotlinx.serialization.SerialName("shelves") val shelves: List<AppleTvPlusShelf> = emptyList(),
+)
+
+/** One row of Apple TV+ titles, in Apple's own order. */
+@kotlinx.serialization.Serializable
+data class AppleTvPlusShelf(
+    @kotlinx.serialization.SerialName("id") val id: String = "",
+    @kotlinx.serialization.SerialName("title") val title: String = "",
+    @kotlinx.serialization.SerialName("items") val items: List<AppleTvPlusItem> = emptyList(),
+)
+
+/**
+ * One Apple TV+ show or movie.
+ *
+ * [kind] is "show" or "movie"; [id] is the `umc.cmc.…` catalogue id the
+ * existing show and playback routes consume.
+ */
+@kotlinx.serialization.Serializable
+data class AppleTvPlusItem(
+    @kotlinx.serialization.SerialName("id") val id: String = "",
+    @kotlinx.serialization.SerialName("kind") val kind: String = "",
+    @kotlinx.serialization.SerialName("type") val type: String = "",
+    @kotlinx.serialization.SerialName("title") val title: String = "",
+    @kotlinx.serialization.SerialName("subtitle") val subtitle: String = "",
+    @kotlinx.serialization.SerialName("description") val description: String = "",
+    @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
+    @kotlinx.serialization.SerialName("wideArtworkURL") val wideArtworkURL: String? = null,
+    @kotlinx.serialization.SerialName("url") val url: String? = null,
+)
+
+/** One Apple Music social profile. */
+@kotlinx.serialization.Serializable
+data class AppleSocialProfile(
+    @kotlinx.serialization.SerialName("id") val id: String = "",
+    @kotlinx.serialization.SerialName("handle") val handle: String = "",
+    @kotlinx.serialization.SerialName("name") val name: String = "",
+    @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
+    @kotlinx.serialization.SerialName("url") val url: String? = null,
+    @kotlinx.serialization.SerialName("isOnboarded") val isOnboarded: Boolean = false,
+    @kotlinx.serialization.SerialName("isPrivate") val isPrivate: Boolean = false,
+    @kotlinx.serialization.SerialName("isVerified") val isVerified: Boolean = false,
+    @kotlinx.serialization.SerialName("acceptedTerms") val acceptedTerms: List<String> = emptyList(),
+    @kotlinx.serialization.SerialName("collaborationAllowed") val collaborationAllowed: Boolean = false,
+    @kotlinx.serialization.SerialName("canCollaborate") val canCollaborate: Boolean = false,
+)
+
+@kotlinx.serialization.Serializable
+data class AppleSocialProfileEnvelope(
+    @kotlinx.serialization.SerialName("profile") val profile: AppleSocialProfile = AppleSocialProfile(),
+    @kotlinx.serialization.SerialName("needsAppleFriends") val needsAppleFriends: Boolean = false,
+)
+
+@kotlinx.serialization.Serializable
+data class AppleSocialSearchEnvelope(
+    @kotlinx.serialization.SerialName("profiles") val profiles: List<AppleSocialProfile> = emptyList(),
+)
+
+/** Collaboration state of one Apple library playlist. */
+@kotlinx.serialization.Serializable
+data class AppleCollaborativePlaylist(
+    @kotlinx.serialization.SerialName("id") val id: String = "",
+    @kotlinx.serialization.SerialName("title") val title: String = "",
+    @kotlinx.serialization.SerialName("canEdit") val canEdit: Boolean = false,
+    @kotlinx.serialization.SerialName("canDelete") val canDelete: Boolean = false,
+    @kotlinx.serialization.SerialName("hasCollaboration") val hasCollaboration: Boolean = false,
+    @kotlinx.serialization.SerialName("isCollaborativeHost") val isCollaborativeHost: Boolean = false,
+    @kotlinx.serialization.SerialName("isPublic") val isPublic: Boolean = false,
+    @kotlinx.serialization.SerialName("approvalRequired") val approvalRequired: Boolean = false,
+    /**
+     * The link Apple hands out for joining, when its response carried one.
+     *
+     * Deliberately nullable rather than assembled from the playlist URL: an
+     * invitation link is Apple's to mint, and a made-up one would open a
+     * playlist nobody can join.
+     */
+    @kotlinx.serialization.SerialName("invitationURL") val invitationURL: String? = null,
+    @kotlinx.serialization.SerialName("catalogId") val catalogId: String? = null,
+    @kotlinx.serialization.SerialName("url") val url: String? = null,
+)
+
+@kotlinx.serialization.Serializable
+data class ApplePlaylistCollaboration(
+    @kotlinx.serialization.SerialName("playlist") val playlist: AppleCollaborativePlaylist = AppleCollaborativePlaylist(),
+    @kotlinx.serialization.SerialName("profile") val profile: AppleSocialProfile = AppleSocialProfile(),
+    @kotlinx.serialization.SerialName("needsAppleFriends") val needsAppleFriends: Boolean = false,
+    @kotlinx.serialization.SerialName("canCollaborate") val canCollaborate: Boolean = false,
 )
 
 /** The addon's answer to a rating read. */
@@ -678,6 +1242,16 @@ data class AppleWriteResponse(
     @kotlinx.serialization.SerialName("id") val id: String? = null,
     @kotlinx.serialization.SerialName("removed") val removed: Int = 0,
     @kotlinx.serialization.SerialName("added") val added: Int = 0,
+)
+
+/** The addon's answer to saving or resetting an Auris playlist cover. */
+@kotlinx.serialization.Serializable
+data class ApplePlaylistCover(
+    @kotlinx.serialization.SerialName("ok") val ok: Boolean = false,
+    /** "auris" while Apple cloud artwork is unavailable for this account. */
+    @kotlinx.serialization.SerialName("status") val status: String = "",
+    @kotlinx.serialization.SerialName("url") val url: String = "",
+    @kotlinx.serialization.SerialName("message") val message: String = "",
 )
 
 /** One genre tile on Apple's search page. */
@@ -733,6 +1307,10 @@ data class AppleEditorialItem(
     @SerialName("designTag") val designTag: String = "",
     @SerialName("footerTitle") val footerTitle: String = "",
     @SerialName("footerArtworkURL") val footerArtworkURL: String? = null,
+    @SerialName("durationMs") val durationMs: Long = 0,
+    @SerialName("airTimeStart") val airTimeStart: String? = null,
+    @SerialName("airTimeEnd") val airTimeEnd: String? = null,
+    @SerialName("isEpisode") val isEpisode: Boolean = false,
 )
 
 @Serializable

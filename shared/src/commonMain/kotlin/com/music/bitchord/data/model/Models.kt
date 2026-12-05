@@ -1,5 +1,7 @@
 package com.music.bitchord.data.model
 
+import kotlinx.serialization.Serializable
+
 import kotlin.math.roundToInt
 
 /** Tier of an item in the playback queue. */
@@ -406,6 +408,8 @@ data class BrowseItem(
     val subtitle: String,
     val thumbnailUrl: String?,
     val type: BrowseType,
+    /** Apple-hosted media this app cannot open as a page. */
+    val externalUrl: String? = null,
 )
 
 /** Search rows are heterogeneous once filters other than "Songs" are used. */
@@ -427,15 +431,26 @@ enum class SearchFilter(val label: String, val params: String?) {
     /** YouTube Music's mixed search page: songs, artists, albums and playlists. */
     ALL("All", null),
     SONGS("Songs", "EgWKAQIIAWoKEAkQChAFEAMQBA=="),
+    /** Apple's artist-uploaded clips, shown under Video Extras. */
+    VIDEO_EXTRAS("Video Extras", null),
+    /** Apple's editorial multi-room pages, shown under Categories. */
+    CATEGORIES("Categories", null),
     VIDEOS("Videos", "EgWKAQIQAWoKEAkQChAFEAMQBA=="),
     ALBUMS("Albums", "EgWKAQIYAWoKEAkQChAFEAMQBA=="),
     ARTISTS("Artists", "EgWKAQIgAWoKEAkQChAFEAMQBA=="),
     PLAYLISTS("Playlists", "EgWKAQIoAWoKEAkQChAFEAMQBA=="),
+    /** Apple's catalogue entities; not offered by YouTube or Spotify. */
+    MUSIC_VIDEOS("Music Videos", null),
+    STATIONS("Stations", null),
+    CURATORS("Curators", null),
+    /** Apple's own genre list; unavailable from YouTube and Spotify. */
+    GENRES("Genres", null),
     /** Not a YouTube filter — searched against the Apple podcast catalogue instead. */
     PODCASTS("Podcasts", null),
 }
 
 /** A catalogue card: a track, an in-app page, or Apple-hosted media. */
+@Serializable
 data class ShelfItem(
     val title: String,
     val subtitle: String,
@@ -461,9 +476,17 @@ data class ShelfItem(
     val heroArtworkUrl: String? = null,
     val badge: String = "",
     val description: String = "",
+    /** Apple's looping square motion rendition for this card, when it has one. */
+    val motionArtworkUrl: String? = null,
+    /** The portrait cut of the same motion rendition, for hero cards. */
+    val motionTallUrl: String? = null,
+    /** Explicit content marker, where the catalogue supplies one. */
+    val explicit: Boolean = false,
     /** A station plays directly; other catalogue cards open [browseId]. */
     val stationId: String? = null,
     val isLive: Boolean = false,
+    /** An Apple radio episode, which can be streamed like a live station. */
+    val isEpisode: Boolean = false,
     /** Upstream resource type, used for video and editorial presentation. */
     val editorialType: String = "",
     /** Apple's own feature-card copy and footer, without synthesising either. */
@@ -789,6 +812,23 @@ data class DetailPage(
     val loadingMore: Boolean = false,
     /** Identifies one opening, so an older Apple response cannot fill a newer page. */
     val requestId: Long = 0,
+    /** Apple's wide header photo, when the page carries one. */
+    val heroArtworkUrl: String? = null,
+    /** Apple's looping motion rendition for this page, when it has one. */
+    val motionArtworkUrl: String? = null,
+    val motionTallUrl: String? = null,
+    /** Apple's catalogue metadata, where the addon publishes it. */
+    val releaseDate: String? = null,
+    val copyright: String? = null,
+    val recordLabel: String? = null,
+    val trackCount: Int? = null,
+    val durationMs: Long? = null,
+    val curator: String? = null,
+    val lastUpdated: String? = null,
+    val qualityBadges: List<String> = emptyList(),
+    val digitalMaster: Boolean = false,
+    /** True for a page read from the Apple catalogue rather than another source. */
+    val appleCatalogue: Boolean = false,
     /** Ordered room/grouping/chart elements for a More to Explore page. */
     val editorialElements: List<AppleEditorialElement>? = null,
     val editorialDestination: AppleEditorialDestination? = null,

@@ -648,6 +648,7 @@
     <string name="open_playlist">Abrir playlist</string>
     <string name="pin">Fijar</string>
     <string name="unpin">Desfijar</string>
+    <string name="collaborate">Colaborar</string>
     <string name="rename">Cambiar nombre</string>
     <string name="downloading">Descargando</string>
     <string name="delete_playlist">Eliminar playlist</string>

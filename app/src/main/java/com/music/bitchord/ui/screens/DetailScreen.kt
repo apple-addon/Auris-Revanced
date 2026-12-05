@@ -1,7 +1,9 @@
 package com.music.bitchord.ui.screens
 
 import android.os.Build
+import android.os.SystemClock
 import com.music.bitchord.R
+import com.music.bitchord.data.DebugLog as Log
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
@@ -79,6 +81,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -123,6 +126,8 @@ import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import com.music.bitchord.data.canvas.AppleArtistArt
@@ -150,6 +155,7 @@ import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.model.isSameTrackAs
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.ARRIVAL_OVERSHOOT
+import com.music.bitchord.ui.components.AppleLargeTitle
 import com.music.bitchord.ui.components.artworkArrival
 import com.music.bitchord.ui.components.artworkArrivalDrawn
 import com.music.bitchord.ui.components.DownloadedBadge
@@ -191,6 +197,9 @@ private const val ARTIST_PHOTO_RATIO = 0.95f
 
 /** A release's sleeve, given a little more height than the artist photo. */
 private const val SLEEVE_RATIO = 0.92f
+
+/** Apple's wide 1.56 editorial header for an opened album or playlist. */
+private const val COLLECTION_HERO_RATIO = 1.56f
 
 /** The sleeve on a release page, as a fraction of the page width. */
 private const val SLEEVE_FRACTION = 0.80f
@@ -241,6 +250,24 @@ private const val ARTIST_LOGO_MAX_HEIGHT = 0.30f
 
 private const val LOGO_RETRIES = 2
 private const val LOGO_RETRY_DELAY_MS = 800L
+
+/**
+ * Rows past which sorting and filtering move off the main thread.
+ *
+ * Below this the lists are short enough that the dispatch costs more than the
+ * work; above it a sort on the composition thread is a visible frame drop on
+ * a long playlist.
+ */
+private const val LARGE_LIST_THRESHOLD = 100
+
+/**
+ * How close to the end of an endless mix the next page is asked for.
+ *
+ * Some distance before the last row is in view, so the page is already on the
+ * wire by the time the listener reaches it. The page's own [DetailPage.loadingMore]
+ * guard keeps this from asking twice.
+ */
+private const val DETAIL_PREFETCH_DISTANCE = 5
 
 private val CREDIT_SEPARATOR = Regex(""",\s|\s&\s|\s(?:x|and|feat\.?|ft\.?|with)\s""", RegexOption.IGNORE_CASE)
 
@@ -381,8 +408,32 @@ fun DetailScreen(
     }
     val rawSongs = (page.songs as? UiState.Success)?.data.orEmpty()
     val appleSongLibrary = page.browseId == "apple:library:songs"
-    val songs = remember(rawSongs, songSort, appleSongLibrary) {
-        rawSongs.sortedForDetail(songSort, appleSongLibrary)
+    // Long lists are sorted off the composition thread. produceState keeps the
+    // previous order on screen while the new one is computed, so changing the
+    // sort never blanks the page.
+    val songs by produceState(rawSongs, Triple(rawSongs, songSort, appleSongLibrary)) {
+        value = if (rawSongs.size > LARGE_LIST_THRESHOLD) {
+            withContext(Dispatchers.Default) {
+                rawSongs.sortedForDetail(songSort, appleSongLibrary)
+            }
+        } else {
+            rawSongs.sortedForDetail(songSort, appleSongLibrary)
+        }
+    }
+    // The page's own latency probe: from composition starting for this page to
+    // the first frame that has rows to draw. Silent without a log sink.
+    val detailOpenedAt = remember(page.browseId) { SystemClock.elapsedRealtime() }
+    var detailFirstPaintLogged by remember(page.browseId) { mutableStateOf(false) }
+    LaunchedEffect(page.browseId, page.songs) {
+        if (!detailFirstPaintLogged && page.songs is UiState.Success) {
+            detailFirstPaintLogged = true
+            Log.i(
+                "BitChord",
+                "detail render ${page.browseId.take(28)}: " +
+                    "${(page.songs as? UiState.Success<List<Song>>)?.data?.size ?: 0} rows in " +
+                    "${SystemClock.elapsedRealtime() - detailOpenedAt}ms",
+            )
+        }
     }
     // What a numbered row shows regardless of [songSort] — an album's track
     // numbers are the sleeve's own and must not relabel themselves to match
@@ -462,8 +513,16 @@ fun DetailScreen(
 
     // Each surviving row still knows where it sat in the full running order, so
     // an album's track numbers stay the album's rather than becoming positions
-    // in the filtered list.
-    val matches = remember(songs, query) { songs.matching(query) }
+    // in the filtered list. Filtering a long list per keystroke runs off the
+    // composition thread for the same reason as the sort above.
+    val initialMatches = remember(songs) { songs.withIndex().toList() }
+    val matches by produceState(initialMatches, songs, query) {
+        value = if (songs.size > LARGE_LIST_THRESHOLD) {
+            withContext(Dispatchers.Default) { songs.matching(query) }
+        } else {
+            songs.matching(query)
+        }
+    }
     // What a tap plays: the filtered set of tracks currently standing in the
     // list. When no filter is active, matches contains the full running order
     // and plays the complete release/playlist from the tapped position.
@@ -479,8 +538,9 @@ fun DetailScreen(
     val downloadedTint = palette.accent.takeUnless { page.browseId.startsWith("local:") }
 
     // Animated cover art on the header, the same feature the player has.
-    // Albums only: a playlist's artwork is a collage and an artist page's is a
-    // photograph, and neither is something a label publishes a canvas for.
+    // Apple publishes motion renditions for catalogue albums and playlists
+    // alike; a user playlist has no label clip, and an artist page's clip is
+    // the artist hero video handled separately below.
     val canvasEnabled by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val prioritizeSpotifyCanvas by AppSettings.prioritizeSpotifyCanvas.collectAsStateWithLifecycle()
     val spotifyCanvasEnabled by AppSettings.spotifyCanvasEnabled.collectAsStateWithLifecycle()
@@ -494,12 +554,33 @@ fun DetailScreen(
     // services are concerned. A browse card's subtitle sometimes omits it, in
     // which case the tracks themselves know who it is.
     val credit = page.headerLines(songs.size).first.ifBlank { songs.firstOrNull()?.artist.orEmpty() }
-    var canvas by remember(page.browseId) { mutableStateOf<CanvasArtwork?>(null) }
-    LaunchedEffect(page.browseId, page.title, credit, canvasEnabled, prioritizeSpotifyCanvas, spotifyCanvasEnabled) {
+    var canvas by remember(page.browseId) {
+        mutableStateOf<CanvasArtwork?>(
+            page.motionArtworkUrl?.takeIf { canvasEnabled }?.let { url ->
+                CanvasArtwork(url = url, fallbackUrl = page.motionTallUrl)
+            },
+        )
+    }
+    LaunchedEffect(
+        page.browseId,
+        page.title,
+        credit,
+        page.type,
+        page.motionArtworkUrl,
+        canvasEnabled,
+        prioritizeSpotifyCanvas,
+        spotifyCanvasEnabled,
+    ) {
         // An artist's clip is set below, by the lookup that finds it.
         if (isArtist) return@LaunchedEffect
-        if (!canvasEnabled || page.type != BrowseType.ALBUM) {
+        if (!canvasEnabled || (page.type != BrowseType.ALBUM && page.type != BrowseType.PLAYLIST)) {
             canvas = null
+            return@LaunchedEffect
+        }
+        // The addon's own motion rendition is authoritative and free; only a
+        // page without one asks the providers by name.
+        page.motionArtworkUrl?.let { url ->
+            canvas = CanvasArtwork(url = url, fallbackUrl = page.motionTallUrl)
             return@LaunchedEffect
         }
         // As on the player: the credit fills in once the tracks load, so this
@@ -550,8 +631,17 @@ fun DetailScreen(
                 // Capping against the window's own height is what keeps the ratio's
                 // math honest once the width it's fed is no longer guaranteed to be
                 // the narrow one it was written for.
-                val artHeight = (maxWidth / if (isArtist) ARTIST_PHOTO_RATIO else SLEEVE_RATIO)
-                    .coerceAtMost(maxHeight * 0.6f)
+                // Apple's album and playlist pages lead with a wide 1.56
+                // editorial photo, not the square sleeve the old shell used.
+                // A page without one keeps the sleeve ratio.
+                val wideHero = !isArtist && page.appleCatalogue && page.heroArtworkUrl != null
+                val artHeight = (
+                    maxWidth / when {
+                        isArtist -> ARTIST_PHOTO_RATIO
+                        wideHero -> COLLECTION_HERO_RATIO
+                        else -> SLEEVE_RATIO
+                    }
+                    ).coerceAtMost(maxHeight * 0.6f)
 
                 if (!isAppleEditorial) {
                     PageBackground(
@@ -560,7 +650,7 @@ fun DetailScreen(
                         canvas = canvas,
                         artHeight = artHeight,
                         listState = listState,
-                        heroUrl = appleArt?.heroUrl,
+                        heroUrl = appleArt?.heroUrl ?: page.heroArtworkUrl,
                         modifier = Modifier.matchParentSize(),
                     )
                 }
@@ -582,6 +672,28 @@ fun DetailScreen(
                     )
                 } else if (isArtist) {
                     ArtistHeader(page = page, palette = palette, artHeight = artHeight, appleArt = appleArt)
+                } else if (page.appleCatalogue) {
+                    AppleReleaseHeader(
+                        page = page,
+                        palette = palette,
+                        artHeight = artHeight,
+                        trackCount = songs.size,
+                        songs = songs,
+                        onPlay = { onSongClick(songs, 0) },
+                        onShuffle = { onShuffle(songs) },
+                        searching = searching,
+                        onSearch = {
+                            if (searching) {
+                                closeSearch()
+                            } else {
+                                searching = true
+                                focusSearch = true
+                            }
+                        },
+                        onMore = onMore,
+                        onArtistClick = onArtistClick,
+                        onToggleLibrary = onToggleLibrary,
+                    )
                 } else {
                     ReleaseHeader(
                         page = page,
@@ -689,7 +801,8 @@ fun DetailScreen(
             // header with the overflow menu, so they are readable without
             // scrolling to the foot of a long discography.
             val showAbout = !description.isNullOrBlank() &&
-                (page.type == BrowseType.ALBUM || isArtist)
+                (page.type == BrowseType.ALBUM || isArtist ||
+                    (page.appleCatalogue && page.type == BrowseType.PLAYLIST))
             fun LazyListScope.aboutItem() {
                 if (!showAbout) return
                 item(key = "about") {
@@ -894,6 +1007,11 @@ fun DetailScreen(
                     }
                 }
             }
+            if (page.appleCatalogue && !isArtist) {
+                item(key = "apple-footer") {
+                    AppleCollectionFooter(page = page, songs = songs)
+                }
+            }
             if (isArtist) aboutItem()
         }
 
@@ -910,7 +1028,11 @@ fun DetailScreen(
                     val layout = listState.layoutInfo
                     (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) to layout.totalItemsCount
                 }.collect { (lastVisible, total) ->
-                    if (!loading && total > 0 && lastVisible >= total - 1) loadMore()
+                    // Ask before the last row is reached: the next page should
+                    // already be on the wire when the listener gets there.
+                    if (!loading && total > 0 && lastVisible >= total - DETAIL_PREFETCH_DISTANCE) {
+                        loadMore()
+                    }
                 }
             }
         }
@@ -952,16 +1074,9 @@ private fun AppleEditorialDestinationDetail(
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
     ) {
         item(key = "apple-destination:title") {
-            Text(
-                text = page.title,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(
-                    start = PAGE_GUTTER,
-                    end = PAGE_GUTTER,
-                    top = topBarContentPadding() + 12.dp,
-                    bottom = 10.dp,
-                ),
+            AppleLargeTitle(
+                title = page.title,
+                topPadding = topBarContentPadding() + 12.dp,
             )
         }
         when (val state = page.songs) {
@@ -1163,6 +1278,56 @@ internal fun List<ShelfItem>.matchingAppleLibrary(query: String): List<ShelfItem
 }
 
 /** Apple's collection grid, not a five-card artist carousel or release header. */
+/** Apple's one-column library row: art, title, credit and a disclosure. */
+@Composable
+private fun AppleLibraryListRow(
+    item: ShelfItem,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)?,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
+            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = item.thumbnailUrl?.artworkAt(ROW_ART_PX),
+            contentDescription = item.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (item.subtitle.isNotBlank()) {
+                Text(
+                    text = item.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Text(
+            text = "\u203A",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 @Composable
 private fun AppleLibraryShelfCategory(
     page: DetailPage,
@@ -1184,6 +1349,16 @@ private fun AppleLibraryShelfCategory(
             AppleLibraryShelfSort.RECENTLY_ADDED,
         )
         "albums" -> listOf(
+            AppleLibraryShelfSort.DEFAULT,
+            AppleLibraryShelfSort.TITLE,
+            AppleLibraryShelfSort.RECENTLY_ADDED,
+            AppleLibraryShelfSort.ARTIST,
+        )
+        // Purchased TV and films read their credit as the row's artist:
+        // a film's director, a show's studio/network.  That is the field the
+        // ARTIST sort and the search box use, so both belong on these pages.
+        "tv-shows", "movies", "documentaries", "concerts",
+        "tv-and-movies", "tv_and_movies", "music_videos", "music-videos" -> listOf(
             AppleLibraryShelfSort.DEFAULT,
             AppleLibraryShelfSort.TITLE,
             AppleLibraryShelfSort.RECENTLY_ADDED,
@@ -1229,7 +1404,12 @@ private fun AppleLibraryShelfCategory(
             ) {
                 Text(
                     text = page.title,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 34.sp,
+                        lineHeight = 38.sp,
+                        letterSpacing = (-0.6).sp,
+                    ),
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.weight(1f),
                 )
@@ -1289,29 +1469,22 @@ private fun AppleLibraryShelfCategory(
                     }
                 }
                 itemsIndexed(
-                    items = items.chunked(2),
-                    key = { index, row ->
-                        "apple-library-category:row:$index:${row.first().browseId}:${row.first().title}"
+                    items = items,
+                    key = { index, item ->
+                        "apple-library-category:row:$index:${item.browseId ?: item.videoId ?: item.title}"
                     },
-                ) { _, row ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
-                    ) {
-                        row.forEach { item ->
-                            SectionCard(
-                                item = item,
-                                palette = palette,
-                                onClick = { onItemClick(item) },
-                                onLongPress = onItemLongPress?.let { { it(item) } },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        repeat(2 - row.size) {
-                            Spacer(Modifier.weight(1f))
-                        }
+                ) { index, item ->
+                    AppleLibraryListRow(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                        onLongPress = onItemLongPress?.let { { it(item) } },
+                    )
+                    if (index < items.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = PAGE_GUTTER + 68.dp),
+                            thickness = 0.5.dp,
+                            color = palette.divider,
+                        )
                     }
                 }
             }
@@ -1328,6 +1501,280 @@ private fun AppleLibraryShelfCategory(
  * its place is a spacer of exactly the picture's height, which is what keeps
  * the two in step: the list reserves the room, the background fills it.
  */
+/**
+ * Apple's album and playlist header.
+ *
+ * The reference lays a wide 1.56 editorial photo at the top, overlaps a
+ * smaller square cover at its foot, then left-aligns a 34sp title, the
+ * 22sp credit, the metadata line and a pair of full-width Play/Shuffle pills.
+ * The old release header centred a 22sp title over a square sleeve and used
+ * five circular icons, which is a different page.
+ */
+@Composable
+private fun AppleReleaseHeader(
+    page: DetailPage,
+    palette: ArtworkPalette,
+    artHeight: Dp,
+    trackCount: Int,
+    songs: List<Song>,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    searching: Boolean,
+    onSearch: () -> Unit,
+    onMore: ((List<Song>) -> Unit)?,
+    onArtistClick: (String, String) -> Unit,
+    onToggleLibrary: (() -> Unit)?,
+) {
+    val credit = page.curator
+        ?.takeIf { it.isNotBlank() }
+        ?: page.subtitle.takeIf { it.isNotBlank() }
+        ?: songs.firstOrNull()?.artist.orEmpty()
+    val count = page.trackCount ?: trackCount
+    val duration = page.durationMs?.let(::appleDuration)
+        ?: songs.playtime()
+    val year = page.releaseDate?.take(4)?.takeIf { it.all(Char::isDigit) }
+    val meta = listOfNotNull(
+        year,
+        if (count > 0) "$count ${if (count == 1) "song" else "songs"}" else null,
+        duration,
+    ).joinToString(" · ")
+    val badges = appleQualityBadges(page, songs)
+
+    Column(Modifier.fillMaxWidth()) {
+        Spacer(Modifier.fillMaxWidth().height(artHeight + 4.dp))
+        Box(Modifier.fillMaxWidth()) {
+            if (page.thumbnailUrl != null) {
+                AsyncImage(
+                    model = page.thumbnailUrl.artworkAt(CARD_ART_PX),
+                    contentDescription = page.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .padding(start = HEADER_GUTTER)
+                        .offset(y = (-62).dp)
+                        .size(124.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(palette.elevated)
+                        .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(7.dp)),
+                )
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = HEADER_GUTTER, end = HEADER_GUTTER, top = 74.dp, bottom = 8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(
+                        text = page.title,
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 34.sp,
+                            lineHeight = 38.sp,
+                            letterSpacing = (-0.6).sp,
+                        ),
+                        color = palette.onBackground,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (onMore != null) {
+                        IconButton(onClick = { onMore(songs) }) {
+                            Icon(
+                                Icons.Rounded.MoreHoriz,
+                                contentDescription = stringResource(R.string.more),
+                                tint = palette.onBackgroundVariant,
+                            )
+                        }
+                    }
+                }
+                if (credit.isNotBlank()) {
+                    val artistId = songs.firstOrNull()?.artistId
+                    Text(
+                        text = credit,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .then(
+                                if (artistId != null) {
+                                    Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable { onArtistClick(artistId, credit) }
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    )
+                }
+                if (meta.isNotBlank()) {
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.onBackgroundVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                if (badges.isNotEmpty()) {
+                    Text(
+                        text = badges.joinToString("  ·  "),
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.2.sp),
+                        color = Color(0xFFFA233B),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                val updated = page.lastUpdated
+                if (updated != null) {
+                    Text(
+                        text = "Updated ${updated.take(10)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.onBackgroundVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                if (songs.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ApplePillButton(
+                            label = stringResource(R.string.play),
+                            primary = true,
+                            onClick = onPlay,
+                            modifier = Modifier.weight(1f),
+                            palette = palette,
+                        )
+                        ApplePillButton(
+                            label = stringResource(R.string.shuffle),
+                            primary = false,
+                            onClick = onShuffle,
+                            modifier = Modifier.weight(1f),
+                            palette = palette,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.padding(top = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircleIconButton(
+                            icon = if (searching) Icons.Rounded.Close else BitChordIcons.Search,
+                            contentDescription = if (searching) {
+                                stringResource(R.string.close_search)
+                            } else {
+                                stringResource(R.string.search_this_list)
+                            },
+                            palette = palette,
+                            onClick = onSearch,
+                            size = 40.dp,
+                        )
+                        if (onToggleLibrary != null) {
+                            CircleIconButton(
+                                icon = if (page.library?.saved == true) BitChordIcons.Check else BitChordIcons.Plus,
+                                contentDescription = if (page.library?.saved == true) {
+                                    stringResource(R.string.remove_from_library)
+                                } else {
+                                    stringResource(R.string.add_to_library)
+                                },
+                                palette = palette,
+                                onClick = onToggleLibrary,
+                                size = 40.dp,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ApplePillButton(
+    label: String,
+    primary: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    palette: ArtworkPalette,
+) {
+    Box(
+        modifier = modifier
+            .height(46.dp)
+            .clip(RoundedCornerShape(50))
+            .background(if (primary) palette.onBackground else palette.elevated)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = if (primary) palette.background else palette.onBackground,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Apple's foot-of-page credits on an album or playlist. */
+@Composable
+private fun AppleCollectionFooter(page: DetailPage, songs: List<Song>) {
+    if (!page.appleCatalogue) return
+    val count = page.trackCount ?: songs.size
+    val duration = page.durationMs?.let(::appleDuration) ?: songs.playtime()
+    val rows = buildList {
+        page.releaseDate?.takeIf { it.isNotBlank() }?.let { add("Released ${it.take(10)}") }
+        if (count > 0) add("$count ${if (count == 1) "song" else "songs"}" + duration?.let { " · $it" }.orEmpty())
+        page.recordLabel?.takeIf { it.isNotBlank() }?.let { add(it) }
+        page.copyright?.takeIf { it.isNotBlank() }?.let { add(it) }
+    }
+    if (rows.isEmpty() && !page.digitalMaster) return
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = HEADER_GUTTER, end = HEADER_GUTTER, top = 24.dp, bottom = 12.dp),
+    ) {
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        if (page.digitalMaster) {
+            Text(
+                text = "Apple Digital Master",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
+        rows.forEach { row ->
+            Text(
+                text = row,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+}
+
+private fun appleDuration(ms: Long): String {
+    val total = (ms / 1000L).coerceAtLeast(0L)
+    val hours = total / 3600L
+    val minutes = (total % 3600L) / 60L
+    return if (hours > 0) "${hours} hr ${minutes} min" else "${minutes} min"
+}
+
+private fun appleQualityBadges(page: DetailPage, songs: List<Song>): List<String> {
+    val out = LinkedHashSet<String>()
+    page.qualityBadges.forEach { if (it.isNotBlank()) out += it }
+    if (songs.any { it.atmosAvailable == true }) out += "Dolby Atmos"
+    if (songs.any { it.hiResAvailable == true }) out += "Hi-Res Lossless"
+    else if (songs.any { it.sourceQuality?.contains("lossless", ignoreCase = true) == true }) {
+        out += "Lossless"
+    }
+    if (page.digitalMaster) out += "Apple Digital Master"
+    return out.toList()
+}
+
 @Composable
 private fun ReleaseHeader(
     page: DetailPage,

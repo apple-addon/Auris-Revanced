@@ -62,6 +62,7 @@ internal fun NowPlayingSettings(
     val context = LocalContext.current
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
     val animatedCanvas by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
+    val reducePlayerMotion by AppSettings.reducePlayerMotion.collectAsStateWithLifecycle()
     val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val fullBleedArtwork by AppSettings.fullBleedArtwork.collectAsStateWithLifecycle()
     val zoomOutAlbumArt by AppSettings.zoomOutAlbumArt.collectAsStateWithLifecycle()
@@ -351,6 +352,13 @@ internal fun NowPlayingSettings(
         // plays, so on cellular this is not a one-time video cost but
         // that cost repeated on every loop — see AppSettings.canvasOverCellular.
         if (animatedCanvas) {
+            row("Reduce Now Playing Motion", "canvas", "motion", divided = false) {
+                SettingsSubRow(
+                    title = "Reduce Now Playing Motion",
+                    checked = reducePlayerMotion,
+                    onCheckedChange = AppSettings::setReducePlayerMotion,
+                )
+            }
             val coverCellularTitle = stringResource(R.string.animated_cover_cellular)
             row(coverCellularTitle, "canvas", "cellular", divided = false) {
                 SettingsSubRow(

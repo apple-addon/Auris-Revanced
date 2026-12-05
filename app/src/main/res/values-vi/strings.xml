@@ -657,6 +657,7 @@
     <string name="open_playlist">Mở danh sách phát</string>
     <string name="pin">Ghim</string>
     <string name="unpin">Bỏ ghim</string>
+    <string name="collaborate">Cộng tác</string>
     <string name="rename">Đổi tên</string>
     <string name="downloading">Đang tải xuống</string>
     <string name="delete_playlist">Xóa danh sách phát</string>

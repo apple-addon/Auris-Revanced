@@ -81,6 +81,17 @@ object DownloadedPlaylistSync {
     private const val KEY_LAST_PASS = "last_pass_at"
 
     /**
+     * Where a playlist's resume point is written down.
+     *
+     * The token is the continuation of the last page the previous walk read.
+     * A playlist only grows at its end, so resuming there is the whole delta:
+     * one page re-read, then whatever was appended since. Tokens expire or
+     * stop matching a playlist that was rearranged; the walk falls back to
+     * the full pass when that happens.
+     */
+    private const val KEY_CHECKPOINT = "checkpoint_"
+
+    /**
      * How long between passes.
      *
      * Long enough that a listener who opens the app twenty times a day is not
@@ -196,21 +207,53 @@ object DownloadedPlaylistSync {
         // would be undoing a decision the listener made on purpose.
         val deleted = Downloads.deletedByHandIds()
         for (collection in collections) {
-            val result = YtMusicRepository.browseSongsPaged(collection.id)
-            val remote = result.getOrNull()
-            if (remote.isNullOrEmpty()) {
-                // Named, not swallowed: an empty answer and a failed request
-                // both mean "nothing to do", and the difference is the whole
-                // of whether the next report can be acted on.
-                Log.w(
-                    TAG,
-                    "could not read ${collection.title}: " +
-                        (result.exceptionOrNull()?.message ?: "the playlist is empty"),
-                )
+            val checkpoint = readCheckpoint(context, collection.id)
+            // Resume at the tail first. It is one page for a playlist whose
+            // last walk reached the end, rather than the handful the full walk
+            // spends re-reading rows that are already on disk.
+            var page = if (checkpoint != null) {
+                YtMusicRepository.browseSongsFromCheckpoint(checkpoint).getOrNull().also { tail ->
+                    if (tail == null) {
+                        Log.w(TAG, "${collection.title}: resume point expired; reading the whole playlist")
+                        clearCheckpoint(context, collection.id)
+                    }
+                }
+            } else {
+                null
+            }
+            if (page == null) {
+                val full = YtMusicRepository.browseSongsPagedWithCheckpoint(collection.id)
+                page = full.getOrNull()
+                if (page == null) {
+                    // Named, not swallowed: an empty answer and a failed request
+                    // both mean "nothing to do", and the difference is the whole
+                    // of whether the next report can be acted on.
+                    Log.w(
+                        TAG,
+                        "could not read ${collection.title}: " +
+                            (full.exceptionOrNull()?.message ?: "the playlist is empty"),
+                    )
+                    continue
+                }
+            }
+            val remote = page.songs
+            if (remote.isEmpty()) {
+                // A resumed walk with no rows means "nothing appended since the
+                // checkpoint", which is a normal answer. A first walk that is
+                // empty is the shape of a failed read and is reported.
+                if (checkpoint == null) {
+                    Log.w(TAG, "could not read ${collection.title}: the playlist is empty")
+                }
+                writeCheckpoint(context, collection.id, page.checkpoint)
                 continue
             }
             val missing = missingFromPlaylist(remote, onDisk, deleted, collection.videoIds.toSet())
-            if (missing.isEmpty()) continue
+            if (missing.isEmpty()) {
+                // The checkpoint moves with the walk even when nothing is
+                // missing, so the next pass starts at this pass's tail.
+                writeCheckpoint(context, collection.id, page.checkpoint)
+                continue
+            }
             Log.i(TAG, "${collection.title}: ${missing.size} new track(s) to download")
             Downloads.markRequested(collection.id, missing.map { it.videoId })
             Downloads.enqueueAll(context, missing, collection.title, automatic = true)
@@ -227,8 +270,25 @@ object DownloadedPlaylistSync {
                 ),
                 missing,
             )
+            writeCheckpoint(context, collection.id, page.checkpoint)
         }
     }
+
+    /** The continuation the last walk of [playlistId] stopped on, if any. */
+    private fun readCheckpoint(context: Context, playlistId: String): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_CHECKPOINT + playlistId, null)
+
+    /** Writes down where the next walk should resume; null means "from the start". */
+    private fun writeCheckpoint(context: Context, playlistId: String, checkpoint: String?) {
+        val editor = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        val key = KEY_CHECKPOINT + playlistId
+        if (checkpoint == null) editor.remove(key) else editor.putString(key, checkpoint)
+        editor.apply()
+    }
+
+    private fun clearCheckpoint(context: Context, playlistId: String) =
+        writeCheckpoint(context, playlistId, null)
 
     /** Whether the last pass was long enough ago to do another one. */
     private fun passDue(context: Context): Boolean {

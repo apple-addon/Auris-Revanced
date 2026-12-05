@@ -48,6 +48,71 @@ object YtMusicRepository {
     // Cache for video version lookups from audio tracks (null means no video found).
     private val videoVersionCache = ConcurrentHashMap<String, Song?>()
 
+    /**
+     * Short-lived typeahead answers, keyed by the typed term.
+     *
+     * A debounce collapses one burst of keystrokes, not the backspacing that
+     * follows it: without this, "coldplay" typed out and then deleted one
+     * letter at a time asked the same six questions again. One minute is long
+     * enough to cover that and short enough that a changed catalogue answer
+     * is not held onto.
+     */
+    private const val TEXT_CACHE_TTL_MS = 45_000L
+    private const val TEXT_CACHE_ENTRIES = 128
+
+    private data class TextCacheEntry<T>(val value: T, val storedAt: Long)
+
+    private val suggestionCache = ConcurrentHashMap<String, TextCacheEntry<List<String>>>()
+
+    private fun <T> cachedText(
+        cache: ConcurrentHashMap<String, TextCacheEntry<T>>,
+        key: String,
+        now: Long,
+    ): T? {
+        val entry = cache[key] ?: return null
+        if (now - entry.storedAt >= TEXT_CACHE_TTL_MS) {
+            cache.remove(key, entry)
+            return null
+        }
+        return entry.value
+    }
+
+    private fun <T> rememberText(
+        cache: ConcurrentHashMap<String, TextCacheEntry<T>>,
+        key: String,
+        value: T,
+        now: Long,
+    ) {
+        if (cache.size >= TEXT_CACHE_ENTRIES) cache.clear()
+        cache[key] = TextCacheEntry(value, now)
+    }
+
+    /**
+     * Artist pages, kept for [ARTIST_CACHE_TTL_MS].
+     *
+     * An artist page is a header plus one request per discography section —
+     * the most expensive page this repository builds. Opening an album and
+     * pressing back used to fetch and re-batch all of it again.
+     */
+    private const val ARTIST_CACHE_TTL_MS = 5 * 60 * 1000L
+    private const val ARTIST_CACHE_ENTRIES = 16
+    /** How many discography sections are read at once — enough to overlap, few enough to be polite. */
+    private const val ARTIST_SECTION_BATCH = 4
+
+    private data class ArtistCacheEntry(val page: ArtistPage, val storedAt: Long)
+
+    private val artistCache = ConcurrentHashMap<String, ArtistCacheEntry>()
+
+    /**
+     * A playlist page's first response, kept for [BROWSE_CACHE_TTL_MS].
+     *
+     * Only the first page is kept: it is the one the page paints from, and
+     * following continuations is the screen's own business. [lastUsedAt] is
+     * what the eviction keeps, so the pages opened together stay together.
+     */
+    private const val BROWSE_CACHE_TTL_MS = 5 * 60 * 1000L
+    private const val BROWSE_CACHE_ENTRIES = 24
+
     fun cachedAudioVersion(videoId: String): Song? = audioVersionCache[videoId]
     fun cachedVideoVersion(videoId: String): Song? = videoVersionCache[videoId]
 
@@ -292,6 +357,9 @@ object YtMusicRepository {
         val continuation: String?,
     )
 
+    /** Typeahead pages, keyed by the term that produced them. */
+    private val typeaheadCache = ConcurrentHashMap<String, TextCacheEntry<SearchPage>>()
+
     /**
      * Fetches only the first search page. Publishing it immediately keeps the
      * search responsive; the UI asks [searchContinuation] for later pages as
@@ -335,10 +403,19 @@ object YtMusicRepository {
      * field's typeahead. Unfiltered on purpose: a suggestion is a query, and
      * which tab it is then run against is the user's to pick afterwards.
      */
-    suspend fun searchSuggestions(input: String): Result<List<String>> =
-        call("suggest") {
+    suspend fun searchSuggestions(input: String): Result<List<String>> {
+        val key = input.trim().lowercase(Locale.ROOT)
+        if (key.isEmpty()) return Result.success(emptyList())
+        cachedText(suggestionCache, key, System.currentTimeMillis())?.let { return Result.success(it) }
+        return call("suggest") {
             InnertubeParser.parseSearchSuggestions(Innertube.searchSuggestions(input))
+        }.onSuccess { suggestions ->
+            // Cached even when empty: "nothing to suggest for this prefix" is
+            // an answer too, and the debounce asks about the same prefix again
+            // on backspace just as readily as on the way forward.
+            rememberText(suggestionCache, key, suggestions, System.currentTimeMillis())
         }
+    }
 
     /**
      * Live media results for the typeahead phase — a lightweight search that
@@ -352,15 +429,23 @@ object YtMusicRepository {
      * IME Search / tapping a suggestion) still use the normal authenticated
      * [searchPage] path and are recorded properly.
      */
-    suspend fun searchTypeahead(input: String): Result<SearchPage> =
-        call("typeahead:$input") {
+    suspend fun searchTypeahead(input: String): Result<SearchPage> {
+        val key = input.trim().lowercase(Locale.ROOT)
+        if (key.isEmpty()) return Result.success(SearchPage(emptyList(), null))
+        cachedText(typeaheadCache, key, System.currentTimeMillis())?.let { return Result.success(it) }
+        return call("typeahead:$input") {
             InnertubeParser.parseSearchPage(
                 Innertube.searchTypeahead(input),
                 includeVideos = false,
             ).let { page ->
                 SearchPage(page.rows.distinctBy { it.identityKey() }, page.continuation)
             }
+        }.onSuccess { page ->
+            if (page.rows.isNotEmpty()) {
+                rememberText(typeaheadCache, key, page, System.currentTimeMillis())
+            }
         }
+    }
 
     /**
      * The catalogue (audio-only) release of a music-video upload, found the
@@ -639,6 +724,16 @@ object YtMusicRepository {
         val description: String? = null,
     )
 
+    private class BrowseCacheEntry(
+        val page: SongPage,
+        val storedAt: Long,
+    ) {
+        @Volatile
+        var lastUsedAt: Long = storedAt
+    }
+
+    private val browseCache = ConcurrentHashMap<String, BrowseCacheEntry>()
+
     /**
      * The first page of an album/playlist's tracks, and nothing more.
      *
@@ -647,18 +742,74 @@ object YtMusicRepository {
      * spinner, when every row needed to fill the first screenful was in the
      * first response. The rest arrives behind a page that is by then already
      * being read — see [moreSongs].
+     *
+     * Playlists are kept for [BROWSE_CACHE_TTL_MS] when [useCache] is set, so
+     * going back into one paints from the copy that was just read. Liked
+     * Music is deliberately not cached here: the app paints it from its own
+     * persistent cache first, and a second cache in front of that would only
+     * make the two disagree.
      */
-    suspend fun browseSongs(browseId: String): Result<SongPage> = call("browse:$browseId") {
-        val response = Innertube.browse(browseId)
-        val page = if (browseId.startsWith("MPREb")) {
-            albumPageOf(response)
-        } else {
-            pageOf(response)
+    suspend fun browseSongs(browseId: String, useCache: Boolean = false): Result<SongPage> {
+        // Opt-in: the pages that act on the whole release (queueing, download
+        // collection) ask for the listing as it is now, while the detail
+        // screen is the one that benefits from painting the copy it read a
+        // moment ago.
+        if (useCache) cachedBrowseSongs(browseId)?.let { return Result.success(it) }
+        return call("browse:$browseId") {
+            val response = Innertube.browse(browseId)
+            when {
+                browseId.startsWith("MPREb") -> albumPageOf(response)
+                !browseId.startsWith("VL") -> pageOf(response)
+                else -> coroutineScope {
+                    // The rows and the "did the account make this" bit are
+                    // independent reads of the same response; parse the page
+                    // while the owner flag is being read.
+                    val page = async { pageOf(response) }
+                    val owned = async(Dispatchers.Default) {
+                        InnertubeParser.parsePlaylistOwned(response)
+                    }
+                    page.await().copy(owned = owned.await())
+                }
+            }
+        }.onSuccess { page -> if (useCache) rememberBrowseSongs(browseId, page) }
+    }
+
+    /**
+     * A playlist's cached first page, or null when none is fresh enough.
+     *
+     * [maxAgeMs] is public so a caller can ask for a stale copy to paint
+     * while [browseSongs] fetches the replacement — see MainViewModel's
+     * playlist page.
+     */
+    fun cachedBrowseSongs(browseId: String, maxAgeMs: Long = BROWSE_CACHE_TTL_MS): SongPage? {
+        if (!browseId.startsWith("VL") || browseId == LIKED_MUSIC) return null
+        val entry = browseCache[browseId] ?: return null
+        val now = System.currentTimeMillis()
+        if (now - entry.storedAt > maxAgeMs) return null
+        entry.lastUsedAt = now
+        return entry.page
+    }
+
+    /** Forgets one playlist's cached page, or all of them. */
+    fun invalidateBrowseSongs(browseId: String? = null) {
+        if (browseId == null) browseCache.clear() else browseCache.remove(browseId)
+    }
+
+    /** Forgets cached artist pages, whose subscription state is the account's. */
+    fun invalidateArtistPages() {
+        artistCache.clear()
+    }
+
+    private fun rememberBrowseSongs(browseId: String, page: SongPage) {
+        if (!browseId.startsWith("VL") || browseId == LIKED_MUSIC || page.songs.isEmpty()) return
+        val now = System.currentTimeMillis()
+        browseCache[browseId] = BrowseCacheEntry(page, now)
+        if (browseCache.size <= BROWSE_CACHE_ENTRIES) return
+        browseCache.entries.removeIf { now - it.value.storedAt >= BROWSE_CACHE_TTL_MS }
+        while (browseCache.size > BROWSE_CACHE_ENTRIES) {
+            val oldest = browseCache.entries.minByOrNull { it.value.lastUsedAt } ?: break
+            browseCache.remove(oldest.key, oldest.value)
         }
-        // Only a playlist has an owner in the sense that matters — see
-        // parsePlaylistOwned — and only its own first response can be asked.
-        if (!browseId.startsWith("VL")) page
-        else page.copy(owned = InnertubeParser.parsePlaylistOwned(response))
     }
 
     /**
@@ -699,29 +850,49 @@ object YtMusicRepository {
         InnertubeParser.parsePlaylistOwned(Innertube.browse(browseId))
     }
 
-    private fun pageOf(response: JsonObject): SongPage {
-        val library = InnertubeParser.parseLibraryState(response)
-        val header = InnertubeParser.parseBrowseHeader(response)
-        // A playlist page is scoped to its own shelf so its "Suggested
-        // tracks" never read as songs the user added — see
-        // parsePlaylistShelf. Anything else (album, library, history) has no
-        // such shelf, and falls back to the layout-agnostic walk.
-        InnertubeParser.parsePlaylistShelf(response)?.let { shelf ->
-            return SongPage(shelf.songs, shelf.continuation, shelf.suggested, library, header = header)
+    private suspend fun pageOf(response: JsonObject): SongPage = coroutineScope {
+        // The header, the library bit and the rows are three independent
+        // reads of one response. Parsing them in parallel is what keeps a
+        // long playlist's first paint from paying for the header and the
+        // suggested shelf one after another before the rows are drawn.
+        val library = async(Dispatchers.Default) {
+            InnertubeParser.parseLibraryState(response)
+        }
+        val header = async(Dispatchers.Default) {
+            InnertubeParser.parseBrowseHeader(response)
+        }
+        val shelf = async(Dispatchers.Default) {
+            InnertubeParser.parsePlaylistShelf(response)
+        }
+        val playlistShelf = shelf.await()
+        if (playlistShelf != null) {
+            return@coroutineScope SongPage(
+                songs = playlistShelf.songs,
+                continuation = playlistShelf.continuation,
+                suggested = playlistShelf.suggested,
+                library = library.await(),
+                header = header.await(),
+            )
         }
         // A podcast page's episodes don't name their own show — the header
         // does, once. Carry it down so every episode is credited to the show
         // it belongs to instead of to nobody.
         val show = InnertubeParser.podcastShow(response)
-        return SongPage(
+        val songs = async(Dispatchers.Default) {
             // One response can name the same track twice — an album page that
             // also carries a "you might also like" shelf, say. Collecting into a
             // map used to take care of that; paging by hand means saying so.
-            songs = InnertubeParser.collectSongsDeep(response, show).distinctBy { it.videoId },
+            InnertubeParser.collectSongsDeep(response, show).distinctBy { it.videoId }
+        }
+        val description = async(Dispatchers.Default) {
+            InnertubeParser.parseDescription(response)
+        }
+        SongPage(
+            songs = songs.await(),
             continuation = InnertubeParser.continuationToken(response),
-            library = library,
-            header = header,
-            description = InnertubeParser.parseDescription(response),
+            library = library.await(),
+            header = header.await(),
+            description = description.await(),
         )
     }
 
@@ -752,7 +923,25 @@ object YtMusicRepository {
      * nobody is watching — the library sync, an artist's back catalogue. For
      * anything a screen is waiting on, use [browseSongs] and [moreSongs].
      */
-    private suspend fun songsPaged(browseId: String): List<Song> {
+    private suspend fun songsPaged(browseId: String): List<Song> =
+        songsPagedTracked(browseId).songs
+
+    /**
+     * One walk of a feed, plus the continuation to resume from next time.
+     *
+     * [checkpoint] is deliberately the token of the *last page read*, not the
+     * token after it. A playlist only ever grows at the end, so resuming from
+     * that page re-reads at most one page and sees whatever was appended
+     * since — without walking the hundred-odd rows in front of it. When the
+     * walk stopped at [MAX_PAGES] the checkpoint is the next unread page
+     * instead, so the next pass carries on where this one stopped.
+     */
+    data class PagedSongs(
+        val songs: List<Song>,
+        val checkpoint: String?,
+    )
+
+    private suspend fun songsPagedTracked(browseId: String): PagedSongs {
         val out = LinkedHashMap<String, Song>()
         var response = Innertube.browse(browseId)
         if (browseId.startsWith("MPREb")) {
@@ -760,6 +949,7 @@ object YtMusicRepository {
                 response = Innertube.browse("VL${playlistId.removePrefix("VL")}")
             }
         }
+        var checkpoint: String? = null
         var page = 1
         while (true) {
             // Same shelf-scoping as pageOf: a playlist (Liked Music and the
@@ -768,21 +958,64 @@ object YtMusicRepository {
             val shelf = InnertubeParser.parsePlaylistShelf(response)
             (shelf?.songs ?: InnertubeParser.collectSongsDeep(response)).forEach { out[it.videoId] = it }
             val token = shelf?.continuation ?: InnertubeParser.continuationToken(response)
-            if (token == null || page++ >= MAX_PAGES) break
+            if (token == null) break
+            checkpoint = token
+            if (page++ >= MAX_PAGES) break
             response = runCatching { Innertube.browseContinuation(token) }.getOrNull() ?: break
         }
-        return out.values.toList()
+        return PagedSongs(out.values.toList(), checkpoint)
     }
+
+    /**
+     * The tail of a playlist from [checkpoint], for the download sync.
+     *
+     * Fails rather than silently starting over when the token has expired —
+     * the caller falls back to a full walk. Returning an empty list would be
+     * indistinguishable from "nothing was added", which is the one answer a
+     * delta must never invent.
+     */
+    private suspend fun songsPagedFrom(checkpoint: String): PagedSongs {
+        val out = LinkedHashMap<String, Song>()
+        var token: String? = checkpoint
+        var nextCheckpoint: String? = checkpoint
+        var page = 1
+        while (token != null) {
+            val response = Innertube.browseContinuation(token)
+            val shelf = InnertubeParser.parsePlaylistShelf(response)
+            (shelf?.songs ?: InnertubeParser.collectSongsDeep(response)).forEach { out[it.videoId] = it }
+            val next = shelf?.continuation ?: InnertubeParser.continuationToken(response)
+            if (next == null) break
+            nextCheckpoint = next
+            if (page++ >= MAX_PAGES) break
+            token = next
+        }
+        return PagedSongs(out.values.toList(), nextCheckpoint)
+    }
+
+    /**
+     * [songsPaged], with the continuation to resume the walk from next time.
+     *
+     * Public for the downloaded-playlist sync: its whole job is noticing what
+     * was appended, and the checkpoint is what lets it look at the tail
+     * instead of spending the same handful of requests on the whole playlist
+     * every few minutes.
+     */
+    suspend fun browseSongsPagedWithCheckpoint(browseId: String): Result<PagedSongs> =
+        call("browsePaged:$browseId") { songsPagedTracked(browseId) }
+
+    /** Resumes [browseSongsPagedWithCheckpoint] from the page after its checkpoint. */
+    suspend fun browseSongsFromCheckpoint(checkpoint: String): Result<PagedSongs> =
+        call("browseCheckpoint") { songsPagedFrom(checkpoint) }
 
     /**
      * Every song on a playlist or album page, following the feed's
      * continuations.
      *
-     * Public because the download sync needs it. A song added to a playlist
-     * is *appended* to it, so the first page — which is all [browseSongs]
-     * reads — is exactly where a new song is not. Reading the whole page is
-     * the only way to notice one, and noticing one is the whole of what a
-     * downloaded playlist needs.
+     * Public for callers that need the complete list at once. A song added to
+     * a playlist is *appended* to it, so the first page — which is all
+     * [browseSongs] reads — is exactly where a new song is not. The download
+     * sync no longer uses this for its periodic pass; it resumes from a
+     * saved continuation instead, see [browseSongsPagedWithCheckpoint].
      */
     suspend fun browseSongsPaged(browseId: String): Result<List<Song>> =
         call("browsePaged:$browseId") { songsPaged(browseId) }
@@ -891,6 +1124,9 @@ object YtMusicRepository {
 
     suspend fun setSaved(playlistId: String, saved: Boolean): Result<Unit> =
         call("library:$playlistId") { Innertube.ratePlaylist(playlistId, saved) }
+            // A cached page from before the save would still say the old
+            // library state. States are cheap to rebuild; wrong ones are not.
+            .onSuccess { browseCache.clear() }
 
     /**
      * Subscribes to an artist's channel, or unsubscribes. [channelId] is the one
@@ -899,6 +1135,8 @@ object YtMusicRepository {
      */
     suspend fun setSubscribed(channelId: String, subscribed: Boolean): Result<Unit> =
         call("subscription:$channelId") { Innertube.setSubscribed(channelId, subscribed) }
+            // The cached artist page still carries the old button state.
+            .onSuccess { artistCache.remove(channelId) }
 
     /**
      * The playlists a track can be added to. Paged because accounts with long
@@ -1049,35 +1287,58 @@ object YtMusicRepository {
      * full release shelves (Albums, Singles & EPs) are fetched to populate
      * their complete discography.
      */
-    suspend fun artistPage(browseId: String): Result<ArtistPage> = call("artist:$browseId") {
-        val page = InnertubeParser.parseArtistPage(Innertube.browse(browseId))
-        coroutineScope {
-            val fullSongsDeferred = async {
-                page.moreSongsBrowseId?.let { playlistId ->
-                    runCatching { songsPaged(playlistId) }.getOrNull()
+    suspend fun artistPage(browseId: String): Result<ArtistPage> {
+        val now = System.currentTimeMillis()
+        artistCache[browseId]?.takeIf { now - it.storedAt < ARTIST_CACHE_TTL_MS }?.let {
+            return Result.success(it.page)
+        }
+        return call("artist:$browseId") {
+            val page = InnertubeParser.parseArtistPage(Innertube.browse(browseId))
+            coroutineScope {
+                val fullSongsDeferred = async {
+                    page.moreSongsBrowseId?.let { playlistId ->
+                        runCatching { songsPaged(playlistId) }.getOrNull()
+                    }
                 }
-            }
-            val shelvesDeferred = page.sections.map { shelf ->
-                async {
-                    val moreBrowseId = shelf.moreBrowseId
-                    if (moreBrowseId != null) {
-                        val fullItems = runCatching {
-                            itemsPaged(moreBrowseId, shelf.moreParams)
-                        }.getOrNull()
-                        if (!fullItems.isNullOrEmpty()) {
-                            shelf.copy(items = fullItems)
-                        } else {
-                            shelf
+                // Batch the section fetches rather than launching a dozen at
+                // once: an artist with several discography rows otherwise puts
+                // every one of them on the wire in the same instant.
+                val fullShelves = mutableListOf<HomeShelf>()
+                for (batch in page.sections.chunked(ARTIST_SECTION_BATCH)) {
+                    fullShelves += batch.map { shelf ->
+                        async {
+                            val moreBrowseId = shelf.moreBrowseId
+                            if (moreBrowseId != null) {
+                                val fullItems = runCatching {
+                                    itemsPaged(moreBrowseId, shelf.moreParams)
+                                }.getOrNull()
+                                if (!fullItems.isNullOrEmpty()) {
+                                    shelf.copy(items = fullItems)
+                                } else {
+                                    shelf
+                                }
+                            } else {
+                                shelf
+                            }
                         }
-                    } else {
-                        shelf
+                    }.awaitAll()
+                }
+                val fullSongs = fullSongsDeferred.await()
+                val resolvedSongs = if (!fullSongs.isNullOrEmpty()) fullSongs else page.songs
+                page.copy(songs = resolvedSongs, sections = fullShelves)
+            }
+        }.onSuccess { page ->
+            if (page.songs.isNotEmpty()) {
+                val savedAt = System.currentTimeMillis()
+                artistCache[browseId] = ArtistCacheEntry(page, savedAt)
+                if (artistCache.size > ARTIST_CACHE_ENTRIES) {
+                    artistCache.entries.removeIf { savedAt - it.value.storedAt >= ARTIST_CACHE_TTL_MS }
+                    while (artistCache.size > ARTIST_CACHE_ENTRIES) {
+                        val oldest = artistCache.entries.minByOrNull { it.value.storedAt } ?: break
+                        artistCache.remove(oldest.key, oldest.value)
                     }
                 }
             }
-            val fullSongs = fullSongsDeferred.await()
-            val fullShelves = shelvesDeferred.awaitAll()
-            val resolvedSongs = if (!fullSongs.isNullOrEmpty()) fullSongs else page.songs
-            page.copy(songs = resolvedSongs, sections = fullShelves)
         }
     }
 

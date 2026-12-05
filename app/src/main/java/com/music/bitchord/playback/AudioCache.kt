@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.MediaDataSource
 import android.net.Uri
 import android.os.SystemClock
+import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.playback.smart.ANALYSIS_HEAD_SECONDS
 import com.music.bitchord.playback.smart.ANALYSIS_TAIL_SECONDS
@@ -124,7 +125,7 @@ object AudioCache {
      * ranges are served at line rate: two megabytes lands in about a third of a
      * second on this connection, against seventy seconds streamed.
      */
-    private const val CHUNK_BYTES = 2L * 1024 * 1024
+    private const val CHUNK_BYTES = 4L * 1024 * 1024
 
     /**
      * What [cacheWholeOnce] risks before committing to a whole [CHUNK_BYTES].
@@ -1097,6 +1098,7 @@ object AudioCache {
                 } else {
                     cacheDs
                 }
+                mediaIdIn(dataSpec.uri)?.let { NerdStats.onFirstByte(it) }
                 return activeDs.open(dataSpec)
             }
 

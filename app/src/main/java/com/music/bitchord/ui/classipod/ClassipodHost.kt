@@ -1053,7 +1053,7 @@ private fun ClassipodPageContent(
                 val typeahead by viewModel.typeaheadResults.collectAsStateWithLifecycle()
                 LaunchedEffect(query) {
                     if (query.isNotBlank()) {
-                        delay(700)
+                        delay(275)
                         viewModel.submitSearch()
                     }
                 }

@@ -658,6 +658,7 @@
     <string name="open_playlist">Открыть плейлист</string>
     <string name="pin">Закрепить</string>
     <string name="unpin">Открепить</string>
+    <string name="collaborate">Совместная работа</string>
     <string name="rename">Переименовать</string>
     <string name="downloading">Загрузка</string>
     <string name="delete_playlist">Удалить плейлист</string>

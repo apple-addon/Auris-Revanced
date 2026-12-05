@@ -20,7 +20,10 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.HorizontalDivider
@@ -195,6 +198,17 @@ fun BrowseActionsSheet(
      * playlist the account only saved.
      */
     onReorder: (() -> Unit)? = null,
+    /**
+     * Opens Apple Music's collaboration sheet for an editable library playlist.
+     * Apple only permits this on playlists the account owns, and its terms have
+     * to have been accepted once in Apple's own app; the sheet reports which of
+     * those is true rather than pretending the row always works.
+     */
+    onCollaborate: (() -> Unit)? = null,
+    /** Saves a real image as this playlist's Auris cover. */
+    onChangeCover: (() -> Unit)? = null,
+    /** Returns the playlist to Apple's own artwork in Auris. */
+    onResetCover: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     /**
      * Removes the files this release was downloaded as, when it was downloaded
@@ -333,6 +347,15 @@ fun BrowseActionsSheet(
                     stringResource(if (isPinned) R.string.unpin else R.string.pin),
                     onClick = it,
                 )
+            }
+            onCollaborate?.let {
+                ActionRow(Icons.Rounded.Groups, stringResource(R.string.collaborate), onClick = it)
+            }
+            onChangeCover?.let {
+                ActionRow(Icons.Rounded.Image, "Change cover", onClick = it)
+            }
+            onResetCover?.let {
+                ActionRow(Icons.Rounded.RestartAlt, "Reset cover", onClick = it)
             }
             if (onRename != null) {
                 ActionRow(Icons.Rounded.Edit, stringResource(R.string.rename)) {

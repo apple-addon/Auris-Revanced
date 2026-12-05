@@ -65,8 +65,25 @@ class AppleEditorialMappingTest {
     }
 
     @Test
-    fun `video shelves keep Apple destinations instead of fake song ids`() {
-        listOf("music-videos", "uploaded-videos", "music-movies").forEach { type ->
+    fun `music videos open the in-app preview player`() {
+        val url = "https://music.apple.com/in/music-video/123"
+        val item = AppleEditorialItem(
+            id = "123",
+            type = "music-videos",
+            name = "Video",
+            artistName = "Artist",
+            url = url,
+        ).toShelfItem(handle)
+
+        assertNotNull(item)
+        assertNull(item?.videoId)
+        assertEquals(AppleSources.MUSIC_VIDEO_PREFIX + "123", item?.browseId)
+        assertNull(item?.externalUrl)
+    }
+
+    @Test
+    fun `uploaded video shelves keep Apple destinations instead of fake song ids`() {
+        listOf("uploaded-videos", "music-movies").forEach { type ->
             val url = "https://music.apple.com/in/video/$type/123"
             val item = AppleEditorialItem(
                 id = "123",
@@ -95,6 +112,20 @@ class AppleEditorialMappingTest {
         assertNotNull(item)
         assertNull(item?.videoId)
         assertNull(item?.browseId)
+        assertNull(item?.externalUrl)
+    }
+
+    @Test
+    fun `uploaded video with catalogue id opens the in-app player`() {
+        val item = AppleEditorialItem(
+            id = "1822315108",
+            type = "uploaded-videos",
+            name = "Apple interview",
+        ).toShelfItem(handle)
+
+        assertNotNull(item)
+        assertNull(item?.videoId)
+        assertEquals(AppleSources.VIDEO_EXTRA_PREFIX + "1822315108", item?.browseId)
         assertNull(item?.externalUrl)
     }
 

@@ -47,6 +47,11 @@ class AddonClient(rawBaseUrl: String) {
 
     private val manifests = SharedCalls<AddonManifest>(MANIFEST_TTL_MS, calls, ::logReuse)
     private val searches = SharedCalls<AddonSearchResponse>(SEARCH_TTL_MS, calls, ::logReuse)
+
+    /** Last manifest body and validator, kept past [MANIFEST_TTL_MS] for a 304. */
+    @Volatile private var manifestEtag: String? = null
+    @Volatile private var manifestBodyCache: String? = null
+    private val browses = SharedCalls<String>(SEARCH_TTL_MS, calls, ::logReuse)
     private val streams = SharedCalls<AddonStream>(STREAM_TTL_MS, calls, ::logReuse)
 
     private fun logReuse(line: String) = TrackLog.d(TAG, line)
@@ -81,7 +86,8 @@ class AddonClient(rawBaseUrl: String) {
         key = baseUrl,
         describe = { "▶ addon manifest(${redact(baseUrl)})" },
     ) {
-        fetch<AddonManifest>(manifestUrl(baseUrl)).mapCatching { manifest ->
+        manifestBody().mapCatching { text ->
+            val manifest = json.decodeFromString<AddonManifest>(text)
             if (manifest.id.isBlank()) {
                 throw AddonException("That URL answered, but not with an addon manifest")
             }
@@ -95,6 +101,54 @@ class AddonClient(rawBaseUrl: String) {
             // the one place the miss/fault distinction below has to be undone.
             if (failure is AddonNotFound) throw AddonException("No manifest at that URL")
             throw failure
+        }
+    }
+
+    /**
+     * The manifest body, revalidated with its ETag once the in-memory TTL
+     * expires.
+     *
+     * The body is kept past the TTL specifically so a `304 Not Modified` can
+     * reuse it: without that, a conditional request saves bytes but still
+     * leaves the caller with nothing to parse. A missing ETag is normal and
+     * simply gets a fresh body.
+     */
+    private suspend fun manifestBody(): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val etag = manifestEtag
+            val cached = manifestBodyCache
+            val request = Request.Builder()
+                .url(manifestUrl(baseUrl))
+                .header("Accept", "application/json")
+                .header("User-Agent", USER_AGENT)
+                .apply {
+                    if (etag != null && cached != null) header("If-None-Match", etag)
+                }
+                .build()
+            client.newCall(request).execute().use { response ->
+                when {
+                    response.code == 304 && cached != null -> cached
+                    response.code == 404 -> throw AddonNotFound()
+                    // Match the transport's own classification: a 5xx is a
+                    // transient outage (unreachable), not a configuration
+                    // error. The source screen renders the two differently.
+                    response.code >= 500 -> throw AddonUnavailable("HTTP ${response.code}")
+                    response.code == 429 -> throw AddonUnavailable("This addon is rate limiting Auris")
+                    !response.isSuccessful -> throw AddonException("HTTP ${response.code}")
+                    else -> {
+                        val text = response.body?.string()?.takeIf { it.isNotBlank() }
+                            ?: throw AddonException("Empty response")
+                        manifestEtag = response.header("ETag")
+                        manifestBodyCache = text
+                        text
+                    }
+                }
+            }
+        }.onFailure { failure ->
+            if (failure is CancellationException) throw failure
+            if (failure !is AddonNotFound) {
+                TrackLog.w(TAG, "  ✗ addon manifest failed ${redact(baseUrl)}: ${failure.message}")
+            }
         }
     }
 
@@ -152,6 +206,47 @@ class AddonClient(rawBaseUrl: String) {
         ) {
             fetch<AddonSearchResponse>(endpoint(listOf("search"), params + ("q" to trimmed)))
         }.map { it.tracks }
+    }
+
+    // ── Browse ────────────────────────────────────────────────────────────
+
+    /**
+     * The mixed lockup answer `/search/browse` gives for [query].
+     *
+     * This is the same query as [search] but a different document: an album,
+     * playlist and artist row for each hit rather than tracks. It is asked by
+     * the Apple catalogue, whose search page is made of those rows.
+     *
+     * Cached like [search], and for the same reason: the catalogue is asked
+     * again as the listener moves between search and a shelf, and an answer
+     * that described an album a moment ago still describes it. The body is
+     * returned as it arrived rather than decoded here because its shape is the
+     * caller's — the Apple models live above this package and a second copy
+     * here would be a second thing to keep in step.
+     *
+     * Keyed on the three parameters that are actually on the request. [limit]
+     * and [types] are part of the key because a page of albums is not the same
+     * question as a page of playlists, and a cached wider page would otherwise
+     * answer a narrower one with rows it did not ask for.
+     */
+    suspend fun browse(
+        query: String,
+        types: String,
+        limit: Int = 15,
+    ): Result<String> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return Result.success("")
+        return browses.get(
+            key = keyOf(trimmed, types, limit.toString()),
+            describe = { "▶ addon search/browse(${redact(baseUrl)}) q=\"$trimmed\" types=$types" },
+        ) {
+            val params = linkedMapOf(
+                "q" to trimmed,
+                "types" to types,
+                "limit" to limit.toString(),
+            )
+            runCatching { body(endpoint(listOf("search", "browse"), params)) }
+        }
     }
 
     // ── Stream ────────────────────────────────────────────────────────────
@@ -399,9 +494,13 @@ class AddonClient(rawBaseUrl: String) {
      * and every answer shaped by it describe a server that is no longer the one
      * selected.
      */
+    /** Warms the addon's own host before its first real request. */
+    fun preconnect() = com.music.bitchord.data.Http.preconnect(baseUrl)
+
     fun clear() {
         manifests.clear()
         searches.clear()
+        browses.clear()
         streams.clear()
         quietUntilMs = 0L
     }
@@ -417,6 +516,7 @@ class AddonClient(rawBaseUrl: String) {
      */
     fun clearCompletedTrackCalls() {
         searches.clearCompleted()
+        browses.clearCompleted()
         streams.clearCompleted()
     }
 
@@ -513,7 +613,7 @@ class AddonClient(rawBaseUrl: String) {
          * declared resource within one sitting, while costing one fetch across a
          * run of tracks.
          */
-        const val MANIFEST_TTL_MS = 10 * 60 * 1000L
+        const val MANIFEST_TTL_MS = 30 * 60 * 1000L
 
         /** Whether a catalogue holds a recording is not a fact that turns over minute to minute. */
         const val SEARCH_TTL_MS = 10 * 60 * 1000L

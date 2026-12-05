@@ -45,6 +45,10 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.PlaylistRemove
@@ -147,6 +151,11 @@ fun SongActionsSheet(
     onUploadToWebDav: (() -> Unit)? = null,
     onToggleLike: () -> Unit,
     onToggleDislike: () -> Unit,
+    /** Pins this track to the Apple Library front row, when the host has pins. */
+    isPinned: Boolean = false,
+    onTogglePin: (() -> Unit)? = null,
+    /** Apple's role-by-role credits sheet, where the addon publishes one. */
+    onViewCredits: (() -> Unit)? = null,
     onAddToPlaylist: () -> Unit,
     /**
      * Opens the sheet that puts this track into one of the listener's own
@@ -166,6 +175,9 @@ fun SongActionsSheet(
     onOpenArtist: (String) -> Unit,
     modifier: Modifier = Modifier,
     onRemoveFromPlaylist: (() -> Unit)? = null,
+    /** Move the track one slot up/down in an editable Apple library playlist. */
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
     showSleepTimer: Boolean = false,
     /**
      * Sends the playing track back to YouTube's own upload, and keeps it there.
@@ -355,6 +367,39 @@ fun SongActionsSheet(
             }
             GroupSeparator(palette)
         }
+
+            onTogglePin?.let { toggle ->
+                ActionRow(
+                    icon = Icons.Rounded.PushPin,
+                    label = stringResource(if (isPinned) R.string.unpin else R.string.pin),
+                    accent = palette.accent,
+                    onClick = toggle,
+                )
+            }
+            onViewCredits?.let { credits ->
+                ActionRow(
+                    icon = Icons.Rounded.Info,
+                    label = "View Credits",
+                    accent = palette.accent,
+                    onClick = credits,
+                )
+            }
+            onMoveUp?.let {
+                ActionRow(
+                    icon = Icons.Rounded.ArrowUpward,
+                    label = "Move up",
+                    accent = palette.accent,
+                    onClick = it,
+                )
+            }
+            onMoveDown?.let {
+                ActionRow(
+                    icon = Icons.Rounded.ArrowDownward,
+                    label = "Move down",
+                    accent = palette.accent,
+                    onClick = it,
+                )
+            }
 
         // The folders are on this device, not on an account, so these two rows
         // are here whether anyone is signed in or not — the account's playlists

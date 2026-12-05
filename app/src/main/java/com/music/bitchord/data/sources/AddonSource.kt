@@ -39,6 +39,22 @@ class AddonSource(
 
     private val client = AddonClient(config.baseUrl)
 
+    init {
+        // First manifest/search pays the DNS + TCP + TLS handshake otherwise.
+        client.preconnect()
+    }
+
+    /**
+     * The quality values this addon's manifest accepts.
+     *
+     * Read once per source. Asking the manifest inside every stream request
+     * put a suspend round trip (and a cache lookup on the playback path)
+     * between a tap and its first byte; the accepted quality schema does not
+     * change while the source is installed.
+     */
+    @Volatile
+    private var declaredQualityOptions: List<String>? = null
+
     /**
      * Rows this addon has recently handed over, by their own track id.
      *
@@ -260,9 +276,16 @@ class AddonSource(
             // itself. Anything lossy is kept as a floor and the walk continues,
             // so a failed Atmos+FLAC attempt still ends on the best stereo copy
             // this addon has rather than on YouTube.
+            //
+            // See [tierPlan] for the one case where the walk is deliberately
+            // collapsed: a catalogue that publishes the quality options it
+            // accepts has already told us which value the best rung negotiates
+            // to, and asking it the other rungs in sequence is the waterfall
+            // this method now avoids there.
             var settleFor: SourceStream? = null
             val atmosAllowed = atmosWanted(request)
-            for (tier in tiersFor(request)) {
+            val plan = tierPlan(request)
+            for (tier in plan.tiers) {
                 val result = client.stream(trackId, tier)
                 val answer = result.getOrNull()
                 val stream = when {
@@ -293,6 +316,19 @@ class AddonSource(
                 if (stream == null) continue
 
                 val format = stream.format
+                // A negotiated plan has already asked the question the only way
+                // this protocol can ask it, and one answer is the answer — even
+                // when it came back below what was wanted. The alternative is
+                // the sequential waterfall this exists to replace, and every
+                // further rung is another round trip to a server that has
+                // already said what it holds. It is marked below the request so
+                // the resolver's second look still knows to keep asking.
+                if (plan.negotiated) {
+                    val below = (request.wantsAtmos && !format.isDolbyAtmos) ||
+                        (request.wantsLossless && !format.isDolbyAtmos &&
+                            format.isLossless != true && !format.statesNothingLossy)
+                    return@withContext if (below) stream.copy(belowRequest = true) else stream
+                }
                 if (tier == AddonClient.TIER_ATMOS) {
                     // Only an immersive answer settles the rung it was asked
                     // for. A stereo reply is a legitimate catalogue answer, not
@@ -317,6 +353,64 @@ class AddonSource(
             }
             settleFor
         }
+
+    /**
+     * The rungs to ask, and whether the first one already negotiated the best
+     * value the addon accepts.
+     *
+     * ## Why this is not one request for every addon
+     *
+     * The addon protocol has no capability or "best available" handshake.
+     * `/stream/{id}` takes one `quality` value and answers for that one tier;
+     * nothing in the response says which other tiers the catalogue holds for
+     * the track, and there is no endpoint to ask. So "ask once for the best the
+     * server has" cannot be done honestly against an addon that says nothing
+     * about its tiers — that is a server-side blocker, not something a client
+     * can infer, and inventing a query parameter for it would be inventing a
+     * protocol.
+     *
+     * What *is* supported is the manifest's own settings schema. When it
+     * enumerates the `quality` options it accepts, the value this app sends is
+     * already negotiated against that list (`matchTier` in
+     * [AddonClient.settingsFor]). In that case asking the remaining rungs in
+     * sequence is only re-asking a question the addon has already answered
+     * with its schema, one round trip per rung, so the plan asks the best rung
+     * once and keeps the single rung directly below it for the case where it
+     * answers with nothing at all — enough to survive one missing tier without
+     * walking the whole ladder.
+     *
+     * An addon that declares no options gets the full ladder, exactly as the
+     * reference host walks it: there the rungs are the only information
+     * available, and dropping them would lose tracks that exist only at a lower
+     * tier — a correctness cost that outweighs the requests saved.
+     */
+    private suspend fun tierPlan(request: StreamRequest): TierPlan {
+        val ladder = tiersFor(request)
+        val declared = declaredQualityOptions ?: run {
+            val fetched = runCatching { client.manifest().getOrNull() }
+                .getOrNull()
+                ?.settings
+                ?.firstOrNull { it.key == QUALITY_SETTING_KEY }
+                ?.options
+                .orEmpty()
+                .mapNotNull { it.stringValue }
+            if (fetched.isNotEmpty()) declaredQualityOptions = fetched
+            fetched
+        }
+        if (declared.isEmpty()) return TierPlan(ladder, negotiated = false)
+        val best = ladder.first()
+        // The next rung down, not the lossy floor: a missing Atmos answer
+        // should still reach the hi-res or bit-exact copy directly below it
+        // rather than jumping past both to 320kbps.
+        val fallback = ladder.getOrNull(1)
+        return TierPlan(
+            tiers = if (fallback == null) listOf(best) else listOf(best, fallback),
+            negotiated = true,
+        )
+    }
+
+    /** The rungs [stream] asks, and whether they were negotiated from the manifest. */
+    private class TierPlan(val tiers: List<String>, val negotiated: Boolean)
 
     /**
      * The rungs one request walks, best first — see [stream].
@@ -577,6 +671,9 @@ class AddonSource(
 
     private companion object {
         const val TAG = "BitChord"
+
+        /** The manifest setting whose options decide whether a tier walk is negotiable. */
+        const val QUALITY_SETTING_KEY = "quality"
 
         /** What a gated addon's health says, for the editor's Test line. The sources list draws its own. */
         const val NEEDS_LOSSLESS_OUTPUT =

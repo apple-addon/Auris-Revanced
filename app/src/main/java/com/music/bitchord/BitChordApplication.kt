@@ -16,6 +16,8 @@ import com.music.bitchord.data.sources.mornye.SflxCatalog
 import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.flow.FlowStore
 import com.music.bitchord.data.liked.LikedCache
+import com.music.bitchord.data.apple.AppleLyricsProvider
+import com.music.bitchord.data.lyrics.LyricsRepository
 import com.music.bitchord.data.lyrics.LyricsTranslation
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.ui.ComposeUiFlags
@@ -45,6 +47,9 @@ import com.music.bitchord.data.stats.ListeningStats
 import com.music.bitchord.download.Downloads
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -158,6 +163,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             AppCompatDelegate.getApplicationLocales().get(0)?.language
         }
         LyricsTranslation.cacheDir = cacheDir
+        // The only lyrics source that uses the listener's own Apple account.
+        // The addon holds the token; the shared repository gets a fetcher.
+        LyricsRepository.appleProvider = { videoId -> AppleLyricsProvider.lyrics(videoId) }
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
         authStore = try {
@@ -248,6 +256,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
                 ?.let { Innertube.selectChannel(it.pageId, it.dataSyncId, it.authUser) }
             backgroundScope().launch { Innertube.ensureSessionScope() }
         }
+        sessionReadyFlow.value = true
         AppSettings.init(this, authStore)
         com.music.bitchord.data.settings.MediaProgress.init(this)
         com.music.bitchord.data.settings.PodcastLibrary.init(this)
@@ -397,7 +406,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache"))
-                    .maxSizeBytes(100L * 1024 * 1024)
+                    .maxSizeBytes(500L * 1024 * 1024)
                     .build()
             }
             // Covers arriving with a hard cut read as the list flickering as
@@ -423,6 +432,11 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
     companion object {
         lateinit var authStore: AuthStore
             private set
+
+        private val sessionReadyFlow = MutableStateFlow(false)
+
+        /** True once the saved session cookie/profile has been restored. */
+        val sessionReady: StateFlow<Boolean> = sessionReadyFlow.asStateFlow()
 
         /** The preference files read on the way to the first frame; see [prefetchPreferences]. */
         private val STARTUP_PREFERENCE_FILES = listOf(

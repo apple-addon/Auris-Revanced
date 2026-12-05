@@ -75,6 +75,7 @@ object AudioOutputStatus {
         val transportType: TransportType = TransportType.AUDIO_TRACK,
         val actualEncoding: Int? = null,
         val actualSampleRateHz: Int? = null,
+        val actualChannelCount: Int? = null,
         val floatFallback: Boolean = false,
         val fallbackReason: FallbackReason = FallbackReason.NONE,
         val fallbackDetail: String? = null,
@@ -217,6 +218,7 @@ object AudioOutputStatus {
                 transportType == other.transportType &&
                 actualEncoding == other.actualEncoding &&
                 actualSampleRateHz == other.actualSampleRateHz &&
+                actualChannelCount == other.actualChannelCount &&
                 floatFallback == other.floatFallback &&
                 fallbackReason == other.fallbackReason &&
                 fallbackDetail == other.fallbackDetail &&
@@ -267,6 +269,7 @@ object AudioOutputStatus {
             result = 31 * result + transportType.hashCode()
             result = 31 * result + (actualEncoding ?: 0)
             result = 31 * result + (actualSampleRateHz ?: 0)
+            result = 31 * result + (actualChannelCount ?: 0)
             result = 31 * result + floatFallback.hashCode()
             result = 31 * result + fallbackReason.hashCode()
             result = 31 * result + (fallbackDetail?.hashCode() ?: 0)
@@ -578,11 +581,26 @@ object AudioOutputStatus {
         )
     }
 
-    fun publishAudioTrack(encoding: Int, sampleRateHz: Int, bufferSize: Int? = null) {
+    fun channelCountOf(channelConfig: Int): Int = when (channelConfig) {
+        AudioFormat.CHANNEL_OUT_MONO -> 1
+        AudioFormat.CHANNEL_OUT_STEREO -> 2
+        AudioFormat.CHANNEL_OUT_QUAD, AudioFormat.CHANNEL_OUT_SURROUND -> 4
+        AudioFormat.CHANNEL_OUT_5POINT1 -> 6
+        AudioFormat.CHANNEL_OUT_7POINT1_SURROUND -> 8
+        else -> Integer.bitCount(channelConfig).coerceAtLeast(1)
+    }
+
+    fun publishAudioTrack(
+        encoding: Int,
+        sampleRateHz: Int,
+        bufferSize: Int? = null,
+        channelCount: Int? = null,
+    ) {
         val isFloat = encoding == AudioFormat.ENCODING_PCM_FLOAT
         val baseSnapshot = current.value.copy(
             actualEncoding = encoding,
             actualSampleRateHz = sampleRateHz,
+            actualChannelCount = channelCount,
             bufferSize = bufferSize ?: current.value.bufferSize,
             floatFallback = current.value.requestedPcmMode == OutputPcmMode.FLOAT_32 && !isFloat,
         )

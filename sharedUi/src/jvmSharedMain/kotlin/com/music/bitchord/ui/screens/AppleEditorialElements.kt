@@ -39,6 +39,9 @@ import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.ui.components.AppleTokens
+import com.music.bitchord.ui.components.AppleMotionArtwork
+import com.music.bitchord.ui.components.AppleLiveBadge
+import com.music.bitchord.ui.components.AppleSectionHeader
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.components.verticalShelfPassThrough
@@ -132,7 +135,9 @@ fun LazyListScope.appleRoomEditorialRows(
                     shelfTitle = element.title,
                     onItemClick = onItemClick,
                     onItemLongPress = onItemLongPress,
-                    videoCard = false,
+                    // Rooms mix square albums/playlists with 16:9 videos and
+                    // interviews; only the video row gets the wide crop.
+                    videoCard = item.editorialType.lowercase() in VIDEO_TYPES,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -146,18 +151,9 @@ private fun AppleEditorialHeader(
     element: AppleEditorialElement,
     onClick: (HomeShelf) -> Unit,
 ) {
-    Text(
-        text = element.title + "  ›",
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
-                onClick(HomeShelf(title = element.title, items = element.items))
-            }
-            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 18.dp, bottom = 8.dp),
+    AppleSectionHeader(
+        title = element.title,
+        onSeeAll = { onClick(HomeShelf(title = element.title, items = element.items)) },
     )
 }
 
@@ -213,6 +209,13 @@ private fun AppleEditorialHeroes(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
+                    AppleMotionArtwork(
+                        url = item.motionTallUrl ?: item.motionArtworkUrl,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                    if (item.isLive) {
+                        AppleLiveBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
+                    }
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
@@ -446,11 +449,8 @@ private fun AppleEditorialCard(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        AsyncImage(
-            model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
-            contentDescription = item.title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
+        Box(
+            Modifier
                 .fillMaxWidth()
                 .aspectRatio(if (videoCard) 16f / 9f else 1f)
                 .clip(RoundedCornerShape(AppleTokens.CornerMedium))
@@ -460,7 +460,21 @@ private fun AppleEditorialCard(
                     onLongClick = onItemLongPress?.let { { it(item) } },
                     enabled = item.hasDestination,
                 ),
-        )
+        ) {
+            AsyncImage(
+                model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            AppleMotionArtwork(
+                url = item.motionArtworkUrl,
+                modifier = Modifier.matchParentSize(),
+            )
+            if (item.isLive) {
+                AppleLiveBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
+            }
+        }
         Spacer(Modifier.height(6.dp))
         AppleCardText(item)
     }
@@ -572,4 +586,9 @@ private fun AppleRadioOnAir(
 private val ShelfItem.hasDestination: Boolean
     get() = videoId != null || browseId != null || externalUrl != null || stationId != null
 
-private val VIDEO_TYPES = setOf("music-video", "music-videos", "uploaded-video", "uploaded-videos", "music-movie", "music-movies")
+private val VIDEO_TYPES = setOf(
+    "music-video", "music-videos",
+    "video-extra", "video-extras",
+    "uploaded-video", "uploaded-videos",
+    "music-movie", "music-movies",
+)

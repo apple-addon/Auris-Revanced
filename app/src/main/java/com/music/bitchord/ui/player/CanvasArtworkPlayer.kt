@@ -239,6 +239,7 @@ internal fun AndroidCanvasArtworkPlayer(
      * while paused, so there is nothing to fade back in once it lifts.
      */
     pausedForTransition: Boolean = false,
+    playbackSpeed: Float = 1f,
 ) {
     val context = LocalContext.current
 
@@ -294,6 +295,10 @@ internal fun AndroidCanvasArtworkPlayer(
                     .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
                     .build()
             }
+    }
+
+    LaunchedEffect(playbackSpeed) {
+        player.setPlaybackSpeed(playbackSpeed.coerceIn(0.25f, 2f))
     }
 
     DisposableEffect(player) {
@@ -1060,5 +1065,6 @@ internal fun AndroidCanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) {
         bottomFade = spec.bottomFade,
         bottomFadeEndPx = spec.bottomFadeEndPx,
         pausedForTransition = spec.pausedForTransition,
+        playbackSpeed = spec.playbackSpeed,
     )
 }

@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.music.bitchord.data.model.Song
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
@@ -28,6 +31,11 @@ object RecentlyPlayed {
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = ListSerializer(Entry.serializer())
 
+    private val _recent = MutableStateFlow<List<Song>>(emptyList())
+
+    /** The latest history, for the player's Queue panel. */
+    val recentFlow: StateFlow<List<Song>> = _recent.asStateFlow()
+
     @Serializable
     private data class Entry(
         val videoId: String,
@@ -41,6 +49,7 @@ object RecentlyPlayed {
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
+        _recent.value = recent(MAX_ENTRIES)
     }
 
     /** Records one start. The same track twice in a row is one entry, moved up. */
@@ -59,6 +68,7 @@ object RecentlyPlayed {
         val next = (listOf(entry) + load().filterNot { it.videoId == entry.videoId })
             .take(MAX_ENTRIES)
         runCatching { prefs.edit().putString(KEY, json.encodeToString(serializer, next)).apply() }
+        _recent.value = recent(MAX_ENTRIES)
     }
 
     /** Newest first. Empty before the first track, and after a cleared install. */

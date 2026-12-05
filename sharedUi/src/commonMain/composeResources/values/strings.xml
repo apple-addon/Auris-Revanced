@@ -232,6 +232,8 @@
     <string name="retry">Retry</string>
     <string name="saved_to_youtube_music">Saved to YouTube Music</string>
     <string name="search">Search</string>
+    <string name="see_all">See All</string>
+    <string name="queue_history">History</string>
     <string name="search_podcasts">Search podcasts</string>
     <string name="search_results">Results</string>
     <string name="podcast_episodes_loading">Loading episodes…</string>

@@ -1,6 +1,8 @@
 package com.music.bitchord.ui.player
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.IntSize
@@ -77,6 +79,13 @@ interface PlayerHost {
 
     /** The negotiated output format, as the pipeline row and the hi-res shine read it. */
     val outputFormat: StateFlow<OutputFormatUi>
+
+    /**
+     * Tracks that played before the current queue, newest first. The phone
+     * keeps a local ring; a platform without one leaves the History section
+     * out rather than showing an empty heading.
+     */
+    val queueHistory: StateFlow<List<Song>> get() = NoQueueHistory
 
     /** The Listen Together party this device is in, as the player draws it. */
     val party: StateFlow<PartyUi>
@@ -187,6 +196,9 @@ data class CastUi(
 )
 
 /** Where the installed [PlayerHost] lives. */
+private val NoQueueHistory = MutableStateFlow<List<Song>>(emptyList())
+private val NoReducePlayerMotion = MutableStateFlow(false)
+
 object PlayerPlatform {
     @Volatile
     private var installed: PlayerHost? = null
@@ -202,6 +214,8 @@ object PlayerPlatform {
 /** The settings the player reads, named and typed as the phone's AppSettings has them. */
 interface PlayerSettingsSource {
     val animatedCanvas: StateFlow<Boolean>
+    /** Apple's Reduce Now Playing Motion: slow the looping backdrop down. */
+    val reducePlayerMotion: StateFlow<Boolean> get() = NoReducePlayerMotion
     val audioQualityCellular: StateFlow<AudioQuality>
     val audioQualityWifi: StateFlow<AudioQuality>
     val canvasOverCellular: StateFlow<Boolean>
@@ -399,6 +413,8 @@ class CanvasVideoSpec(
     val bottomFade: Float,
     val bottomFadeEndPx: Float?,
     val pausedForTransition: Boolean,
+    /** 1.0 normally, 0.5 under Apple's Reduce Now Playing Motion. */
+    val playbackSpeed: Float = 1f,
 )
 
 /**
@@ -424,6 +440,7 @@ fun CanvasArtworkPlayer(
     bottomFadeEndPx: Float? = null,
     pausedForTransition: Boolean = false,
 ) {
+    val reduceMotion by PlayerPlatform.host.settings.reducePlayerMotion.collectAsStateWithLifecycle()
     PlayerPlatform.host.CanvasVideo(
         CanvasVideoSpec(
             canvas = canvas,

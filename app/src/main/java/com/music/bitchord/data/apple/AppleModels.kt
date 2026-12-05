@@ -82,6 +82,21 @@ data class AppleItem(
     @SerialName("audioQuality") val audioQuality: String? = null,
     /** The audio mode — `DOLBY_ATMOS` or `STEREO`. */
     @SerialName("audioMode") val audioMode: String? = null,
+    /** Apple's content rating, `explicit` or `clean`. */
+    @SerialName("contentRating") val contentRating: String? = null,
+    @SerialName("explicit") val explicit: Boolean? = null,
+    @SerialName("trackNumber") val trackNumber: Int? = null,
+    @SerialName("discNumber") val discNumber: Int? = null,
+    /** A looping square/tall motion rendition, when the addon publishes one. */
+    @SerialName("motionArtworkURL") val motionArtworkURL: String? = null,
+    @SerialName("motionTallURL") val motionTallURL: String? = null,
+    /** The preview assets Apple publishes for a music video. */
+    @SerialName("previewURL") val previewURL: String? = null,
+    @SerialName("hlsURL") val hlsURL: String? = null,
+    /** Whether this station row is a radio episode rather than a continuous station. */
+    @SerialName("isEpisode") val isEpisode: Boolean = false,
+    /** The wide editorial header photo for an opened album or playlist. */
+    @SerialName("detailHeroArtworkURL") val detailHeroArtworkURL: String? = null,
 ) {
     /** The runtime in milliseconds, whichever shape the addon published. */
     val runtimeMs: Long

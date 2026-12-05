@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.AppleLargeTitle
+import com.music.bitchord.ui.components.AppleLibraryCategoryRow
+import androidx.compose.material.icons.rounded.People
+import androidx.compose.material.icons.rounded.Tv
 import com.music.bitchord.ui.components.contextClick
 import androidx.compose.ui.unit.Dp
 import com.music.bitchord.sharedui.resources.*
@@ -153,6 +157,10 @@ fun SearchScreen(
     /** Apple's genre wall, shown where the page is otherwise empty. */
     genres: List<GenreTile> = emptyList(),
     onGenreClick: (GenreTile) -> Unit = {},
+    /** Apple Music's separate profile search, when the Apple source is active. */
+    onOpenPeople: (() -> Unit)? = null,
+    /** Apple TV+'s catalogue, when the Apple source is active. */
+    onOpenTvPlus: (() -> Unit)? = null,
     /**
      * The catalogue beneath the genre wall, drawn only while the field is at
      * rest. Once the field is tapped the page is about the search — history,
@@ -178,6 +186,8 @@ fun SearchScreen(
      * the one search box the window needs, so the page there is results only.
      */
     showField: Boolean = true,
+    /** Apple's large Search title above the field. Null on the other looks. */
+    title: String? = null,
     /**
      * Whether the page is searching the device's Local Music folder instead of
      * YouTube. The phone's top bar flips this; the desktop never does.
@@ -252,6 +262,9 @@ fun SearchScreen(
         // clear it fully — status bar inset + bar height + breathing gap — so
         // the search field sits cleanly below the bar instead of overlapping it.
         Column(modifier = Modifier.padding(top = topPadding)) {
+            if (title != null) {
+                AppleLargeTitle(title = title, topPadding = 0.dp, bottomPadding = 4.dp)
+            }
             if (showField) {
                 Box(
                     Modifier.onFocusChanged { state ->
@@ -360,6 +373,24 @@ fun SearchScreen(
                         }
                         if (history.isEmpty()) {
                             item { MessageState(stringResource(Res.string.search_empty)) }
+                        }
+                    }
+                    if (!searching && onOpenTvPlus != null) {
+                        item(key = "search:tvplus") {
+                            AppleLibraryCategoryRow(
+                                label = "Apple TV+",
+                                icon = Icons.Rounded.Tv,
+                                onClick = onOpenTvPlus,
+                            )
+                        }
+                    }
+                    if (!searching && onOpenPeople != null) {
+                        item(key = "search:people") {
+                            AppleLibraryCategoryRow(
+                                label = "People",
+                                icon = Icons.Rounded.People,
+                                onClick = onOpenPeople,
+                            )
                         }
                     }
                     if (!searching && genres.isNotEmpty()) {

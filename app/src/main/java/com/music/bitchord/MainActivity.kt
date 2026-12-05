@@ -270,6 +270,13 @@ import com.music.bitchord.ui.components.ReorderPlaylistSheet
 import com.music.bitchord.ui.components.LongPressOrigin
 import com.music.bitchord.ui.components.SongActionsPresentation
 import com.music.bitchord.ui.components.SongActionsSheet
+import com.music.bitchord.ui.components.AppleCreditsSheet
+import com.music.bitchord.ui.components.AppleCollaborationSheet
+import com.music.bitchord.ui.components.AppleMovieSheet
+import com.music.bitchord.ui.components.AppleMusicVideoDialog
+import com.music.bitchord.ui.components.ApplePersonProfileDialog
+import com.music.bitchord.ui.components.AppleTvPlayerDialog
+import com.music.bitchord.ui.components.AppleTvShowDialog
 import com.music.bitchord.ui.components.HeldContextMenu
 import com.music.bitchord.ui.components.HeldItem
 import androidx.media3.session.MediaController
@@ -355,6 +362,9 @@ import com.music.bitchord.ui.screens.ExploreScreen
 import com.music.bitchord.ui.screens.PodcastsScreen
 import com.music.bitchord.ui.screens.LocalMusicScreen
 import com.music.bitchord.ui.screens.AppleBrowseScreen
+import com.music.bitchord.ui.screens.AppleChartsScreen
+import com.music.bitchord.ui.screens.ApplePeopleScreen
+import com.music.bitchord.ui.screens.AppleTvPlusScreen
 import com.music.bitchord.ui.screens.AppleHomeScreen
 import com.music.bitchord.ui.screens.AppleLibraryScreen
 import com.music.bitchord.ui.screens.AppleRadioScreen
@@ -3688,6 +3698,32 @@ private fun BitChordApp(
             // rating it comes back with is more authoritative than anything
             // the library feed knew — so the menu asks as it opens.
             LaunchedEffect(song.videoId) { viewModel.loadSongMenu(song.videoId) }
+            val applePins by AppSettings.applePins.collectAsStateWithLifecycle()
+            val pinRow = remember(song.videoId, song.title, song.artist, song.thumbnailUrl) {
+                ShelfItem(
+                    title = song.title,
+                    subtitle = song.artist,
+                    thumbnailUrl = song.thumbnailUrl,
+                    videoId = song.videoId,
+                    browseId = null,
+                )
+            }
+            val appleSongId = com.music.bitchord.data.sources.SourceTrackKeys
+                .parse(song.videoId)
+                ?.takeIf { (configId, _) ->
+                    com.music.bitchord.data.apple.AppleManifestLocator
+                        .isAppleConfigCached(configId) == true
+                }
+                ?.second
+            val applePlaylistSongs = (detail?.songs as? UiState.Success)?.data.orEmpty()
+            val applePlaylistIndex = applePlaylistSongs.indexOfFirst {
+                it.videoId == song.videoId
+            }
+            val appleEditablePlaylist = detail?.browseId?.startsWith(
+                com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX,
+            ) == true && detail.browseId.removePrefix(
+                com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX,
+            ).startsWith("p.")
             // "Remove from this playlist" is only a sentence on a playlist
             // page the account can actually edit, and only for a row that
             // carries the per-entry id a removal is expressed in.
@@ -3740,6 +3776,17 @@ private fun BitChordApp(
                         controller?.seekToNextMediaItem()
                     }
                 },
+                isPinned = applePins.any { it.videoId == pinRow.videoId || it.browseId == pinRow.browseId },
+                onTogglePin = {
+                    AppSettings.toggleApplePin(pinRow)
+                },
+                onViewCredits = appleSongId?.let { id ->
+                    {
+                        sheets.songMenu.song = null
+                        sheets.appleCreditsSong = song
+                        viewModel.loadAppleCredits(id)
+                    }
+                },
                 onAddToPlaylist = {
                     sheets.songMenu.song = null
                     // The picker lists the playlists of the catalogue the row
@@ -3753,11 +3800,42 @@ private fun BitChordApp(
                     sheets.playlistPick.title = null
                     sheets.playlistPick.artwork = null
                 },
-                onRemoveFromPlaylist = editable?.let {
+                onMoveUp = if (appleEditablePlaylist && applePlaylistIndex > 0) {
                     {
                         sheets.songMenu.song = null
-                        viewModel.removeFromPlaylist(it.browseId, song)
+                        viewModel.moveApplePlaylistSong(detail.browseId, song, -1)
                     }
+                } else {
+                    null
+                },
+                onMoveDown = if (
+                    appleEditablePlaylist &&
+                    applePlaylistIndex >= 0 &&
+                    applePlaylistIndex < applePlaylistSongs.lastIndex
+                ) {
+                    {
+                        sheets.songMenu.song = null
+                        viewModel.moveApplePlaylistSong(detail.browseId, song, 1)
+                    }
+                } else {
+                    null
+                },
+                onRemoveFromPlaylist = when {
+                    detail?.browseId?.startsWith(
+                        com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX,
+                    ) == true && song.videoId.startsWith("src:") -> {
+                        {
+                            sheets.songMenu.song = null
+                            viewModel.removeApplePlaylistSong(detail.browseId, song)
+                        }
+                    }
+                    editable != null -> {
+                        {
+                            sheets.songMenu.song = null
+                            viewModel.removeFromPlaylist(editable.browseId, song)
+                        }
+                    }
+                    else -> null
                 },
                 // The folders are the listener's own, so these are offered
                 // whether or not anyone is signed in — a folder is the answer
@@ -5112,6 +5190,21 @@ private fun RootPage(
     val appleBrowseRefreshing by viewModel.appleBrowseRefreshing.collectAsStateWithLifecycle()
     // Apple's own library, for the Library page under Apple's look.
     val appleLibraryState by viewModel.appleLibrary.collectAsStateWithLifecycle()
+    val appleChartsState by viewModel.appleCharts.collectAsStateWithLifecycle()
+    val appleSocialProfileState by viewModel.appleSocialProfile.collectAsStateWithLifecycle()
+    val applePeopleResultsState by viewModel.applePeopleResults.collectAsStateWithLifecycle()
+    val applePeopleQueryState by viewModel.applePeopleQuery.collectAsStateWithLifecycle()
+    val applePersonProfileState by viewModel.applePersonProfile.collectAsStateWithLifecycle()
+    val appleTvPlusHomeState by viewModel.appleTvPlusHome.collectAsStateWithLifecycle()
+    val appleTvPlusResultsState by viewModel.appleTvPlusResults.collectAsStateWithLifecycle()
+    val appleTvPlusQueryState by viewModel.appleTvPlusQuery.collectAsStateWithLifecycle()
+    val appleCoverUpdate by viewModel.appleCoverUpdate.collectAsStateWithLifecycle()
+    LaunchedEffect(appleCoverUpdate) {
+        appleCoverUpdate?.let { update ->
+            Toast.makeText(context, update.message, Toast.LENGTH_SHORT).show()
+            viewModel.clearAppleCoverUpdate()
+        }
+    }
     val podcastsState by viewModel.podcasts.collectAsStateWithLifecycle()
     val podcastSections by viewModel.podcastSections.collectAsStateWithLifecycle()
     val itunesSearchQuery by viewModel.itunesSearchQuery.collectAsStateWithLifecycle()
@@ -5183,13 +5276,13 @@ private fun RootPage(
                 // exact queue Apple returns. An episode with no song queue is
                 // reported, never replaced with searched or fabricated tracks.
                 pageScope.launch {
-                    if (item.isLive) {
+                    if (item.isLive || item.isEpisode) {
                         val station = com.music.bitchord.data.model.RadioStation(
                             id = stationId,
                             name = item.title,
                             subtitle = item.subtitle,
                             artworkUrl = item.thumbnailUrl,
-                            isLive = true,
+                            isLive = item.isLive,
                         )
                         val song = viewModel.appleLiveStationSong(station)
                         if (song != null) {
@@ -5198,6 +5291,21 @@ private fun RootPage(
                                 0,
                                 QueueSource(item.title, PlaybackSourceType.RADIO),
                             )
+                        } else if (item.isEpisode) {
+                            // An episode normally has a single protected
+                            // stream. If Apple publishes no stream for it,
+                            // the episode's own track list is the honest
+                            // fallback rather than a fabricated mix.
+                            val songs = viewModel.appleStationSongs(stationId)
+                            if (songs.isNullOrEmpty()) {
+                                Toast.makeText(context, R.string.apple_radio_unplayable, Toast.LENGTH_SHORT).show()
+                            } else {
+                                pageActions.playFrom(
+                                    songs,
+                                    0,
+                                    QueueSource(item.title, PlaybackSourceType.RADIO),
+                                )
+                            }
                         } else {
                             Toast.makeText(context, R.string.apple_radio_unplayable, Toast.LENGTH_SHORT).show()
                         }
@@ -5215,6 +5323,9 @@ private fun RootPage(
                     }
                 }
             }
+            browseId?.startsWith(
+                com.music.bitchord.data.apple.AppleSources.TV_MOVIE_PREFIX,
+            ) == true -> sheets.appleMovie = item
             externalUrl != null -> context.startActivity(
                 Intent(Intent.ACTION_VIEW, Uri.parse(externalUrl)),
             )
@@ -5855,7 +5966,78 @@ private fun RootPage(
             Downloads.collectionFor(page.browseId, savedCollections)
                 ?.takeIf { Downloads.isMovingCollection(it) }
         }
-        DetailScreen(
+        if (page.browseId.startsWith("apple:charts")) {
+            val chartGenre = page.browseId
+                .removePrefix("apple:charts")
+                .removePrefix(":")
+            AppleChartsScreen(
+                state = appleChartsState,
+                sections = page.sections,
+                listState = pageDetailListState,
+                contentPadding = listPadding,
+                currentSong = player.song,
+                isPlaying = player.isPlaying,
+                genres = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
+                    com.music.bitchord.ui.screens.GenreTile(
+                        name = it.name,
+                        artworkUrl = it.artworkURL,
+                        id = it.id,
+                    )
+                },
+                selectedGenre = chartGenre.takeIf { it.isNotBlank() },
+                onGenreClick = { genre -> viewModel.openAppleCharts(genre.id) },
+                onSongClick = { songs, index ->
+                    pageActions.playBrowsePage(page, songs, index)
+                },
+                onItemClick = { item -> onHomeItemClick(item, "Top Charts") },
+                onRetry = { viewModel.loadAppleCharts(chartGenre) },
+            )
+        } else if (page.browseId == "apple:tvplus") {
+            AppleTvPlusScreen(
+                home = appleTvPlusHomeState,
+                results = appleTvPlusResultsState,
+                query = appleTvPlusQueryState,
+                onQueryChange = viewModel::setAppleTvPlusQuery,
+                onRetry = viewModel::retryAppleTvPlus,
+                onItemClick = { item ->
+                    when (item.kind) {
+                        "show" -> viewModel.openDetail(
+                            browseId = com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX + item.id,
+                            title = item.title,
+                            subtitle = item.subtitle,
+                            thumbnailUrl = item.artworkURL,
+                        )
+                        "movie" -> sheets.appleMovie = ShelfItem(
+                            title = item.title,
+                            subtitle = item.subtitle,
+                            thumbnailUrl = item.wideArtworkURL ?: item.artworkURL,
+                            videoId = null,
+                            browseId = com.music.bitchord.data.apple.AppleSources.TV_MOVIE_PREFIX + item.id,
+                            description = item.description,
+                        )
+                    }
+                },
+                listState = pageDetailListState,
+                contentPadding = listPadding,
+            )
+        } else if (page.browseId == "apple:people") {
+            ApplePeopleScreen(
+                profile = appleSocialProfileState,
+                results = applePeopleResultsState,
+                query = applePeopleQueryState,
+                onQueryChange = viewModel::setApplePeopleQuery,
+                onRetry = viewModel::retryApplePeople,
+                onOpenProfile = { person ->
+                    val identifier = person.id.takeIf { it.startsWith("sp.") }
+                        ?: person.handle
+                    if (identifier.isNotBlank()) {
+                        viewModel.loadApplePersonProfile(identifier)
+                    }
+                },
+                listState = pageDetailListState,
+                contentPadding = listPadding,
+            )
+        } else DetailScreen(
             page = page,
             currentSong = player.song,
             isPlaying = player.isPlaying,
@@ -5959,10 +6141,14 @@ private fun RootPage(
             // Saving is an account action, so it isn't offered to a
             // guest at all — same as the like and add-to-playlist rows
             // in the track menu.
-            onToggleLibrary = if (signedIn) {
-                { viewModel.toggleLibrary(page.browseId) }
-            } else {
-                null
+            onToggleLibrary = when {
+                page.appleCatalogue -> {
+                    { viewModel.toggleAppleLibrary(page.browseId) }
+                }
+                signedIn -> {
+                    { viewModel.toggleLibrary(page.browseId) }
+                }
+                else -> null
             },
             // Same rule for the artist page's subscribe circle:
             // a channel subscription is the account's, so a
@@ -5996,7 +6182,18 @@ private fun RootPage(
                 title = stringResource(R.string.home),
                 onItemClick = onHomeItemClick,
                 onItemLongPress = pageActions.onShelfLongPress,
+                onShelfHeaderClick = { shelf ->
+                    viewModel.openShelfPage(shelf)
+                    sheets.detailActiveShelf = shelf
+                },
                 onRetry = viewModel::loadHome,
+                refreshing = MainViewModel.Feed.HOME in refreshing,
+                onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
+                pullState = scroll.homePull,
+                avatarUrl = account?.thumbnailUrl,
+                avatarInitials = account?.name?.trim()?.takeIf { it.isNotBlank() },
+                onAvatarClick = { nav.showAccountScrobbling = true },
+                onMore = { nav.showSettings = true },
                 contentPadding = listPadding,
             )
         } else {
@@ -6135,6 +6332,7 @@ private fun RootPage(
                 viewModel.openShelfPage(shelf)
                 sheets.detailActiveShelf = shelf
             },
+            onOpenCharts = { viewModel.openAppleCharts() },
             onRetry = { viewModel.loadAppleBrowse() },
             refreshing = appleBrowseRefreshing,
             onRefresh = { viewModel.loadAppleBrowse(refresh = true) },
@@ -6148,6 +6346,21 @@ private fun RootPage(
             AppleRadioScreen(
                 state = appleRadioState,
                 shelves = appleRadioShelves,
+                liveStations = viewModel.appleLiveStations.collectAsStateWithLifecycle().value,
+                onLiveStationClick = { station ->
+                    onHomeItemClick(
+                        ShelfItem(
+                            title = station.name,
+                            subtitle = station.provider ?: station.subtitle.orEmpty(),
+                            thumbnailUrl = station.artworkUrl,
+                            videoId = null,
+                            browseId = null,
+                            stationId = station.id,
+                            isLive = station.isLive,
+                        ),
+                        station.name,
+                    )
+                },
                 listState = scroll.radio,
                 onItemClick = onHomeItemClick,
                 onLinkClick = { link ->
@@ -6254,6 +6467,16 @@ private fun RootPage(
                 emptyList()
             },
             onGenreClick = { genre -> viewModel.openAppleGenre(genre.id, genre.name, genre.artworkUrl) },
+            onOpenPeople = if (searchSource == SearchSource.APPLE) {
+                { viewModel.openApplePeople() }
+            } else {
+                null
+            },
+            onOpenTvPlus = if (searchSource == SearchSource.APPLE) {
+                { viewModel.openAppleTvPlus() }
+            } else {
+                null
+            },
             onQueryChange = viewModel::onQueryChange,
             filter = filter,
             currentSong = player.song,
@@ -6268,17 +6491,37 @@ private fun RootPage(
                 searchSource == SearchSource.SPOTIFY ->
                     com.music.bitchord.data.model.SearchFilter.entries.filter {
                         it != com.music.bitchord.data.model.SearchFilter.VIDEOS &&
-                            it != com.music.bitchord.data.model.SearchFilter.PODCASTS
+                            it != com.music.bitchord.data.model.SearchFilter.PODCASTS &&
+                            it != com.music.bitchord.data.model.SearchFilter.MUSIC_VIDEOS &&
+                            it != com.music.bitchord.data.model.SearchFilter.STATIONS &&
+                            it != com.music.bitchord.data.model.SearchFilter.GENRES &&
+                            it != com.music.bitchord.data.model.SearchFilter.CURATORS &&
+                            it != com.music.bitchord.data.model.SearchFilter.VIDEO_EXTRAS &&
+                            it != com.music.bitchord.data.model.SearchFilter.CATEGORIES &&
+                            it != com.music.bitchord.data.model.SearchFilter.GENRES
                     }
-                // Apple's catalogue has no videos either, and no shows.
+                // Apple has music videos and radio stations of its own.
                 searchSource == SearchSource.APPLE ->
                     com.music.bitchord.data.model.SearchFilter.entries.filter {
                         it != com.music.bitchord.data.model.SearchFilter.VIDEOS &&
                             it != com.music.bitchord.data.model.SearchFilter.PODCASTS
                     }
-                podcastsEnabled -> com.music.bitchord.data.model.SearchFilter.entries
+                podcastsEnabled -> com.music.bitchord.data.model.SearchFilter.entries.filter {
+                    it != com.music.bitchord.data.model.SearchFilter.MUSIC_VIDEOS &&
+                        it != com.music.bitchord.data.model.SearchFilter.STATIONS &&
+                        it != com.music.bitchord.data.model.SearchFilter.CURATORS &&
+                        it != com.music.bitchord.data.model.SearchFilter.VIDEO_EXTRAS &&
+                        it != com.music.bitchord.data.model.SearchFilter.CATEGORIES &&
+                        it != com.music.bitchord.data.model.SearchFilter.GENRES
+                }
                 else -> com.music.bitchord.data.model.SearchFilter.entries
-                    .filter { it != com.music.bitchord.data.model.SearchFilter.PODCASTS }
+                    .filter {
+                        it != com.music.bitchord.data.model.SearchFilter.PODCASTS &&
+                            it != com.music.bitchord.data.model.SearchFilter.MUSIC_VIDEOS &&
+                            it != com.music.bitchord.data.model.SearchFilter.STATIONS &&
+                            it != com.music.bitchord.data.model.SearchFilter.VIDEO_EXTRAS &&
+                            it != com.music.bitchord.data.model.SearchFilter.CATEGORIES
+                    }
             },
             results = results,
             loadingMore = searchLoadingMore,
@@ -6334,6 +6577,11 @@ private fun RootPage(
                 sheets.playlistPick.artwork = null
             },
             onBrowseClick = { item ->
+                val external = item.externalUrl
+                if (external != null) {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(external)))
+                    return@SearchScreen
+                }
                 if (item.browseId.startsWith("itunes:")) {
                     val collectionId = item.browseId.removePrefix("itunes:")
                     nav.itunesPodcastId = collectionId
@@ -6422,6 +6670,7 @@ private fun RootPage(
             // One field, under the large Search title. The nav never opens a
             // second inline field while this page is showing.
             showField = true,
+            title = if (appleUi) stringResource(R.string.search) else null,
             // The settings page's own two-state selector, so the
             // app has one look for "pick one of these".
             sourceSwitcher = {
@@ -6462,10 +6711,21 @@ private fun RootPage(
         else -> if (appleUi) {
             // Apple's categories and mixed Recently Added grid, with no rows
             // borrowed from another provider's library.
+            val applePins by AppSettings.applePins.collectAsStateWithLifecycle()
+            val appleLibraryCollections by inputs.viewModel.appleLibraryCollections.collectAsStateWithLifecycle()
+            var appleLibraryQuery by rememberSaveable { mutableStateOf("") }
             AppleLibraryScreen(
                 state = appleLibraryState,
                 listState = scroll.library,
+                pins = applePins,
+                supportedCollections = appleLibraryCollections,
+                query = appleLibraryQuery,
+                onQueryChange = { appleLibraryQuery = it },
                 onCategoryClick = { collection -> viewModel.openAppleLibrary(collection) },
+                onEdit = { nav.showSettings = true },
+                onSeeAllRecentlyAdded = { viewModel.openAppleLibrary("recentlyAdded") },
+                onPinClick = { item -> onHomeItemClick(item, "Pins") },
+                onPinLongPress = pageActions.onShelfLongPress,
                 onItemClick = { item ->
                     val browseId = item.browseId
                     if (browseId != null) {
@@ -6771,6 +7031,29 @@ private fun RootOverlays(
     smartDownloadPodcast: (Song?) -> Unit,
 ) {
     val context = LocalContext.current
+    var coverPlaylistId by remember { mutableStateOf<String?>(null) }
+    val coverPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        val playlistId = coverPlaylistId
+        coverPlaylistId = null
+        if (uri != null && playlistId != null) {
+            scope.launch {
+                val upload = withContext(Dispatchers.IO) {
+                    coverImageUpload(context, uri)
+                }
+                if (upload != null) {
+                    viewModel.setApplePlaylistCover(playlistId, upload.first, upload.second)
+                } else {
+                    Toast.makeText(
+                        context,
+                        "That image could not be read, or is over 30 MB",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
+    }
     val listenBrainzToken by AppSettings.listenBrainzToken.collectAsStateWithLifecycle()
     val googleAccounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
     val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
@@ -6891,6 +7174,69 @@ private fun RootOverlays(
     // it is what marks the batch seen, and marking it on the way *out*
     // rather than on the way in is deliberate: it is the outcome the user is
     // signing off on, and while the sheet is up there may not be one yet.
+    sheets.appleCreditsSong?.let {
+        AppleCreditsSheet(
+            state = viewModel.appleCredits.collectAsStateWithLifecycle().value,
+            onDismiss = { sheets.appleCreditsSong = null },
+        )
+    }
+    sheets.appleMovie?.let { movie ->
+        AppleMovieSheet(
+            item = movie,
+            onDismiss = { sheets.appleMovie = null },
+            onPlay = {
+                val contentId = movie.browseId
+                    ?.removePrefix(com.music.bitchord.data.apple.AppleSources.TV_MOVIE_PREFIX)
+                    .orEmpty()
+                sheets.appleMovie = null
+                if (contentId.isNotBlank()) {
+                    viewModel.loadAppleTvPlayback(kind = "movie", contentId = contentId)
+                }
+            },
+        )
+    }
+    viewModel.appleMusicVideo.collectAsStateWithLifecycle().value?.let { videoState ->
+        AppleMusicVideoDialog(
+            state = videoState,
+            onDismiss = viewModel::dismissAppleMusicVideo,
+        )
+    }
+    viewModel.applePersonProfile.collectAsStateWithLifecycle().value?.let { personState ->
+        ApplePersonProfileDialog(
+            state = personState,
+            onDismiss = viewModel::dismissApplePersonProfile,
+            onOpenExternally = { person ->
+                val url = person.url?.takeIf { it.startsWith("http") }
+                    ?: ("https://music.apple.com/profile/" + person.handle)
+                if (url.startsWith("http")) {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                }
+            },
+        )
+    }
+    viewModel.appleTvShow.collectAsStateWithLifecycle().value?.let { showState ->
+        AppleTvShowDialog(
+            state = showState,
+            onDismiss = viewModel::dismissAppleTvShow,
+            onPlayEpisode = { episode ->
+                viewModel.loadAppleTvPlayback(kind = "episode", contentId = episode.id)
+            },
+        )
+    }
+    viewModel.appleTvPlayback.collectAsStateWithLifecycle().value?.let { playState ->
+        AppleTvPlayerDialog(
+            state = playState,
+            onDismiss = viewModel::dismissAppleTvPlayback,
+        )
+    }
+    viewModel.appleCollaboration.collectAsStateWithLifecycle().value?.let { collaboration ->
+        AppleCollaborationSheet(
+            state = collaboration,
+            onDismiss = viewModel::dismissAppleCollaboration,
+            onCheckAgain = viewModel::checkAppleCollaboration,
+            onEnable = viewModel::enableAppleCollaboration,
+        )
+    }
     if (sheets.showDownloadManager) {
         val closeDownloadManager = {
             sheets.showDownloadManager = false
@@ -7134,12 +7480,30 @@ private fun RootOverlays(
             ?.let { id -> playlists.firstOrNull { it.browseId == id } }
         val remote = target.browseId?.startsWith("local:") == false
         val pinnedPlaylists by AppSettings.pinnedPlaylists.collectAsStateWithLifecycle()
-        val pinnableId = target.browseId?.takeIf { target.type == BrowseType.PLAYLIST }
+        val applePins by AppSettings.applePins.collectAsStateWithLifecycle()
+        // Apple lets an album, artist or playlist be pinned; the old shell
+        // only pinned playlists, which left three quarters of the menu dead.
+        val pinItem = target.browseId?.let { id ->
+            ShelfItem(
+                title = target.title,
+                subtitle = target.subtitle,
+                thumbnailUrl = target.thumbnailUrl,
+                videoId = null,
+                browseId = id,
+            )
+        }
         // A folder of the listener's own: renamed and deleted here, on the
         // device, rather than on an account that may not exist.
         val localFolder = target.browseId
             ?.let { com.music.bitchord.data.spotify.LocalPlaylistStore.getPlaylist(it) }
             ?.takeIf { it.isFolder }
+        val appleEditablePlaylist = target.browseId
+            ?.takeIf {
+                it.startsWith(com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX) &&
+                    it.removePrefix(com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX)
+                        .startsWith("p.")
+            }
+            ?.removePrefix(com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX)
         BrowseActionsSheet(
             // The live answer, not the one the target was built with.
             target = target.copy(playlist = playlist),
@@ -7165,6 +7529,25 @@ private fun RootOverlays(
                 sheets.browseMenu.origin = null
             },
             startRenaming = sheets.browseMenu.renameInSheet,
+            onCollaborate = appleEditablePlaylist?.let { id ->
+                {
+                    sheets.browseMenu.target = null
+                    viewModel.openAppleCollaboration(id)
+                }
+            },
+            onChangeCover = appleEditablePlaylist?.let { id ->
+                {
+                    sheets.browseMenu.target = null
+                    coverPlaylistId = id
+                    coverPicker.launch("image/*")
+                }
+            },
+            onResetCover = appleEditablePlaylist?.let { id ->
+                {
+                    sheets.browseMenu.target = null
+                    viewModel.resetApplePlaylistCover(id)
+                }
+            },
             onPlayNext = act(tracks.playNext),
             onAddToQueue = act(tracks.addToQueue),
             onPlay = act { songs -> tracks.play(songs, 0) }.takeIf { target.fromCard },
@@ -7248,28 +7631,40 @@ private fun RootOverlays(
                         sheets.browseMenu.target = null
                     }
                 },
-            isPinned = pinnableId != null && pinnableId in pinnedPlaylists,
-            onTogglePin = pinnableId?.let { id ->
+            isPinned = pinItem != null && applePins.any {
+                (it.browseId ?: it.videoId) == (pinItem.browseId ?: pinItem.videoId)
+            },
+            onTogglePin = pinItem?.let { item ->
                 {
-                    val nowPinned = AppSettings.togglePinnedPlaylist(id)
-                    if (!nowPinned && id !in pinnedPlaylists) {
+                    val nowPinned = AppSettings.toggleApplePin(item)
+                    if (!nowPinned && !AppSettings.isApplePinned(item)) {
                         Toast.makeText(
                             context,
-                            context.getString(
-                                R.string.pinned_playlist_limit,
-                                AppSettings.MAX_PINNED_PLAYLISTS,
-                            ),
+                            "You can pin up to ${AppSettings.MAX_APPLE_PINS} items",
                             Toast.LENGTH_SHORT,
                         ).show()
                     }
                     sheets.browseMenu.target = null
                 }
             },
-            onRename = playlist?.let { p ->
-                { name: String ->
-                    sheets.browseMenu.target = null
-                    viewModel.renamePlaylist(p, name)
+            onRename = when {
+                appleEditablePlaylist != null -> {
+                    { name: String ->
+                        sheets.browseMenu.target = null
+                        viewModel.renameApplePlaylist(
+                            com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX +
+                                appleEditablePlaylist,
+                            name,
+                        )
+                    }
                 }
+                playlist != null -> {
+                    { name: String ->
+                        sheets.browseMenu.target = null
+                        viewModel.renamePlaylist(playlist, name)
+                    }
+                }
+                else -> null
             },
             onReorder = playlist?.let { p ->
                 {
@@ -8247,6 +8642,10 @@ internal class RootSheets {
      * restored over an empty one would be a manager with nothing to manage.
      */
     var showDownloadManager by mutableStateOf(false)
+    /** The Apple recording whose credits sheet is open. */
+    var appleCreditsSong by mutableStateOf<Song?>(null)
+    /** The Apple Music movie/concert whose detail sheet is open. */
+    var appleMovie by mutableStateOf<com.music.bitchord.data.model.ShelfItem?>(null)
     // Discord Rich Presence: its own page under Account & integrations, its own
     // full-screen sign-in, and one slot for whichever of its alerts is open.
     // The alerts live out here rather than on the page because their scrim has
@@ -8748,3 +9147,32 @@ private const val VIDEO_UPGRADE_WAIT_MS = 20_000L
 
 /** How often that question is asked while the controller catches up. */
 private const val VIDEO_UPGRADE_POLL_MS = 150L
+
+/**
+ * Reads the gallery image exactly as supplied and returns (bytes, MIME).
+ *
+ * No decode, resize or re-encode happens on the phone: the server preserves
+ * eligible originals byte-for-byte. The 30 MB guard matches the addon/nginx
+ * limit so a clear toast replaces a 413 or an out-of-memory decode.
+ */
+private const val MAX_COVER_BYTES = 30_000_000
+
+private fun coverImageUpload(context: Context, uri: Uri): Pair<ByteArray, String>? = runCatching {
+    val declared = context.contentResolver.getType(uri)?.lowercase().orEmpty()
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        ?: return null
+    if (bytes.isEmpty() || bytes.size > MAX_COVER_BYTES) return null
+    val mime = when {
+        declared in setOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif") ->
+            declared
+        bytes.size >= 3 && bytes[0] == 0xFF.toByte() &&
+            bytes[1] == 0xD8.toByte() && bytes[2] == 0xFF.toByte() -> "image/jpeg"
+        bytes.size >= 8 && bytes.copyOfRange(0, 8).contentEquals(
+            byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A),
+        ) -> "image/png"
+        bytes.size >= 12 && bytes.copyOfRange(0, 4).decodeToString() == "RIFF" &&
+            bytes.copyOfRange(8, 12).decodeToString() == "WEBP" -> "image/webp"
+        else -> "application/octet-stream"
+    }
+    bytes to mime
+}.getOrNull()
