@@ -1318,6 +1318,10 @@ class PlaybackService : MediaLibraryService() {
          * broken app looks like from the outside.
          */
         override fun onPlayerError(error: PlaybackException) {
+            // An Atmos rendition that fails after it was accepted must not
+            // leave the listener on a stopped player. Re-open the same track
+            // as lossless once, at the same position.
+            if (recoverAtmosRendition("playback error ${error.errorCodeName}")) return
             // Native graph/ABI/format failures cannot be repaired by deleting a
             // stream cache or skipping a valid song. Preserve their exact state.
             val exoPlayer = player ?: return
@@ -1350,6 +1354,11 @@ class PlaybackService : MediaLibraryService() {
             // session is currently pointed at.
             val exoPlayer = player ?: return
             if (state == Player.STATE_ENDED) {
+                if (exoPlayer.currentPosition < 30_000L &&
+                    recoverAtmosRendition("Atmos stream ended after ${exoPlayer.currentPosition}ms")
+                ) {
+                    return
+                }
                 SleepTimer.cancel()
                 // The queue ran dry, so no transition will ever close the last
                 // track out. Without this its history entry keeps whatever
@@ -5364,6 +5373,12 @@ class PlaybackService : MediaLibraryService() {
     private var renditionSwitchInFlight = false
 
     /**
+     * Whether the current Atmos rendition already fell back to lossless after
+     * failing. Reset on every new switch to Atmos so a later tap can retry.
+     */
+    private var atmosFallbackAttempted = false
+
+    /**
      * The shift the upgrade fade measured between the playing copy and the
      * incoming one — target position = source position + this.
      *
@@ -5613,6 +5628,7 @@ class PlaybackService : MediaLibraryService() {
             "atmos", "hires", "lossless" -> rendition
             else -> return
         }
+        if (target == "atmos") atmosFallbackAttempted = false
         if (uri.getQueryParameter("rend") == target) return
         // Uri.Builder has no remove; replace the whole query with every
         // parameter except the old rendition, then the new one.
@@ -5669,6 +5685,28 @@ class PlaybackService : MediaLibraryService() {
      * down by a rule the listener had never heard of. The answer is now said
      * out loud, in the player's own voice.
      */
+    /**
+     * Re-opens an Atmos rendition as lossless when it fails or ends almost
+     * immediately. Returns true when the fallback was started, so the normal
+     * error/end handling does not also run.
+     */
+    private fun recoverAtmosRendition(reason: String): Boolean {
+        if (atmosFallbackAttempted) return false
+        val active = player ?: return false
+        val item = active.currentMediaItem ?: return false
+        val uri = item.localConfiguration?.uri ?: return false
+        if (uri.getQueryParameter("rend") != "atmos") return false
+        atmosFallbackAttempted = true
+        TrackLog.w("ATMOS", "$reason; re-opening ${item.mediaId} as lossless", about = item.mediaId)
+        // Let the failed rendition's own prepare/error bookkeeping finish
+        // before the replacement item is installed.
+        scope.launch(Dispatchers.Main) {
+            delay(250)
+            switchCurrentRendition("lossless")
+        }
+        return true
+    }
+
     private fun announce(message: String) {
         Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
     }

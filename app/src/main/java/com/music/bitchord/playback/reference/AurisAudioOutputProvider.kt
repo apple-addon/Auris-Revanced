@@ -109,7 +109,13 @@ class AurisAudioOutputProvider(
             UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK -> when (selectedDriver()) {
             OutputDriver.HI_RES -> hiRes.getFormatSupport(formatConfig)
             OutputDriver.AAUDIO, OutputDriver.OPENSL_ES -> {
-                if (AppSettings.playbackSpeed.value != 1f) {
+                if (formatConfig.format.channelCount > 2) {
+                    // Dolby Atmos decodes to 5.1. The native AAudio/OpenSL
+                    // endpoints are stereo-only in practice on the built-in
+                    // speaker; opening a six-channel stream there starts and
+                    // then dies. Let the Android mixer carry multichannel.
+                    super.getFormatSupport(formatConfig)
+                } else if (AppSettings.playbackSpeed.value != 1f) {
                     AudioOutputProvider.FormatSupport.UNSUPPORTED
                 } else {
                     // Native PCM outputs have no offload/tunneling implementation.
@@ -148,6 +154,9 @@ class AurisAudioOutputProvider(
             UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK -> when (selectedDriver()) {
             OutputDriver.HI_RES -> hiRes.getOutputConfig(formatConfig)
             OutputDriver.AAUDIO, OutputDriver.OPENSL_ES -> {
+                if (formatConfig.format.channelCount > 2) {
+                    return super.getOutputConfig(formatConfig)
+                }
                 val config = super.getOutputConfig(formatConfig)
                 val problem = nativeConfigurationProblem(config)
                 if (problem != null) {
@@ -255,6 +264,9 @@ class AurisAudioOutputProvider(
                 }
             }
             OutputDriver.AAUDIO, OutputDriver.OPENSL_ES -> {
+                if (Integer.bitCount(outputConfig.channelMask) > 2) {
+                    return super.getAudioOutput(outputConfig)
+                }
                 val driver = selectedDriver()
                 nativeConfigurationProblem(outputConfig)?.let { problem ->
                     val failure = IllegalStateException(problem)
