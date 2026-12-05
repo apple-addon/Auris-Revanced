@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -400,6 +402,7 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import java.io.ByteArrayOutputStream
 import java.util.Locale
 
 /** A full first screen of a native YouTube Music radio before AutoPlay tops it up. */
@@ -9159,6 +9162,21 @@ private const val MAX_COVER_BYTES = 30_000_000
 
 private fun coverImageUpload(context: Context, uri: Uri): Pair<ByteArray, String>? = runCatching {
     val declared = context.contentResolver.getType(uri)?.lowercase().orEmpty()
+    // Android's own decoder can turn HEIC/HEIF into a full-resolution PNG on
+    // API 28+, so the upload works even when the server has no HEIF plugin.
+    if (declared in setOf("image/heic", "image/heif") &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+    ) {
+        val bitmap = ImageDecoder.decodeBitmap(
+            ImageDecoder.createSource(context.contentResolver, uri),
+        )
+        val out = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        bitmap.recycle()
+        val bytes = out.toByteArray()
+        if (bytes.isEmpty() || bytes.size > MAX_COVER_BYTES) return null
+        return bytes to "image/png"
+    }
     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
         ?: return null
     if (bytes.isEmpty() || bytes.size > MAX_COVER_BYTES) return null
