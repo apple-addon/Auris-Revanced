@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -124,6 +126,14 @@ private fun TvEpisodeList(
     onDismiss: () -> Unit,
     onPlayEpisode: (AppleTvEpisode) -> Unit,
 ) {
+    val seasons = remember(show.id, show.episodes) {
+        show.episodes.mapNotNull { it.seasonNumber }.distinct().sorted()
+    }
+    var selectedSeason by remember(show.id) { mutableStateOf(seasons.firstOrNull()) }
+    val episodes = remember(show.episodes, selectedSeason) {
+        selectedSeason?.let { season -> show.episodes.filter { it.seasonNumber == season } }
+            ?: show.episodes
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 96.dp, bottom = 32.dp),
@@ -162,8 +172,32 @@ private fun TvEpisodeList(
                 }
             }
         }
-        itemsIndexed(show.episodes, key = { _, episode -> episode.id }) { index, episode ->
-            val previous = show.episodes.getOrNull(index - 1)
+        if (seasons.size > 1) {
+            item(key = "tv-show:seasons") {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 8.dp),
+                ) {
+                    items(seasons, key = { season -> "tv-season:$season" }) { season ->
+                        val selected = season == selectedSeason
+                        Text(
+                            text = "Season $season",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (selected) Color.Black else Color.White,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (selected) Color.White else Color.White.copy(alpha = 0.14f),
+                                )
+                                .clickable { selectedSeason = season }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+            }
+        }
+        itemsIndexed(episodes, key = { _, episode -> episode.id }) { index, episode ->
+            val previous = episodes.getOrNull(index - 1)
             if (previous == null || previous.seasonNumber != episode.seasonNumber) {
                 val season = episode.seasonNumber
                 Text(

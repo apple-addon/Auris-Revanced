@@ -1329,6 +1329,49 @@ private fun AppleLibraryListRow(
 }
 
 @Composable
+private fun AppleLibraryPosterCard(
+    item: ShelfItem,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress),
+        ) {
+            AsyncImage(
+                model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (item.subtitle.isNotBlank()) {
+            Text(
+                text = item.subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
 private fun AppleLibraryShelfCategory(
     page: DetailPage,
     collection: String,
@@ -1383,6 +1426,10 @@ private fun AppleLibraryShelfCategory(
             )
         }
     }
+    val posterGrid = collection in setOf(
+        "movies", "documentaries", "concerts",
+        "tv-shows", "tv-and-movies", "tv_and_movies",
+    )
     LazyColumn(
         state = listState,
         modifier = modifier
@@ -1468,23 +1515,49 @@ private fun AppleLibraryShelfCategory(
                         MessageState(stringResource(R.string.nothing_matches, query))
                     }
                 }
-                itemsIndexed(
-                    items = items,
-                    key = { index, item ->
-                        "apple-library-category:row:$index:${item.browseId ?: item.videoId ?: item.title}"
-                    },
-                ) { index, item ->
-                    AppleLibraryListRow(
-                        item = item,
-                        onClick = { onItemClick(item) },
-                        onLongPress = onItemLongPress?.let { { it(item) } },
-                    )
-                    if (index < items.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = PAGE_GUTTER + 68.dp),
-                            thickness = 0.5.dp,
-                            color = palette.divider,
+                if (posterGrid) {
+                    itemsIndexed(
+                        items = items.chunked(3),
+                        key = { index, row ->
+                            "apple-library-category:grid:$index:${row.first().browseId ?: row.first().title}"
+                        },
+                    ) { _, row ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            row.forEach { item ->
+                                AppleLibraryPosterCard(
+                                    item = item,
+                                    onClick = { onItemClick(item) },
+                                    onLongPress = onItemLongPress?.let { { it(item) } },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                } else {
+                    itemsIndexed(
+                        items = items,
+                        key = { index, item ->
+                            "apple-library-category:row:$index:${item.browseId ?: item.videoId ?: item.title}"
+                        },
+                    ) { index, item ->
+                        AppleLibraryListRow(
+                            item = item,
+                            onClick = { onItemClick(item) },
+                            onLongPress = onItemLongPress?.let { { it(item) } },
                         )
+                        if (index < items.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = PAGE_GUTTER + 68.dp),
+                                thickness = 0.5.dp,
+                                color = palette.divider,
+                            )
+                        }
                     }
                 }
             }
