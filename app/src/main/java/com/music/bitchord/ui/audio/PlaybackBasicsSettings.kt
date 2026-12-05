@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SignalCellularAlt
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -17,6 +20,7 @@ import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.playback.audio.drivers.DsdOutputMode
+import com.music.bitchord.ui.screens.audioQualityLabel
 
 /**
  * Streaming and format basics shown on the Audio quality page. Driver
@@ -27,6 +31,7 @@ import com.music.bitchord.playback.audio.drivers.DsdOutputMode
 internal fun PlaybackBasicsSettings(
     onSources: () -> Unit,
     onRequestSeamlessUpgrade: () -> Unit,
+    onPickQuality: (com.music.bitchord.ui.screens.QualityTarget) -> Unit,
 ) {
     val offlineOn by AppSettings.offlineMode.collectAsStateWithLifecycle()
     val detectedOffline by AppSettings.effectiveOffline.collectAsStateWithLifecycle()
@@ -34,6 +39,9 @@ internal fun PlaybackBasicsSettings(
     val loudnessSpeaker by AppSettings.loudnessOffOnSpeaker.collectAsStateWithLifecycle()
     val seamless by AppSettings.seamlessQualityUpgrade.collectAsStateWithLifecycle()
     val autoUpgrade by AppSettings.effectiveAutoUpgradeLocalStorage.collectAsStateWithLifecycle()
+    val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
+    val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
+    val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
     val dsdOutputMode by AppSettings.dsdOutputMode.collectAsStateWithLifecycle()
     val bitPerfect by AppSettings.bitPerfect.collectAsStateWithLifecycle()
@@ -58,6 +66,22 @@ internal fun PlaybackBasicsSettings(
             trailing = {
                 Switch(checked = offlineOn, onCheckedChange = AppSettings::setOfflineMode)
             },
+        )
+        com.music.bitchord.ui.screens.RowDivider()
+        com.music.bitchord.ui.screens.SettingsRow(
+            icon = Icons.Rounded.Wifi,
+            title = stringResource(R.string.on_wifi),
+            badge = stringResource(R.string.in_use).takeIf { metered == false },
+            value = wifiQuality.audioQualityLabel(),
+            onClick = { onPickQuality(com.music.bitchord.ui.screens.QualityTarget.WIFI) },
+        )
+        com.music.bitchord.ui.screens.RowDivider()
+        com.music.bitchord.ui.screens.SettingsRow(
+            icon = Icons.Rounded.SignalCellularAlt,
+            title = stringResource(R.string.on_mobile_data),
+            badge = stringResource(R.string.in_use).takeIf { metered == true },
+            value = cellularQuality.audioQualityLabel(),
+            onClick = { onPickQuality(com.music.bitchord.ui.screens.QualityTarget.CELLULAR) },
         )
         com.music.bitchord.ui.screens.RowDivider()
         com.music.bitchord.ui.screens.SettingsRow(

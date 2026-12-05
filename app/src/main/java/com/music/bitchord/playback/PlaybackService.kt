@@ -8566,31 +8566,36 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * Replaces the output provider on the sinks already attached to both
-     * players. [DefaultAudioSink.setAudioOutputProvider] flushes the old
-     * output and configures the replacement on the next buffer, so the
-     * player, decoder, queue and playhead survive the switch.
+     * Replaces the output provider on the audible player. The idle player's
+     * provider reads the current driver when it next configures a track, so it
+     * does not need to be flushed here. [DefaultAudioSink.setAudioOutputProvider]
+     * flushes the old output and configures the replacement on the next
+     * buffer, so the decoder, queue and playhead survive the switch.
      */
     private fun switchOutputProviderLive(): Boolean {
-        val sinks = listOfNotNull(liveSinkA, liveSinkB)
-        if (sinks.isEmpty()) return false
+        val allSinks = listOfNotNull(liveSinkA, liveSinkB)
+        if (allSinks.isEmpty()) return false
+        // Move only the player the listener can hear. The idle player's
+        // provider reads AppSettings.outputDriver when it next configures a
+        // track, so it follows the new driver without being flushed now.
+        val sinks = allSinks.filter { it.player === player }.ifEmpty { allSinks }
         var queued = false
         sinks.forEach { live ->
             val owner = live.player ?: return@forEach
             val looper = runCatching { owner.playbackLooper }.getOrNull() ?: return@forEach
+            val next = live.providerFactory()
+            val leaving = live.provider
+            // Stop the outgoing endpoint here, before the sink swap. Waiting
+            // for the playback thread to run the same stop cost up to a full
+            // renderer buffer; the write guard treats any in-flight buffer as
+            // not consumed, and the swap below flushes it.
+            if (runCatching { leaving.stopForSwitch() }.isFailure) return@forEach
             queued = true
-            // The sink is owned by the playback thread. A direct call from the
-            // main thread raced an in-flight write; calling it here, at the
-            // front of the queue, swaps between renderer iterations.
+            // The sink itself is still owned by the playback thread.
             Handler(looper).postAtFrontOfQueue {
-                val next = live.providerFactory()
                 runCatching {
-                    // Flush and stop the endpoint the sink is leaving before
-                    // the replacement opens. RequestStop alone let AAudio play
-                    // out its queued buffer for seconds under the new driver.
-                    live.provider.stopForSwitch()
                     live.sink.setAudioOutputProvider(next)
-                    live.provider = next
+                    if (live.provider === leaving) live.provider = next
                 }.onSuccess {
                     TrackLog.i(
                         "AUDIO_OUT",

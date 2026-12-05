@@ -111,7 +111,7 @@ class NativeAudioOutputTest {
     }
 
     @Test
-    fun `release is idempotent and later writes fail closed`() {
+    fun `release is idempotent and later writes are not consumed`() {
         val backend = FakeBackend()
         val output = output(backend)
         val listener = RecordingListener()
@@ -122,11 +122,10 @@ class NativeAudioOutputTest {
         assertEquals(1, backend.releaseCount)
         assertEquals(1, listener.released)
         assertTrue(output.telemetry().released)
-        val error = expectWriteError {
-            output.write(ByteBuffer.allocateDirect(spec.frameBytes), spec.frameBytes, 0)
-        }
-        assertEquals(NativeFailure.RELEASED, error.errorCode)
-        assertFalse(error.isRecoverable)
+        // A live driver switch detaches the handle before the renderer has
+        // swapped providers. The pending buffer must be reported as not
+        // consumed, not raised as a write failure.
+        assertFalse(output.write(ByteBuffer.allocateDirect(spec.frameBytes), spec.frameBytes, 0))
     }
 
     @Test

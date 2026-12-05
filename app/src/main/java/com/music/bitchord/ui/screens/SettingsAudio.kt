@@ -70,6 +70,7 @@ internal fun AudioSettings(
     PlaybackBasicsSettings(
         onSources = onSources,
         onRequestSeamlessUpgrade = { sheets.showSeamlessUpgradeConfirmation = true },
+        onPickQuality = { sheets.pickingQuality = it },
     )
 }
 
@@ -94,6 +95,10 @@ private fun AudioQuality.localizedLabel(): String = stringResource(
         AudioQuality.DOLBY -> R.string.dolby_atmos
     },
 )
+
+/** Label for the streaming ceiling rows on the Audio quality page. */
+@Composable
+internal fun AudioQuality.audioQualityLabel(): String = localizedLabel()
 
 /** The quality options for one connection, with what each costs in data. */
 @Composable

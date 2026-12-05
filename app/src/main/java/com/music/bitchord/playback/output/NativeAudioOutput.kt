@@ -74,6 +74,14 @@ class NativeAudioOutput internal constructor(
     @Synchronized
     @Throws(AudioOutput.WriteException::class)
     override fun write(buffer: ByteBuffer, bytes: Int, presentationTimeUs: Long): Boolean {
+        // A live switch detaches the handle on the main thread before the
+        // playback thread has swapped providers. Treat the pending buffer as
+        // not consumed instead of failing the whole renderer; the sink flush
+        // that follows discards it and the next write goes to the new output.
+        if (released || nativeHandle == 0L) {
+            writePending = true
+            return false
+        }
         val handle = activeHandleForWrite()
         // Media3's integer is an encoded access-unit count, not a PCM byte
         // count. Like AudioTrackAudioOutput, PCM consumes buffer.remaining().
