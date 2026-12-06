@@ -7216,10 +7216,12 @@ private fun RootOverlays(
                 }
             },
             onOpenPlaylist = { playlist ->
-                if (playlist.id.isNotBlank()) {
+                val playlistId = playlist.catalogId?.takeIf { it.isNotBlank() }
+                    ?: playlist.id
+                if (playlistId.isNotBlank()) {
                     viewModel.dismissApplePersonProfile()
                     viewModel.openDetail(
-                        browseId = com.music.bitchord.data.apple.AppleSources.CPAGE_PREFIX + playlist.id,
+                        browseId = com.music.bitchord.data.apple.AppleSources.CPAGE_PREFIX + playlistId,
                         title = playlist.title.ifBlank { "Shared playlist" },
                         subtitle = playlist.curatorName.orEmpty(),
                         thumbnailUrl = playlist.artworkURL,
