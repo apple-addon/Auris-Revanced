@@ -112,8 +112,9 @@ class PawsHostRuntime(
                 "device=${Build.MANUFACTURER}/${Build.MODEL} sdk=${Build.VERSION.SDK_INT} " +
                 "abi=${Build.SUPPORTED_ABIS.firstOrNull()}",
         )
-        check(Build.SUPPORTED_ABIS.firstOrNull() == "arm64-v8a") {
-            "PAWS PCM output currently supports arm64-v8a only; ARMv7 has no verified native_get_samples address"
+        check(Build.SUPPORTED_ABIS.any { it == "arm64-v8a" }) {
+            "PAWS PCM output requires an arm64-v8a ABI; supported=" +
+                Build.SUPPORTED_ABIS.joinToString(",")
         }
         // Arm the post-DSP SINK_TAP against the exact packaged core library. The bridge
         // agent owns the native side; here we only hand over path + expected SHA-256.

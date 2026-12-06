@@ -353,7 +353,7 @@ object PerfMonitor {
         val playable = DeviceCodecs.playsDolbyAtmos
         when {
             hardware -> "hardware decoder"
-            playable -> "software only — the lossless copy is played instead"
+            playable -> "software only — decoded with the bundled FFmpeg E-AC-3 decoder"
             else -> "no decoder — the spatial mix is never asked for"
         }
     }.getOrDefault("unknown")

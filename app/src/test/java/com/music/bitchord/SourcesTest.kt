@@ -969,15 +969,18 @@ class SourcesTest {
     }
 
     /**
-     * A phone with no hardware Dolby decoder does not get the spatial mix.
+     * A software Dolby decoder still gets the spatial mix when the listener
+     * picked the Dolby rung.
      *
-     * E-AC-3 in six channels, decoded in software, costs whole cores for as
-     * long as it plays — and that is the one thing in the app that burns CPU
-     * while the screen is off and nothing is happening. The rung's own
-     * fallback is the lossless walk, so that is what it falls back to.
+     * E-AC-3 in six channels decoded in software costs more CPU than a
+     * hardware decoder, but the app bundles FFmpeg precisely so the rung can
+     * work on those phones. Silently substituting Lossless made the picker a
+     * lie; the rung's fallback to lossless remains for tracks with no Atmos
+     * master, not for devices without a hardware decoder.
      */
     @Test
-    fun `the Dolby Atmos rung falls back to lossless when the decoder is software only`() {
+    fun `the Dolby Atmos rung uses the software decoder when hardware is absent`() {
+        DeviceCodecs.forced = true
         DeviceCodecs.forcedHardware = false
         val wifi = AppSettings.audioQualityWifi.value
         val cellular = AppSettings.audioQualityCellular.value
@@ -986,10 +989,11 @@ class SourcesTest {
         AppSettings.audioQualityWifi.value = AudioQuality.DOLBY
         try {
             val request = SourceResolver.requestForNow()
-            assertEquals(StreamRequest.Lossless, request)
-            assertFalse(request.wantsAtmos)
+            assertEquals(StreamRequest.Atmos, request)
+            assertTrue(request.wantsAtmos)
             assertTrue(request.wantsLossless)
         } finally {
+            DeviceCodecs.forced = null
             DeviceCodecs.forcedHardware = null
             AppSettings.audioQualityWifi.value = wifi
             AppSettings.audioQualityCellular.value = cellular

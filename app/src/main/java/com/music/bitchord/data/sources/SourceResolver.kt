@@ -82,17 +82,18 @@ object SourceResolver {
             // fallback is the lossless walk — a track with no Atmos master must
             // still play its FLAC.
             //
-            // And a phone with no hardware Dolby decoder does not get the
-            // spatial mix at all: E-AC-3 in six channels, decoded in software,
-            // costs whole cores for as long as it plays, and that is the one
-            // thing in the app that burns CPU while the screen is off and
-            // nothing is happening. The rung's own fallback is the lossless
-            // walk, so that is what it falls back to.
+            // A software E-AC-3 decoder is enough to honour an explicit Dolby
+            // rung.  It costs more CPU than hardware, but silently replacing
+            // the rung the listener picked with Lossless is worse: the app
+            // already offers the rung because the bundled FFmpeg decoder can
+            // play it.  Only a device with no decoder at all is refused.
             ceiling == AudioQuality.DOLBY -> {
-                if (DeviceCodecs.decodesAtmosInHardware) {
+                if (DeviceCodecs.playsDolbyAtmos) {
+                    if (!DeviceCodecs.decodesAtmosInHardware) {
+                        warnAtmosIsSoftwareOnly()
+                    }
                     StreamRequest.Atmos
                 } else {
-                    warnAtmosIsSoftwareOnly()
                     StreamRequest.Lossless
                 }
             }
@@ -103,12 +104,12 @@ object SourceResolver {
     }
 
     /**
-     * Says once that the immersive mix was passed over, and why.
+     * Says once that the immersive mix is being decoded in software.
      *
      * Asked every time a stream is resolved, which is often enough to be
-     * noise, and important enough not to be silent: the listener picked the
-     * Dolby rung and is getting the lossless file instead, and the reason is
-     * the phone rather than the app.
+     * noise, and useful enough not to be silent: the listener picked the
+     * Dolby rung on a phone with no hardware E-AC-3 decoder, so the bundled
+     * FFmpeg decoder will use more CPU.  It is still the rung they asked for.
      */
     @Volatile
     private var warnedAtmosSoftwareOnly = false
@@ -118,8 +119,8 @@ object SourceResolver {
         warnedAtmosSoftwareOnly = true
         TrackLog.w(
             TAG,
-            "Dolby Atmos has no hardware decoder on this device; playing the lossless copy " +
-                "instead of decoding E-AC-3 in software, which costs whole cores",
+            "Dolby Atmos has no hardware decoder on this device; playing the " +
+                "software-decoded E-AC-3 mix instead of silently falling back to lossless",
         )
     }
 
@@ -1488,7 +1489,7 @@ object SourceResolver {
      * for the spatial mix — passes it in instead.
      */
     private fun atmosWanted(): Boolean =
-        DeviceCodecs.decodesAtmosInHardware && AppSettings.wantsDolbyAtmos
+        DeviceCodecs.playsDolbyAtmos && AppSettings.wantsDolbyAtmos
 
     private suspend fun streamBest(
         source: MusicSource,
