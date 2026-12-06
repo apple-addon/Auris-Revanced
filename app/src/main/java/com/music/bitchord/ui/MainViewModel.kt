@@ -912,12 +912,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * One public Apple Music person, opened inside the app.
+     * One Apple Music person, opened inside the app.
      *
-     * Apple exposes a read-only profile document by handle or `sp.` id. The
-     * follower graph and follow action need Apple's per-request signature and
-     * stay out of scope; the dialog says so rather than offering a dead
-     * button.
+     * The addon returns the read-only profile plus the signed follower/following
+     * and shared-playlist graph. The follow/unfollow mutation is not exposed.
      */
     private val _applePersonProfile =
         MutableStateFlow<UiState<AppleSocialProfile>?>(null)

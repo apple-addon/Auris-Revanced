@@ -2,6 +2,7 @@ package com.music.bitchord.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -40,23 +42,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
+import com.music.bitchord.data.apple.AppleSocialPlaylist
 import com.music.bitchord.data.apple.AppleSocialProfile
+import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.UiState
+import com.music.bitchord.data.model.artworkAt
 
 /**
  * One Apple Music person, read-only and inside the app.
  *
- * Apple publishes the profile document by handle or `sp.` id, but the
- * follower graph and the follow action need Apple's per-request action
- * signature. This dialog therefore shows exactly what is readable, says what
- * is not, and keeps "Open in Apple Music" as an optional way to the social
- * actions Apple keeps behind its own client.
+ * The addon signs the follower/following and shared-playlist reads server-side,
+ * so this dialog shows the counts, first-page lists, and playlists Apple
+ * returned. Follow/unfollow stays out of the app: the single signed mutation
+ * probe was rejected by Apple, and no fake follow button is shown.
  */
 @Composable
 fun ApplePersonProfileDialog(
     state: UiState<AppleSocialProfile>,
     onDismiss: () -> Unit,
     onOpenExternally: (AppleSocialProfile) -> Unit,
+    onOpenPlaylist: (AppleSocialPlaylist) -> Unit = {},
     onRetry: (() -> Unit)? = null,
 ) {
     Dialog(
@@ -109,6 +114,7 @@ fun ApplePersonProfileDialog(
                 is UiState.Success -> PersonProfile(
                     profile = state.data,
                     onOpenExternally = onOpenExternally,
+                    onOpenPlaylist = onOpenPlaylist,
                 )
             }
         }
@@ -119,6 +125,7 @@ fun ApplePersonProfileDialog(
 private fun PersonProfile(
     profile: AppleSocialProfile,
     onOpenExternally: (AppleSocialProfile) -> Unit,
+    onOpenPlaylist: (AppleSocialPlaylist) -> Unit,
 ) {
     val name = profile.name.ifBlank {
         profile.handle.ifBlank { "Apple Music person" }
@@ -215,10 +222,11 @@ private fun PersonProfile(
         Spacer(Modifier.height(22.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(Modifier.height(18.dp))
+        SocialGraphSection(profile = profile, onOpenPlaylist = onOpenPlaylist)
+        Spacer(Modifier.height(18.dp))
         Text(
-            text = "This page is read-only. Apple Music does not expose the follower list " +
-                "or the follow action to account tokens; those requests carry Apple's " +
-                "per-request signature.",
+            text = "Read-only. The follow action needs Apple's own client; the one signed " +
+                "probe was rejected by Apple, so this page does not offer it.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -230,6 +238,168 @@ private fun PersonProfile(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text("Open in Apple Music")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SocialGraphSection(
+    profile: AppleSocialProfile,
+    onOpenPlaylist: (AppleSocialPlaylist) -> Unit,
+) {
+    val counts = when {
+        profile.followerCount != null && profile.followingCount != null ->
+            "${profile.followerCount} followers · ${profile.followingCount} following"
+        profile.followersAvailable || profile.followingAvailable ->
+            "Follower counts unavailable"
+        else -> null
+    }
+    if (counts != null) {
+        Text(
+            text = counts,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(12.dp))
+    }
+    if (profile.followers.isNotEmpty()) {
+        SocialListSection(title = "Followers", people = profile.followers)
+    }
+    if (profile.following.isNotEmpty()) {
+        SocialListSection(title = "Following", people = profile.following)
+    }
+    if (profile.sharedPlaylists.isNotEmpty()) {
+        Text(
+            text = "Shared playlists",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.height(8.dp))
+        profile.sharedPlaylists.forEach { playlist ->
+            SharedPlaylistRow(playlist = playlist, onClick = { onOpenPlaylist(playlist) })
+        }
+    }
+}
+
+@Composable
+private fun SocialListSection(title: String, people: List<AppleSocialProfile>) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onBackground,
+        fontWeight = FontWeight.SemiBold,
+    )
+    Spacer(Modifier.height(8.dp))
+    people.forEach { person ->
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (person.artworkURL != null) {
+                    AsyncImage(
+                        model = person.artworkURL.artworkAt(ROW_ART_PX),
+                        contentDescription = person.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(
+                        Icons.Rounded.People,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.size(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = person.name.ifBlank { person.handle.ifBlank { "Apple Music person" } },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (person.handle.isNotBlank()) {
+                    Text(
+                        text = "@${person.handle}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun SharedPlaylistRow(
+    playlist: AppleSocialPlaylist,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = playlist.id.isNotBlank(), onClick = onClick)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (playlist.artworkURL != null) {
+                AsyncImage(
+                    model = playlist.artworkURL.artworkAt(ROW_ART_PX),
+                    contentDescription = playlist.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    Icons.Rounded.People,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        Spacer(Modifier.size(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = playlist.title.ifBlank { "Shared playlist" },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val subtitle = playlist.curatorName?.takeIf { it.isNotBlank() }
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

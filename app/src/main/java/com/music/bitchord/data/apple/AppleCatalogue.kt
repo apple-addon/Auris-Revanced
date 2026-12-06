@@ -1184,6 +1184,36 @@ data class AppleSocialProfile(
     @kotlinx.serialization.SerialName("acceptedTerms") val acceptedTerms: List<String> = emptyList(),
     @kotlinx.serialization.SerialName("collaborationAllowed") val collaborationAllowed: Boolean = false,
     @kotlinx.serialization.SerialName("canCollaborate") val canCollaborate: Boolean = false,
+    /**
+     * Signed read-only graph fields. Counts stay null when Apple did not
+     * return a complete page, so the UI never turns a partial page into a
+     * made-up total.
+     */
+    @kotlinx.serialization.SerialName("followerCount") val followerCount: Int? = null,
+    @kotlinx.serialization.SerialName("followingCount") val followingCount: Int? = null,
+    @kotlinx.serialization.SerialName("sharedPlaylistCount") val sharedPlaylistCount: Int? = null,
+    @kotlinx.serialization.SerialName("followers") val followers: List<AppleSocialProfile> = emptyList(),
+    @kotlinx.serialization.SerialName("following") val following: List<AppleSocialProfile> = emptyList(),
+    @kotlinx.serialization.SerialName("sharedPlaylists") val sharedPlaylists: List<AppleSocialPlaylist> = emptyList(),
+    @kotlinx.serialization.SerialName("followersNext") val followersNext: String? = null,
+    @kotlinx.serialization.SerialName("followingNext") val followingNext: String? = null,
+    @kotlinx.serialization.SerialName("sharedPlaylistsNext") val sharedPlaylistsNext: String? = null,
+    @kotlinx.serialization.SerialName("followersAvailable") val followersAvailable: Boolean = false,
+    @kotlinx.serialization.SerialName("followingAvailable") val followingAvailable: Boolean = false,
+    @kotlinx.serialization.SerialName("sharedPlaylistsAvailable") val sharedPlaylistsAvailable: Boolean = false,
+)
+
+/** One shared Apple Music playlist on a social profile. */
+@kotlinx.serialization.Serializable
+data class AppleSocialPlaylist(
+    @kotlinx.serialization.SerialName("id") val id: String = "",
+    @kotlinx.serialization.SerialName("type") val type: String = "playlist",
+    @kotlinx.serialization.SerialName("title") val title: String = "",
+    @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
+    @kotlinx.serialization.SerialName("url") val url: String? = null,
+    @kotlinx.serialization.SerialName("curatorName") val curatorName: String? = null,
+    @kotlinx.serialization.SerialName("playlistType") val playlistType: String? = null,
+    @kotlinx.serialization.SerialName("catalogId") val catalogId: String? = null,
 )
 
 @kotlinx.serialization.Serializable

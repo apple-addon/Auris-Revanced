@@ -7215,6 +7215,17 @@ private fun RootOverlays(
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 }
             },
+            onOpenPlaylist = { playlist ->
+                if (playlist.id.isNotBlank()) {
+                    viewModel.dismissApplePersonProfile()
+                    viewModel.openDetail(
+                        browseId = com.music.bitchord.data.apple.AppleSources.CPAGE_PREFIX + playlist.id,
+                        title = playlist.title.ifBlank { "Shared playlist" },
+                        subtitle = playlist.curatorName.orEmpty(),
+                        thumbnailUrl = playlist.artworkURL,
+                    )
+                }
+            },
         )
     }
     viewModel.appleTvShow.collectAsStateWithLifecycle().value?.let { showState ->

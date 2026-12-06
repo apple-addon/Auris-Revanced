@@ -58,13 +58,9 @@ import com.music.bitchord.ui.components.PAGE_GUTTER
 /**
  * Apple Music's People surface.
  *
- * Apple exposes the signed-in account's own profile and a profile search, but
- * not the follower graph or the follow action: those requests carry Apple's
- * per-request action signature, which the addon cannot mint from account
- * tokens. This screen therefore does the two things the API really supports —
- * read the account profile and search public profiles — and opens the chosen
- * profile in Apple Music for the social actions Apple keeps behind its own
- * client.
+ * The addon signs the read-only follower/following and shared-playlist requests
+ * server-side, so the account card and person dialog can show the counts and
+ * lists Apple returns. The follow action itself stays in Apple's own client.
  */
 @Composable
 fun ApplePeopleScreen(
@@ -255,6 +251,16 @@ private fun AccountProfileCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (profile.followerCount != null && profile.followingCount != null) {
+                        Text(
+                            text = "${profile.followerCount} followers · ${profile.followingCount} following" +
+                                (profile.sharedPlaylistCount?.let { " · $it shared playlists" } ?: ""),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 if (profile.url != null) {
                     TextButton(onClick = { onOpen(profile) }) { Text("Open") }
@@ -262,8 +268,8 @@ private fun AccountProfileCard(
             }
             if (state.data.needsAppleFriends) {
                 Text(
-                    text = "Profile search works. Following and collaboration need Apple Music Friends " +
-                        "enabled once in Apple Music.",
+                    text = "Profile search and the signed graph reads work. Collaboration still needs " +
+                        "Apple Music Friends enabled once in Apple Music.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
