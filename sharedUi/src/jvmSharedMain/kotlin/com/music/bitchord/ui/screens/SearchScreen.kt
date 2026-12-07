@@ -1,9 +1,6 @@
 package com.music.bitchord.ui.screens
 
 import com.music.bitchord.ui.components.AppleLargeTitle
-import com.music.bitchord.ui.components.AppleLibraryCategoryRow
-import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.Tv
 import com.music.bitchord.ui.components.contextClick
 import androidx.compose.ui.unit.Dp
 import com.music.bitchord.sharedui.resources.*
@@ -157,10 +154,6 @@ fun SearchScreen(
     /** Apple's genre wall, shown where the page is otherwise empty. */
     genres: List<GenreTile> = emptyList(),
     onGenreClick: (GenreTile) -> Unit = {},
-    /** Apple Music's separate profile search, when the Apple source is active. */
-    onOpenPeople: (() -> Unit)? = null,
-    /** Apple TV+'s catalogue, when the Apple source is active. */
-    onOpenTvPlus: (() -> Unit)? = null,
     /**
      * The catalogue beneath the genre wall, drawn only while the field is at
      * rest. Once the field is tapped the page is about the search — history,
@@ -188,6 +181,8 @@ fun SearchScreen(
     showField: Boolean = true,
     /** Apple's large Search title above the field. Null on the other looks. */
     title: String? = null,
+    /** Draw Apple's 15sp underlined result tabs instead of the pill filters. */
+    appleTabs: Boolean = false,
     /**
      * Whether the page is searching the device's Local Music folder instead of
      * YouTube. The phone's top bar flips this; the desktop never does.
@@ -312,6 +307,7 @@ fun SearchScreen(
                     filter = filter,
                     onFilterChange = onFilterChange,
                     availableFilters = availableFilters,
+                    appleStyle = appleTabs,
                 )
             }
         }
@@ -375,24 +371,6 @@ fun SearchScreen(
                             item { MessageState(stringResource(Res.string.search_empty)) }
                         }
                     }
-                    if (!searching && onOpenTvPlus != null) {
-                        item(key = "search:tvplus") {
-                            AppleLibraryCategoryRow(
-                                label = "Apple TV+",
-                                icon = Icons.Rounded.Tv,
-                                onClick = onOpenTvPlus,
-                            )
-                        }
-                    }
-                    if (!searching && onOpenPeople != null) {
-                        item(key = "search:people") {
-                            AppleLibraryCategoryRow(
-                                label = "People",
-                                icon = Icons.Rounded.People,
-                                onClick = onOpenPeople,
-                            )
-                        }
-                    }
                     if (!searching && genres.isNotEmpty()) {
                         itemsIndexed(
                             items = genres.chunked(2),
@@ -431,7 +409,10 @@ fun SearchScreen(
                                         top = 16.dp,
                                         bottom = 6.dp,
                                     ),
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontSize = AppleTokens.SectionTitleSize,
+                                        fontWeight = FontWeight.Bold,
+                                    ),
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                             }
@@ -501,6 +482,12 @@ internal data class SearchPresentation(
  * Everything the result list needs from one snapshot, partitioned in one pass.
  * The unfiltered page is useful only when its mixed result types are readable at a glance.
  */
+private const val APPLE_MUSIC_VIDEO_PREFIX = "apple:mv:"
+private const val APPLE_STATION_PREFIX = "apple:station:"
+private const val APPLE_CURATOR_PREFIX = "apple:curator:"
+private const val APPLE_MULTIROOM_PREFIX = "apple:multiroom:"
+private const val APPLE_VIDEO_EXTRA_PREFIX = "apple:videoextra:"
+
 internal fun searchPresentation(rows: List<SearchResult>, filter: SearchFilter): SearchPresentation {
     val tracks = mutableListOf<Song>()
     var topResult: SearchResult.TopTrack? = null
@@ -508,6 +495,11 @@ internal fun searchPresentation(rows: List<SearchResult>, filter: SearchFilter):
     val artists = mutableListOf<SearchResult>()
     val albums = mutableListOf<SearchResult>()
     val playlists = mutableListOf<SearchResult>()
+    val videos = mutableListOf<SearchResult>()
+    val stations = mutableListOf<SearchResult>()
+    val curators = mutableListOf<SearchResult>()
+    val categories = mutableListOf<SearchResult>()
+    val videoExtras = mutableListOf<SearchResult>()
     val more = mutableListOf<SearchResult>()
     rows.forEach { row ->
         when (row) {
@@ -519,21 +511,36 @@ internal fun searchPresentation(rows: List<SearchResult>, filter: SearchFilter):
                 tracks += row.song
                 songs += row
             }
-            is SearchResult.Browse -> when (row.item.type) {
-                BrowseType.ARTIST -> artists += row
-                BrowseType.ALBUM -> albums += row
-                BrowseType.PLAYLIST -> playlists += row
-                BrowseType.OTHER -> more += row
-                BrowseType.PODCAST -> Unit
+            is SearchResult.Browse -> when {
+                row.item.type == BrowseType.ARTIST -> artists += row
+                row.item.type == BrowseType.ALBUM -> albums += row
+                row.item.type == BrowseType.PLAYLIST -> playlists += row
+                // Apple's mixed All page keeps each catalogue kind in its own
+                // section. The addon tags them by the page prefix they open,
+                // because they all arrive as the same BrowseItem type.
+                row.item.browseId.startsWith(APPLE_MUSIC_VIDEO_PREFIX) -> videos += row
+                row.item.browseId.startsWith(APPLE_STATION_PREFIX) -> stations += row
+                row.item.browseId.startsWith(APPLE_CURATOR_PREFIX) -> curators += row
+                row.item.browseId.startsWith(APPLE_MULTIROOM_PREFIX) -> categories += row
+                row.item.browseId.startsWith(APPLE_VIDEO_EXTRA_PREFIX) -> videoExtras += row
+                row.item.type == BrowseType.PODCAST -> Unit
+                else -> more += row
             }
         }
     }
     val sections = if (filter == SearchFilter.ALL) {
+        // Apple's All page: one query, then the relevant catalogue sections
+        // in the same order the old filter boxes use.
         listOf(
-            SearchSection("Songs", songs),
             SearchSection("Artists", artists),
             SearchSection("Albums", albums),
+            SearchSection("Songs", songs),
             SearchSection("Playlists", playlists),
+            SearchSection("Music Videos", videos),
+            SearchSection("Stations", stations),
+            SearchSection("Curators", curators),
+            SearchSection("Categories", categories),
+            SearchSection("Video Extras", videoExtras),
             SearchSection("More", more),
         ).filter { it.rows.isNotEmpty() }
     } else {
@@ -612,8 +619,11 @@ private fun TopResultCard(
             .contextClick(onLongPress),
     ) {
         Text(
-            text = "Top result",
-            style = MaterialTheme.typography.labelLarge,
+            text = "Top Results",
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontSize = AppleTokens.SectionTitleSize,
+                fontWeight = FontWeight.Bold,
+            ),
             color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.height(10.dp))
@@ -1005,6 +1015,19 @@ private fun RecentSearchEntityRow(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() -> Unit)? = null) {
+    // Apple's video results are landscape lockups, not square album rows.
+    val video = item.browseId.startsWith("apple:mv:") ||
+        item.browseId.startsWith("apple:videoextra:")
+    val shape = if (item.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(8.dp)
+    val subtitle = when {
+        item.browseId.startsWith("apple:videoextra:") && item.subtitle.isNotBlank() ->
+            "Video Extras \u00b7 ${item.subtitle}"
+        item.browseId.startsWith("apple:mv:") && item.subtitle.isNotBlank() ->
+            "Music Video \u00b7 ${item.subtitle}"
+        else -> item.subtitle.ifBlank {
+            item.type.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) }
+        }
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1016,16 +1039,19 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
         AsyncImage(
             model = item.thumbnailUrl.artworkAt(ROW_ART_PX),
             contentDescription = null,
+            contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(52.dp)
-                .clip(
-                    if (item.type == BrowseType.ARTIST) CircleShape
-                    else RoundedCornerShape(8.dp),
+                .then(
+                    if (video) {
+                        Modifier
+                            .width(112.dp)
+                            .aspectRatio(16f / 9f)
+                    } else {
+                        Modifier.size(52.dp)
+                    },
                 )
-                .thumbnailBorder(
-                    if (item.type == BrowseType.ARTIST) CircleShape
-                    else RoundedCornerShape(8.dp),
-                )
+                .clip(shape)
+                .thumbnailBorder(shape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
         Spacer(Modifier.width(14.dp))
@@ -1038,7 +1064,7 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = item.subtitle.ifBlank { item.type.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } },
+                text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -1058,8 +1084,58 @@ private fun SearchFilterTabs(
     filter: SearchFilter,
     onFilterChange: (SearchFilter) -> Unit,
     availableFilters: List<SearchFilter> = SearchFilter.entries,
+    appleStyle: Boolean = false,
 ) {
     val haptics = rememberHaptics()
+    if (appleStyle) {
+        // content_layout_search2_results: a scrollable 15sp tab strip with a
+        // 2dp pink indicator, not the pill row used by the other sources.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .verticalShelfPassThrough()
+                .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            availableFilters.forEach { entry ->
+                val selected = entry == filter
+                val label = if (entry == SearchFilter.ALL) "Top Results" else entry.label
+                Column(
+                    modifier = Modifier
+                        .clickable {
+                            if (!selected) haptics.play(Haptic.Select)
+                            onFilterChange(entry)
+                        }
+                        .padding(bottom = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = AppleTokens.SubheadSize,
+                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                        ),
+                        color = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(2.dp)
+                            .background(
+                                if (selected) MaterialTheme.colorScheme.primary
+                                else Color.Transparent,
+                            ),
+                    )
+                }
+            }
+        }
+        return
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1194,6 +1270,10 @@ data class GenreTile(
     val artworkUrl: String? = null,
     /** The curator id behind the tile, when the addon published one. */
     val id: String = "",
+    /** "curator", "editorial", "playlist" or "replay". */
+    val kind: String = "curator",
+    /** The Apple page an editorial or playlist tile opens. */
+    val url: String? = null,
 )
 
 /** Apple's tile palette, used when the addon has no artwork for a genre. */
@@ -1209,6 +1289,16 @@ private val GENRE_COLORS = listOf(
 )
 
 private fun genreBrush(name: String): Brush {
+    if (name.startsWith("Replay ")) {
+        return Brush.linearGradient(
+            listOf(
+                Color(0xFFFFB800),
+                Color(0xFFE4405F),
+                Color(0xFF7A5CE0),
+                Color(0xFF00C6FF),
+            ),
+        )
+    }
     val hash = name.hashCode()
     val first = GENRE_COLORS[(hash and 0x7fffffff) % GENRE_COLORS.size]
     val second = GENRE_COLORS[((hash / 7) and 0x7fffffff) % GENRE_COLORS.size]

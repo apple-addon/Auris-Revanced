@@ -279,10 +279,14 @@ fun SongActionsSheet(
     // its ink has to be the artwork's ink — the same white-or-near-black the
     // player draws its own chrome in, or a label would vanish into a bright
     // sleeve.
+    val applePagePalette by AppSettings.applePagePalette.collectAsStateWithLifecycle()
     val palette = if (menu) {
         neutralMenuPalette()
     } else {
-        rememberArtworkPalette(song.thumbnailUrl, artPx = ROW_ART_PX)
+        rememberArtworkPalette(
+            imageUrl = song.thumbnailUrl.takeIf { applePagePalette },
+            artPx = ROW_ART_PX,
+        )
     }
     val liked = likeStatus == LikeStatus.LIKE
     val disliked = likeStatus == LikeStatus.DISLIKE

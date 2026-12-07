@@ -169,7 +169,8 @@ fun AppleTvPlusScreen(
                         items = shelves,
                         key = { _, shelf -> "tvplus:shelf:${shelf.id}:${shelf.title}" },
                     ) { _, shelf ->
-                        if (shelf.title.equals("Featured", ignoreCase = true)) {
+                        val title = shelf.title.replace('\u00A0', ' ').trim()
+                        if (title.equals("Featured", ignoreCase = true)) {
                             TvPlusHeroShelf(shelf = shelf, onItemClick = onItemClick)
                         } else {
                             TvPlusShelfRow(shelf = shelf, onItemClick = onItemClick)
@@ -265,9 +266,13 @@ private fun TvPlusShelfRow(
     shelf: AppleTvPlusShelf,
     onItemClick: (AppleTvPlusItem) -> Unit,
 ) {
-    val ranked = shelf.title.startsWith("Top 10", ignoreCase = true)
+    // Apple's page uses a non-breaking space in "Top 10", so normalizing the
+    // title is what decides whether this shelf gets the ranked portrait card
+    // or the standard wide one.
+    val title = shelf.title.replace('\u00A0', ' ').trim()
+    val ranked = title.startsWith("Top 10", ignoreCase = true)
     Column(Modifier.fillMaxWidth()) {
-        AppleSectionHeader(title = shelf.title)
+        AppleSectionHeader(title = title)
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
@@ -280,7 +285,7 @@ private fun TvPlusShelfRow(
                 if (ranked) {
                     RankedTvPlusCard(item = item, rank = index + 1, onClick = { onItemClick(item) })
                 } else {
-                    WideTvPlusCard(item = item, onClick = { onItemClick(item) })
+                    PosterTvPlusCard(item = item, onClick = { onItemClick(item) })
                 }
             }
         }
@@ -336,27 +341,26 @@ private fun RankedTvPlusCard(
 }
 
 @Composable
-private fun WideTvPlusCard(
+private fun PosterTvPlusCard(
     item: AppleTvPlusItem,
     onClick: () -> Unit,
 ) {
     Column(
         modifier = Modifier
-            .width(238.dp)
+            .width(150.dp)
             .clickable(onClick = onClick),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(16f / 9f)
+                .aspectRatio(2f / 3f)
                 .clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
-            val art = item.wideArtworkURL ?: item.artworkURL
-            if (art != null) {
+            if (item.artworkURL != null) {
                 AsyncImage(
-                    model = art,
+                    model = item.artworkURL,
                     contentDescription = item.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),

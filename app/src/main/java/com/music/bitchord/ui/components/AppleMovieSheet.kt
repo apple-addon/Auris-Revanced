@@ -2,21 +2,25 @@ package com.music.bitchord.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,11 +35,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.ui.player.MeshGradientBackground
+import com.music.bitchord.ui.player.rememberArtworkColors
 
 /**
  * One Apple Music movie, concert or documentary before it starts.
@@ -59,11 +66,26 @@ fun AppleMovieSheet(
         ),
     ) {
         BackHandler(onBack = onDismiss)
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-        ) {
+        val mesh = rememberArtworkColors(item.thumbnailUrl)
+        Box(Modifier.fillMaxSize()) {
+            MeshGradientBackground(
+                palette = mesh,
+                modifier = Modifier.fillMaxSize(),
+                trackKey = item.browseId ?: item.title,
+                animated = false,
+                blurRadius = 80.dp,
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.10f),
+                            0.55f to Color.Black.copy(alpha = 0.32f),
+                            1f to Color.Black.copy(alpha = 0.58f),
+                        ),
+                    ),
+            )
             Column(
                 Modifier
                     .fillMaxSize()
@@ -106,9 +128,13 @@ fun AppleMovieSheet(
                     Spacer(Modifier.height(14.dp))
                     Text(
                         text = item.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 34.sp,
+                            lineHeight = 38.sp,
+                            letterSpacing = (-0.6).sp,
+                        ),
+                        color = Color.White,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -116,25 +142,51 @@ fun AppleMovieSheet(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = item.subtitle,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp),
+                            color = Color.White.copy(alpha = 0.82f),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Spacer(Modifier.height(18.dp))
-                    Button(
-                        onClick = onPlay,
-                        modifier = Modifier.fillMaxWidth(),
+                    Box(
+                        modifier = Modifier
+                            .width(160.dp)
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White)
+                            .clickable(onClick = onPlay),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text("Play")
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            Icon(
+                                Icons.Rounded.PlayArrow,
+                                contentDescription = null,
+                                tint = Color.Black,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = "Play",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = Color.Black,
+                            )
+                        }
                     }
                     if (item.description.isNotBlank()) {
                         Spacer(Modifier.height(18.dp))
                         Text(
                             text = item.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 15.sp,
+                                lineHeight = 20.sp,
+                            ),
+                            color = Color.White.copy(alpha = 0.82f),
                         )
                     }
                 }
