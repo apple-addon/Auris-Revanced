@@ -92,7 +92,7 @@ object AppleMusicCanvas {
             // Some searches already carry the motion artwork inline, which
             // saves the album round trip entirely.
             attributes["editorialVideo"]?.jsonObject?.let { video ->
-                motionUrls(video)?.let { (primary, alternate) ->
+                motionUrls(video, preferTall = true)?.let { (primary, alternate) ->
                     Log.d(TAG, "inline motion artwork for '$songName'")
                     return CanvasArtwork(primary, alternate, songName, songArtist, albumName)
                 }
@@ -144,7 +144,7 @@ object AppleMusicCanvas {
             val name = attributes["name"]?.jsonPrimitive?.contentOrNull
             if (name != null && isCompilation(name)) continue
             val video = attributes["editorialVideo"]?.jsonObject ?: continue
-            val (primary, alternate) = motionUrls(video) ?: continue
+            val (primary, alternate) = motionUrls(video, preferTall = false) ?: continue
 
             Log.d(TAG, "motion artwork for album '$name'")
             return CanvasArtwork(
@@ -287,7 +287,7 @@ object AppleMusicCanvas {
         if (isCompilation(albumName)) return null
 
         val video = attributes["editorialVideo"]?.jsonObject ?: return null
-        val (primary, alternate) = motionUrls(video) ?: return null
+        val (primary, alternate) = motionUrls(video, preferTall = true) ?: return null
 
         Log.d(TAG, "motion artwork on album '$albumName' ($albumId)")
         return CanvasArtwork(
@@ -300,11 +300,15 @@ object AppleMusicCanvas {
     }
 
     /**
-     * The square rendition first — it fills a square sleeve without cropping.
-     * The tall one is the same clip framed for a phone-shaped surface and is
-     * only worth having as the retry when the square won't play.
+     * The rendition for the surface asking.
+     *
+     * The player is portrait, so it gets the tall 3:4 cut — the same clip at
+     * 1080x1440 instead of 1080x1080, which is both more pixels down the long
+     * edge and no side crop. A square header still gets the square cut. The
+     * other rendition is handed over as the one retry if the first won't
+     * decode.
      */
-    private fun motionUrls(video: JsonObject): Pair<String, String?>? {
+    private fun motionUrls(video: JsonObject, preferTall: Boolean): Pair<String, String?>? {
         fun link(key: String): String? = video[key]?.jsonObject?.let { asset ->
             asset["video"]?.jsonPrimitive?.contentOrNull
                 ?: asset["videoUrl"]?.jsonPrimitive?.contentOrNull
@@ -315,8 +319,12 @@ object AppleMusicCanvas {
         val square = link("motionDetailSquare") ?: link("motionSquareVideo1x1")
         val raw = link("motionDetailRaw")
         val tall = link("motionDetailTall") ?: link("motionTallVideo3x4")
-        val primary = square ?: raw ?: tall ?: return null
-        val alternate = listOfNotNull(square, raw, tall).firstOrNull { it != primary }
+        val primary = if (preferTall) {
+            tall ?: raw ?: square ?: return null
+        } else {
+            square ?: raw ?: tall ?: return null
+        }
+        val alternate = listOfNotNull(tall, raw, square).firstOrNull { it != primary }
         return primary to alternate
     }
 

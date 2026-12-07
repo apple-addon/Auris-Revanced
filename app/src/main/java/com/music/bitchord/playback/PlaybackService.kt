@@ -11887,12 +11887,18 @@ class PlaybackService : MediaLibraryService() {
 
     private fun ShelfItem.toSongOrNull(): Song? {
         val id = videoId ?: return null
-        return Song(
+        val song = Song(
             videoId = id,
             title = title,
             artist = InnertubeParser.artistFromSubtitle(subtitle),
             thumbnailUrl = thumbnailUrl,
         )
+        com.music.bitchord.data.canvas.CanvasRepository.rememberSongMotion(
+            song = song,
+            url = motionTallUrl ?: motionArtworkUrl,
+            fallbackUrl = motionArtworkUrl,
+        )
+        return song
     }
 
     private fun createLoginPromptItem(): MediaItem =

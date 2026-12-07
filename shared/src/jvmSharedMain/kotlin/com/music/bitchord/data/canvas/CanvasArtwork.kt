@@ -43,8 +43,22 @@ data class CanvasArtwork(
      * for most of a session.
      */
     fun matches(wantTitle: String, wantArtist: String, wantAlbum: String?): Boolean {
+        val wantTitleNorm = wantTitle.normalizeForMatch()
+        val hitTitleNorm = title?.normalizeForMatch().orEmpty()
+        val wantAlbumNorm = wantAlbum?.normalizeForMatch().orEmpty()
+        val hitAlbumNorm = album?.normalizeForMatch().orEmpty()
+        val albumExact = wantAlbumNorm.isNotBlank() && hitAlbumNorm == wantAlbumNorm
+
+        // A feature credit or an edition tag can lengthen one title and not
+        // the other. When the artist and album are exact, that is the same
+        // recording — and for album motion artwork it is the same picture
+        // either way. Without that anchor the title still has to match.
         val titleOk = title == null || wantTitle.isBlank() ||
-            title.normalizeForMatch() == wantTitle.normalizeForMatch()
+            hitTitleNorm == wantTitleNorm ||
+            (albumExact && (
+                hitTitleNorm.contains(wantTitleNorm) ||
+                    wantTitleNorm.contains(hitTitleNorm)
+                ))
 
         val titleArtists = splitArtists(wantArtist)
         val ourArtists = splitArtists(artist.orEmpty())
@@ -52,8 +66,13 @@ data class CanvasArtwork(
             (titleArtists.isNotEmpty() && ourArtists.isNotEmpty() &&
                 titleArtists.all { want -> ourArtists.any { it == want } })
 
+        // Editions and deluxe reissues rename the album without changing the
+        // record. Title and artist are still exact, so a matching album whose
+        // name merely contains the other is the same release.
         val albumOk = album.isNullOrBlank() || wantAlbum.isNullOrBlank() ||
-            album.normalizeForMatch() == wantAlbum.normalizeForMatch()
+            hitAlbumNorm == wantAlbumNorm ||
+            hitAlbumNorm.contains(wantAlbumNorm) ||
+            wantAlbumNorm.contains(hitAlbumNorm)
 
         return titleOk && artistOk && albumOk
     }

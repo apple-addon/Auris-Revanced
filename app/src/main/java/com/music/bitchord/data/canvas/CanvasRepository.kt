@@ -90,16 +90,33 @@ object CanvasRepository {
         val key = cacheKey("song|${song.videoId}", spotifyFirst, spotify)
 
         return resolve(key, album != null) {
+            // A song search can miss while its album still carries the
+            // motion — a feature credit, a renamed deluxe edition, or a
+            // playlist row whose album lookup scores just under the bar.
+            // Asking the album by name is the same clip Apple would show,
+            // so it sits right after the song search rather than after the
+            // other providers. The returned artwork is relabelled as the
+            // song so the same [CanvasArtwork.matches] gate applies.
+            val albumMotion: suspend () -> CanvasArtwork? = {
+                album?.takeIf { it.isNotBlank() }?.let { name ->
+                    AppleMusicCanvas.searchAlbum(name, artist)?.copy(
+                        title = title,
+                        album = name,
+                    )
+                }
+            }
             if (spotifyFirst && spotify) {
                 firstHit(
                     { SpotifyCanvas.search(title, artist, album) },
                     { AppleMusicCanvas.search(title, artist, album) },
+                    albumMotion,
                     { TidalCanvas.search(title, artist, album) },
                     { CommunityCanvas.search(title, artist, album) },
                 ) { it.matches(title, artist, album) }
             } else {
                 firstHit(
                     { AppleMusicCanvas.search(title, artist, album) },
+                    albumMotion,
                     { TidalCanvas.search(title, artist, album) },
                     { CommunityCanvas.search(title, artist, album) },
                     {
@@ -108,6 +125,42 @@ object CanvasRepository {
                 ) { it.matches(title, artist, album) }
             }
         }
+    }
+
+    /**
+     * Seeds the answer for [song] from motion artwork the caller already has.
+     *
+     * Apple publishes the motion rendition on the album page, and every track
+     * on that album shares it. The player used to ignore that and search the
+     * catalogue again from title and artist; when the search missed, the song
+     * played with a still cover even though the album page had the clip in
+     * hand. Seeding costs nothing and removes the network from the path.
+     */
+    fun rememberSongMotion(song: Song, url: String?, fallbackUrl: String? = null) {
+        if (url.isNullOrBlank()) return
+        val key = cacheKey(
+            base = "song|${song.videoId}",
+            spotifyFirst = AppSettings.prioritizeSpotifyCanvas.value,
+            spotifyEnabled = AppSettings.spotifyCanvasEnabled.value,
+        )
+        val artwork = CanvasArtwork(
+            url = url,
+            fallbackUrl = fallbackUrl?.takeIf { it.isNotBlank() && it != url },
+        )
+        synchronized(cache) { cache[key] = Entry(artwork, withAlbum = true) }
+    }
+
+    /** Seeds every track of one album from the album's own motion artwork. */
+    fun rememberAlbumMotion(
+        songs: List<Song>,
+        tallUrl: String?,
+        squareUrl: String?,
+    ) {
+        val primary = tallUrl?.takeIf { it.isNotBlank() }
+            ?: squareUrl?.takeIf { it.isNotBlank() }
+            ?: return
+        val fallback = squareUrl?.takeIf { it.isNotBlank() && it != primary }
+        songs.forEach { rememberSongMotion(it, primary, fallback) }
     }
 
     /**

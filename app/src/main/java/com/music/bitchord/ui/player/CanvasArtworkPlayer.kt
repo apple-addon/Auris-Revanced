@@ -293,6 +293,14 @@ internal fun AndroidCanvasArtworkPlayer(
                 repeatMode = Player.REPEAT_MODE_ONE
                 trackSelectionParameters = trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                    // A motion cover is a few seconds of video, so there is
+                    // no bandwidth reason to step down a rendition: take the
+                    // highest the device can decode. AVC first because every
+                    // Apple motion HLS carries it and it is the variant least
+                    // likely to fail on a phone whose HEVC decoder is picky.
+                    .setPreferredVideoMimeType(MimeTypes.VIDEO_H264)
+                    .setForceHighestSupportedBitrate(true)
+                    .setForceLowestBitrate(false)
                     .build()
             }
     }
@@ -319,8 +327,13 @@ internal fun AndroidCanvasArtworkPlayer(
                 // One retry, at the other rendition. If that is the one that
                 // just failed there is nowhere left to go: leave the still
                 // art up rather than looping through a broken URL.
+                Log.w(
+                    TAG,
+                    "clip failed (${error.errorCodeName}): ${error.message}; url=$url",
+                )
                 val alternate = canvas.fallbackUrl
                 if (alternate != null && alternate != url) {
+                    Log.d(TAG, "retrying at the alternate rendition")
                     url = alternate
                 } else {
                     rendered = false
