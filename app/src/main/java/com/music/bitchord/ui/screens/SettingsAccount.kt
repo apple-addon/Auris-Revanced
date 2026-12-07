@@ -19,6 +19,7 @@ internal fun AccountSettings(
     account: Account?,
     onAccountScrobbling: () -> Unit,
     onListenTogether: () -> Unit,
+    onOpenPeople: () -> Unit,
 ) {
     val party by ListenTogether.state.collectAsStateWithLifecycle()
     SearchableSettingsGroup(search, SettingsCategory.ACCOUNT) {
@@ -33,6 +34,15 @@ internal fun AccountSettings(
                 subtitle = account?.email?.takeIf { it.isNotBlank() }
                     ?: stringResource(if (signedIn) R.string.signed_in else R.string.not_signed_in),
                 onClick = onAccountScrobbling,
+            )
+        }
+        val peopleTitle = "People"
+        row(peopleTitle, "social", "profile", "apple music", "friends") {
+            SettingsRow(
+                icon = Icons.Rounded.Groups,
+                title = peopleTitle,
+                subtitle = "Apple Music profiles and social",
+                onClick = onOpenPeople,
             )
         }
         // Sits with the account rather than with Playback: a party is up to

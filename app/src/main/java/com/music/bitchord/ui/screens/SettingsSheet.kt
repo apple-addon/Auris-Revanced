@@ -133,6 +133,7 @@ fun SettingsScreen(
     onTranslationLanguage: () -> Unit,
     onSources: () -> Unit,
     onListenTogether: () -> Unit,
+    onOpenPeople: () -> Unit,
     onSpotifyCanvasAuth: () -> Unit,
     onAppLanguage: () -> Unit,
     homeShelfTitles: List<String> = emptyList(),
@@ -313,6 +314,7 @@ fun SettingsScreen(
                 account = account,
                 onAccountScrobbling = onAccountScrobbling,
                 onListenTogether = onListenTogether,
+                onOpenPeople = onOpenPeople,
             )
         }
         if (shows(SettingsCategory.AUDIO)) {
