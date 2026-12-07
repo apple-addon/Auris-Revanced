@@ -198,6 +198,7 @@ data class CastUi(
 /** Where the installed [PlayerHost] lives. */
 private val NoQueueHistory = MutableStateFlow<List<Song>>(emptyList())
 private val NoReducePlayerMotion = MutableStateFlow(false)
+private val NoApplePlayerTheme = MutableStateFlow(true)
 
 object PlayerPlatform {
     @Volatile
@@ -216,6 +217,8 @@ interface PlayerSettingsSource {
     val animatedCanvas: StateFlow<Boolean>
     /** Apple's Reduce Now Playing Motion: slow the looping backdrop down. */
     val reducePlayerMotion: StateFlow<Boolean> get() = NoReducePlayerMotion
+    /** Apple's artwork-tinted player; false uses Auris's own mesh and colours. */
+    val applePlayerTheme: StateFlow<Boolean> get() = NoApplePlayerTheme
     val audioQualityCellular: StateFlow<AudioQuality>
     val audioQualityWifi: StateFlow<AudioQuality>
     val canvasOverCellular: StateFlow<Boolean>

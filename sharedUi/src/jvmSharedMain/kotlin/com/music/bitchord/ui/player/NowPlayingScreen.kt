@@ -1401,6 +1401,7 @@ fun NowPlayingScreen(
     val clipState = remember(canvas?.url) { CanvasClipState() }
     // v1.5's backdrop, kept behind a switch — see [PlayerSettings.legacyMeshGradient].
     val legacyMesh by PlayerSettings.legacyMeshGradient.collectAsStateWithLifecycle()
+    val applePlayerTheme by PlayerSettings.applePlayerTheme.collectAsStateWithLifecycle()
     // The backdrop's colours, taken off the artwork's own arrangement rather
     // than quantised out of it — see [ArtworkMesh].
     //
@@ -1809,7 +1810,8 @@ fun NowPlayingScreen(
     // how bright the cover is. The backdrop keeps the artwork's own colours,
     // so the two do not collapse into one grey wash. See
     // [computeNowPlayingPalette].
-    val nowPlayingPalette = rememberNowPlayingPalette(remoteArt, artPx)
+    val artworkPalette = rememberNowPlayingPalette(remoteArt, artPx)
+    val nowPlayingPalette = if (applePlayerTheme) artworkPalette else DefaultNowPlayingPalette
     // …unless a clip is standing in for the sleeve, in which case the picture
     // behind the controls is the clip and the clip is what the ink has to
     // belong to. A white sleeve under a black Canvas is the case that used to
@@ -2073,10 +2075,17 @@ fun NowPlayingScreen(
     // Portrait, lyrics or queue open: the full-cover blur is.
     // Landscape and tablet: the full-cover blur is.
     // The legacy backdrop is the mesh's own older cousin and keeps the frames.
+    // The provider switch owns the player's skin outright. On is Apple's
+    // artwork-tinted presentation; off is Auris's own mesh and colours. The
+    // older "legacy mesh" switch still chooses which Auris mesh that is, but
+    // it cannot leak into the Apple presentation.
     val legacyMeshBackdrop = !tabletArtworkBackdrop && !spotifyCanvasPresentation &&
-        legacyMesh && !canvasFirstPortrait
+        !applePlayerTheme && legacyMesh && !canvasFirstPortrait
+    // Apple's player is the artwork itself — on a phone that means the full
+    // cover tint is the presentation, not only the tablet/panel treatment.
     val fullCoverBackdropVisible = landscape ||
-        (!legacyMeshBackdrop && (tabletArtworkBackdrop || panels.lyricsOpen || panels.queueOpen))
+        (!legacyMeshBackdrop &&
+            (tabletArtworkBackdrop || panels.lyricsOpen || panels.queueOpen || applePlayerTheme))
     val meshLiveFrames = if (
         spotifyCanvasPresentation || fullCoverBackdropVisible
     ) null else clipState.frameHolder.frames
@@ -2088,7 +2097,7 @@ fun NowPlayingScreen(
         imageUrl = remoteArt,
         artPx = artPx,
         prepare = landscape || tabletArtworkBackdrop || panels.lyricsOpen || panels.queueOpen ||
-            playerPrewarmStage >= 1,
+            applePlayerTheme || playerPrewarmStage >= 1,
     )
     // Where the backdrops publish what they show under the chrome — see
     // [resolveInk]. Written by the backdrops' own effects and read only by the
@@ -2441,6 +2450,7 @@ fun NowPlayingScreen(
             tablet = tabletArtworkBackdrop,
             panelOpen = panels.lyricsOpen || panels.queueOpen,
             blurReady = fullArtworkBlurImage != null,
+            artworkTint = applePlayerTheme,
             spotifyCanvasPresentation = spotifyCanvasPresentation,
             trackKey = song.videoId,
             imageUrl = remoteArt,
@@ -2623,17 +2633,6 @@ fun NowPlayingScreen(
                 height = topStrip,
                 statusBarTop = statusBarTop,
                 playerHeight = { measures.playerBounds.height },
-                chromeAlpha = { spotifyChromeAlpha },
-                onClose = {
-                    haptics.play(Haptic.Tap)
-                    onClose()
-                },
-                caption = !hideSongStatus,
-                captionShown = { !collapse.almostDone },
-                captionAlpha = { 1f - collapse.p() },
-                song = song,
-                playedBy = playedBy,
-                onOpenCaption = openPlaybackOrigin,
             )
 
             Column(

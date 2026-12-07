@@ -69,6 +69,7 @@ object SettingsCatalog {
         ),
         SettingsCategory.ACCOUNT to listOf(
             "account.integrations",
+            "account.apple_people",
             "account.listen_together",
         ),
         SettingsCategory.AUDIO to listOf(
@@ -87,6 +88,8 @@ object SettingsCatalog {
         ),
         SettingsCategory.PROVIDER to listOf(
             "provider.apple_master",
+            "provider.apple_player_theme",
+            "provider.apple_page_palette",
             "provider.ui",
             "provider.recommendation",
             "provider.source",

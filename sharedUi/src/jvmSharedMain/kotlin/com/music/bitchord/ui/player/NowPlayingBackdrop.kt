@@ -64,6 +64,13 @@ internal fun BoxScope.PortraitBackdrop(
     tablet: Boolean,
     panelOpen: Boolean,
     blurReady: Boolean,
+    /**
+     * Apple's player keeps the artwork itself behind the controls. The mesh
+     * stays underneath as the fallback until the blurred cover is ready, but
+     * on a phone the full-cover tint is the presentation rather than a
+     * tablet or panel treatment.
+     */
+    artworkTint: Boolean,
     spotifyCanvasPresentation: Boolean,
     trackKey: String,
     imageUrl: String?,
@@ -111,7 +118,7 @@ internal fun BoxScope.PortraitBackdrop(
     val fullArtworkBackdropAlpha by animateFloatAsState(
         targetValue = if (
             !legacyMesh &&
-            (tablet || panelOpen) &&
+            (tablet || panelOpen || artworkTint) &&
             (tablet || blurReady)
         ) 1f else 0f,
         animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),

@@ -198,6 +198,7 @@ internal object DesktopPlayerSettings : PlayerSettingsSource {
             .getOrDefault(LastPlayerScreen.MAIN),
     )
     override val legacyMeshGradient = MutableStateFlow(false)
+    override val applePlayerTheme = MutableStateFlow(true)
     override val lyricsBlur = MutableStateFlow(true)
     override val liveBlur = MutableStateFlow(false)
     override val textGlow = MutableStateFlow(true)

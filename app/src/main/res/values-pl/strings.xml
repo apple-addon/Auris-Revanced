@@ -1679,6 +1679,10 @@
     <string name="system_log_working">Gathering the report…</string>
     <string name="apple_only_catalogue_nothing">None of these are in Apple Music</string>
     <string name="provider_apple_only_catalogue_subtitle">Play and offer only what is in Apple Music\'s catalogue</string>
+    <string name="provider_apple_player_theme">Apple Music player theme</string>
+    <string name="provider_apple_player_theme_subtitle">Use Apple\'s artwork-tinted player. Off uses Auris\'s mesh and colours.</string>
+    <string name="provider_apple_page_palette">Apple Music page colours</string>
+    <string name="provider_apple_page_palette_subtitle">Use Apple\'s artwork-tinted pages and meshes. Off uses Auris\'s native colours.</string>
     <string name="apple_new_tab">New</string>
     <string name="apple_library_empty">No Music</string>
     <string name="apple_library_empty_playlists">No playlists in your Apple Music library</string>

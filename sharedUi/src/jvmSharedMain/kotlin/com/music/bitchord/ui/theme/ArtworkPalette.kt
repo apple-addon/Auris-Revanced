@@ -465,6 +465,41 @@ private fun Seed.toPalette(dark: Boolean): ArtworkPalette = if (dark) {
 }
 
 /**
+ * Replaces an artwork-derived page tint with the flat wash Apple itself uses.
+ *
+ * Musicify does not blur the sleeve's bottom edge for a collection page; it
+ * takes the artwork's published key colour, keeps the hue, clamps lightness
+ * into [0.18, 0.30] and chroma below 0.125, and paints the rows in that. The
+ * addon runs the same Oklch adjustment and hands back the finished #RRGGBB, so
+ * this only has to install it. White type and glass controls are part of the
+ * same treatment, not a guess layered on top.
+ */
+fun ArtworkPalette.withApplePageBackground(hex: String?): ArtworkPalette {
+    val page = parseAppleHexColor(hex) ?: return this
+    return copy(
+        background = page,
+        wash = page,
+        elevated = Color.White.copy(alpha = 0.14f),
+        accent = Color.White,
+        onBackground = Color.White,
+        onBackgroundVariant = Color.White.copy(alpha = 0.68f),
+        divider = Color.White.copy(alpha = 0.12f),
+    )
+}
+
+private fun parseAppleHexColor(hex: String?): Color? {
+    val value = hex?.trim()?.removePrefix("#") ?: return null
+    if (value.length != 6) return null
+    val rgb = value.toLongOrNull(16) ?: return null
+    return Color(
+        red = ((rgb shr 16) and 0xFF).toFloat() / 255f,
+        green = ((rgb shr 8) and 0xFF).toFloat() / 255f,
+        blue = (rgb and 0xFF).toFloat() / 255f,
+        alpha = 1f,
+    )
+}
+
+/**
  * Keeps neutral artwork neutral instead of inventing a hue for it.
  *
  * HSL represents grey with hue zero. Raising that grey to a saturation floor

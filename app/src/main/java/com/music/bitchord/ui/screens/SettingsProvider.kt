@@ -78,6 +78,8 @@ internal fun ProviderSettings(
 ) {
     val axes by AppSettings.providerAxes.collectAsStateWithLifecycle()
     val appleOnlyCatalogue by AppSettings.appleOnlyCatalogue.collectAsStateWithLifecycle()
+    val applePlayerTheme by AppSettings.applePlayerTheme.collectAsStateWithLifecycle()
+    val applePagePalette by AppSettings.applePagePalette.collectAsStateWithLifecycle()
 
     // Whether an Apple Music manifest is installed. Asked once per visit to
     // the page: the answer decides whether the Apple rows can promise
@@ -118,6 +120,52 @@ internal fun ProviderSettings(
                     AppSettings.setAllProviders(
                         if (axes.allApple) MusicProvider.YOUTUBE else MusicProvider.APPLE,
                     )
+                },
+            )
+        }
+
+        // The player is a screen of its own: it can wear Apple's artwork-
+        // tinted theme while the rest of the app keeps another provider's
+        // look, or the other way round.
+        val playerThemeTitle = stringResource(R.string.provider_apple_player_theme)
+        row(playerThemeTitle, "player", "theme", "apple", "auris", "colours", "background") {
+            SettingsRow(
+                icon = Icons.Rounded.Palette,
+                title = playerThemeTitle,
+                subtitle = stringResource(R.string.provider_apple_player_theme_subtitle),
+                trailing = {
+                    SettingsSwitch(
+                        checked = applePlayerTheme,
+                        onCheckedChange = { wanted ->
+                            AppSettings.setApplePlayerTheme(wanted)
+                        },
+                    )
+                },
+                onClick = {
+                    AppSettings.setApplePlayerTheme(!applePlayerTheme)
+                },
+            )
+        }
+
+        // The pages have their own palette switch. The player's theme is
+        // deliberately separate: a listener can keep Auris's controls over a
+        // cover while the catalogue pages follow Apple's artwork.
+        val pagePaletteTitle = stringResource(R.string.provider_apple_page_palette)
+        row(pagePaletteTitle, "page", "palette", "colours", "mesh", "apple", "auris") {
+            SettingsRow(
+                icon = Icons.Rounded.Palette,
+                title = pagePaletteTitle,
+                subtitle = stringResource(R.string.provider_apple_page_palette_subtitle),
+                trailing = {
+                    SettingsSwitch(
+                        checked = applePagePalette,
+                        onCheckedChange = { wanted ->
+                            AppSettings.setApplePagePalette(wanted)
+                        },
+                    )
+                },
+                onClick = {
+                    AppSettings.setApplePagePalette(!applePagePalette)
                 },
             )
         }

@@ -1171,16 +1171,15 @@ object AppSettings {
      * connection, as distinct from the switch that turns the feature off
      * altogether.
      *
-     * Off by default. A canvas clip loops for as long as its track plays,
-     * and every loop past the first re-fetches the same few seconds of video
-     * — see [CanvasCache][com.music.bitchord.data.canvas.CanvasCache] for why
-     * that costs network at all rather than being answered from a buffer —
-     * so a few-second clip behind a four-minute track on cellular is not a
-     * flat video cost, it is that cost repeated dozens of times per song.
-     * That is the shape of the reported 8GB day: still art costs nothing
-     * here and stays up regardless of this setting.
+     * On by default, as Apple Music's own player is. [CanvasCache] keeps the
+     * clip on disk, so a track that loops for four minutes fetches its few
+     * seconds once rather than on every loop — the old off-by-default rule
+     * predates that cache and left Apple's motion artwork missing for anyone
+     * listening on mobile data. The switch is still here for a listener who
+     * would rather keep even one clip off a metered connection; still art
+     * stays up regardless.
      */
-    val canvasOverCellular = MutableStateFlow(false)
+    val canvasOverCellular = MutableStateFlow(true)
 
     /** Automatically collapses the lower controls after Spotify Canvas settles. */
     val spotifyCanvasAutoHide = MutableStateFlow(true)
@@ -1246,6 +1245,24 @@ object AppSettings {
      * reason is one a listener has to agree with.
      */
     val legacyMeshGradient = MutableStateFlow(false)
+
+    /**
+     * Whether the expanded player wears Apple Music's artwork-tinted theme.
+     *
+     * Apple's player derives its backdrop, ink and glass from the sleeve.
+     * With this off the player uses Auris's own mesh and neutral palette
+     * instead, whichever UI provider the rest of the app is wearing.
+     */
+    val applePlayerTheme = MutableStateFlow(true)
+
+    /**
+     * Whether the app's pages wear Apple's artwork-tinted palettes and meshes.
+     *
+     * The player has its own switch ([applePlayerTheme]); this one covers
+     * everything else — collection headers, editorial pages, sheets. Off
+     * returns those surfaces to the app's native theme colours.
+     */
+    val applePagePalette = MutableStateFlow(true)
 
     /** Restores the expanded player to the surface the listener left open. */
     val lastPlayerScreen = MutableStateFlow(LastPlayerScreen.MAIN)
@@ -2143,13 +2160,15 @@ object AppSettings {
         updateEffectiveMotion()
         animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, !lowEndDevice)
         reducePlayerMotion.value = prefs.getBoolean(KEY_REDUCE_PLAYER_MOTION, false)
-        canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, false)
+        canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, true)
         spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
         prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
         spotifyCanvasEnabled.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_ENABLED, true)
         fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, true)
         zoomOutAlbumArt.value = prefs.getBoolean(KEY_ZOOM_OUT_ALBUM_ART, false)
         legacyMeshGradient.value = prefs.getBoolean(KEY_LEGACY_MESH_GRADIENT, false)
+        applePlayerTheme.value = prefs.getBoolean(KEY_APPLE_PLAYER_THEME, true)
+        applePagePalette.value = prefs.getBoolean(KEY_APPLE_PAGE_PALETTE, true)
         lastPlayerScreen.value = runCatching {
             LastPlayerScreen.valueOf(
                 prefs.getString(KEY_LAST_PLAYER_SCREEN, null) ?: LastPlayerScreen.MAIN.name,
@@ -3226,6 +3245,16 @@ object AppSettings {
     fun setLegacyMeshGradient(value: Boolean) {
         legacyMeshGradient.value = value
         prefs.edit().putBoolean(KEY_LEGACY_MESH_GRADIENT, value).apply()
+    }
+
+    fun setApplePlayerTheme(value: Boolean) {
+        applePlayerTheme.value = value
+        prefs.edit().putBoolean(KEY_APPLE_PLAYER_THEME, value).apply()
+    }
+
+    fun setApplePagePalette(value: Boolean) {
+        applePagePalette.value = value
+        prefs.edit().putBoolean(KEY_APPLE_PAGE_PALETTE, value).apply()
     }
 
     fun setLastPlayerScreen(value: LastPlayerScreen) {
@@ -4360,6 +4389,8 @@ object AppSettings {
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"
     private const val KEY_ZOOM_OUT_ALBUM_ART = "zoom_out_album_art"
     private const val KEY_LEGACY_MESH_GRADIENT = "legacy_mesh_gradient"
+    private const val KEY_APPLE_PLAYER_THEME = "apple_player_theme"
+    private const val KEY_APPLE_PAGE_PALETTE = "apple_page_palette"
     private const val KEY_LAST_PLAYER_SCREEN = "last_player_screen"
     private const val KEY_SYNCED_LYRICS = "synced_lyrics"
     private const val KEY_LYRICS_SOURCES = "lyrics_sources"

@@ -303,7 +303,9 @@ internal fun LandscapeNowPlaying(
             mainPane = { compact ->
                 LandscapeMainPane(
                     compact = compact,
-                    caption = if (hideSongStatus()) null else playbackOriginText(song, playedBy),
+                    // The player no longer carries a "Playing from…" caption;
+                    // the source remains available from the queue and menu.
+                    caption = null,
                     onOpenCaption = openPlaybackOrigin,
                     credits = {
                         LandscapeCredits(
