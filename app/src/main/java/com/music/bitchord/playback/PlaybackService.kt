@@ -5726,13 +5726,23 @@ class PlaybackService : MediaLibraryService() {
         val uri = item.localConfiguration?.uri ?: return false
         if (uri.getQueryParameter("rend") != "atmos") return false
         atmosFallbackAttempted = true
-        TrackLog.w("ATMOS", "$reason; re-opening ${item.mediaId} as lossless", about = item.mediaId)
-        // Let the failed rendition's own prepare/error bookkeeping finish
-        // before the replacement item is installed.
-        scope.launch(Dispatchers.Main) {
-            delay(250)
-            switchCurrentRendition("lossless")
-        }
+        // Install the lossless rendition directly. switchCurrentRendition()
+        // refuses while a fade/crossfade is active or another switch is still
+        // in flight, and in that state the failed Atmos item was simply
+        // retried until the recovery budget ran out.
+        val kept = uri.encodedQuery.orEmpty()
+            .split('&')
+            .filterNot { it.substringBefore('=') == "rend" }
+        val switchedUri = uri.buildUpon()
+            .encodedQuery((kept + "rend=lossless").joinToString("&"))
+            .build()
+        val switched = item.buildUpon().setUri(switchedUri).build()
+        TrackLog.w(
+            "ATMOS",
+            "$reason; switching ${item.mediaId} to lossless at ${active.currentPosition}ms",
+            about = item.mediaId,
+        )
+        swapRenditionDirect(switched)
         return true
     }
 
@@ -8260,7 +8270,7 @@ class PlaybackService : MediaLibraryService() {
                 // bypassed in PURE_BIT_PERFECT (params owned by the AudioTrack).
                 .setAudioProcessorChain(
                     DefaultAudioSink.DefaultAudioProcessorChain(
-                        emptyArray<AudioProcessor>(),
+                        arrayOf(com.music.bitchord.playback.audio.DownmixToStereoAudioProcessor()),
                         SilenceSkippingAudioProcessor(
                             MIN_SILENCE_US,
                             SilenceSkippingAudioProcessor.DEFAULT_SILENCE_RETENTION_RATIO,

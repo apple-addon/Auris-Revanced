@@ -544,7 +544,11 @@ class PrecisionAudioSink(
             )
         }
         requireExclusiveForRawDsd(format)
-        if (nativeReferenceRequested()) {
+        // A decoder may hand over more channels than the DSP host supports —
+        // Dolby's DAP asks for twelve on this device. The delegate's downmix
+        // processor folds that to stereo, so the native reference is not a
+        // reason to fail the track.
+        if (nativeReferenceRequested() && format.channelCount <= MAX_CHANNELS) {
             dspChain.reset()
             throw AudioSink.ConfigurationException("INIT FAILED: native reference output could not configure", format)
         }
