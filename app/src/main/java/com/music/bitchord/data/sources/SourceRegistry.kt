@@ -164,17 +164,23 @@ object SourceRegistry {
 
         val stored = prefs.getString(KEY_SOURCES, null)?.let(::decodeStored) ?: emptyList()
         val jioOptInMigrationDone = prefs.getBoolean(KEY_JIOSAAVN_OPT_IN_V1, false)
-        val after = sourcesForInit(stored, forceJioSaavnOff = !jioOptInMigrationDone)
+        val bundledAppleRetired = prefs.getBoolean(KEY_BUNDLED_APPLE_RETIRED_V1, false)
+        val after = sourcesForInit(
+            stored,
+            forceJioSaavnOff = !jioOptInMigrationDone,
+            retireBundledApple = !bundledAppleRetired,
+        )
 
         // Publish state and the migration marker in one preferences edit. If a
         // process dies after recording the marker but before recording the
         // disabled source, the next launch would otherwise believe the forced
         // opt-out had already happened and silently restore the old on state.
         publish(after, persist = false)
-        if (after != stored || !jioOptInMigrationDone) {
+        if (after != stored || !jioOptInMigrationDone || !bundledAppleRetired) {
             prefs.edit()
                 .putString(KEY_SOURCES, json.encodeToString(ListSerializer(SourceConfig.serializer()), after))
                 .putBoolean(KEY_JIOSAAVN_OPT_IN_V1, true)
+                .putBoolean(KEY_BUNDLED_APPLE_RETIRED_V1, true)
                 .apply()
         }
     }
@@ -190,6 +196,7 @@ object SourceRegistry {
     internal fun sourcesForInit(
         stored: List<SourceConfig>,
         forceJioSaavnOff: Boolean,
+        retireBundledApple: Boolean = false,
     ): List<SourceConfig> {
         // Seeded rather than persisted-on-first-write, so a build adding a new
         // built-in kind picks it up for existing installs too. SourceConfig's
@@ -209,9 +216,11 @@ object SourceRegistry {
         // The bundled Apple manifest is retired. A build used to seed it as
         // an ordinary addon row; remove that row on the next launch and put
         // YouTube back as the stock source, which is the setup before it.
-        // A listener's own Apple addon is untouched because it is a different
-        // address.
-        val withoutBundledApple = if (seeded.any { config ->
+        //
+        // Exactly once per install: the retired row's address is a real
+        // listener's addon, and the same listener adding it back by hand made
+        // every later launch delete it again and switch YouTube back on.
+        val withoutBundledApple = if (retireBundledApple && seeded.any { config ->
                 config.kind == SourceKind.ADDON &&
                     config.label == "Apple Music" &&
                     AddonClient.normalizeBase(config.baseUrl) == RETIRED_APPLE_ADDON_BASE_URL
@@ -744,6 +753,7 @@ object SourceRegistry {
     private const val KEY_SOURCES = "sources"
     /** One-shot migration: existing users must explicitly opt in again. */
     private const val KEY_JIOSAAVN_OPT_IN_V1 = "jiosaavn_opt_in_v1"
+    private const val KEY_BUNDLED_APPLE_RETIRED_V1 = "bundled_apple_retired_v1"
     private const val PREFIX = "src:"
     private const val SEPARATOR = "::"
 }

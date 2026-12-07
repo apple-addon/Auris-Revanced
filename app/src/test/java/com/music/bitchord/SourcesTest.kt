@@ -2161,4 +2161,42 @@ class SourcesTest {
         assertNull(TrackMatcher.secondsOf("live"))
         assertNull(TrackMatcher.secondsOf("0:00"))
     }
+
+    /**
+     * The bundled Apple addon is retired once, not on every launch.
+     *
+     * Its address is a real listener's addon. Removing it on every launch
+     * deleted that listener's own re-added addon at each restart and switched
+     * YouTube Music back on.
+     */
+    @Test
+    fun `an Apple addon re-added at the retired address survives later launches`() {
+        val apple = SourceConfig(
+            id = "addon-apple",
+            kind = SourceKind.ADDON,
+            label = "Apple Music",
+            baseUrl = "https://music.csproject.org/a/sh_8a2e2865d39041660a07be8cb466aa26",
+            enabled = true,
+        )
+        val youtubeOff = SourceConfig(kind = SourceKind.YOUTUBE, enabled = false, stock = true)
+
+        val firstLaunch = SourceRegistry.sourcesForInit(
+            listOf(apple, youtubeOff),
+            forceJioSaavnOff = false,
+            retireBundledApple = true,
+        )
+        assertTrue(firstLaunch.none { it.kind == SourceKind.ADDON })
+        assertTrue(firstLaunch.single { it.kind == SourceKind.YOUTUBE }.enabled)
+
+        val laterLaunch = SourceRegistry.sourcesForInit(
+            listOf(apple, youtubeOff),
+            forceJioSaavnOff = false,
+            retireBundledApple = false,
+        )
+        assertTrue("the listener's Apple addon was deleted", laterLaunch.any { it.id == apple.id })
+        assertFalse(
+            "YouTube Music was switched back on",
+            laterLaunch.single { it.kind == SourceKind.YOUTUBE }.enabled,
+        )
+    }
 }
