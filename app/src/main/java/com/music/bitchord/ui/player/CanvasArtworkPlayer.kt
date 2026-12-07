@@ -54,6 +54,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import com.music.bitchord.ui.rememberIsForeground
 import com.music.bitchord.ui.LocalPageAnimationActive
@@ -78,6 +79,25 @@ private const val TAG = "CanvasArtworkPlayer"
  * coming back does not sit there as a hole for the length of a glance.
  */
 private const val REPAINT_TIMEOUT_MS = 700L
+
+/**
+ * How far ahead a motion cover may buffer.
+ *
+ * ExoPlayer's default for a video track is 50 s and 131 MB *per player*, and
+ * at the forced highest rendition each cover actually filled about 60 MB.
+ * Home, the player and the detail pages hold several covers at once (six in
+ * the heap dump that found this), and together they ran the app out of its
+ * 512 MB heap within half a minute of playback.
+ *
+ * A cover is a short loop that [CanvasCache] keeps on disk, so a few seconds
+ * ahead is all a smooth loop needs. Only the buffer is capped, not the
+ * rendition.
+ */
+private const val CANVAS_MIN_BUFFER_MS = 2_000
+private const val CANVAS_MAX_BUFFER_MS = 6_000
+private const val CANVAS_START_BUFFER_MS = 500
+private const val CANVAS_RESUME_BUFFER_MS = 1_000
+private const val CANVAS_TARGET_BUFFER_BYTES = 8 * 1024 * 1024
 
 /**
  * How long after a clip leaves the screen its player is released.
@@ -286,6 +306,18 @@ internal fun AndroidCanvasArtworkPlayer(
                         CanvasCache.dataSourceFactory(OkHttpDataSource.Factory(Http.client)),
                     ),
                 ),
+            )
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(
+                        CANVAS_MIN_BUFFER_MS,
+                        CANVAS_MAX_BUFFER_MS,
+                        CANVAS_START_BUFFER_MS,
+                        CANVAS_RESUME_BUFFER_MS,
+                    )
+                    .setTargetBufferBytes(CANVAS_TARGET_BUFFER_BYTES)
+                    .setPrioritizeTimeOverSizeThresholds(false)
+                    .build(),
             )
             .build()
             .apply {
