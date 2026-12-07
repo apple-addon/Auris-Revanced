@@ -67,6 +67,7 @@ import com.music.bitchord.sharedui.resources.artists
 import com.music.bitchord.sharedui.resources.retry
 import com.music.bitchord.ui.components.AppleLargeTitle
 import com.music.bitchord.ui.components.AppleLibraryCategoryRow
+import com.music.bitchord.ui.components.AppleTokens
 import com.music.bitchord.ui.components.AppleSectionHeader
 import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.PAGE_GUTTER
@@ -129,14 +130,8 @@ fun AppleLibraryScreen(
         ) {
             if (title != null) {
                 item(key = "apple-library:title") {
-                    AppleLargeTitle(title = title, onMore = onEdit)
+                    AppleLargeTitle(title = title, topPadding = 0.dp, onMore = onEdit)
                 }
-            }
-            item(key = "apple-library:search") {
-                AppleLibrarySearchField(
-                    query = query,
-                    onQueryChange = onQueryChange,
-                )
             }
             if (pins.isNotEmpty()) {
                 item(key = "apple-library:pins-header") {
@@ -192,7 +187,6 @@ fun AppleLibraryScreen(
                         item(key = "apple-library:recent-header") {
                             AppleSectionHeader(
                                 title = stringResource(Res.string.apple_recently_added),
-                                onSeeAll = onSeeAllRecentlyAdded,
                             )
                         }
                         itemsIndexed(
@@ -212,26 +206,6 @@ fun AppleLibraryScreen(
             }
         }
     }
-}
-
-@Composable
-private fun AppleLibrarySearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 2.dp, bottom = 8.dp),
-        placeholder = { Text("Search Library") },
-        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-        singleLine = true,
-        shape = RoundedCornerShape(12.dp),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = {}),
-    )
 }
 
 @Composable
@@ -288,46 +262,13 @@ private fun rememberLibraryCategories(
     if (hasPins) {
         out += AppleLibraryCategory("pins", "Pins", Icons.Rounded.PushPin)
     }
+    // Apple Music's Library is five categories, in this order. Video titles
+    // are one destination, not four competing rows.
     out += AppleLibraryCategory("playlists", stringResource(Res.string.apple_playlists), Icons.Rounded.PlaylistPlay)
     out += AppleLibraryCategory("artists", stringResource(Res.string.artists), Icons.Rounded.Person)
-    // Apple Music people are an account-level social surface, but the screen
-    // that reads them is part of the catalogue shell rather than Settings.
-    out += AppleLibraryCategory("people", "People", Icons.Rounded.People)
     out += AppleLibraryCategory("albums", stringResource(Res.string.apple_albums), Icons.Rounded.Album)
     out += AppleLibraryCategory("songs", stringResource(Res.string.apple_songs), Icons.Rounded.LibraryMusic)
-    if ("made_for_you" in supported || "made-for-you" in supported) {
-        out += AppleLibraryCategory("made_for_you", "Made For You", Icons.Rounded.Star)
-    }
-    if ("music_videos" in supported || "music-videos" in supported) {
-        out += AppleLibraryCategory("music_videos", "Music Videos", Icons.Rounded.Movie)
-    }
-    if ("movies" in supported) {
-        out += AppleLibraryCategory("movies", "Movies", Icons.Rounded.Movie)
-    }
-    if ("documentaries" in supported || "movies" in supported) {
-        out += AppleLibraryCategory("documentaries", "Documentaries", Icons.Rounded.Movie)
-    }
-    if ("concerts" in supported || "movies" in supported) {
-        out += AppleLibraryCategory("concerts", "Concerts", Icons.Rounded.Movie)
-    }
-    // Apple TV+ is a video catalogue of its own; it belongs beside the video
-    // categories rather than above Albums.
-    out += AppleLibraryCategory("tvplus", "Apple TV+", Icons.Rounded.Tv)
-    if ("genres" in supported) {
-        out += AppleLibraryCategory("genres", "Genres", Icons.Rounded.GraphicEq)
-    }
-    if ("compilations" in supported) {
-        out += AppleLibraryCategory("compilations", "Compilations", Icons.Rounded.Album)
-    }
-    if ("composers" in supported) {
-        out += AppleLibraryCategory("composers", "Composers", Icons.Rounded.Mic)
-    }
-    out += AppleLibraryCategory("downloaded", "Downloaded", Icons.Rounded.Download)
-    out += AppleLibraryCategory(
-        "recentlyAdded",
-        stringResource(Res.string.apple_recently_added),
-        Icons.Rounded.LibraryMusic,
-    )
+    out += AppleLibraryCategory("tv_and_movies", "TV & Movies", Icons.Rounded.Tv)
     return out
 }
 
@@ -341,7 +282,7 @@ private fun AppleTileRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(AppleTokens.GridGutter),
     ) {
         items.forEach { item ->
             Column(
@@ -360,13 +301,15 @@ private fun AppleTileRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(AppleTokens.CornerMedium))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = item.title,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = AppleTokens.SubheadSize,
+                    ),
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -374,7 +317,9 @@ private fun AppleTileRow(
                 if (item.subtitle.isNotBlank()) {
                     Text(
                         text = item.subtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = AppleTokens.SubheadSize,
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

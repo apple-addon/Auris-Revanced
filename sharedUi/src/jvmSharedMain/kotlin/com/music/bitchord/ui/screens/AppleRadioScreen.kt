@@ -64,6 +64,7 @@ fun AppleRadioScreen(
     listState: LazyListState,
     onItemClick: (ShelfItem, String) -> Unit,
     onLinkClick: (AppleEditorialLink) -> Unit = { },
+    onElementClick: ((AppleEditorialElement) -> Unit)? = null,
     onRowClick: (AppleRadioRow) -> Unit = { },
     liveStations: List<RadioStation> = emptyList(),
     onLiveStationClick: (RadioStation) -> Unit = {},
@@ -87,65 +88,7 @@ fun AppleRadioScreen(
             contentPadding = contentPadding,
         ) {
             if (title != null) {
-                item(key = "apple-radio:title") { AppleLargeTitle(title = title) }
-            }
-            if (liveStations.isNotEmpty()) {
-                item(key = "apple-radio:live-header") {
-                    AppleRadioHeader("Live Stations")
-                }
-                item(key = "apple-radio:live") {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
-                        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        items(liveStations, key = { "live:${it.id}" }) { station ->
-                            Column(
-                                Modifier
-                                    .width(150.dp)
-                                    .clickable { onLiveStationClick(station) },
-                            ) {
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .aspectRatio(1f)
-                                        .clip(RoundedCornerShape(AppleTokens.CornerMedium))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                                ) {
-                                    AsyncImage(
-                                        model = station.artworkUrl?.artworkAt(CARD_ART_PX),
-                                        contentDescription = station.name,
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                    if (station.isLive) {
-                                        AppleLiveBadge(
-                                            Modifier.align(Alignment.TopStart).padding(8.dp),
-                                        )
-                                    }
-                                }
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = station.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                val under = station.provider ?: station.subtitle
-                                if (!under.isNullOrBlank()) {
-                                    Text(
-                                        text = under,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                item(key = "apple-radio:title") { AppleLargeTitle(title = title, topPadding = 0.dp) }
             }
             when (val page = state) {
                 is UiState.Loading -> feedSkeleton(firstIsHero = false)
@@ -166,6 +109,7 @@ fun AppleRadioScreen(
                                 element = element,
                                 onItemClick = onItemClick,
                                 onLinkClick = onLinkClick,
+                                onSeeAll = onElementClick,
                             )
                         }
                     } else {
@@ -187,17 +131,7 @@ fun AppleRadioScreen(
 
 @Composable
 private fun AppleRadioHeader(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(
-            start = PAGE_GUTTER,
-            end = PAGE_GUTTER,
-            top = 20.dp,
-            bottom = 10.dp,
-        ),
-    )
+    AppleSectionHeader(title = text, showDivider = false)
 }
 
 /** The old addon's flat Radio shelf, retained strictly as a fallback. */

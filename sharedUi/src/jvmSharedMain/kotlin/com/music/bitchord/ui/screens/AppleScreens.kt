@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,7 +55,6 @@ import com.music.bitchord.ui.components.AppleLargeTitle
 import com.music.bitchord.ui.components.AppleSectionHeader
 import com.music.bitchord.ui.components.AppleMotionArtwork
 import com.music.bitchord.ui.components.AppleLiveBadge
-import com.music.bitchord.ui.components.AppleLibraryCategoryRow
 import com.music.bitchord.ui.components.LazyContent
 import com.music.bitchord.ui.components.uniqueKeys
 import com.music.bitchord.ui.components.PAGE_GUTTER
@@ -64,8 +64,6 @@ import com.music.bitchord.ui.components.verticalShelfPassThrough
 import org.jetbrains.compose.resources.stringResource
 import com.music.bitchord.sharedui.resources.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.TrendingUp
 
 /**
  * Apple's Home page: every Listen Now group in Apple's own order.
@@ -115,6 +113,7 @@ fun AppleHomeScreen(
                 item(key = "apple:title") {
                     AppleLargeTitle(
                         title = title,
+                        topPadding = 0.dp,
                         avatarUrl = avatarUrl,
                         avatarInitials = avatarInitials,
                         onAvatarClick = onAvatarClick,
@@ -221,7 +220,6 @@ fun AppleBrowseScreen(
      * a way into the whole group, so the heading has to answer a tap.
      */
     onShelfHeaderClick: ((HomeShelf) -> Unit)? = null,
-    onOpenCharts: (() -> Unit)? = null,
     onRetry: () -> Unit,
     refreshing: Boolean,
     onRefresh: () -> Unit,
@@ -243,16 +241,7 @@ fun AppleBrowseScreen(
         ) {
             if (title != null) {
                 item(key = "apple-browse:title") {
-                    AppleLargeTitle(title = title)
-                }
-            }
-            if (onOpenCharts != null) {
-                item(key = "apple-browse:charts") {
-                    AppleLibraryCategoryRow(
-                        label = "Top Charts",
-                        icon = Icons.Rounded.TrendingUp,
-                        onClick = onOpenCharts,
-                    )
+                    AppleLargeTitle(title = title, topPadding = 0.dp)
                 }
             }
             when (val page = state) {
@@ -362,20 +351,20 @@ private fun AppleShelfCarousel(
         LazyRow(
             modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(AppleTokens.GridGutter),
         ) {
             itemsIndexed(
                 shelf.items,
                 key = { index, item -> "apple:card:$index:${item.videoId ?: item.title}" },
             ) { _, item ->
                 Column(
-                    modifier = Modifier.width(150.dp),
+                    modifier = Modifier.width(158.dp),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(AppleTokens.CornerMedium))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .longPressMenuClickable(
                                 onClick = { onItemClick(item, shelf.title) },
@@ -399,10 +388,12 @@ private fun AppleShelfCarousel(
                             )
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = item.title,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = AppleTokens.SubheadSize,
+                        ),
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -410,7 +401,9 @@ private fun AppleShelfCarousel(
                     if (item.subtitle.isNotBlank()) {
                         Text(
                             text = item.subtitle,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = AppleTokens.SubheadSize,
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -436,21 +429,14 @@ private fun AppleHeroCarousel(
     onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        Text(
-            text = shelf.title,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(
-                start = PAGE_GUTTER,
-                end = PAGE_GUTTER,
-                top = 8.dp,
-                bottom = 10.dp,
-            ),
+        AppleSectionHeader(
+            title = shelf.title,
+            showDivider = false,
         )
         LazyRow(
             modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(
                 shelf.items,
@@ -458,9 +444,9 @@ private fun AppleHeroCarousel(
             ) { _, item ->
                 Box(
                     modifier = Modifier
-                        .width(240.dp)
-                        .aspectRatio(3f / 4f)
-                        .clip(RoundedCornerShape(14.dp))
+                        .width(AppleTokens.HomeHeroWidth)
+                        .aspectRatio(AppleTokens.HeroAspect)
+                        .clip(RoundedCornerShape(AppleTokens.CornerLarge))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .longPressMenuClickable(
                             onClick = { onItemClick(item, shelf.title) },
@@ -481,6 +467,16 @@ private fun AppleHeroCarousel(
                     if (item.isLive) {
                         AppleLiveBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
                     }
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    0.55f to Color.Transparent,
+                                    1f to Color.Black.copy(alpha = 0.72f),
+                                ),
+                            ),
+                    )
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
@@ -489,15 +485,20 @@ private fun AppleHeroCarousel(
                         if (item.badge.isNotBlank()) {
                             Text(
                                 text = item.badge,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.White,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = AppleTokens.SubheadSize,
+                                ),
+                                color = Color.White.copy(alpha = 0.9f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                         Text(
                             text = item.title,
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontSize = AppleTokens.SectionTitleSize,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            ),
                             color = Color.White,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -505,8 +506,10 @@ private fun AppleHeroCarousel(
                         if (item.description.isNotBlank()) {
                             Text(
                                 text = item.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = AppleTokens.SubheadSize,
+                                ),
+                                color = Color.White.copy(alpha = 0.9f),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -525,17 +528,7 @@ private fun AppleConcertShelf(
     onItemClick: (ShelfItem, String) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
-        Text(
-            text = shelf.title,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(
-                start = PAGE_GUTTER,
-                end = PAGE_GUTTER,
-                top = 18.dp,
-                bottom = 8.dp,
-            ),
-        )
+        AppleSectionHeader(title = shelf.title, showDivider = false)
         shelf.items.forEach { item ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,

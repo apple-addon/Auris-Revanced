@@ -65,6 +65,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -156,6 +157,8 @@ import com.music.bitchord.data.model.isSameTrackAs
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.ARRIVAL_OVERSHOOT
 import com.music.bitchord.ui.components.AppleLargeTitle
+import com.music.bitchord.ui.components.AppleTokens
+import com.music.bitchord.ui.components.AppleLibraryCategoryRow
 import com.music.bitchord.ui.components.artworkArrival
 import com.music.bitchord.ui.components.artworkArrivalDrawn
 import com.music.bitchord.ui.components.DownloadedBadge
@@ -174,16 +177,22 @@ import com.music.bitchord.ui.components.lightweightLiquidGlass
 import com.music.bitchord.ui.components.rememberArrivalProgress
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.components.detailSkeleton
+import com.music.bitchord.ui.components.songListSkeleton
 import com.music.bitchord.ui.components.topBarContentPadding
 import com.music.bitchord.ui.components.trackColumnWidth
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import com.music.bitchord.ui.icons.BitChordIcons
 import com.music.bitchord.ui.player.CanvasArtworkPlayer
+import com.music.bitchord.ui.player.MeshGradientBackground
+import com.music.bitchord.ui.player.rememberArtworkColors
 import com.music.bitchord.ui.theme.ArtworkPalette
 import com.music.bitchord.ui.theme.rememberArtworkPalette
+import com.music.bitchord.ui.theme.withApplePageBackground
 import kotlin.math.roundToInt
 import java.util.Locale
+import java.time.Duration
+import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToLong
@@ -486,10 +495,26 @@ fun DetailScreen(
             spotifyStats = SpotifyArtistStatsProvider.load(page.title)
         }
     }
-    val palette = rememberArtworkPalette(
-        imageUrl = appleArt?.heroUrl ?: page.thumbnailUrl,
-        keyColors = appleArt?.keyColors(),
+    val applePagePalette by AppSettings.applePagePalette.collectAsStateWithLifecycle()
+    val paletteImage = appleArt?.heroUrl
+        ?: page.heroArtworkUrl?.takeIf {
+            page.type == BrowseType.PLAYLIST && it.isNotBlank()
+        }
+        ?: page.thumbnailUrl
+    val basePalette = rememberArtworkPalette(
+        // Off is Auris's own theme palette, not a different artwork tint.
+        imageUrl = paletteImage.takeIf { applePagePalette },
+        keyColors = appleArt?.keyColors().takeIf { applePagePalette },
     )
+    val palette = if (applePagePalette) {
+        // Musicify paints the page under a collection header in the artwork's
+        // own Oklch-adjusted key colour. The addon publishes that finished
+        // value; sampling the sleeve's bottom edge gave the same bright green
+        // hero a teal page instead of Apple's navy.
+        basePalette.withApplePageBackground(page.pageBackgroundColor)
+    } else {
+        basePalette
+    }
 
     // Narrowing the running order in place — the release equivalent of the
     // filter box on the Local Music tab, and the one thing a long track list
@@ -556,9 +581,18 @@ fun DetailScreen(
     val credit = page.headerLines(songs.size).first.ifBlank { songs.firstOrNull()?.artist.orEmpty() }
     var canvas by remember(page.browseId) {
         mutableStateOf<CanvasArtwork?>(
-            page.motionArtworkUrl?.takeIf { canvasEnabled }?.let { url ->
-                CanvasArtwork(url = url, fallbackUrl = page.motionTallUrl)
-            },
+            (page.motionArtworkUrl ?: page.motionTallUrl)
+                ?.takeIf { canvasEnabled }
+                ?.let { url ->
+                    CanvasArtwork(
+                        url = url,
+                        fallbackUrl = if (url == page.motionArtworkUrl) {
+                            page.motionTallUrl
+                        } else {
+                            page.motionArtworkUrl
+                        },
+                    )
+                },
         )
     }
     LaunchedEffect(
@@ -579,8 +613,15 @@ fun DetailScreen(
         }
         // The addon's own motion rendition is authoritative and free; only a
         // page without one asks the providers by name.
-        page.motionArtworkUrl?.let { url ->
-            canvas = CanvasArtwork(url = url, fallbackUrl = page.motionTallUrl)
+        (page.motionArtworkUrl ?: page.motionTallUrl)?.let { url ->
+            canvas = CanvasArtwork(
+                url = url,
+                fallbackUrl = if (url == page.motionArtworkUrl) {
+                    page.motionTallUrl
+                } else {
+                    page.motionArtworkUrl
+                },
+            )
             return@LaunchedEffect
         }
         // As on the player: the credit fills in once the tracks load, so this
@@ -635,6 +676,12 @@ fun DetailScreen(
                 // editorial photo, not the square sleeve the old shell used.
                 // A page without one keeps the sleeve ratio.
                 val wideHero = !isArtist && page.appleCatalogue && page.heroArtworkUrl != null
+                // Musicify's "uber" collection header is the full-bleed 3:4
+                // editorial treatment. On Apple's own phone player that is
+                // the editorial playlist page; a user-made playlist falls
+                // back to the square-cover header.
+                val uberRelease = page.appleCatalogue && !isArtist &&
+                    page.type == BrowseType.PLAYLIST
                 val artHeight = (
                     maxWidth / when {
                         isArtist -> ARTIST_PHOTO_RATIO
@@ -642,8 +689,53 @@ fun DetailScreen(
                         else -> SLEEVE_RATIO
                     }
                     ).coerceAtMost(maxHeight * 0.6f)
+                // The header's own clip. An uber header is the 3:4 editorial
+                // image, so it wants the tall rendition first; every other
+                // collection header leads with the square cover.
+                val releaseMotion = if (uberRelease) {
+                    page.motionTallUrl?.takeIf { canvasEnabled }?.let { tall ->
+                        CanvasArtwork(
+                            url = tall,
+                            fallbackUrl = page.motionArtworkUrl,
+                        )
+                    } ?: canvas
+                } else {
+                    canvas
+                }
+                // Play the clip only while the header is on screen. The list
+                // composes an item slightly outside the viewport, and a
+                // decoder looping a cover scrolled away is the kind of work
+                // that keeps a phone warm while the listener reads tracks.
+                val headerVisible by remember(listState) {
+                    derivedStateOf {
+                        listState.layoutInfo.visibleItemsInfo.any { it.key == "header" }
+                    }
+                }
 
-                if (!isAppleEditorial) {
+                if (uberRelease) {
+                    // Musicify's uber header is the 3:4 editorial image
+                    // itself, full-bleed, not a mesh made from it.
+                    UberReleaseBackdrop(
+                        imageUrl = page.heroArtworkUrl.takeIf { page.heroIsEditorial },
+                        fallbackImageUrl = page.thumbnailUrl,
+                        trackKey = page.browseId,
+                        palette = palette,
+                        motion = releaseMotion,
+                        playing = headerVisible,
+                        artworkColours = applePagePalette,
+                        listState = listState,
+                        height = maxWidth * 4f / 3f,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                } else if (page.appleCatalogue && !isArtist) {
+                    AppleReleaseBackdrop(
+                        imageUrl = page.heroArtworkUrl ?: page.thumbnailUrl,
+                        trackKey = page.browseId,
+                        palette = palette,
+                        artworkColours = applePagePalette,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                } else if (!isAppleEditorial) {
                     PageBackground(
                         page = page,
                         palette = palette,
@@ -676,11 +768,18 @@ fun DetailScreen(
                     AppleReleaseHeader(
                         page = page,
                         palette = palette,
-                        artHeight = artHeight,
+                        topPadding = topBarContentPadding() + 8.dp,
+                        uber = uberRelease,
+                        description = page.description,
+                        canvas = releaseMotion,
+                        headerVisible = headerVisible,
                         trackCount = songs.size,
                         songs = songs,
-                        onPlay = { onSongClick(songs, 0) },
-                        onShuffle = { onShuffle(songs) },
+                        // Apple draws the transport with the header, before
+                        // the rows land. It is disabled, not absent, so the
+                        // page does not jump when the tracks arrive.
+                        onPlay = { if (songs.isNotEmpty()) onSongClick(songs, 0) },
+                        onShuffle = { if (songs.isNotEmpty()) onShuffle(songs) },
                         searching = searching,
                         onSearch = {
                             if (searching) {
@@ -800,30 +899,43 @@ fun DetailScreen(
             // The artist's counts no longer live here: they sit under the
             // header with the overflow menu, so they are readable without
             // scrolling to the foot of a long discography.
-            val showAbout = !description.isNullOrBlank() &&
-                (page.type == BrowseType.ALBUM || isArtist ||
-                    (page.appleCatalogue && page.type == BrowseType.PLAYLIST))
+            // Musicify's collection header already carries the editorial
+            // note, clamped to two lines. Adding the old About section below
+            // it would print the same paragraph twice.
+            val showAbout = !page.appleCatalogue && !description.isNullOrBlank() &&
+                (page.type == BrowseType.ALBUM || isArtist)
             fun LazyListScope.aboutItem() {
                 if (!showAbout) return
                 item(key = "about") {
                     // Clear of the last shelf above it.
                     Box(Modifier.padding(top = if (isArtist) 28.dp else 0.dp)) {
-                    AboutSection(
-                        title = stringResource(
-                            if (isArtist) R.string.about_artist else R.string.about_album,
-                        ),
-                        text = description?.takeIf { it.isNotBlank() },
-                        palette = palette,
-                        horizontalPadding = if (isArtist) ARTIST_CONTENT_GUTTER else ABOUT_GUTTER,
-                        stats = null,
-                    )
+                        AboutSection(
+                            title = stringResource(
+                                if (isArtist) R.string.about_artist else R.string.about_album,
+                            ),
+                            text = description?.takeIf { it.isNotBlank() },
+                            palette = palette,
+                            horizontalPadding = if (isArtist) ARTIST_CONTENT_GUTTER else ABOUT_GUTTER,
+                            stats = null,
+                        )
                     }
                 }
             }
             if (!isArtist) aboutItem()
 
             when (val state = page.songs) {
-                is UiState.Loading -> detailSkeleton(isArtist)
+                is UiState.Loading -> if (page.appleCatalogue && !isArtist) {
+                    // The collection header already draws its transport; the
+                    // generic skeleton would add a second, fake action row
+                    // underneath it.
+                    songListSkeleton(
+                        count = 8,
+                        keyPrefix = "skeleton:detail:song",
+                        alpha = 0.4f,
+                    )
+                } else {
+                    detailSkeleton(isArtist)
+                }
                 is UiState.Error -> item(key = "error", contentType = LazyContent.MESSAGE) {
                     MessageState(state.message)
                 }
@@ -868,12 +980,24 @@ fun DetailScreen(
                             }
                         }
                     }
+                } else if (page.appleCatalogue && state.data.isEmpty() &&
+                    (page.trackCount?.let { it > 0 } ?: true)
+                ) {
+                    // The meta and the first tracks arrive as separate
+                    // responses. On an Apple page the answer in between is not
+                    // "nothing here matches"; it is the same skeleton the
+                    // header was already standing on.
+                    songListSkeleton(
+                        count = 8,
+                        keyPrefix = "skeleton:detail:song",
+                        alpha = 0.4f,
+                    )
                 } else {
                     // Every row on an album carries the same sleeve, which is
                     // already the largest thing on the page — Apple Music
                     // numbers those rows instead, and so does this.
                     val numbered = page.type == BrowseType.ALBUM
-                    if (matches.isEmpty() && state.data.isNotEmpty()) {
+                    if (searching && matches.isEmpty() && state.data.isNotEmpty()) {
                         item(key = "no-matches") {
                             MessageState(stringResource(R.string.nothing_matches, query))
                         }
@@ -906,12 +1030,34 @@ fun DetailScreen(
                             // The track's place on the release, not its place in
                             // what the filter — or a sort — left standing.
                             trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
-                            subtitleColor = palette.onBackgroundVariant,
+                            subtitleColor = if (page.appleCatalogue) {
+                                Color.White.copy(alpha = 0.58f)
+                            } else {
+                                palette.onBackgroundVariant
+                            },
                             downloadedTint = downloadedTint,
                             isCurrent = isCurrent,
                             isPlaying = isCurrent && isPlaying,
-                            activeTint = palette.accent,
-                            searchPlayingStyle = true,
+                            // Apple's current row is a quiet white veil over
+                            // the page, not a saturated artwork accent.
+                            activeTint = if (page.appleCatalogue) Color.White else palette.accent,
+                            searchPlayingStyle = !page.appleCatalogue,
+                            titleStyle = if (page.appleCatalogue) {
+                                MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp)
+                            } else {
+                                MaterialTheme.typography.titleMedium
+                            },
+                            subtitleStyle = if (page.appleCatalogue) {
+                                MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)
+                            } else {
+                                MaterialTheme.typography.bodyMedium
+                            },
+                            artSize = if (page.appleCatalogue) 48.dp else 52.dp,
+                            rowVerticalPadding = if (page.appleCatalogue && numbered) 0.dp else 4.dp,
+                            // Musicify's collection rows are title, credit
+                            // and ⋮; the running time belongs to the player,
+                            // not this list.
+                            showDuration = !page.appleCatalogue,
                         )
                         if (position < matches.lastIndex) {
                             HorizontalDivider(
@@ -919,7 +1065,11 @@ fun DetailScreen(
                                     start = if (numbered) NUMBERED_ROW_DIVIDER_INSET else ROW_DIVIDER_INSET,
                                 ),
                                 thickness = 0.5.dp,
-                                color = palette.divider,
+                                color = if (page.appleCatalogue) {
+                                    Color.White.copy(alpha = 0.08f)
+                                } else {
+                                    palette.divider
+                                },
                             )
                         }
                     }
@@ -1087,11 +1237,19 @@ private fun AppleEditorialDestinationDetail(
             is UiState.Success -> {
                 val elements = page.editorialElements.orEmpty()
                 if (destination.kind == "room") {
-                    elements.forEach { element ->
-                        appleRoomEditorialRows(
+                    // The same ordered editorial rows Apple's room page uses:
+                    // horizontal carousels with their own heading chevron, not
+                    // a two-column grid of every lockup.
+                    itemsIndexed(
+                        items = elements,
+                        key = { index, element -> "apple-room:${index}:${element.id}" },
+                    ) { _, element ->
+                        AppleNewEditorialElement(
                             element = element,
                             onItemClick = { item, _ -> onItemClick(item) },
                             onItemLongPress = onItemLongPress,
+                            onShelfHeaderClick = onShelfHeaderClick,
+                            onLinkClick = onLinkClick,
                         )
                     }
                 } else {
@@ -1504,6 +1662,25 @@ private fun AppleLibraryShelfCategory(
                 hint = stringResource(R.string.apple_library_search_in, page.title),
             )
         }
+        if (collection == "tv_and_movies") {
+            item(key = "apple-library-category:tvplus") {
+                AppleLibraryCategoryRow(
+                    label = "Apple TV+",
+                    icon = Icons.Rounded.Tv,
+                    onClick = {
+                        onItemClick(
+                            ShelfItem(
+                                title = "Apple TV+",
+                                subtitle = "Apple TV+ catalogue",
+                                thumbnailUrl = null,
+                                videoId = null,
+                                browseId = "apple:tvplus",
+                            ),
+                        )
+                    },
+                )
+            }
+        }
         when (val state = page.songs) {
             is UiState.Loading -> detailSkeleton(false)
             is UiState.Error -> item(key = "apple-library-category:error") {
@@ -1587,7 +1764,11 @@ private fun AppleLibraryShelfCategory(
 private fun AppleReleaseHeader(
     page: DetailPage,
     palette: ArtworkPalette,
-    artHeight: Dp,
+    topPadding: Dp,
+    uber: Boolean,
+    description: String?,
+    canvas: CanvasArtwork?,
+    headerVisible: Boolean,
     trackCount: Int,
     songs: List<Song>,
     onPlay: () -> Unit,
@@ -1598,6 +1779,7 @@ private fun AppleReleaseHeader(
     onArtistClick: (String, String) -> Unit,
     onToggleLibrary: (() -> Unit)?,
 ) {
+    val isPlaylist = page.type == BrowseType.PLAYLIST
     val credit = page.curator
         ?.takeIf { it.isNotBlank() }
         ?: page.subtitle.takeIf { it.isNotBlank() }
@@ -1606,136 +1788,196 @@ private fun AppleReleaseHeader(
     val duration = page.durationMs?.let(::appleDuration)
         ?: songs.playtime()
     val year = page.releaseDate?.take(4)?.takeIf { it.all(Char::isDigit) }
-    val meta = listOfNotNull(
+    val albumMeta = listOfNotNull(
         year,
         if (count > 0) "$count ${if (count == 1) "song" else "songs"}" else null,
         duration,
     ).joinToString(" · ")
-    val badges = appleQualityBadges(page, songs)
+    val updated = page.lastUpdated?.let { appleUpdatedLabel(it) }
+    // A playlist's header carries only the update stamp; an album's carries
+    // the release line. The audio badges sit beside it, not on a row of their
+    // own — Musicify's caption_and_audio_badges_flexbox.
+    val caption = if (isPlaylist) updated else albumMeta.takeIf { it.isNotBlank() } ?: updated
+    val badges = if (isPlaylist) emptyList() else appleQualityBadges(page, songs)
+    val captionLine = listOfNotNull(
+        caption?.takeIf { it.isNotBlank() },
+        badges.joinToString(" · ").takeIf { it.isNotBlank() },
+    ).joinToString("  ·  ")
 
-    Column(Modifier.fillMaxWidth()) {
-        Spacer(Modifier.fillMaxWidth().height(artHeight + 4.dp))
-        Box(Modifier.fillMaxWidth()) {
-            if (page.thumbnailUrl != null) {
-                AsyncImage(
-                    model = page.thumbnailUrl.artworkAt(CARD_ART_PX),
-                    contentDescription = page.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .padding(start = HEADER_GUTTER)
-                        .offset(y = (-62).dp)
-                        .size(124.dp)
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(palette.elevated)
-                        .border(0.5.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(7.dp)),
-                )
-            }
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(start = HEADER_GUTTER, end = HEADER_GUTTER, top = 74.dp, bottom = 8.dp),
-            ) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Text(
-                        text = page.title,
-                        style = MaterialTheme.typography.displayLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 34.sp,
-                            lineHeight = 38.sp,
-                            letterSpacing = (-0.6).sp,
-                        ),
-                        color = palette.onBackground,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (onMore != null) {
-                        IconButton(onClick = { onMore(songs) }) {
-                            Icon(
-                                Icons.Rounded.MoreHoriz,
-                                contentDescription = stringResource(R.string.more),
-                                tint = palette.onBackgroundVariant,
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // header_non_uber_cover_art_margin_horiz = 72dp each side; the square
+        // cover is the width that remains. The uber header uses the same
+        // square as an invisible spacer, which is what places its title over
+        // the 3:4 editorial image.
+        val coverSide = (maxWidth - 144.dp).coerceAtLeast(0.dp)
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(topPadding + 10.dp))
+            if (!uber) {
+                if (page.thumbnailUrl != null) {
+                    val coverShape = RoundedCornerShape(AppleTokens.CornerLarge)
+                    Box(
+                        modifier = Modifier
+                            .size(coverSide)
+                            .clip(coverShape)
+                            .background(palette.elevated)
+                            .border(
+                                0.5.dp,
+                                Color.White.copy(alpha = 0.14f),
+                                coverShape,
+                            ),
+                    ) {
+                        AsyncImage(
+                            model = page.thumbnailUrl.artworkAt(HEADER_ART_PX),
+                            contentDescription = page.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize(),
+                        )
+                        // Musicify's non-uber header puts a TextureView over
+                        // the square cover — see
+                        // epoxy_layout_collection_page_header. The still art
+                        // stays underneath until the first frame lands, so a
+                        // slow decode is a still cover rather than a hole.
+                        canvas?.let { clip ->
+                            CanvasArtworkPlayer(
+                                canvas = clip,
+                                isPlaying = headerVisible,
+                                modifier = Modifier.matchParentSize(),
                             )
                         }
                     }
+                } else {
+                    Spacer(Modifier.height(coverSide))
                 }
-                if (credit.isNotBlank()) {
-                    val artistId = songs.firstOrNull()?.artistId
-                    Text(
-                        text = credit,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = palette.accent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                Spacer(Modifier.height(15.dp))
+            } else {
+                Spacer(Modifier.height(coverSide + 15.dp))
+            }
+
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Text(
+                    text = page.title,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 20.sp,
+                        lineHeight = 24.sp,
+                    ),
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 36.dp),
+                )
+                if (onMore != null) {
+                    Box(
                         modifier = Modifier
-                            .padding(top = 2.dp)
-                            .then(
-                                if (artistId != null) {
-                                    Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .clickable { onArtistClick(artistId, credit) }
-                                } else {
-                                    Modifier
-                                },
-                            ),
-                    )
-                }
-                if (meta.isNotBlank()) {
-                    Text(
-                        text = meta,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.onBackgroundVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-                if (badges.isNotEmpty()) {
-                    Text(
-                        text = badges.joinToString("  ·  "),
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.2.sp),
-                        color = Color(0xFFFA233B),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
-                val updated = page.lastUpdated
-                if (updated != null) {
-                    Text(
-                        text = "Updated ${updated.take(10)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.onBackgroundVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-                if (songs.isNotEmpty()) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .align(Alignment.CenterEnd)
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.12f))
+                            .clickable { onMore(songs) },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        ApplePillButton(
-                            label = stringResource(R.string.play),
-                            primary = true,
-                            onClick = onPlay,
-                            modifier = Modifier.weight(1f),
-                            palette = palette,
-                        )
-                        ApplePillButton(
-                            label = stringResource(R.string.shuffle),
-                            primary = false,
-                            onClick = onShuffle,
-                            modifier = Modifier.weight(1f),
-                            palette = palette,
+                        Icon(
+                            Icons.Rounded.MoreHoriz,
+                            contentDescription = stringResource(R.string.more),
+                            tint = Color.White.copy(alpha = 0.82f),
+                            modifier = Modifier.size(22.dp),
                         )
                     }
-                    Row(
-                        modifier = Modifier.padding(top = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CircleIconButton(
+                }
+            }
+            if (credit.isNotBlank()) {
+                val artistId = songs.firstOrNull()?.artistId
+                Text(
+                    text = credit,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 20.sp,
+                        lineHeight = 24.sp,
+                    ),
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 2.dp)
+                        .then(
+                            if (artistId != null) {
+                                Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onArtistClick(artistId, credit) }
+                            } else {
+                                Modifier
+                            },
+                        ),
+                )
+            }
+            if (captionLine.isNotBlank()) {
+                Text(
+                    text = captionLine,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 0.2.sp,
+                    ),
+                    color = Color.White.copy(alpha = 0.68f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            } else if (isPlaylist && page.appleCatalogue) {
+                // The tapped card carries the title and credit but not Apple's
+                // lastModifiedDate. Reserve the line until the detail response
+                // brings it, so the transport below does not shift upward and
+                // then back down a moment later.
+                Spacer(Modifier.height(19.dp))
+            }
+
+            // Musicify's uber header always carries the transport. Keeping it
+            // while the first page of tracks is still on the wire avoids the
+            // header collapsing and then growing again a second later.
+            if (songs.isNotEmpty() || page.appleCatalogue) {
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircleIconButton(
+                        icon = BitChordIcons.Shuffle,
+                        contentDescription = stringResource(R.string.shuffle),
+                        palette = palette,
+                        onClick = onShuffle,
+                        size = 48.dp,
+                    )
+                    ApplePillButton(
+                        label = stringResource(R.string.play),
+                        primary = true,
+                        onClick = onPlay,
+                        modifier = Modifier.width(160.dp),
+                        palette = palette,
+                        icon = BitChordIcons.Play,
+                        height = 48.dp,
+                    )
+                    when {
+                        onToggleLibrary != null -> CircleIconButton(
+                            icon = if (page.library?.saved == true) BitChordIcons.Check else BitChordIcons.Plus,
+                            contentDescription = if (page.library?.saved == true) {
+                                stringResource(R.string.remove_from_library)
+                            } else {
+                                stringResource(R.string.add_to_library)
+                            },
+                            palette = palette,
+                            onClick = onToggleLibrary,
+                            size = 48.dp,
+                        )
+                        onSearch != null -> CircleIconButton(
                             icon = if (searching) Icons.Rounded.Close else BitChordIcons.Search,
                             contentDescription = if (searching) {
                                 stringResource(R.string.close_search)
@@ -1744,23 +1986,27 @@ private fun AppleReleaseHeader(
                             },
                             palette = palette,
                             onClick = onSearch,
-                            size = 40.dp,
+                            size = 48.dp,
                         )
-                        if (onToggleLibrary != null) {
-                            CircleIconButton(
-                                icon = if (page.library?.saved == true) BitChordIcons.Check else BitChordIcons.Plus,
-                                contentDescription = if (page.library?.saved == true) {
-                                    stringResource(R.string.remove_from_library)
-                                } else {
-                                    stringResource(R.string.add_to_library)
-                                },
-                                palette = palette,
-                                onClick = onToggleLibrary,
-                                size = 40.dp,
-                            )
-                        }
                     }
                 }
+                Spacer(Modifier.height(16.dp))
+            }
+
+            if (!description.isNullOrBlank()) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 15.sp,
+                        lineHeight = 20.sp,
+                    ),
+                    color = Color.White.copy(alpha = 0.82f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                )
             }
         }
     }
@@ -1773,21 +2019,39 @@ private fun ApplePillButton(
     onClick: () -> Unit,
     modifier: Modifier,
     palette: ArtworkPalette,
+    icon: ImageVector? = null,
+    height: Dp = 46.dp,
 ) {
     Box(
         modifier = modifier
-            .height(46.dp)
+            .height(height)
             .clip(RoundedCornerShape(50))
             .background(if (primary) palette.onBackground else palette.elevated)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
-            color = if (primary) palette.background else palette.onBackground,
-            maxLines = 1,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (primary) palette.background else palette.onBackground,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                color = if (primary) palette.background else palette.onBackground,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -2282,6 +2546,227 @@ private fun ArtistHeader(
                 // those, the action row) sit closer under the name than the
                 // name sits under the artwork.
                 .padding(start = HEADER_GUTTER, end = HEADER_GUTTER, top = 14.dp, bottom = 7.dp),
+        )
+    }
+}
+
+/**
+ * Apple's "Updated 1d ago" caption.
+ *
+ * The API sends an ISO timestamp. Printing its date turned every playlist
+ * into "Updated 2026-12-06"; Apple speaks in age, and so does the page.
+ */
+private fun appleUpdatedLabel(value: String): String? {
+    val then = runCatching { Instant.parse(value) }.getOrNull() ?: return null
+    val age = Duration.between(then, Instant.now())
+    if (age.isNegative) return "Updated just now"
+    val minutes = age.toMinutes()
+    val hours = age.toHours()
+    val days = age.toDays()
+    return when {
+        minutes < 1 -> "Updated just now"
+        minutes < 60 -> "Updated ${minutes}m ago"
+        hours < 24 -> "Updated ${hours}h ago"
+        days < 7 -> "Updated ${days}d ago"
+        days < 35 -> "Updated ${days / 7}w ago"
+        days < 365 -> "Updated ${days / 30}mo ago"
+        else -> "Updated ${days / 365}y ago"
+    }
+}
+
+/**
+ * Musicify's uber collection backdrop: the 3:4 editorial image itself,
+ * top-aligned and full-bleed, with its foot dissolved into the page colour and
+ * a short toolbar scrim at the top.
+ */
+@Composable
+private fun UberReleaseBackdrop(
+    imageUrl: String?,
+    fallbackImageUrl: String?,
+    trackKey: String,
+    palette: ArtworkPalette,
+    motion: CanvasArtwork?,
+    playing: Boolean,
+    artworkColours: Boolean,
+    listState: LazyListState,
+    height: Dp,
+    modifier: Modifier = Modifier,
+) {
+    if (!artworkColours) {
+        // Off is Auris's own mesh, not a recoloured Apple page: the cover's
+        // colours drift under the header exactly as they do in the player,
+        // then settle into the theme background where the rows begin.
+        val mesh = rememberArtworkColors(fallbackImageUrl)
+        Box(modifier) {
+            MeshGradientBackground(
+                palette = mesh,
+                trackKey = trackKey,
+                animated = false,
+                blurRadius = 90.dp,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.30f),
+                            0.55f to Color.Black.copy(alpha = 0.16f),
+                            1f to palette.wash,
+                        ),
+                    ),
+            )
+        }
+        return
+    }
+    val density = LocalDensity.current
+    val heightPx = with(density) { height.toPx() }
+    Box(modifier.background(palette.wash).clipToBounds()) {
+        // The image is part of the header, not a fixed wallpaper: it travels
+        // up with the list and parks out of sight once the header has gone.
+        // A fixed backdrop left the cover's own wordmark hanging over the
+        // tracks after they had scrolled past it.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(height)
+                .offset {
+                    IntOffset(0, listState.headerTop(heightPx).roundToInt())
+                },
+        ) {
+            // Musicify's uber header is the 3:4 editorial image. A library
+            // playlist may have no editorial image — only its square cover,
+            // whose artwork often has the title printed on it — so that case
+            // falls back to the cover's colours as a mesh instead of blowing
+            // the square up and printing the title twice.
+            if (imageUrl != null) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .aspectRatio(3f / 4f)
+                        .background(palette.wash),
+                )
+            } else {
+                val mesh = rememberArtworkColors(fallbackImageUrl)
+                MeshGradientBackground(
+                    palette = mesh,
+                    trackKey = trackKey,
+                    animated = false,
+                    blurRadius = 90.dp,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                // Apple's playlist wash keeps the cover's brightness; the
+                // dark album scrim would turn the same colours into teal mud.
+                // Only the foot fades into the page, where the rows begin.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Black.copy(alpha = 0.10f),
+                                0.32f to Color.Transparent,
+                                0.68f to palette.wash.copy(alpha = 0.22f),
+                                1f to palette.wash,
+                            ),
+                        ),
+                )
+            }
+            // The uber layout's TextureView covers the 3:4 editorial image,
+            // not the whole page: see
+            // epoxy_layout_collection_page_uber_header.
+            motion?.let { clip ->
+                CanvasArtworkPlayer(
+                    canvas = clip,
+                    isPlaying = playing,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .aspectRatio(3f / 4f),
+                )
+            }
+            // collection_header_uber_toolbar_gradient: 120dp of shade so the
+            // status bar and title stay legible over a bright editorial frame.
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(120.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.38f),
+                            1f to Color.Transparent,
+                        ),
+                    ),
+            )
+            // extend_color_gradient: 250dp, the artwork's colour carried into
+            // the track list instead of a hard edge. It ends on the page's
+            // own colour so the join is invisible.
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(250.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            1f to palette.wash,
+                        ),
+                    ),
+            )
+        }
+    }
+}
+
+/**
+ * Apple's release-page backdrop: the artwork reduced to four luminous mesh
+ * colours, then dimmed enough for white type and a long track list.
+ *
+ * A still mesh rather than the player's drifting one. The page is a reading
+ * surface; the colours should be the record's, not a second animation under
+ * the list.
+ */
+@Composable
+private fun AppleReleaseBackdrop(
+    imageUrl: String?,
+    trackKey: String,
+    palette: ArtworkPalette,
+    artworkColours: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (!artworkColours) {
+        Box(
+            modifier.background(
+                Brush.verticalGradient(
+                    0f to palette.background,
+                    1f to palette.wash,
+                ),
+            ),
+        )
+        return
+    }
+    val mesh = rememberArtworkColors(imageUrl)
+    Box(modifier) {
+        MeshGradientBackground(
+            palette = mesh,
+            modifier = Modifier.fillMaxSize(),
+            trackKey = trackKey,
+            animated = false,
+            blurRadius = 80.dp,
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.08f),
+                        0.45f to Color.Black.copy(alpha = 0.30f),
+                        1f to Color.Black.copy(alpha = 0.52f),
+                    ),
+                ),
         )
     }
 }

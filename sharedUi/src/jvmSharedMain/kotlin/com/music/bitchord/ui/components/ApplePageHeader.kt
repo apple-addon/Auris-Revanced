@@ -15,10 +15,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -126,12 +126,22 @@ fun AppleLargeTitle(
             }
         }
         if (onMore != null) {
-            Spacer(Modifier.width(4.dp))
-            IconButton(onClick = onMore) {
+            Spacer(Modifier.width(8.dp))
+            // Apple's overflow control is a 40dp disc, the same size as the
+            // profile disc beside it, not a bare 48dp icon button.
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable(onClick = onMore),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
-                    Icons.Rounded.MoreHoriz,
+                    Icons.Rounded.MoreVert,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(22.dp),
                 )
             }
         }
@@ -151,9 +161,11 @@ fun AppleSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
     onSeeAll: (() -> Unit)? = null,
-    showDivider: Boolean = true,
-    topPadding: Dp = 18.dp,
-    bottomPadding: Dp = 8.dp,
+    // Apple's shelves are separated by spacing, not hairlines. Kept as a
+    // parameter for the few list surfaces that still want one.
+    showDivider: Boolean = false,
+    topPadding: Dp = AppleTokens.SectionTitleTop,
+    bottomPadding: Dp = AppleTokens.SectionTitleBottom,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         if (showDivider) {
@@ -178,19 +190,22 @@ fun AppleSectionHeader(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = AppleTokens.SectionTitleSize,
+                    fontWeight = FontWeight.Bold,
+                ),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             if (onSeeAll != null) {
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = stringResource(Res.string.see_all),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
                 )
             }
         }
@@ -206,14 +221,15 @@ fun AppleLibraryCategoryRow(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector?,
     onClick: () -> Unit,
-    trailing: String = "\u203A",
+    trailing: String? = null,
 ) {
     Column(Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .height(AppleTokens.LibraryRowHeight)
                 .clickable(onClick = onClick)
-                .padding(horizontal = PAGE_GUTTER, vertical = 13.dp),
+                .padding(horizontal = PAGE_GUTTER),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
@@ -227,18 +243,28 @@ fun AppleLibraryCategoryRow(
             }
             Text(
                 text = label,
-                style = MaterialTheme.typography.titleMedium,
+                // LargeListAText: Title2, 20sp.
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = AppleTokens.SectionTitleSize,
+                ),
                 color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Text(
-                text = trailing,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (trailing != null) {
+                Text(
+                    text = trailing,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         androidx.compose.material3.HorizontalDivider(
-            modifier = Modifier.padding(start = if (icon != null) PAGE_GUTTER + 38.dp else PAGE_GUTTER),
+            modifier = Modifier.padding(
+                start = if (icon != null) PAGE_GUTTER + 38.dp else PAGE_GUTTER,
+                end = PAGE_GUTTER,
+            ),
             thickness = 0.5.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
         )

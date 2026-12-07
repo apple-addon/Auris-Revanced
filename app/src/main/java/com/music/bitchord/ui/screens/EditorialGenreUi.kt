@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.EditorialHero
@@ -54,7 +56,14 @@ import com.music.bitchord.ui.theme.ArtworkPalette
 
 private const val SONGS_PER_GENRE_COLUMN = 4
 
-/** Apple's genre title and feature carousel, rather than a release's huge cover. */
+/**
+ * Musicify's editorial header: header_b_artwork when the page has a hero,
+ * header_b_common when it does not.
+ *
+ * The image is 1.56 wide, followed by a 64dp square inset at its foot, then
+ * the 34sp title and 20sp subtitle. The old carousel of 1.65 cards was a
+ * different page.
+ */
 @Composable
 internal fun EditorialGenreHeader(
     title: String,
@@ -62,113 +71,90 @@ internal fun EditorialGenreHeader(
     palette: ArtworkPalette,
     onItemClick: (ShelfItem) -> Unit,
 ) {
+    val hero = heroes.firstOrNull()
     Column(Modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-            color = palette.onBackground,
-            modifier = Modifier.padding(
-                start = PAGE_GUTTER,
-                end = PAGE_GUTTER,
-                top = topBarContentPadding() + 8.dp,
-                bottom = 18.dp,
-            ),
-        )
-        if (heroes.isNotEmpty()) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val heroWidth = minOf(maxWidth * 0.82f, 360.dp)
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    itemsIndexed(
-                        items = heroes,
-                        key = { index, hero -> "$index:${hero.item.browseId}:${hero.item.title}" },
-                    ) { _, hero ->
-                        EditorialGenreHero(
-                            hero = hero,
-                            palette = palette,
-                            onClick = { onItemClick(hero.item) },
-                            modifier = Modifier.width(heroWidth),
-                        )
-                    }
+        if (hero != null) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 14.dp),
+            ) {
+                AsyncImage(
+                    model = (hero.item.heroArtworkUrl ?: hero.item.thumbnailUrl)?.artworkAt(CARD_ART_PX),
+                    contentDescription = hero.item.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1.56f)
+                        .clickable(
+                            enabled = hero.item.videoId != null ||
+                                hero.item.browseId != null ||
+                                hero.item.externalUrl != null,
+                        ) { onItemClick(hero.item) },
+                )
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.55f to Color.Transparent,
+                                1f to Color.Black.copy(alpha = 0.55f),
+                            ),
+                        ),
+                )
+                val subArt = hero.item.thumbnailUrl
+                if (subArt != null) {
+                    AsyncImage(
+                        model = subArt.artworkAt(CARD_ART_PX),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = 16.dp, bottom = 16.dp)
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(palette.elevated),
+                    )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun EditorialGenreHero(
-    hero: EditorialHero,
-    palette: ArtworkPalette,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier.clickable(
-            enabled = hero.item.videoId != null || hero.item.browseId != null || hero.item.externalUrl != null,
-            onClick = onClick,
-        ),
-    ) {
-        if (hero.badge.isNotBlank()) {
-            Text(
-                text = hero.badge.uppercase(),
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.onBackgroundVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Text(
-            text = hero.item.title,
-            style = MaterialTheme.typography.titleLarge,
-            color = palette.onBackground,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (hero.item.subtitle.isNotBlank()) {
-            Text(
-                text = hero.item.subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.onBackgroundVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Box(
-            Modifier
+        Row(
+            modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1.65f)
-                .clip(RoundedCornerShape(12.dp))
-                .background(palette.elevated),
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = if (hero == null) topBarContentPadding() + 16.dp else 16.dp,
+                    bottom = 8.dp,
+                ),
+            verticalAlignment = Alignment.Top,
         ) {
-            AsyncImage(
-                model = hero.item.thumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-            if (hero.description.isNotBlank()) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = hero.description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White,
-                    maxLines = 3,
+                    text = title,
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 34.sp,
+                        lineHeight = 38.sp,
+                        letterSpacing = (-0.6).sp,
+                    ),
+                    color = palette.onBackground,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                1f to Color.Black.copy(alpha = 0.82f),
-                            ),
-                        )
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier.heightIn(min = 78.dp),
                 )
+                val subtitle = hero?.description?.takeIf { it.isNotBlank() }
+                    ?: hero?.badge?.takeIf { it.isNotBlank() }
+                    ?: ""
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp),
+                        color = palette.onBackgroundVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

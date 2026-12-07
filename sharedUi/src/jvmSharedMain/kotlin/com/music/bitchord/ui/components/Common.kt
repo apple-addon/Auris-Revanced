@@ -330,6 +330,14 @@ fun SongRow(
     searchPlayingStyle: Boolean = false,
     /** True while a Downloads row belongs to the current multi-selection. */
     selected: Boolean = false,
+    /** Type styles for pages that follow Apple's collection-row scale. */
+    titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
+    subtitleStyle: TextStyle = MaterialTheme.typography.bodyMedium,
+    /** Artwork side, and the row's own vertical breathing room. */
+    artSize: Dp = 52.dp,
+    rowVerticalPadding: Dp = 4.dp,
+    /** Apple's collection rows carry no running time — just the title and credit. */
+    showDuration: Boolean = true,
 ) {
     val haptics = rememberHaptics()
     val swipeStateHolder = remember { mutableStateOf<SwipeToDismissBoxState?>(null) }
@@ -368,6 +376,11 @@ fun SongRow(
             activeTint = activeTint,
             searchPlayingStyle = searchPlayingStyle,
             selected = selected,
+            titleStyle = titleStyle,
+            subtitleStyle = subtitleStyle,
+            artSize = artSize,
+            rowVerticalPadding = rowVerticalPadding,
+            showDuration = showDuration,
         )
         return
     }
@@ -421,6 +434,11 @@ fun SongRow(
             activeTint = activeTint,
             searchPlayingStyle = searchPlayingStyle,
             selected = selected,
+            titleStyle = titleStyle,
+            subtitleStyle = subtitleStyle,
+            artSize = artSize,
+            rowVerticalPadding = rowVerticalPadding,
+            showDuration = showDuration,
         )
     }
 }
@@ -487,6 +505,11 @@ private fun SongRowContent(
     activeTint: Color = MaterialTheme.colorScheme.primary,
     searchPlayingStyle: Boolean = false,
     selected: Boolean = false,
+    titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
+    subtitleStyle: TextStyle = MaterialTheme.typography.bodyMedium,
+    artSize: Dp = 52.dp,
+    rowVerticalPadding: Dp = 4.dp,
+    showDuration: Boolean = true,
 ) {
     val titleColor by animateColorAsState(
         targetValue = if (isCurrent) activeTint else MaterialTheme.colorScheme.onBackground,
@@ -516,7 +539,7 @@ private fun SongRowContent(
             .drawBehind { drawRect(activeBackground.value) }
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onMore ?: onLongPress)
-            .padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
+            .padding(horizontal = PAGE_GUTTER, vertical = rowVerticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (trackNumber != null) {
@@ -524,7 +547,7 @@ private fun SongRowContent(
             // [TRACK_NUMBER_WIDTH]). Same height as the artwork, so rows stay
             // level.
             Box(
-                Modifier.width(TRACK_NUMBER_WIDTH).height(52.dp),
+                Modifier.width(TRACK_NUMBER_WIDTH).height(artSize),
                 contentAlignment = Alignment.Center,
             ) {
                 if (searchPlayingStyle && isCurrent && isPlaying) {
@@ -546,7 +569,7 @@ private fun SongRowContent(
                 }
             }
         } else {
-            Box(Modifier.size(52.dp)) {
+            Box(Modifier.size(artSize)) {
                 AsyncImage(
                     model = com.music.bitchord.ui.player.rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX),
                     contentDescription = null,
@@ -568,13 +591,13 @@ private fun SongRowContent(
         Column(Modifier.weight(1f)) {
             ExplicitSongTitle(
                 song = song,
-                style = MaterialTheme.typography.titleMedium,
+                style = titleStyle,
                 color = titleColor,
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
+                style = subtitleStyle,
                 color = subtitleColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -608,7 +631,7 @@ private fun SongRowContent(
                 strokeWidth = 2.dp,
                 color = subtitleColor,
             )
-        } else {
+        } else if (showDuration) {
             song.durationText?.let {
                 Spacer(Modifier.width(8.dp))
                 Text(

@@ -20,16 +20,22 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.AppleEditorialElement
 import com.music.bitchord.data.model.AppleEditorialLink
@@ -57,7 +63,7 @@ fun AppleNewEditorialElement(
 ) {
     when (element.kind) {
         "316" -> AppleEditorialHeroes(element.items, element.title, onItemClick, onItemLongPress)
-        "391" -> AppleEditorialLinks(element.title, element.links, onLinkClick)
+        "391", "405" -> AppleEditorialLinks(element.title, element.links, onLinkClick)
         "327" -> Column(Modifier.fillMaxWidth()) {
             AppleEditorialHeader(element, onShelfHeaderClick)
             AppleEditorialTrackPages(element.items, element.title, onItemClick)
@@ -85,25 +91,34 @@ fun AppleRadioEditorialElement(
     element: AppleEditorialElement,
     onItemClick: (ShelfItem, String) -> Unit,
     onLinkClick: (AppleEditorialLink) -> Unit,
+    onSeeAll: ((AppleEditorialElement) -> Unit)? = null,
 ) {
     when (element.kind) {
-        "316" -> AppleEditorialHeroes(element.items, element.title, onItemClick, null)
+        "316" -> AppleRadioLogoWall(element, onItemClick)
         "391" -> AppleEditorialLinks(element.title, element.links, onLinkClick)
         "488" -> AppleRadioOnAir(element, onItemClick)
         else -> Column(Modifier.fillMaxWidth()) {
             // Do not drop an empty element: Local Broadcasters keeps its place.
-            AppleEditorialHeading(element.title)
+            AppleEditorialHeading(
+                title = element.title,
+                onSeeAll = onSeeAll?.let { { it(element) } },
+            )
             if (element.displayStyle == "expanded") {
                 AppleRadioExpandedPages(element.items, element.title, onItemClick)
             } else if (element.kind == "327") {
                 AppleEditorialTrackPages(element.items, element.title, onItemClick)
             } else {
+                // A row whose lockups are all video is a video row, even on
+                // Radio: Apple gives those the 16:9 card, not the square
+                // album/session card.
+                val videoRow = element.items.isNotEmpty() &&
+                    element.items.all { it.editorialType.lowercase() in VIDEO_TYPES }
                 AppleEditorialCards(
                     items = element.items,
                     shelfTitle = element.title,
                     onItemClick = onItemClick,
                     onItemLongPress = null,
-                    videoCards = false,
+                    videoCards = videoRow,
                 )
             }
         }
@@ -119,6 +134,8 @@ fun LazyListScope.appleRoomEditorialRows(
     item(key = "room:header:${element.id}") {
         AppleEditorialHeading(element.title)
     }
+    val videoRow = element.items.isNotEmpty() &&
+        element.items.all { it.editorialType.lowercase() in VIDEO_TYPES }
     itemsIndexed(
         items = element.items.chunked(2),
         key = { index, row -> "room:row:${element.id}:$index:${row.first().browseId ?: row.first().title}" },
@@ -137,7 +154,7 @@ fun LazyListScope.appleRoomEditorialRows(
                     onItemLongPress = onItemLongPress,
                     // Rooms mix square albums/playlists with 16:9 videos and
                     // interviews; only the video row gets the wide crop.
-                    videoCard = item.editorialType.lowercase() in VIDEO_TYPES,
+                    videoCard = videoRow,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -158,24 +175,51 @@ private fun AppleEditorialHeader(
 }
 
 @Composable
-internal fun AppleEditorialHeading(title: String) {
+internal fun AppleEditorialHeading(
+    title: String,
+    onSeeAll: (() -> Unit)? = null,
+) {
     if (title.isBlank()) return
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(
-            start = PAGE_GUTTER,
-            end = PAGE_GUTTER,
-            top = 18.dp,
-            bottom = 8.dp,
-        ),
-    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = onSeeAll != null) { onSeeAll?.invoke() }
+            .padding(
+                start = PAGE_GUTTER,
+                end = PAGE_GUTTER,
+                top = AppleTokens.SectionTitleTop,
+                bottom = AppleTokens.SectionTitleBottom,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontSize = AppleTokens.SectionTitleSize,
+                fontWeight = FontWeight.Bold,
+            ),
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (onSeeAll != null) {
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+    }
 }
 
-/** Static feature cards: no timer, autoplay, page dots or consumed hero item. */
+/**
+ * New's feature cards, as Musicify draws them: an eyebrow, a 20sp title and
+ * a 17sp subtitle above a 1.4545 artwork, with Apple's 13sp footnote laid
+ * over the bottom of the art.
+ */
 @Composable
 private fun AppleEditorialHeroes(
     items: List<ShelfItem>,
@@ -186,16 +230,51 @@ private fun AppleEditorialHeroes(
     LazyRow(
         modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         itemsIndexed(items, key = { index, item -> "editorial-hero:$index:${item.browseId ?: item.title}" }) { _, item ->
-            Column(Modifier.width(240.dp)) {
+            Column(Modifier.width(AppleTokens.FeatureCardWidth)) {
+                if (item.badge.isNotBlank()) {
+                    Text(
+                        text = item.badge.uppercase(),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = AppleTokens.EyebrowSize,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = item.designTag.ifBlank { item.title },
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = AppleTokens.SectionTitleSize,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val under = item.description.ifBlank { item.subtitle }
+                if (under.isNotBlank()) {
+                    Text(
+                        text = under,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = AppleTokens.BodySize,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        // super_hero_aspect_ratio = 0.75.
-                        .aspectRatio(3f / 4f)
-                        .clip(RoundedCornerShape(AppleTokens.CornerHero))
+                        // default_showcase_aspect_ratio = 1.4545.
+                        .aspectRatio(AppleTokens.FeatureAspect)
+                        .clip(RoundedCornerShape(AppleTokens.CornerLarge))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .longPressMenuClickable(
                             onClick = { onItemClick(item, shelfTitle) },
@@ -210,65 +289,49 @@ private fun AppleEditorialHeroes(
                         modifier = Modifier.fillMaxSize(),
                     )
                     AppleMotionArtwork(
-                        url = item.motionTallUrl ?: item.motionArtworkUrl,
+                        url = item.motionArtworkUrl,
                         modifier = Modifier.matchParentSize(),
                     )
                     if (item.isLive) {
                         AppleLiveBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
                     }
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .background(Color(0x33000000))
-                            .padding(14.dp),
-                    ) {
-                        if (item.badge.isNotBlank()) {
-                            Text(
-                                text = item.badge,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Text(
-                            text = item.designTag.ifBlank { item.title },
-                            style = MaterialTheme.typography.titleLarge,
-                            color = Color.White,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
+                    if (item.footerTitle.isNotBlank()) {
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .height(86.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        1f to Color.Black.copy(alpha = 0.78f),
+                                    ),
+                                ),
                         )
-                        if (item.description.isNotBlank() && item.description != item.designTag) {
-                            Text(
-                                text = item.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        Text(
+                            text = item.footerTitle,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = AppleTokens.FootnoteSize,
+                            ),
+                            color = Color.White,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(start = 10.dp, end = 78.dp, bottom = 8.dp),
+                        )
                     }
-                }
-                if (item.heroKind == "317" && item.footerTitle.isNotBlank()) {
-                    Row(
-                        modifier = Modifier.padding(top = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    val footerArt = item.footerArtworkUrl
+                    if (footerArt != null) {
                         AsyncImage(
-                            model = item.footerArtworkUrl?.artworkAt(CARD_ART_PX),
+                            model = footerArt.artworkAt(CARD_ART_PX),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(40.dp)
+                                .align(Alignment.BottomEnd)
+                                .padding(8.dp)
+                                .size(58.dp)
                                 .clip(RoundedCornerShape(AppleTokens.CornerSmall)),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = item.footerTitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -290,7 +353,7 @@ private fun AppleEditorialTrackPages(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         itemsIndexed(items.chunked(4), key = { index, _ -> "track-page:$index" }) { _, page ->
-            Column(Modifier.width(320.dp)) {
+            Column(Modifier.width(AppleTokens.FeatureCardWidth)) {
                 page.forEach { item ->
                     Row(
                         modifier = Modifier
@@ -348,7 +411,7 @@ private fun AppleNewExpandedPages(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         itemsIndexed(items.chunked(4), key = { index, _ -> "new-expanded:$index" }) { _, page ->
-            Column(Modifier.width(340.dp)) {
+            Column(Modifier.width(AppleTokens.FeatureCardWidth)) {
                 page.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { item ->
@@ -382,7 +445,7 @@ private fun AppleRadioExpandedPages(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         itemsIndexed(items.chunked(3), key = { index, _ -> "radio-expanded:$index" }) { _, page ->
-            Column(Modifier.width(320.dp)) {
+            Column(Modifier.width(AppleTokens.FeatureCardWidth)) {
                 page.forEach { item ->
                     Row(
                         modifier = Modifier
@@ -396,14 +459,50 @@ private fun AppleRadioExpandedPages(
                             contentDescription = item.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(82.dp)
+                                .size(96.dp)
                                 .aspectRatio(1f)
                                 .clip(RoundedCornerShape(AppleTokens.CornerMedium))
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                         )
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            AppleCardText(item)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (item.explicit) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = "E",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                                    )
+                                }
+                            }
+                            val blurb = item.description.ifBlank { item.subtitle }
+                            if (blurb.isNotBlank()) {
+                                Text(
+                                    text = blurb,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
@@ -420,20 +519,23 @@ private fun AppleEditorialCards(
     onItemLongPress: ((ShelfItem) -> Unit)?,
     videoCards: Boolean,
 ) {
+    // A shelf is one shape. Mixing 16:9 videos with square albums made the
+    // row look ragged; Apple keeps every card in a row the same size.
+    val videoShelf = videoCards && items.isNotEmpty() &&
+        items.all { it.editorialType.lowercase() in VIDEO_TYPES }
     LazyRow(
         modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(AppleTokens.GridGutter),
     ) {
         itemsIndexed(items, key = { index, item -> "editorial-card:$index:${item.browseId ?: item.title}" }) { _, item ->
-            val video = videoCards && item.editorialType.lowercase() in VIDEO_TYPES
             AppleEditorialCard(
                 item = item,
                 shelfTitle = shelfTitle,
                 onItemClick = onItemClick,
                 onItemLongPress = onItemLongPress,
-                videoCard = video,
-                modifier = Modifier.width(if (video) 240.dp else 150.dp),
+                videoCard = videoShelf,
+                modifier = Modifier.width(if (videoShelf) 240.dp else 158.dp),
             )
         }
     }
@@ -475,7 +577,7 @@ private fun AppleEditorialCard(
                 AppleLiveBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         AppleCardText(item)
     }
 }
@@ -484,7 +586,9 @@ private fun AppleEditorialCard(
 private fun AppleCardText(item: ShelfItem) {
     Text(
         text = item.title,
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodyMedium.copy(
+            fontSize = AppleTokens.SubheadSize,
+        ),
         color = MaterialTheme.colorScheme.onBackground,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -492,7 +596,9 @@ private fun AppleCardText(item: ShelfItem) {
     if (item.subtitle.isNotBlank()) {
         Text(
             text = item.subtitle,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = AppleTokens.SubheadSize,
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -512,7 +618,7 @@ private fun AppleEditorialLinks(
             Text(
                 text = link.label,
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onClick(link) }
@@ -522,9 +628,9 @@ private fun AppleEditorialLinks(
     }
 }
 
-/** Kind 488 is both the three-column logo wall and the On Air showcase. */
+/** Radio's top wall: Apple's own six live stations, three across. */
 @Composable
-private fun AppleRadioOnAir(
+private fun AppleRadioLogoWall(
     element: AppleEditorialElement,
     onItemClick: (ShelfItem, String) -> Unit,
 ) {
@@ -534,49 +640,109 @@ private fun AppleRadioOnAir(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = PAGE_GUTTER, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(AppleTokens.GridGutter),
             ) {
                 row.forEach { item ->
-                    AsyncImage(
-                        model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
-                        contentDescription = item.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
+                    Box(
+                        Modifier
                             .weight(1f)
                             .aspectRatio(1f)
                             .clip(RoundedCornerShape(AppleTokens.LiveTileRadius))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable(enabled = item.hasDestination) { onItemClick(item, element.title) },
-                    )
+                            .background(Color.White)
+                            .clickable(enabled = item.hasDestination) {
+                                onItemClick(item, element.title)
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AsyncImage(
+                            model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
+                            contentDescription = item.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+    }
+}
+
+/**
+ * Kind 488: "On Air Now". Musicify draws a 327dp square of station art with
+ * the show's name and description in a footer under it, not over the art.
+ */
+@Composable
+private fun AppleRadioOnAir(
+    element: AppleEditorialElement,
+    onItemClick: (ShelfItem, String) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        AppleEditorialHeading(element.title)
         LazyRow(
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp).verticalShelfPassThrough(),
+            modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             itemsIndexed(element.items, key = { index, item -> "on-air:$index:${item.stationId ?: item.title}" }) { _, item ->
                 Column(
                     Modifier
-                        .width(300.dp)
-                        .clickable(enabled = item.hasDestination) { onItemClick(item, element.title) },
+                        .width(AppleTokens.OnAirCardWidth)
+                        .clip(RoundedCornerShape(AppleTokens.LiveTileRadius))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable(enabled = item.hasDestination) {
+                            onItemClick(item, element.title)
+                        },
                 ) {
-                    AsyncImage(
-                        model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
-                        contentDescription = item.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
+                    Box(
+                        Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f)
-                            .clip(RoundedCornerShape(AppleTokens.LiveTileRadius))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .border(0.5.dp, Color(0x1A000000), RoundedCornerShape(AppleTokens.LiveTileRadius)),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    AppleCardText(item)
+                            .background(Color.White),
+                    ) {
+                        AsyncImage(
+                            model = item.thumbnailUrl?.artworkAt(HEADER_ART_PX),
+                            contentDescription = item.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        if (item.badge.isNotBlank()) {
+                            Text(
+                                text = item.badge,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = AppleTokens.FootnoteSize,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontSize = AppleTokens.SectionTitleSize,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        val under = item.description.ifBlank { item.subtitle }
+                        if (under.isNotBlank()) {
+                            Text(
+                                text = under,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = AppleTokens.SubheadSize,
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
         }

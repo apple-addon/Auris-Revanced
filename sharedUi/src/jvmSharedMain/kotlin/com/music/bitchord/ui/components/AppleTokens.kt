@@ -37,6 +37,51 @@ object AppleTokens {
     /** `radio_live_tile_corner_radius` — live station tiles. */
     val LiveTileRadius = 20.dp
 
+    /** `MusicTitle2` — the 20sp bold heading above a shelf. */
+    val SectionTitleSize = 20.sp
+
+    /** `listen_now_header_title_margin_top` — space above a section title. */
+    val SectionTitleTop = 13.dp
+
+    /** The space between a section title and its shelf. */
+    val SectionTitleBottom = 10.dp
+
+    /** `Subhead` — the 15sp "See All" and card subtitle. */
+    val SubheadSize = 15.sp
+
+    /** `Body` — the 17sp feature-card subtitle and search field text. */
+    val BodySize = 17.sp
+
+    /** `Footnote` — the 13sp text over feature artwork. */
+    val FootnoteSize = 13.sp
+
+    /** `EyeBrow` — the 11sp all-caps kicker above a feature card. */
+    val EyebrowSize = 11.sp
+
+    /** `search_view_background_height` — the search field. */
+    val SearchFieldHeight = 48.dp
+
+    /** `corner_radius_l` — the search field's corner. */
+    val SearchFieldRadius = 10.dp
+
+    /** A Library category row's height, from `large_list_a_item_library`. */
+    val LibraryRowHeight = 44.dp
+
+    /** The width of a Musicify feature card: 327dp on a 393dp phone. */
+    val FeatureCardWidth = 327.dp
+
+    /** The width of a Radio "On Air Now" card. */
+    val OnAirCardWidth = 327.dp
+
+    /** The width of a Home hero card, leaving the next one peeking. */
+    val HomeHeroWidth = 250.dp
+
+    /** `default_showcase_aspect_ratio` — New's feature artwork. */
+    const val FeatureAspect = 1.4545f
+
+    /** A Home hero card's portrait crop. */
+    const val HeroAspect = 0.75f
+
     /**
      * `search_landing_title_item_aspect_ratio` — the genre wall's tile.
      *
