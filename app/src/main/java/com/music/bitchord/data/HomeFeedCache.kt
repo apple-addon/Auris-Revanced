@@ -41,6 +41,14 @@ object HomeFeedCache {
     /** How old a kept page may be and still be drawn. */
     const val MAX_AGE_MS = 24 * 60 * 60 * 1000L
 
+    /**
+     * Bumped when a kept page starts carrying something the old shape cannot
+     * reconstruct. A cached row is a first frame, not a document: drawing one
+     * that lacks the new editorial hero would reopen a page on the old
+     * printed square until the network answered.
+     */
+    private const val CACHE_VERSION = 3
+
     private fun file(context: Context, catalogue: String) =
         File(context.filesDir, "bitchord_home_${catalogue.lowercase()}.json")
 
@@ -90,6 +98,7 @@ object HomeFeedCache {
 
     internal fun encode(snapshot: Snapshot, listener: String?, now: Long): String =
         JSONObject()
+            .put("version", CACHE_VERSION)
             .put("savedAt", now)
             .put("listener", listenerKey(listener))
             .put("shelves", JSONArray().apply { snapshot.shelves.forEach { put(it.toJson()) } })
@@ -98,6 +107,7 @@ object HomeFeedCache {
 
     internal fun decode(text: String, listener: String?, now: Long): Snapshot? {
         val root = JSONObject(text)
+        if (root.optInt("version", 0) != CACHE_VERSION) return null
         val savedAt = root.optLong("savedAt", 0L)
         if (now - savedAt !in 0 until MAX_AGE_MS) return null
         if (root.optString("listener") != listenerKey(listener)) return null
@@ -148,6 +158,9 @@ object HomeFeedCache {
                     .putOpt("popularity", item.popularity)
                     .putOpt("externalUrl", item.externalUrl)
                     .putOpt("heroArtworkUrl", item.heroArtworkUrl)
+                    .put("heroIsEditorial", item.heroIsEditorial)
+                    .putOpt("detailHeroArtworkUrl", item.detailHeroArtworkUrl)
+                    .putOpt("pageBackgroundColor", item.pageBackgroundColor)
                     .put("badge", item.badge)
                     .put("description", item.description)
                     .putOpt("stationId", item.stationId)
@@ -174,6 +187,9 @@ object HomeFeedCache {
             popularity = if (item.has("popularity")) item.optInt("popularity") else null,
             externalUrl = item.optStringOrNull("externalUrl"),
             heroArtworkUrl = item.optStringOrNull("heroArtworkUrl"),
+            heroIsEditorial = item.optBoolean("heroIsEditorial"),
+            detailHeroArtworkUrl = item.optStringOrNull("detailHeroArtworkUrl"),
+            pageBackgroundColor = item.optStringOrNull("pageBackgroundColor"),
             badge = item.optString("badge"),
             description = item.optString("description"),
             stationId = item.optStringOrNull("stationId"),

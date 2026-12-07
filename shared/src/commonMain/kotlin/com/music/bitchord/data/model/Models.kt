@@ -474,6 +474,12 @@ data class ShelfItem(
     val externalUrl: String? = null,
     /** Portrait editorial artwork and the copy Apple prints over a feature card. */
     val heroArtworkUrl: String? = null,
+    /** Whether [heroArtworkUrl] is editorial art rather than the square sleeve. */
+    val heroIsEditorial: Boolean = false,
+    /** The 3:4 text-free frame the opened page should lead with, when it differs. */
+    val detailHeroArtworkUrl: String? = null,
+    /** Apple's own wash for the opened page, already in its dark-page band. */
+    val pageBackgroundColor: String? = null,
     val badge: String = "",
     val description: String = "",
     /** Apple's looping square motion rendition for this card, when it has one. */
@@ -814,6 +820,17 @@ data class DetailPage(
     val requestId: Long = 0,
     /** Apple's wide header photo, when the page carries one. */
     val heroArtworkUrl: String? = null,
+    /** Whether that photo is editorial art, not the square cover blown up. */
+    val heroIsEditorial: Boolean = false,
+    /**
+     * Apple's own flat wash for this page, as a #RRGGBB string.
+     *
+     * Musicify paints the rows under a collection header in the artwork's
+     * Oklch-adjusted key colour, not in whatever a blur of the sleeve's bottom
+     * edge produces. It arrives from the addon already clamped, so the page
+     * starts in the right colour instead of fading in from the theme's black.
+     */
+    val pageBackgroundColor: String? = null,
     /** Apple's looping motion rendition for this page, when it has one. */
     val motionArtworkUrl: String? = null,
     val motionTallUrl: String? = null,

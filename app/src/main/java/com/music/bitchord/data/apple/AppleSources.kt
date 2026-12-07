@@ -689,25 +689,35 @@ internal fun appleRecentlyAdded(
 ): List<ShelfItem> = (playlists + albums).sortedByDescending { it.dateAdded.orEmpty() }
 
 /** The song as this app's player knows it. */
-internal fun AppleItem.song(configId: String): Song = Song(
-    // A library id identifies the library row, not the recording's audio.
-    videoId = SourceRegistry.trackKey(configId, catalogId?.takeIf { it.isNotBlank() } ?: id),
-    title = title,
-    artist = artist,
-    thumbnailUrl = artworkURL,
-    durationText = runtimeMs.takeIf { it > 0 }?.let(::durationText),
-    albumName = album.takeIf { it.isNotBlank() },
-    // The recording's identity across catalogues, for a cross-source match.
-    isrc = isrc?.trim()?.takeIf { it.isNotEmpty() },
-    sourceQuality = audioQuality,
-    // What the player needs to know to offer the rendition switch: whether
-    // Apple holds an Atmos mix of this recording, and whether it holds a
-    // Hi-Res master.
-    atmosAvailable = hasAtmos,
-    hiResAvailable = hasHiRes,
-    catalogueDateAddedMs = appleDateAddedMillis(dateAdded),
-    isExplicit = explicit ?: contentRating?.equals("explicit", ignoreCase = true),
-)
+internal fun AppleItem.song(configId: String): Song {
+    val song = Song(
+        // A library id identifies the library row, not the recording's audio.
+        videoId = SourceRegistry.trackKey(configId, catalogId?.takeIf { it.isNotBlank() } ?: id),
+        title = title,
+        artist = artist,
+        thumbnailUrl = artworkURL,
+        durationText = runtimeMs.takeIf { it > 0 }?.let(::durationText),
+        albumName = album.takeIf { it.isNotBlank() },
+        // The recording's identity across catalogues, for a cross-source match.
+        isrc = isrc?.trim()?.takeIf { it.isNotEmpty() },
+        sourceQuality = audioQuality,
+        // What the player needs to know to offer the rendition switch: whether
+        // Apple holds an Atmos mix of this recording, and whether it holds a
+        // Hi-Res master.
+        atmosAvailable = hasAtmos,
+        hiResAvailable = hasHiRes,
+        catalogueDateAddedMs = appleDateAddedMillis(dateAdded),
+        isExplicit = explicit ?: contentRating?.equals("explicit", ignoreCase = true),
+    )
+    // When the row already names a motion rendition, hand it to the player
+    // instead of making it search the catalogue again.
+    com.music.bitchord.data.canvas.CanvasRepository.rememberSongMotion(
+        song = song,
+        url = motionTallURL ?: motionArtworkURL,
+        fallbackUrl = motionArtworkURL,
+    )
+    return song
+}
 
 internal fun appleDateAddedMillis(value: String?): Long? = value?.let { timestamp ->
     runCatching { Instant.parse(timestamp).toEpochMilli() }.getOrNull()
@@ -776,6 +786,9 @@ internal fun AppleItem.shelfItem(
     }
     return item.copy(
         heroArtworkUrl = heroArtworkURL,
+        heroIsEditorial = heroIsEditorial,
+        detailHeroArtworkUrl = detailHeroArtworkURL,
+        pageBackgroundColor = pageBackgroundColor,
         badge = badge,
         description = description,
         stationId = id.takeIf { type.equals("station", true) || type.equals("stations", true) },

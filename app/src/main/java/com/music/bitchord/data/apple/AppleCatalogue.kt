@@ -543,7 +543,7 @@ object AppleCatalogue {
     }
 
     /** Apple's catalogue genres: the wall its own search page opens with. */
-    suspend fun genres(baseUrl: String, limit: Int = 40): Result<List<AppleGenre>> =
+    suspend fun genres(baseUrl: String, limit: Int = 50): Result<List<AppleGenre>> =
         get(
             baseUrl,
             listOf("search", "genres"),
@@ -997,6 +997,10 @@ data class ApplePageMeta(
     @kotlinx.serialization.SerialName("curator") val curator: String? = null,
     @kotlinx.serialization.SerialName("lastModified") val lastModified: String? = null,
     @kotlinx.serialization.SerialName("heroArtworkURL") val heroArtworkURL: String? = null,
+    /** Whether [heroArtworkURL] is editorial art rather than the square cover. */
+    @kotlinx.serialization.SerialName("heroIsEditorial") val heroIsEditorial: Boolean = false,
+    /** Apple's Oklch-adjusted flat wash for the opened page, as #RRGGBB. */
+    @kotlinx.serialization.SerialName("pageBackgroundColor") val pageBackgroundColor: String? = null,
     @kotlinx.serialization.SerialName("motionArtworkURL") val motionArtworkURL: String? = null,
     @kotlinx.serialization.SerialName("motionTallURL") val motionTallURL: String? = null,
     @kotlinx.serialization.SerialName("audioBadges") val audioBadges: List<String> = emptyList(),
@@ -1290,6 +1294,10 @@ data class AppleGenre(
     @SerialName("id") val id: String = "",
     @SerialName("name") val name: String = "",
     @SerialName("artworkURL") val artworkURL: String? = null,
+    /** "curator", "editorial", "playlist" or "replay". */
+    @SerialName("kind") val kind: String = "curator",
+    /** The Apple page an editorial or playlist tile opens. */
+    @SerialName("url") val url: String? = null,
 )
 
 @Serializable

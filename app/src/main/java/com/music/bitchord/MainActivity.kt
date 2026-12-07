@@ -329,6 +329,7 @@ import com.music.bitchord.sharedui.resources.search_library_hint
 import com.music.bitchord.ui.components.TopBarDownloadButton
 import com.music.bitchord.ui.components.optimizedHazeEffect
 import com.music.bitchord.ui.components.topBarContentPadding
+import com.music.bitchord.ui.components.topWindowInset
 import com.music.bitchord.ui.components.AppLanguageDialog
 import com.music.bitchord.ui.components.TranslationLanguageDialog
 import com.music.bitchord.ui.components.LyricsSourcesDialog
@@ -386,6 +387,7 @@ import com.music.bitchord.ui.replay.ReplayStoryPage
 import com.music.bitchord.ui.replay.rememberReplayState
 import com.music.bitchord.ui.theme.BitChordTheme
 import com.music.bitchord.ui.theme.rememberArtworkPalette
+import com.music.bitchord.ui.theme.withApplePageBackground
 import com.music.bitchord.ui.motion.AppMotion
 import com.music.bitchord.ui.motion.LocalDecorativeMotionEnabled
 import com.music.bitchord.ui.LocalPageAnimationActive
@@ -2370,12 +2372,18 @@ private fun BitChordApp(
      */
     val shelfSong: (ShelfItem) -> Song? = { item ->
         item.videoId?.let { videoId ->
-            Song(
+            val song = Song(
                 videoId = videoId,
                 title = item.title,
                 artist = InnertubeParser.artistFromSubtitle(item.subtitle),
                 thumbnailUrl = item.thumbnailUrl,
             )
+            com.music.bitchord.data.canvas.CanvasRepository.rememberSongMotion(
+                song = song,
+                url = item.motionTallUrl ?: item.motionArtworkUrl,
+                fallbackUrl = item.motionArtworkUrl,
+            )
+            song
         }
     }
 
@@ -2750,6 +2758,7 @@ private fun BitChordApp(
                 title = item.title,
                 subtitle = item.subtitle,
                 thumbnailUrl = item.thumbnailUrl,
+                shelfItem = item,
             )
             }
         }
@@ -2911,7 +2920,17 @@ private fun BitChordApp(
     val floatingBarsHeight = remember { mutableIntStateOf(0) }
     // Read the changing height in layout, not in this root's composition: a
     // fold, search morph or arriving mini-player must not redraw every page.
-    val listTopPadding = topBarContentPadding()
+    //
+    // A root tab is Apple's large-title page: the heading begins just under
+    // the status bar and the floating bar's controls sit over it, rather than
+    // reserving a second 52dp row above it. Pushed pages still clear the bar.
+    val atRootTab = rootPageKey(
+        nav = nav,
+        sheets = sheets,
+        showContinueListening = podcastUi.showContinueListening,
+        detail = detail,
+    ).startsWith(TAB_KEY)
+    val listTopPadding = if (atRootTab) topWindowInset() + 8.dp else topBarContentPadding()
     val listDensity = LocalDensity.current
     val listPadding: PaddingValues = remember(listTopPadding, listDensity, floatingBarsHeight) {
         BarsContentPadding(top = listTopPadding) {
@@ -2933,10 +2952,17 @@ private fun BitChordApp(
         detail?.takeIf { it.type == BrowseType.ARTIST }
             ?.let { AppleArtistArtRepository.cached(it.title) }
     }
-    val detailPalette = rememberArtworkPalette(
-        imageUrl = detailApple?.heroUrl ?: detail?.thumbnailUrl,
-        keyColors = detailApple?.keyColors(),
+    val applePagePalette by AppSettings.applePagePalette.collectAsStateWithLifecycle()
+    val detailBasePalette = rememberArtworkPalette(
+        imageUrl = (detailApple?.heroUrl ?: detail?.thumbnailUrl)
+            .takeIf { applePagePalette },
+        keyColors = detailApple?.keyColors().takeIf { applePagePalette },
     )
+    val detailPalette = if (applePagePalette) {
+        detailBasePalette.withApplePageBackground(detail?.pageBackgroundColor)
+    } else {
+        detailBasePalette
+    }
 
     // One set of numbers for the cards, the page, the stories and the shared
     // picture, so they cannot disagree. Read while any of them is on screen —
@@ -5847,6 +5873,11 @@ private fun RootPage(
                 nav.settingsSubScreen = "listen_together"
                 nav.showListenTogether = true
             },
+            onOpenPeople = {
+                nav.showSettings = false
+                nav.settingsCategory = null
+                viewModel.openApplePeople()
+            },
             onSpotifyCanvasAuth = { sheets.showSpotifyCanvasAuth = true },
             onAppLanguage = { sheets.showAppLanguage = true },
             // Bringing a Spotify playlist in is a setting of the
@@ -6193,10 +6224,6 @@ private fun RootPage(
                 refreshing = MainViewModel.Feed.HOME in refreshing,
                 onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
                 pullState = scroll.homePull,
-                avatarUrl = account?.thumbnailUrl,
-                avatarInitials = account?.name?.trim()?.takeIf { it.isNotBlank() },
-                onAvatarClick = { nav.showAccountScrobbling = true },
-                onMore = { nav.showSettings = true },
                 contentPadding = listPadding,
             )
         } else {
@@ -6335,7 +6362,6 @@ private fun RootPage(
                 viewModel.openShelfPage(shelf)
                 sheets.detailActiveShelf = shelf
             },
-            onOpenCharts = { viewModel.openAppleCharts() },
             onRetry = { viewModel.loadAppleBrowse() },
             refreshing = appleBrowseRefreshing,
             onRefresh = { viewModel.loadAppleBrowse(refresh = true) },
@@ -6370,6 +6396,14 @@ private fun RootPage(
                     if (!viewModel.openAppleEditorialLink(link, radio = true)) {
                         Toast.makeText(context, R.string.apple_destination_unsupported, Toast.LENGTH_SHORT).show()
                     }
+                },
+                onElementClick = { element ->
+                    val shelf = com.music.bitchord.data.model.HomeShelf(
+                        title = element.title,
+                        items = element.items,
+                    )
+                    viewModel.openShelfPage(shelf)
+                    sheets.detailActiveShelf = shelf
                 },
                 onRowClick = { row ->
                     // Legacy rows enter the same route as ordered ShelfItems.
@@ -6459,26 +6493,76 @@ private fun RootPage(
             // Apple's genre wall and recently-played rows belong to Apple's
             // look; with any other UI provider the page is what it was.
             genres = if (appleUi) {
-                viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
+                val appleWall = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
                     com.music.bitchord.ui.screens.GenreTile(
                         name = it.name,
                         artworkUrl = it.artworkURL,
                         id = it.id,
+                        kind = it.kind,
+                        url = it.url,
                     )
+                }
+                // App-only catalogue tiles, after Apple's own wall. They
+                // open the corresponding shelf inside Library's TV & Movies
+                // section. Deduped by name: if Apple later publishes the same
+                // tile, Apple's own row and artwork win.
+                val localTiles = listOf(
+                    com.music.bitchord.ui.screens.GenreTile(
+                        name = "Documentaries",
+                        id = "documentaries",
+                        kind = "library",
+                    ),
+                    com.music.bitchord.ui.screens.GenreTile(
+                        name = "Movies",
+                        id = "movies",
+                        kind = "library",
+                    ),
+                    com.music.bitchord.ui.screens.GenreTile(
+                        name = "TV Shows",
+                        id = "tv-shows",
+                        kind = "library",
+                    ),
+                    com.music.bitchord.ui.screens.GenreTile(
+                        name = "Apple TV+",
+                        id = "tvplus",
+                        kind = "library",
+                    ),
+                )
+                appleWall + localTiles.filter { tile ->
+                    appleWall.none { it.name.equals(tile.name, ignoreCase = true) }
                 }
             } else {
                 emptyList()
             },
-            onGenreClick = { genre -> viewModel.openAppleGenre(genre.id, genre.name, genre.artworkUrl) },
-            onOpenPeople = if (searchSource == SearchSource.APPLE) {
-                { viewModel.openApplePeople() }
-            } else {
-                null
-            },
-            onOpenTvPlus = if (searchSource == SearchSource.APPLE) {
-                { viewModel.openAppleTvPlus() }
-            } else {
-                null
+            onGenreClick = { genre ->
+                val url = genre.url
+                val room = url?.let { Regex("/multi-room/(\\d+)").find(it) }
+                when {
+                    genre.kind == "library" -> {
+                        nav.selectedTab = TAB_LIBRARY
+                        viewModel.openAppleLibrary(genre.id)
+                    }
+                    genre.kind == "curator" && genre.id.isNotBlank() ->
+                        viewModel.openAppleGenre(genre.id, genre.name, genre.artworkUrl)
+                    room != null -> viewModel.openAppleEditorialDestination(
+                        destination = com.music.bitchord.data.model.AppleEditorialDestination(
+                            kind = "room",
+                            id = room.groupValues[1],
+                        ),
+                        title = genre.name,
+                    )
+                    genre.kind == "editorial" && url != null &&
+                        url.contains("/concerts") -> viewModel.openAppleEditorialDestination(
+                        destination = com.music.bitchord.data.model.AppleEditorialDestination(
+                            kind = "concerts",
+                        ),
+                        title = genre.name,
+                    )
+                    genre.name.equals("Charts", ignoreCase = true) -> viewModel.openAppleCharts()
+                    url != null -> context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(url)),
+                    )
+                }
             },
             onQueryChange = viewModel::onQueryChange,
             filter = filter,
@@ -6504,11 +6588,21 @@ private fun RootPage(
                             it != com.music.bitchord.data.model.SearchFilter.GENRES
                     }
                 // Apple has music videos and radio stations of its own.
-                searchSource == SearchSource.APPLE ->
-                    com.music.bitchord.data.model.SearchFilter.entries.filter {
-                        it != com.music.bitchord.data.model.SearchFilter.VIDEOS &&
-                            it != com.music.bitchord.data.model.SearchFilter.PODCASTS
-                    }
+                // Musicify's result tab order: Top Results, Artists, Albums,
+                // Songs, Playlists, then the Apple-only catalogue sections.
+                searchSource == SearchSource.APPLE -> listOf(
+                    com.music.bitchord.data.model.SearchFilter.ALL,
+                    com.music.bitchord.data.model.SearchFilter.SONGS,
+                    com.music.bitchord.data.model.SearchFilter.ALBUMS,
+                    com.music.bitchord.data.model.SearchFilter.ARTISTS,
+                    com.music.bitchord.data.model.SearchFilter.PLAYLISTS,
+                    com.music.bitchord.data.model.SearchFilter.MUSIC_VIDEOS,
+                    com.music.bitchord.data.model.SearchFilter.STATIONS,
+                    com.music.bitchord.data.model.SearchFilter.CURATORS,
+                    com.music.bitchord.data.model.SearchFilter.CATEGORIES,
+                    com.music.bitchord.data.model.SearchFilter.VIDEO_EXTRAS,
+                    com.music.bitchord.data.model.SearchFilter.GENRES,
+                )
                 podcastsEnabled -> com.music.bitchord.data.model.SearchFilter.entries.filter {
                     it != com.music.bitchord.data.model.SearchFilter.MUSIC_VIDEOS &&
                         it != com.music.bitchord.data.model.SearchFilter.STATIONS &&
@@ -6669,11 +6763,12 @@ private fun RootPage(
             onHistoryClear = viewModel::clearSearchHistory,
             onTypeaheadLongPress = pageActions.openSongMenu,
             contentPadding = listPadding,
-            topPadding = topBarContentPadding(),
+            topPadding = topWindowInset() + 8.dp,
             // One field, under the large Search title. The nav never opens a
             // second inline field while this page is showing.
             showField = true,
             title = if (appleUi) stringResource(R.string.search) else null,
+            appleTabs = false,
             // The settings page's own two-state selector, so the
             // app has one look for "pick one of these".
             sourceSwitcher = {
@@ -6725,7 +6820,6 @@ private fun RootPage(
                 query = appleLibraryQuery,
                 onQueryChange = { appleLibraryQuery = it },
                 onCategoryClick = { collection -> viewModel.openAppleLibrary(collection) },
-                onEdit = { nav.showSettings = true },
                 onSeeAllRecentlyAdded = { viewModel.openAppleLibrary("recentlyAdded") },
                 onPinClick = { item -> onHomeItemClick(item, "Pins") },
                 onPinLongPress = pageActions.onShelfLongPress,

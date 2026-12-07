@@ -1256,15 +1256,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _appleGenres.asStateFlow()
 
     private var appleGenresRequested = false
+    private var appleGenresLoadedAt = 0L
+    private val appleGenresMaxAgeMs = 30L * 60 * 1000
 
     /**
      * Genres are read the first time the search page is opened: a listener
-     * who never searches should not pay for the request.
+     * who never searches should not pay for the request. The wall is re-read
+     * after half an hour, so a row Apple adds or retires does not stay stale
+     * for the life of a long-running process.
      */
     fun ensureAppleGenresLoaded() {
+        val now = System.currentTimeMillis()
         // An empty list means the earlier try failed or found no addon; ask
         // again rather than serving nothing for the rest of the session.
-        if (appleGenresRequested && _appleGenres.value.isNotEmpty()) return
+        if (appleGenresRequested && _appleGenres.value.isNotEmpty() &&
+            now - appleGenresLoadedAt < appleGenresMaxAgeMs
+        ) return
         appleGenresRequested = true
         loadAppleGenres()
     }
@@ -1274,7 +1281,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@launch
             com.music.bitchord.data.apple.AppleSources.genres(handle)
-                .onSuccess { _appleGenres.value = it }
+                .onSuccess {
+                    _appleGenres.value = it
+                    appleGenresLoadedAt = System.currentTimeMillis()
+                }
         }
     }
 
@@ -5255,7 +5265,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         SearchFilter.VIDEO_EXTRAS -> "video-extras"
                         SearchFilter.CATEGORIES -> "categories"
                         SearchFilter.GENRES -> "genres"
-                        else -> "songs,albums,playlists,artists"
+                        // All is Apple's mixed page: one query answered with
+                        // songs, videos, artists, collections, stations,
+                        // curators and Apple's editorial result types.
+                        else -> "songs,albums,playlists,artists,music-videos,stations,curators,categories,video-extras"
                     }
                     val page = com.music.bitchord.data.apple.AppleSources.search(
                         handle = handle,
@@ -5849,6 +5862,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         subtitle: String = "",
         thumbnailUrl: String? = null,
         type: BrowseType = BrowseType.OTHER,
+        /** The card as it was drawn, when the caller still has it. */
+        shelfItem: ShelfItem? = null,
     ) {
         // A fast double tap used to push two identical loading pages and launch
         // two identical browse requests. Besides wasting the connection, both
@@ -5901,6 +5916,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     com.music.bitchord.data.apple.AppleSources.VIDEO_EXTRA_PREFIX,
                 ),
             )
+            return
+        }
+        if (browseId == "apple:tvplus") {
+            openAppleTvPlus()
             return
         }
         if (browseId.startsWith(com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX)) {
@@ -5967,8 +5986,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         if (browseId.startsWith(com.music.bitchord.data.apple.AppleSources.CPAGE_PREFIX)) {
+            // The shelf card carries the editorial hero and wash the catalogue
+            // page will land on. Rebuilding a bare ShelfItem here threw them
+            // away and opened the page on black until the detail response.
             openAppleCatalogueRow(
-                ShelfItem(
+                shelfItem ?: ShelfItem(
                     title = title,
                     subtitle = subtitle,
                     thumbnailUrl = thumbnailUrl,
@@ -6293,7 +6315,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             "genres" -> "Genres"
             "compilations" -> "Compilations"
             "composers" -> "Composers"
-            "shows", "tv_and_movies", "tv-and-movies" -> "Shows"
+            "shows" -> "Shows"
             "tv-shows" -> "TV Shows"
             "movies" -> "Movies"
             "documentaries" -> "Documentaries"
@@ -6744,7 +6766,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         if (items.isEmpty()) {
                             UiState.Error(text(R.string.spotify_empty_tracks))
                         } else {
-                            UiState.Success(items.map { it.song(handle.configId) })
+                            val songs = items.map { it.song(handle.configId) }
+                            // An album's motion artwork belongs to every
+                            // track on it. Hand it to the player now, so the
+                            // cover moves without a second catalogue search.
+                            if (album) {
+                                com.music.bitchord.data.canvas.CanvasRepository.rememberAlbumMotion(
+                                    songs = songs,
+                                    tallUrl = meta?.motionTallURL,
+                                    squareUrl = meta?.motionArtworkURL,
+                                )
+                            }
+                            UiState.Success(songs)
                         }
                     },
                     onFailure = { failure -> UiState.Error(failure.friendly()) },
@@ -6794,6 +6827,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             thumbnailUrl = item.thumbnailUrl,
             songs = UiState.Loading,
             type = if (isAlbum) BrowseType.ALBUM else BrowseType.PLAYLIST,
+            // The row that opened the page already knew its editorial hero and
+            // wash. Carrying them avoids a frame of black theme colour and a
+            // header that starts on the square cover, then switches.
+            description = item.description.takeIf { it.isNotBlank() },
+            heroArtworkUrl = item.detailHeroArtworkUrl ?: item.heroArtworkUrl,
+            heroIsEditorial = item.heroIsEditorial || item.heroArtworkUrl != null,
+            pageBackgroundColor = item.pageBackgroundColor,
+            motionArtworkUrl = item.motionArtworkUrl,
+            motionTallUrl = item.motionTallUrl,
         )
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
@@ -6828,7 +6870,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         if (page.tracks.isEmpty()) {
                             UiState.Error(text(R.string.spotify_empty_tracks))
                         } else {
-                            UiState.Success(page.tracks.map { it.song(handle.configId) })
+                            val songs = page.tracks.map { it.song(handle.configId) }
+                            if (isAlbum) {
+                                com.music.bitchord.data.canvas.CanvasRepository.rememberAlbumMotion(
+                                    songs = songs,
+                                    tallUrl = page.meta?.motionTallURL,
+                                    squareUrl = page.meta?.motionArtworkURL,
+                                )
+                            }
+                            UiState.Success(songs)
                         }
                     },
                     onFailure = { failure -> UiState.Error(failure.friendly()) },
@@ -6862,6 +6912,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 sections = kept,
                 editorialHeroes = editorialHeroes ?: it.editorialHeroes,
                 heroArtworkUrl = appleMeta?.heroArtworkURL ?: it.heroArtworkUrl,
+                heroIsEditorial = appleMeta?.heroIsEditorial ?: it.heroIsEditorial,
+                pageBackgroundColor = appleMeta?.pageBackgroundColor ?: it.pageBackgroundColor,
                 motionArtworkUrl = appleMeta?.motionArtworkURL ?: it.motionArtworkUrl,
                 motionTallUrl = appleMeta?.motionTallURL ?: it.motionTallUrl,
                 description = appleMeta?.description?.takeIf { value -> value.isNotBlank() }
