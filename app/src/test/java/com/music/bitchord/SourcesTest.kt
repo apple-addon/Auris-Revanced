@@ -607,12 +607,12 @@ class SourcesTest {
         val sources = SourceRegistry.sourcesForInit(emptyList(), forceJioSaavnOff = true)
 
         assertFalse(sources.single { it.kind == SourceKind.JIOSAAVN }.enabled)
-        // A fresh install now starts on the bundled Apple addon, not YouTube.
-        assertFalse(sources.single { it.kind == SourceKind.YOUTUBE }.enabled)
-        assertTrue(
+        // The stock source is YouTube again; no Apple addon is baked in.
+        assertTrue(sources.single { it.kind == SourceKind.YOUTUBE }.enabled)
+        assertFalse(
             sources.any {
                 it.kind == SourceKind.ADDON &&
-                    it.baseUrl == SourceRegistry.DEFAULT_APPLE_ADDON_BASE_URL &&
+                    it.label == "Apple Music" &&
                     it.enabled
             },
         )
