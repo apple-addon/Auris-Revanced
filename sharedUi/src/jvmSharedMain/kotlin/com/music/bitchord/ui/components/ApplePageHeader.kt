@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import kotlinx.coroutines.sync.withLock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -297,8 +298,12 @@ fun AppleMotionArtwork(
     // was a good share of the stutter while scrolling Home.
     val token = androidx.compose.runtime.remember(url) { Any() }
     var settled by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableStateOf(false) }
+    val pageSettled = androidx.compose.runtime.rememberUpdatedState(com.music.bitchord.ui.LocalPageSettled.current)
     androidx.compose.runtime.LaunchedEffect(url, mode) {
         kotlinx.coroutines.delay(MOTION_SETTLE_MS)
+        // Not while the page is still sliding in, either: arriving back on
+        // Home built every tile's player in the frames the slide needed.
+        androidx.compose.runtime.snapshotFlow { pageSettled.value }.first { it }
         // Nor while the page is still moving: building a player, a decoder
         // and a surface is main-thread work, and done mid-fling it was the
         // remaining long frames in a scroll.
@@ -312,6 +317,9 @@ fun AppleMotionArtwork(
         if (mode == com.music.bitchord.ui.player.AnimatedArtwork.APPLE) {
             (if (prominent) HeroClipBudget else ListClipBudget).acquire(token)
         }
+        // One tile at a time, a few frames apart, rather than every tile on
+        // the page in the same frame.
+        MotionStarts.awaitTurn()
         settled = true
     }
     androidx.compose.runtime.DisposableEffect(token) {
@@ -338,6 +346,21 @@ fun AppleMotionArtwork(
 
 
 private const val MOTION_SETTLE_MS = 400L
+
+/** Spaces list clips' starts out; see [AppleMotionArtwork]. */
+private object MotionStarts {
+    private val lock = kotlinx.coroutines.sync.Mutex()
+    private var lastStart = 0L
+
+    suspend fun awaitTurn() = lock.withLock {
+        val wait = lastStart + MOTION_START_GAP_MS - System.nanoTime() / 1_000_000L
+        if (wait > 0) kotlinx.coroutines.delay(wait)
+        lastStart = System.nanoTime() / 1_000_000L
+    }
+}
+
+/** About three frames at 120 Hz between two clips starting. */
+private const val MOTION_START_GAP_MS = 32L
 /** Clips allowed to play at once; the rest wait on their still art. */
 private open class ClipBudget(private val max: Int) {
     private val holders = androidx.compose.runtime.mutableStateListOf<Any>()

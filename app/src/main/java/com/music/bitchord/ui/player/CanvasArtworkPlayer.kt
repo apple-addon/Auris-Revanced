@@ -1148,6 +1148,37 @@ internal fun AndroidCanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) {
  * stays transparent until the first frame lands, which leaves the still
  * artwork beneath in view while the clip loads.
  */
+/**
+ * Lets list clips go one at a time, after the frame that dropped them.
+ *
+ * A page leaving takes every tile on it with it in one composition, and
+ * [ExoPlayer.release] blocks the main thread until its decoder is down. A
+ * Home full of moving covers stopped the screen for all of those in a row,
+ * right as the page change finished. Queued here, they go a frame apart once
+ * the change is over, and nothing on screen is waiting for them.
+ */
+private object ListClipReleases {
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var nextAt = 0L
+
+    fun release(player: ExoPlayer) {
+        val now = android.os.SystemClock.uptimeMillis()
+        nextAt = maxOf(now + LIST_CLIP_RELEASE_DELAY_MS, nextAt + LIST_CLIP_RELEASE_GAP_MS)
+        handler.postAtTime({ player.release() }, nextAt)
+    }
+}
+
+/** Past a page change (about 350 ms) before the first one goes. */
+private const val LIST_CLIP_RELEASE_DELAY_MS = 450L
+/** About one frame between two of them. */
+private const val LIST_CLIP_RELEASE_GAP_MS = 20L
+/**
+ * How long a list clip's release holds the main thread. The decoder carries on
+ * releasing on the player's own thread after this, and ExoPlayer only reports
+ * the overrun to listeners, of which a released list clip has none.
+ */
+private const val LIST_CLIP_RELEASE_WAIT_MS = 4L
+
 @Composable
 private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, modifier: Modifier) {
     val context = LocalContext.current
@@ -1174,6 +1205,8 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
                     .setPrioritizeTimeOverSizeThresholds(false)
                     .build(),
             )
+            // A list clip's release is not waited for: see [ListClipReleases].
+            .setReleaseTimeoutMs(LIST_CLIP_RELEASE_WAIT_MS)
             .build()
             .apply {
                 volume = 0f
@@ -1199,7 +1232,8 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
         player.addListener(listener)
         onDispose {
             player.removeListener(listener)
-            player.release()
+            player.playWhenReady = false
+            ListClipReleases.release(player)
         }
     }
     val foreground = rememberIsForeground()
@@ -1215,21 +1249,59 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
         factory = { viewContext ->
             android.view.SurfaceView(viewContext).also { view ->
                 view.alpha = 0f
-                player.setVideoSurfaceView(view)
+                // The surface is handed over by hand rather than with
+                // setVideoSurfaceView. ExoPlayer's own callback takes the
+                // surface back from the decoder as the view goes, and makes
+                // the main thread wait while it does: a page of tiles leaving
+                // waited for every decoder in turn, over 100 ms in one frame.
+                // Here the view just goes. The clip is paused from the moment
+                // its page starts to leave, so nothing is drawing into the
+                // surface, and the decoder lets it go on its own thread when
+                // the player is released a little later.
+                view.holder.addCallback(object : android.view.SurfaceHolder.Callback {
+                    override fun surfaceCreated(holder: android.view.SurfaceHolder) {
+                        player.setVideoSurface(holder.surface)
+                    }
+
+                    override fun surfaceChanged(
+                        holder: android.view.SurfaceHolder,
+                        format: Int,
+                        width: Int,
+                        height: Int,
+                    ) = Unit
+
+                    override fun surfaceDestroyed(holder: android.view.SurfaceHolder) {
+                        // Taken back properly when the app itself is leaving
+                        // the screen: the view stays, and the surface it gets
+                        // back on return is the same Surface object, which the
+                        // player would take for the one it already has and
+                        // leave the tile black. Nothing is on screen to stall
+                        // then. A page leaving keeps the window visible, and
+                        // that is the case not to wait in.
+                        if (view.windowVisibility != android.view.View.VISIBLE) {
+                            player.clearVideoSurface(holder.surface)
+                        }
+                    }
+                })
             }
         },
         update = { view ->
-            view.alpha = if (shown) 1f else 0f
             // Hidden while the page is changing or covered: the surface
             // would otherwise stay put on screen while its page slides and
             // fades away under it.
-            view.visibility = if (clear && pageSettled && pageAnimationActive) {
-                android.view.View.VISIBLE
-            } else {
-                android.view.View.INVISIBLE
-            }
+            //
+            // Hidden by alpha, never by visibility. An invisible SurfaceView
+            // gives its surface up, and showing it again builds a new one and
+            // reattaches the decoder to it. Every playing tile on a page did
+            // that at once as the page began to leave, and again as it came
+            // back, on the thread drawing the slide: the stall felt going to
+            // Settings and back. At zero alpha (API 29+, this app's floor) the
+            // surface, its hole and its last frame all stay, and showing it
+            // again is a property change.
+            view.alpha = if (shown && clear && pageSettled && pageAnimationActive) 1f else 0f
         },
-        onRelease = { view -> player.clearVideoSurfaceView(view) },
+        // Nothing to hand back here: see the surface callback above.
+        onRelease = {},
         modifier = modifier.onGloballyPositioned { coordinates ->
             val bounds = coordinates.boundsInWindow()
             val windowHeight = coordinates.findRootCoordinates().size.height
