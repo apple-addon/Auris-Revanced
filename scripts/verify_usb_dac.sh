@@ -4,7 +4,7 @@
 # app's own trace tag.
 set -u
 ADB="${ADB:-/tmp/opencode/adbdev}"
-PKG="${PKG:-com.dev.bitchord.revanced}"
+PKG="${PKG:-com.android.appix}"
 
 echo "== ADB =="
 $ADB devices -l

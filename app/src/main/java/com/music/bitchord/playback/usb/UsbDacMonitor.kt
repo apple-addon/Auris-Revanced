@@ -217,7 +217,7 @@ class UsbDacMonitor(
 
     internal companion object {
         /** Also sent by [UsbAttachActivity] when a plug-in grants access. */
-        const val ACTION_USB_PERMISSION = "com.dev.bitchord.revanced.playback.USB_PERMISSION"
+        const val ACTION_USB_PERMISSION = "com.android.appix.playback.USB_PERMISSION"
         private const val USB_PERMISSION_REQUEST = 4107
         private const val SYSTEM_GRANT_WAIT_MS = 1_500L
     }

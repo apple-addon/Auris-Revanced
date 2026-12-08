@@ -88,7 +88,7 @@ private const val CHANNELS = 2
  * the captured files.
  *
  * adb shell am broadcast -a com.music.bitchord.PAWS_SELFTEST \
- *   -p com.dev.bitchord.revanced --es scenario flat_multisine
+ *   -p com.android.appix --es scenario flat_multisine
  */
 class PawsSelfTestReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

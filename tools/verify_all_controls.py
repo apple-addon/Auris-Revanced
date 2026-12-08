@@ -30,7 +30,7 @@ import uuid
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ADB = os.environ.get("ADB", "/tmp/opencode/adbdev")
-PACKAGE = "com.dev.bitchord.revanced"
+PACKAGE = "com.android.appix"
 ACTION = "com.music.bitchord.PAWS_SELFTEST"
 REMOTE_DIR = f"/sdcard/Android/data/{PACKAGE}/files/paws_selftest"
 SAMPLE_RATE = 48_000

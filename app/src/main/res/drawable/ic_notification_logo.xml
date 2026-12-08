@@ -1,19 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
 <!--
-  Status-bar / notification variant of the Auris note mark.
-
-  Notification small icons are drawn as a silhouette: the system throws away
-  every colour and keeps only the alpha channel, so the black note PNG works
-  unchanged. It is a portrait 367x512 asset, so the layer scales it into a
-  17x24dp box (its own aspect ratio) inside the 24x24dp content box rather
-  than stretching it to a square.
+  Status-bar / notification variant of the Appix mark: the A, its sound-wave
+  crossbar and the spark, as a silhouette (the system keeps only alpha). The
+  viewport is the mark's own 30..82 x 26..78 box from docs/brand/appix-icon.svg.
+  At status-bar size the wave simply crosses the legs as the A's crossbar.
 -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="17dp"
-        android:height="24dp"
-        android:gravity="center">
-        <bitmap
-            android:gravity="fill"
-            android:src="@drawable/ic_note" />
-    </item>
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="52"
+    android:viewportHeight="52"
+    android:tint="#FFFFFF">
+    <group android:translateX="-30" android:translateY="-26">
+        <path
+            android:pathData="M39,74 L54,36 L69,74"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M35,59 C38.2,52.6 41.4,52.6 44.5,59 S50.8,65.4 54,59 S60.2,52.6 63.5,59 S69.8,65.4 73,59"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="3.6"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M75,27.5 Q75.5,32 80,32.5 Q75.5,33 75,37.5 Q74.5,33 70,32.5 Q74.5,32 75,27.5 Z"
+            android:fillColor="#FFFFFF" />
+    </group>
+</vector>

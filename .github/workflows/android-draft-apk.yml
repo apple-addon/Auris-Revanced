@@ -393,7 +393,7 @@ jobs:
       - name: Check the package, version and signature
         env:
           EXPECTED_FINGERPRINT: "f6b0c390d3999d538eb26d935cdb151c1f4a74a8eeddc3c9a58023460d541de8"
-          EXPECTED_PACKAGE: "com.dev.bitchord.revanced"
+          EXPECTED_PACKAGE: "com.android.appix"
         run: |
           set -euo pipefail
           bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"

@@ -20,7 +20,7 @@
 set -euo pipefail
 
 CYCLES="${1:-50}"
-PKG="${PKG:-com.dev.bitchord.revanced}"
+PKG="${PKG:-com.android.appix}"
 OUT_DIR="${OUT_DIR:-/tmp/opencode/usb-soak}"
 LOG="$OUT_DIR/soak.logcat"
 TONES_DIR="$OUT_DIR/tones"

@@ -158,7 +158,10 @@ android {
     productFlavors {
         create("dev") {
             dimension = "env"
-            applicationId = "com.dev.bitchord.revanced"
+            // Renamed at the owner's request on 2026-12-08 (was
+            // com.dev.bitchord.revanced). A new id is a new app to Android:
+            // it installs beside the old one and starts with fresh data.
+            applicationId = "com.android.appix"
             // The dev build wears the same name as the app it is: the label
             // is what the launcher shows, and "Auris" on a build of Appix is
             // somebody else's name on our icon.
@@ -589,10 +592,10 @@ val verifyDevInstall = tasks.register("verifyDevInstall") {
             .drop(1)
             .mapNotNull { line -> line.split('\t').takeIf { it.size == 2 && it[1] == "device" }?.get(0) }
         serials.forEach { serial ->
-            logger.lifecycle("verifyDevInstall: compiling com.dev.bitchord.revanced on $serial")
+            logger.lifecycle("verifyDevInstall: compiling com.android.appix on $serial")
             ProcessBuilder(
                 adbPath, "-s", serial, "shell", "cmd", "package", "compile",
-                "-m", "verify", "-f", "com.dev.bitchord.revanced",
+                "-m", "verify", "-f", "com.android.appix",
             ).inheritIO().start().waitFor()
         }
     }

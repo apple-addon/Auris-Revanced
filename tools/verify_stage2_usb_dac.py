@@ -16,7 +16,7 @@ import sys
 import time
 
 ADB = os.environ.get("ADB", "/tmp/opencode/adbdev")
-PKG = os.environ.get("AURIS_PACKAGE", "com.dev.bitchord.revanced")
+PKG = os.environ.get("AURIS_PACKAGE", "com.android.appix")
 REMOTE = f"/sdcard/Android/data/{PKG}/files/paws_selftest"
 LOCAL = os.environ.get("AURIS_STAGE2_DIR", "/tmp/opencode/stage2_probe")
 ROWS: list[dict] = []
