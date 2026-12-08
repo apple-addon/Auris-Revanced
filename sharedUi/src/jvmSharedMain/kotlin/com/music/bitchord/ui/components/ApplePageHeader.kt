@@ -328,7 +328,29 @@ fun AppleMotionArtwork(
             HeroClipBudget.release(token)
         }
     }
-    if (!settled) return
+    // Gone, not just hidden, from the moment its page starts to leave. A clip
+    // is a SurfaceView, and a SurfaceView on a sliding page is moved by the
+    // compositor once a frame, a binder call each: a page of moving covers
+    // spent a quarter of every frame of the slide on that. The still card
+    // under the clip is what shows during a slide anyway; the player goes
+    // without waiting (see ListClipReleases) and comes back once its page
+    // is the one on screen again.
+    //
+    // One tile a frame, not every tile in the frame the page starts to move:
+    // taking a SurfaceView down costs the main thread about 7 ms, and a page
+    // of them together was most of a 70 ms first frame.
+    var stopped by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(url) {
+        androidx.compose.runtime.snapshotFlow { pageSettled.value }.collect { onScreen ->
+            if (onScreen) {
+                stopped = false
+            } else {
+                MotionStops.awaitTurn()
+                stopped = true
+            }
+        }
+    }
+    if (!settled || stopped) return
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
         val px = with(androidx.compose.ui.platform.LocalDensity.current) {
             maxOf(maxWidth, maxHeight).roundToPx()
@@ -361,6 +383,21 @@ private object MotionStarts {
 
 /** About three frames at 120 Hz between two clips starting. */
 private const val MOTION_START_GAP_MS = 32L
+
+/** Spaces list clips' teardowns out; see [AppleMotionArtwork]. */
+private object MotionStops {
+    private val lock = kotlinx.coroutines.sync.Mutex()
+    private var lastStop = 0L
+
+    suspend fun awaitTurn() = lock.withLock {
+        val wait = lastStop + MOTION_STOP_GAP_MS - System.nanoTime() / 1_000_000L
+        if (wait > 0) kotlinx.coroutines.delay(wait)
+        lastStop = System.nanoTime() / 1_000_000L
+    }
+}
+
+/** About a frame at 120 Hz between two clips stopping. */
+private const val MOTION_STOP_GAP_MS = 9L
 /** Clips allowed to play at once; the rest wait on their still art. */
 private open class ClipBudget(private val max: Int) {
     private val holders = androidx.compose.runtime.mutableStateListOf<Any>()

@@ -251,7 +251,20 @@ fun SettingsScreen(
     // belongs to. The index and each category are different lists, and an
     // offset that belonged to one of them means nothing in another.
     val scrollPage = openCategory?.id ?: SETTINGS_INDEX_PAGE
-    val scrollState = rememberSettingsScroll(scrollPage, searchQuery)
+    // The page Settings opened on, for as long as Settings stays open. Opened
+    // afresh from elsewhere in the app, that page starts at its top, as
+    // Apple's does: the remembered offset left the large title half under
+    // the status bar and the back button over the search field on every
+    // open. Coming back to a page from inside Settings still finds the place
+    // it was left.
+    val openedOn = remember { scrollPage }
+    val visited = remember { mutableSetOf<String>() }
+    val firstVisit = remember(scrollPage) { visited.add(scrollPage) }
+    val scrollState = rememberSettingsScroll(
+        scrollPage,
+        searchQuery,
+        fromTop = firstVisit && scrollPage == openedOn,
+    )
     // The hub belongs to the Audio category; leaving the category closes it.
     LaunchedEffect(openCategory) {
         if (openCategory != SettingsCategory.AUDIO) onAudioHubOpenChange(false)
@@ -446,11 +459,13 @@ fun SettingsScreen(
  * the listener left it.
  */
 @Composable
-private fun rememberSettingsScroll(scrollPage: String, searchQuery: String): ScrollState {
+private fun rememberSettingsScroll(scrollPage: String, searchQuery: String, fromTop: Boolean): ScrollState {
     val searchActive = searchQuery.isNotBlank()
     // Read before creating the state: initialising at zero and restoring after
     // first layout made every return from a subpage visibly jump from the top.
-    val restoredOffset = remember(scrollPage) { AppSettings.settingsScrollOffset(scrollPage) }
+    val restoredOffset = remember(scrollPage) {
+        if (fromTop) 0 else AppSettings.settingsScrollOffset(scrollPage)
+    }
     // A fresh scroll state per page, already at its saved offset. ScrollState
     // clamps this to the measured range after layout, so short/changed pages
     // need no second scroll pass.

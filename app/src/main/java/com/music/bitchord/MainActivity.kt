@@ -4427,10 +4427,19 @@ private fun BitChordApp(
                                     fullMs = PAGE_PUSH_MS,
                                     easing = PAGE_PUSH_EASING,
                                 )
+                                // The page going under is in shade by the
+                                // time the new one is half in: on the slide's
+                                // own curve it was still bright as the soft
+                                // landing left a sliver of it showing.
+                                val dimUnder = AppMotion.tween<Float>(
+                                    motionMode,
+                                    fullMs = PAGE_PUSH_MS / 2,
+                                    easing = androidx.compose.animation.core.LinearOutSlowInEasing,
+                                )
                                 if (!back) {
                                     (slideInHorizontally(slide) { it }) togetherWith (
                                         slideOutHorizontally(slide) { -it / 3 } +
-                                            fadeOut(dim, targetAlpha = PAGE_UNDER_ALPHA)
+                                            fadeOut(dimUnder, targetAlpha = PAGE_UNDER_ALPHA)
                                         )
                                 } else {
                                     (
@@ -4484,11 +4493,39 @@ private fun BitChordApp(
                     val settled = transition.currentState == androidx.compose.animation.EnterExitState.Visible &&
                         transition.targetState == androidx.compose.animation.EnterExitState.Visible
                     val pageScope = androidx.compose.runtime.rememberCoroutineScope()
+                    // A leaving page keeps the insets it was laid out with.
+                    // The list padding follows the page being shown, and a
+                    // pushed page's bar is taller than a tab's large title, so
+                    // Home dropped about 45 px the instant Settings was tapped
+                    // and was seen that way, dropped, for the whole slide.
+                    val currentPadding = pageInputs.listPadding
+                    val keptPadding = remember { mutableStateOf(currentPadding) }
+                    val leaving = transition.targetState != androidx.compose.animation.EnterExitState.Visible
+                    if (!leaving) keptPadding.value = currentPadding
+                    val shownInputs = if (leaving && keptPadding.value != currentPadding) {
+                        pageInputs.copy(listPadding = keptPadding.value)
+                    } else {
+                        pageInputs
+                    }
                     CompositionLocalProvider(
                         com.music.bitchord.ui.LocalPageSettled provides settled,
                         com.music.bitchord.ui.LocalPageScope provides pageScope,
                     ) {
-                        RootPage(key = key, inputs = pageInputs)
+                        // Every page opaque on the app's own background. The
+                        // push slides the new page in over the old one, but a
+                        // page is only as opaque as what it draws: Settings
+                        // leaves its gutters bare, and Home showed through
+                        // them, colourful down the left edge, until it was
+                        // dropped and the strip went black. The root behind
+                        // every page is this same colour, so at rest nothing
+                        // changes.
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.background),
+                        ) {
+                            RootPage(key = key, inputs = shownInputs)
+                        }
                     }
                 }
                 }
@@ -9264,8 +9301,12 @@ private const val PAGE_PUSH_MS = 300
 /** UIKit's navigation push: quick off the mark, a long soft landing. */
 private val PAGE_PUSH_EASING = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
-/** How far the page under a push is dimmed. */
-private const val PAGE_UNDER_ALPHA = 0.55f
+/**
+ * How far the page under a push is dimmed. Deep enough that the sliver of it
+ * left beside the arriving page in the slide's soft landing reads as shade,
+ * as UIKit's does, rather than as the old page's colours hanging on.
+ */
+private const val PAGE_UNDER_ALPHA = 0.25f
 
 private const val TAB_HOME = 0
 private const val TAB_PODCASTS = 1
