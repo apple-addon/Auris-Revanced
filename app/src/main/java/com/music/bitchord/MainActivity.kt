@@ -4483,8 +4483,10 @@ private fun BitChordApp(
                     // moves with the page instead of sticking to the screen.
                     val settled = transition.currentState == androidx.compose.animation.EnterExitState.Visible &&
                         transition.targetState == androidx.compose.animation.EnterExitState.Visible
+                    val pageScope = androidx.compose.runtime.rememberCoroutineScope()
                     CompositionLocalProvider(
                         com.music.bitchord.ui.LocalPageSettled provides settled,
+                        com.music.bitchord.ui.LocalPageScope provides pageScope,
                     ) {
                         RootPage(key = key, inputs = pageInputs)
                     }

@@ -1,6 +1,8 @@
 package com.music.bitchord.ui.components
 
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineStart
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.foundation.gestures.FlingBehavior
@@ -116,6 +118,8 @@ internal fun Modifier.verticalShelfPassThrough(): Modifier {
     // two and the release read as no throw at all. Measured against the
     // screen instead, the drag and the fling are the finger's own.
     val origin = remember { floatArrayOf(0f, 0f) }
+    // The throw outlives this row: see [com.music.bitchord.ui.LocalPageScope].
+    val pageScope = com.music.bitchord.ui.LocalPageScope.current
     return this
         .onGloballyPositioned { coordinates ->
             val at = coordinates.positionInRoot()
@@ -139,6 +143,36 @@ internal fun Modifier.verticalShelfPassThrough(): Modifier {
                 var lockX = 0f
                 var lockY = 0f
                 while (true) {
+                    // The release is caught on its way down, before the row
+                    // sees it. Let the row see it first and the row's own
+                    // fling (sideways, nothing vertical) reaches the page
+                    // first: the page starts a fling of nothing, and the
+                    // page's real throw, a moment later, is turned away
+                    // because the page is already flinging. That left the
+                    // page stopping exactly where the finger let go.
+                    val early = awaitPointerEvent(PointerEventPass.Initial)
+                    val lifted = early.changes.firstOrNull { it.id == down.id }
+                    if (lifted != null && !lifted.pressed && driving) {
+                        val now = onScreen(lifted.position)
+                        tracker.addPosition(lifted.uptimeMillis, now)
+                        val wanted = now.y - last.y
+                        if (wanted != 0f) {
+                            val available = Offset(0f, wanted)
+                            val pre = dispatcher.dispatchPreScroll(available, NestedScrollSource.UserInput)
+                            dispatcher.dispatchPostScroll(Offset.Zero, available - pre, NestedScrollSource.UserInput)
+                        }
+                        val velocity = Velocity(0f, tracker.calculateVelocity().y)
+                        // Launched off the page, not off this row: the fling
+                        // carries the row off screen, the list disposes it,
+                        // and the row's own scope would end the page's fling
+                        // a row or two in.
+                        (pageScope ?: dispatcher.coroutineScope).launch(start = CoroutineStart.UNDISPATCHED) {
+                            val preFling = dispatcher.dispatchPreFling(velocity)
+                            dispatcher.dispatchPostFling(Velocity.Zero, velocity - preFling)
+                        }
+                        lifted.consume()
+                        break
+                    }
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                     val now = onScreen(change.position)
@@ -190,13 +224,6 @@ internal fun Modifier.verticalShelfPassThrough(): Modifier {
                         change.consume()
                     }
                     if (!change.pressed) {
-                        if (driving) {
-                            val velocity = Velocity(0f, tracker.calculateVelocity().y)
-                            dispatcher.coroutineScope.launch {
-                                val pre = dispatcher.dispatchPreFling(velocity)
-                                dispatcher.dispatchPostFling(Velocity.Zero, velocity - pre)
-                            }
-                        }
                         break
                     }
                 }

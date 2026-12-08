@@ -482,6 +482,15 @@ internal fun scrubberToTransportGap(spread: Dp): Dp =
  */
 internal const val HERO_ART_ZOOM = 1.234f
 /**
+ * The widest clip still placed like Apple's motion cover: full width from the
+ * top of the screen, its own bottom dissolving into the backdrop. A square
+ * clip belongs here too. Cropped into the banner, it lost its sides and drew
+ * its top border under the status bar, and the still cover's lower part showed
+ * through under the controls as a second, ghosted copy. A little over 1 so a
+ * square reported as 1.003 still counts.
+ */
+const val PORTRAIT_FIT_MAX_ASPECT = 1.02f
+/**
  * How far the mesh's dissolve seam sits below the banner's bottom edge. The
  * wash reading as starting at the artwork's own boundary made the blurred
  * region end abruptly where the art ended; pushing the seam down drags the
@@ -1797,7 +1806,7 @@ fun NowPlayingScreen(
         heroClip?.source == CanvasSource.SPOTIFY
     val spotifyCanvasPresentation = spotifyCanvasFullscreen && clipState.rendered
     val canvasFirstPortrait = !spotifyCanvasFullscreen &&
-        heroClip != null && canvasAspect > 0f && canvasAspect < 1f
+        heroClip != null && canvasAspect > 0f && canvasAspect <= PORTRAIT_FIT_MAX_ASPECT
     // The clip's player, which outlives [heroClip] by the second half of a
     // collapse: mounted from the moment the player is asked back, and let go
     // of once the sleeve has settled into the header. Faded out by the half
@@ -1818,7 +1827,7 @@ fun NowPlayingScreen(
     val clipFullscreen = spotifyCanvasOnPhone &&
         heroClipMounted?.source == CanvasSource.SPOTIFY
     val clipPortrait = !clipFullscreen &&
-        heroClipMounted != null && canvasAspect > 0f && canvasAspect < 1f
+        heroClipMounted != null && canvasAspect > 0f && canvasAspect <= PORTRAIT_FIT_MAX_ASPECT
 
     // The ink follows the sleeve's secondary colour, lightened or deepened by
     // how bright the cover is. The backdrop keeps the artwork's own colours,

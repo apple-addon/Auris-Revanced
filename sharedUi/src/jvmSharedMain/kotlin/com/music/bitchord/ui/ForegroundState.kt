@@ -22,6 +22,14 @@ val LocalPageAnimationActive = staticCompositionLocalOf { true }
 val LocalPageSettled = androidx.compose.runtime.compositionLocalOf { true }
 
 /**
+ * A scope that lives as long as the page, for work a page item starts but must
+ * not take down with it when the list disposes that item. A shelf throwing the
+ * page is the case: the throw carries the shelf off screen, the list lets the
+ * shelf go, and a fling running in the shelf's own scope stopped right there.
+ */
+val LocalPageScope = staticCompositionLocalOf<kotlinx.coroutines.CoroutineScope?> { null }
+
+/**
  * Whether the app is actually on screen.
  *
  * The distinction this exists to draw is one Compose does not draw on its own:

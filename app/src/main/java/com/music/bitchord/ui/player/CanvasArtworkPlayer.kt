@@ -650,7 +650,7 @@ internal fun AndroidCanvasArtworkPlayer(
                         height: Int,
                     ) {
                         delegate?.onSurfaceTextureSizeChanged(surface, width, height)
-                        if (currentContentMode == CanvasContentMode.FIT_PORTRAIT && clipAspect in 0f..1f) {
+                        if (currentContentMode == CanvasContentMode.FIT_PORTRAIT && clipAspect in 0f..PORTRAIT_FIT_MAX_ASPECT) {
                             rendered = false
                         }
                     }
@@ -686,7 +686,7 @@ internal fun AndroidCanvasArtworkPlayer(
                                 clipAspect, currentContentMode, currentAlignPortraitTop,
                             ) == true
                             val portrait = currentContentMode == CanvasContentMode.FIT_PORTRAIT &&
-                                clipAspect > 0f && clipAspect < 1f
+                                clipAspect > 0f && clipAspect <= PORTRAIT_FIT_MAX_ASPECT
                             val expected = currentPortraitRevealBounds
                             val view = textureView
                             val layoutReady = !portrait ||
@@ -781,7 +781,7 @@ private fun TextureView.captureAt(
                 (viewHeight * scale).roundToInt().coerceAtLeast(1),
             )
         } ?: return null
-        if (contentMode != CanvasContentMode.FIT_PORTRAIT || clipAspect >= 1f || clipAspect <= 0f) {
+        if (contentMode != CanvasContentMode.FIT_PORTRAIT || clipAspect > PORTRAIT_FIT_MAX_ASPECT || clipAspect <= 0f) {
             return frame
         }
 
@@ -912,11 +912,11 @@ private fun TextureView.applyContentTransform(
     }
     val viewAspect = bounds.width.toFloat() / bounds.height
     val pivotX = bounds.width / 2f
-    val pivotY = if (alignPortraitTop && contentMode == CanvasContentMode.FIT_PORTRAIT && clipAspect < 1f) {
+    val pivotY = if (alignPortraitTop && contentMode == CanvasContentMode.FIT_PORTRAIT && clipAspect <= PORTRAIT_FIT_MAX_ASPECT) {
         0f
     } else bounds.height / 2f
     val matrix = Matrix().apply {
-        val fit = contentMode == CanvasContentMode.FIT_PORTRAIT && clipAspect < 1f
+        val fit = contentMode == CanvasContentMode.FIT_PORTRAIT && clipAspect <= PORTRAIT_FIT_MAX_ASPECT
         if (fit && clipAspect > viewAspect) {
             setScale(1f, viewAspect / clipAspect, pivotX, pivotY)
         } else if (fit) {
