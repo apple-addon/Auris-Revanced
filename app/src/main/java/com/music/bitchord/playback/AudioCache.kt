@@ -1103,11 +1103,44 @@ object AudioCache {
                     cacheDs
                 }
                 mediaIdIn(dataSpec.uri)?.let { NerdStats.onFirstByte(it) }
-                return activeDs.open(dataSpec)
+                // Network timing per open (debug log): when the answer and
+                // its first bytes arrived, to tell server, network and player
+                // time apart when a landing is slow.
+                val about = mediaIdIn(dataSpec.uri)
+                openedAt = SystemClock.elapsedRealtime()
+                firstReadLogged = about == null || activeDs !== cacheDs
+                openAbout = about
+                openPosition = dataSpec.position
+                val length = activeDs.open(dataSpec)
+                if (!firstReadLogged) {
+                    TrackLog.d(
+                        TAG,
+                        "net open pos=${dataSpec.position} answered in " +
+                            "${SystemClock.elapsedRealtime() - openedAt}ms",
+                        about = about,
+                    )
+                }
+                return length
             }
 
-            override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-                activeDs.read(buffer, offset, length)
+            private var openedAt = 0L
+            private var firstReadLogged = true
+            private var openAbout: String? = null
+            private var openPosition = 0L
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                val n = activeDs.read(buffer, offset, length)
+                if (!firstReadLogged && n > 0) {
+                    firstReadLogged = true
+                    TrackLog.d(
+                        TAG,
+                        "net open pos=$openPosition first bytes in " +
+                            "${SystemClock.elapsedRealtime() - openedAt}ms",
+                        about = openAbout,
+                    )
+                }
+                return n
+            }
 
             override fun getUri(): Uri? = activeDs.uri
 
