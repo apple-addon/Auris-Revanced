@@ -167,8 +167,12 @@ internal fun Modifier.verticalShelfPassThrough(): Modifier {
                         // and the row's own scope would end the page's fling
                         // a row or two in.
                         (pageScope ?: dispatcher.coroutineScope).launch(start = CoroutineStart.UNDISPATCHED) {
-                            val preFling = dispatcher.dispatchPreFling(velocity)
-                            dispatcher.dispatchPostFling(Velocity.Zero, velocity - preFling)
+                            // Straight to the page, without the pre-fling
+                            // round. Above the page sits a pull-to-refresh
+                            // that waits out its own settle in that round,
+                            // and the throw stood waiting behind it until
+                            // it was too late to be a throw at all.
+                            dispatcher.dispatchPostFling(Velocity.Zero, velocity)
                         }
                         lifted.consume()
                         break
