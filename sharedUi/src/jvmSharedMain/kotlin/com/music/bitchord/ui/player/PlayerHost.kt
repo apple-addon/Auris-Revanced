@@ -212,9 +212,48 @@ object PlayerPlatform {
     }
 }
 
+/**
+ * Where motion artwork plays.
+ *
+ * Every animated cover is its own video decoder, and a page of them is the
+ * heaviest thing the app draws; a modest phone stutters long before the
+ * listener has asked to see any of them move.
+ */
+enum class AnimatedArtwork(val label: String, val description: String) {
+    /** Every card that has motion artwork plays it. */
+    ALL("All", "Every cover with motion artwork plays it, in lists too."),
+
+    /** Apple Music's own behaviour: the covers Apple itself animates in lists move. */
+    APPLE(
+        "Like Apple",
+        "Covers move where Apple Music moves them. The rest stay still until you open them or play the song.",
+    ),
+
+    /** Covers stay still in lists; an opened page and the player still move. */
+    OPENED("When opened", "Covers stay still in lists and move only on an opened page or in the player."),
+
+    /** Nothing moves anywhere. */
+    OFF("Off", "All covers stay still everywhere, including the player."),
+    ;
+
+    /**
+     * Whether a card in a list plays its clip.
+     *
+     * [prominent] is a hero-sized card; [appleAnimates] is Apple's own flag that
+     * it animates this card in lists (it published a lockup cut of the video).
+     */
+    fun playsInList(prominent: Boolean, appleAnimates: Boolean = false): Boolean =
+        this == ALL || (this == APPLE && (prominent || appleAnimates))
+}
+
+private val DefaultAnimatedArtwork = kotlinx.coroutines.flow.MutableStateFlow(AnimatedArtwork.APPLE)
+
 /** The settings the player reads, named and typed as the phone's AppSettings has them. */
 interface PlayerSettingsSource {
+    /** False only when [animatedArtwork] is [AnimatedArtwork.OFF]: the player and opened pages. */
     val animatedCanvas: StateFlow<Boolean>
+    /** Which cards in lists play their motion artwork. */
+    val animatedArtwork: StateFlow<AnimatedArtwork> get() = DefaultAnimatedArtwork
     /** Apple's Reduce Now Playing Motion: slow the looping backdrop down. */
     val reducePlayerMotion: StateFlow<Boolean> get() = NoReducePlayerMotion
     /** Apple's artwork-tinted player; false uses Auris's own mesh and colours. */
@@ -418,6 +457,12 @@ class CanvasVideoSpec(
     val pausedForTransition: Boolean,
     /** 1.0 normally, 0.5 under Apple's Reduce Now Playing Motion. */
     val playbackSpeed: Float = 1f,
+    /**
+     * The largest rendition worth decoding, in pixels on the long edge; null
+     * takes the highest. A cover in a list is a few hundred pixels across, and
+     * decoding the near-4K cut for it was most of the cost of scrolling Home.
+     */
+    val maxVideoPx: Int? = null,
 )
 
 /**
@@ -442,6 +487,7 @@ fun CanvasArtworkPlayer(
     bottomFade: Float = 0f,
     bottomFadeEndPx: Float? = null,
     pausedForTransition: Boolean = false,
+    maxVideoPx: Int? = null,
 ) {
     val reduceMotion by PlayerPlatform.host.settings.reducePlayerMotion.collectAsStateWithLifecycle()
     PlayerPlatform.host.CanvasVideo(
@@ -461,6 +507,7 @@ fun CanvasArtworkPlayer(
             bottomFade = bottomFade,
             bottomFadeEndPx = bottomFadeEndPx,
             pausedForTransition = pausedForTransition,
+            maxVideoPx = maxVideoPx,
         ),
         modifier,
     )

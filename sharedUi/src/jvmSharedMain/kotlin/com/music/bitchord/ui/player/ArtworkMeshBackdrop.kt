@@ -844,10 +844,12 @@ private const val MESH_TEX = 64
  * full-screen `RenderEffect` paid for on every redraw of the screen, which is
  * the reason this exists.
  */
-private const val MESH_TEX_BLUR_RADIUS = 2
+// Four texels, three passes: at two the stretched texture showed its cells as
+// blocky light-and-dark patches (halos) behind a moving cover.
+private const val MESH_TEX_BLUR_RADIUS = 4
 
 /** Two passes: one is a box, and a box has corners. */
-private const val MESH_TEX_BLUR_PASSES = 2
+private const val MESH_TEX_BLUR_PASSES = 3
 
 /**
  * How dark a frame has to be before it is thrown away.
@@ -1096,5 +1098,7 @@ private fun Int.lifted(): Int {
     return ColorUtils.HSLToColor(hsl)
 }
 
-private const val MESH_VIBRANCE = 1.12f
+// Apple's Now Playing keeps the sleeve's colour; 1.12 left a pastel cover a
+// beige-grey wash once the cells were averaged.
+private const val MESH_VIBRANCE = 1.35f
 private const val MESH_FLOOR = 0.045f

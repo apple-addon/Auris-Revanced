@@ -291,6 +291,8 @@ private fun AppleEditorialHeroes(
                     AppleMotionArtwork(
                         url = item.motionArtworkUrl,
                         modifier = Modifier.matchParentSize(),
+                        appleAnimates = item.motionInLists,
+                        prominent = true,
                     )
                     if (item.isLive) {
                         AppleLiveBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
@@ -454,16 +456,24 @@ private fun AppleRadioExpandedPages(
                             .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AsyncImage(
-                            model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
-                            contentDescription = item.title,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
+                        Box(
+                            Modifier
                                 .size(96.dp)
-                                .aspectRatio(1f)
                                 .clip(RoundedCornerShape(AppleTokens.CornerMedium))
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
-                        )
+                        ) {
+                            AsyncImage(
+                                model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
+                                contentDescription = item.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.matchParentSize(),
+                            )
+                            com.music.bitchord.ui.components.AppleMotionArtwork(
+                                url = item.motionArtworkUrl,
+                                modifier = Modifier.matchParentSize(),
+                                appleAnimates = item.motionInLists,
+                            )
+                        }
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -572,6 +582,7 @@ private fun AppleEditorialCard(
             AppleMotionArtwork(
                 url = item.motionArtworkUrl,
                 modifier = Modifier.matchParentSize(),
+                appleAnimates = item.motionInLists,
             )
             if (item.isLive) {
                 AppleLiveBadge(Modifier.align(Alignment.TopStart).padding(6.dp))

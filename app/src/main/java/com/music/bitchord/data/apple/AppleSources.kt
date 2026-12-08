@@ -797,6 +797,7 @@ internal fun AppleItem.shelfItem(
         editorialType = type,
         motionArtworkUrl = motionArtworkURL,
         motionTallUrl = motionTallURL,
+        motionInLists = motionInLists,
         explicit = explicit ?: contentRating?.equals("explicit", ignoreCase = true) == true,
         dateAdded = dateAdded,
     )
@@ -969,6 +970,9 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
         designTag = designTag,
         footerTitle = footerTitle,
         footerArtworkUrl = footerArtworkURL,
+        motionArtworkUrl = motionArtworkURL,
+        motionTallUrl = motionTallURL,
+        motionInLists = motionInLists,
     )
 }
 

@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+import androidx.compose.ui.unit.IntOffset
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -391,6 +392,7 @@ import com.music.bitchord.ui.theme.withApplePageBackground
 import com.music.bitchord.ui.motion.AppMotion
 import com.music.bitchord.ui.motion.LocalDecorativeMotionEnabled
 import com.music.bitchord.ui.LocalPageAnimationActive
+import com.music.bitchord.ui.observeScrollActivity
 import com.music.bitchord.ui.rememberIsForeground
 import com.music.bitchord.data.settings.MotionMode
 import com.music.bitchord.data.canvas.AppleArtistArtRepository
@@ -4404,28 +4406,44 @@ private fun BitChordApp(
                             // between them would say they are different
                             // places, which they are not.
                             libraryShowAllSwap -> EnterTransition.None togetherWith ExitTransition.None
-                            // Push and Back share the same short native slide/fade,
-                            // with a small outgoing parallax instead of a hard cut.
+                            // Apple's push: the new page slides in whole and
+                            // opaque over the one underneath, which drifts a
+                            // third to the left and dims; Back runs the same
+                            // in reverse with the leaving page kept on top.
+                            //
+                            // It used to cross-fade a short slide both ways,
+                            // so for a few frames both pages were half
+                            // visible at once — the new header's transport row
+                            // laid across the old list like a stray band.
                             else -> {
-                                val sign = if (pageDirection < 0) -1 else 1
-                                (
-                                    slideInHorizontally(
-                                        AppMotion.tween(motionMode, fullMs = PAGE_PUSH_MS),
-                                    ) { it / 6 * sign } + fadeIn(
-                                        AppMotion.tween(motionMode, fullMs = PAGE_FADE_MS),
-                                    )
-                                    ) togetherWith (
-                                    slideOutHorizontally(
-                                        AppMotion.tween(motionMode, fullMs = PAGE_PUSH_MS),
-                                    ) { -it / 10 * sign } + fadeOut(
-                                        AppMotion.tween(motionMode, fullMs = PAGE_FADE_MS),
-                                    )
-                                    )
+                                val back = pageDirection < 0
+                                val slide = AppMotion.tween<IntOffset>(
+                                    motionMode,
+                                    fullMs = PAGE_PUSH_MS,
+                                    easing = PAGE_PUSH_EASING,
+                                )
+                                val dim = AppMotion.tween<Float>(
+                                    motionMode,
+                                    fullMs = PAGE_PUSH_MS,
+                                    easing = PAGE_PUSH_EASING,
+                                )
+                                if (!back) {
+                                    (slideInHorizontally(slide) { it }) togetherWith (
+                                        slideOutHorizontally(slide) { -it / 3 } +
+                                            fadeOut(dim, targetAlpha = PAGE_UNDER_ALPHA)
+                                        )
+                                } else {
+                                    (
+                                        slideInHorizontally(slide) { -it / 3 } +
+                                            fadeIn(dim, initialAlpha = PAGE_UNDER_ALPHA)
+                                        ) togetherWith (slideOutHorizontally(slide) { it })
+                                }.apply { targetContentZIndex = if (back) -1f else 1f }
                             }
                         }
                     },
                     modifier = Modifier
                         .hazeSource(hazeState)
+                        .observeScrollActivity(playerSheetScope)
                         // The page stops above the keyboard rather than under
                         // it. The search field is the one thing in the app that
                         // opens one, and the page it opens was being drawn
@@ -4903,7 +4921,10 @@ private fun BitChordApp(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .onSizeChanged { floatingBarsHeight.intValue = it.height },
+                            .onSizeChanged {
+                                floatingBarsHeight.intValue = it.height
+                                com.music.bitchord.ui.ChromeInsets.bottomPx = it.height
+                            },
                     ) {
                         QueueActionNoticeHost(queueNotice)
                         // Liquid glass replaces the two stacked bars with the single
@@ -4966,7 +4987,10 @@ private fun BitChordApp(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .onSizeChanged { floatingBarsHeight.intValue = it.height },
+                            .onSizeChanged {
+                                floatingBarsHeight.intValue = it.height
+                                com.music.bitchord.ui.ChromeInsets.bottomPx = it.height
+                            },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         // Its own restart scope. The song, play/pause, buffering
@@ -9218,10 +9242,13 @@ private const val TAB_SWAP_MS = 240
 private const val TAB_SWAP_FADE_MS = 180
 
 /** How long a pushed page takes to come in. */
-private const val PAGE_PUSH_MS = 260
+private const val PAGE_PUSH_MS = 300
 
-/** The fade that rides with a pushed page. */
-private const val PAGE_FADE_MS = 200
+/** UIKit's navigation push: quick off the mark, a long soft landing. */
+private val PAGE_PUSH_EASING = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
+
+/** How far the page under a push is dimmed. */
+private const val PAGE_UNDER_ALPHA = 0.55f
 
 private const val TAB_HOME = 0
 private const val TAB_PODCASTS = 1

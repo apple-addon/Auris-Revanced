@@ -32,13 +32,15 @@ import com.music.bitchord.data.model.Song
  */
 @Composable
 fun Modifier.thumbnailBorder(shape: Shape): Modifier = border(
-    width = 1.dp,
+    // Apple's hairline. A full dp at 15% drew a visible ring inside every
+    // cover, which read as artwork not filling its box.
+    width = 0.5.dp,
     color = if (isSystemInDarkTheme()) THUMBNAIL_BORDER_DARK else THUMBNAIL_BORDER_LIGHT,
     shape = shape,
 )
 
-private val THUMBNAIL_BORDER_DARK = Color.White.copy(alpha = 0.15f)
-private val THUMBNAIL_BORDER_LIGHT = Color.Black.copy(alpha = 0.15f)
+private val THUMBNAIL_BORDER_DARK = Color.White.copy(alpha = 0.10f)
+private val THUMBNAIL_BORDER_LIGHT = Color.Black.copy(alpha = 0.10f)
 
 /**
  * A song title with the catalogue-standard outlined E for explicit audio.

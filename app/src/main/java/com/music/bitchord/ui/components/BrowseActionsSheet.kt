@@ -438,6 +438,7 @@ private fun BrowseSheetHeader(target: BrowseTarget) {
         AsyncImage(
             model = target.thumbnailUrl.artworkAt(ROW_ART_PX),
             contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             modifier = Modifier
                 .size(52.dp)
                 .clip(shape)

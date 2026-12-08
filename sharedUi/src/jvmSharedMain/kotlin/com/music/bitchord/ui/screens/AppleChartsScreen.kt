@@ -83,7 +83,7 @@ fun AppleChartsScreen(
         if (genres.isNotEmpty()) {
             item(key = "charts:genres") {
                 LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
                     contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -236,16 +236,25 @@ private fun ChartCard(item: ShelfItem, onClick: () -> Unit) {
             .width(150.dp)
             .longPressMenuClickable(onClick = onClick, onLongClick = null),
     ) {
-        AsyncImage(
-            model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
-            contentDescription = item.title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
+        androidx.compose.foundation.layout.Box(
+            Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(7.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
-        )
+        ) {
+            AsyncImage(
+                model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+            com.music.bitchord.ui.components.AppleMotionArtwork(
+                url = item.motionArtworkUrl,
+                modifier = Modifier.matchParentSize(),
+                appleAnimates = item.motionInLists,
+            )
+        }
         Spacer(Modifier.height(6.dp))
         Text(
             text = item.title,

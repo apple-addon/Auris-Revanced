@@ -239,6 +239,7 @@ private fun SheetCollectionHeader(
         AsyncImage(
             model = thumbnailUrl.artworkAt(ROW_ART_PX),
             contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             modifier = Modifier
                 .size(52.dp)
                 .clip(RoundedCornerShape(8.dp))
@@ -277,6 +278,7 @@ private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, onClick: () -
         AsyncImage(
             model = playlist.thumbnailUrl.artworkAt(ROW_ART_PX),
             contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             modifier = Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(7.dp))

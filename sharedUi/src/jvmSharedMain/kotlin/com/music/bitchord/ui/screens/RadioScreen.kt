@@ -196,7 +196,7 @@ fun RadioScreen(
  */
 @Composable
 private fun RadioFeatureCard(item: ShelfItem?, onClick: () -> Unit) {
-    val animatedCanvas by PlayerSettings.animatedCanvas.collectAsStateWithLifecycle()
+    val animatedArtwork by PlayerSettings.animatedArtwork.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(18.dp)
     Box(
         modifier = Modifier
@@ -228,7 +228,7 @@ private fun RadioFeatureCard(item: ShelfItem?, onClick: () -> Unit) {
         }
         // Flow's own clip plays over whichever still is underneath, so a slow
         // decode leaves the sleeve or the gradient up rather than a hole.
-        if (animatedCanvas) rememberFlowVideo(square = false)?.let { clip ->
+        if (animatedArtwork.playsInList(prominent = true)) rememberFlowVideo(square = false)?.let { clip ->
             CanvasArtworkPlayer(
                 canvas = clip,
                 isPlaying = true,

@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sign
@@ -39,8 +38,10 @@ private const val topOverscrollResponse = 0.55f
 private const val fallbackContainerPx = 2_000f
 private const val maxBounceVelocity = 10_000f
 private const val highVelocityThreshold = 5_000f
-private const val normalBounceStiffness = 247f
-private const val fastBounceStiffness = 130f
+// Stiffer than UIKit's feel-alike values were: the bounce reads the same, but
+// settles in about a quarter of a second instead of half of one or more.
+private const val normalBounceStiffness = 420f
+private const val fastBounceStiffness = 260f
 
 /**
  * Converts raw pull distance to UIKit's self-limiting rubber-band curve.
@@ -95,8 +96,18 @@ private class IosOverscrollEffect(private val scope: CoroutineScope) : Overscrol
     /** Horizontal shelves must never hold a vertical leftover from the page. */
     private var horizontalOnly = false
 
+    /** True while a bounce is animating back on its own, after the finger left. */
+    private var settling = false
+
+    /**
+     * Only a pull the finger is holding counts as in progress.
+     *
+     * Compose starts a drag immediately, and swallows the tap, on any list
+     * whose overscroll is in progress. Counting the settle-back too meant
+     * nothing on a page could be tapped until the bounce had finished.
+     */
     override val isInProgress: Boolean
-        get() = rawPullX.floatValue != 0f || rawPullY.floatValue != 0f
+        get() = !settling && (rawPullX.floatValue != 0f || rawPullY.floatValue != 0f)
 
     override fun applyToScroll(
         delta: Offset,
@@ -109,6 +120,14 @@ private class IosOverscrollEffect(private val scope: CoroutineScope) : Overscrol
         // Opposite touch is a navigation command, not payment for the bounce:
         // cancel the animation and hand the full delta to the list immediately.
         if (source == NestedScrollSource.UserInput) {
+            // A finger back on the list takes over any bounce still settling.
+            if (settling) {
+                settleXJob?.cancel()
+                settleYJob?.cancel()
+                settleXJob = null
+                settleYJob = null
+                settling = false
+            }
             if (releasesOverscrollBounce(rawPullX.floatValue, delta.x)) {
                 settleXJob?.cancel()
                 settleXJob = null
@@ -149,19 +168,26 @@ private class IosOverscrollEffect(private val scope: CoroutineScope) : Overscrol
     ) {
         val consumed = performFling(velocity)
         val leftover = velocity - consumed
-        if (!isInProgress && leftover == Velocity.Zero) return
+        val pulled = rawPullX.floatValue != 0f || rawPullY.floatValue != 0f
+        if (!pulled && leftover == Velocity.Zero) return
 
-        coroutineScope {
-            val x = launch { settle(rawPullX, leftover.x) }
-            settleXJob = x
-            val y = if (!horizontalOnly) launch { settle(rawPullY, leftover.y) } else null
-            settleYJob = y
-            try {
-                x.join()
-                y?.join()
-            } finally {
-                if (settleXJob === x) settleXJob = null
-                if (settleYJob === y) settleYJob = null
+        // The bounce runs on its own, not inside the fling. A fling that
+        // waited for it kept the list "scrolling" for the whole settle, and a
+        // scrolling list eats the first tap to stop itself.
+        settleXJob?.cancel()
+        settleYJob?.cancel()
+        settling = true
+        val x = scope.launch { settle(rawPullX, leftover.x) }
+        val y = if (!horizontalOnly) scope.launch { settle(rawPullY, leftover.y) } else null
+        settleXJob = x
+        settleYJob = y
+        scope.launch {
+            x.join()
+            y?.join()
+            if (settleXJob === x && settleYJob === y) {
+                settleXJob = null
+                settleYJob = null
+                settling = false
             }
         }
     }

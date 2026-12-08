@@ -538,6 +538,7 @@ private fun QueueSearchRow(
         AsyncImage(
             model = rememberRemoteArtworkUrl(song),
             contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             modifier = Modifier
                 .size(40.dp)
                 .clip(RoundedCornerShape(6.dp))

@@ -645,8 +645,12 @@ fun DetailScreen(
         if (searching) listState.animateScrollToItem(SEARCH_ITEM_INDEX, -searchStop)
     }
 
+    // A whole-shelf page carries its shelf itself; an artist page's shelf is
+    // opened over the page through [activeShelf].
+    val pageShelf = page.sections.singleOrNull()
+        ?.takeIf { page.browseId.startsWith(com.music.bitchord.data.model.SHELF_PAGE_PREFIX) }
     AnimatedContent(
-        targetState = activeShelf,
+        targetState = activeShelf ?: pageShelf,
         transitionSpec = {
             fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(180))
         },
@@ -680,8 +684,15 @@ fun DetailScreen(
                 // editorial treatment. On Apple's own phone player that is
                 // the editorial playlist page; a user-made playlist falls
                 // back to the square-cover header.
+                // Only when there is a tall editorial image or clip to fill it:
+                // a listener's own playlist has neither, and Apple Music gives
+                // it the square-cover header, cover on top.
                 val uberRelease = page.appleCatalogue && !isArtist &&
-                    page.type == BrowseType.PLAYLIST
+                    page.type == BrowseType.PLAYLIST &&
+                    (
+                        (page.heroIsEditorial && page.heroArtworkUrl != null) ||
+                            (canvasEnabled && page.motionTallUrl != null)
+                        )
                 val artHeight = (
                     maxWidth / when {
                         isArtist -> ARTIST_PHOTO_RATIO
@@ -3481,6 +3492,7 @@ private fun CompactSongRow(
             AsyncImage(
                 model = song.artworkAt(ROW_ART_PX),
                 contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(7.dp))
@@ -3540,6 +3552,7 @@ private fun SuggestedSongRow(
             AsyncImage(
                 model = song.artworkAt(ROW_ART_PX),
                 contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier
                     .size(52.dp)
                     .clip(RoundedCornerShape(8.dp))
@@ -3743,6 +3756,7 @@ private fun SectionCard(
         AsyncImage(
             model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
             contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)

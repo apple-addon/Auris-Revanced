@@ -23,6 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.first
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.ui.player.PlayerPlatform
 import androidx.compose.ui.Alignment
@@ -272,19 +274,94 @@ fun AppleLibraryCategoryRow(
 }
 
 
-/** Apple's looping motion artwork over a still card, when the row carries one. */
+/**
+ * Apple's looping motion artwork over a still card, when the row carries one.
+ *
+ * [prominent] is a large hero or editorial card: the only kind Apple Music
+ * itself animates in a list. Whether either kind plays is the listener's
+ * [AnimatedArtwork][com.music.bitchord.ui.player.AnimatedArtwork] choice.
+ */
 @Composable
-fun AppleMotionArtwork(url: String?, modifier: Modifier = Modifier) {
+fun AppleMotionArtwork(
+    url: String?,
+    modifier: Modifier = Modifier,
+    prominent: Boolean = false,
+    appleAnimates: Boolean = false,
+) {
     if (url.isNullOrBlank()) return
-    val enabled by PlayerPlatform.host.settings.animatedCanvas.collectAsStateWithLifecycle()
-    if (!enabled) return
-    CanvasArtworkPlayer(
-        canvas = CanvasArtwork(url = url),
-        isPlaying = true,
-        modifier = modifier,
-    )
+    val mode by PlayerPlatform.host.settings.animatedArtwork.collectAsStateWithLifecycle()
+    if (!mode.playsInList(prominent, appleAnimates)) return
+    // A card has to stay on screen a moment before its clip starts. Each clip
+    // is a player and a decoder built on the main thread, and a fling past a
+    // shelf used to build and tear one down for every card it crossed; that
+    // was a good share of the stutter while scrolling Home.
+    val token = androidx.compose.runtime.remember(url) { Any() }
+    var settled by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(url, mode) {
+        kotlinx.coroutines.delay(MOTION_SETTLE_MS)
+        // Nor while the page is still moving: building a player, a decoder
+        // and a surface is main-thread work, and done mid-fling it was the
+        // remaining long frames in a scroll.
+        androidx.compose.runtime.snapshotFlow { com.music.bitchord.ui.ScrollActivity.active }
+            .first { !it }
+        // "Like Apple" plays one hero and a couple of list covers at once, as
+        // Apple does. Each clip is a decoder plus a TextureView, and every new
+        // video frame redraws the whole window; four clips out of phase kept
+        // Home redrawing at the panel's full 120 Hz. "All animated" is not
+        // limited: it is the mode that asks for every clip.
+        if (mode == com.music.bitchord.ui.player.AnimatedArtwork.APPLE) {
+            (if (prominent) HeroClipBudget else ListClipBudget).acquire(token)
+        }
+        settled = true
+    }
+    androidx.compose.runtime.DisposableEffect(token) {
+        onDispose {
+            ListClipBudget.release(token)
+            HeroClipBudget.release(token)
+        }
+    }
+    if (!settled) return
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val px = with(androidx.compose.ui.platform.LocalDensity.current) {
+            maxOf(maxWidth, maxHeight).roundToPx()
+        }
+        CanvasArtworkPlayer(
+            canvas = CanvasArtwork(url = url),
+            // Held on its last frame while a list moves; see ScrollActivity.
+            isPlaying = !com.music.bitchord.ui.ScrollActivity.active,
+            modifier = Modifier.matchParentSize(),
+            // A little over the card's own size, so it stays sharp.
+            maxVideoPx = (px * 5 / 4).coerceIn(LIST_CLIP_MIN_PX, LIST_CLIP_MAX_PX),
+        )
+    }
 }
 
+
+private const val MOTION_SETTLE_MS = 400L
+/** Clips allowed to play at once; the rest wait on their still art. */
+private open class ClipBudget(private val max: Int) {
+    private val holders = androidx.compose.runtime.mutableStateListOf<Any>()
+
+    /** Suspends until a slot is free. Runs on the main thread, so the check and add cannot interleave. */
+    suspend fun acquire(token: Any) {
+        while (token !in holders) {
+            if (holders.size < max) {
+                holders.add(token)
+            } else {
+                androidx.compose.runtime.snapshotFlow { holders.size }.first { it < max }
+            }
+        }
+    }
+
+    fun release(token: Any) {
+        holders.remove(token)
+    }
+}
+
+private object ListClipBudget : ClipBudget(max = 2)
+private object HeroClipBudget : ClipBudget(max = 1)
+private const val LIST_CLIP_MIN_PX = 360
+private const val LIST_CLIP_MAX_PX = 1080
 
 /** Apple's small red LIVE tag on a station or live showcase card. */
 @Composable

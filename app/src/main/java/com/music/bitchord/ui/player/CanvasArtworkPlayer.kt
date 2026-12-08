@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BlendMode
@@ -260,6 +263,7 @@ internal fun AndroidCanvasArtworkPlayer(
      */
     pausedForTransition: Boolean = false,
     playbackSpeed: Float = 1f,
+    maxVideoPx: Int? = null,
 ) {
     val context = LocalContext.current
 
@@ -331,8 +335,17 @@ internal fun AndroidCanvasArtworkPlayer(
                     // Apple motion HLS carries it and it is the variant least
                     // likely to fail on a phone whose HEVC decoder is picky.
                     .setPreferredVideoMimeType(MimeTypes.VIDEO_H264)
-                    .setForceHighestSupportedBitrate(true)
                     .setForceLowestBitrate(false)
+                    .apply {
+                        // A card in a list asks for the rendition its size
+                        // needs; a page header or the player keeps the best.
+                        if (maxVideoPx != null) {
+                            setForceHighestSupportedBitrate(false)
+                            setMaxVideoSize(maxVideoPx, maxVideoPx)
+                        } else {
+                            setForceHighestSupportedBitrate(true)
+                        }
+                    }
                     .build()
             }
     }
@@ -1093,6 +1106,17 @@ private fun mimeTypeOf(url: String): String? {
 /** The phone's decoder behind [CanvasArtworkPlayer] — see [PlayerHost.CanvasVideo]. */
 @Composable
 internal fun AndroidCanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) {
+    // A cover in a list or a hero card reads no frames back and needs none
+    // of the TextureView's tricks, so it plays on a SurfaceView instead. The
+    // system compositor draws its frames: the app does not redraw for them.
+    // On a TextureView each new frame re-rendered the window, every layer
+    // and blur included, and four covers looping out of phase held Home at
+    // the panel's full 120 Hz with a third of those frames late.
+    val listMaxPx = spec.maxVideoPx
+    if (listMaxPx != null && spec.onFrameCaptured == null && spec.canvas.url.isNotBlank()) {
+        AndroidListClip(spec.canvas.url, spec.isPlaying, listMaxPx, modifier)
+        return
+    }
     AndroidCanvasArtworkPlayer(
         canvas = spec.canvas,
         isPlaying = spec.isPlaying,
@@ -1111,5 +1135,99 @@ internal fun AndroidCanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) {
         bottomFadeEndPx = spec.bottomFadeEndPx,
         pausedForTransition = spec.pausedForTransition,
         playbackSpeed = spec.playbackSpeed,
+        maxVideoPx = spec.maxVideoPx,
+    )
+}
+
+
+/**
+ * A muted, looping clip on a [SurfaceView], for covers in lists and hero cards.
+ *
+ * The surface is punched through the window wherever the view is drawn, inside
+ * whatever clip its parents apply, so a rounded card keeps its corners. It
+ * stays transparent until the first frame lands, which leaves the still
+ * artwork beneath in view while the clip loads.
+ */
+@Composable
+private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, modifier: Modifier) {
+    val context = LocalContext.current
+    var shown by remember(url) { mutableStateOf(false) }
+    val player = remember(url) {
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(
+                    DefaultDataSource.Factory(
+                        context,
+                        CanvasCache.dataSourceFactory(OkHttpDataSource.Factory(Http.client)),
+                    ),
+                ),
+            )
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(
+                        CANVAS_MIN_BUFFER_MS,
+                        CANVAS_MAX_BUFFER_MS,
+                        CANVAS_START_BUFFER_MS,
+                        CANVAS_RESUME_BUFFER_MS,
+                    )
+                    .setTargetBufferBytes(CANVAS_TARGET_BUFFER_BYTES)
+                    .setPrioritizeTimeOverSizeThresholds(false)
+                    .build(),
+            )
+            .build()
+            .apply {
+                volume = 0f
+                repeatMode = Player.REPEAT_MODE_ONE
+                videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                    .setPreferredVideoMimeType(MimeTypes.VIDEO_H264)
+                    .setMaxVideoSize(maxVideoPx, maxVideoPx)
+                    .build()
+                val item = MediaItem.Builder().setUri(url)
+                mimeTypeOf(url)?.let { item.setMimeType(it) }
+                setMediaItem(item.build())
+                prepare()
+            }
+    }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                shown = true
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+    val foreground = rememberIsForeground()
+    val pageAnimationActive = LocalPageAnimationActive.current
+    LaunchedEffect(player, foreground, isPlaying, pageAnimationActive) {
+        player.playWhenReady = foreground && isPlaying && pageAnimationActive
+    }
+    // Clear of the glass bars, top and bottom. Under one, the surface is
+    // hidden and its hole closed, so the bar blurs the still art as before.
+    var clear by remember { mutableStateOf(false) }
+    AndroidView(
+        factory = { viewContext ->
+            android.view.SurfaceView(viewContext).also { view ->
+                view.alpha = 0f
+                player.setVideoSurfaceView(view)
+            }
+        },
+        update = { view ->
+            view.alpha = if (shown) 1f else 0f
+            view.visibility = if (clear) android.view.View.VISIBLE else android.view.View.INVISIBLE
+        },
+        onRelease = { view -> player.clearVideoSurfaceView(view) },
+        modifier = modifier.onGloballyPositioned { coordinates ->
+            val bounds = coordinates.boundsInWindow()
+            val windowHeight = coordinates.findRootCoordinates().size.height
+            clear = bounds.height > 0f &&
+                bounds.top >= com.music.bitchord.ui.ChromeInsets.topPx &&
+                bounds.bottom <= windowHeight - com.music.bitchord.ui.ChromeInsets.bottomPx
+        },
     )
 }

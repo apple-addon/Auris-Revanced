@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.components
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -87,14 +90,20 @@ fun ShelfRow(
 }
 
 /**
- * Hands the page its vertical share of a drag that began on a sideways shelf.
+ * Locks a drag that began on a sideways shelf to one axis, and makes sure a
+ * vertical one always reaches the page.
  *
- * A row's drag consumes the pointer stream once it starts horizontally, so the
- * page's own vertical drag gives up. That is fine while the finger stays level,
- * but a finger that turns upwards should move both: the row keeps its axis and
- * the page gets the other. The row dispatches only after horizontal movement
- * has claimed the gesture, so a straight vertical drag still belongs to the
- * page and is never driven twice.
+ * The axis is decided once, when the finger first passes the touch slop: more
+ * sideways than up or down belongs to the row, otherwise to the page. Only that
+ * one scrolls. (This used to pass a row's vertical drift on to the page as
+ * well, so a slightly diagonal swipe moved both at once.)
+ *
+ * The page normally takes its own vertical drags. The exception is a row that
+ * is still flinging or settling when the finger lands: Compose then starts the
+ * row's drag immediately, without waiting for slop, and the row swallows the
+ * whole gesture, so a swipe up or down on a moving shelf did nothing. When the
+ * row is seen consuming a drag that is vertical, the page is driven from here
+ * instead, through nested scroll, release velocity included.
  */
 @Composable
 internal fun Modifier.verticalShelfPassThrough(): Modifier {
@@ -106,58 +115,74 @@ internal fun Modifier.verticalShelfPassThrough(): Modifier {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val touchSlop = viewConfiguration.touchSlop
+                val tracker = VelocityTracker()
+                tracker.addPosition(down.uptimeMillis, down.position)
                 var totalX = 0f
                 var totalY = 0f
+                var vertical: Boolean? = null
+                var driving = false
                 var passedY = 0f
-                var horizontalHasGesture = false
-                // Vertical won the gesture before the row did: the page already
-                // owns it, and passing it here too would scroll twice.
-                var pageOwnsVertical = false
-                var passingVertical = false
+                var lockX = 0f
+                var lockY = 0f
                 while (true) {
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    // The row consumes its horizontal changes; the raw movement is
-                    // what tells us the finger has turned vertical.
                     val delta = change.positionChangeIgnoreConsumed()
                     totalX += delta.x
                     totalY += delta.y
-
-                    if (!horizontalHasGesture && !pageOwnsVertical) {
-                        if (abs(totalX) > touchSlop && abs(totalX) > abs(totalY)) {
-                            horizontalHasGesture = true
-                        } else if (abs(totalY) > touchSlop) {
-                            pageOwnsVertical = true
+                    tracker.addPosition(change.uptimeMillis, change.position)
+                    if (vertical == null && (abs(totalX) > touchSlop || abs(totalY) > touchSlop)) {
+                        vertical = abs(totalY) > abs(totalX)
+                        lockX = totalX
+                        lockY = totalY
+                    } else if (vertical == false) {
+                        // Locked sideways, but the finger has clearly turned:
+                        // well past the slop vertically and mostly vertical
+                        // since the lock. A wobble stays with the shelf; a
+                        // deliberate turn becomes a page scroll from the lock.
+                        val dy = totalY - lockY
+                        val dx = totalX - lockX
+                        if (abs(dy) > touchSlop * 2 && abs(dy) > abs(dx) * 2) {
+                            vertical = true
+                            passedY = lockY
+                            // The fling is measured from the turn on; the
+                            // corner itself is not a throw.
+                            tracker.resetTracking()
+                            tracker.addPosition(change.uptimeMillis, change.position)
                         }
                     }
-                    if (horizontalHasGesture && !pageOwnsVertical) {
-                        if (!passingVertical && abs(totalY) > touchSlop) {
-                            passingVertical = true
-                        }
-                        if (passingVertical) {
-                            // Send the whole vertical travel, including the
-                            // slop that brought us here, so the page starts
-                            // moving on this frame rather than the next.
-                            val wanted = totalY - passedY
-                            if (wanted != 0f) {
-                                val available = Offset(0f, wanted)
-                                val pre = dispatcher.dispatchPreScroll(
-                                    available,
-                                    NestedScrollSource.UserInput,
+                    if (vertical == true && !driving && change.isConsumed) {
+                        // The row took a vertical drag: it was moving when the
+                        // finger landed. The page will not see this gesture.
+                        driving = true
+                    }
+                    if (driving) {
+                        val wanted = totalY - passedY
+                        if (wanted != 0f) {
+                            val available = Offset(0f, wanted)
+                            val pre = dispatcher.dispatchPreScroll(available, NestedScrollSource.UserInput)
+                            val remaining = available - pre
+                            if (remaining.y != 0f) {
+                                dispatcher.dispatchPostScroll(
+                                    consumed = Offset.Zero,
+                                    available = remaining,
+                                    source = NestedScrollSource.UserInput,
                                 )
-                                val remaining = available - pre
-                                if (remaining.y != 0f) {
-                                    dispatcher.dispatchPostScroll(
-                                        consumed = Offset.Zero,
-                                        available = remaining,
-                                        source = NestedScrollSource.UserInput,
-                                    )
-                                }
-                                passedY = totalY
+                            }
+                            passedY = totalY
+                        }
+                        change.consume()
+                    }
+                    if (!change.pressed) {
+                        if (driving) {
+                            val velocity = Velocity(0f, tracker.calculateVelocity().y)
+                            dispatcher.coroutineScope.launch {
+                                val pre = dispatcher.dispatchPreFling(velocity)
+                                dispatcher.dispatchPostFling(Velocity.Zero, velocity - pre)
                             }
                         }
+                        break
                     }
-                    if (!change.pressed) break
                 }
             }
         }

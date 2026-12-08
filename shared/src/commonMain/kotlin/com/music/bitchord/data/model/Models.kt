@@ -486,6 +486,11 @@ data class ShelfItem(
     val motionArtworkUrl: String? = null,
     /** The portrait cut of the same motion rendition, for hero cards. */
     val motionTallUrl: String? = null,
+    /**
+     * Whether Apple animates this card in a list, not only on its own page:
+     * it publishes a lockup cut (1:1, 3:4 or 21:9) and not only a detail one.
+     */
+    val motionInLists: Boolean = false,
     /** Explicit content marker, where the catalogue supplies one. */
     val explicit: Boolean = false,
     /** A station plays directly; other catalogue cards open [browseId]. */
@@ -764,6 +769,9 @@ data class EditorialHero(
     val badge: String = "",
     val description: String = "",
 )
+
+/** browseId prefix of a page that shows one whole shelf, carried in [DetailPage.sections]. */
+const val SHELF_PAGE_PREFIX = "shelf:"
 
 /** A browsed album / artist / playlist page. */
 data class DetailPage(

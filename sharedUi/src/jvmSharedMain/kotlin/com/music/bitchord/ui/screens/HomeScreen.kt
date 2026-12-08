@@ -1755,8 +1755,8 @@ internal fun ShelfCard(
                     // Collected here, in the one tile that uses it, rather than
                     // at the top of every card: a shelf of twenty covers held
                     // twenty lifecycle-aware collectors on the same flow.
-                    val animatedCanvas by PlayerSettings.animatedCanvas.collectAsStateWithLifecycle()
-                    if (animatedCanvas) rememberFlowVideo(square = true)?.let { clip ->
+                    val animatedArtwork by PlayerSettings.animatedArtwork.collectAsStateWithLifecycle()
+                    if (animatedArtwork.playsInList(prominent = true)) rememberFlowVideo(square = true)?.let { clip ->
                         CanvasArtworkPlayer(
                             canvas = clip,
                             isPlaying = true,

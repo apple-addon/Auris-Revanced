@@ -61,6 +61,7 @@ import com.music.bitchord.data.model.DetailPage
 import com.music.bitchord.data.model.EditorialHero
 import com.music.bitchord.data.model.HomeHeader
 import com.music.bitchord.data.model.HomeShelf
+import com.music.bitchord.data.model.SHELF_PAGE_PREFIX
 import com.music.bitchord.data.model.isQuickPicksShelfTitle
 import com.music.bitchord.data.model.withQuickPicks
 import com.music.bitchord.data.model.orderHomeShelves
@@ -6700,6 +6701,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 artist -> BrowseType.ARTIST
                 else -> BrowseType.PLAYLIST
             },
+            // Apple's layout from the first frame. Without it the page drew
+            // the generic blown-up cover while loading and switched to
+            // Apple's header when the tracks landed: a one-frame flash with
+            // the old header's fade line across it.
+            appleCatalogue = true,
         )
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
@@ -6797,7 +6803,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun openShelfPage(shelf: HomeShelf) {
         if (shelf.items.isEmpty()) return
-        val id = "shelf:" + shelf.title.lowercase().replace(' ', '-')
+        val id = SHELF_PAGE_PREFIX + shelf.title.lowercase().replace(' ', '-')
         if (_detailStack.value.lastOrNull()?.browseId == id) return
         _detailStack.value += DetailPage(
             browseId = id,
@@ -6806,6 +6812,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             thumbnailUrl = shelf.items.firstOrNull()?.thumbnailUrl,
             songs = UiState.Success(emptyList()),
             type = BrowseType.OTHER,
+            // The page carries its own shelf. Side state alone was not
+            // enough: the root resets it whenever the top page changes, which
+            // is exactly what opening this page does, so it drew empty.
+            sections = listOf(shelf),
         )
     }
 
@@ -6836,6 +6846,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             pageBackgroundColor = item.pageBackgroundColor,
             motionArtworkUrl = item.motionArtworkUrl,
             motionTallUrl = item.motionTallUrl,
+            appleCatalogue = true,
         )
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()

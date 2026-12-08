@@ -1349,6 +1349,9 @@ data class AppleEditorialItem(
     @SerialName("airTimeStart") val airTimeStart: String? = null,
     @SerialName("airTimeEnd") val airTimeEnd: String? = null,
     @SerialName("isEpisode") val isEpisode: Boolean = false,
+    @SerialName("motionArtworkURL") val motionArtworkURL: String? = null,
+    @SerialName("motionTallURL") val motionTallURL: String? = null,
+    @SerialName("motionInLists") val motionInLists: Boolean = false,
 )
 
 @Serializable

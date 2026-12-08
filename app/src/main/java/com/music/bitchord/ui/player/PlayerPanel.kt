@@ -377,6 +377,7 @@ private fun PanelMiniRow(
             AsyncImage(
                 model = rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX),
                 contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier
                     .size(art.size)
                     // The player's own cover is the one that flies; this one

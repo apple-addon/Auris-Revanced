@@ -94,6 +94,7 @@ data class AppleItem(
     /** A looping square/tall motion rendition, when the addon publishes one. */
     @SerialName("motionArtworkURL") val motionArtworkURL: String? = null,
     @SerialName("motionTallURL") val motionTallURL: String? = null,
+    @SerialName("motionInLists") val motionInLists: Boolean = false,
     /** The preview assets Apple publishes for a music video. */
     @SerialName("previewURL") val previewURL: String? = null,
     @SerialName("hlsURL") val hlsURL: String? = null,

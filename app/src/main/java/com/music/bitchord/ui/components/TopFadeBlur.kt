@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -114,10 +116,17 @@ fun TopFadeBlur(
     if (reduceDynamicBlur) return
 
     val height = topBarHeight() + FADE_RUN
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { com.music.bitchord.ui.ChromeInsets.topPx = 0 }
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
+            .onGloballyPositioned {
+                com.music.bitchord.ui.ChromeInsets.topPx =
+                    it.boundsInWindow().bottom.toInt()
+            }
             .hazeEffect(
                     state = hazeState,
                 // Keyed to the colour of the page underneath, not the theme's.

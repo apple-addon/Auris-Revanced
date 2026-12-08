@@ -62,6 +62,7 @@ internal fun NowPlayingSettings(
     val context = LocalContext.current
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
     val animatedCanvas by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
+    val animatedArtwork by AppSettings.animatedArtwork.collectAsStateWithLifecycle()
     val reducePlayerMotion by AppSettings.reducePlayerMotion.collectAsStateWithLifecycle()
     val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val fullBleedArtwork by AppSettings.fullBleedArtwork.collectAsStateWithLifecycle()
@@ -332,18 +333,17 @@ internal fun NowPlayingSettings(
         // Carries the keywords of the rows that only appear once it is on,
         // so searching "spotify" with animated covers switched off turns up
         // the switch that brings the Spotify row back rather than nothing.
-        row(animatedCoverArtTitle, "canvas", "video", "spotify") {
+        row(animatedCoverArtTitle, "canvas", "video", "spotify", "animated", "thumbnail", "motion") {
             SettingsRow(
                 icon = Icons.Rounded.Animation,
                 title = animatedCoverArtTitle,
-                subtitle = stringResource(R.string.animated_cover_art_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = animatedCanvas,
-                        onCheckedChange = AppSettings::setAnimatedCanvas,
-                    )
-                },
-                onClick = { AppSettings.setAnimatedCanvas(!animatedCanvas) },
+                subtitle = animatedArtwork.description,
+            )
+            SegmentedControl(
+                options = com.music.bitchord.ui.player.AnimatedArtwork.entries.map { it.label },
+                selectedIndex = com.music.bitchord.ui.player.AnimatedArtwork.entries.indexOf(animatedArtwork),
+                onSelect = { AppSettings.setAnimatedArtwork(com.music.bitchord.ui.player.AnimatedArtwork.entries[it]) },
+                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
             )
         }
         // Reads as part of the Animated cover art option above it, not

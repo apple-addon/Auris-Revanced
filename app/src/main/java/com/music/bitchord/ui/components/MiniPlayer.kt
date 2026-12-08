@@ -532,6 +532,7 @@ fun MiniPlayer(
             AsyncImage(
                 model = rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX),
                 contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier
                     .size(art.size)
                     .playerDockArt(dock, art.corner)

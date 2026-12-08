@@ -381,6 +381,7 @@ private fun AppleShelfCarousel(
                         AppleMotionArtwork(
                             url = item.motionArtworkUrl,
                             modifier = Modifier.matchParentSize(),
+                            appleAnimates = item.motionInLists,
                         )
                         if (item.isLive) {
                             AppleLiveBadge(
@@ -463,6 +464,8 @@ private fun AppleHeroCarousel(
                     AppleMotionArtwork(
                         url = item.motionTallUrl ?: item.motionArtworkUrl,
                         modifier = Modifier.matchParentSize(),
+                        appleAnimates = item.motionInLists,
+                        prominent = true,
                     )
                     if (item.isLive) {
                         AppleLiveBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
@@ -650,6 +653,11 @@ private fun AppleGridCard(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
+                )
+                com.music.bitchord.ui.components.AppleMotionArtwork(
+                    url = item.motionArtworkUrl,
+                    modifier = Modifier.matchParentSize(),
+                    appleAnimates = item.motionInLists,
                 )
             }
         }
