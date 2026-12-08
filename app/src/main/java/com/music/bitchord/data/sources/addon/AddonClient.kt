@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -82,7 +83,27 @@ class AddonClient(rawBaseUrl: String) {
      * the user is still looking at the URL they pasted, rather than the addon
      * being accepted and then silently returning nothing on every track.
      */
-    suspend fun manifest(): Result<AddonManifest> = manifests.get(
+    suspend fun manifest(): Result<AddonManifest> {
+        // Past the shared TTL a fresh read would block every caller behind a
+        // network round trip, and every song start is a caller ([AddonSource]
+        // reads the manifest before each stream lookup). A copy that was good
+        // a moment ago is what the refresh would almost certainly return, so
+        // it answers now and the refresh happens behind it. Bounded: after
+        // [MANIFEST_STALE_MAX_MS] the caller waits for a real answer again.
+        val last = lastGoodManifest
+        if (last != null) {
+            val age = System.currentTimeMillis() - last.first
+            if (age >= MANIFEST_TTL_MS && age < MANIFEST_STALE_MAX_MS) {
+                calls.launch { fetchManifest() }
+                return Result.success(last.second)
+            }
+        }
+        return fetchManifest()
+    }
+
+    @Volatile private var lastGoodManifest: Pair<Long, AddonManifest>? = null
+
+    private suspend fun fetchManifest(): Result<AddonManifest> = manifests.get(
         key = baseUrl,
         describe = { "▶ addon manifest(${redact(baseUrl)})" },
     ) {
@@ -101,6 +122,12 @@ class AddonClient(rawBaseUrl: String) {
             // the one place the miss/fault distinction below has to be undone.
             if (failure is AddonNotFound) throw AddonException("No manifest at that URL")
             throw failure
+        }
+    }.onSuccess { manifest ->
+        val held = lastGoodManifest
+        // A shared answer comes back to every waiter; only a newer read moves the clock.
+        if (held == null || held.second !== manifest) {
+            lastGoodManifest = System.currentTimeMillis() to manifest
         }
     }
 
@@ -499,6 +526,7 @@ class AddonClient(rawBaseUrl: String) {
 
     fun clear() {
         manifests.clear()
+        lastGoodManifest = null
         searches.clear()
         browses.clear()
         streams.clear()
@@ -614,6 +642,9 @@ class AddonClient(rawBaseUrl: String) {
          * run of tracks.
          */
         const val MANIFEST_TTL_MS = 30 * 60 * 1000L
+
+        /** How old a manifest may be and still answer while a refresh runs behind it. */
+        const val MANIFEST_STALE_MAX_MS = 24 * 60 * 60 * 1000L
 
         /** Whether a catalogue holds a recording is not a fact that turns over minute to minute. */
         const val SEARCH_TTL_MS = 10 * 60 * 1000L

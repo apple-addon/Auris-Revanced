@@ -292,7 +292,13 @@ object InnerTubeXResolver {
     private const val LOW_KBPS = 64
     private const val EXCLUDE_MS = 10 * 60 * 1000L
     private const val MAX_REMEMBERED = 64
-    /** Off the cold-start path; the first tap on a track is rarely sooner. */
-    private const val WARM_DELAY_MS = 2_000L
+    /**
+     * Off the cold-start path *and* off the first play: the warm-up is several
+     * seconds of phone CPU and network (BotGuard WebView, cipher solver; 5.8 s
+     * measured on 2026-12-06), and at 2 s it landed right on the first tapped
+     * song, competing with its stream lookup and decoder start. A YouTube
+     * track tapped sooner than this resolves on its own path as before.
+     */
+    private const val WARM_DELAY_MS = 10_000L
     private const val KEPT_PLAYERS = 3
 }

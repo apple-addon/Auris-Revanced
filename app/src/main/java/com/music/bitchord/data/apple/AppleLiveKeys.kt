@@ -2,7 +2,6 @@ package com.music.bitchord.data.apple
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
@@ -32,7 +31,11 @@ internal data class AppleLiveKey(
 
 internal object AppleLiveKeys {
 
-    private val http = OkHttpClient.Builder()
+    // Derived from the app-wide client so these calls share its connection
+    // pool: a station tap or page open reuses the TLS connection playback
+    // (and AddonSource's preconnect) already holds to the same host,
+    // instead of paying a fresh handshake on a pool of its own.
+    private val http = com.music.bitchord.data.Http.client.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .callTimeout(20, TimeUnit.SECONDS)

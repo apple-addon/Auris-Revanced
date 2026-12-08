@@ -832,6 +832,9 @@ private fun BitChordApp(
     // item just to add UI metadata. This temporary label covers that seed; all
     // following radio items carry radioName in their MediaItem extras.
     var activeRadioSeed by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // A saved position for the next queue's first track (podcast episode or
+    // chapter), consumed by [playFrom] when that track is the one it starts.
+    var pendingStartPosition by remember { mutableStateOf<Pair<String, Long>?>(null) }
 
     // The modal player owns light status glyphs and its own contrast scrim.
     // Every other surface follows the theme; Replay's page and stories remain
@@ -1690,6 +1693,8 @@ private fun BitChordApp(
         val index = songs.indexOf(allSongs.getOrNull(allIndex)).coerceAtLeast(0)
         playRequestGeneration++
         activeRadioSeed = null
+        val resumeAt = pendingStartPosition
+        pendingStartPosition = null
         scope.launch {
             if (refusedByHost()) return@launch
             val c = controller ?: return@launch
@@ -1721,7 +1726,10 @@ private fun BitChordApp(
                     selectedIndex = index,
                     contextSource = source,
                 )
-                c.playSongs(result.timeline, result.startIndex)
+                val startAt = resumeAt
+                    ?.takeIf { (id, _) -> result.timeline.getOrNull(result.startIndex)?.videoId == id }
+                    ?.second ?: 0L
+                c.playSongs(result.timeline, result.startIndex, startAt)
             }
             // Start playback in the mini-player; the user opens the full view by tapping it.
         }
@@ -1794,15 +1802,14 @@ private fun BitChordApp(
      // was left part-way through, seeks back to that spot once the stream is up.
      val playWithResume: (List<Song>, Int) -> Unit = { songs, index ->
          val song = songs.getOrNull(index)
-         play(songs, index)
          val pos = song?.let { com.music.bitchord.data.settings.MediaProgress.positionMs(it.videoId) } ?: 0L
-         if (song != null && pos > 0L && !com.music.bitchord.data.settings.MediaProgress.isListened(song.videoId)) {
-             val target = index
-             scope.launch {
-                 delay(1200)
-                 controller?.seekTo(target, pos)
-             }
-         }
+         // Handed to the queue as its start position rather than sought to
+         // after a fixed delay: the stream opens at the saved spot, with no
+         // second of audio from the start and no wasted opening fetch.
+         pendingStartPosition = if (song != null && pos > 0L &&
+             !com.music.bitchord.data.settings.MediaProgress.isListened(song.videoId)
+         ) song.videoId to pos else null
+         play(songs, index)
      }
     LaunchedEffect(player.song?.videoId) {
         if (versions.optimisticVersionSong?.videoId == player.song?.videoId ||

@@ -261,6 +261,14 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         }
         sessionReadyFlow.value = true
         AppSettings.init(this, authStore)
+        // The song cache's database open and key scans are the slowest step
+        // left on this thread. They need the settings above and nothing
+        // below, so they run beside the other stores' reads instead of after
+        // them, and are joined at the same point as before — nothing that
+        // touches the cache (the player service, analysers) exists until
+        // this method returns.
+        val audioCacheOpen = FutureTask { AudioCache.init(this) }
+        thread(name = "audio-cache-open", block = audioCacheOpen::run)
         com.music.bitchord.data.settings.MediaProgress.init(this)
         com.music.bitchord.data.settings.PodcastLibrary.init(this)
         // Before anything resolves a track: an addon with `checkValidLossless`
@@ -301,7 +309,11 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         ArtistFacts.init(this)
         // One cache directory can only be opened once per process, and
         // PlaybackService shares this one — so it's opened here, not there.
-        AudioCache.init(this)
+        try {
+            audioCacheOpen.get()
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
         // The offscreen WebView that mints a Spotify access token from the
         // listener's own session cookie needs a Context, and nothing in the
         // suspend call chain that reaches it (a track's canvas lookup) has
