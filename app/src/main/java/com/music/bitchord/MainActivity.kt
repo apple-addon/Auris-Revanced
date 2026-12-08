@@ -405,6 +405,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import java.io.ByteArrayOutputStream
 import java.util.Locale
@@ -1880,6 +1881,16 @@ private fun BitChordApp(
             return@LaunchedEffect
         }
         versions.hasAlternateVersion = false
+        // These are YouTube searches, and the listener is waiting on the track
+        // that just landed, not on the video toggle: fired at once they shared
+        // the link with the song's own first bytes (four requests during a cold
+        // start, measured 2026-12-08). Asked once the song is audible, or after
+        // 8 s (a cold Apple track can take 3+); a track skipped past before
+        // then never asks at all.
+        kotlinx.coroutines.withTimeoutOrNull(8_000L) {
+            androidx.compose.runtime.snapshotFlow { player.isPlaying }
+                .first { it }
+        }
         val exists = withContext(Dispatchers.IO) {
             if (song.isVideo) {
                 runCatching {

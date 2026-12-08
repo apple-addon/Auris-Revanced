@@ -71,6 +71,19 @@ class ChunkedDataSource(
         position = dataSpec.position
 
         val total = dataSpec.uri.getQueryParameter("clen")?.toLongOrNull()
+        if (total == null && isRangedMedia(dataSpec.uri)) {
+            if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
+                // The caller already bounded it (a cache that knows the size,
+                // a resume from mid-file): split that span like any other, so
+                // "the rest of a 40 MB file" is not one request either.
+                passthrough = false
+                bytesRemaining = dataSpec.length
+                rangeBytes = chunkBytes
+                if (bytesRemaining > 0) openChunk()
+                return bytesRemaining
+            }
+            openFirstRange(dataSpec)?.let { return it }
+        }
         if (total == null) {
             passthrough = true
             chunkOpen = true
@@ -105,6 +118,85 @@ class ChunkedDataSource(
         rangeBytes = minOf(chunkBytes, PlayerClient.rangeBytesFor(dataSpec.uri.toString()))
         if (bytesRemaining > 0) openChunk()
         return bytesRemaining
+    }
+
+    /**
+     * An addon's audio, whose size no URL parameter states, read in ranges too.
+     *
+     * It used to be opened as one request to the end of the file. The player
+     * stops reading at its buffer target, but the server and the network keep
+     * sending: a cold track skipped after three seconds had pulled 24 MB, and
+     * whatever was still in flight sat between the server and the next
+     * track's first bytes. The first range here is an ordinary bounded
+     * request, and its `Content-Range` names the total — after that this is
+     * exactly the googlevideo path. A server that ignores ranges answers
+     * without `Content-Range`, and gets the old single request instead.
+     */
+    private fun openFirstRange(dataSpec: DataSpec): Long? {
+        val length = chunkBytes
+        if (dataSpec.position == 0L) {
+            // The opening stays a plain request: the addon's fast-start path
+            // (audio streamed straight out of the song's preparation) answers
+            // only a request with no Range, and a bounded `bytes=0-…` is
+            // served as a seek — measured 2 s slower on a cold track. Only its
+            // first range's worth is read; past that, the response is closed
+            // and the rest is asked for in ranges like any other.
+            val opened = try {
+                upstream.open(dataSpec)
+            } catch (e: Exception) {
+                if (e !is InterruptedIOException) {
+                    val who = dataSpec.uri.host ?: dataSpec.uri.toString().take(120)
+                    TrackLog.w(TAG, "$who refused the stream: ${e.message}")
+                    report(dataSpec, e)
+                }
+                throw e
+            }
+            if (opened == C.LENGTH_UNSET.toLong()) {
+                passthrough = true
+                chunkOpen = true
+                return opened
+            }
+            passthrough = false
+            position = 0L
+            bytesRemaining = opened
+            rangeBytes = length
+            chunkRemaining = minOf(length, bytesRemaining)
+            chunkOpen = true
+            return bytesRemaining
+        }
+        val spec = dataSpec.buildUpon().setLength(length).build()
+        try {
+            upstream.open(spec)
+        } catch (e: InterruptedIOException) {
+            throw e
+        } catch (e: Exception) {
+            runCatching { upstream.close() }
+            return null
+        }
+        val contentRange = upstream.responseHeaders.entries
+            .firstOrNull { it.key.equals("Content-Range", ignoreCase = true) }
+            ?.value?.firstOrNull()
+        val start = contentRange?.substringAfter("bytes ", "")?.substringBefore('-')?.trim()?.toLongOrNull()
+        val total = contentRange?.substringAfterLast('/', "")?.trim()?.toLongOrNull()
+        if (start != dataSpec.position || total == null || total <= dataSpec.position) {
+            runCatching { upstream.close() }
+            return null
+        }
+        passthrough = false
+        position = dataSpec.position
+        bytesRemaining = total - position
+        rangeBytes = length
+        chunkRemaining = minOf(length, bytesRemaining)
+        chunkOpen = true
+        return bytesRemaining
+    }
+
+    /** An addon's audio endpoint; playlists and other servers keep their single request. */
+    private fun isRangedMedia(uri: Uri): Boolean {
+        val scheme = uri.scheme ?: return false
+        if (scheme != "https" && scheme != "http") return false
+        val path = uri.path ?: return false
+        return "/media/" in path && !path.endsWith(".m3u8")
     }
 
     private fun openChunk() {

@@ -1419,7 +1419,7 @@ fun NowPlayingScreen(
     // track" check lives.
     val spotifyCanvasAutoHide by PlayerSettings.spotifyCanvasAutoHide.collectAsStateWithLifecycle()
     val mixing by PlayerSettings.smartMixInProgress.collectAsStateWithLifecycle()
-    val canvas = rememberCanvasArtwork(song)
+    val canvas = rememberCanvasArtwork(song, isPlaying)
     var canvasAspect by remember(canvas) { mutableFloatStateOf(0f) }
     // What travels with the clip rather than the song — see [CanvasClipState].
     val clipState = remember(canvas?.url) { CanvasClipState() }

@@ -1099,6 +1099,7 @@ class PlaybackService : MediaLibraryService() {
             // the legs that were measured were the ones running in the
             // background for tracks nobody was waiting on.
             if (isPlaying) {
+                AudioCache.noteTrackAudible()
                 trackSelectedAt?.let {
                     TrackLog.d(
                         "BitChord",
@@ -3695,6 +3696,10 @@ class PlaybackService : MediaLibraryService() {
         if (autoplaySeed == current.videoId) return
         autoplaySeed = current.videoId
         autoplayLoadJob = scope.launch {
+            // Its YouTube searches and radio read are for songs after this
+            // one; they wait for this one's first audio (bounded) instead of
+            // sharing the link with it while it starts.
+            AudioCache.awaitLandedTrack()
             var remaining = needed
             var emptyRefreshesRemaining = MAX_AUTOPLAY_EMPTY_REFRESHES
             while (isActive) {
@@ -4364,6 +4369,7 @@ class PlaybackService : MediaLibraryService() {
         // blip tripped it, reporting a wait of seconds for a track that started
         // instantly. Measured one at 16871ms.
         trackSelectedAt = if (alreadyAudible) null else SystemClock.elapsedRealtime()
+        if (alreadyAudible) AudioCache.noteTrackAudible() else AudioCache.noteTrackStarting()
         if (alreadyAudible) {
             TrackLog.d(
                 "BitChord",
@@ -12052,7 +12058,7 @@ class PlaybackService : MediaLibraryService() {
         const val BACK_BUFFER_MS = 30 * 1000
 
         /** Enough to cover the decoder's own latency, not seconds of dead air. */
-        const val START_PLAYBACK_MS = 500
+        const val START_PLAYBACK_MS = 200
 
         /** More room after a stall than at the start — see the load control. */
         const val RESUME_PLAYBACK_MS = 2_000

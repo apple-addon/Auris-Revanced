@@ -47,7 +47,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * null — a miss is the normal answer.
  */
 @Composable
-internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
+internal fun rememberCanvasArtwork(song: Song, isPlaying: Boolean = true): CanvasArtwork? {
+    val playing = androidx.compose.runtime.rememberUpdatedState(isPlaying)
     val canvasEnabled by PlayerSettings.animatedCanvas.collectAsStateWithLifecycle()
     val canvasOverCellular by PlayerSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val prioritizeSpotifyCanvas by PlayerSettings.prioritizeSpotifyCanvas.collectAsStateWithLifecycle()
@@ -88,6 +89,15 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
         // with no album, or a lookup that failed — the search still goes out,
         // just a beat later, which is imperceptible for decoration.
         if (canvas == null && song.albumName == null) delay(ALBUM_SETTLE_MS)
+        // A new clip is a catalogue search and then a video download, and a
+        // track that has just been tapped or skipped to is still fetching its
+        // own first audio over the same link. Decoration waits for the sound
+        // (or 8 s), and a track skipped past before then never searches.
+        if (canvas == null) {
+            withTimeoutOrNull(CANVAS_AFTER_AUDIO_MAX_MS) {
+                androidx.compose.runtime.snapshotFlow { playing.value }.first { it }
+            }
+        }
         // Keep what an earlier pass found if this one comes back empty, rather
         // than pulling a playing clip out from under itself.
         canvas = PlayerPlatform.host.canvasFor(song) ?: canvas
@@ -441,3 +451,5 @@ internal fun rememberPlayerVolume(): PlayerVolume {
     return volume
 }
 
+/** Longest a new canvas search waits for the landed track to be audible. */
+private const val CANVAS_AFTER_AUDIO_MAX_MS = 8_000L

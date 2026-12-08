@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
@@ -255,6 +256,9 @@ object AudioCache {
      * player's opening burst holding the cache entry alone — see [fetchWhole].
      */
     private const val PREFETCH_DELAY_MS = 8_000L
+
+    /** Longest read-ahead waits for the landed track's first audio; see [awaitLandedTrack]. */
+    private const val LANDING_GRACE_MS = 8_000L
 
     /** How long to leave the player alone with an entry before trying again. */
     private const val RETRY_DELAY_MS = 5_000L
@@ -1381,6 +1385,29 @@ object AudioCache {
      * is left alone, and a different one replaces it outright, since on a run
      * of skips only wherever the listener actually lands is worth chasing.
      */
+    /**
+     * Whether the track the listener just landed on is audible yet.
+     *
+     * Read-ahead for the *next* track used to start the moment the queue
+     * moved, while the landed track was still fetching its own opening over
+     * the same link: on a cold track the two downloads split the bandwidth
+     * and the one the listener is waiting for arrived later. Read-ahead now
+     * waits for the landed track's first audio, bounded by
+     * [LANDING_GRACE_MS] so a paused or failed start never holds it forever.
+     */
+    private val currentAudible = kotlinx.coroutines.flow.MutableStateFlow(true)
+
+    fun noteTrackStarting() { currentAudible.value = false }
+
+    fun noteTrackAudible() { currentAudible.value = true }
+
+    suspend fun awaitLandedTrack() {
+        if (currentAudible.value) return
+        kotlinx.coroutines.withTimeoutOrNull(LANDING_GRACE_MS) {
+            currentAudible.first { it }
+        }
+    }
+
     fun prefetchQueue(upcoming: List<Upcoming>) {
         val mediaIds = upcoming.map { it.mediaId }
         if (mediaIds == pendingQueue) return
@@ -1446,6 +1473,7 @@ object AudioCache {
                 // past the point the track is needed — exactly the gap this
                 // read-ahead exists to close.
                 val readyAt = SystemClock.elapsedRealtime() + PREFETCH_DELAY_MS
+                awaitLandedTrack()
                 // A source-backed track is filled from its own URI. It is not
                 // a substitute and must not pass through the YouTube resolution
                 // below, which would write a different recording's bytes under
