@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -112,6 +113,7 @@ fun AudiophileAudioSettingsScreen(
 ) {
     var searchOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    val pageStates = rememberSaveableStateHolder()
     // Hardware back follows the same stack as the top-bar arrow: close the
     // search first, then child -> launch root -> Settings.
     BackHandler {
@@ -199,6 +201,17 @@ fun AudiophileAudioSettingsScreen(
                 return@Column
             }
             Box(modifier = Modifier.fillMaxSize()) {
+                // Each page keeps its own saved state (its scroll position, mostly)
+                // while a child is open, so Back lands where the list was left
+                // instead of at the top. Device pages are keyed by the device too.
+                val pageKey = when (uiState.page) {
+                    AudiophileAudioPage.OUTPUT_ROUTE,
+                    AudiophileAudioPage.OUTPUT_PROFILE,
+                    AudiophileAudioPage.OUTPUT_ADVANCED_TWEAKS,
+                    -> "${uiState.page.name}:${route?.id?.name.orEmpty()}:${profile?.id.orEmpty()}"
+                    else -> uiState.page.name
+                }
+                pageStates.SaveableStateProvider(pageKey) {
                 when (uiState.page) {
                     AudiophileAudioPage.HOME -> AudiophileHomePage(
                         navigation = callbacks.navigation,
@@ -287,6 +300,7 @@ fun AudiophileAudioSettingsScreen(
                         settings = settings.advancedTweaks,
                         callbacks = callbacks.advancedTweaks,
                     )
+                }
                 }
             }
         }
