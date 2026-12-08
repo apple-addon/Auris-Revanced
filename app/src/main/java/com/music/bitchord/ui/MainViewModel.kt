@@ -1,5 +1,6 @@
 package com.music.bitchord.ui
 
+import kotlinx.coroutines.flow.distinctUntilChanged
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -4175,6 +4176,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Tapping a tab should leave any pushed page behind. */
     fun clearDetail() {
         if (_detailStack.value.isNotEmpty()) _detailStack.value = emptyList()
+    }
+
+    init {
+        // Adding (or switching on) the Apple Music addon used to leave Home,
+        // Library, Radio and New on "Install an Apple Music manifest" until
+        // Retry was tapped. A change to the enabled addons now clears the
+        // manifest lookup and reloads whichever Apple page had given up.
+        viewModelScope.launch {
+            com.music.bitchord.data.sources.SourceRegistry.configs
+                .map { configs ->
+                    configs.filter { it.enabled && it.baseUrl.isNotBlank() }.map { it.baseUrl }.toSet()
+                }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    com.music.bitchord.data.apple.AppleManifestLocator.invalidate()
+                    if (_home.value is UiState.Error) loadHome()
+                    if (_appleLibrary.value is UiState.Error) loadAppleLibrary()
+                    if (_appleRadio.value is UiState.Error) loadAppleRadio()
+                    if (_appleBrowse.value is UiState.Error) loadAppleBrowse(refresh = true)
+                }
+        }
     }
 
     fun loadHome() {
