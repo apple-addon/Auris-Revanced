@@ -3394,6 +3394,29 @@ object AppSettings {
     }
 
     /**
+     * The driver the listener saved for the output that just became active —
+     * the DAC's own "USB Exclusive", say, when it is plugged in.
+     *
+     * That choice was already made on the output's page, so the USB-ownership
+     * question ("Switch exclusive USB output?") is not asked again: its answer
+     * for a driver change only applies the driver. Any other conflict still
+     * waits for the listener, as a manual change would.
+     */
+    fun applyRouteOutputDriver(value: OutputDriver) {
+        val change = AudioPolicyChange.SetOutputDriver(value)
+        synchronized(audioPolicyLock) {
+            requestAudioPolicyChange(change)
+            val pending = audioPolicyState.value.pendingConflict
+            if (pending != null &&
+                pending.request == change &&
+                pending.kind == com.music.bitchord.ui.policy.AudioConflictKind.COMPETING_EXCLUSIVE_USB_SINKS
+            ) {
+                confirmAudioPolicyConflict()
+            }
+        }
+    }
+
+    /**
      * Writes the 2-mode schema directly and derives the legacy flags from it.
      *
      * Unlike [setQualityOptions]/[setBitPerfect] this never enters the old

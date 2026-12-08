@@ -9354,7 +9354,7 @@ class PlaybackService : MediaLibraryService() {
                     val driver = effectiveDriver(outputControlProfile(route.id, profile.kind), profile)
                         ?: return@collect
                     if (AppSettings.outputDriver.value != driver) {
-                        AppSettings.setOutputDriver(driver)
+                        AppSettings.applyRouteOutputDriver(driver)
                     }
                 }
         }

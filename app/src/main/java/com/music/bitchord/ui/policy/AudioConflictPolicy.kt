@@ -35,9 +35,11 @@ data class AudioPolicySettings(
         get() = when {
             outputDriver == OutputDriver.USB_EXCLUSIVE || bitPerfect ->
                 ExclusiveUsbSink.AURIS_USBDEVFS
+            // Only HiBy run on its own claims the DAC through its native sink.
+            // Hybrid is the unified graph: HiBy's stages run inside it and the
+            // DAC belongs to the Auris USB sink, so it competes with nothing.
             qualityOptions &&
-                (referenceEngineMode == ReferenceEngineMode.HIBY ||
-                    referenceEngineMode == ReferenceEngineMode.HYBRID) &&
+                referenceEngineMode == ReferenceEngineMode.HIBY &&
                 outputDriver == OutputDriver.AUDIO_TRACK ->
                 ExclusiveUsbSink.HIBY_NATIVE
             else -> null
@@ -210,8 +212,7 @@ object AudioConflictPolicy {
                 else -> false
             }
         val activatesHiby = activatesDsp &&
-            (after.referenceEngineMode == ReferenceEngineMode.HIBY ||
-                after.referenceEngineMode == ReferenceEngineMode.HYBRID)
+            after.referenceEngineMode == ReferenceEngineMode.HIBY
 
         return when {
             // Enabling either direct path must first retire a genuinely active

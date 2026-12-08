@@ -162,19 +162,23 @@ class AudioConflictPolicyTest {
     }
 
     @Test
-    fun `Hybrid has the same HiBy USB ownership conflict`() {
+    fun `Hybrid runs inside the Auris USB sink and competes with nothing`() {
         val before = AudioPolicySettings(
             qualityOptions = true,
             referenceEngineMode = ReferenceEngineMode.POWERAMP,
             outputDriver = OutputDriver.USB_EXCLUSIVE,
         )
-        val pending = request(before, AudioPolicyChange.SetReferenceEngineMode(ReferenceEngineMode.HYBRID))
-        assertEquals(AudioConflictKind.COMPETING_EXCLUSIVE_USB_SINKS, pending.state.pendingConflict?.kind)
+        val toHybrid = request(before, AudioPolicyChange.SetReferenceEngineMode(ReferenceEngineMode.HYBRID))
+        assertNull(toHybrid.state.pendingConflict)
+        assertEquals(OutputDriver.USB_EXCLUSIVE, toHybrid.state.settings.outputDriver)
+        assertEquals(ReferenceEngineMode.HYBRID, toHybrid.state.settings.referenceEngineMode)
 
-        val confirmed = AudioConflictPolicy.reduce(pending.state, AudioPolicyIntent.ConfirmConflict)
-        assertEquals(OutputDriver.AUDIO_TRACK, confirmed.state.settings.outputDriver)
-        assertEquals(ReferenceEngineMode.HYBRID, confirmed.state.settings.referenceEngineMode)
-        assertEquals(ExclusiveUsbSink.HIBY_NATIVE, confirmed.state.settings.exclusiveUsbSink)
+        // Plugging the DAC in under Hybrid: the USB output's saved driver applies without a question.
+        val onSpeaker = before.copy(referenceEngineMode = ReferenceEngineMode.HYBRID, outputDriver = OutputDriver.AUDIO_TRACK)
+        assertNull(onSpeaker.exclusiveUsbSink)
+        val toUsb = request(onSpeaker, AudioPolicyChange.SetOutputDriver(OutputDriver.USB_EXCLUSIVE))
+        assertNull(toUsb.state.pendingConflict)
+        assertEquals(OutputDriver.USB_EXCLUSIVE, toUsb.state.settings.outputDriver)
     }
 
     @Test
