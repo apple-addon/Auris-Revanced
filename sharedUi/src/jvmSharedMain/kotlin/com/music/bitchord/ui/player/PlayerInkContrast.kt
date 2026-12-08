@@ -347,7 +347,10 @@ internal fun gradedScrimStop(scrimAlpha: Float, blackWash: Float, whiteWash: Flo
 
 /** [FullArtworkBlurBackdrop]'s legibility scrim: where its stops sit, and their black. */
 internal val FULL_BLUR_SCRIM_POSITIONS = floatArrayOf(0f, 0.55f, 1f)
-internal val FULL_BLUR_SCRIM_ALPHAS = floatArrayOf(0.34f, 0.48f, 0.64f)
+// Apple's own: a flat 50 % black over the whole backdrop (night colours of
+// `lyrics_bg_layer_black_scrim`). The old 34-64 % ramp darkened the lower half
+// past Apple's and left the player looking black.
+internal val FULL_BLUR_SCRIM_ALPHAS = floatArrayOf(0.50f, 0.50f, 0.50f)
 
 /** [ArtworkMeshBackdrop]'s scrim, top and bottom of the surface. */
 internal const val MESH_SCRIM_TOP = 0.06f

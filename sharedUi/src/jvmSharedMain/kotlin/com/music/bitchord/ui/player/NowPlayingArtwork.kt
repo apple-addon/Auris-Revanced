@@ -170,6 +170,14 @@ internal class SleeveGeometry(
     fun bannerShown(): Float = bannerShare() * (1f - p())
     // The card's paused shrink, let go of as it collapses.
     fun cardScale(): Float = artScale() + (1f - artScale()) * p()
+    /**
+     * Apple's card shadow: 15dp playing, 8dp paused
+     * (`player_image_shadow_elevation[_paused]`), following the shrink.
+     */
+    fun cardElevation(): Dp {
+        val t = ((artScale() - APPLE_PAUSED_ART_SCALE) / (1f - APPLE_PAUSED_ART_SCALE)).coerceIn(0f, 1f)
+        return lerp(8.dp, 15.dp, t)
+    }
     fun cardRect(): Rect = with(density) {
         val side = artSize().roundToPx().toFloat()
         Rect(
@@ -240,7 +248,8 @@ internal class SleeveGeometry(
     // it docks.
     fun sleeveShown(): Float = bannerShown() * dockT()
     fun sleeveCorner(): Dp {
-        val corner = 8.dp * (1f - sleeveShown())
+        // Apple's `corner_radius_l`.
+        val corner = 10.dp * (1f - sleeveShown())
         val t = dockT()
         return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, t)
     }
@@ -379,7 +388,7 @@ internal fun BoxScope.PortraitSleeve(
                 // go of on the way to the mini player, whose cover
                 // sits flat in its bar.
                 shadowElevation = if (art.loaded) {
-                    10.dp.toPx() * (1f - 2f * shown).coerceAtLeast(0f) * dockT()
+                    geometry.cardElevation().toPx() * (1f - 2f * shown).coerceAtLeast(0f) * dockT()
                 } else {
                     0f
                 }

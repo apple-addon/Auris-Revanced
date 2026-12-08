@@ -110,6 +110,8 @@ import java.util.Locale
 fun SearchScreen(
     query: String,
     onQueryChange: (String) -> Unit,
+    /** The source's own Top Results for [query]; empty when it has none. */
+    topResults: List<SearchResult> = emptyList(),
     filter: SearchFilter,
     currentSong: Song?,
     isPlaying: Boolean,
@@ -248,7 +250,9 @@ fun SearchScreen(
     // Playback order, the promoted hit and section membership belong to the
     // response/filter snapshot, not to each lazy item's composition.
     val resultRows = (results as? UiState.Success)?.data.orEmpty()
-    val presentation = remember(resultRows, filter, query) { searchPresentation(resultRows, filter, query) }
+    val presentation = remember(resultRows, filter, query, topResults) {
+        searchPresentation(resultRows, filter, query, topResults)
+    }
     Column(modifier = modifier.fillMaxSize()) {
         // Search field and filter tabs stay fixed at the top, outside the
         // scrolling list, so they're always reachable rather than scrolling
@@ -436,7 +440,7 @@ fun SearchScreen(
                                 is SearchResult.Track -> SongRow(
                                     song = row.song,
                                     onClick = {
-                                        onSongClick(tracks, tracks.indexOf(row.song).coerceAtLeast(0))
+                                        onSongClick(tracks, tracks.indexOfFirst { it.isSameTrackAs(row.song) }.coerceAtLeast(0))
                                     },
                                     onLongPress = { onSongLongPress(row.song) },
                                     onSwipeToQueue = { onSongSwipe(row.song) },
@@ -522,6 +526,8 @@ internal fun searchPresentation(
     rows: List<SearchResult>,
     filter: SearchFilter,
     query: String = "",
+    /** The source's own Top Results for this query, best first, of any kind. */
+    topResults: List<SearchResult> = emptyList(),
 ): SearchPresentation {
     val tracks = mutableListOf<Song>()
     var topResult: SearchResult.TopTrack? = null
@@ -563,12 +569,13 @@ internal fun searchPresentation(
         }
     }
     val sections = if (filter == SearchFilter.ALL) {
-        // Apple's All page: one query, then the relevant catalogue sections
-        // in the same order the old filter boxes use.
+        // Apple's All page: Top Results (Apple's own mix of the best rows of
+        // every kind, in Apple's order), then each kind in a fixed order:
+        // Songs, Albums, Artists, Playlists and the rest.
         listOf(
-            SearchSection("Artists", artists),
-            SearchSection("Albums", albums),
             SearchSection("Songs", songs),
+            SearchSection("Albums", albums),
+            SearchSection("Artists", artists),
             SearchSection("Playlists", playlists),
             SearchSection("Music Videos", videos),
             SearchSection("Stations", stations),
@@ -576,11 +583,21 @@ internal fun searchPresentation(
             SearchSection("Categories", categories),
             SearchSection("Video Extras", videoExtras),
             SearchSection("More", more),
-        ).filter { it.rows.isNotEmpty() }.let { catalogue ->
+        ).filter { it.rows.isNotEmpty() }
+            .let { catalogue ->
             // Apple leads the All page with what you typed: a playlist, album,
             // artist or station named exactly that comes first, whatever its
             // kind, instead of waiting below every artist row. It also stays
             // in its own section, as it does in Apple Music.
+            if (topResults.isNotEmpty()) {
+                // Apple's own Top Results lead the page. A song in it that the
+                // song list does not hold joins the play queue, so tapping it
+                // plays that song rather than whatever sits first.
+                topResults.forEach { row ->
+                    if (row is SearchResult.Track && tracks.none { it.isSameTrackAs(row.song) }) tracks += row.song
+                }
+                return@let listOf(SearchSection("Top Results", topResults)) + catalogue
+            }
             val exact = exactTopResult(rows, topResult, query)
             if (exact == null) catalogue else listOf(SearchSection("Top Results", listOf(exact))) + catalogue
         }

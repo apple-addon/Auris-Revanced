@@ -1204,8 +1204,9 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
     }
     val foreground = rememberIsForeground()
     val pageAnimationActive = LocalPageAnimationActive.current
-    LaunchedEffect(player, foreground, isPlaying, pageAnimationActive) {
-        player.playWhenReady = foreground && isPlaying && pageAnimationActive
+    val pageSettled = com.music.bitchord.ui.LocalPageSettled.current
+    LaunchedEffect(player, foreground, isPlaying, pageAnimationActive, pageSettled) {
+        player.playWhenReady = foreground && isPlaying && pageAnimationActive && pageSettled
     }
     // Clear of the glass bars, top and bottom. Under one, the surface is
     // hidden and its hole closed, so the bar blurs the still art as before.
@@ -1219,7 +1220,14 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
         },
         update = { view ->
             view.alpha = if (shown) 1f else 0f
-            view.visibility = if (clear) android.view.View.VISIBLE else android.view.View.INVISIBLE
+            // Hidden while the page is changing or covered: the surface
+            // would otherwise stay put on screen while its page slides and
+            // fades away under it.
+            view.visibility = if (clear && pageSettled && pageAnimationActive) {
+                android.view.View.VISIBLE
+            } else {
+                android.view.View.INVISIBLE
+            }
         },
         onRelease = { view -> player.clearVideoSurfaceView(view) },
         modifier = modifier.onGloballyPositioned { coordinates ->

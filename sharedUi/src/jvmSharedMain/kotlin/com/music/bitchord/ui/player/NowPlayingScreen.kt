@@ -27,6 +27,7 @@ import androidx.compose.animation.core.animate
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -272,6 +273,20 @@ internal val THUMB_SIZE = 66.dp
  */
 internal val HEADER_HEIGHT = 72.dp
 internal val ART_TITLE_GAP = 20.dp
+
+/** Apple's `now_playing_artwork_margin_horizontal`. */
+private val APPLE_ART_MARGIN = 24.dp
+
+internal const val APPLE_PAUSED_ART_SCALE = 0.85f
+
+/**
+ * Apple's `now_playing_metadata_barrier_margin_top`: the artwork's square ends
+ * this far above the top of the title.
+ */
+private val APPLE_ART_TITLE_GAP = 44.dp
+
+/** Where the title's text starts inside its [HEADER_HEIGHT] row. */
+private val TITLE_TEXT_INSET = 12.dp
 /**
  * The size of the player's own title and artist.
  *
@@ -1633,11 +1648,10 @@ fun NowPlayingScreen(
 
     // Signature Apple Music touch: the sleeve shrinks back while paused.
     val artScale by animateFloatAsState(
-        targetValue = if (isPlaying) 1f else 0.86f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessLow,
-        ),
+        // Apple's own: 0.85 paused, eased in over 300ms with a decelerate
+        // curve, no bounce (`E0.P` in the reference).
+        targetValue = if (isPlaying) 1f else APPLE_PAUSED_ART_SCALE,
+        animationSpec = tween(300, easing = LinearOutSlowInEasing),
         label = "artScale",
     )
 
@@ -2950,6 +2964,32 @@ fun NowPlayingScreen(
                 // it, so the title does not move.
                 val groupTop = (maxHeight - scrubberDrop - fullArt - ART_TITLE_GAP - HEADER_HEIGHT)
                     .coerceAtLeast(0.dp) / 2 + artBias
+                // Apple's card (Musicify V2 `music_player.xml`): the title
+                // stays where the controls below put it — lyric strip,
+                // scrubber, transport and volume slider all measured — and
+                // the artwork is a square 24dp in from each side, centred in
+                // what is left between the top of this box and 44dp above
+                // the title text.
+                val autoTitleTop = groupTop + fullArt + ART_TITLE_GAP + creditsDrop
+                val cardArt: Dp
+                val cardTop: Dp
+                val cardCreditsDrop: Dp
+                if (cardMode) {
+                    val artBottom = (autoTitleTop + TITLE_TEXT_INSET - APPLE_ART_TITLE_GAP)
+                        .coerceAtLeast(THUMB_SIZE)
+                    val side = minOf(
+                        playerWidth - APPLE_ART_MARGIN * 2,
+                        maxWidth + (PLAYER_GUTTER - APPLE_ART_MARGIN) * 2,
+                        artBottom,
+                    ).coerceAtLeast(THUMB_SIZE)
+                    cardArt = side
+                    cardTop = (artBottom - side) / 2
+                    cardCreditsDrop = (autoTitleTop - cardTop - side - ART_TITLE_GAP).coerceAtLeast(0.dp)
+                } else {
+                    cardArt = fullArt
+                    cardTop = groupTop
+                    cardCreditsDrop = creditsDrop
+                }
                 // Once Spotify's control deck has left, keep the only remaining
                 // player chrome against the bottom edge instead of stranding it
                 // where the artwork's title normally sits near mid-screen.
@@ -2977,7 +3017,7 @@ fun NowPlayingScreen(
                 // instead of stopping short of them. Nothing above the title
                 // changes size or place.
                 val bannerBottom = (statusBarTop + topStrip + ART_BOX_TOP_PAD +
-                    groupTop + fullArt + ART_TITLE_GAP / 2) * HERO_ART_ZOOM
+                    cardTop + cardArt + ART_TITLE_GAP / 2) * HERO_ART_ZOOM
                 // Frozen while lyrics are up. The controls now retain their full
                 // footprint across the transition, so this answer is identical
                 // on both sides; avoiding writes during the panel keeps the
@@ -3002,7 +3042,7 @@ fun NowPlayingScreen(
                 // the zoom and without the title's half gap: the card's edge is
                 // the picture's edge, and the wash hangs from the picture.
                 val cardBottomPx = statusBarTop + topStrip + ART_BOX_TOP_PAD +
-                    groupTop + fullArt
+                    cardTop + cardArt
                 if (cardBottomPx != measures.cardBottom) {
                     SideEffect { measures.cardBottom = cardBottomPx }
                 }
@@ -3020,8 +3060,8 @@ fun NowPlayingScreen(
                 // and draw lambdas that hold it are the same lambdas from one
                 // pass to the next.
                 val geometry = remember(
-                    density, collapse.p, dockT, docking, dock, dockFrame, fullArt, groupTop, playerWidth,
-                    boxInset, creditsDrop, spotifyTitleRange, bannerTopPx, boxWidthPx, boxLeftPx,
+                    density, collapse.p, dockT, docking, dock, dockFrame, cardArt, cardTop, playerWidth,
+                    boxInset, cardCreditsDrop, spotifyTitleRange, bannerTopPx, boxWidthPx, boxLeftPx,
                 ) {
                     SleeveGeometry(
                         density = density,
@@ -3030,11 +3070,11 @@ fun NowPlayingScreen(
                         docking = docking,
                         dock = dock,
                         dockFrame = dockFrame,
-                        fullArt = fullArt,
-                        groupTop = groupTop,
+                        fullArt = cardArt,
+                        groupTop = cardTop,
                         playerWidth = playerWidth,
                         boxInset = boxInset,
-                        creditsDrop = creditsDrop,
+                        creditsDrop = cardCreditsDrop,
                         spotifyTitleRange = spotifyTitleRange,
                         deckReveal = { playerDeckReveal.value },
                         heroHeight = { measures.heroHeight },

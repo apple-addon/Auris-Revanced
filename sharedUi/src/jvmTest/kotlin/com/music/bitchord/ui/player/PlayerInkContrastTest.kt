@@ -92,10 +92,14 @@ class PlayerInkContrastTest {
 
     @Test
     fun scrimAlphaInterpolatesBetweenStops() {
-        assertEquals(0.34f, scrimAlphaAt(0f, FULL_BLUR_SCRIM_POSITIONS, FULL_BLUR_SCRIM_ALPHAS), 0.0001f)
-        assertEquals(0.48f, scrimAlphaAt(0.55f, FULL_BLUR_SCRIM_POSITIONS, FULL_BLUR_SCRIM_ALPHAS), 0.0001f)
-        assertEquals(0.56f, scrimAlphaAt(0.775f, FULL_BLUR_SCRIM_POSITIONS, FULL_BLUR_SCRIM_ALPHAS), 0.0001f)
-        assertEquals(0.64f, scrimAlphaAt(2f, FULL_BLUR_SCRIM_POSITIONS, FULL_BLUR_SCRIM_ALPHAS), 0.0001f)
+        val positions = floatArrayOf(0f, 0.55f, 1f)
+        val alphas = floatArrayOf(0.34f, 0.48f, 0.64f)
+        assertEquals(0.34f, scrimAlphaAt(0f, positions, alphas), 0.0001f)
+        assertEquals(0.48f, scrimAlphaAt(0.55f, positions, alphas), 0.0001f)
+        assertEquals(0.56f, scrimAlphaAt(0.775f, positions, alphas), 0.0001f)
+        assertEquals(0.64f, scrimAlphaAt(2f, positions, alphas), 0.0001f)
+        // The player's own scrim is Apple's flat 50 %.
+        assertEquals(0.5f, scrimAlphaAt(0.3f, FULL_BLUR_SCRIM_POSITIONS, FULL_BLUR_SCRIM_ALPHAS), 0.0001f)
     }
 
     @Test
@@ -288,8 +292,8 @@ class PlayerInkContrastTest {
 
     @Test
     fun pureWhiteCoverOverItsBlurIsGraded() {
-        // A white cover's blur under its 34-64 % scrim is light grey at the
-        // top and mid grey at the bottom: neither side holds ungraded.
+        // A white cover's blur under its flat 50 % scrim is mid grey from top
+        // to bottom: neither ink holds on it ungraded.
         val surface = fullBlurInkSurface(BandBounds.uniform(IntArray(INK_BANDS) { white }))
         val choice = resolveInk(NeutralInkAccent, surface, alphas)
         assertTrue(choice.wash > 0f)

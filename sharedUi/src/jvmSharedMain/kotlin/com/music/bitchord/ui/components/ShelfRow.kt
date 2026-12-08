@@ -24,8 +24,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollDispatcher
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import kotlin.math.abs
 
 /**
@@ -109,14 +110,27 @@ fun ShelfRow(
 internal fun Modifier.verticalShelfPassThrough(): Modifier {
     val dispatcher = remember { NestedScrollDispatcher() }
     val connection = remember { object : NestedScrollConnection {} }
+    // Where this row is on screen. The row scrolls with the page it is
+    // driving, so a finger measured in the row's own coordinates looks still
+    // as soon as the page follows it: the page used to stop after a row or
+    // two and the release read as no throw at all. Measured against the
+    // screen instead, the drag and the fling are the finger's own.
+    val origin = remember { floatArrayOf(0f, 0f) }
     return this
+        .onGloballyPositioned { coordinates ->
+            val at = coordinates.positionInRoot()
+            origin[0] = at.x
+            origin[1] = at.y
+        }
         .nestedScroll(connection, dispatcher)
         .pointerInput(dispatcher) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val touchSlop = viewConfiguration.touchSlop
                 val tracker = VelocityTracker()
-                tracker.addPosition(down.uptimeMillis, down.position)
+                fun onScreen(local: Offset) = Offset(local.x + origin[0], local.y + origin[1])
+                var last = onScreen(down.position)
+                tracker.addPosition(down.uptimeMillis, last)
                 var totalX = 0f
                 var totalY = 0f
                 var vertical: Boolean? = null
@@ -127,10 +141,12 @@ internal fun Modifier.verticalShelfPassThrough(): Modifier {
                 while (true) {
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    val delta = change.positionChangeIgnoreConsumed()
+                    val now = onScreen(change.position)
+                    val delta = now - last
+                    last = now
                     totalX += delta.x
                     totalY += delta.y
-                    tracker.addPosition(change.uptimeMillis, change.position)
+                    tracker.addPosition(change.uptimeMillis, now)
                     if (vertical == null && (abs(totalX) > touchSlop || abs(totalY) > touchSlop)) {
                         vertical = abs(totalY) > abs(totalX)
                         lockX = totalX
@@ -148,7 +164,7 @@ internal fun Modifier.verticalShelfPassThrough(): Modifier {
                             // The fling is measured from the turn on; the
                             // corner itself is not a throw.
                             tracker.resetTracking()
-                            tracker.addPosition(change.uptimeMillis, change.position)
+                            tracker.addPosition(change.uptimeMillis, now)
                         }
                     }
                     if (vertical == true && !driving && change.isConsumed) {

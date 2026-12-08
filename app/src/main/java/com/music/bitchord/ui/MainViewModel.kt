@@ -1627,6 +1627,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _results = MutableStateFlow<UiState<List<SearchResult>>?>(null)
     val results: StateFlow<UiState<List<SearchResult>>?> = _results.asStateFlow()
 
+    /** Apple's Top Results for one query, kept with the query they answer. */
+    data class SearchTop(val query: String, val rows: List<SearchResult>)
+    private val _searchTop = MutableStateFlow(SearchTop("", emptyList()))
+    val searchTop: StateFlow<SearchTop> = _searchTop.asStateFlow()
+
     /** The mixed YouTube Music result page is the fast, useful default. */
     private val _filter = MutableStateFlow(SearchFilter.ALL)
     val filter: StateFlow<SearchFilter> = _filter.asStateFlow()
@@ -5271,13 +5276,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         // curators and Apple's editorial result types.
                         else -> "songs,albums,playlists,artists,music-videos,stations,curators,categories,video-extras"
                     }
-                    val page = com.music.bitchord.data.apple.AppleSources.search(
+                    val whole = com.music.bitchord.data.apple.AppleSources.searchPage(
                         handle = handle,
                         query = request.query,
                         types = types,
                         limit = APPLE_SEARCH_PAGE,
                     )
                     if (request.requestId != newestRequestId.get()) return@collectLatest
+                    _searchTop.value = SearchTop(request.query, whole.getOrNull()?.top.orEmpty())
+                    val page = whole.map { it.rows }
                     _results.value = page.fold(
                         onSuccess = { rows ->
                             val songs = rows.count { it is SearchResult.Track }

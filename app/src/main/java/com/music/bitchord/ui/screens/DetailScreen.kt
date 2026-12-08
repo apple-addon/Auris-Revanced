@@ -577,8 +577,11 @@ fun DetailScreen(
     }
     // The credit line the header shows is the artist as far as the catalogue
     // services are concerned. A browse card's subtitle sometimes omits it, in
-    // which case the tracks themselves know who it is.
-    val credit = page.headerLines(songs.size).first.ifBlank { songs.firstOrNull()?.artist.orEmpty() }
+    // which case the tracks themselves know who it is. Only for an album: a
+    // playlist's first track says nothing about who made the playlist.
+    val credit = page.headerLines(songs.size).first.ifBlank {
+        if (page.type == BrowseType.ALBUM) songs.firstOrNull()?.artist.orEmpty() else ""
+    }
     var canvas by remember(page.browseId) {
         mutableStateOf<CanvasArtwork?>(
             (page.motionArtworkUrl ?: page.motionTallUrl)
@@ -1794,7 +1797,9 @@ private fun AppleReleaseHeader(
     val credit = page.curator
         ?.takeIf { it.isNotBlank() }
         ?: page.subtitle.takeIf { it.isNotBlank() }
-        ?: songs.firstOrNull()?.artist.orEmpty()
+        // An album's tracks name its artist; a playlist's first track does
+        // not name whoever made the playlist, so a playlist shows no line.
+        ?: if (isPlaylist) "" else songs.firstOrNull()?.artist.orEmpty()
     val count = page.trackCount ?: trackCount
     val duration = page.durationMs?.let(::appleDuration)
         ?: songs.playtime()
@@ -1834,12 +1839,9 @@ private fun AppleReleaseHeader(
                         modifier = Modifier
                             .size(coverSide)
                             .clip(coverShape)
-                            .background(palette.elevated)
-                            .border(
-                                0.5.dp,
-                                Color.White.copy(alpha = 0.14f),
-                                coverShape,
-                            ),
+                            // No stroke: on a dark cover it read as a frame
+                            // the artwork didn't fill.
+                            .background(palette.elevated),
                     ) {
                         AsyncImage(
                             model = page.thumbnailUrl.artworkAt(HEADER_ART_PX),

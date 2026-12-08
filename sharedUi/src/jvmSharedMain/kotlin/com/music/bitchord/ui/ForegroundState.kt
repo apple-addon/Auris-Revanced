@@ -15,6 +15,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 val LocalPageAnimationActive = staticCompositionLocalOf { true }
 
 /**
+ * Whether the page is fully on screen: false while it slides in or out of a
+ * page change. Anything drawn outside Compose's own layers (a SurfaceView
+ * video) hides on this, since it cannot follow the page's fade or slide.
+ */
+val LocalPageSettled = androidx.compose.runtime.compositionLocalOf { true }
+
+/**
  * Whether the app is actually on screen.
  *
  * The distinction this exists to draw is one Compose does not draw on its own:

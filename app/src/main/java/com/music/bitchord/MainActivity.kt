@@ -4476,7 +4476,18 @@ private fun BitChordApp(
                         ),
                     label = "content",
                 ) { key ->
-                    RootPage(key = key, inputs = pageInputs)
+                    // Settled only once this page has finished arriving, and
+                    // no longer from the moment it starts to leave. Video on
+                    // a SurfaceView does not fade or slide with its page, so
+                    // list clips hide on this and the still cover under them
+                    // moves with the page instead of sticking to the screen.
+                    val settled = transition.currentState == androidx.compose.animation.EnterExitState.Visible &&
+                        transition.targetState == androidx.compose.animation.EnterExitState.Visible
+                    CompositionLocalProvider(
+                        com.music.bitchord.ui.LocalPageSettled provides settled,
+                    ) {
+                        RootPage(key = key, inputs = pageInputs)
+                    }
                 }
                 }
 
@@ -6513,6 +6524,10 @@ private fun RootPage(
         )
         TAB_SEARCH -> IsolatedScope { SearchScreen(
             query = viewModel.query.collectAsStateWithLifecycle().value,
+            topResults = viewModel.searchTop.collectAsStateWithLifecycle().value.let { top ->
+                // Only for the query on screen and Apple's own All page.
+                if (searchSource == SearchSource.APPLE && top.query == viewModel.query.value) top.rows else emptyList()
+            },
             searchActive = nav.searchPageActive,
             // Apple's genre wall and recently-played rows belong to Apple's
             // look; with any other UI provider the page is what it was.

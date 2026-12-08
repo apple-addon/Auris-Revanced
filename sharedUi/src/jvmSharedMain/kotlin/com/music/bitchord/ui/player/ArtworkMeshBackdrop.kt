@@ -157,8 +157,14 @@ fun rememberFullArtworkBlurImage(
             .build()
         val result = SingletonImageLoader.get(context).execute(request)
         val bitmap = (result as? SuccessResult)?.image?.toImageBitmap() ?: return@LaunchedEffect
-        val blurred = withContext(Dispatchers.Default) { bitmap.boxBlurred(FULL_BLUR_PASSES) }
-        val ready = blurred
+        // Apple's backdrop, first frame, at a phone's proportions: what is
+        // painted before the backdrop has measured itself, and what the ink
+        // is first judged against. The cover itself is kept beside it for
+        // [AppleMotionBackdrop] to turn.
+        val ready = withContext(Dispatchers.Default) {
+            AppleMotionFrames.frame(bitmap, STILL_FRAME_W, STILL_FRAME_H, 0L, 24f)
+        } ?: return@LaunchedEffect
+        appleFrameSources[ready] = bitmap
         fullBlurCache[imageUrl] = ready
         image = ready
     }
@@ -223,7 +229,10 @@ fun FullArtworkBlurBackdrop(
         label = "preparedBackdropImage",
     )
     Box(modifier = modifier.fillMaxSize().background(FallbackBackdrop)) {
-        shown?.let { bitmap ->
+        val appleSource = if (liveBlur == null) image?.let { appleFrameSources[it] } else null
+        if (appleSource != null) {
+            AppleMotionBackdrop(source = appleSource, alpha = { imageAlpha })
+        } else shown?.let { bitmap ->
             val painter = remember(bitmap) { BitmapPainter(bitmap) }
             Image(
                 painter = painter,
@@ -691,6 +700,14 @@ private const val LIVE_READ_GAP_MS = 100L
 private val fullBlurCache = object : LinkedHashMap<String, ImageBitmap>(0, 0.75f, true) {
     override fun removeEldestEntry(eldest: Map.Entry<String, ImageBitmap>) = size > 8
 }
+
+/** The cover each still frame above was made from, for [AppleMotionBackdrop]. */
+private val appleFrameSources = object : LinkedHashMap<ImageBitmap, ImageBitmap>(0, 0.75f, true) {
+    override fun removeEldestEntry(eldest: Map.Entry<ImageBitmap, ImageBitmap>) = size > 8
+}
+
+private const val STILL_FRAME_W = 1080
+private const val STILL_FRAME_H = 2340
 
 /** Three small box passes approximate a broad Gaussian blur at thumbnail scale. */
 private fun ImageBitmap.boxBlurred(passes: Int): ImageBitmap {

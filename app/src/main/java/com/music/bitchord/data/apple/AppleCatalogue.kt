@@ -1012,6 +1012,8 @@ data class ApplePageMeta(
 @kotlinx.serialization.Serializable
 data class AppleSearchResponse(
     @kotlinx.serialization.SerialName("tracks") val tracks: List<AppleItem> = emptyList(),
+    /** Apple's mixed Top Results for the query: songs, albums, artists, playlists… in Apple's order. */
+    @kotlinx.serialization.SerialName("topResults") val topResults: List<AppleItem> = emptyList(),
     @kotlinx.serialization.SerialName("albums") val albums: List<AppleItem> = emptyList(),
     @kotlinx.serialization.SerialName("playlists") val playlists: List<AppleItem> = emptyList(),
     @kotlinx.serialization.SerialName("artists") val artists: List<AppleItem> = emptyList(),

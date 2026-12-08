@@ -1,5 +1,10 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -227,6 +232,35 @@ private fun AppleEditorialHeroes(
     onItemClick: (ShelfItem, String) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
+    val eyebrowStyle = MaterialTheme.typography.labelSmall.copy(
+        fontSize = AppleTokens.EyebrowSize,
+        fontWeight = FontWeight.Medium,
+    )
+    val titleStyle = MaterialTheme.typography.titleLarge.copy(
+        fontSize = AppleTokens.SectionTitleSize,
+        fontWeight = FontWeight.Bold,
+    )
+    val underStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = AppleTokens.BodySize)
+    // Apple's showcase cell gives its text a flexible area over an image
+    // pinned to the bottom, so every image in the row starts on one line
+    // however many lines a card's title takes. The tallest text block is
+    // measured up front, for every card, and each card reserves that much:
+    // a card scrolled in later can never push the row's images down.
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val textBlock = remember(items, density, eyebrowStyle, titleStyle, underStyle) {
+        val width = with(density) { AppleTokens.FeatureCardWidth.roundToPx() }
+        val constraints = Constraints(maxWidth = width)
+        fun lines(text: String, style: TextStyle, maxLines: Int): Int =
+            if (text.isBlank()) 0
+            else measurer.measure(text, style, TextOverflow.Ellipsis, maxLines = maxLines, constraints = constraints).size.height
+        val tallest = items.maxOfOrNull { item ->
+            lines(item.badge.uppercase(), eyebrowStyle, 1) +
+                lines(item.designTag.ifBlank { item.title }, titleStyle, 2) +
+                lines(item.description.ifBlank { item.subtitle }, underStyle, 2)
+        } ?: 0
+        with(density) { tallest.toDp() }
+    }
     LazyRow(
         modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
@@ -234,41 +268,36 @@ private fun AppleEditorialHeroes(
     ) {
         itemsIndexed(items, key = { index, item -> "editorial-hero:$index:${item.browseId ?: item.title}" }) { _, item ->
             Column(Modifier.width(AppleTokens.FeatureCardWidth)) {
-                if (item.badge.isNotBlank()) {
+                Column(Modifier.height(textBlock)) {
+                    if (item.badge.isNotBlank()) {
+                        Text(
+                            text = item.badge.uppercase(),
+                            style = eyebrowStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Text(
-                        text = item.badge.uppercase(),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = AppleTokens.EyebrowSize,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text(
-                    text = item.designTag.ifBlank { item.title },
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontSize = AppleTokens.SectionTitleSize,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val under = item.description.ifBlank { item.subtitle }
-                if (under.isNotBlank()) {
-                    Text(
-                        text = under,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = AppleTokens.BodySize,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = item.designTag.ifBlank { item.title },
+                        style = titleStyle,
+                        color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    val under = item.description.ifBlank { item.subtitle }
+                    if (under.isNotBlank()) {
+                        Text(
+                            text = under,
+                            style = underStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-                Spacer(Modifier.height(10.dp))
+                // showcase.xml: an 8dp space between the text and the image.
+                Spacer(Modifier.height(8.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -320,7 +349,7 @@ private fun AppleEditorialHeroes(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
-                                .padding(start = 10.dp, end = 78.dp, bottom = 8.dp),
+                                .padding(start = 10.dp, end = 78.dp, bottom = 7.dp),
                         )
                     }
                     val footerArt = item.footerArtworkUrl
@@ -329,9 +358,10 @@ private fun AppleEditorialHeroes(
                             model = footerArt.artworkAt(CARD_ART_PX),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
+                            // showcase.xml: 58dp, 10dp in from the end, 7dp up.
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .padding(8.dp)
+                                .padding(end = 10.dp, bottom = 7.dp)
                                 .size(58.dp)
                                 .clip(RoundedCornerShape(AppleTokens.CornerSmall)),
                         )

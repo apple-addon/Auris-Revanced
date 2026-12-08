@@ -347,79 +347,110 @@ internal object AppleSources {
         types: String = "songs,albums,playlists,artists",
         limit: Int = 25,
         offset: Int = 0,
-    ): Result<List<SearchResult>> =
+    ): Result<List<SearchResult>> = searchPage(handle, query, types, limit, offset).map { it.rows }
+
+    /** One search: its rows in Apple's ranking, and Apple's mixed Top Results. */
+    class SearchPage(val rows: List<SearchResult>, val top: List<SearchResult>)
+
+    suspend fun searchPage(
+        handle: Handle,
+        query: String,
+        types: String = "songs,albums,playlists,artists",
+        limit: Int = 25,
+        offset: Int = 0,
+    ): Result<SearchPage> =
         AppleCatalogue.search(handle.baseUrl, query, types, limit, offset).map { response ->
             val requested = types.split(',')
                 .map { it.trim().lowercase() }
                 .filter { it.isNotBlank() }
                 .toSet()
-            buildList {
-                if ("songs" in requested) {
-                    response.tracks.forEach { item ->
-                        add(SearchResult.Track(item.song(handle.configId)))
-                    }
-                }
-                if ("albums" in requested) {
-                    response.albums.forEach { item ->
-                        add(SearchResult.Browse(item.browseItem()))
-                    }
-                }
-                if ("playlists" in requested) {
-                    response.playlists.forEach { item ->
-                        add(SearchResult.Browse(item.browseItem()))
-                    }
-                }
-                if ("artists" in requested) {
-                    response.artists.forEach { item ->
-                        add(SearchResult.Browse(item.browseItem()))
-                    }
-                }
-                if ("music-videos" in requested) {
-                    response.musicVideos.forEach { item ->
-                        add(SearchResult.Browse(item.browseItem()))
-                    }
-                }
-                if ("stations" in requested) {
-                    response.stations.forEach { station ->
-                        add(
-                            SearchResult.Browse(
-                                BrowseItem(
-                                    browseId = AppleSources.STATION_PREFIX + station.id,
-                                    title = station.name,
-                                    subtitle = station.provider ?: station.subtitle.orEmpty(),
-                                    thumbnailUrl = station.artworkURL,
-                                    type = BrowseType.OTHER,
-                                ),
+            // Each kind's rows, keyed by the response's bucket name.
+            val buckets = linkedMapOf<String, () -> List<SearchResult>>(
+                "tracks" to {
+                    if ("songs" !in requested) emptyList()
+                    else response.tracks.map { item -> SearchResult.Track(item.song(handle.configId)) }
+                },
+                "albums" to {
+                    if ("albums" !in requested) emptyList()
+                    else response.albums.map { item -> SearchResult.Browse(item.browseItem()) }
+                },
+                "playlists" to {
+                    if ("playlists" !in requested) emptyList()
+                    else response.playlists.map { item -> SearchResult.Browse(item.browseItem()) }
+                },
+                "artists" to {
+                    if ("artists" !in requested) emptyList()
+                    else response.artists.map { item -> SearchResult.Browse(item.browseItem()) }
+                },
+                "musicVideos" to {
+                    if ("music-videos" !in requested) emptyList()
+                    else response.musicVideos.map { item -> SearchResult.Browse(item.browseItem()) }
+                },
+                "stations" to {
+                    if ("stations" !in requested) emptyList()
+                    else response.stations.map { station ->
+                        SearchResult.Browse(
+                            BrowseItem(
+                                browseId = AppleSources.STATION_PREFIX + station.id,
+                                title = station.name,
+                                subtitle = station.provider ?: station.subtitle.orEmpty(),
+                                thumbnailUrl = station.artworkURL,
+                                type = BrowseType.OTHER,
                             ),
                         )
                     }
-                }
-                if ("curators" in requested) {
-                    response.curators.forEach { item ->
-                        add(
-                            SearchResult.Browse(
-                                BrowseItem(
-                                    browseId = AppleSources.CURATOR_PREFIX + item.id,
-                                    title = item.title,
-                                    subtitle = item.artist,
-                                    thumbnailUrl = item.artworkURL,
-                                    type = BrowseType.OTHER,
-                                ),
+                },
+                "curators" to {
+                    if ("curators" !in requested) emptyList()
+                    else response.curators.map { item ->
+                        SearchResult.Browse(
+                            BrowseItem(
+                                browseId = AppleSources.CURATOR_PREFIX + item.id,
+                                title = item.title,
+                                subtitle = item.artist,
+                                thumbnailUrl = item.artworkURL,
+                                type = BrowseType.OTHER,
                             ),
                         )
                     }
-                }
-                if ("video-extras" in requested) {
-                    response.videoExtras.forEach { item ->
-                        add(SearchResult.Browse(item.browseItem()))
-                    }
-                }
-                if ("categories" in requested) {
-                    response.categories.forEach { item ->
-                        add(SearchResult.Browse(item.browseItem()))
-                    }
+                },
+                "videoExtras" to {
+                    if ("video-extras" !in requested) emptyList()
+                    else response.videoExtras.map { item -> SearchResult.Browse(item.browseItem()) }
+                },
+                "categories" to {
+                    if ("categories" !in requested) emptyList()
+                    else response.categories.map { item -> SearchResult.Browse(item.browseItem()) }
+                },
+            )
+            val rows = buildList { buckets.values.forEach { kind -> addAll(kind()) } }
+            // A Top Results row is a song (no type, or "song") or a
+            // page-opening row; stations need their own prefix.
+            val top = response.topResults.mapNotNull { item ->
+                when (item.type) {
+                    "song", "" -> SearchResult.Track(item.song(handle.configId))
+                    "station" -> SearchResult.Browse(
+                        BrowseItem(
+                            browseId = AppleSources.STATION_PREFIX + item.id,
+                            title = item.title,
+                            subtitle = item.artist,
+                            thumbnailUrl = item.artworkURL,
+                            type = BrowseType.OTHER,
+                        ),
+                    )
+                    "curator" -> SearchResult.Browse(
+                        BrowseItem(
+                            browseId = AppleSources.CURATOR_PREFIX + item.id,
+                            title = item.title,
+                            subtitle = item.artist,
+                            thumbnailUrl = item.artworkURL,
+                            type = BrowseType.OTHER,
+                        ),
+                    )
+                    else -> SearchResult.Browse(item.browseItem())
                 }
             }
+            SearchPage(rows, top)
         }
 
     /**
@@ -651,8 +682,19 @@ internal fun AppleLibraryPage.followingOffset(requestedOffset: Int): Int? {
     return next.takeIf { it > requestedOffset }
 }
 
-internal fun AppleItem.libraryPlaylistRow(): ShelfItem? =
-    libraryRow(AppleSources.PAGE_PREFIX + id)
+/**
+ * A saved Apple playlist opens Apple's own page for it, as Apple Music does:
+ * the catalogue page has the curator, the notes and the motion artwork that
+ * the library copy lacks. The addon names that original as the row's
+ * catalogId (Apple's globalId); the listener's own playlists have none and
+ * open their library copy, where they can be edited.
+ */
+internal fun AppleItem.libraryPlaylistRow(): ShelfItem? {
+    val original = catalogId?.takeIf { it.startsWith("pl.") && !it.startsWith("pl.u-") }
+    return libraryRow(
+        if (original != null) AppleSources.CPAGE_PREFIX + original else AppleSources.PAGE_PREFIX + id,
+    )
+}
 
 internal fun AppleItem.libraryAlbumRow(): ShelfItem? =
     libraryRow(AppleSources.LIB_ALBUM_PREFIX + id)

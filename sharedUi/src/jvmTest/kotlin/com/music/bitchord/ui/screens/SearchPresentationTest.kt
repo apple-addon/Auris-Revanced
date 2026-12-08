@@ -29,6 +29,23 @@ class SearchPresentationTest {
     )
 
     @Test
+    fun `apple top results lead the all page in apple's order`() {
+        val artist = browse("artist", BrowseType.ARTIST)
+        val album = browse("album", BrowseType.ALBUM)
+        val track = SearchResult.Track(song("track"))
+        val topSong = SearchResult.Track(song("top-only"))
+        val presentation = searchPresentation(
+            rows = listOf(track, album, artist),
+            filter = SearchFilter.ALL,
+            topResults = listOf(artist, album, topSong),
+        )
+        assertEquals(listOf("Top Results", "Songs", "Albums", "Artists"), presentation.sections.map { it.title })
+        assertEquals(listOf(artist, album, topSong), presentation.sections[0].rows)
+        // A top song outside the song list can still be played.
+        assertEquals(listOf("track", "top-only"), presentation.tracks.map(Song::videoId))
+    }
+
+    @Test
     fun `all results are partitioned without losing their order`() {
         val top = SearchResult.TopTrack(song("top"))
         val first = SearchResult.Track(song("first"))
@@ -44,10 +61,11 @@ class SearchPresentationTest {
 
         assertEquals(listOf("top", "first", "second"), presentation.tracks.map(Song::videoId))
         assertSame(top, presentation.topResult)
-        assertEquals(listOf("Artists", "Albums", "Songs", "Playlists", "More"), presentation.sections.map { it.title })
-        assertEquals(listOf(artist), presentation.sections[0].rows)
+        // The All page's sections follow the tabs: Songs, Albums, Artists, Playlists…
+        assertEquals(listOf("Songs", "Albums", "Artists", "Playlists", "More"), presentation.sections.map { it.title })
+        assertEquals(listOf(first, second), presentation.sections[0].rows)
         assertEquals(listOf(album), presentation.sections[1].rows)
-        assertEquals(listOf(first, second), presentation.sections[2].rows)
+        assertEquals(listOf(artist), presentation.sections[2].rows)
         assertEquals(listOf(playlist), presentation.sections[3].rows)
         assertEquals(listOf(other), presentation.sections[4].rows)
     }
