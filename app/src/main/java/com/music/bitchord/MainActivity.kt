@@ -4566,8 +4566,29 @@ private fun BitChordApp(
                 val artistListState = detail
                     ?.takeIf { isDetailVisible && it.type == BrowseType.ARTIST }
                     ?.let { detailListStates.forPage(it.browseId) }
-                val topFadeAlpha by remember(artistListState) {
+                // A tab's own page (Home, New, Radio, Library) leads with its
+                // large title right under the status bar. A fade lying over it
+                // at rest greyed the title (measured 189/255 against Apple's
+                // pure white). As in Apple Music, nothing covers the top until
+                // the page moves; the fade then ramps in over the first 48dp.
+                val tabPageAtTop = detail == null && nav.selectedTab != TAB_SEARCH &&
+                    !nav.showSettings && !nav.showAccountScrobbling && !nav.showSources &&
+                    !nav.showListenTogether && !nav.showEqualizer && !nav.showReplay &&
+                    !nav.showGenres && !nav.showAudiobooks && sheets.openAudiobook == null &&
+                    !sheets.showSpotify && !sheets.showDiscord && !sheets.showHistory &&
+                    !sheets.showFlow && !sheets.showQuickPicks && !podcastUi.showContinueListening &&
+                    sheets.libraryShowAll == null && selectedMoodGenreState.value == null
+                val tabFadeRampPx = with(LocalDensity.current) { 48.dp.toPx() }
+                val topFadeAlpha by remember(artistListState, tabPageAtTop, currentListState) {
                     derivedStateOf {
+                        if (artistListState == null && tabPageAtTop) {
+                            return@derivedStateOf if (currentListState.firstVisibleItemIndex > 0) {
+                                1f
+                            } else {
+                                (currentListState.firstVisibleItemScrollOffset / tabFadeRampPx)
+                                    .coerceIn(0f, 1f)
+                            }
+                        }
                         val list = artistListState ?: return@derivedStateOf 1f
                         if (list.firstVisibleItemIndex > 0) return@derivedStateOf 1f
                         val header = list.layoutInfo.visibleItemsInfo

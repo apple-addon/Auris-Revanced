@@ -221,9 +221,10 @@ internal fun AppleEditorialHeading(
 }
 
 /**
- * New's feature cards, as Musicify draws them: an eyebrow, a 20sp title and
- * a 17sp subtitle above a 1.4545 artwork, with Apple's 13sp footnote laid
- * over the bottom of the art.
+ * New's feature cards, as Musicify draws them (showcase_hero_list_view.xml):
+ * an eyebrow, then a title and a grey tagline both in Title2 — 20sp, regular
+ * weight, one line each — above a 1.4545 artwork, with Apple's 13sp footnote
+ * laid over the bottom of the art.
  */
 @Composable
 private fun AppleEditorialHeroes(
@@ -236,11 +237,13 @@ private fun AppleEditorialHeroes(
         fontSize = AppleTokens.EyebrowSize,
         fontWeight = FontWeight.Medium,
     )
+    // Title2: regular weight. A bold title wrapping to two lines on one card
+    // made the whole row reserve that height, a gap above every other image.
     val titleStyle = MaterialTheme.typography.titleLarge.copy(
         fontSize = AppleTokens.SectionTitleSize,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.Normal,
     )
-    val underStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = AppleTokens.BodySize)
+    val underStyle = titleStyle
     // Apple's showcase cell gives its text a flexible area over an image
     // pinned to the bottom, so every image in the row starts on one line
     // however many lines a card's title takes. The tallest text block is
@@ -256,8 +259,8 @@ private fun AppleEditorialHeroes(
             else measurer.measure(text, style, TextOverflow.Ellipsis, maxLines = maxLines, constraints = constraints).size.height
         val tallest = items.maxOfOrNull { item ->
             lines(item.badge.uppercase(), eyebrowStyle, 1) +
-                lines(item.designTag.ifBlank { item.title }, titleStyle, 2) +
-                lines(item.description.ifBlank { item.subtitle }, underStyle, 2)
+                lines(item.designTag.ifBlank { item.title }, titleStyle, 1) +
+                lines(item.description.ifBlank { item.subtitle }, underStyle, 1)
         } ?: 0
         with(density) { tallest.toDp() }
     }
@@ -282,7 +285,7 @@ private fun AppleEditorialHeroes(
                         text = item.designTag.ifBlank { item.title },
                         style = titleStyle,
                         color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     val under = item.description.ifBlank { item.subtitle }
@@ -291,7 +294,7 @@ private fun AppleEditorialHeroes(
                             text = under,
                             style = underStyle,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
