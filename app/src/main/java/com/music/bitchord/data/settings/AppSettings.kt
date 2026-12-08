@@ -1163,6 +1163,12 @@ object AppSettings {
      */
     val animatedCanvas = MutableStateFlow(true)
 
+    /**
+     * Where motion artwork plays; see [com.music.bitchord.ui.player.AnimatedArtwork].
+     * [animatedCanvas] follows it: off only when this is OFF.
+     */
+    val animatedArtwork = MutableStateFlow(com.music.bitchord.ui.player.AnimatedArtwork.APPLE)
+
     /** Apple's "Reduce Now Playing Motion": play the moving backdrop slower. */
     val reducePlayerMotion = MutableStateFlow(false)
 
@@ -1979,7 +1985,7 @@ object AppSettings {
         val derived = AudioModePolicy.effective(
             mode = audioEngineMode.value,
             topology = unifiedMasterTopology.value,
-            loudnessSetting = prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, true),
+            loudnessSetting = prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, false),
             followTrackSetting = decodedAudiophile.bitPerfect.followTrackSampleRate,
         )
         bitPerfect.value = if (schemaPresent) {
@@ -2158,7 +2164,16 @@ object AppSettings {
             reduceDynamicBlur.value = false
         }
         updateEffectiveMotion()
-        animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, !lowEndDevice)
+        animatedArtwork.value = prefs.getString(KEY_ANIMATED_ARTWORK, null)
+            ?.let { name -> com.music.bitchord.ui.player.AnimatedArtwork.entries.firstOrNull { it.name == name } }
+            // Before the four-way choice there was one switch; a listener who
+            // had turned it off keeps everything still.
+            ?: if (prefs.contains(KEY_ANIMATED_CANVAS) && !prefs.getBoolean(KEY_ANIMATED_CANVAS, true)) {
+                com.music.bitchord.ui.player.AnimatedArtwork.OFF
+            } else {
+                com.music.bitchord.ui.player.AnimatedArtwork.APPLE
+            }
+        animatedCanvas.value = animatedArtwork.value != com.music.bitchord.ui.player.AnimatedArtwork.OFF
         reducePlayerMotion.value = prefs.getBoolean(KEY_REDUCE_PLAYER_MOTION, false)
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, true)
         spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
@@ -3201,8 +3216,18 @@ object AppSettings {
     }
 
     fun setAnimatedCanvas(value: Boolean) {
-        animatedCanvas.value = value
-        prefs.edit().putBoolean(KEY_ANIMATED_CANVAS, value).apply()
+        setAnimatedArtwork(
+            if (value) com.music.bitchord.ui.player.AnimatedArtwork.APPLE else com.music.bitchord.ui.player.AnimatedArtwork.OFF,
+        )
+    }
+
+    fun setAnimatedArtwork(value: com.music.bitchord.ui.player.AnimatedArtwork) {
+        animatedArtwork.value = value
+        animatedCanvas.value = value != com.music.bitchord.ui.player.AnimatedArtwork.OFF
+        prefs.edit()
+            .putString(KEY_ANIMATED_ARTWORK, value.name)
+            .putBoolean(KEY_ANIMATED_CANVAS, animatedCanvas.value)
+            .apply()
     }
 
     fun setCanvasOverCellular(value: Boolean) {
@@ -3410,7 +3435,7 @@ object AppSettings {
             // Read the stored preference, not the effective value just forced
             // to false by the previous pure-mode derivation.
             loudnessSetting = if (::prefs.isInitialized) {
-                prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, true)
+                prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, false)
             } else {
                 loudnessNormalization.value
             },
@@ -4381,6 +4406,7 @@ object AppSettings {
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_APPLE_PINS = "apple_pins"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
+    private const val KEY_ANIMATED_ARTWORK = "animated_artwork_mode"
     private const val KEY_REDUCE_PLAYER_MOTION = "reduce_player_motion"
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"
     private const val KEY_SPOTIFY_CANVAS_AUTO_HIDE = "spotify_canvas_auto_hide"

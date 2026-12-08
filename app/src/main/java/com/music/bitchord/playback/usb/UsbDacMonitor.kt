@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
 
 /**
  * USB DAC presence, capability and permission monitor.
@@ -170,6 +172,28 @@ class UsbDacMonitor(
             applicationScope.launch { refresh() }
             return
         }
+        // A DAC the listener told Android to "always" open with this app is
+        // granted by the system itself when it launches UsbAttachActivity —
+        // a beat after the device appears. Asking at once raced that grant
+        // and put up the dialog anyway, so wait for it, look again, and only
+        // ask if it did not come. Calls inside the wait collapse into one.
+        if (pendingPermission?.isActive == true) return
+        pendingPermission = applicationScope.launch {
+            delay(SYSTEM_GRANT_WAIT_MS)
+            val current = runCatching {
+                manager.deviceList.values.firstOrNull { it.isAudioPeripheral() }
+            }.getOrNull() ?: return@launch
+            if (runCatching { manager.hasPermission(current) }.getOrDefault(false)) {
+                refresh()
+                return@launch
+            }
+            askForPermission(manager, current)
+        }
+    }
+
+    @Volatile private var pendingPermission: Job? = null
+
+    private fun askForPermission(manager: UsbManager, device: UsbDevice) {
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
             (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
         val intent = Intent(ACTION_USB_PERMISSION).setPackage(context.packageName)
@@ -191,8 +215,10 @@ class UsbDacMonitor(
         return false
     }
 
-    private companion object {
+    internal companion object {
+        /** Also sent by [UsbAttachActivity] when a plug-in grants access. */
         const val ACTION_USB_PERMISSION = "com.dev.bitchord.revanced.playback.USB_PERMISSION"
-        const val USB_PERMISSION_REQUEST = 4107
+        private const val USB_PERMISSION_REQUEST = 4107
+        private const val SYSTEM_GRANT_WAIT_MS = 1_500L
     }
 }

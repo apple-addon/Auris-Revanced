@@ -328,11 +328,14 @@ private class PawsSelfTest(private val context: Context) {
                 val index = intent.getIntExtra("band", 4).coerceIn(0, 63)
                 val gain = intent.getFloatExtra("gain", 6.0f).toDouble().toFloat()
                 val count = intent.getIntExtra("bands", 10).coerceIn(5, 64)
-                toneHz = intent.getFloatExtra("freq", 0.0f).toDouble()
+                val filterHz = intent.getFloatExtra("freq", 0.0f).toDouble()
+                // The probe tone defaults to the band's own frequency; "tone"
+                // measures any other point on the curve, e.g. a shelf's slope.
+                toneHz = intent.getFloatExtra("tone", filterHz.toFloat()).toDouble()
                 val bands = List(count) { bandIndex ->
                     PowerampEqBand(
-                        frequencyHz = if (bandIndex == index && toneHz > 0.0) {
-                            toneHz.toFloat()
+                        frequencyHz = if (bandIndex == index && filterHz > 0.0) {
+                            filterHz.toFloat()
                         } else {
                             bandFrequency(bandIndex, count)
                         },

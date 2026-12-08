@@ -151,6 +151,27 @@
             </intent-filter>
         </activity>
 
+        <!--
+          Audio-class USB devices. Android grants access to whichever app it
+          launches for USB_DEVICE_ATTACHED, so a DAC the listener has told it to
+          "always" open with Auris needs no permission dialog when re-plugged.
+          The activity has no window and finishes at once.
+        -->
+        <activity
+            android:name=".playback.usb.UsbAttachActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_audio_device_filter" />
+        </activity>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -621,7 +621,12 @@ class PrecisionAudioSink(
                 bitDepthHint = when {
                     dsdMode == DsdOutputMode.DOP -> 24
                     dsdMode == DsdOutputMode.NATIVE_RAW -> 32
-                    !pure && target != null -> target.bitDepth
+                    // The depth the DAC path picks when a track starts on it.
+                    // [target] was chosen for whatever route the track began
+                    // on — a track that started on the speaker carries the
+                    // mixer's 32-bit target, and a DAC plugged in mid-track
+                    // would then get 32-bit words for a 16- or 24-bit source.
+                    !pure && target != null -> usbWireBitsFor(format) ?: target.bitDepth
                     else -> bitDepthHint()
                 },
                 dsdMode = dsdMode,
@@ -1644,6 +1649,17 @@ class PrecisionAudioSink(
      * were never written. A preference for more than 16 bits is therefore read as
      * what it is, a request for float, and honoured only where float is real.
      */
+    /** The integer depth a USB route is configured for at track start: profile first, then the source's. */
+    private fun usbWireBitsFor(format: Format): Int? {
+        // Only called on the way into exclusive USB outside bit-perfect, which
+        // is exactly when configure() treats the USB profile as active.
+        val profileEncoding = AppSettings.audiophileAudioState.value.usbOutputProfile()
+            ?.sampleFormat
+            ?.toUsbPcmEncoding()
+        val encoding = profileEncoding ?: preferredOutputEncodingProvider?.invoke(format)
+        return encoding?.bitDepth?.takeIf { it > 0 }
+    }
+
     private fun resolveTargetEncoding(preferred: PcmEncoding?, floatFormat: Format): PcmEncoding {
         val wantsAbove16Bit = when {
             AurisDspNative.available && !bitPerfect() -> true
