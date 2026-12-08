@@ -66,25 +66,44 @@ fun AudiophileAudioSettingsScreen(
     onOpenHibyMseb: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    // Back reads the page as it is now, not as it was at the last frame.
+    // Two Backs in quick succession both arrived before the page they led to
+    // was drawn, both worked out the same step from the same page, and the
+    // second did nothing: Back seemed to stop working for a moment.
+    // A plain holder, not state: nothing is drawn from it.
+    val latest = remember { arrayOf(uiState) }
+    latest[0] = uiState
+    val trackedChange: (AudiophileAudioUiState) -> Unit = remember(onUiStateChange) {
+        { next ->
+            latest[0] = next
+            onUiStateChange(next)
+        }
+    }
     val callbacks = remember(
         settings,
         uiState,
         launchRoot,
-        onSettingsChange,
-        onUiStateChange,
+        trackedChange,
         onExit,
         onResetEqualizerPresets,
         onResetReverbPresets,
     ) {
-        audiophileReducerCallbacks(
+        val reduced = audiophileReducerCallbacks(
             settings,
             uiState,
             launchRoot,
             onSettingsChange,
-            onUiStateChange,
+            trackedChange,
             onExit,
             onResetEqualizerPresets,
             onResetReverbPresets,
+        )
+        reduced.copy(
+            navigation = reduced.navigation.copy(
+                onBack = {
+                    navigationCallbacks(latest[0], launchRoot, trackedChange, onExit).onBack()
+                },
+            ),
         )
     }
     AudiophileAudioSettingsScreen(

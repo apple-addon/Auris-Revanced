@@ -3555,11 +3555,11 @@ private fun BitChordApp(
             if (nav.settingsCategory != null) {
                 nav.settingsCategory = null
             } else {
+                // Back to the tab it was opened from, as the bar's own back
+                // arrow does. It used to jump to Home: opened from New, Back
+                // landed on Home, and since Home was not the page before
+                // Settings the move ran as a push, forwards, not a return.
                 nav.showSettings = false
-                // Only when Settings was the whole of what was on screen.
-                // Opened over Replay or over a release page, closing it reveals
-                // that again rather than throwing both away.
-                if (detail == null && !nav.showReplay) nav.selectedTab = TAB_HOME
             }
         }
         BackHandler(
@@ -5885,6 +5885,9 @@ private fun RootPage(
                             }.getOrNull()
                         }
                         ?: com.music.bitchord.ui.audiophile.AudiophileAudioPage.HOME
+                    // The page's own Back, outside the dialog: inside it, the
+                    // dialog's window has a dispatcher of its own.
+                    val pageBack = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current
                     Dialog(
                         onDismissRequest = { nav.settingsSubScreen = null },
                         properties = DialogProperties(
@@ -5902,7 +5905,17 @@ private fun RootPage(
                                 // padding here made the page a small inset box.
                                 contentPadding = PaddingValues(0.dp),
                                 initialPage = page,
-                                onExit = { nav.settingsSubScreen = null },
+                                // A second Back in quick succession reaches
+                                // the dialog again before it has gone, and was
+                                // dropped there. It belongs to the page
+                                // under it, so it is handed on.
+                                onExit = {
+                                    if (nav.settingsSubScreen == null) {
+                                        pageBack?.onBackPressedDispatcher?.onBackPressed()
+                                    } else {
+                                        nav.settingsSubScreen = null
+                                    }
+                                },
                                 onOpenPowerampEq = {
                                     nav.settingsSubScreen = "reference:POWERAMP:EQUALIZER"
                                 },

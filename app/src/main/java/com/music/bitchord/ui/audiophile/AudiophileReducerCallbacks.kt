@@ -36,7 +36,7 @@ fun audiophileReducerCallbacks(
     ),
 )
 
-private fun navigationCallbacks(
+internal fun navigationCallbacks(
     uiState: AudiophileAudioUiState,
     launchRoot: AudiophileAudioPage,
     onUiStateChange: (AudiophileAudioUiState) -> Unit,
@@ -49,6 +49,7 @@ private fun navigationCallbacks(
                 selectedRouteId = null,
                 selectedProfileId = null,
                 namedDeviceName = "",
+                profileOpenedFrom = null,
             ),
         )
     }
@@ -69,6 +70,27 @@ private fun navigationCallbacks(
         onBack = {
             if (uiState.page == launchRoot) {
                 onExit()
+            } else if (uiState.page == AudiophileAudioPage.OUTPUT_PROFILE &&
+                uiState.profileOpenedFrom == AudiophileAudioPage.OUTPUT_ROUTE &&
+                uiState.selectedRouteId != null
+            ) {
+                // Back to the device's own page, still that device's. Through
+                // open() the device was dropped, and a device page with no
+                // device draws the Outputs list: Back looked done and the
+                // next Back seemed to do nothing, being the real step to it.
+                onUiStateChange(
+                    uiState.copy(
+                        page = AudiophileAudioPage.OUTPUT_ROUTE,
+                        selectedProfileId = null,
+                        namedDeviceName = "",
+                        profileOpenedFrom = null,
+                    ),
+                )
+            } else if (uiState.page == AudiophileAudioPage.OUTPUT_PROFILE &&
+                uiState.profileOpenedFrom != null &&
+                uiState.profileOpenedFrom != AudiophileAudioPage.OUTPUT_ROUTE
+            ) {
+                open(uiState.profileOpenedFrom)
             } else {
                 val parent = parentOf(uiState.page)
                 if (parent == uiState.page) onExit() else open(parent)
@@ -100,6 +122,7 @@ private fun navigationCallbacks(
                     selectedRouteId = routeId,
                     selectedProfileId = profileId,
                     namedDeviceName = "",
+                    profileOpenedFrom = uiState.page,
                 ),
             )
         },

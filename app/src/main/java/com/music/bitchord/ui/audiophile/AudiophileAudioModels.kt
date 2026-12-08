@@ -27,6 +27,12 @@ data class AudiophileAudioUiState(
     val selectedProfileId: String? = null,
     val bitPerfectShowMore: Boolean = false,
     val namedDeviceName: String = "",
+    /**
+     * The page a device profile was opened from: the Outputs list opens a
+     * device straight to its profile, the device's own page opens one too,
+     * and Back has to land on whichever it was.
+     */
+    val profileOpenedFrom: AudiophileAudioPage? = null,
 )
 
 enum class AudiophileAudioPage {
