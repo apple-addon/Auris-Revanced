@@ -1179,41 +1179,67 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { fetchAppleRadio(refresh = false) }
     }
 
-    private suspend fun fetchAppleRadio(refresh: Boolean) {
-        if (_appleRadio.value !is UiState.Success) _appleRadio.value = UiState.Loading
+    private suspend fun fetchAppleRadio(refresh: Boolean): Unit = kotlinx.coroutines.coroutineScope {
         val handle = com.music.bitchord.data.apple.AppleSources.handle()
         if (handle == null) {
             _appleRadio.value = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
-            return
+            return@coroutineScope
         }
-        val editorial = com.music.bitchord.data.apple.AppleSources.radioElements(handle, refresh)
-        runCatching {
-            val live = com.music.bitchord.data.apple.AppleSources.liveStations(handle)
-                .getOrNull().orEmpty().map { it.station() }
-            val international = com.music.bitchord.data.apple.AppleSources.internationalStations(handle)
-                .getOrNull().orEmpty()
-            _appleLiveStations.value = (live + international).distinctBy { it.id }
+        val sources = com.music.bitchord.data.apple.AppleSources
+        // The page as it stood last time, at once, while the fresh one is read:
+        // it used to be a spinner for as long as the network took, each launch.
+        if (_appleRadio.value !is UiState.Success) {
+            val kept = sources.keptRadioElements(handle)
+            if (!kept.isNullOrEmpty() && _appleRadio.value !is UiState.Success) {
+                _appleRadioShelves.value = UiState.Success(emptyList())
+                _appleRadio.value = UiState.Success(kept)
+            } else if (_appleRadio.value !is UiState.Success) {
+                _appleRadio.value = UiState.Loading
+            }
         }
+        if (_appleLiveStations.value.isEmpty()) {
+            val keptStations = sources.keptRadioStations(handle)
+            if (keptStations.isNotEmpty() && _appleLiveStations.value.isEmpty()) {
+                _appleLiveStations.value = keptStations
+            }
+        }
+        // The page and its two station rows side by side, each drawn as it
+        // lands. They were read one after another and the page waited for
+        // all three.
+        launch {
+            val live = async { sources.liveStations(handle).getOrNull() }
+            val international = async { sources.internationalStations(handle).getOrNull() }
+            val liveRows = live.await()?.map { it.station() }
+            val internationalRows = international.await()
+            if (liveRows != null || internationalRows != null) {
+                _appleLiveStations.value = (liveRows.orEmpty() + internationalRows.orEmpty()).distinctBy { it.id }
+            }
+        }
+        val editorial = sources.radioElements(handle, refresh)
         editorial.onSuccess { elements ->
             if (elements.isNotEmpty()) {
                 _appleRadioShelves.value = UiState.Success(emptyList())
                 _appleRadio.value = UiState.Success(elements)
-                return
+                return@coroutineScope
             }
         }
-        com.music.bitchord.data.apple.AppleSources.radioShelves(handle)
+        // A failed refresh leaves the page that is up (kept or earlier) in place.
+        if (_appleRadio.value is UiState.Success && editorial.isFailure) return@coroutineScope
+        sources.radioShelves(handle)
             .onSuccess { shelves ->
                 if (shelves.isNotEmpty()) {
                     _appleRadioShelves.value = UiState.Success(shelves)
                     _appleRadio.value = UiState.Success(emptyList())
-                    return
+                    return@coroutineScope
                 }
                 _appleRadio.value = UiState.Error(
                     editorial.exceptionOrNull()?.friendly() ?: text(R.string.apple_radio_empty),
                 )
             }
             .onFailure { failure ->
-                _appleRadio.value = UiState.Error(failure.friendly())
+                if (_appleRadio.value !is UiState.Success) {
+                    _appleRadio.value = UiState.Error(failure.friendly())
+                }
             }
     }
 
@@ -1315,11 +1341,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun fetchAppleBrowse(refresh: Boolean) {
-        if (_appleBrowse.value !is UiState.Success) _appleBrowse.value = UiState.Loading
         val handle = com.music.bitchord.data.apple.AppleSources.handle()
         if (handle == null) {
             _appleBrowse.value = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
             return
+        }
+        // Last time's page first, as Radio's; the fresh one replaces it.
+        if (_appleBrowse.value !is UiState.Success) {
+            val kept = com.music.bitchord.data.apple.AppleSources.keptBrowseContent(handle)
+            if (kept != null && (kept.shelves.isNotEmpty() || kept.elements.isNotEmpty()) &&
+                _appleBrowse.value !is UiState.Success
+            ) {
+                _appleBrowseElements.value = kept.elements
+                _appleBrowse.value = UiState.Success(kept.shelves)
+            } else if (_appleBrowse.value !is UiState.Success) {
+                _appleBrowse.value = UiState.Loading
+            }
         }
         com.music.bitchord.data.apple.AppleSources.browseContent(handle, refresh)
             .onSuccess { content ->

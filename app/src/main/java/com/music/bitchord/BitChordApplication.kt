@@ -67,6 +67,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         // crash report with a stack in it is the difference between a bug that
         // can be fixed and one that can only be guessed at; see [CrashLog].
         CrashLog.install(this)
+        // Where Radio's and New's last pages are kept for the next launch's
+        // first frame; see [AppleCatalogue.keepDir].
+        com.music.bitchord.data.apple.AppleCatalogue.keepDir = java.io.File(cacheDir, "apple_pages")
         // Before anything reaches for the shared client, which builds once. No
         // disk I/O here: OkHttp opens the cache on the first request, on that
         // request's own thread. See Http.installCache.

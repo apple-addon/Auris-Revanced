@@ -586,6 +586,7 @@ object AppleCatalogue {
                 if (refresh) put("refresh", "1")
             },
             AppleEditorialPage.serializer(),
+            keepAs = "page-$page",
         )
 
     /** Opens a typed room, grouping, chart or location-based concert hub. */
@@ -650,6 +651,7 @@ object AppleCatalogue {
             listOf("radio", "live"),
             mapOf("limit" to limit.toString()),
             AppleStationList.serializer(),
+            keepAs = "radio-live-$limit",
         ).map { it.stations }
 
     /**
@@ -684,6 +686,7 @@ object AppleCatalogue {
             listOf("radio", "international"),
             mapOf("limit" to limit.toString()),
             AppleStationList.serializer(),
+            keepAs = "radio-international-$limit",
         ).map { it.stations }
 
     /** Apple's own station search. */
@@ -807,11 +810,78 @@ object AppleCatalogue {
 
     // ── transport ──────────────────────────────────────────────────────────
 
+    /**
+     * Where the last answer of a tab's page is kept between launches.
+     *
+     * Radio and New used to open on a spinner for as long as the network
+     * took, every launch. The page the listener saw last time is a better
+     * first frame: it is drawn from here at once and the fresh answer
+     * replaces it when it lands, as Home's own page does ([HomeFeedCache]).
+     * Set once at startup; null keeps nothing.
+     */
+    @Volatile
+    var keepDir: java.io.File? = null
+
+    /** A kept answer older than this is not drawn: it is no longer "last time". */
+    private const val KEPT_MAX_AGE_MS = 24 * 60 * 60 * 1000L
+
+    /** Per addon, by a hash: the address carries the listener's own token. */
+    private fun keptFile(baseUrl: String, name: String): java.io.File? {
+        val dir = keepDir ?: return null
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(baseUrl.toByteArray(Charsets.UTF_8))
+            .take(12)
+            .joinToString("") { "%02x".format(it) }
+        return java.io.File(dir, "$name-$digest.json")
+    }
+
+    private fun keep(baseUrl: String, name: String, text: String) {
+        val target = keptFile(baseUrl, name) ?: return
+        runCatching {
+            target.parentFile?.mkdirs()
+            // Aside and then into place: a process killed halfway leaves the
+            // old copy, never half of a new one.
+            val temp = java.io.File(target.parentFile, "${target.name}.tmp")
+            temp.writeText(text)
+            if (!temp.renameTo(target)) {
+                target.writeText(text)
+                temp.delete()
+            }
+        }
+    }
+
+    /** The answer last kept under [name], or null when there is none fit to draw. */
+    private suspend fun <T> kept(
+        baseUrl: String,
+        name: String,
+        serializer: kotlinx.serialization.KSerializer<T>,
+    ): T? = withContext(Dispatchers.IO) {
+        val file = keptFile(baseUrl, name) ?: return@withContext null
+        if (!file.isFile) return@withContext null
+        if (System.currentTimeMillis() - file.lastModified() !in 0 until KEPT_MAX_AGE_MS) {
+            return@withContext null
+        }
+        runCatching { json.decodeFromString(serializer, file.readText()) }.getOrNull()
+    }
+
+    /** [editorialPage] as it was last read, for a first frame. */
+    suspend fun keptEditorialPage(baseUrl: String, page: String): AppleEditorialPage? =
+        kept(baseUrl, "page-$page", AppleEditorialPage.serializer())
+
+    /** [liveStations] as they were last read, for a first frame. */
+    suspend fun keptLiveStations(baseUrl: String, limit: Int = 25): List<AppleStation>? =
+        kept(baseUrl, "radio-live-$limit", AppleStationList.serializer())?.stations
+
+    /** [internationalStations] as they were last read, for a first frame. */
+    suspend fun keptInternationalStations(baseUrl: String, limit: Int = 12): List<AppleStation>? =
+        kept(baseUrl, "radio-international-$limit", AppleStationList.serializer())?.stations
+
     private suspend fun <T> get(
         baseUrl: String,
         segments: List<String>,
         params: Map<String, String>,
         serializer: kotlinx.serialization.KSerializer<T>,
+        keepAs: String? = null,
     ): Result<T> = withContext(Dispatchers.IO) {
         runCatching {
             val request = Request.Builder()
@@ -823,7 +893,9 @@ object AppleCatalogue {
                 if (!response.isSuccessful) {
                     throw AppleException("Apple Music request failed (${response.code})")
                 }
-                json.decodeFromString(serializer, text)
+                json.decodeFromString(serializer, text).also {
+                    if (keepAs != null) keep(baseUrl, keepAs, text)
+                }
             }
         }.onFailure { failure ->
             if (failure !is kotlinx.coroutines.CancellationException) {

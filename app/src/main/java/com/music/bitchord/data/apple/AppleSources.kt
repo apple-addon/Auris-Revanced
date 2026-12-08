@@ -493,6 +493,26 @@ internal object AppleSources {
             }
         }
 
+    /** [radioElements] as last read, for the Radio page's first frame; null when none is kept. */
+    suspend fun keptRadioElements(handle: Handle): List<AppleEditorialElement>? =
+        AppleCatalogue.keptEditorialPage(handle.baseUrl, "radio")?.orderedElements(handle)
+
+    /** The live and international stations as last read, for the same first frame. */
+    suspend fun keptRadioStations(handle: Handle): List<RadioStation> {
+        val live = AppleCatalogue.keptLiveStations(handle.baseUrl).orEmpty().map { it.station() }
+        val international = AppleCatalogue.keptInternationalStations(handle.baseUrl).orEmpty().map { it.station() }
+        return (live + international).distinctBy { it.id }
+    }
+
+    /** [browseContent] as last read, for the New page's first frame; null when none is kept. */
+    suspend fun keptBrowseContent(handle: Handle): AppleBrowseContent? =
+        AppleCatalogue.keptEditorialPage(handle.baseUrl, "new")?.let { editorial ->
+            AppleBrowseContent(
+                shelves = editorial.shelves.mapNotNull { it.toHomeShelf(handle) },
+                elements = editorial.orderedElements(handle),
+            )
+        }
+
     /** Apple's ordered Radio grouping, including videos, links and empty rows. */
     suspend fun radioElements(
         handle: Handle,
@@ -1209,12 +1229,13 @@ internal suspend fun AppleLiveStream.song(
     handle: AppleSources.Handle,
     station: RadioStation,
 ): Song {
-    // The key the station's own playlist publishes, read by the device: the
-    // stream rotates its key as it goes, so the key the server would read
-    // itself may not be the one this device is playing. The license request
-    // therefore carries the key with it.
-    val key = mediaURL?.let { AppleLiveKeys.read(it) }
-    return song(handle, station, key)
+    // The device no longer reads Apple's playlist itself to name the key in
+    // the license request. That read came between the tap and the player and
+    // held every start back by about a second. The addon keeps the keys of
+    // every playlist it serves this device and buys the license for the one
+    // the challenge names (radio/live.py, _remember_playlist_keys), which is
+    // the key the device is playing by construction.
+    return song(handle, station, null)
 }
 
 private fun AppleLiveStream.song(

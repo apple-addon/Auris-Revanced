@@ -946,6 +946,17 @@ private fun BitChordApp(
     val filter by filterState
     val searchSourceState = viewModel.searchSource.collectAsStateWithLifecycle()
     val searchSource by searchSourceState
+    // Radio and New are read once Home is up, not when their tab is first
+    // tapped: a tap used to start the request and then wait for all of it.
+    // After Home, so neither competes with the page the app opens on; once,
+    // as their own first-open load would be (both are guarded).
+    val homeLanded = homeState is UiState.Success
+    LaunchedEffect(homeLanded, providerAxes.ui) {
+        if (homeLanded && providerAxes.ui == com.music.bitchord.data.settings.MusicProvider.APPLE) {
+            viewModel.ensureRadioLoaded()
+            viewModel.ensureAppleBrowseLoaded()
+        }
+    }
     LaunchedEffect(nav.selectedTab) {
         if (nav.selectedTab == TAB_RADIO || nav.showGenres) viewModel.ensureRadioLoaded()
         // Apple's browse page is read the first time its tab is opened, the
