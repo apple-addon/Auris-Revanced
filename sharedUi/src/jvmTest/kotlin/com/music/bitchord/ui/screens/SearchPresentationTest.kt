@@ -44,10 +44,10 @@ class SearchPresentationTest {
 
         assertEquals(listOf("top", "first", "second"), presentation.tracks.map(Song::videoId))
         assertSame(top, presentation.topResult)
-        assertEquals(listOf("Songs", "Artists", "Albums", "Playlists", "More"), presentation.sections.map { it.title })
-        assertEquals(listOf(first, second), presentation.sections[0].rows)
-        assertEquals(listOf(artist), presentation.sections[1].rows)
-        assertEquals(listOf(album), presentation.sections[2].rows)
+        assertEquals(listOf("Artists", "Albums", "Songs", "Playlists", "More"), presentation.sections.map { it.title })
+        assertEquals(listOf(artist), presentation.sections[0].rows)
+        assertEquals(listOf(album), presentation.sections[1].rows)
+        assertEquals(listOf(first, second), presentation.sections[2].rows)
         assertEquals(listOf(playlist), presentation.sections[3].rows)
         assertEquals(listOf(other), presentation.sections[4].rows)
     }
@@ -73,5 +73,62 @@ class SearchPresentationTest {
         val presentation = searchPresentation(listOf(track), SearchFilter.ALL)
 
         assertEquals(listOf(SearchSection("Songs", listOf(track))), presentation.sections)
+    }
+
+    @Test
+    fun `an exact title match of any kind leads the All page`() {
+        val artist = browse("Sleep Songs", BrowseType.ARTIST)
+        val playlist = browse("Sleep Songs Hindi", BrowseType.PLAYLIST)
+        val other = browse("Bollywood Chill", BrowseType.PLAYLIST)
+        val rows = listOf(artist, other, playlist)
+
+        val presentation = searchPresentation(rows, SearchFilter.ALL, query = "sleep songs  HINDI!")
+
+        assertEquals("Top Results", presentation.sections.first().title)
+        assertEquals(listOf<SearchResult>(playlist), presentation.sections.first().rows)
+        // It is still listed in its own section too.
+        assertEquals(listOf<SearchResult>(other, playlist), presentation.sections.first { it.title == "Playlists" }.rows)
+    }
+
+    @Test
+    fun `no exact match leaves the sections as they were`() {
+        val artist = browse("Arijit Singh", BrowseType.ARTIST)
+        val presentation = searchPresentation(listOf(artist), SearchFilter.ALL, query = "sleep")
+        assertEquals(listOf("Artists"), presentation.sections.map { it.title })
+    }
+
+    @Test
+    fun `a song of that title beats artists that are named after it`() {
+        val tribute = browse("Blinding Lights", BrowseType.ARTIST)
+        val single = browse("Blinding Lights", BrowseType.ALBUM)
+        val song = SearchResult.Track(song("Blinding Lights"))
+        val rows = listOf(tribute, single, song)
+
+        val presentation = searchPresentation(rows, SearchFilter.ALL, query = "blinding lights")
+
+        assertEquals("Top Results", presentation.sections.first().title)
+        assertEquals(listOf<SearchResult>(song), presentation.sections.first().rows)
+    }
+
+    @Test
+    fun `an artist is promoted only when nothing else has the name`() {
+        val tribute = browse("Blinding Lights", BrowseType.ARTIST)
+        val single = browse("Blinding Lights", BrowseType.ALBUM)
+        assertEquals(
+            listOf<SearchResult>(single),
+            searchPresentation(listOf(tribute, single), SearchFilter.ALL, query = "Blinding Lights").sections.first().rows,
+        )
+        assertEquals(
+            listOf<SearchResult>(tribute),
+            searchPresentation(listOf(tribute), SearchFilter.ALL, query = "Blinding Lights").sections.first().rows,
+        )
+    }
+
+    @Test
+    fun `nothing is repeated when the promoted song already is the match`() {
+        val top = SearchResult.TopTrack(song("Blinding Lights"))
+        val tribute = browse("Blinding Lights", BrowseType.ARTIST)
+        val presentation = searchPresentation(listOf(top, tribute), SearchFilter.ALL, query = "Blinding Lights")
+        assertEquals(listOf("Artists"), presentation.sections.map { it.title })
     }
 }

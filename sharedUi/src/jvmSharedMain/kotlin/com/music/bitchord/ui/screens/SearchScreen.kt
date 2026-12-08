@@ -248,7 +248,7 @@ fun SearchScreen(
     // Playback order, the promoted hit and section membership belong to the
     // response/filter snapshot, not to each lazy item's composition.
     val resultRows = (results as? UiState.Success)?.data.orEmpty()
-    val presentation = remember(resultRows, filter) { searchPresentation(resultRows, filter) }
+    val presentation = remember(resultRows, filter, query) { searchPresentation(resultRows, filter, query) }
     Column(modifier = modifier.fillMaxSize()) {
         // Search field and filter tabs stay fixed at the top, outside the
         // scrolling list, so they're always reachable rather than scrolling
@@ -419,11 +419,14 @@ fun SearchScreen(
                         }
                         itemsIndexed(
                             items = section.rows,
+                            // Top Results repeats a row that also sits in its
+                            // own section, so the section is part of the key.
                             key = { index, row ->
+                                val scope = section.title ?: ""
                                 when (row) {
-                                    is SearchResult.TopTrack -> "top_${row.song.videoId}_$index"
-                                    is SearchResult.Track -> "track_${row.song.videoId}_$index"
-                                    is SearchResult.Browse -> "browse_${row.item.browseId}_$index"
+                                    is SearchResult.TopTrack -> "$scope:top_${row.song.videoId}_$index"
+                                    is SearchResult.Track -> "$scope:track_${row.song.videoId}_$index"
+                                    is SearchResult.Browse -> "$scope:browse_${row.item.browseId}_$index"
                                 }
                             },
                             contentType = { _, row -> row.lazyContentType() },
@@ -483,12 +486,43 @@ internal data class SearchPresentation(
  * The unfiltered page is useful only when its mixed result types are readable at a glance.
  */
 private const val APPLE_MUSIC_VIDEO_PREFIX = "apple:mv:"
+
+/**
+ * The one row named exactly what was typed, in the order Apple weighs them:
+ * the song of that name first, then a playlist, album or station, and an
+ * artist last — a query that is a song title also matches the tribute acts
+ * named after it, and those are never what was meant. Each kind keeps the
+ * catalogue's own ranking, so the first match of a kind is its best one.
+ * Nothing is promoted when the promoted song at the top already is that match.
+ */
+internal fun exactTopResult(
+    rows: List<SearchResult>,
+    topResult: SearchResult.TopTrack?,
+    query: String,
+): SearchResult? {
+    val key = searchMatchKey(query)
+    if (key.isEmpty()) return null
+    if (topResult != null && searchMatchKey(topResult.song.title) == key) return null
+    rows.firstOrNull { it is SearchResult.Track && searchMatchKey(it.song.title) == key }?.let { return it }
+    val named = rows.filterIsInstance<SearchResult.Browse>().filter {
+        it.item.type != BrowseType.PODCAST && searchMatchKey(it.item.title) == key
+    }
+    return named.firstOrNull { it.item.type != BrowseType.ARTIST } ?: named.firstOrNull()
+}
+
+/** Case, accents' spacing and punctuation do not decide whether a title is what was typed. */
+internal fun searchMatchKey(text: String): String =
+    text.lowercase().filter { it.isLetterOrDigit() || it.isWhitespace() }.trim().replace(Regex("\\s+"), " ")
 private const val APPLE_STATION_PREFIX = "apple:station:"
 private const val APPLE_CURATOR_PREFIX = "apple:curator:"
 private const val APPLE_MULTIROOM_PREFIX = "apple:multiroom:"
 private const val APPLE_VIDEO_EXTRA_PREFIX = "apple:videoextra:"
 
-internal fun searchPresentation(rows: List<SearchResult>, filter: SearchFilter): SearchPresentation {
+internal fun searchPresentation(
+    rows: List<SearchResult>,
+    filter: SearchFilter,
+    query: String = "",
+): SearchPresentation {
     val tracks = mutableListOf<Song>()
     var topResult: SearchResult.TopTrack? = null
     val songs = mutableListOf<SearchResult>()
@@ -542,7 +576,14 @@ internal fun searchPresentation(rows: List<SearchResult>, filter: SearchFilter):
             SearchSection("Categories", categories),
             SearchSection("Video Extras", videoExtras),
             SearchSection("More", more),
-        ).filter { it.rows.isNotEmpty() }
+        ).filter { it.rows.isNotEmpty() }.let { catalogue ->
+            // Apple leads the All page with what you typed: a playlist, album,
+            // artist or station named exactly that comes first, whatever its
+            // kind, instead of waiting below every artist row. It also stays
+            // in its own section, as it does in Apple Music.
+            val exact = exactTopResult(rows, topResult, query)
+            if (exact == null) catalogue else listOf(SearchSection("Top Results", listOf(exact))) + catalogue
+        }
     } else {
         listOf(SearchSection(null, rows))
     }
@@ -856,6 +897,7 @@ private fun TypeaheadSongRow(
             AsyncImage(
                 model = song.artworkAt(ROW_ART_PX),
                 contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier
                     .size(52.dp)
                     .clip(RoundedCornerShape(8.dp))
@@ -967,6 +1009,7 @@ private fun RecentSearchEntityRow(
             AsyncImage(
                 model = entity.artworkUrl,
                 contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 modifier = Modifier
                     .size(52.dp)
                     .clip(RoundedCornerShape(8.dp))
@@ -1402,6 +1445,11 @@ private fun CatalogueCard(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
+                )
+                com.music.bitchord.ui.components.AppleMotionArtwork(
+                    url = item.motionArtworkUrl,
+                    modifier = Modifier.matchParentSize(),
+                    appleAnimates = item.motionInLists,
                 )
             }
         }
