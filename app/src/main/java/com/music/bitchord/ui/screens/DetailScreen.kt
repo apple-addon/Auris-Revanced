@@ -1855,8 +1855,8 @@ private fun AppleReleaseHeader(
                         // stays underneath until the first frame lands, so a
                         // slow decode is a still cover rather than a hole.
                         canvas?.let { clip ->
-                            CanvasArtworkPlayer(
-                                canvas = clip,
+                            HeaderClip(
+                                clip = clip,
                                 isPlaying = headerVisible,
                                 modifier = Modifier.matchParentSize(),
                             )
@@ -2870,8 +2870,8 @@ private fun PageBackground(
             // the header's visibility rather than the page's: paused once
             // scrolled away and resumed when it comes back.
             canvas?.let { clip ->
-                CanvasArtworkPlayer(
-                    canvas = clip,
+                HeaderClip(
+                    clip = clip,
                     isPlaying = headerVisible,
                     modifier = Modifier.matchParentSize(),
                 )
@@ -3996,3 +3996,38 @@ private fun List<Song>.playtime(): String? {
         else -> stringResource(R.string.hours_minutes_short, (minutes / 60).toInt(), (minutes % 60).toInt())
     }
 }
+
+
+/**
+ * A square page header's motion artwork, at the header's own size.
+ *
+ * Without a size the clip player forced the highest rendition (H.264 1080p at
+ * about 10 Mbps, ~5 MB before the first 4 s segment could play), so an opened
+ * page sat on its still cover for seconds on mobile data. At the header's
+ * size it uses the list rule, the same rendition the page's card prefetched
+ * (see CanvasCache.prefetchOpening), and starts from those bytes when the
+ * card was on screen. The full player is kept, rather than the list one,
+ * for the header's scale and fade on arrival.
+ */
+@androidx.compose.runtime.Composable
+private fun HeaderClip(
+    clip: com.music.bitchord.data.canvas.CanvasArtwork,
+    isPlaying: Boolean,
+    modifier: Modifier,
+) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val px = with(androidx.compose.ui.platform.LocalDensity.current) {
+            maxOf(maxWidth, maxHeight).roundToPx()
+        }
+        com.music.bitchord.ui.player.AndroidCanvasArtworkPlayer(
+            canvas = clip,
+            isPlaying = isPlaying,
+            modifier = Modifier.matchParentSize(),
+            maxVideoPx = headerClipPx(px),
+        )
+    }
+}
+
+/** The list clips' size rule (ApplePageHeader.listClipPx), so renditions match. */
+private fun headerClipPx(px: Int): Int = (px * 5 / 4).coerceIn(360, 1080)
+

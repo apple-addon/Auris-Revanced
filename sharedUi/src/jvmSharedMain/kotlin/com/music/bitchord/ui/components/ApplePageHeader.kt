@@ -30,6 +30,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.ui.player.PlayerPlatform
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -299,6 +301,18 @@ fun AppleMotionArtwork(
     val token = androidx.compose.runtime.remember(url) { Any() }
     var settled by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableStateOf(false) }
     val pageSettled = androidx.compose.runtime.rememberUpdatedState(com.music.bitchord.ui.LocalPageSettled.current)
+    // How much of the card is on screen, in coarse steps (see [visibilityLevel])
+    // so a scroll does not recompose it every frame. A card peeking in at the
+    // edge of a carousel used to take the one hero slot first, and the card
+    // in the middle stayed still until the peeking one was gone (2026-12-09
+    // recording: A-List Pop still for ~5 s).
+    var visible by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableIntStateOf(0) }
+    var clipPx by androidx.compose.runtime.remember(url) { androidx.compose.runtime.mutableIntStateOf(0) }
+    // The clip's opening is fetched as soon as any of the card shows (the
+    // next hero peeking in included), so it starts from local bytes.
+    androidx.compose.runtime.LaunchedEffect(url, clipPx, visible > 0) {
+        if (clipPx > 0 && visible > 0) PlayerPlatform.host.prefetchMotionClip(url, clipPx)
+    }
     androidx.compose.runtime.LaunchedEffect(url, mode) {
         kotlinx.coroutines.delay(MOTION_SETTLE_MS)
         // Not while the page is still sliding in, either: arriving back on
@@ -309,18 +323,33 @@ fun AppleMotionArtwork(
         // remaining long frames in a scroll.
         androidx.compose.runtime.snapshotFlow { com.music.bitchord.ui.ScrollActivity.active }
             .first { !it }
-        // "Like Apple" plays one hero and a couple of list covers at once, as
-        // Apple does. Each clip is a decoder plus a TextureView, and every new
-        // video frame redraws the whole window; four clips out of phase kept
-        // Home redrawing at the panel's full 120 Hz. "All animated" is not
-        // limited: it is the mode that asks for every clip.
-        if (mode == com.music.bitchord.ui.player.AnimatedArtwork.APPLE) {
-            (if (prominent) HeroClipBudget else ListClipBudget).acquire(token)
+        try {
+            while (true) {
+                androidx.compose.runtime.snapshotFlow { visible }.first { it >= VISIBLE_START }
+                // "Like Apple" plays one hero and a couple of list covers at
+                // once, as Apple does. Each clip is a decoder plus a surface,
+                // and every new video frame redraws the whole window; four
+                // clips out of phase kept Home redrawing at the panel's full
+                // 120 Hz. "All animated" is not limited: it is the mode that
+                // asks for every clip.
+                if (mode == com.music.bitchord.ui.player.AnimatedArtwork.APPLE) {
+                    (if (prominent) HeroClipBudget else ListClipBudget).acquire(token)
+                }
+                if (visible >= VISIBLE_START) {
+                    // One tile at a time, a few frames apart, rather than
+                    // every tile on the page in the same frame.
+                    MotionStarts.awaitTurn()
+                    settled = true
+                    androidx.compose.runtime.snapshotFlow { visible }.first { it <= VISIBLE_STOP }
+                    settled = false
+                }
+                ListClipBudget.release(token)
+                HeroClipBudget.release(token)
+            }
+        } finally {
+            ListClipBudget.release(token)
+            HeroClipBudget.release(token)
         }
-        // One tile at a time, a few frames apart, rather than every tile on
-        // the page in the same frame.
-        MotionStarts.awaitTurn()
-        settled = true
     }
     androidx.compose.runtime.DisposableEffect(token) {
         onDispose {
@@ -350,24 +379,50 @@ fun AppleMotionArtwork(
             }
         }
     }
-    if (!settled || stopped) return
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
-        val px = with(androidx.compose.ui.platform.LocalDensity.current) {
-            maxOf(maxWidth, maxHeight).roundToPx()
+    Box(
+        modifier.onGloballyPositioned { coords ->
+            val size = coords.size
+            if (size.width <= 0 || size.height <= 0) return@onGloballyPositioned
+            val shown = coords.boundsInWindow()
+            val fraction = (shown.width * shown.height) / (size.width.toFloat() * size.height)
+            val level = visibilityLevel(fraction)
+            if (level != visible) visible = level
+            val px = listClipPx(maxOf(size.width, size.height))
+            if (px != clipPx) clipPx = px
+        },
+    ) {
+        if (settled && !stopped && clipPx > 0) {
+            CanvasArtworkPlayer(
+                canvas = CanvasArtwork(url = url),
+                // Held on its last frame while a list moves; see ScrollActivity.
+                isPlaying = !com.music.bitchord.ui.ScrollActivity.active,
+                modifier = Modifier.matchParentSize(),
+                // A little over the card's own size, so it stays sharp. The
+                // prefetch above asked for this same size.
+                maxVideoPx = clipPx,
+            )
         }
-        CanvasArtworkPlayer(
-            canvas = CanvasArtwork(url = url),
-            // Held on its last frame while a list moves; see ScrollActivity.
-            isPlaying = !com.music.bitchord.ui.ScrollActivity.active,
-            modifier = Modifier.matchParentSize(),
-            // A little over the card's own size, so it stays sharp.
-            maxVideoPx = (px * 5 / 4).coerceIn(LIST_CLIP_MIN_PX, LIST_CLIP_MAX_PX),
-        )
     }
 }
 
+/** 0 off screen, 1 a sliver, 2 under 60 %, 3 at least 60 % of the card shown. */
+private fun visibilityLevel(fraction: Float): Int = when {
+    fraction >= 0.6f -> 3
+    fraction >= 0.4f -> 2
+    fraction > 0f -> 1
+    else -> 0
+}
 
-private const val MOTION_SETTLE_MS = 400L
+/** Start at 60 % shown, stop under 40 %: a carousel's middle card, not its edges. */
+private const val VISIBLE_START = 3
+private const val VISIBLE_STOP = 1
+
+private fun listClipPx(cardPx: Int): Int = (cardPx * 5 / 4).coerceIn(LIST_CLIP_MIN_PX, LIST_CLIP_MAX_PX)
+
+
+// Was 400 ms; the page-slide and scroll checks are what keep flings smooth,
+// and with the opening prefetched a clip now starts as soon as it may.
+private const val MOTION_SETTLE_MS = 150L
 
 /** Spaces list clips' starts out; see [AppleMotionArtwork]. */
 private object MotionStarts {

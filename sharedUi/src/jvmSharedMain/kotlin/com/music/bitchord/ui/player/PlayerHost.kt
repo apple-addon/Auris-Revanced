@@ -61,6 +61,12 @@ interface PlayerHost {
     @Composable
     fun rememberFlowVideo(square: Boolean): CanvasArtwork? = null
 
+    /**
+     * Fetches the opening of a list clip ahead of its start (playlists, init
+     * and first segment) at the rendition a [maxVideoPx] list clip plays.
+     */
+    fun prefetchMotionClip(url: String, maxVideoPx: Int) {}
+
     /** The system output level the player's volume bar drives, if it drives one. */
     val volume: SystemVolume
 

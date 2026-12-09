@@ -340,8 +340,13 @@ internal fun AndroidCanvasArtworkPlayer(
                         // A card in a list asks for the rendition its size
                         // needs; a page header or the player keeps the best.
                         if (maxVideoPx != null) {
-                            setForceHighestSupportedBitrate(false)
+                            // The list rule (see CanvasCache.listClipRendition):
+                            // one fixed rendition, the one a card of this size
+                            // prefetched, so an opened page's header can start
+                            // from the bytes its card already fetched.
+                            setForceHighestSupportedBitrate(true)
                             setMaxVideoSize(maxVideoPx, maxVideoPx)
+                            setMaxVideoBitrate(CanvasCache.LIST_CLIP_MAX_BITRATE)
                         } else {
                             setForceHighestSupportedBitrate(true)
                         }
@@ -1216,6 +1221,14 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
                     .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
                     .setPreferredVideoMimeType(MimeTypes.VIDEO_H264)
                     .setMaxVideoSize(maxVideoPx, maxVideoPx)
+                    // One fixed rendition, the one CanvasCache.prefetchOpening
+                    // cached: the best H.264 under the card's size and the
+                    // list bitrate cap. Adaptive selection started from a
+                    // bandwidth guess, so the first frame came from a
+                    // rendition nobody had fetched (and often jumped in
+                    // quality a few seconds later).
+                    .setMaxVideoBitrate(CanvasCache.LIST_CLIP_MAX_BITRATE)
+                    .setForceHighestSupportedBitrate(true)
                     .build()
                 val item = MediaItem.Builder().setUri(url)
                 mimeTypeOf(url)?.let { item.setMimeType(it) }
@@ -1226,6 +1239,7 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() {
+                Log.d(TAG, "list clip first frame ${url.takeLast(24)} @${maxVideoPx}px")
                 shown = true
             }
         }

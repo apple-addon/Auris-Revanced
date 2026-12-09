@@ -142,6 +142,9 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     @Composable
     override fun CanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) = AndroidCanvasVideo(spec, modifier)
 
+    override fun prefetchMotionClip(url: String, maxVideoPx: Int) =
+        com.music.bitchord.data.canvas.CanvasCache.prefetchOpening(url, maxVideoPx)
+
     @Composable
     override fun rememberRemoteArtworkUrl(song: Song?): String? =
         com.music.bitchord.ui.components.rememberRemoteArtworkUrl(song)
