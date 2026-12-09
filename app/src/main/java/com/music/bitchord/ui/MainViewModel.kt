@@ -180,15 +180,30 @@ enum class SearchSource {
          */
         private val catalogueOrder = listOf(APPLE, SPOTIFY, YOUTUBE)
 
+        /**
+         * Apple is offered only while the Providers section points the Source
+         * axis at Apple; otherwise the app never searches Apple at all.
+         */
+        private fun catalogues(): List<SearchSource> =
+            if (AppSettings.appleSourceSelected) catalogueOrder else catalogueOrder - APPLE
+
+        /** [selected] itself when it may be searched now, else the first allowed catalogue. */
+        fun allowed(selected: SearchSource): SearchSource = when {
+            selected == LIBRARY || selected in catalogues() -> selected
+            AppSettings.providerAxes.value.source == MusicProvider.SPOTIFY -> SPOTIFY
+            else -> YOUTUBE
+        }
+
         fun ordered(selected: SearchSource): List<SearchSource> {
-            if (selected == LIBRARY) return catalogueOrder + LIBRARY
-            return listOf(selected) + catalogueOrder.filter { it != selected } + LIBRARY
+            val current = allowed(selected)
+            if (current == LIBRARY) return catalogues() + LIBRARY
+            return listOf(current) + catalogues().filter { it != current } + LIBRARY
         }
 
         /** Fixed navigation cycle; unlike the selector, it never reorders under a tap. */
         fun next(selected: SearchSource): SearchSource {
-            val cycle = catalogueOrder + LIBRARY
-            return cycle[(cycle.indexOf(selected) + 1) % cycle.size]
+            val cycle = catalogues() + LIBRARY
+            return cycle[(cycle.indexOf(allowed(selected)) + 1) % cycle.size]
         }
     }
 }
@@ -1274,8 +1289,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // The rule belongs to Apple's look: with the look off, the app is
         // Auris's again and it plays what it has always played.
         if (!AppSettings.appleCatalogueOnly) return songs
-        val kept = songs.filter { isAppleRow(it) }
-        return kept.ifEmpty { songs }
+        // Empty when none of them is Apple's: the caller says so instead of
+        // playing them (returning the whole list here made the rule a no-op
+        // for exactly the lists it exists for).
+        return songs.filter { isAppleRow(it) }
     }
 
     private val _appleGenres =
@@ -3718,6 +3735,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (AppSettings.providerAxes.value.source == MusicProvider.APPLE) {
             _searchSource.value = SearchSource.APPLE
         }
+        // Moving Source off Apple in Providers takes the search tab off Apple
+        // with it: Apple is searched only while it is the chosen source.
+        viewModelScope.launch {
+            AppSettings.providerAxes.collect {
+                if (_searchSource.value == SearchSource.APPLE && !AppSettings.appleSourceSelected) {
+                    setSearchSource(SearchSource.APPLE)
+                }
+            }
+        }
         startSearchPipeline()
         startSuggestPipeline()
         startTypeaheadMediaPipeline()
@@ -5068,7 +5094,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * the source just picked, so flipping is a way to compare the two rather
      * than a reset.
      */
-    fun setSearchSource(source: SearchSource) {
+    fun setSearchSource(requested: SearchSource) {
+        val source = SearchSource.allowed(requested)
         if (_searchSource.value == source) return
         _searchSource.value = source
         _suggestions.value = emptyList()

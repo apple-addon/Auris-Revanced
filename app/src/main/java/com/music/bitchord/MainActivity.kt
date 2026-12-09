@@ -2070,7 +2070,16 @@ private fun BitChordApp(
             scope.launch {
                 // One build per session: the screen shows this same list,
                 // so what plays is never a different mix.
-                val built = viewModel.ensureFlowTracks()
+                val mixed = viewModel.ensureFlowTracks()
+                // "Only Apple Music tracks" holds for Flow too: it starts the
+                // player directly, not through playFrom's filter.
+                val built = viewModel.keepOnlyAppleRows(mixed)
+                if (mixed.isNotEmpty() && built.isEmpty()) {
+                    if (request == playRequestGeneration) {
+                        showQueueNotice(context.getString(R.string.apple_only_catalogue_nothing))
+                    }
+                    return@launch
+                }
                 val tracks = if (shuffled) built.shuffled() else built
                 if (tracks.isEmpty()) {
                     if (request == playRequestGeneration) {
@@ -2108,6 +2117,11 @@ private fun BitChordApp(
     val addToQueue: (Song) -> Unit = { song ->
         scope.launch {
             if (refusedByHost()) return@launch
+            if (AppSettings.appleCatalogueOnly && !viewModel.isAppleRow(song)) {
+                // "Only Apple Music tracks": not queued, and said so.
+                showQueueNotice(context.getString(R.string.apple_only_catalogue_nothing))
+                return@launch
+            }
             // The end of what the user queued, not the end of the queue: a song
             // asked for by name outranks whatever AutoPlay lined up behind it.
             controller?.let {
@@ -2140,6 +2154,11 @@ private fun BitChordApp(
     val playNext: (Song) -> Unit = { song ->
         scope.launch {
             if (refusedByHost()) return@launch
+            if (AppSettings.appleCatalogueOnly && !viewModel.isAppleRow(song)) {
+                // "Only Apple Music tracks": not queued, and said so.
+                showQueueNotice(context.getString(R.string.apple_only_catalogue_nothing))
+                return@launch
+            }
             controller?.let {
                 if (ListenTogether.state.value.inParty) {
                     val upcoming = (it.mediaItemCount - (it.currentMediaItemIndex + 1)).coerceAtLeast(0)
@@ -2244,7 +2263,12 @@ private fun BitChordApp(
      * shut, the current track carries on — so the count is said out loud, the
      * same way a batch download is.
      */
-    val queueSongs: (List<Song>, Boolean) -> Unit = { songs, next ->
+    val queueSongs: (List<Song>, Boolean) -> Unit = queue@{ requested, next ->
+        val songs = viewModel.keepOnlyAppleRows(requested)
+        if (requested.isNotEmpty() && songs.isEmpty()) {
+            showQueueNotice(context.getString(R.string.apple_only_catalogue_nothing))
+            return@queue
+        }
         if (songs.isNotEmpty()) {
             scope.launch {
                 if (refusedByHost()) return@launch

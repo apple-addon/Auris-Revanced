@@ -1,6 +1,8 @@
 package com.music.bitchord.playback
 
 import com.music.bitchord.data.RatingTarget
+import com.music.bitchord.data.apple.song
+import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.QueueTier
@@ -101,13 +103,73 @@ suspend fun loadAutoplayTracks(
     existing: List<Song>,
     seedSong: Song,
     limit: Int = MAX_QUEUED_AUTOPLAY,
-): Result<List<Song>> = loadAutoplayTracks(
-    existing = existing,
-    seedSong = seedSong,
-    limit = limit,
-    radio = { YtMusicRepository.radio(it) },
-    resolve = { RatingTarget.resolve(it) },
-)
+): Result<List<Song>> {
+    val settings = com.music.bitchord.data.settings.AppSettings
+    val appleOnly = settings.appleCatalogueOnly
+    // Recommendations on Apple: AutoPlay is the seed's own Apple station, the
+    // queue Apple would play after it. A seed Apple holds no station for
+    // falls back to the YouTube radio, unless the app is kept to Apple's
+    // catalogue, where nothing else may be queued.
+    if (settings.providerAxes.value.recommendation ==
+        com.music.bitchord.data.settings.MusicProvider.APPLE
+    ) {
+        val apple = try {
+            appleStationAutoplay(seedSong)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            TrackLog.w("BitChord", "Apple AutoPlay failed: ${e.message}", about = seedSong.videoId)
+            null
+        }
+        if (apple != null || appleOnly) {
+            val extra = QueueBuilder.extend(existing, apple.orEmpty(), limit)
+                .filterNot(settings::isSongBlocked)
+            if (extra.isNotEmpty() || appleOnly) {
+                return Result.success(extra.map { it.asAutoplayAfter(seedSong) })
+            }
+        }
+    }
+    val result = loadAutoplayTracks(
+        existing = existing,
+        seedSong = seedSong,
+        limit = limit,
+        radio = { YtMusicRepository.radio(it) },
+        resolve = { RatingTarget.resolve(it) },
+    )
+    if (!appleOnly) return result
+    // "Only Apple Music tracks": nothing from another catalogue is queued.
+    return result.map { rows -> rows.filter(::isAppleRow) }
+}
+
+/** The songs of [seed]'s Apple station, or null when Apple has none for it. */
+private suspend fun appleStationAutoplay(seed: Song): List<Song>? {
+    val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return null
+    val (configId, trackId) =
+        com.music.bitchord.data.sources.SourceRegistry.parseTrackKey(seed.videoId) ?: return null
+    if (configId != handle.configId) return null
+    val station = com.music.bitchord.data.apple.AppleCatalogue
+        .stationForSong(handle.baseUrl, trackId).getOrNull() ?: return null
+    if (station.id.isBlank()) return null
+    val items = com.music.bitchord.data.apple.AppleSources
+        .stationTracks(handle, station.id).getOrNull().orEmpty()
+    return items
+        .map { it.song(handle.configId) }
+        .filter { it.videoId != seed.videoId && it.title.isNotBlank() }
+        .ifEmpty { null }
+}
+
+private fun isAppleRow(song: Song): Boolean {
+    val parsed = com.music.bitchord.data.sources.SourceRegistry.parseTrackKey(song.videoId) ?: return false
+    return com.music.bitchord.data.apple.AppleManifestLocator.isAppleConfigCached(parsed.first) == true
+}
+
+private fun Song.asAutoplayAfter(seedSong: Song): Song =
+    copy(
+        radioName = seedSong.radioName,
+        playbackSource = seedSong.playbackSource,
+        playbackSourceType = seedSong.playbackSourceType,
+        playbackSourceId = seedSong.playbackSourceId,
+    ).asQueueEntry(QueueTier.AUTOPLAY)
 
 /** [loadAutoplayTracks], with the catalogue calls supplied so the radio boundary can be tested. */
 internal suspend fun loadAutoplayTracks(

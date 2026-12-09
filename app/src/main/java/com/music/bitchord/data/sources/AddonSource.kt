@@ -107,8 +107,23 @@ class AddonSource(
      */
     private suspend fun admitted(what: String): Boolean {
         if (shutOut(what)) return false
+        if (appleWithheld(what)) return false
         client.manifest().getOrNull()?.let(::recordPolicy)
         return !shutOut(what)
+    }
+
+    /**
+     * The Apple Music manifest answers searches and streams only while the
+     * Providers section points the Source axis at Apple. With another source
+     * chosen, nothing in the app (search tab, cross-source matching, the
+     * lossless second look) asks Apple; an Apple row is found on the chosen
+     * source by name instead, like any track whose own source cannot serve.
+     */
+    private suspend fun appleWithheld(what: String): Boolean {
+        if (com.music.bitchord.data.settings.AppSettings.appleSourceSelected) return false
+        if (!com.music.bitchord.data.apple.AppleManifestLocator.isAppleConfig(config.id)) return false
+        TrackLog.d(TAG, "${config.displayName}: Source is not Apple in Providers; not asking it for $what")
+        return true
     }
 
     private fun recordPolicy(manifest: AddonManifest) =
