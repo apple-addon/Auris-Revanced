@@ -4,6 +4,7 @@ import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.sources.addon.AddonClient
 import com.music.bitchord.data.sources.addon.AddonManifest
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -165,7 +166,13 @@ object AppleCatalogue {
             listOf("library", collection),
             mapOf("offset" to offset.toString(), "limit" to limit.toString()),
             AppleLibraryPage.serializer(),
+            // The first page is what a library list opens on.
+            keepAs = if (offset == 0) "library-$collection-$limit" else null,
         )
+
+    /** The first page of [library] as it was last read, for a first frame. */
+    suspend fun keptLibrary(baseUrl: String, collection: String, limit: Int): AppleLibraryPage? =
+        kept(baseUrl, "library-$collection-$limit", AppleLibraryPage.serializer(), KEPT_PAGE_MAX_AGE_MS)
 
     /**
      * Every page of one library collection, not just the first.
@@ -230,12 +237,24 @@ object AppleCatalogue {
             val page = libraryTracks(baseUrl, collection, collectionId, offset, pageSize)
                 .getOrElse { failure -> return Result.failure(failure) }
             out += page.tracks
-            if (!page.hasMore || page.tracks.isEmpty()) return Result.success(out)
             val next = page.nextOffset ?: (offset + page.tracks.size)
-            if (next <= offset) return Result.success(out)
+            if (!page.hasMore || page.tracks.isEmpty() || next <= offset) {
+                keptPageName("libtracks-$collection", collectionId)?.let { name ->
+                    withContext(Dispatchers.IO) {
+                        keep(baseUrl, name, json.encodeToString(AppleLibraryPage.serializer(), AppleLibraryPage(tracks = out)))
+                    }
+                }
+                return Result.success(out)
+            }
             offset = next
         }
     }
+
+    /** A library playlist's or album's tracks as they were last opened. */
+    suspend fun keptLibraryTracks(baseUrl: String, collection: String, collectionId: String): List<AppleItem>? =
+        keptPageName("libtracks-$collection", collectionId)?.let {
+            kept(baseUrl, it, AppleLibraryPage.serializer(), KEPT_PAGE_MAX_AGE_MS)?.tracks
+        }
 
     /**
      * Apple's album, playlist or artist page, as rows.
@@ -264,7 +283,14 @@ object AppleCatalogue {
             listOf("catalog", kind, id),
             emptyMap(),
             AppleRecommendationResponse.serializer(),
+            keepAs = keptPageName("catalog-$kind", id),
         )
+
+    /** An album, playlist or artist page as it was last opened, for a first frame. */
+    suspend fun keptCatalogDetail(baseUrl: String, kind: String, id: String): AppleRecommendationResponse? =
+        keptPageName("catalog-$kind", id)?.let {
+            kept(baseUrl, it, AppleRecommendationResponse.serializer(), KEPT_PAGE_MAX_AGE_MS)
+        }
 
     /**
      * Apple's own search, over the catalogue the listener chose.
@@ -552,7 +578,12 @@ object AppleCatalogue {
             listOf("search", "genres"),
             mapOf("limit" to limit.toString()),
             AppleGenreList.serializer(),
+            keepAs = "genres-$limit",
         ).map { it.genres }
+
+    /** [genres] as they were last read: the wall is drawn from this at once. */
+    suspend fun keptGenres(baseUrl: String, limit: Int = 50): List<AppleGenre>? =
+        kept(baseUrl, "genres-$limit", AppleGenreList.serializer(), KEPT_PAGE_MAX_AGE_MS)?.genres
 
     /**
      * The New page's rows and the directory beneath them, as the addon
@@ -828,6 +859,32 @@ object AppleCatalogue {
     /** A kept answer older than this is not drawn: it is no longer "last time". */
     private const val KEPT_MAX_AGE_MS = 24 * 60 * 60 * 1000L
 
+    /**
+     * Library lists, opened pages and the genre wall. These are drawn first
+     * and replaced by the fresh answer a moment later, so a week-old copy is
+     * still a better first frame than a skeleton.
+     */
+    private const val KEPT_PAGE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000L
+
+    /** Opened pages kept per addon; the oldest go first. */
+    private const val KEPT_PAGES_MAX = 300
+
+    /** A file-safe name for one page's copy, or null for an id that is not one. */
+    private fun keptPageName(prefix: String, id: String): String? =
+        id.takeIf { it.isNotBlank() && it.length <= 120 }
+            ?.let { "page~$prefix-" + it.replace(Regex("[^A-Za-z0-9._-]"), "_") }
+
+    private val keepWrites = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Drops the oldest page copies once there are more than [KEPT_PAGES_MAX]. */
+    private fun prunePages(dir: java.io.File) {
+        val pages = dir.listFiles { file -> file.name.startsWith("page~") } ?: return
+        if (pages.size <= KEPT_PAGES_MAX) return
+        pages.sortedBy { it.lastModified() }
+            .take(pages.size - KEPT_PAGES_MAX)
+            .forEach { it.delete() }
+    }
+
     /** Per addon, by a hash: the address carries the listener's own token. */
     private fun keptFile(baseUrl: String, name: String): java.io.File? {
         val dir = keepDir ?: return null
@@ -850,6 +907,9 @@ object AppleCatalogue {
                 target.writeText(text)
                 temp.delete()
             }
+            if (name.startsWith("page~") && keepWrites.incrementAndGet() % 25 == 0) {
+                target.parentFile?.let(::prunePages)
+            }
         }
     }
 
@@ -858,10 +918,11 @@ object AppleCatalogue {
         baseUrl: String,
         name: String,
         serializer: kotlinx.serialization.KSerializer<T>,
+        maxAgeMs: Long = KEPT_MAX_AGE_MS,
     ): T? = withContext(Dispatchers.IO) {
         val file = keptFile(baseUrl, name) ?: return@withContext null
         if (!file.isFile) return@withContext null
-        if (System.currentTimeMillis() - file.lastModified() !in 0 until KEPT_MAX_AGE_MS) {
+        if (System.currentTimeMillis() - file.lastModified() !in 0 until maxAgeMs) {
             return@withContext null
         }
         runCatching { json.decodeFromString(serializer, file.readText()) }.getOrNull()
@@ -879,6 +940,52 @@ object AppleCatalogue {
     suspend fun keptInternationalStations(baseUrl: String, limit: Int = 12): List<AppleStation>? =
         kept(baseUrl, "radio-international-$limit", AppleStationList.serializer())?.stations
 
+    /**
+     * Requests on their way, by address. A second caller for the same address
+     * waits for the first one's answer instead of asking again.
+     *
+     * The call itself runs here rather than in the caller's coroutine. OkHttp's
+     * blocking call cannot be interrupted by a cancelled coroutine, so a screen
+     * that had moved on (a new search, a page closed) still waited for its old
+     * request to finish before its next one could start: Apple's type-ahead
+     * search and the Search key's search of the same words were paid for one
+     * after the other. Now the caller stops waiting at once and the old answer
+     * still lands for whoever asks for it next.
+     */
+    private val flights = ConcurrentHashMap<String, kotlinx.coroutines.Deferred<String>>()
+    private val flightScope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + Dispatchers.IO,
+    )
+
+    /** Carries a cancellation out through [runCatching], which would keep it. */
+    private class CancellationRethrow(override val cause: kotlinx.coroutines.CancellationException) :
+        RuntimeException(cause)
+
+    private suspend fun fetchText(url: String): String {
+        val flight = flights[url] ?: run {
+            val fresh = flightScope.async(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+                val request = Request.Builder().url(url).get().build()
+                http.newCall(request).execute().use { response ->
+                    val text = response.body?.string().orEmpty()
+                    if (!response.isSuccessful) {
+                        throw AppleException("Apple Music request failed (${response.code})")
+                    }
+                    text
+                }
+            }
+            val earlier = flights.putIfAbsent(url, fresh)
+            if (earlier != null) {
+                fresh.cancel()
+                earlier
+            } else {
+                fresh.invokeOnCompletion { flights.remove(url, fresh) }
+                fresh.start()
+                fresh
+            }
+        }
+        return flight.await()
+    }
+
     private suspend fun <T> get(
         baseUrl: String,
         segments: List<String>,
@@ -887,19 +994,18 @@ object AppleCatalogue {
         keepAs: String? = null,
     ): Result<T> = withContext(Dispatchers.IO) {
         runCatching {
-            val request = Request.Builder()
-                .url(endpoint(baseUrl, segments, params))
-                .get()
-                .build()
-            http.newCall(request).execute().use { response ->
-                val text = response.body?.string().orEmpty()
-                if (!response.isSuccessful) {
-                    throw AppleException("Apple Music request failed (${response.code})")
-                }
-                json.decodeFromString(serializer, text).also {
-                    if (keepAs != null) keep(baseUrl, keepAs, text)
-                }
+            val text = try {
+                fetchText(endpoint(baseUrl, segments, params))
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                // This caller has moved on. It stops here; it is not handed a
+                // "failed" answer it might draw.
+                throw CancellationRethrow(cancelled)
             }
+            json.decodeFromString(serializer, text).also {
+                if (keepAs != null) keep(baseUrl, keepAs, text)
+            }
+        }.onFailure { failure ->
+            if (failure is CancellationRethrow) throw failure.cause
         }.onFailure { failure ->
             if (failure !is kotlinx.coroutines.CancellationException) {
                 TrackLog.d(TAG, "GET ${segments.joinToString("/")} failed: ${failure.message}")

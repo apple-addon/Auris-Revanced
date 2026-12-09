@@ -961,6 +961,15 @@ private fun BitChordApp(
             viewModel.ensureAppleBrowseLoaded()
         }
     }
+    // The search page's genre wall is one small request. Asked shortly after
+    // launch, once Home has had the network to itself, it is there the first
+    // time Search is opened instead of arriving after it.
+    LaunchedEffect(providerAxes.ui) {
+        if (providerAxes.ui == com.music.bitchord.data.settings.MusicProvider.APPLE) {
+            kotlinx.coroutines.delay(2_000)
+            viewModel.ensureAppleGenresLoaded()
+        }
+    }
     LaunchedEffect(nav.selectedTab) {
         if (nav.selectedTab == TAB_RADIO || nav.showGenres) viewModel.ensureRadioLoaded()
         // Apple's browse page is read the first time its tab is opened, the
@@ -2407,6 +2416,7 @@ private fun BitChordApp(
         if (id != null && type != BrowseType.ARTIST) {
             openBrowseMenu(
                 BrowseTarget(
+                    item = item,
                     browseId = id,
                     title = item.title,
                     subtitle = item.subtitle,
@@ -6214,6 +6224,22 @@ private fun RootPage(
                 },
                 listState = pageDetailListState,
                 contentPadding = listPadding,
+                onItemLongPress = { item ->
+                    val prefix = if (item.kind == "show") {
+                        com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX
+                    } else {
+                        com.music.bitchord.data.apple.AppleSources.TV_MOVIE_PREFIX
+                    }
+                    val card = ShelfItem(
+                        title = item.title,
+                        subtitle = item.subtitle,
+                        thumbnailUrl = if (item.kind == "show") item.artworkURL else item.wideArtworkURL ?: item.artworkURL,
+                        videoId = null,
+                        browseId = prefix + item.id,
+                        description = item.description,
+                    )
+                    pageActions.onBrowseLongPress(card)
+                },
             )
         } else if (page.browseId == "apple:people") {
             ApplePeopleScreen(
@@ -6693,8 +6719,16 @@ private fun RootPage(
                         kind = "library",
                     ),
                 )
-                appleWall + localTiles.filter { tile ->
-                    appleWall.none { it.name.equals(tile.name, ignoreCase = true) }
+                // Only once Apple's wall has settled: drawn earlier, these
+                // four were the whole page for a moment and then got pushed
+                // down by Apple's genres.
+                val wallSettled = viewModel.appleGenresSettled.collectAsStateWithLifecycle().value
+                if (!wallSettled && appleWall.isEmpty()) {
+                    emptyList()
+                } else {
+                    appleWall + localTiles.filter { tile ->
+                        appleWall.none { it.name.equals(tile.name, ignoreCase = true) }
+                    }
                 }
             } else {
                 emptyList()
@@ -6703,10 +6737,10 @@ private fun RootPage(
                 val url = genre.url
                 val room = url?.let { Regex("/multi-room/(\\d+)").find(it) }
                 when {
-                    genre.kind == "library" -> {
-                        nav.selectedTab = TAB_LIBRARY
-                        viewModel.openAppleLibrary(genre.id)
-                    }
+                    // Apple's film and TV catalogue, browsed from Search and
+                    // over it: Back comes back here. Library's TV & Movies
+                    // holds only the titles saved from these pages.
+                    genre.kind == "library" -> viewModel.openAppleLibrary(genre.id)
                     genre.kind == "curator" && genre.id.isNotBlank() ->
                         viewModel.openAppleGenre(genre.id, genre.name, genre.artworkUrl)
                     room != null -> viewModel.openAppleEditorialDestination(
@@ -7443,8 +7477,11 @@ private fun RootOverlays(
         )
     }
     sheets.appleMovie?.let { movie ->
+        val appleSavedVideos by AppSettings.appleSavedVideos.collectAsStateWithLifecycle()
         AppleMovieSheet(
             item = movie,
+            isSaved = appleSavedVideos.any { it.browseId == movie.browseId },
+            onToggleSaved = { AppSettings.toggleAppleSavedVideo(movie) },
             onDismiss = { sheets.appleMovie = null },
             onPlay = {
                 val contentId = movie.browseId
@@ -7756,6 +7793,12 @@ private fun RootOverlays(
         val remote = target.browseId?.startsWith("local:") == false
         val pinnedPlaylists by AppSettings.pinnedPlaylists.collectAsStateWithLifecycle()
         val applePins by AppSettings.applePins.collectAsStateWithLifecycle()
+        val appleSavedVideos by AppSettings.appleSavedVideos.collectAsStateWithLifecycle()
+        // A film or a show can be kept in Library's TV & Movies.
+        val savedVideoId = target.browseId?.takeIf {
+            it.startsWith(com.music.bitchord.data.apple.AppleSources.TV_MOVIE_PREFIX) ||
+                it.startsWith(com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX)
+        }
         // Apple lets an album, artist or playlist be pinned; the old shell
         // only pinned playlists, which left three quarters of the menu dead.
         val pinItem = target.browseId?.let { id ->
@@ -7906,6 +7949,27 @@ private fun RootOverlays(
                         sheets.browseMenu.target = null
                     }
                 },
+            musicActions = savedVideoId == null,
+            isSavedVideo = savedVideoId != null && appleSavedVideos.any { it.browseId == savedVideoId },
+            onToggleSavedVideo = savedVideoId?.let { id ->
+                {
+                    val saved = AppSettings.toggleAppleSavedVideo(
+                        target.item?.takeIf { it.browseId == id } ?: ShelfItem(
+                            title = target.title,
+                            subtitle = target.subtitle,
+                            thumbnailUrl = target.thumbnailUrl,
+                            videoId = null,
+                            browseId = id,
+                        ),
+                    )
+                    Toast.makeText(
+                        context,
+                        if (saved) "Added to TV & Movies" else "Removed from TV & Movies",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    sheets.browseMenu.target = null
+                }
+            },
             isPinned = pinItem != null && applePins.any {
                 (it.browseId ?: it.videoId) == (pinItem.browseId ?: pinItem.videoId)
             },

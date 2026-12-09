@@ -22,6 +22,20 @@ class ModelsTest {
     }
 
     @Test
+    fun appleSquareArtworkIsAskedForAtTheSizeItIsDrawn() {
+        val base = "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/aa/bb/cc/859753179620.jpg"
+        assertEquals("$base/160x160bb.jpg", "$base/600x600bb.jpg".artworkAt(160))
+        assertEquals("$base/480x480cc.webp", "$base/600x600cc.webp".artworkAt(480))
+        // A poster or banner keeps its own shape.
+        assertEquals("$base/1200x675sr.jpg", "$base/1200x675sr.jpg".artworkAt(160))
+        // Apple's generated playlist art has no size in its name.
+        val generated = "https://is1-ssl.mzstatic.com/image/thumb/gen/600x600AM.PDCXS01.jpg?c1=FF&t=QkdN&vkey=1"
+        assertEquals(generated, generated.artworkAt(160))
+        // Not Apple's: the size in a path is left alone.
+        assertEquals("https://example.test/a/600x600bb.jpg", "https://example.test/a/600x600bb.jpg".artworkAt(160))
+    }
+
+    @Test
     fun playerArtworkIsTheSizeOfTheWindowItIsDrawnIn() {
         // A 360dp phone at 3x: the cover is asked for at the width of the
         // screen, not at the largest rung on the ladder.

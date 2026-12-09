@@ -618,6 +618,51 @@ internal object AppleSources {
     suspend fun genres(handle: Handle): Result<List<AppleGenre>> =
         AppleCatalogue.genres(handle.baseUrl)
 
+    // ── Last copies, for a first frame ────────────────────────────────────
+    //
+    // What a list or page held when it was last read, drawn at once while the
+    // fresh answer is asked for (it replaces the copy when it lands). Each is
+    // mapped exactly as its live counterpart is.
+
+    suspend fun keptGenres(handle: Handle): List<AppleGenre>? =
+        AppleCatalogue.keptGenres(handle.baseUrl)
+
+    suspend fun keptCatalogDetail(
+        handle: Handle,
+        kind: String,
+        id: String,
+    ): AppleRecommendationResponse? = AppleCatalogue.keptCatalogDetail(handle.baseUrl, kind, id)
+
+    suspend fun keptLibraryTracks(
+        handle: Handle,
+        collection: String,
+        collectionId: String,
+    ): List<AppleItem>? = AppleCatalogue.keptLibraryTracks(handle.baseUrl, collection, collectionId)
+
+    suspend fun keptLibrarySongPage(handle: Handle, limit: Int = 100): AppleSongPage? =
+        AppleCatalogue.keptLibrary(handle.baseUrl, "songs", limit)?.let { page ->
+            AppleSongPage(
+                items = page.tracks.mapNotNull { item ->
+                    val id = item.catalogId?.takeIf { it.isNotBlank() } ?: item.id
+                    if (id.isBlank() || item.title.isBlank()) null else item.song(handle.configId)
+                },
+                nextOffset = page.followingOffset(0),
+            )
+        }
+
+    /** Playlists, albums or artists, as [libraryPlaylistPage] and its siblings map them. */
+    suspend fun keptLibraryShelfPage(handle: Handle, collection: String, limit: Int = 100): AppleShelfPage? {
+        val page = AppleCatalogue.keptLibrary(handle.baseUrl, collection, limit) ?: return null
+        val items = page.tracks.mapNotNull { item ->
+            when (collection) {
+                "playlists" -> item.libraryPlaylistRow()
+                "albums" -> item.libraryAlbumRow()
+                else -> item.libraryArtistRow()
+            }
+        }
+        return AppleShelfPage(items = items, nextOffset = page.followingOffset(0))
+    }
+
     /**
      * An artist's albums as the shelves its page draws, titled by the caller
      * because the heading is localised and this layer has no resources.

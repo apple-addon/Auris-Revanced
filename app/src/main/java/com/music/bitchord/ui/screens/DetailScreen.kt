@@ -65,7 +65,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -1675,25 +1674,6 @@ private fun AppleLibraryShelfCategory(
                 type = BrowseType.OTHER,
                 hint = stringResource(R.string.apple_library_search_in, page.title),
             )
-        }
-        if (collection == "tv_and_movies") {
-            item(key = "apple-library-category:tvplus") {
-                AppleLibraryCategoryRow(
-                    label = "Apple TV+",
-                    icon = Icons.Rounded.Tv,
-                    onClick = {
-                        onItemClick(
-                            ShelfItem(
-                                title = "Apple TV+",
-                                subtitle = "Apple TV+ catalogue",
-                                thumbnailUrl = null,
-                                videoId = null,
-                                browseId = "apple:tvplus",
-                            ),
-                        )
-                    },
-                )
-            }
         }
         when (val state = page.songs) {
             is UiState.Loading -> detailSkeleton(false)

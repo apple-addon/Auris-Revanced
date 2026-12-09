@@ -1600,6 +1600,13 @@ object AppSettings {
      */
     val applePins = MutableStateFlow<List<ShelfItem>>(emptyList())
 
+    /**
+     * Films and TV the listener saved, newest first: what Library's TV &
+     * Movies page lists. Apple's library API has no type for either (only
+     * music videos), so the list lives on the device, like [applePins].
+     */
+    val appleSavedVideos = MutableStateFlow<List<ShelfItem>>(emptyList())
+
     const val MAX_APPLE_PINS = 6
 
     private val applePinJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -2271,6 +2278,7 @@ object AppSettings {
         )
         pinnedPlaylists.value = readPinnedPlaylists()
         applePins.value = readApplePins()
+        appleSavedVideos.value = readAppleSavedVideos()
         discordToken.value = authStore.discordToken.orEmpty()
         discordUsername.value = prefs.getString(KEY_DISCORD_USERNAME, "").orEmpty()
         discordName.value = prefs.getString(KEY_DISCORD_NAME, "").orEmpty()
@@ -4148,6 +4156,33 @@ object AppSettings {
         return updated.any { it.applePinKey() == key }
     }
 
+    /** Saves or unsaves one film or show, returning whether it is now saved. */
+    fun toggleAppleSavedVideo(item: ShelfItem): Boolean {
+        val key = item.applePinKey() ?: return false
+        val current = appleSavedVideos.value
+        val updated = if (current.any { it.applePinKey() == key }) {
+            current.filterNot { it.applePinKey() == key }
+        } else {
+            listOf(item.copy(motionArtworkUrl = null, motionTallUrl = null)) + current
+        }
+        appleSavedVideos.value = updated
+        runCatching {
+            prefs.edit()
+                .putString(KEY_APPLE_SAVED_VIDEOS, applePinJson.encodeToString(applePinSerializer, updated))
+                .apply()
+        }
+        return updated.any { it.applePinKey() == key }
+    }
+
+    fun isAppleSavedVideo(browseId: String?): Boolean =
+        browseId != null && appleSavedVideos.value.any { it.applePinKey() == browseId }
+
+    private fun readAppleSavedVideos(): List<ShelfItem> {
+        val raw = prefs.getString(KEY_APPLE_SAVED_VIDEOS, null) ?: return emptyList()
+        return runCatching { applePinJson.decodeFromString(applePinSerializer, raw) }
+            .getOrDefault(emptyList())
+    }
+
     fun isApplePinned(item: ShelfItem): Boolean {
         val key = item.applePinKey() ?: return false
         return applePins.value.any { it.applePinKey() == key }
@@ -4428,6 +4463,7 @@ object AppSettings {
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_APPLE_PINS = "apple_pins"
+    private const val KEY_APPLE_SAVED_VIDEOS = "apple_saved_videos"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
     private const val KEY_ANIMATED_ARTWORK = "animated_artwork_mode"
     private const val KEY_REDUCE_PLAYER_MOTION = "reduce_player_motion"

@@ -25,6 +25,8 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +68,11 @@ import java.util.Locale
  * all of them.
  */
 data class BrowseTarget(
+    /**
+     * The card that was held, when it was one: a film or show is saved to
+     * Library as the card itself, so it reopens exactly as it was found.
+     */
+    val item: com.music.bitchord.data.model.ShelfItem? = null,
     /**
      * What to fetch the track list with, or null when there is nothing to
      * fetch: a Local Music album is a grouping of rows already on screen, not
@@ -184,6 +191,15 @@ fun BrowseActionsSheet(
      */
     isPinned: Boolean = false,
     onTogglePin: (() -> Unit)? = null,
+    /** A film or show: saved to, or removed from, Library's TV & Movies. */
+    isSavedVideo: Boolean = false,
+    onToggleSavedVideo: (() -> Unit)? = null,
+    /**
+     * False for a film or a show: there is no track list to play, queue or
+     * download, so those rows are left off rather than offered and doing
+     * nothing.
+     */
+    musicActions: Boolean = true,
     onRename: ((String) -> Unit)? = null,
     /**
      * A collection of the listener's own on this device — a folder — which can
@@ -271,6 +287,7 @@ fun BrowseActionsSheet(
                 HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
             }
 
+            if (musicActions) {
             onPlay?.let { ActionRow(Icons.Rounded.PlayArrow, stringResource(R.string.play), onClick = it) }
             onShuffle?.let { ActionRow(BitChordIcons.Shuffle, stringResource(R.string.shuffle), onClick = it) }
             ActionRow(
@@ -283,7 +300,8 @@ fun BrowseActionsSheet(
                 stringResource(R.string.add_to_queue),
                 onClick = onAddToQueue,
             )
-            onDownloadAll?.let { download ->
+            }
+            onDownloadAll?.takeIf { musicActions }?.let { download ->
                 // Saying which of the three it is, rather than offering the same row
                 // whatever the state — this is where a release is asked for now that
                 // its page's header spends that spot on the search, and a menu that
@@ -340,6 +358,13 @@ fun BrowseActionsSheet(
             }
             onShare?.let {
                 ActionRow(Icons.Rounded.Share, stringResource(R.string.share), onClick = it)
+            }
+            onToggleSavedVideo?.let {
+                ActionRow(
+                    if (isSavedVideo) Icons.Rounded.Remove else Icons.Rounded.Add,
+                    if (isSavedVideo) "Remove from Library" else "Add to Library",
+                    onClick = it,
+                )
             }
             onTogglePin?.let {
                 ActionRow(

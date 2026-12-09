@@ -1,7 +1,10 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.music.bitchord.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,6 +80,8 @@ fun AppleTvPlusScreen(
     listState: LazyListState,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    /** Holding a card: its menu (Add to Library). */
+    onItemLongPress: ((AppleTvPlusItem) -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     val searching = query.isNotBlank()
@@ -171,9 +176,9 @@ fun AppleTvPlusScreen(
                     ) { _, shelf ->
                         val title = shelf.title.replace('\u00A0', ' ').trim()
                         if (title.equals("Featured", ignoreCase = true)) {
-                            TvPlusHeroShelf(shelf = shelf, onItemClick = onItemClick)
+                            TvPlusHeroShelf(shelf = shelf, onItemClick = onItemClick, onItemLongPress = onItemLongPress)
                         } else {
-                            TvPlusShelfRow(shelf = shelf, onItemClick = onItemClick)
+                            TvPlusShelfRow(shelf = shelf, onItemClick = onItemClick, onItemLongPress = onItemLongPress)
                         }
                     }
                 }
@@ -186,6 +191,7 @@ fun AppleTvPlusScreen(
 private fun TvPlusHeroShelf(
     shelf: AppleTvPlusShelf,
     onItemClick: (AppleTvPlusItem) -> Unit,
+    onItemLongPress: ((AppleTvPlusItem) -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth()) {
         AppleSectionHeader(title = shelf.title)
@@ -201,7 +207,10 @@ private fun TvPlusHeroShelf(
                 Column(
                     modifier = Modifier
                         .width(300.dp)
-                        .clickable { onItemClick(item) },
+                        .combinedClickable(
+                            onClick = { onItemClick(item) },
+                            onLongClick = onItemLongPress?.let { { it(item) } },
+                        ),
                 ) {
                     Box(
                         modifier = Modifier
@@ -265,6 +274,7 @@ private fun TvPlusHeroShelf(
 private fun TvPlusShelfRow(
     shelf: AppleTvPlusShelf,
     onItemClick: (AppleTvPlusItem) -> Unit,
+    onItemLongPress: ((AppleTvPlusItem) -> Unit)? = null,
 ) {
     // Apple's page uses a non-breaking space in "Top 10", so normalizing the
     // title is what decides whether this shelf gets the ranked portrait card
@@ -283,9 +293,9 @@ private fun TvPlusShelfRow(
                 key = { _, item -> "tvplus:item:${item.kind}:${item.id}" },
             ) { index, item ->
                 if (ranked) {
-                    RankedTvPlusCard(item = item, rank = index + 1, onClick = { onItemClick(item) })
+                    RankedTvPlusCard(item = item, rank = index + 1, onClick = { onItemClick(item) }, onLongClick = onItemLongPress?.let { { it(item) } })
                 } else {
-                    PosterTvPlusCard(item = item, onClick = { onItemClick(item) })
+                    PosterTvPlusCard(item = item, onClick = { onItemClick(item) }, onLongClick = onItemLongPress?.let { { it(item) } })
                 }
             }
         }
@@ -298,11 +308,12 @@ private fun RankedTvPlusCard(
     item: AppleTvPlusItem,
     rank: Int,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
             .height(174.dp)
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         verticalAlignment = Alignment.Bottom,
     ) {
         Text(
@@ -344,11 +355,12 @@ private fun RankedTvPlusCard(
 private fun PosterTvPlusCard(
     item: AppleTvPlusItem,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier
             .width(150.dp)
-            .clickable(onClick = onClick),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Box(
             modifier = Modifier

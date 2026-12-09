@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,6 +59,9 @@ fun AppleMovieSheet(
     item: ShelfItem,
     onDismiss: () -> Unit,
     onPlay: () -> Unit,
+    /** Whether the title is in Library's TV & Movies. */
+    isSaved: Boolean = false,
+    onToggleSaved: (() -> Unit)? = null,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -149,6 +154,7 @@ fun AppleMovieSheet(
                         )
                     }
                     Spacer(Modifier.height(18.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(
                         modifier = Modifier
                             .width(160.dp)
@@ -177,6 +183,39 @@ fun AppleMovieSheet(
                                 color = Color.Black,
                             )
                         }
+                    }
+                    // Saved titles are what Library's TV & Movies lists.
+                    onToggleSaved?.let { toggle ->
+                        Box(
+                            modifier = Modifier
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.18f))
+                                .clickable(onClick = toggle)
+                                .padding(horizontal = 18.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            ) {
+                                Icon(
+                                    if (isSaved) Icons.Rounded.Check else Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = if (isSaved) "In Library" else "Add to Library",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    ),
+                                    color = Color.White,
+                                )
+                            }
+                        }
+                    }
                     }
                     if (item.description.isNotBlank()) {
                         Spacer(Modifier.height(18.dp))

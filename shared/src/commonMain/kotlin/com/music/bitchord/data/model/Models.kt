@@ -320,9 +320,25 @@ fun String?.durationMillis(): Long {
 }
 
 /** As [Song.artworkAt], for artwork that isn't a track's. */
-fun String?.artworkAt(px: Int): String? = this?.replace(SIZE_HINT, "w$px-h$px")
+fun String?.artworkAt(px: Int): String? = this?.let { url ->
+    if (url.contains("mzstatic.com")) {
+        // Apple's artwork carries its size in the file name
+        // (`…/600x600bb.jpg`), and the addon hands every cover over at 600.
+        // A 56dp row needs a quarter of that; asked at 600, a Library list
+        // downloaded four to six times the bytes it drew, and its covers
+        // filled in row by row. Square artwork only: a poster or a banner
+        // keeps its own shape and size.
+        APPLE_SQUARE_SIZE.replace(url) { match ->
+            if (match.groupValues[1] == match.groupValues[2]) "/${px}x$px${match.groupValues[3]}" else match.value
+        }
+    } else {
+        url.replace(SIZE_HINT, "w$px-h$px")
+    }
+}
 
 private val SIZE_HINT = Regex("""w\d+-h\d+""")
+
+private val APPLE_SQUARE_SIZE = Regex("""/(\d+)x(\d+)([a-z]{0,3}\.(?:jpg|jpeg|png|webp))(?=$|\?)""")
 
 /**
  * Artwork for a list row — 52dp at most, so about 140px on a 3x screen.
