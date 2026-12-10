@@ -341,8 +341,12 @@ private fun PanelMiniRow(
     // The pill's own figures, not a copy of them: the player's cover lands on
     // the pill's art, and this row stands in for the pill while it does.
     val art = MiniArt.of(inline)
-    val glyphSlot: Dp = if (inline) 32.dp else 40.dp
-    val glyphSize: Dp = if (inline) 24.dp else 32.dp
+    val glyphSlot: Dp = if (inline || art == MiniArt.Apple) 32.dp else 40.dp
+    val glyphSize: Dp = when {
+        inline -> 24.dp
+        art == MiniArt.Apple -> 28.dp
+        else -> 32.dp
+    }
     Box(
         contentAlignment = Alignment.Center,
         // The row sees the height the pill is stretched to, so the cover can sit

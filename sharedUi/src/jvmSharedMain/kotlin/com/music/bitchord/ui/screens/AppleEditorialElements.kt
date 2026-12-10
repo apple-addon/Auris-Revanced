@@ -226,6 +226,25 @@ internal fun AppleEditorialHeading(
  * weight, one line each — above a 1.4545 artwork, with Apple's 13sp footnote
  * laid over the bottom of the art.
  */
+/**
+ * Apple's feature-card row at the top of a genre (apple-curator) page: the
+ * same showcase cell as New's, the hero's note laid over its art and the
+ * release's own cover in the corner.
+ */
+@Composable
+fun AppleGenreFeatureCards(
+    items: List<ShelfItem>,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)? = null,
+) {
+    AppleEditorialHeroes(
+        items = items,
+        shelfTitle = "",
+        onItemClick = { item, _ -> onItemClick(item) },
+        onItemLongPress = onItemLongPress,
+    )
+}
+
 @Composable
 private fun AppleEditorialHeroes(
     items: List<ShelfItem>,
@@ -714,8 +733,9 @@ private fun AppleRadioLogoWall(
 }
 
 /**
- * Kind 488: "On Air Now". Musicify draws a 327dp square of station art with
- * the show's name and description in a footer under it, not over the art.
+ * Kind 488: "On Air Now". Measured on Apple Music 7.0.3 (S24 FE): a 316dp
+ * tile, the station art at 3:2 (888x592px) and the show in a footer under
+ * it: the time line, the name at 17sp, two lines of description.
  */
 @Composable
 private fun AppleRadioOnAir(
@@ -742,7 +762,7 @@ private fun AppleRadioOnAir(
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .aspectRatio(1f)
+                            .aspectRatio(1.5f)
                             .background(Color.White),
                     ) {
                         AsyncImage(
@@ -767,11 +787,12 @@ private fun AppleRadioOnAir(
                         Text(
                             text = item.title,
                             style = MaterialTheme.typography.titleLarge.copy(
-                                fontSize = AppleTokens.SectionTitleSize,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 17.sp,
+                                lineHeight = 21.sp,
+                                fontWeight = FontWeight.SemiBold,
                             ),
                             color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         val under = item.description.ifBlank { item.subtitle }
@@ -782,7 +803,7 @@ private fun AppleRadioOnAir(
                                     fontSize = AppleTokens.SubheadSize,
                                 ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 3,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }

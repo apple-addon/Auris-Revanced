@@ -98,6 +98,47 @@ val SFProDisplay = FontFamily(
     Font(R.font.sf_pro_display_heavy, FontWeight.W800),
 )
 
+/**
+ * SF Pro Android UI, the variable face Apple Music for Android 7.0.3 itself
+ * ships (res/font/sf_pro_android_ui.ttf; @font/regular, medium, semibold,
+ * bold are its 'wght' 400/500/600/700 instances).
+ */
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+val SFProAndroidUi = FontFamily(
+    listOf(400, 500, 600, 700, 800).map { w ->
+        Font(
+            R.font.sf_pro_android_ui,
+            FontWeight(w),
+            variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+                androidx.compose.ui.text.font.FontVariation.weight(w),
+            ),
+        )
+    },
+)
+
+/**
+ * Apple's type as Apple's app sets it: no tracking anywhere (its styles set
+ * no letterSpacing) and the large title at weight 700 (SystemFont40dp:
+ * DefaultFontBold, 34sp), not 800.
+ */
+private fun Typography.appleSpacing() = Typography(
+    displayLarge = displayLarge.copy(fontWeight = FontWeight.W700, letterSpacing = 0.sp),
+    displayMedium = displayMedium.copy(letterSpacing = 0.sp),
+    displaySmall = displaySmall.copy(letterSpacing = 0.sp),
+    headlineLarge = headlineLarge.copy(letterSpacing = 0.sp),
+    headlineMedium = headlineMedium.copy(letterSpacing = 0.sp),
+    headlineSmall = headlineSmall.copy(letterSpacing = 0.sp),
+    titleLarge = titleLarge.copy(letterSpacing = 0.sp),
+    titleMedium = titleMedium.copy(letterSpacing = 0.sp),
+    titleSmall = titleSmall.copy(letterSpacing = 0.sp),
+    bodyLarge = bodyLarge.copy(letterSpacing = 0.sp),
+    bodyMedium = bodyMedium.copy(letterSpacing = 0.sp),
+    bodySmall = bodySmall.copy(letterSpacing = 0.sp),
+    labelLarge = labelLarge.copy(letterSpacing = 0.sp),
+    labelMedium = labelMedium.copy(letterSpacing = 0.sp),
+    labelSmall = labelSmall.copy(letterSpacing = 0.sp),
+)
+
 // Heavy, tight typography — the backbone of the Apple Music look.
 private val BitChordTypography = Typography(
     displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.8).sp),
@@ -147,8 +188,11 @@ fun BitChordTheme(
     val fontChoice by AppSettings.appFont.collectAsStateWithLifecycle()
     val customPath by AppSettings.customFontPath.collectAsStateWithLifecycle()
     val scriptFonts by AppSettings.scriptFonts.collectAsStateWithLifecycle()
-    val family = remember(fontChoice, customPath) {
-        AppFonts.family(fontChoice, customPath)
+    val providerAxesForType by AppSettings.providerAxes.collectAsStateWithLifecycle()
+    val appleType = providerAxesForType.ui == com.music.bitchord.data.settings.MusicProvider.APPLE &&
+        fontChoice == AppFonts.CHOICE_DEFAULT
+    val family = remember(fontChoice, customPath, appleType) {
+        if (appleType) SFProAndroidUi else AppFonts.family(fontChoice, customPath)
     }
     val scriptFamilies = remember(scriptFonts) {
         if (scriptFonts) {
@@ -170,7 +214,8 @@ fun BitChordTheme(
                 darkTheme -> DarkColors
                 else -> LightColors
             },
-            typography = BitChordTypography.withFamily(family),
+            typography = BitChordTypography.withFamily(family)
+                .let { if (appleType) it.appleSpacing() else it },
             content = {
                 content()
                 val policyState by AppSettings.audioPolicyState.collectAsStateWithLifecycle()

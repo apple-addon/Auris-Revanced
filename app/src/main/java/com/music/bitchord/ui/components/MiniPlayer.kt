@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.offset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -91,6 +92,9 @@ import kotlin.math.sqrt
  * this slim is really made of, so it sets the height on its own.
  */
 private val GLYPH_SLOT = 40.dp
+
+/** Apple's corner_radius_s. */
+private val APPLE_THUMB_CORNER = 5.dp
 
 /**
  * The play and skip glyphs themselves.
@@ -166,18 +170,30 @@ internal enum class MiniArt(
 ) {
     Inline(size = 32.dp, padStart = 4.dp, padEnd = 8.dp, padVertical = 4.dp, gap = 12.dp),
     Expanded(size = 48.dp, padStart = 6.dp, padEnd = 12.dp, padVertical = 6.dp, gap = 10.dp),
+
+    /**
+     * Apple Music 7.0.3's mini player (layout/mini_player.xml): 48dp tall,
+     * a 30dp thumbnail with corner_radius_s (5dp), 16dp padding each end,
+     * the text 8dp after the thumbnail.
+     */
+    Apple(size = 30.dp, padStart = 16.dp, padEnd = 16.dp, padVertical = 9.dp, gap = 8.dp),
     ;
 
-    val shape: Shape = CircleShape
+    val shape: Shape get() = if (this == Apple) RoundedCornerShape(APPLE_THUMB_CORNER) else CircleShape
 
     /**
      * The corner the player's cover lands on when it closes here: half the
-     * cover, so the flight's corner blend ends on exactly this circle.
+     * cover, so the flight's corner blend ends on exactly this circle (or on
+     * Apple's 5dp square).
      */
-    val corner: Dp = size / 2
+    val corner: Dp get() = if (this == Apple) APPLE_THUMB_CORNER else size / 2
 
     companion object {
-        fun of(inline: Boolean): MiniArt = if (inline) Inline else Expanded
+        fun of(inline: Boolean): MiniArt = when {
+            inline -> Inline
+            com.music.bitchord.ui.components.AppleChrome.active -> Apple
+            else -> Expanded
+        }
     }
 }
 
@@ -487,7 +503,11 @@ fun MiniPlayer(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     val shape = PillShape
-    val art = MiniArt.Expanded
+    val art = MiniArt.of(inline = false)
+    val apple = art == MiniArt.Apple
+    // Apple: 32dp buttons (mini_player_button_size), 8dp apart.
+    val glyphSlot = if (apple) 32.dp else GLYPH_SLOT
+    val glyphSize = if (apple) 28.dp else GLYPH_SIZE
     Box(
         modifier = modifier
             .padding(horizontal = BAR_GUTTER)
@@ -546,7 +566,16 @@ fun MiniPlayer(
             // rather than near them. The title alone, not the whole column —
             // the title is what has to arrive in the right place, and the
             // artist line follows it into the bar on its own.
-            val titleStyle = MaterialTheme.typography.titleMedium
+            // Apple: FootnoteEmphasized (13sp medium) over Caption1 (12sp).
+            val titleStyle = if (apple) {
+                MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                )
+            } else {
+                MaterialTheme.typography.titleMedium
+            }
             val titlePx = with(LocalDensity.current) { titleStyle.fontSize.toPx() }
             Column(Modifier.weight(1f)) {
                 Box(Modifier.playerDockText(dock, titlePx)) {
@@ -558,14 +587,18 @@ fun MiniPlayer(
                 }
                 Text(
                     text = song.artist,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = if (apple) {
+                        MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp)
+                    } else {
+                        MaterialTheme.typography.bodyMedium
+                    },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             if (isLoading) {
-                Box(Modifier.size(GLYPH_SLOT), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
                         color = MaterialTheme.colorScheme.onBackground,
                         strokeWidth = 2.dp,
@@ -578,16 +611,16 @@ fun MiniPlayer(
                         haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
                         onPlayPause()
                     },
-                    modifier = Modifier.size(GLYPH_SLOT),
+                    modifier = Modifier.size(glyphSlot),
                 ) {
                     MiniPlayPauseGlyph(
                         isPlaying = isPlaying,
                         tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(GLYPH_SIZE),
+                        modifier = Modifier.size(glyphSize),
                     )
                 }
             }
-            Spacer(Modifier.width(TRANSPORT_GAP))
+            Spacer(Modifier.width(if (apple) 8.dp else TRANSPORT_GAP))
             // Faded and inert rather than removed while the host holds the
             // controls, so the bar keeps its shape — see [controlsLocked].
             IconButton(
@@ -596,7 +629,7 @@ fun MiniPlayer(
                     onNext()
                 },
                 enabled = !controlsLocked,
-                modifier = Modifier.size(GLYPH_SLOT),
+                modifier = Modifier.size(glyphSlot),
             ) {
                 MiniPlayerNextGlyph(
                     tint = MaterialTheme.colorScheme.onBackground

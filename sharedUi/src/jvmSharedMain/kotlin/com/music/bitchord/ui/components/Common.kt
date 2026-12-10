@@ -108,17 +108,29 @@ import androidx.compose.foundation.border
  * edge, which every other page now shares, so a track row, a card or a
  * heading starts at the same place whichever page it is on.
  */
-val PAGE_GUTTER = 16.dp
+val PAGE_GUTTER: Dp
+    get() = if (AppleChrome.active) APPLE_END_MARGIN else 16.dp
+
+/**
+ * Whether the screens wear Apple's look. Snapshot state, so every reader of
+ * [PAGE_GUTTER] (and the bars) follows a switch of look on its own.
+ */
+object AppleChrome {
+    var active by mutableStateOf(false)
+}
+
+/** Apple Music 7.0.3's `endMargin` on a phone (values-w360dp): 20dp. */
+val APPLE_END_MARGIN = 20.dp
 
 /**
  * The inset the floating chrome sits at: the mini player, the tab bar and the
  * top bar's controls. The same as [PAGE_GUTTER], so the bars' edges line up
  * with the content scrolling beneath them rather than sitting just outside it.
  */
-val BAR_GUTTER = PAGE_GUTTER
+val BAR_GUTTER: Dp get() = PAGE_GUTTER
 
 /** Where a divider under a track row starts: clear of the 52dp of artwork. */
-val ROW_DIVIDER_INSET = PAGE_GUTTER + 68.dp
+val ROW_DIVIDER_INSET: Dp get() = PAGE_GUTTER + 68.dp
 
 /**
  * A numbered row's track-number column, the number centred in it: room for
@@ -129,7 +141,7 @@ val ROW_DIVIDER_INSET = PAGE_GUTTER + 68.dp
 val TRACK_NUMBER_WIDTH = 24.dp
 
 /** Where a divider under a numbered row starts: at its title, past the number. */
-val NUMBERED_ROW_DIVIDER_INSET = PAGE_GUTTER + TRACK_NUMBER_WIDTH + PAGE_GUTTER
+val NUMBERED_ROW_DIVIDER_INSET: Dp get() = PAGE_GUTTER + TRACK_NUMBER_WIDTH + PAGE_GUTTER
 
 /**
  * How wide the floating bars at the foot of the page — the tab bar and the mini
@@ -328,6 +340,12 @@ fun SongRow(
     activeTint: Color = MaterialTheme.colorScheme.primary,
     /** Search results use artwork bars instead of the usual current-song icon. */
     searchPlayingStyle: Boolean = false,
+    /**
+     * Apple's own now-playing marker instead of the tinted row: dancing bars
+     * in place of the number, or over a 32 % shade on the artwork, only while
+     * the track plays — see [AppleDancingBars].
+     */
+    appleNowPlaying: Boolean = false,
     /** True while a Downloads row belongs to the current multi-selection. */
     selected: Boolean = false,
     /** Type styles for pages that follow Apple's collection-row scale. */
@@ -375,6 +393,7 @@ fun SongRow(
             isPlaying = isPlaying,
             activeTint = activeTint,
             searchPlayingStyle = searchPlayingStyle,
+            appleNowPlaying = appleNowPlaying,
             selected = selected,
             titleStyle = titleStyle,
             subtitleStyle = subtitleStyle,
@@ -433,6 +452,7 @@ fun SongRow(
             isPlaying = isPlaying,
             activeTint = activeTint,
             searchPlayingStyle = searchPlayingStyle,
+            appleNowPlaying = appleNowPlaying,
             selected = selected,
             titleStyle = titleStyle,
             subtitleStyle = subtitleStyle,
@@ -504,6 +524,12 @@ private fun SongRowContent(
     isPlaying: Boolean = false,
     activeTint: Color = MaterialTheme.colorScheme.primary,
     searchPlayingStyle: Boolean = false,
+    /**
+     * Apple's own now-playing marker instead of the tinted row: dancing bars
+     * in place of the number, or over a 32 % shade on the artwork, only while
+     * the track plays — see [AppleDancingBars].
+     */
+    appleNowPlaying: Boolean = false,
     selected: Boolean = false,
     titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
     subtitleStyle: TextStyle = MaterialTheme.typography.bodyMedium,
@@ -512,13 +538,13 @@ private fun SongRowContent(
     showDuration: Boolean = true,
 ) {
     val titleColor by animateColorAsState(
-        targetValue = if (isCurrent) activeTint else MaterialTheme.colorScheme.onBackground,
+        targetValue = if (isCurrent && !appleNowPlaying) activeTint else MaterialTheme.colorScheme.onBackground,
         label = "song row title",
     )
     // Held as a State and read in [drawBehind], so the fade in and out of the
     // highlight redraws the row rather than recomposing it once per frame.
     val activeBackground = animateColorAsState(
-        targetValue = if (isCurrent || selected) activeTint.copy(alpha = 0.14f) else Color.Transparent,
+        targetValue = if ((isCurrent && !appleNowPlaying) || selected) activeTint.copy(alpha = 0.14f) else Color.Transparent,
         label = "song row background",
     )
     // Built once per artist line rather than on every pass of the row.
@@ -550,7 +576,18 @@ private fun SongRowContent(
                 Modifier.width(TRACK_NUMBER_WIDTH).height(artSize),
                 contentAlignment = Alignment.Center,
             ) {
-                if (searchPlayingStyle && isCurrent && isPlaying) {
+                if (appleNowPlaying) {
+                    if (isCurrent && isPlaying) {
+                        AppleDancingBars(color = activeTint)
+                    } else {
+                        Text(
+                            text = "$trackNumber",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = subtitleColor,
+                            maxLines = 1,
+                        )
+                    }
+                } else if (searchPlayingStyle && isCurrent && isPlaying) {
                     SearchPlayingBars()
                 } else if (isCurrent) {
                     Icon(
@@ -580,7 +617,17 @@ private fun SongRowContent(
                         .thumbnailBorder(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
-                if (searchPlayingStyle && isCurrent && isPlaying) {
+                if (appleNowPlaying && isCurrent && isPlaying) {
+                    // view_content_dancing_bar_art_view: black at 32 % over
+                    // the artwork, white bars on it.
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.Black.copy(alpha = 0.32f)),
+                    )
+                    AppleDancingBars(color = Color.White, modifier = Modifier.align(Alignment.Center))
+                } else if (searchPlayingStyle && isCurrent && isPlaying) {
                     SearchPlayingBars(Modifier.align(Alignment.Center))
                 }
             }
@@ -616,7 +663,7 @@ private fun SongRowContent(
                 modifier = Modifier.size(20.dp),
             )
         }
-        if (isCurrent && trackNumber == null && !(searchPlayingStyle && isPlaying)) {
+        if (isCurrent && trackNumber == null && !appleNowPlaying && !(searchPlayingStyle && isPlaying)) {
             Spacer(Modifier.width(8.dp))
             Icon(
                 imageVector = if (isPlaying) Icons.Rounded.GraphicEq else Icons.Rounded.PlayArrow,

@@ -661,6 +661,15 @@ class PlaybackService : MediaLibraryService() {
 
     /** Single arbiter for the exclusive USB path; the graph router owns the handoff. */
     private val usbArbiter by lazy { UsbExclusiveArbiter() }
+    private val outputTweaks by lazy {
+        AdvancedOutputTweaks(
+            context = this,
+            scope = scope,
+            players = { listOfNotNull(player, spare) },
+            activePlayer = { player },
+            usbExclusive = { usbArbiter.currentOwner() != UsbExclusiveArbiter.Owner.NONE },
+        )
+    }
 
     /**
      * Phase 2/4.5/5 unified graph router: resolves the one active route from
@@ -700,6 +709,7 @@ class PlaybackService : MediaLibraryService() {
             duckBecomesPause = true,
         )
         pureFocusState = transition.state
+        if (change == AudioManager.AUDIOFOCUS_GAIN) outputTweaks.onFocusRegained()
         transition.commands.forEach { command ->
             when (command) {
                 AudioFocusCommand.PLAY -> player?.play()
@@ -1087,7 +1097,13 @@ class PlaybackService : MediaLibraryService() {
             if (player === activePlayer) updateAudioEffectSession(activePlayer)
         }
 
+        override fun onPlaybackSuppressionReasonChanged(reason: Int) {
+            // Media3's own focus handling: a transient loss lifted is focus regained.
+            if (reason == Player.PLAYBACK_SUPPRESSION_REASON_NONE) outputTweaks.onFocusRegained()
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            outputTweaks.onIsPlayingChanged()
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             val exoPlayer = player ?: return
@@ -1660,6 +1676,7 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        outputTweaks.start()
 
         // The order of these steps is load-bearing: each one assumes the ones
         // above it have run. Keep it when moving anything.
@@ -4027,6 +4044,7 @@ class PlaybackService : MediaLibraryService() {
         // press before that steps to the previous one.
         .setMaxSeekToPreviousPositionMs(BACK_RESTARTS_AFTER_MS)
         .build()
+        .also { outputTweaks.onPlayerBuilt(it) }
 
     /**
      * Moves the session onto the player the crossfade has just started the
@@ -4898,7 +4916,11 @@ class PlaybackService : MediaLibraryService() {
                 StreamChoice.refuseSubstitutes(videoId)
                 TrackLog.w(
                     "BitChord",
-                    "$videoId broke on a substituted stream; YouTube serves it for now",
+                    if (SourceRegistry.youtubeEnabled()) {
+                        "$videoId broke on a substituted stream; YouTube serves it for now"
+                    } else {
+                        "$videoId broke on a substituted stream; YouTube is off, so no fallback"
+                    },
                     about = mediaId,
                 )
                 // And no swapping back to it mid-song either: the second look asks
@@ -5365,12 +5387,24 @@ class PlaybackService : MediaLibraryService() {
      * what the resolver actually threw. A shallow `is` check sees only the
      * outermost of those three.
      */
+    private val UNPLAYABLE_HEADER = "X-Auris-Unplayable"
+
     private fun permanentReason(error: Throwable?): String? {
         var cause = error
         var depth = 0
         while (cause != null && depth++ < PERMANENT_CAUSE_DEPTH) {
             if (cause is StreamResolver.PermanentlyUnplayableException) {
                 return cause.message ?: "This track cannot be played"
+            }
+            // The Apple addon's own verdict: Apple refuses this song outright
+            // (withdrawn from the catalogue, or refused to the account). A
+            // retry a second later asks the same question and gets the same
+            // answer, so the queue moves on now instead of parking on it.
+            if (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                val verdict = cause.headerFields.entries
+                    .firstOrNull { it.key.equals(UNPLAYABLE_HEADER, ignoreCase = true) }
+                    ?.value?.firstOrNull()
+                if (verdict != null) return "Apple Music cannot play this track right now ($verdict)"
             }
             cause = cause.cause?.takeIf { it !== cause }
         }
@@ -10213,6 +10247,7 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        outputTweaks.release()
         ProcessLifecycleOwner.get().lifecycle.removeObserver(discordIdleObserver)
         // The panel's preview has no engine behind it once this service is
         // gone, and a request that reached a dead controller would be a

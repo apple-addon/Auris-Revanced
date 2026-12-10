@@ -1,6 +1,7 @@
 package com.music.bitchord.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +25,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,7 +74,60 @@ internal fun EditorialGenreHeader(
     heroes: List<EditorialHero>,
     palette: ArtworkPalette,
     onItemClick: (ShelfItem) -> Unit,
+    curatorBannerUrl: String? = null,
+    curatorLogoUrl: String? = null,
+    curatorLogoColor: String? = null,
+    description: String? = null,
 ) {
+    if (heroes.isEmpty() && (curatorBannerUrl != null || curatorLogoUrl != null)) {
+        CuratorHeader(
+            title = title,
+            bannerUrl = curatorBannerUrl,
+            logoUrl = curatorLogoUrl,
+            logoColor = curatorLogoColor,
+            description = description,
+            palette = palette,
+        )
+        return
+    }
+    if (com.music.bitchord.ui.components.AppleChrome.active && heroes.isNotEmpty()) {
+        // Apple Music 7.0.3's apple-curator page, as drawn on the device: the
+        // short name as a 34sp large title, then the whole row of feature
+        // cards — eyebrow, title, subtitle over 1.5 art with its note.
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 34.sp,
+                    lineHeight = 40.sp,
+                    letterSpacing = 0.sp,
+                ),
+                color = palette.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(
+                    start = PAGE_GUTTER,
+                    end = PAGE_GUTTER,
+                    top = topBarContentPadding() + 16.dp,
+                    bottom = 32.dp,
+                ),
+            )
+            com.music.bitchord.ui.screens.AppleGenreFeatureCards(
+                items = heroes.map { hero ->
+                    hero.item.copy(
+                        badge = hero.badge,
+                        description = "",
+                        footerTitle = hero.description,
+                        footerArtworkUrl = hero.item.footerArtworkUrl,
+                    )
+                },
+                onItemClick = onItemClick,
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        return
+    }
     val hero = heroes.firstOrNull()
     Column(Modifier.fillMaxWidth()) {
         if (hero != null) {
@@ -160,6 +217,118 @@ internal fun EditorialGenreHeader(
     }
 }
 
+/**
+ * Apple's curator header (Musicify `applecurator`): the curator's wide banner,
+ * its brand logo in a circle on the banner's lower left, then the name and
+ * the editorial note, clamped to three lines with MORE.
+ */
+@Composable
+private fun CuratorHeader(
+    title: String,
+    bannerUrl: String?,
+    logoUrl: String?,
+    logoColor: String?,
+    description: String?,
+    palette: ArtworkPalette,
+) {
+    val logoBackground = remember(logoColor) {
+        logoColor?.removePrefix("#")?.toLongOrNull(16)?.let { Color(0xFF000000 or it) }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        BoxWithConstraints(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(CURATOR_BANNER_RATIO)
+                .background(logoBackground ?: palette.elevated),
+        ) {
+            if (bannerUrl != null) {
+                AsyncImage(
+                    model = bannerUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            if (logoUrl != null) {
+                val diameter = maxWidth * 0.23f
+                AsyncImage(
+                    model = logoUrl,
+                    contentDescription = title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        // 20dp from the start and from the banner's foot.
+                        .padding(start = PAGE_GUTTER, bottom = 20.dp)
+                        .size(diameter)
+                        .clip(CircleShape)
+                        .background(logoBackground ?: palette.elevated)
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+                )
+            }
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.displayLarge.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 34.sp,
+                lineHeight = 38.sp,
+                letterSpacing = (-0.6).sp,
+            ),
+            color = palette.onBackground,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 20.dp),
+        )
+        if (!description.isNullOrBlank()) {
+            var expanded by remember(description) { mutableStateOf(false) }
+            var overflows by remember(description) { mutableStateOf(false) }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 8.dp)
+                    .clickable(enabled = overflows || expanded) { expanded = !expanded },
+            ) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 22.sp),
+                    color = palette.onBackground.copy(alpha = 0.92f),
+                    maxLines = if (expanded) Int.MAX_VALUE else 3,
+                    overflow = TextOverflow.Clip,
+                    onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
+                )
+                if (overflows && !expanded) {
+                    Row(Modifier.align(Alignment.BottomEnd)) {
+                        Box(
+                            Modifier
+                                .width(36.dp)
+                                .height(22.dp)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color.Transparent, MaterialTheme.colorScheme.background),
+                                    ),
+                                ),
+                        )
+                        Text(
+                            text = "MORE",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                lineHeight = 22.sp,
+                            ),
+                            color = palette.onBackground,
+                            modifier = Modifier.background(MaterialTheme.colorScheme.background).padding(start = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+    }
+}
+
+/** Apple's curator banner, measured on the device: 1.56 wide to 1 tall. */
+private const val CURATOR_BANNER_RATIO = 1.56f
+
 /** One genre shelf: paged track rows, circular artists, or catalogue cards. */
 @Composable
 internal fun EditorialGenreShelf(
@@ -171,10 +340,20 @@ internal fun EditorialGenreShelf(
     onSongLongPress: (Song) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
     onShowAll: () -> Unit,
+    /** Card rows: a curator's playlists are a two-row grid on Apple's page. */
+    cardRows: Int = 1,
 ) {
     val songShelf = shelf.items.isNotEmpty() && shelf.items.all { it.videoId != null }
-    Column(Modifier.padding(top = 24.dp)) {
-        Row(
+    val apple = com.music.bitchord.ui.components.AppleChrome.active
+    Column(Modifier.padding(top = if (apple) 10.dp else 24.dp)) {
+        if (apple) {
+            // Apple's section header: the chevron follows the title.
+            com.music.bitchord.ui.components.AppleSectionHeader(
+                title = shelf.title,
+                showDivider = false,
+                onSeeAll = onShowAll,
+            )
+        } else Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onShowAll)
@@ -185,12 +364,13 @@ internal fun EditorialGenreShelf(
                 text = shelf.title,
                 style = MaterialTheme.typography.headlineMedium,
                 color = palette.onBackground,
-                modifier = Modifier.weight(1f),
+                modifier = if (cardRows > 1) Modifier else Modifier.weight(1f),
             )
             Text(
                 text = "›",
                 style = MaterialTheme.typography.headlineMedium,
                 color = palette.onBackgroundVariant,
+                modifier = if (cardRows > 1) Modifier.padding(start = 6.dp) else Modifier,
             )
         }
         if (songShelf) {
@@ -202,10 +382,32 @@ internal fun EditorialGenreShelf(
                 onItemClick = onItemClick,
                 onSongLongPress = onSongLongPress,
             )
+        } else if (cardRows > 1) {
+            val columns = remember(shelf.items, cardRows) { shelf.items.chunked(cardRows) }
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(if (apple) 12.dp else 14.dp),
+            ) {
+                itemsIndexed(
+                    items = columns,
+                    key = { index, column -> "$index:${column.firstOrNull()?.browseId}" },
+                ) { _, column ->
+                    Column(verticalArrangement = Arrangement.spacedBy(if (apple) 12.dp else 18.dp)) {
+                        column.forEach { item ->
+                            EditorialGenreCard(
+                                item = item,
+                                palette = palette,
+                                onClick = { onItemClick(item) },
+                                onLongPress = onItemLongPress?.let { { it(item) } },
+                            )
+                        }
+                    }
+                }
+            }
         } else {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (apple) 12.dp else 14.dp),
             ) {
                 itemsIndexed(
                     items = shelf.items,
@@ -336,11 +538,15 @@ private fun EditorialGenreCard(
     val artist = item.browseId?.startsWith("apple:artist:") == true
     val video = item.externalUrl != null
     val shape = if (artist) CircleShape else RoundedCornerShape(10.dp)
+    // Apple's lockup on these pages, measured on the device: 152dp cards,
+    // the title and subtitle in regular 15sp, 5dp under the art.
+    val apple = com.music.bitchord.ui.components.AppleChrome.active
+    val cardWidth = if (apple) 152.dp else SHELF_CARD_WIDTH
     Column(
         modifier = Modifier
             // Apple draws video bricks at 16:9; keep their height level with
             // the square album cards rather than cropping them into squares.
-            .width(if (video) SHELF_CARD_WIDTH * 16f / 9f else SHELF_CARD_WIDTH)
+            .width(if (video) cardWidth * 16f / 9f else cardWidth)
             .longPressMenuClickable(
                 onClick = onClick,
                 onLongClick = onLongPress,
@@ -359,10 +565,18 @@ private fun EditorialGenreCard(
                 .thumbnailBorder(shape)
                 .background(palette.elevated),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(if (apple) 5.dp else 8.dp))
         Text(
             text = item.title,
-            style = MaterialTheme.typography.titleMedium,
+            style = if (apple) {
+                MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 15.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Normal,
+                )
+            } else {
+                MaterialTheme.typography.titleMedium
+            },
             color = palette.onBackground,
             maxLines = if (artist) 2 else 1,
             overflow = TextOverflow.Ellipsis,
@@ -371,7 +585,15 @@ private fun EditorialGenreCard(
         if (item.subtitle.isNotBlank()) {
             Text(
                 text = item.subtitle,
-                style = MaterialTheme.typography.bodyMedium,
+                style = if (apple) {
+                    MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 15.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Normal,
+                )
+                } else {
+                    MaterialTheme.typography.bodyMedium
+                },
                 color = palette.onBackgroundVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

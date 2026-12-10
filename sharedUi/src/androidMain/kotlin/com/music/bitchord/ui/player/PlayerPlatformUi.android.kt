@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.nativeCanvas
 import android.os.Build
 import android.os.SystemClock
 import android.view.View
@@ -117,4 +119,41 @@ internal actual fun DrawScope.clipShiftedDown(
     clipRect(left = left, top = top, right = right, bottom = bottom) {
         translate(top = dy) { block() }
     }
+}
+
+internal actual fun DrawScope.drawAppleBackdropFrame(
+    image: androidx.compose.ui.graphics.ImageBitmap,
+    downscale: Float,
+    alpha: Float,
+    scrim: Float,
+) {
+    if (alpha <= 0.001f) return
+    val bitmap = image.asAndroidBitmap()
+    val w = bitmap.width.toFloat()
+    val h = bitmap.height.toFloat()
+    val shader = android.graphics.BitmapShader(
+        bitmap,
+        android.graphics.Shader.TileMode.MIRROR,
+        android.graphics.Shader.TileMode.MIRROR,
+    )
+    // matrix4 in onDraw: setScale(f47320W) then preTranslate by the margin.
+    shader.setLocalMatrix(
+        android.graphics.Matrix().apply {
+            setScale(downscale, downscale)
+            preTranslate(-(w - w / 1.3f) / 2f, -(h - h / 1.3f) / 2f)
+        },
+    )
+    val keep = 1f - scrim
+    val paint = android.graphics.Paint(
+        android.graphics.Paint.ANTI_ALIAS_FLAG or
+            android.graphics.Paint.FILTER_BITMAP_FLAG or
+            android.graphics.Paint.DITHER_FLAG,
+    ).apply {
+        this.shader = shader
+        colorFilter = android.graphics.ColorMatrixColorFilter(
+            android.graphics.ColorMatrix().apply { setScale(keep, keep, keep, 1f) },
+        )
+        this.alpha = (alpha * 255f).toInt().coerceIn(0, 255)
+    }
+    drawContext.canvas.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint)
 }

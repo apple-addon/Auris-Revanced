@@ -45,7 +45,7 @@ object HardwareVolume {
      * read against that same scale, so a key press moves the bar by exactly
      * as much as the system panel would.
      */
-    private const val STEP = 1f / 15f
+    private val step: Float get() = 1f / PlayerPlatform.host.volume.steps.let { if (it > 0) it else 15 }
 
     /**
      * Whether the app, rather than Android, is the thing that has to move the
@@ -75,7 +75,8 @@ object HardwareVolume {
      */
     fun levelForKey(up: Boolean): Float? {
         if (!appOwnsTheLevel()) return null
-        val current = AppSettings.playerVolume.value.coerceIn(0f, 1f)
-        return (current + if (up) STEP else -STEP).coerceIn(0f, 1f)
+        val steps = (1f / step).toInt()
+        val current = VolumeSteps.snap(AppSettings.playerVolume.value, steps)
+        return VolumeSteps.snap(current + if (up) step else -step, steps)
     }
 }

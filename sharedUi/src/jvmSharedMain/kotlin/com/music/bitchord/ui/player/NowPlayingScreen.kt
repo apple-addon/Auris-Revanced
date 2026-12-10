@@ -57,6 +57,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
@@ -1665,6 +1666,25 @@ fun NowPlayingScreen(
     )
 
     val volume = rememberPlayerVolume()
+    // Volume is a swipe up or down along either edge of the player, shown in
+    // a pill at the top while the finger is down.
+    var volumeSteps by remember { mutableStateOf(0) }
+    var swipeVolume by remember { mutableStateOf<Float?>(null) }
+    val volumeSwipe = Modifier.edgeLevelSwipe(
+        edge = 44.dp,
+        start = {
+            // Read at each swipe: the step count is a setting that can change.
+            volumeSteps = PlayerPlatform.host.volume.steps
+            volume.level.value
+        },
+        onLevel = { raw ->
+            // On the configured steps, so the number, the icon and the
+            // level all move together, one step at a time.
+            val level = if (volumeSteps > 0) (raw * volumeSteps).roundToInt() / volumeSteps.toFloat() else raw
+            if (level != swipeVolume) { swipeVolume = level; volume.drag(level) }
+        },
+        onEnd = { volume.release(); swipeVolume = null },
+    )
     // Present when you arrive, out of the way once you are actually reading.
     //
     // The panel opens with the player under it so the scrubber and transport
@@ -2052,6 +2072,11 @@ fun NowPlayingScreen(
     // whichever layout is on screen — they are overlays over the player, not
     // part of either shape of it.
     val playerOverlays: @Composable () -> Unit = {
+        swipeVolume?.let { level ->
+            Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 12.dp), contentAlignment = Alignment.TopCenter) {
+                SwipeLevelIndicator(SwipeLevelKind.VOLUME, level, steps = volumeSteps)
+            }
+        }
         PlayerOverlays(
             overlays = overlays,
             hazeState = playerHaze,
@@ -2213,9 +2238,15 @@ fun NowPlayingScreen(
     // Only while that backdrop is the one on screen: a frame read for a
     // backdrop drawn at zero alpha is a readback and a blur paid for a wash
     // nobody can see.
+    // Apple's backdrop is made from the still cover even while the sleeve
+    // plays a motion clip; only Auris's own skin follows the clip's frames.
     val currentLiveBlurFrames = rememberUpdatedState(
-        if (fullCoverBackdropVisible) clipState.frameHolder.frames else null,
+        if (fullCoverBackdropVisible && !applePlayerTheme) clipState.frameHolder.frames else null,
     )
+    val currentLyricsBackdrop = rememberUpdatedState(panels.lyricsOpen)
+    // Apple's backdrop carries its own 50 % black and nothing more: no
+    // contrast wash goes over it (it was what made ours look near-black).
+    val appleBackdropUnwashed = rememberUpdatedState(applePlayerTheme)
     val fullArtworkBlurContent = remember {
         movableContentOf<Modifier> { backdropModifier ->
             // Moving between the portrait and landscape players keeps it; only
@@ -2225,9 +2256,10 @@ fun NowPlayingScreen(
                 image = currentFullArtworkBlurImage.value,
                 liveFrames = currentLiveBlurFrames.value,
                 modifier = backdropModifier,
-                blackWash = { inkStates.panelBlackWash.value },
-                whiteWash = { inkStates.panelWhiteWash.value },
+                blackWash = { if (appleBackdropUnwashed.value) 0f else inkStates.panelBlackWash.value },
+                whiteWash = { if (appleBackdropUnwashed.value) 0f else inkStates.panelWhiteWash.value },
                 onShown = publishPanelInk,
+                lyrics = currentLyricsBackdrop.value,
             )
         }
     }
@@ -2444,7 +2476,7 @@ fun NowPlayingScreen(
                 dockFade = dockFade,
                 sleeveLayer = sleeveLayer,
                 dockHost = dockHost,
-                modifier = modifier,
+                modifier = modifier.then(volumeSwipe),
             )
         }
         return
@@ -2453,6 +2485,7 @@ fun NowPlayingScreen(
 
     Box(
         modifier = modifier
+            .then(volumeSwipe)
             .fillMaxSize()
             .onSizeChanged { measures.playerBounds = it }
             .then(dockHost)
@@ -2500,8 +2533,8 @@ fun NowPlayingScreen(
             heroHeight = measures.heroHeight,
             heroWash = { heroT.value },
             inkSurfaces = inkSurfaces,
-            inkBlackWash = { inkStates.mainBlackWash.value },
-            inkWhiteWash = { inkStates.mainWhiteWash.value },
+            inkBlackWash = { if (appleBackdropUnwashed.value) 0f else inkStates.mainBlackWash.value },
+            inkWhiteWash = { if (appleBackdropUnwashed.value) 0f else inkStates.mainWhiteWash.value },
         )
 
         // Mount once, behind the controls. A known portrait aspect changes the

@@ -80,7 +80,7 @@ fun AppleLargeTitle(
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 34.sp,
-                    letterSpacing = (-0.6).sp,
+                    letterSpacing = 0.sp, // Apple sets no tracking (SystemFont40dp)
                     lineHeight = 38.sp,
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
@@ -156,10 +156,10 @@ fun AppleLargeTitle(
 /**
  * Apple's section heading over a shelf.
  *
- * The reference puts a hairline above the heading and a pink "See All" at the
- * far end; it does not put a chevron in the title string. The old shell did
- * exactly that, which also left a dead chevron on Home because Home never
- * supplied a click target.
+ * Apple Music 7.0.3 (measured on the device): the chevron follows the title
+ * text, two no-break spaces after it (`header_title_textview` reads
+ * "Recently Played\u00a0\u00a0"), not at the far end of the row. Only a
+ * heading with somewhere to go gets one.
  */
 @Composable
 fun AppleSectionHeader(
@@ -202,15 +202,15 @@ fun AppleSectionHeader(
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f, fill = false),
             )
             if (onSeeAll != null) {
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(2.dp))
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(26.dp),
                 )
             }
         }
@@ -227,7 +227,12 @@ fun AppleLibraryCategoryRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector?,
     onClick: () -> Unit,
     trailing: String? = null,
+    glyph: org.jetbrains.compose.resources.DrawableResource? = null,
 ) {
+    // Apple's library3 section list: a 40dp glyph in the label colour, 5dp
+    // (link_list_glyph_margin_horizontal), then Title2 regular with 10dp
+    // above and below; the divider starts under the label.
+    val hasIcon = icon != null || glyph != null
     Column(Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -237,20 +242,33 @@ fun AppleLibraryCategoryRow(
                 .padding(horizontal = PAGE_GUTTER),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp),
-                )
-                Spacer(Modifier.width(14.dp))
+            if (glyph != null) {
+                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    // Intrinsic size, as Apple draws it: 40dp link glyphs, 24dp pin.
+                    Icon(
+                        painter = org.jetbrains.compose.resources.painterResource(glyph),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                Spacer(Modifier.width(5.dp))
+            } else if (icon != null) {
+                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+                Spacer(Modifier.width(5.dp))
             }
             Text(
                 text = label,
-                // LargeListAText: Title2, 20sp.
+                // Title2, 20sp, regular weight.
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontSize = AppleTokens.SectionTitleSize,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
@@ -267,7 +285,7 @@ fun AppleLibraryCategoryRow(
         }
         androidx.compose.material3.HorizontalDivider(
             modifier = Modifier.padding(
-                start = if (icon != null) PAGE_GUTTER + 38.dp else PAGE_GUTTER,
+                start = if (hasIcon) PAGE_GUTTER + 45.dp else PAGE_GUTTER,
                 end = PAGE_GUTTER,
             ),
             thickness = 0.5.dp,

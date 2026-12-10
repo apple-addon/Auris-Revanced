@@ -61,6 +61,8 @@ data class AppleItem(
      */
     @SerialName("duration") val durationSeconds: Double? = null,
     @SerialName("isrc") val isrc: String? = null,
+    /** False when Apple lists the track but does not serve it (no playParams). */
+    @SerialName("playable") val playable: Boolean = true,
     @SerialName("hasDrm") val hasDrm: Boolean? = null,
     @SerialName("url") val url: String? = null,
     @SerialName("heroArtworkURL") val heroArtworkURL: String? = null,

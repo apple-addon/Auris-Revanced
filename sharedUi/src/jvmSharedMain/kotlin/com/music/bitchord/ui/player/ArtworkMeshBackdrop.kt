@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -162,7 +163,7 @@ fun rememberFullArtworkBlurImage(
         // is first judged against. The cover itself is kept beside it for
         // [AppleMotionBackdrop] to turn.
         val ready = withContext(Dispatchers.Default) {
-            AppleMotionFrames.frame(bitmap, STILL_FRAME_W, STILL_FRAME_H, 0L, 24f)
+            AppleMotionFrames.frame(bitmap, STILL_FRAME_W, STILL_FRAME_H, 0L, 72f, 3.5f)
         } ?: return@LaunchedEffect
         appleFrameSources[ready] = bitmap
         fullBlurCache[imageUrl] = ready
@@ -217,6 +218,8 @@ fun FullArtworkBlurBackdrop(
      * judged against it. Called from an effect, never from composition.
      */
     onShown: suspend (ImageBitmap) -> Unit = {},
+    /** Apple runs its fine, livelier backdrop only behind the lyrics. */
+    lyrics: Boolean = false,
 ) {
     // The blur of the frame, re-blurred as the frame changes. While there is
     // one it *is* the backdrop.
@@ -231,7 +234,7 @@ fun FullArtworkBlurBackdrop(
     Box(modifier = modifier.fillMaxSize().background(FallbackBackdrop)) {
         val appleSource = if (liveBlur == null) image?.let { appleFrameSources[it] } else null
         if (appleSource != null) {
-            AppleMotionBackdrop(source = appleSource, alpha = { imageAlpha })
+            AppleMotionBackdrop(source = appleSource, alpha = { imageAlpha }, lyrics = lyrics)
         } else shown?.let { bitmap ->
             val painter = remember(bitmap) { BitmapPainter(bitmap) }
             Image(
@@ -245,7 +248,10 @@ fun FullArtworkBlurBackdrop(
         // Lyrics and queue are dense foregrounds. Preserve the cover's
         // colour and layout, but keep bright sleeves from lowering contrast.
         // The ink's grade rides in this same gradient, so it costs no layer.
-        Canvas(Modifier.fillMaxSize()) {
+        // Apple's own frame already carries its 50 % black, drawn dithered
+        // in the same pass; a second full-screen layer here would re-step
+        // the gradient it just smoothed.
+        if (appleSource == null) Canvas(Modifier.fillMaxSize()) {
             val black = blackWash()
             val white = whiteWash()
             drawRect(
@@ -563,6 +569,11 @@ fun ArtworkMeshBackdrop(
             // cannot lose alpha — this is only here so nothing downstream can
             // reintroduce the bug.
             .background(fallback)
+            // Outside the blur: grain inside it would be blurred away.
+            .drawWithContent {
+                drawContent()
+                drawBackdropDither()
+            }
             .then(if (canBlur) Modifier.blur(blurRadius) else Modifier),
     ) {
         val seamY = seam().toPx().coerceIn(0f, size.height)

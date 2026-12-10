@@ -71,9 +71,12 @@ fun SearchField(
             // Asymmetric: the magnifier is a button now and wants a real touch
             // target, so it's given the room by pulling the field's own start
             // padding in rather than by pushing the glyph and the text along.
-            .padding(start = 8.dp, end = 12.dp),
+            .padding(start = if (AppleChrome.active) 12.dp else 8.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+      // Apple Music 7.0.3's field has no magnifier; the keyboard's Search key
+      // submits there.
+      if (!AppleChrome.active) {
         // The search button. It reads as one — a magnifier at the head of a
         // text field is the search affordance on every platform — and now that
         // pressing it is the only thing that runs a search, leaving it
@@ -89,6 +92,7 @@ fun SearchField(
                 .padding(6.dp),
         )
         Spacer(Modifier.width(4.dp))
+      }
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
                 Text(

@@ -400,6 +400,8 @@ private class CastAwareVolume(
         if (CastController.state.value.casting) CastController.setVolume(level) else system.set(level)
     }
 
+    override val steps: Int get() = if (CastController.state.value.casting) 0 else system.steps
+
     override fun refresh() = system.refresh()
 }
 
@@ -430,6 +432,8 @@ private class MusicStreamVolume(private val context: Context) : SystemVolume {
     }
 
     private fun max(): Int = manager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 15
+
+    override val steps: Int get() = VolumeSteps.effective(max())
 
     private fun read(): Float = MediaVolumeProbe.levelOf(manager)
 

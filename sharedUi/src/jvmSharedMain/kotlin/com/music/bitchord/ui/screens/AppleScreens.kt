@@ -1,5 +1,11 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -169,12 +175,14 @@ private fun LazyListScope.appleHomeShelf(
         ) { _, item ->
             AppleSongRow(item = item, shelfTitle = shelf.title, onItemClick = onItemClick)
         }
+        item(key = "$shelfKey:gap") { Spacer(Modifier.height(AppleTokens.ShelfBottom)) }
         return
     }
     item(
         key = shelfKey,
         contentType = if (shelf.layout == "hero") LazyContent.HERO_SHELF else LazyContent.SHELF,
     ) {
+      Column(Modifier.fillMaxWidth()) {
         when (shelf.layout) {
             "hero" -> AppleHeroCarousel(
                 shelf = shelf,
@@ -192,6 +200,8 @@ private fun LazyListScope.appleHomeShelf(
                 onShelfHeaderClick = onShelfHeaderClick,
             )
         }
+        Spacer(Modifier.height(AppleTokens.ShelfBottom))
+      }
     }
 }
 
@@ -437,7 +447,7 @@ private fun AppleHeroCarousel(
         LazyRow(
             modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             itemsIndexed(
                 shelf.items,
@@ -447,7 +457,7 @@ private fun AppleHeroCarousel(
                     modifier = Modifier
                         .width(AppleTokens.HomeHeroWidth)
                         .aspectRatio(AppleTokens.HeroAspect)
-                        .clip(RoundedCornerShape(AppleTokens.CornerLarge))
+                        .clip(RoundedCornerShape(AppleTokens.HeroCorner))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .longPressMenuClickable(
                             onClick = { onItemClick(item, shelf.title) },
@@ -480,27 +490,29 @@ private fun AppleHeroCarousel(
                                 ),
                             ),
                     )
+                    // Apple's power_swoosh_container_a (w360dp): eyebrow and
+                    // subtitle Footnote 13sp at 45% / 80% white, the title
+                    // SubheadEmphasized 15sp medium; 16dp in, 14dp up.
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(14.dp),
+                            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                     ) {
                         if (item.badge.isNotBlank()) {
                             Text(
                                 text = item.badge,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = AppleTokens.SubheadSize,
-                                ),
-                                color = Color.White.copy(alpha = 0.9f),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                                color = Color.White.copy(alpha = 0.45f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(bottom = 1.dp),
                             )
                         }
                         Text(
                             text = item.title,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontSize = AppleTokens.SectionTitleSize,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 15.sp,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
                             ),
                             color = Color.White,
                             maxLines = 2,
@@ -509,10 +521,8 @@ private fun AppleHeroCarousel(
                         if (item.description.isNotBlank()) {
                             Text(
                                 text = item.description,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = AppleTokens.SubheadSize,
-                                ),
-                                color = Color.White.copy(alpha = 0.9f),
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                color = Color.White.copy(alpha = 0.8f),
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -524,47 +534,104 @@ private fun AppleHeroCarousel(
     }
 }
 
-/** Apple's full-width editorial destination row, used by Concerts. */
+/**
+ * Apple Music 7.0.3's Concerts banner (layout/concerts_tooltip_layout.xml,
+ * ListenNowEpoxyController.buildConcertTooltip): a 24dp-corner card on
+ * action_banner_background_color, the music-note ticket glyph (64dp, in
+ * secondary_label_color) beside a BodyEmphasized title and Subhead text, a
+ * close button in the corner, and the action as a full-width key_color pill.
+ */
 @Composable
 private fun AppleConcertShelf(
     shelf: HomeShelf,
     onItemClick: (ShelfItem, String) -> Unit,
 ) {
+    var dismissed by androidx.compose.runtime.saveable.rememberSaveable(shelf.title) {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
+    if (dismissed) return
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val fill = if (dark) Color(0x52787880) else Color(0x14747480)
+    val secondary = if (dark) Color(0x99EBEBF5) else Color(0x993C3C43)
+    val quaternary = if (dark) Color(0x29EBEBF5) else Color(0x2E3C3C43)
     Column(Modifier.fillMaxWidth()) {
         AppleSectionHeader(title = shelf.title, showDivider = false)
         shelf.items.forEach { item ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = PAGE_GUTTER)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable(enabled = item.externalUrl != null) { onItemClick(item, shelf.title) }
-                    .padding(16.dp),
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(fill),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    if (item.description.isNotBlank() || item.subtitle.isNotBlank()) {
-                        Text(
-                            text = item.description.ifBlank { item.subtitle },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Icon(
+                            painter = org.jetbrains.compose.resources.painterResource(
+                                com.music.bitchord.sharedui.resources.Res.drawable.apple_concerts_ticket,
+                            ),
+                            contentDescription = null,
+                            tint = secondary,
+                            modifier = Modifier.size(64.dp),
                         )
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .padding(start = 11.dp, end = 24.dp),
+                        ) {
+                            Text(
+                                text = item.title,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = MaterialTheme.colorScheme.onBackground,
+                            )
+                            val desc = item.description.ifBlank { item.subtitle }
+                            if (desc.isNotBlank()) {
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                                    color = secondary,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                        }
                     }
                     if (item.badge.isNotBlank()) {
-                        Text(
-                            text = item.badge,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 12.dp),
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .padding(top = 22.dp)
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(Color(0xFF0091FF))
+                                .clickable(enabled = item.externalUrl != null) { onItemClick(item, shelf.title) },
+                        ) {
+                            Text(
+                                text = item.badge,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = Color.White,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
+                androidx.compose.material3.Icon(
+                    painter = org.jetbrains.compose.resources.painterResource(
+                        com.music.bitchord.sharedui.resources.Res.drawable.apple_tooltip_close,
+                    ),
+                    contentDescription = "Close",
+                    tint = quaternary,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .clickable { dismissed = true }
+                        .padding(horizontal = 13.dp, vertical = 11.dp),
+                )
             }
         }
     }

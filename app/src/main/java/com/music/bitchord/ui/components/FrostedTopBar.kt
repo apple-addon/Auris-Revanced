@@ -1,5 +1,12 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.components.AppleChrome
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -474,7 +481,16 @@ fun TopBarAccountButton(
     onClick: () -> Unit,
     onSwipeProfile: ((forward: Boolean) -> Boolean)? = null,
     modifier: Modifier = Modifier,
+    /**
+     * Under Apple's look: Apple Music 7.0.3's "More Options" button instead
+     * of the photo, opening its two-item menu, Settings and Account.
+     */
+    onSettings: (() -> Unit)? = null,
 ) {
+    if (onSettings != null && AppleChrome.active) {
+        AppleMoreOptionsButton(onSettings = onSettings, onAccount = onClick, modifier = modifier)
+        return
+    }
     val translation = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     // Wrapped in an IconButton so it keeps the 48dp target, the ripple and the
@@ -523,6 +539,47 @@ fun TopBarAccountButton(
                     contentDescription = stringResource(R.string.switch_account),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppleMoreOptionsButton(
+    onSettings: () -> Unit,
+    onAccount: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        IconButton(onClick = { open = true }) {
+            Icon(
+                Icons.Rounded.MoreVert,
+                contentDescription = "More Options",
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        androidx.compose.material3.DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = Color(0xFF2C2C2E),
+        ) {
+            listOf("Settings" to onSettings, "Account" to onAccount).forEach { (label, action) ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
+                            color = Color.White,
+                        )
+                    },
+                    onClick = {
+                        open = false
+                        action()
+                    },
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
                 )
             }
         }

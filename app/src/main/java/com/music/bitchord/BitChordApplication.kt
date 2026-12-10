@@ -261,6 +261,16 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         }
         sessionReadyFlow.value = true
         AppSettings.init(this, authStore)
+        com.music.bitchord.data.apple.VideoCapabilities.init(this)
+        // Apple's look follows Apple's margins; set before the first frame, then kept in step.
+        com.music.bitchord.ui.components.AppleChrome.active =
+            AppSettings.providerAxes.value.ui == com.music.bitchord.data.settings.MusicProvider.APPLE
+        kotlinx.coroutines.MainScope().launch {
+            AppSettings.providerAxes.collect { axes ->
+                com.music.bitchord.ui.components.AppleChrome.active =
+                    axes.ui == com.music.bitchord.data.settings.MusicProvider.APPLE
+            }
+        }
         // The song cache's database open and key scans are the slowest step
         // left on this thread. They need the settings above and nothing
         // below, so they run beside the other stores' reads instead of after

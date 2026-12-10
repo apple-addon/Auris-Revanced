@@ -449,6 +449,31 @@ object AppleCatalogue {
             AppleTvPlusPage.serializer(),
         )
 
+    /** The whole Apple TV+ channel from Apple's catalogue API: shelves and rooms. */
+    suspend fun tvPlusBrowse(baseUrl: String): Result<AppleTvPlusPage> =
+        get(baseUrl, listOf("tv", "tvplus", "browse"), emptyMap(), AppleTvPlusPage.serializer())
+
+    /** Every title of one TV+ shelf ("See All"). */
+    suspend fun tvPlusShelf(baseUrl: String, id: String): Result<AppleTvPlusPage> =
+        get(baseUrl, listOf("tv", "tvplus", "shelf", id), emptyMap(), AppleTvPlusPage.serializer())
+
+    /** One TV+ category room, every shelf in full. */
+    suspend fun tvPlusRoom(baseUrl: String, id: String): Result<AppleTvPlusPage> =
+        get(baseUrl, listOf("tv", "tvplus", "room", id), emptyMap(), AppleTvPlusPage.serializer())
+
+    /** One section of the full list, a page from [offset]. */
+    suspend fun tvPlusSection(baseUrl: String, id: String, offset: Int): Result<AppleTvPlusPage> =
+        get(
+            baseUrl,
+            listOf("tv", "tvplus", "section", id),
+            mapOf("offset" to offset.toString()),
+            AppleTvPlusPage.serializer(),
+        )
+
+    /** Every Apple Original: series, then films. */
+    suspend fun tvPlusAll(baseUrl: String): Result<AppleTvPlusPage> =
+        get(baseUrl, listOf("tv", "tvplus", "all"), emptyMap(), AppleTvPlusPage.serializer())
+
     /** Apple TV+ search, as the public TV web page renders it. */
     suspend fun tvPlusSearch(baseUrl: String, query: String): Result<AppleTvPlusPage> =
         get(
@@ -470,11 +495,17 @@ object AppleCatalogue {
         kind: String,
         contentId: String,
         maxHeight: Int = 540,
+        caps: String = "",
+        format: String? = null,
     ): Result<AppleTvPlayback> =
         get(
             baseUrl,
             listOf("tv", kind, contentId, "play"),
-            mapOf("maxHeight" to maxHeight.toString()),
+            buildMap {
+                put("maxHeight", maxHeight.toString())
+                put("caps", caps)
+                if (!format.isNullOrBlank()) put("format", format)
+            },
             AppleTvPlaybackResponse.serializer(),
         ).map { it.playback }
 
@@ -1176,12 +1207,17 @@ data class ApplePageMeta(
     @kotlinx.serialization.SerialName("trackCount") val trackCount: Int? = null,
     @kotlinx.serialization.SerialName("durationMs") val durationMs: Long? = null,
     @kotlinx.serialization.SerialName("curator") val curator: String? = null,
+    @kotlinx.serialization.SerialName("curatorId") val curatorId: String? = null,
+    /** "curators" or "apple-curators". */
+    @kotlinx.serialization.SerialName("curatorType") val curatorType: String? = null,
     @kotlinx.serialization.SerialName("lastModified") val lastModified: String? = null,
     @kotlinx.serialization.SerialName("heroArtworkURL") val heroArtworkURL: String? = null,
     /** Whether [heroArtworkURL] is editorial art rather than the square cover. */
     @kotlinx.serialization.SerialName("heroIsEditorial") val heroIsEditorial: Boolean = false,
     /** Apple's Oklch-adjusted flat wash for the opened page, as #RRGGBB. */
     @kotlinx.serialization.SerialName("pageBackgroundColor") val pageBackgroundColor: String? = null,
+    /** The artwork's unadjusted bgColor, for the header's contrast glow. */
+    @kotlinx.serialization.SerialName("artworkBgColor") val artworkBgColor: String? = null,
     @kotlinx.serialization.SerialName("motionArtworkURL") val motionArtworkURL: String? = null,
     @kotlinx.serialization.SerialName("motionTallURL") val motionTallURL: String? = null,
     @kotlinx.serialization.SerialName("audioBadges") val audioBadges: List<String> = emptyList(),
@@ -1316,6 +1352,12 @@ data class AppleTvPlayback(
     @kotlinx.serialization.SerialName("seasonNumber") val seasonNumber: Int? = null,
     @kotlinx.serialization.SerialName("episodeNumber") val episodeNumber: Int? = null,
     @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
+    /** The picture family playing: dv, hdr10, hevc or avc. */
+    @kotlinx.serialization.SerialName("videoFormat") val videoFormat: String = "",
+    /** The families this title has that the phone can play, best first. */
+    @kotlinx.serialization.SerialName("videoFormats") val videoFormats: List<String> = emptyList(),
+    /** Where to start: kept across a format switch. Never sent by the addon. */
+    @kotlinx.serialization.Transient val startPositionMs: Long = 0L,
 )
 
 @kotlinx.serialization.Serializable
@@ -1327,6 +1369,8 @@ data class AppleTvPlaybackResponse(
 @kotlinx.serialization.Serializable
 data class AppleTvPlusPage(
     @kotlinx.serialization.SerialName("storefront") val storefront: String = "",
+    /** The page's own title (a room's name, "All Apple Originals"). */
+    @kotlinx.serialization.SerialName("title") val title: String = "",
     @kotlinx.serialization.SerialName("shelves") val shelves: List<AppleTvPlusShelf> = emptyList(),
 )
 
@@ -1336,6 +1380,18 @@ data class AppleTvPlusShelf(
     @kotlinx.serialization.SerialName("id") val id: String = "",
     @kotlinx.serialization.SerialName("title") val title: String = "",
     @kotlinx.serialization.SerialName("items") val items: List<AppleTvPlusItem> = emptyList(),
+    /** "Browse All Apple Originals": the category rooms this shelf opens. */
+    @kotlinx.serialization.SerialName("rooms") val rooms: List<AppleTvPlusRoom> = emptyList(),
+    /** Set when Apple has more than this first page: the shelf gets "See All". */
+    @kotlinx.serialization.SerialName("nextToken") val nextToken: String? = null,
+)
+
+/** One Apple TV+ category room (Drama Series, Comedies, Kids & Family…). */
+@kotlinx.serialization.Serializable
+data class AppleTvPlusRoom(
+    @kotlinx.serialization.SerialName("id") val id: String = "",
+    @kotlinx.serialization.SerialName("title") val title: String = "",
+    @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
 )
 
 /**
@@ -1355,7 +1411,17 @@ data class AppleTvPlusItem(
     @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
     @kotlinx.serialization.SerialName("wideArtworkURL") val wideArtworkURL: String? = null,
     @kotlinx.serialization.SerialName("url") val url: String? = null,
-)
+    /**
+     * How it can be watched here: "" or "play" (plays in the app) or
+     * "upcoming" (announced, not yet streaming). Only titles the account can
+     * actually play are listed; region-locked titles are not offered.
+     */
+    @kotlinx.serialization.SerialName("availability") val availability: String = "",
+    /** "Coming 29 Jan 2027"… */
+    @kotlinx.serialization.SerialName("note") val note: String = "",
+) {
+    val playable: Boolean get() = availability.isEmpty() || availability == "play"
+}
 
 /** One Apple Music social profile. */
 @kotlinx.serialization.Serializable
@@ -1531,6 +1597,8 @@ data class AppleEditorialItem(
     @SerialName("durationMs") val durationMs: Long = 0,
     @SerialName("airTimeStart") val airTimeStart: String? = null,
     @SerialName("airTimeEnd") val airTimeEnd: String? = null,
+    /** A live station's current show, from its schedule (stations/{id}/events). */
+    @SerialName("showTitle") val showTitle: String = "",
     @SerialName("isEpisode") val isEpisode: Boolean = false,
     @SerialName("motionArtworkURL") val motionArtworkURL: String? = null,
     @SerialName("motionTallURL") val motionTallURL: String? = null,
@@ -1581,6 +1649,17 @@ data class AppleEditorialPage(
     @SerialName("locationRequired") val locationRequired: Boolean = false,
     @SerialName("geoHashLocation") val geoHashLocation: String? = null,
     @SerialName("concertHub") val concertHub: AppleConcertHubWire? = null,
+    /** A curator page's own header: banner, round logo, name and note. */
+    @SerialName("header") val header: AppleCuratorHeader? = null,
+)
+
+@Serializable
+data class AppleCuratorHeader(
+    @SerialName("name") val name: String = "",
+    @SerialName("description") val description: String = "",
+    @SerialName("heroArtworkURL") val heroArtworkURL: String? = null,
+    @SerialName("logoURL") val logoURL: String? = null,
+    @SerialName("logoBackgroundColor") val logoBackgroundColor: String? = null,
 )
 
 @Serializable

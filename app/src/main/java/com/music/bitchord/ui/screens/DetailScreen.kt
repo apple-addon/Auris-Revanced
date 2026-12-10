@@ -1,5 +1,10 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.theme.AppleCollectionScheme
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.draw.drawBehind
 import android.os.Build
 import android.os.SystemClock
 import com.music.bitchord.R
@@ -223,13 +228,13 @@ private val PILL_SHAPE = RoundedCornerShape(12.dp)
 private const val SEARCH_ITEM_INDEX = 1
 
 /** The inset the header text and the action pills share. */
-private val HEADER_GUTTER = PAGE_GUTTER + 8.dp
+private val HEADER_GUTTER: Dp get() = PAGE_GUTTER + 8.dp
 
 /** Extra breathing room for the editorial copy on album and artist pages. */
-private val ABOUT_GUTTER = PAGE_GUTTER + 6.dp
+private val ABOUT_GUTTER: Dp get() = PAGE_GUTTER + 6.dp
 
 /** The artist bio and everything below it: the page edge every page shares. */
-private val ARTIST_CONTENT_GUTTER = PAGE_GUTTER
+private val ARTIST_CONTENT_GUTTER: Dp get() = PAGE_GUTTER
 
 /**
  * How far past the foot of the artwork the title block is allowed to hang.
@@ -450,6 +455,7 @@ fun DetailScreen(
         rawSongs.withIndex().associate { (i, s) -> s.videoId to i + 1 }
     }
     val isArtist = page.type == BrowseType.ARTIST
+    val isAppleCurator = page.browseId.startsWith(com.music.bitchord.data.apple.AppleSources.CURATOR_PREFIX)
     val isAppleEditorial = page.browseId.startsWith(com.music.bitchord.data.apple.AppleSources.GENRE_PREFIX) ||
         page.browseId.startsWith(com.music.bitchord.data.apple.AppleSources.CURATOR_PREFIX) ||
         page.editorialDestination != null
@@ -551,6 +557,9 @@ fun DetailScreen(
     // list. When no filter is active, matches contains the full running order
     // and plays the complete release/playlist from the tapped position.
     val queue = remember(matches) { matches.map { it.value } }
+    // What Play, Shuffle and a tapped row may queue: never a track Apple
+    // greys out, exactly as Apple's own album page behaves.
+    val playableSongs = remember(songs) { songs.filterNot { it.unavailable } }
     val suggested = remember(page.suggestedSongs, query) {
         page.suggestedSongs.matching(query).map { it.value }
     }
@@ -740,7 +749,9 @@ fun DetailScreen(
                         height = maxWidth * 4f / 3f,
                         modifier = Modifier.matchParentSize(),
                     )
-                } else if (page.appleCatalogue && !isArtist) {
+                } else if (page.appleCatalogue && !isArtist && !isAppleEditorial) {
+                    // Genre and curator pages are drawn on the plain page
+                    // background, as Apple's are; only releases take a wash.
                     AppleReleaseBackdrop(
                         imageUrl = page.heroArtworkUrl ?: page.thumbnailUrl,
                         trackKey = page.browseId,
@@ -774,6 +785,10 @@ fun DetailScreen(
                         heroes = page.editorialHeroes,
                         palette = palette,
                         onItemClick = onSectionItemClick,
+                        curatorBannerUrl = page.heroArtworkUrl.takeIf { isAppleCurator },
+                        curatorLogoUrl = page.curatorLogoUrl,
+                        curatorLogoColor = page.curatorLogoColor,
+                        description = page.description.takeIf { isAppleCurator },
                     )
                 } else if (isArtist) {
                     ArtistHeader(page = page, palette = palette, artHeight = artHeight, appleArt = appleArt)
@@ -783,6 +798,7 @@ fun DetailScreen(
                         palette = palette,
                         topPadding = topBarContentPadding() + 8.dp,
                         uber = uberRelease,
+                        appleScheme = applePagePalette && page.appleCatalogue && !isAppleEditorial,
                         description = page.description,
                         canvas = releaseMotion,
                         headerVisible = headerVisible,
@@ -791,8 +807,8 @@ fun DetailScreen(
                         // Apple draws the transport with the header, before
                         // the rows land. It is disabled, not absent, so the
                         // page does not jump when the tracks arrive.
-                        onPlay = { if (songs.isNotEmpty()) onSongClick(songs, 0) },
-                        onShuffle = { if (songs.isNotEmpty()) onShuffle(songs) },
+                        onPlay = { if (playableSongs.isNotEmpty()) onSongClick(playableSongs, 0) },
+                        onShuffle = { if (playableSongs.isNotEmpty()) onShuffle(playableSongs) },
                         searching = searching,
                         onSearch = {
                             if (searching) {
@@ -804,6 +820,17 @@ fun DetailScreen(
                         },
                         onMore = onMore,
                         onArtistClick = onArtistClick,
+                        onCuratorClick = { browseId, name ->
+                            onSectionItemClick(
+                                ShelfItem(
+                                    title = name,
+                                    subtitle = "",
+                                    thumbnailUrl = null,
+                                    videoId = null,
+                                    browseId = browseId,
+                                ),
+                            )
+                        },
                         onToggleLibrary = onToggleLibrary,
                     )
                 } else {
@@ -813,8 +840,8 @@ fun DetailScreen(
                         artHeight = artHeight,
                         trackCount = songs.size,
                         songs = songs,
-                        onPlay = { onSongClick(songs, 0) },
-                        onShuffle = { onShuffle(songs) },
+                        onPlay = { if (playableSongs.isNotEmpty()) onSongClick(playableSongs, 0) },
+                        onShuffle = { if (playableSongs.isNotEmpty()) onShuffle(playableSongs) },
                         searching = searching,
                         onSearch = {
                             if (searching) {
@@ -878,8 +905,8 @@ fun DetailScreen(
                 item(key = "actions") {
                     ActionRow(
                         palette = palette,
-                        onPlay = { onSongClick(songs, 0) },
-                        onShuffle = { onShuffle(songs) },
+                        onPlay = { if (playableSongs.isNotEmpty()) onSongClick(playableSongs, 0) },
+                        onShuffle = { if (playableSongs.isNotEmpty()) onShuffle(playableSongs) },
                         subscription = page.subscription?.takeIf { onToggleSubscription != null },
                         onToggleSubscription = onToggleSubscription,
                         bottomSpace = 22.dp,
@@ -936,7 +963,7 @@ fun DetailScreen(
             }
             if (!isArtist) aboutItem()
 
-            when (val state = page.songs) {
+            if (!isAppleEditorial || page.songs is UiState.Error) when (val state = page.songs) {
                 is UiState.Loading -> if (page.appleCatalogue && !isArtist) {
                     // The collection header already draws its transport; the
                     // generic skeleton would add a second, fake action row
@@ -1034,8 +1061,19 @@ fun DetailScreen(
                         }
                         SongRow(
                             song = rowSong,
+                            // Apple's greyed row: 30% of the page's text, and
+                            // a tap that does nothing.
+                            modifier = if (song.unavailable) {
+                                Modifier.graphicsLayer { alpha = 0.3f }
+                            } else {
+                                Modifier
+                            },
                             onClick = {
-                                onSongClick(queue, position)
+                                if (!song.unavailable) {
+                                    val playable = queue.filterNot { it.unavailable }
+                                    val at = playable.indexOfFirst { it === song }
+                                    if (at >= 0) onSongClick(playable, at)
+                                }
                             },
                             onLongPress = { onSongLongPress(song) },
                             onSwipeToQueue = { onSongSwipe(song) },
@@ -1055,6 +1093,7 @@ fun DetailScreen(
                             // the page, not a saturated artwork accent.
                             activeTint = if (page.appleCatalogue) Color.White else palette.accent,
                             searchPlayingStyle = !page.appleCatalogue,
+                            appleNowPlaying = page.appleCatalogue,
                             titleStyle = if (page.appleCatalogue) {
                                 MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp)
                             } else {
@@ -1136,6 +1175,7 @@ fun DetailScreen(
                         onSongLongPress = onSongLongPress,
                         onItemLongPress = onSectionItemLongPress,
                         onShowAll = { onActiveShelfChange(shelf) },
+                        cardRows = if (isAppleCurator && shelf.items.size > 2) 2 else 1,
                     )
                 } else {
                     val canShowAll = shelf.items.size > ARTIST_ROW_MAX_ITEMS
@@ -1771,7 +1811,9 @@ private fun AppleReleaseHeader(
     onSearch: () -> Unit,
     onMore: ((List<Song>) -> Unit)?,
     onArtistClick: (String, String) -> Unit,
+    onCuratorClick: (String, String) -> Unit = { _, _ -> },
     onToggleLibrary: (() -> Unit)?,
+    appleScheme: Boolean = false,
 ) {
     val isPlaylist = page.type == BrowseType.PLAYLIST
     val credit = page.curator
@@ -1794,13 +1836,48 @@ private fun AppleReleaseHeader(
     // the release line. The audio badges sit beside it, not on a row of their
     // own — Musicify's caption_and_audio_badges_flexbox.
     val caption = if (isPlaylist) updated else albumMeta.takeIf { it.isNotBlank() } ?: updated
-    val badges = if (isPlaylist) emptyList() else appleQualityBadges(page, songs)
+    val badges = appleQualityBadges(page)
     val captionLine = listOfNotNull(
         caption?.takeIf { it.isNotBlank() },
         badges.joinToString(" · ").takeIf { it.isNotBlank() },
     ).joinToString("  ·  ")
 
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val glow = remember(page.artworkBgColor, appleScheme) {
+        if (appleScheme && !uber) AppleCollectionScheme.contrastGradient(page.artworkBgColor) else null
+    }
+    val coverShadow = remember(page.pageBackgroundColor, appleScheme) {
+        if (appleScheme && !uber) AppleCollectionScheme.artworkShadow(page.pageBackgroundColor) else null
+    }
+    val density = LocalDensity.current
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                val color = glow ?: return@drawBehind
+                // ViewOnLayoutChangeListenerC22062L5: a radial gradient of
+                // radius w/2 centred in the header, scaled 2x about that
+                // centre and lifted by (w - coverH) / 2. Apple's header
+                // starts 10dp above the cover; ours also carries the
+                // toolbar's room, which is left out of its height.
+                val top = with(density) { topPadding.toPx() }
+                val w = size.width
+                val h = size.height - top
+                val coverH = w - with(density) { 144.dp.toPx() }
+                val centre = androidx.compose.ui.geometry.Offset(
+                    w / 2f,
+                    top + h / 2f - (w - coverH) / 2f,
+                )
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(color, Color.Transparent),
+                        center = centre,
+                        radius = w,
+                    ),
+                    topLeft = androidx.compose.ui.geometry.Offset(-w / 2f, centre.y - h),
+                    size = androidx.compose.ui.geometry.Size(w * 2f, h * 2f),
+                )
+            },
+    ) {
         // header_non_uber_cover_art_margin_horiz = 72dp each side; the square
         // cover is the width that remains. The uber header uses the same
         // square as an invisible spacer, which is what places its title over
@@ -1818,6 +1895,21 @@ private fun AppleReleaseHeader(
                     Box(
                         modifier = Modifier
                             .size(coverSide)
+                            .drawBehind {
+                                // C22210U1: a transparent 8dp-rounded rect
+                                // the size of the cover, casting a shadow
+                                // of blur 8dp, dy 3dp, in Apple's colour.
+                                val shade = coverShadow ?: return@drawBehind
+                                drawIntoCanvas { canvas ->
+                                    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                        style = android.graphics.Paint.Style.FILL
+                                        color = android.graphics.Color.TRANSPARENT
+                                        setShadowLayer(8.dp.toPx(), 0f, 3.dp.toPx(), shade.toArgb())
+                                    }
+                                    val r = 8.dp.toPx()
+                                    canvas.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, r, r, paint)
+                                }
+                            }
                             .clip(coverShape)
                             // No stroke: on a dark cover it read as a frame
                             // the artwork didn't fill.
@@ -1886,7 +1978,10 @@ private fun AppleReleaseHeader(
                 }
             }
             if (credit.isNotBlank()) {
-                val artistId = songs.firstOrNull()?.artistId
+                // A playlist's credit is its curator, whose page Apple opens
+                // from the name; only an album's credit is its first artist.
+                val curatorId = page.curatorBrowseId?.takeIf { isPlaylist }
+                val artistId = if (isPlaylist) null else songs.firstOrNull()?.artistId
                 Text(
                     text = credit,
                     style = MaterialTheme.typography.titleLarge.copy(
@@ -1900,7 +1995,11 @@ private fun AppleReleaseHeader(
                     modifier = Modifier
                         .padding(horizontal = 16.dp, vertical = 2.dp)
                         .then(
-                            if (artistId != null) {
+                            if (curatorId != null) {
+                                Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onCuratorClick(curatorId, credit) }
+                            } else if (artistId != null) {
                                 Modifier
                                     .clip(RoundedCornerShape(6.dp))
                                     .clickable { onArtistClick(artistId, credit) }
@@ -2093,14 +2192,17 @@ private fun appleDuration(ms: Long): String {
     return if (hours > 0) "${hours} hr ${minutes} min" else "${minutes} min"
 }
 
-private fun appleQualityBadges(page: DetailPage, songs: List<Song>): List<String> {
+/**
+ * The header's audio badges, as Apple decides them: from the album's or
+ * playlist's *own* audio traits only (Musicify `PlaylistPageController` /
+ * `AlbumPageController` pass the collection's `audioTraits` to the header),
+ * shown for Dolby Atmos, Lossless and Hi-Res Lossless. Never inferred from
+ * the tracks: a playlist of Atmos songs whose own trait is just "spatial"
+ * carries no badge on Apple's page, and neither does it here.
+ */
+private fun appleQualityBadges(page: DetailPage): List<String> {
     val out = LinkedHashSet<String>()
     page.qualityBadges.forEach { if (it.isNotBlank()) out += it }
-    if (songs.any { it.atmosAvailable == true }) out += "Dolby Atmos"
-    if (songs.any { it.hiResAvailable == true }) out += "Hi-Res Lossless"
-    else if (songs.any { it.sourceQuality?.contains("lossless", ignoreCase = true) == true }) {
-        out += "Lossless"
-    }
     if (page.digitalMaster) out += "Apple Digital Master"
     return out.toList()
 }
@@ -2741,27 +2843,10 @@ private fun AppleReleaseBackdrop(
         )
         return
     }
-    val mesh = rememberArtworkColors(imageUrl)
-    Box(modifier) {
-        MeshGradientBackground(
-            palette = mesh,
-            modifier = Modifier.fillMaxSize(),
-            trackKey = trackKey,
-            animated = false,
-            blurRadius = 80.dp,
-        )
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.08f),
-                        0.45f to Color.Black.copy(alpha = 0.30f),
-                        1f to Color.Black.copy(alpha = 0.52f),
-                    ),
-                ),
-        )
-    }
+    // Apple's non-uber collection page is the flat artworkBGColor; the only
+    // light on it is the header's own contrast glow and cover shadow, drawn
+    // by AppleReleaseHeader. No blurred sleeve.
+    Box(modifier.background(palette.wash))
 }
 
 /**

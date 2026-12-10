@@ -95,7 +95,7 @@
     <string name="search_empty">Search millions of songs on YouTube Music.</string>
     <string name="recent_searches">Recent searches</string>
     <string name="clear">Clear</string>
-    <string name="search_hint">Artists, Songs, Lyrics and More</string>
+    <string name="search_hint">Artists, Songs, Lyrics and more</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_empty">No settings match “%1$s”</string>
     <string name="settings_categories">Categories</string>

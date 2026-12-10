@@ -43,6 +43,14 @@ object AppleTokens {
     /** `listen_now_header_title_margin_top` — space above a section title. */
     val SectionTitleTop = 13.dp
 
+    /**
+     * Below each shelf: Apple's `editorial_grouping_swoosh_margin_bottom`
+     * (16dp) plus the header's own 16dp top margin, less what
+     * [SectionTitleTop] already gives. Measured on Apple Music 7.0.3: 44dp
+     * from a shelf's last subtitle to the next title; ours was 14 without it.
+     */
+    val ShelfBottom = 30.dp
+
     /** The space between a section title and its shelf. */
     val SectionTitleBottom = 10.dp
 
@@ -65,16 +73,19 @@ object AppleTokens {
     val SearchFieldRadius = 10.dp
 
     /** A Library category row's height, from `large_list_a_item_library`. */
-    val LibraryRowHeight = 44.dp
+    val LibraryRowHeight = 41.dp
 
     /** The width of a Musicify feature card: 327dp on a 393dp phone. */
     val FeatureCardWidth = 327.dp
 
     /** The width of a Radio "On Air Now" card. */
-    val OnAirCardWidth = 327.dp
+    val OnAirCardWidth = 316.dp
 
     /** The width of a Home hero card, leaving the next one peeking. */
-    val HomeHeroWidth = 250.dp
+    val HomeHeroWidth = 234.dp
+
+    /** `corner_radius_xl`, the power swoosh card's corner. */
+    val HeroCorner = 14.dp
 
     /** `default_showcase_aspect_ratio` — New's feature artwork. */
     const val FeatureAspect = 1.4545f

@@ -56,3 +56,18 @@ internal expect fun DrawScope.clipShiftedDown(
     dy: Float,
     block: DrawScope.() -> Unit,
 )
+
+/**
+ * Draws one of Apple's backdrop frames over the whole surface, the way
+ * `LyricsBackgroundLayerView.onDraw` does: a MIRROR BitmapShader scaled up
+ * by [downscale], with the 1.3x margin cropped off, on a `Paint(7)` —
+ * filtered and **dithered**. [scrim] is the 50 % black Apple lays over the
+ * copies; it is folded into this one draw so the screen's 8-bit output is
+ * quantised (and dithered) once, not stepped again by a second layer.
+ */
+internal expect fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAppleBackdropFrame(
+    image: androidx.compose.ui.graphics.ImageBitmap,
+    downscale: Float,
+    alpha: Float,
+    scrim: Float,
+)

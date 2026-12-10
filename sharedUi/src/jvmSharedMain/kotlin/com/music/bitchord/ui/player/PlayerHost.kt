@@ -393,6 +393,9 @@ interface SystemVolume {
     val level: StateFlow<Float>
     fun set(level: Float)
 
+    /** How many steps the system's volume has (15 on most phones); 0 if unknown. */
+    val steps: Int get() = 0
+
     /**
      * Reads the level again. Android keeps one media volume per output and
      * swaps which is in force on a route change without announcing it.

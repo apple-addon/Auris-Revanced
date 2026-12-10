@@ -971,7 +971,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val appleTvPlayback: StateFlow<UiState<AppleTvPlayback>?> =
         _appleTvPlayback.asStateFlow()
 
-    fun loadAppleTvPlayback(kind: String, contentId: String) {
+    private var lastTvRequest: Triple<String, String, Int>? = null
+
+    /**
+     * Opened at the best version this phone can play and be licensed for:
+     * Dolby Vision / HDR10 / 4K / Atmos where the decoders, the screen and
+     * L1 Widevine allow (see [com.music.bitchord.data.apple.VideoCapabilities]).
+     * [step] counts down on licence refusals; see [retryAppleTvPlaybackInSd].
+     */
+    fun loadAppleTvPlayback(
+        kind: String,
+        contentId: String,
+        step: Int = 0,
+        format: String? = null,
+        startPositionMs: Long = 0L,
+    ) {
+        lastTvRequest = Triple(kind, contentId, step)
+        val caps = com.music.bitchord.data.apple.VideoCapabilities
+        // Apple Music's music films are clear HLS (numeric ids); TV+ is Widevine.
+        val protected = !contentId.all(Char::isDigit)
+        val (maxHeight, wanted) = when (step) {
+            0 -> caps.maxHeight(protected) to caps.caps
+            1 -> minOf(1080, caps.maxHeight(protected)) to ""
+            else -> 540 to ""
+        }
         _appleTvPlayback.value = UiState.Loading
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
@@ -980,7 +1003,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             _appleTvPlayback.value = com.music.bitchord.data.apple.AppleSources
-                .tvPlayback(handle, kind, contentId)
+                .tvPlayback(handle, kind, contentId, maxHeight, wanted, format.takeIf { step == 0 })
+                .map { it.copy(startPositionMs = startPositionMs) }
                 .fold(
                     onSuccess = { playback ->
                         // A clear HLS title — Apple Music's music movies and
@@ -1001,6 +1025,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissAppleTvPlayback() {
         _appleTvPlayback.value = null
+    }
+
+    /**
+     * The HD licence was refused (Apple's policy for this phone or output is
+     * stricter than its Widevine level suggests): the same title again at
+     * 540p. Returns false when there is nothing lower to fall back to.
+     */
+    /** The viewer picked another picture format in the player: same title, same moment. */
+    fun switchAppleTvFormat(format: String, positionMs: Long) {
+        val (kind, id, _) = lastTvRequest ?: return
+        loadAppleTvPlayback(kind, id, step = 0, format = format, startPositionMs = positionMs)
+    }
+
+    fun retryAppleTvPlaybackInSd(): Boolean {
+        val (kind, id, step) = lastTvRequest ?: return false
+        if (step >= 2) return false
+        // 4K/HDR/Atmos refused: plain HD; HD refused too: 540p.
+        loadAppleTvPlayback(kind, id, step + 1)
+        return true
     }
 
     /**
@@ -6878,6 +6921,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     sections = details.shelves,
                     editorialHeroes = details.heroes,
                 )
+                if (details.title.isNotBlank()) {
+                    _detailStack.value = _detailStack.value.map { page ->
+                        if (page.browseId == browseId) page.copy(title = details.title) else page
+                    }
+                }
+                details.header?.let { header ->
+                    _detailStack.value = _detailStack.value.map { page ->
+                        if (page.browseId != browseId) return@map page
+                        page.copy(
+                            title = header.name.ifBlank { page.title },
+                            description = header.description.takeIf { it.isNotBlank() } ?: page.description,
+                            heroArtworkUrl = header.heroArtworkURL ?: page.heroArtworkUrl,
+                            curatorLogoUrl = header.logoURL,
+                            curatorLogoColor = header.logoBackgroundColor,
+                        )
+                    }
+                }
             }.onFailure { failure ->
                 if (_detailStack.value.firstOrNull { it.browseId == browseId }?.sections.isNullOrEmpty()) {
                     setApplePage(browseId, UiState.Error(failure.friendly()))
@@ -7182,6 +7242,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 heroArtworkUrl = appleMeta?.heroArtworkURL ?: it.heroArtworkUrl,
                 heroIsEditorial = appleMeta?.heroIsEditorial ?: it.heroIsEditorial,
                 pageBackgroundColor = appleMeta?.pageBackgroundColor ?: it.pageBackgroundColor,
+                artworkBgColor = appleMeta?.artworkBgColor ?: it.artworkBgColor,
                 motionArtworkUrl = appleMeta?.motionArtworkURL ?: it.motionArtworkUrl,
                 motionTallUrl = appleMeta?.motionTallURL ?: it.motionTallUrl,
                 description = appleMeta?.description?.takeIf { value -> value.isNotBlank() }
@@ -7193,6 +7254,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 trackCount = appleMeta?.trackCount ?: it.trackCount,
                 durationMs = appleMeta?.durationMs ?: it.durationMs,
                 curator = appleMeta?.curator ?: it.curator,
+                curatorBrowseId = appleMeta?.curatorId?.takeIf { id -> id.isNotBlank() }?.let { id ->
+                    when (appleMeta.curatorType) {
+                        "apple-curators" -> com.music.bitchord.data.apple.AppleSources.GENRE_PREFIX + id
+                        "curators" -> com.music.bitchord.data.apple.AppleSources.CURATOR_PREFIX + id
+                        else -> null
+                    }
+                } ?: it.curatorBrowseId,
                 lastUpdated = appleMeta?.lastModified ?: it.lastUpdated,
                 qualityBadges = appleMeta?.audioBadges.orEmpty().ifEmpty { it.qualityBadges },
                 digitalMaster = appleMeta?.digitalMaster ?: it.digitalMaster,

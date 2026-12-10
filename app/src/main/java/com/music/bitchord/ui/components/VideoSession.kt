@@ -1,0 +1,104 @@
+package com.music.bitchord.ui.components
+
+import androidx.media3.exoplayer.ExoPlayer
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * The video that is playing, held outside any one screen so it outlives them.
+ *
+ * Apple Music's video is one playback in three sizes: full screen, the player
+ * (the video where the artwork goes, with the usual controls), and the mini
+ * bar. Back steps down a size and never stops the video; only playing
+ * something else ends it. The player is built once per title here, and each
+ * size only attaches its own surface to it.
+ */
+object VideoSession {
+    enum class Stage { FULL, PLAYER, MINI }
+
+    class Active(
+        val key: String,
+        val player: ExoPlayer,
+        val title: String,
+        val artist: String,
+        val artworkUrl: String?,
+        val durationMs: Long,
+    )
+
+    private val _active = MutableStateFlow<Active?>(null)
+    val active: StateFlow<Active?> = _active.asStateFlow()
+
+    private val _stage = MutableStateFlow(Stage.FULL)
+    val stage: StateFlow<Stage> = _stage.asStateFlow()
+
+    /**
+     * The stream a music video was opened with, by catalogue id: going full
+     * screen again must re-attach to the same player, not ask the addon for
+     * a new session (a new manifest would restart the video).
+     */
+    private var loaded: Pair<String, com.music.bitchord.data.apple.AppleTvPlayback>? = null
+
+    fun loadedPlayback(id: String) = loaded?.takeIf { it.first == id && _active.value != null }?.second
+
+    fun rememberLoaded(id: String, playback: com.music.bitchord.data.apple.AppleTvPlayback) {
+        loaded = id to playback
+    }
+
+    /** The app's orientation before the portrait-only player took over. */
+    var savedOrientation: Int? = null
+
+    /** Clears the screen state that opened the video, once it really ends. */
+    private var onClosed: (() -> Unit)? = null
+
+    /** The player for [key], built by [build] the first time it is asked for. */
+    fun obtain(
+        key: String,
+        title: String,
+        artist: String,
+        artworkUrl: String?,
+        durationMs: Long,
+        build: () -> ExoPlayer,
+    ): ExoPlayer {
+        _active.value?.let { if (it.key == key) return it.player }
+        _active.value?.player?.release()
+        val player = build()
+        _active.value = Active(key, player, title, artist, artworkUrl, durationMs)
+        _stage.value = Stage.FULL
+        return player
+    }
+
+    /** What to call when the video is closed for good (the opener's dismiss). */
+    fun bindDismiss(dismiss: () -> Unit) {
+        onClosed = dismiss
+    }
+
+    /**
+     * A new title is being opened: the old player goes, without dismissing
+     * the opener, which is already showing the new one.
+     */
+    fun replacing() {
+        loaded = null
+        _active.value?.player?.release()
+        _active.value = null
+        _stage.value = Stage.FULL
+    }
+
+    /** Whether the session is already playing this manifest. */
+    fun plays(manifestUrl: String) = _active.value?.key?.startsWith(manifestUrl + "|") == true
+
+    fun toFull() { if (_active.value != null) _stage.value = Stage.FULL }
+    fun toPlayer() { if (_active.value != null) _stage.value = Stage.PLAYER }
+    fun toMini() { if (_active.value != null) _stage.value = Stage.MINI }
+
+    /** The video ends: its player is released and its opener dismissed. */
+    fun close() {
+        val dismiss = onClosed
+        onClosed = null
+        loaded = null
+        _active.value?.player?.release()
+        _active.value = null
+        _stage.value = Stage.FULL
+        dismiss?.invoke()
+    }
+}

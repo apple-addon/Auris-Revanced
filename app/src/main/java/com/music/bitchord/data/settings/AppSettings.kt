@@ -3702,7 +3702,12 @@ object AppSettings {
         }
         val cutSilence = fade.cutSilenceEnabled
         val usbLock = normalized.advancedTweaks.usbVolumeLockEnabled
-        val gain = normalized.advancedTweaks.usbGainCompensationDb.roundToInt().coerceIn(-24, 24)
+        // The dB value is kept while the switch is off, but only applied when on.
+        val gain = if (normalized.advancedTweaks.usbGainCompensationEnabled) {
+            normalized.advancedTweaks.usbGainCompensationDb.roundToInt().coerceIn(-24, 24)
+        } else {
+            0
+        }
         synchronized(audioSnapshotLock) {
             if (::prefs.isInitialized) {
                 val committed = prefs.edit()

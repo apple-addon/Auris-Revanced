@@ -18,6 +18,9 @@ import java.time.Instant
 internal data class AppleEditorialDetails(
     val heroes: List<EditorialHero>,
     val shelves: List<HomeShelf>,
+    val header: AppleCuratorHeader? = null,
+    /** The page's own title (an apple-curator's short name), when Apple gives one. */
+    val title: String = "",
 )
 
 internal data class AppleBrowseContent(
@@ -262,9 +265,14 @@ internal object AppleSources {
     suspend fun tvShow(handle: Handle, showId: String): Result<AppleTvShow> =
         AppleCatalogue.tvShow(handle.baseUrl, showId)
 
-    /** Apple TV+'s own home shelves. */
+    /**
+     * Apple TV+'s home: the whole channel from Apple's catalogue API (shelves
+     * with "See All", the category rooms), or the rendered page's first
+     * screen on an addon without that route.
+     */
     suspend fun tvPlusHome(handle: Handle): Result<AppleTvPlusPage> =
-        AppleCatalogue.tvPlusHome(handle.baseUrl)
+        AppleCatalogue.tvPlusBrowse(handle.baseUrl).takeIf { it.isSuccess }
+            ?: AppleCatalogue.tvPlusHome(handle.baseUrl)
 
     /** Apple TV+ search, in Apple's own shelf order. */
     suspend fun tvPlusSearch(handle: Handle, query: String): Result<AppleTvPlusPage> =
@@ -276,8 +284,10 @@ internal object AppleSources {
         kind: String,
         contentId: String,
         maxHeight: Int = 540,
+        caps: String = "",
+        format: String? = null,
     ): Result<AppleTvPlayback> =
-        AppleCatalogue.tvPlayback(handle.baseUrl, kind, contentId, maxHeight)
+        AppleCatalogue.tvPlayback(handle.baseUrl, kind, contentId, maxHeight, caps, format)
 
     /** Rename a library playlist and replace its description. */
     suspend fun updatePlaylist(
@@ -575,6 +585,8 @@ internal object AppleSources {
         AppleEditorialDetails(
             heroes = heroes.mapNotNull { it.toEditorialHero(handle) },
             shelves = shelves.mapNotNull { it.toHomeShelf(handle) },
+            header = header,
+            title = title,
         )
 
     private fun AppleEditorialPage.orderedElements(handle: Handle): List<AppleEditorialElement> {
@@ -815,6 +827,7 @@ internal fun AppleItem.song(configId: String): Song {
         hiResAvailable = hasHiRes,
         catalogueDateAddedMs = appleDateAddedMillis(dateAdded),
         isExplicit = explicit ?: contentRating?.equals("explicit", ignoreCase = true),
+        unavailable = !playable,
     )
     // When the row already names a motion rendition, hand it to the player
     // instead of making it search the catalogue again.
@@ -967,8 +980,9 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
             browseId = AppleSources.CPAGE_PREFIX + id,
         )
         "station", "stations" -> ShelfItem(
-            title = name,
-            subtitle = episodeScheduleText(airTimeStart, durationMs)
+            // A live station on air: the show, as Apple's On Air tile names it.
+            title = if (isLive && showTitle.isNotBlank()) showTitle else name,
+            subtitle = (if (isLive) "" else episodeScheduleText(airTimeStart, durationMs))
                 .ifBlank { artistName.ifBlank { provider.orEmpty() } },
             thumbnailUrl = artworkURL,
             videoId = null,
@@ -1066,9 +1080,16 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
         )
         else -> null
     }
+    // Apple's On Air eyebrow: "Apple Music 1 • 1:30 – 3:30 pm", in the
+    // phone's own time zone, from the station's live schedule.
+    val onAir = if (isLive && airTimeStart != null && airTimeEnd != null) {
+        liveSlotText(airTimeStart, airTimeEnd)?.let { "$name \u2022 $it" }
+    } else {
+        null
+    }
     return item?.copy(
         heroArtworkUrl = heroArtworkURL,
-        badge = badge,
+        badge = onAir ?: badge,
         description = description,
         isLive = isLive,
         isEpisode = isEpisode,
@@ -1204,6 +1225,20 @@ internal fun AppleItem.browseItem(): BrowseItem = BrowseItem(
 )
 
 /** Apple's broadcast time and runtime, as a card row can show it. */
+/** "1:30 – 3:30 pm" for a live show, as Apple's On Air tile writes it. */
+private fun liveSlotText(start: String, end: String): String? = runCatching {
+    val zone = java.time.ZoneId.systemDefault()
+    val from = java.time.OffsetDateTime.parse(start).atZoneSameInstant(zone)
+    val to = java.time.OffsetDateTime.parse(end).atZoneSameInstant(zone)
+    val clock = java.time.format.DateTimeFormatter.ofPattern("h:mm", java.util.Locale.getDefault())
+    val half = java.time.format.DateTimeFormatter.ofPattern("a", java.util.Locale.ENGLISH)
+    val endHalf = to.format(half).lowercase()
+    val startHalf = from.format(half).lowercase()
+    // The half of the day once, at the end, unless the show crosses noon.
+    val first = if (startHalf == endHalf) from.format(clock) else "${from.format(clock)} $startHalf"
+    "$first \u2013 ${to.format(clock)} $endHalf"
+}.getOrNull()
+
 private fun episodeScheduleText(start: String?, durationMs: Long): String {
     val whenText = runCatching {
         java.time.OffsetDateTime.parse(start)

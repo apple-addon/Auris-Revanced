@@ -187,6 +187,12 @@ data class Song(    val videoId: String,
     val isrc: String? = null,
     /** Apple's own library-added timestamp in epoch milliseconds, when supplied. */
     val catalogueDateAddedMs: Long? = null,
+    /**
+     * The catalogue lists the track but does not serve it (withdrawn, or not
+     * yet released on a partly released album). Apple greys such rows out and
+     * leaves them out of Play and Shuffle; so does this app.
+     */
+    val unavailable: Boolean = false,
 ) {
     /** Legacy derived property: true if and only if [queueTier] is [QueueTier.AUTOPLAY]. */
     val fromAutoplay: Boolean get() = queueTier == QueueTier.AUTOPLAY
@@ -797,6 +803,9 @@ data class DetailPage(
     val thumbnailUrl: String?,
     val songs: UiState<List<Song>>,
     val type: BrowseType = BrowseType.OTHER,
+    /** A curator page's round brand logo and the colour behind it. */
+    val curatorLogoUrl: String? = null,
+    val curatorLogoColor: String? = null,
     /** Albums / singles carousels, populated for artist and editorial pages. */
     val sections: List<HomeShelf> = emptyList(),
     /** Apple's feature cards above an editorial page's shelves. */
@@ -855,6 +864,11 @@ data class DetailPage(
      * starts in the right colour instead of fading in from the theme's black.
      */
     val pageBackgroundColor: String? = null,
+    /**
+     * The artwork's own published bgColor, before the page adjustment. Apple's
+     * header derives its contrast glow from this one.
+     */
+    val artworkBgColor: String? = null,
     /** Apple's looping motion rendition for this page, when it has one. */
     val motionArtworkUrl: String? = null,
     val motionTallUrl: String? = null,
@@ -865,6 +879,8 @@ data class DetailPage(
     val trackCount: Int? = null,
     val durationMs: Long? = null,
     val curator: String? = null,
+    /** The page [curator] opens (a curator or Apple-curator browse id). */
+    val curatorBrowseId: String? = null,
     val lastUpdated: String? = null,
     val qualityBadges: List<String> = emptyList(),
     val digitalMaster: Boolean = false,

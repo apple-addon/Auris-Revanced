@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.IntOffset
 import android.Manifest
 import android.app.Activity
@@ -1452,22 +1453,30 @@ private fun BitChordApp(
     // tab is the second tab — so what the bar is given is the visible list,
     // and what comes back from a tap is an index into that list, which is
     // turned back into the tab it stands for here.
+    // Apple Music 7.0.3's own tab glyphs (EnumC12179z: tabbar_home, ic_uitabbar_*).
+    val appleIcons = listOf(
+        androidx.compose.ui.graphics.vector.ImageVector.vectorResource(R.drawable.apple_tab_home),
+        androidx.compose.ui.graphics.vector.ImageVector.vectorResource(R.drawable.apple_tab_new),
+        androidx.compose.ui.graphics.vector.ImageVector.vectorResource(R.drawable.apple_tab_radio),
+        androidx.compose.ui.graphics.vector.ImageVector.vectorResource(R.drawable.apple_tab_library),
+        androidx.compose.ui.graphics.vector.ImageVector.vectorResource(R.drawable.apple_tab_search),
+    )
     val tabDefs = remember(homeLabel, podcastsLabel, radioLabel, libraryLabel, searchLabel, newLabel, appleLook) {
         buildList {
-            add(TAB_HOME to BottomTab(homeLabel, BitChordIcons.Home))
+            add(TAB_HOME to BottomTab(homeLabel, if (appleLook) appleIcons[0] else BitChordIcons.Home))
             if (appleLook) {
                 // Apple's browse page, in the slot Apple's own app keeps for
                 // it.
-                add(TAB_APPLE_NEW to BottomTab(newLabel, Icons.Rounded.AutoAwesome))
+                add(TAB_APPLE_NEW to BottomTab(newLabel, appleIcons[1]))
             } else {
                 // Quick Picks is not a tab: it is a section of Home, with the
                 // arrow at the end of its heading opening the whole set. The
                 // navbar was crowded enough already.
                 add(TAB_PODCASTS to BottomTab(podcastsLabel, Icons.Rounded.GraphicEq))
             }
-            add(TAB_RADIO to BottomTab(radioLabel, Icons.Rounded.Radio))
-            add(TAB_LIBRARY to BottomTab(libraryLabel, BitChordIcons.TabLibrary))
-            add(TAB_SEARCH to BottomTab(searchLabel, BitChordIcons.TabSearch))
+            add(TAB_RADIO to BottomTab(radioLabel, if (appleLook) appleIcons[2] else Icons.Rounded.Radio))
+            add(TAB_LIBRARY to BottomTab(libraryLabel, if (appleLook) appleIcons[3] else BitChordIcons.TabLibrary))
+            add(TAB_SEARCH to BottomTab(searchLabel, if (appleLook) appleIcons[4] else BitChordIcons.TabSearch))
         }
     }
     // Podcasts off means the tab is gone, not greyed out: a tab that leads
@@ -2995,7 +3004,12 @@ private fun BitChordApp(
         showContinueListening = podcastUi.showContinueListening,
         detail = detail,
     ).startsWith(TAB_KEY)
-    val listTopPadding = if (atRootTab) topWindowInset() + 8.dp else topBarContentPadding()
+    // Apple Music 7.0.3 starts its large title 8dp lower than ours did (measured).
+    val listTopPadding = if (atRootTab) {
+        topWindowInset() + if (com.music.bitchord.ui.components.AppleChrome.active) 16.dp else 8.dp
+    } else {
+        topBarContentPadding()
+    }
     val listDensity = LocalDensity.current
     val listPadding: PaddingValues = remember(listTopPadding, listDensity, floatingBarsHeight) {
         BarsContentPadding(top = listTopPadding) {
@@ -4908,8 +4922,14 @@ private fun BitChordApp(
                             // `LocalSearchField`).
                             val appleNonSongCategory = detail?.browseId?.startsWith("apple:library:") == true &&
                                 detail.browseId != "apple:library:songs"
+                            // Genre and curator pages are shelves, not a track
+                            // list; Apple shows only its ⋮ there.
+                            val appleEditorialPage = detail?.browseId?.let { id ->
+                                id.startsWith(com.music.bitchord.data.apple.AppleSources.GENRE_PREFIX) ||
+                                    id.startsWith(com.music.bitchord.data.apple.AppleSources.CURATOR_PREFIX)
+                            } == true
                             if (detail != null && !isLocalDetail && detail.type != BrowseType.ARTIST &&
-                                !appleNonSongCategory
+                                !appleNonSongCategory && !appleEditorialPage
                             ) {
                                 // The menu itself is [FrostedSortMenu], composed
                                 // with the app's other frosted overlays further
@@ -4962,6 +4982,7 @@ private fun BitChordApp(
                                     } else nav.showSettings = true
                                 },
                                 onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
+                                onSettings = { nav.showSettings = true },
                             )
                         }
                     },
@@ -5135,7 +5156,28 @@ private fun BitChordApp(
                         // buffering flip. In here they re-run the mini player.
                         IsolatedScope {
                             QueueActionNoticeHost(queueNotice)
-                            player.song?.let { song ->
+                            // A video folded down from its player takes the
+                            // bar, as in Apple Music; a song played after it
+                            // ends the video (see VideoSession).
+                            val videoSession by com.music.bitchord.ui.components.VideoSession.active.collectAsStateWithLifecycle()
+                            val videoStage by com.music.bitchord.ui.components.VideoSession.stage.collectAsStateWithLifecycle()
+                            val miniVideo = videoSession.takeIf { videoStage == com.music.bitchord.ui.components.VideoSession.Stage.MINI }
+                            // Music starting ends a video left playing in the bar.
+                            val musicRunning = player.transportActive
+                            LaunchedEffect(musicRunning) {
+                                if (musicRunning && com.music.bitchord.ui.components.VideoSession.active.value != null) {
+                                    com.music.bitchord.ui.components.VideoSession.close()
+                                }
+                            }
+                            if (miniVideo != null) {
+                                com.music.bitchord.ui.components.VideoMiniPlayer(
+                                    session = miniVideo,
+                                    hazeState = hazeState,
+                                    dock = activeDock,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Spacer(Modifier.height(8.dp))
+                            } else player.song?.let { song ->
                                 MiniPlayer(
                                     song = song,
                                     isPlaying = player.transportActive,
@@ -5165,6 +5207,7 @@ private fun BitChordApp(
                             selectedIndex = selectedTabIndex,
                             hazeState = hazeState,
                             onTabSelected = onTabSelected,
+                            apple = com.music.bitchord.ui.components.AppleChrome.active,
                         )
                     }
                 }
@@ -6962,7 +7005,7 @@ private fun RootPage(
             onHistoryClear = viewModel::clearSearchHistory,
             onTypeaheadLongPress = pageActions.openSongMenu,
             contentPadding = listPadding,
-            topPadding = topWindowInset() + 8.dp,
+            topPadding = topWindowInset() + if (com.music.bitchord.ui.components.AppleChrome.active) 16.dp else 8.dp,
             // One field, under the large Search title. The nav never opens a
             // second inline field while this page is showing.
             showField = true,
@@ -7494,6 +7537,7 @@ private fun RootOverlays(
             },
         )
     }
+    com.music.bitchord.ui.components.VideoSessionPlayer()
     viewModel.appleMusicVideo.collectAsStateWithLifecycle().value?.let { videoState ->
         AppleMusicVideoDialog(
             state = videoState,
@@ -7539,6 +7583,8 @@ private fun RootOverlays(
         AppleTvPlayerDialog(
             state = playState,
             onDismiss = viewModel::dismissAppleTvPlayback,
+            onLicenceRefused = viewModel::retryAppleTvPlaybackInSd,
+            onChangeFormat = viewModel::switchAppleTvFormat,
         )
     }
     viewModel.appleCollaboration.collectAsStateWithLifecycle().value?.let { collaboration ->

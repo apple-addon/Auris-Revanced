@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.haptics.Haptic
@@ -107,6 +108,16 @@ internal val TAB_VERTICAL_PADDING = 9.dp
 /** The gap between a tab's glyph and its label, in both bars. */
 internal val TAB_ICON_LABEL_GAP = 2.dp
 
+/** Apple's key_color in the dark theme. */
+private val APPLE_KEY_COLOR = Color(0xFF0091FF)
+
+/**
+ * Measured on Apple Music 7.0.3 (S24 FE, 2.81px/dp): glyph 8dp below the
+ * bar's top edge, label 9dp above its bottom; [PILL_INSET] supplies 6 of each.
+ */
+private val APPLE_TAB_PADDING_TOP = 2.dp
+private val APPLE_TAB_PADDING_BOTTOM = 3.dp
+
 /**
  * The spring the selection indicator and the tab glyphs both travel on.
  *
@@ -156,6 +167,12 @@ fun FloatingBottomBar(
     onTabSelected: (Int) -> Unit,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
+    /**
+     * Apple Music 7.0.3's bar: no selection pill, the selected tab in
+     * key_color (#0091FF) and the rest in label_color (white), 30dp glyphs
+     * and 11dp labels (`bottom_navigation_view_*`).
+     */
+    apple: Boolean = false,
 ) {
     val pillShape = RoundedCornerShape(percent = 50)
     val container = MaterialTheme.colorScheme.surface
@@ -233,7 +250,7 @@ fun FloatingBottomBar(
             .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, pillShape)
             .padding(horizontal = PILL_INSET, vertical = PILL_INSET),
     ) {
-        if (tabWidthPx > 0f) {
+        if (tabWidthPx > 0f && !apple) {
             Box(
                 modifier = Modifier
                     .width(with(density) { tabWidthPx.toDp() })
@@ -314,8 +331,13 @@ fun FloatingBottomBar(
                     tab = tab,
                     selected = index == selectedIndex,
                     glassSpec = glassSpec,
-                    selectedTint = adaptiveTint,
-                    unselectedTint = adaptiveTint?.copy(alpha = 0.65f),
+                    selectedTint = if (apple) APPLE_KEY_COLOR else adaptiveTint,
+                    unselectedTint = if (apple) {
+                        if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color.White else Color.Black
+                    } else {
+                        adaptiveTint?.copy(alpha = 0.65f)
+                    },
+                    apple = apple,
                     onClick = { onTabSelected(index) },
                     modifier = Modifier.weight(1f),
                 )
@@ -334,11 +356,12 @@ private fun BottomBarItem(
     /** Overrides the theme's primary/onSurfaceVariant tint — see the glass branch above. */
     selectedTint: Color? = null,
     unselectedTint: Color? = null,
+    apple: Boolean = false,
 ) {
     // The same spring the indicator rides, so the glyph arriving and the glass
     // arriving are one movement rather than two that nearly agree.
     val scale by animateFloatAsState(
-        targetValue = if (selected) 1.08f else 1f,
+        targetValue = if (selected && !apple) 1.08f else 1f,
         animationSpec = glassSpec,
         label = "tabScale",
     )
@@ -364,23 +387,38 @@ private fun BottomBarItem(
                 if (!selected) haptics.play(Haptic.Select)
                 onClick()
             }
-            .padding(vertical = TAB_VERTICAL_PADDING),
+            .padding(
+                top = if (apple) APPLE_TAB_PADDING_TOP else TAB_VERTICAL_PADDING,
+                bottom = if (apple) APPLE_TAB_PADDING_BOTTOM else TAB_VERTICAL_PADDING,
+            ),
     ) {
         Icon(
             imageVector = tab.icon,
             contentDescription = tab.label,
             tint = tint,
             modifier = Modifier
-                .size(25.dp)
+                .size(if (apple) 30.dp else 25.dp)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
                 },
         )
-        Spacer(Modifier.height(TAB_ICON_LABEL_GAP))
+        Spacer(Modifier.height(if (apple) 0.dp else TAB_ICON_LABEL_GAP))
+        val density = LocalDensity.current
         Text(
             text = tab.label,
-            style = MaterialTheme.typography.labelSmall,
+            // Apple sizes these labels in dip, not sp.
+            style = if (apple) {
+                with(density) {
+                    MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.dp.toSp(),
+                        lineHeight = 14.dp.toSp(),
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                    )
+                }
+            } else {
+                MaterialTheme.typography.labelSmall
+            },
             color = tint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

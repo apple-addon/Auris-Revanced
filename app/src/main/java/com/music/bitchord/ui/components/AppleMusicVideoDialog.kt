@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.runtime.collectAsState
 import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -73,14 +74,28 @@ fun AppleMusicVideoDialog(
     state: UiState<AppleMusicVideo>,
     onDismiss: () -> Unit,
 ) {
+    // Back steps the video down to the player rather than ending it
+    // (VideoSession); this full-screen window is only the first of its sizes.
+    val stage by VideoSession.stage.collectAsState()
+    val session by VideoSession.active.collectAsState()
+    val ready = state is UiState.Success
+    LaunchedEffect(state) {
+        // Something else asked for: whatever was left playing in the bar goes.
+        if (!ready || VideoSession.loadedPlayback(state.data.id) == null) VideoSession.replacing()
+        VideoSession.bindDismiss(onDismiss)
+    }
+    if (ready && session != null && stage != VideoSession.Stage.FULL) return
+    val stepDown: () -> Unit = {
+        if (ready && VideoSession.active.value != null) VideoSession.toPlayer() else onDismiss()
+    }
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = stepDown,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false,
         ),
     ) {
-        BackHandler(onBack = onDismiss)
+        BackHandler(onBack = stepDown)
         Box(
             Modifier
                 .fillMaxSize()
@@ -102,7 +117,8 @@ fun AppleMusicVideoDialog(
 
                 is UiState.Success -> MusicVideoPlayback(
                     video = state.data,
-                    onDismiss = onDismiss,
+                    onDismiss = stepDown,
+                    onClose = onDismiss,
                 )
             }
         }
@@ -114,11 +130,16 @@ fun AppleMusicVideoDialog(
 private fun MusicVideoPlayback(
     video: AppleMusicVideo,
     onDismiss: () -> Unit,
+    onClose: () -> Unit,
 ) {
-    var descriptor by remember(video.id) { mutableStateOf<UiState<AppleTvPlayback>?>(null) }
+    var descriptor by remember(video.id) {
+        mutableStateOf<UiState<AppleTvPlayback>?>(VideoSession.loadedPlayback(video.id)?.let { UiState.Success(it) })
+    }
     var previewFallback by remember(video.id) { mutableStateOf(false) }
 
     LaunchedEffect(video.id) {
+        // Already playing (back to full screen from the player or the bar).
+        if (descriptor is UiState.Success) return@LaunchedEffect
         descriptor = UiState.Loading
         previewFallback = false
         val handle = AppleSources.handle()
@@ -130,8 +151,10 @@ private fun MusicVideoPlayback(
         val playback = result.getOrNull()
         when {
             playback != null && playback.manifestURL.isNotBlank() &&
-                (playback.drm == "none" || playback.licenseURL.isNotBlank()) ->
+                (playback.drm == "none" || playback.licenseURL.isNotBlank()) -> {
+                VideoSession.rememberLoaded(video.id, playback)
                 descriptor = UiState.Success(playback)
+            }
 
             // Apple returned no full stream for this account or title: the
             // clear preview the catalogue already published is all there is.
@@ -148,7 +171,7 @@ private fun MusicVideoPlayback(
 
     val playback = descriptor
     when {
-        previewFallback -> MusicVideoPreview(video = video, onDismiss = onDismiss)
+        previewFallback -> MusicVideoPreview(video = video, onDismiss = onClose)
 
         playback == null || playback is UiState.Loading -> Box(
             Modifier.fillMaxSize(),
@@ -160,7 +183,7 @@ private fun MusicVideoPlayback(
         playback is UiState.Error -> MusicVideoMessage(
             title = video.title.ifBlank { "Music video" },
             message = playback.message,
-            onDismiss = onDismiss,
+            onDismiss = onClose,
         )
 
         playback is UiState.Success -> {
@@ -173,6 +196,8 @@ private fun MusicVideoPlayback(
                     .filter { it.isNotBlank() }
                     .joinToString("  ·  "),
                 onDismiss = onDismiss,
+                onClose = onClose,
+                artist = artist,
             )
         }
     }
@@ -234,8 +259,17 @@ private fun MusicVideoPreview(
     var position by remember { mutableStateOf(0L) }
     var scrubbing by remember { mutableStateOf(false) }
 
+    // The preview at its own proportions, not stretched to the screen.
+    var videoSize by remember { mutableStateOf(androidx.media3.common.VideoSize.UNKNOWN) }
     DisposableEffect(player) {
-        onDispose { player.release() }
+        val listener = object : androidx.media3.common.Player.Listener {
+            override fun onVideoSizeChanged(size: androidx.media3.common.VideoSize) { videoSize = size }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
     }
     LaunchedEffect(player) {
         while (isActive) {
@@ -249,10 +283,10 @@ private fun MusicVideoPreview(
     }
 
     Box(Modifier.fillMaxSize()) {
-        AndroidView(
-            factory = { viewContext ->
-                SurfaceView(viewContext).also { player.setVideoSurfaceView(it) }
-            },
+        VideoSurface(
+            player = player,
+            videoSize = videoSize,
+            resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,
             modifier = Modifier.fillMaxSize(),
         )
 

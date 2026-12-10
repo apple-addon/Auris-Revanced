@@ -127,3 +127,24 @@ internal actual fun DrawScope.clipShiftedDown(
     canvas.restore()
     paint.close()
 }
+
+internal actual fun DrawScope.drawAppleBackdropFrame(
+    image: androidx.compose.ui.graphics.ImageBitmap,
+    downscale: Float,
+    alpha: Float,
+    scrim: Float,
+) {
+    if (alpha <= 0.001f) return
+    val dstW = (size.width * 1.3f).toInt()
+    val dstH = (size.height * 1.3f).toInt()
+    drawImage(
+        image = image,
+        srcOffset = androidx.compose.ui.unit.IntOffset.Zero,
+        srcSize = androidx.compose.ui.unit.IntSize(image.width, image.height),
+        dstOffset = androidx.compose.ui.unit.IntOffset(((size.width - dstW) / 2f).toInt(), ((size.height - dstH) / 2f).toInt()),
+        dstSize = androidx.compose.ui.unit.IntSize(dstW, dstH),
+        alpha = alpha,
+        filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
+    )
+    drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = scrim * alpha))
+}

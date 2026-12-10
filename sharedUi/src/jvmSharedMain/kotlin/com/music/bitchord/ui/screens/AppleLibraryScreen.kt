@@ -60,6 +60,12 @@ import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.sharedui.resources.Res
+import com.music.bitchord.sharedui.resources.apple_library_pins
+import com.music.bitchord.sharedui.resources.apple_library_playlists
+import com.music.bitchord.sharedui.resources.apple_library_artists
+import com.music.bitchord.sharedui.resources.apple_library_album
+import com.music.bitchord.sharedui.resources.apple_library_songs
+import com.music.bitchord.sharedui.resources.apple_library_tv_movies
 import com.music.bitchord.sharedui.resources.apple_albums
 import com.music.bitchord.sharedui.resources.apple_playlists
 import com.music.bitchord.sharedui.resources.apple_recently_added
@@ -82,6 +88,8 @@ data class AppleLibraryCategory(
     val id: String,
     val label: String,
     val icon: ImageVector? = null,
+    /** Apple's own glyph (LibrarySections.getIconResource), preferred to [icon]. */
+    val glyph: org.jetbrains.compose.resources.DrawableResource? = null,
 )
 
 /**
@@ -164,6 +172,7 @@ fun AppleLibraryScreen(
                         AppleLibraryCategoryRow(
                             label = category.label,
                             icon = category.icon,
+                            glyph = category.glyph,
                             onClick = { onCategoryClick(category.id) },
                         )
                     }
@@ -261,15 +270,15 @@ private fun rememberLibraryCategories(
 ): List<AppleLibraryCategory> {
     val out = ArrayList<AppleLibraryCategory>()
     if (hasPins) {
-        out += AppleLibraryCategory("pins", "Pins", Icons.Rounded.PushPin)
+        out += AppleLibraryCategory("pins", "Pins", Icons.Rounded.PushPin, Res.drawable.apple_library_pins)
     }
     // Apple Music's Library is five categories, in this order. Video titles
     // are one destination, not four competing rows.
-    out += AppleLibraryCategory("playlists", stringResource(Res.string.apple_playlists), Icons.Rounded.PlaylistPlay)
-    out += AppleLibraryCategory("artists", stringResource(Res.string.artists), Icons.Rounded.Person)
-    out += AppleLibraryCategory("albums", stringResource(Res.string.apple_albums), Icons.Rounded.Album)
-    out += AppleLibraryCategory("songs", stringResource(Res.string.apple_songs), Icons.Rounded.LibraryMusic)
-    out += AppleLibraryCategory("tv_and_movies", "TV & Movies", Icons.Rounded.Tv)
+    out += AppleLibraryCategory("playlists", stringResource(Res.string.apple_playlists), Icons.Rounded.PlaylistPlay, Res.drawable.apple_library_playlists)
+    out += AppleLibraryCategory("artists", stringResource(Res.string.artists), Icons.Rounded.Person, Res.drawable.apple_library_artists)
+    out += AppleLibraryCategory("albums", stringResource(Res.string.apple_albums), Icons.Rounded.Album, Res.drawable.apple_library_album)
+    out += AppleLibraryCategory("songs", stringResource(Res.string.apple_songs), Icons.Rounded.LibraryMusic, Res.drawable.apple_library_songs)
+    out += AppleLibraryCategory("tv_and_movies", "TV & Movies", Icons.Rounded.Tv, Res.drawable.apple_library_tv_movies)
     return out
 }
 
