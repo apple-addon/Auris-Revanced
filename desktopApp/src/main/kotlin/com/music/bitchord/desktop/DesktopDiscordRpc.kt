@@ -292,7 +292,7 @@ internal object DesktopDiscordRpc {
     private const val PROJECT_URL = "https://github.com/kushagrasinghx/BitChord"
     private const val ART_PX = 480
     private const val FALLBACK_ART_URL =
-        "https://raw.githubusercontent.com/kushagrasinghx/BitChord/main/app/src/main/ic_launcher-playstore.png"
+        "https://i.ibb.co/gbSfY0Gk/b150b390-a106-4236-a0c3-f4fac16acad6.webp"
     private const val CLIENT_VERSION = "0.0.83"
     private const val CLIENT_BUILD = "352675"
     private const val USER_AGENT =

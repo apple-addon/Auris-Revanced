@@ -196,7 +196,7 @@ class DiscordRPC(
          * the fallback is the one thing that must never be missing.
          */
         private const val FALLBACK_ART_URL =
-            "https://raw.githubusercontent.com/apple-addon/Auris-Revanced/presence-icon-v1/app/src/main/res/drawable-nodpi/ic_launcher_monochrome.png"
+            "https://i.ibb.co/gbSfY0Gk/b150b390-a106-4236-a0c3-f4fac16acad6.webp"
 
         fun watchUrl(song: Song): String =
             "https://music.youtube.com/watch?v=${song.videoId}"
