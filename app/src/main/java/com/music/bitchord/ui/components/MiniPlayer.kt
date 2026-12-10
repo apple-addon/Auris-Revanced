@@ -438,7 +438,7 @@ internal fun Modifier.playerDockArt(dock: PlayerDock?, corner: Dp): Modifier {
  * lift on purpose, so it reports the pill at rest rather than the bar rising
  * under the finger.
  *
- * Ported from Zenith (rezapranata089-bit/Zenith, GPL-3.0).
+ * Internal Appix player panel module.
  */
 @Composable
 internal fun Modifier.playerDockPill(dock: PlayerDock?): Modifier {

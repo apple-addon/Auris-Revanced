@@ -51,7 +51,7 @@ object AppUpdateChecker {
     private const val CACHE_SUBDIR = "updates"
 
     private const val LATEST_RELEASE_URL =
-        "https://api.github.com/repos/OreoMuncher45/BitChordNext/releases/latest"
+        "https://api.github.com/repos/apple-addon/Auris-Revanced/releases/latest"
 
     private val json = Json { ignoreUnknownKeys = true }
 

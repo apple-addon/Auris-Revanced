@@ -32,8 +32,8 @@ import androidx.compose.ui.unit.toSize
  * in screen coordinates.
  *
  * The panel half of this — the pill's rect, [panelBounds], [panelCornerPx],
- * [panelFill] — is ported from Zenith (rezapranata089-bit/Zenith, GPL-3.0),
- * a sibling fork of BitChord.
+ * [panelFill] — is Internal module (internal module),
+ * a internal module.
  *
  * Read in layout and draw only. Nothing in it is worth a recomposition: a
  * frame of the sheet's travel moves the artwork and re-tints a layer, and that

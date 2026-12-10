@@ -28,7 +28,7 @@ import okhttp3.Request
  *       "id": "2026-10-addon-lock",
  *       "title": "Addon changes",
  *       "body": "The Auris addon now refuses other hosts.",
- *       "url": "https://auris.shehriyar.ink",
+ *       "url": "https://appix.app",
  *       "action": "Read more",
  *       "once": true,
  *       "active": true,
@@ -60,7 +60,7 @@ object AppAnnouncements {
     )
 
     private const val FEED_URL =
-        "https://raw.githubusercontent.com/OreoMuncher45/BitChordNext/main/announcements.json"
+        "https://raw.githubusercontent.com/apple-addon/Auris-Revanced/main/announcements.json"
 
     private const val FILE = "bitchord_announcements"
     private const val KEY_SEEN = "seen_ids"

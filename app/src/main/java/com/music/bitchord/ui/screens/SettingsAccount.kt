@@ -11,7 +11,7 @@ import com.music.bitchord.R
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.model.Account
 
-/** The Account category: the account and scrobbling screen, and Listen Together. */
+/** The Account category: the account and integrations screen, and Listen Together. */
 @Composable
 internal fun AccountSettings(
     search: SettingsSearch,
@@ -24,10 +24,10 @@ internal fun AccountSettings(
     val party by ListenTogether.state.collectAsStateWithLifecycle()
     SearchableSettingsGroup(search, SettingsCategory.ACCOUNT) {
         val accountTitle = stringResource(R.string.account_integrations)
-        // What the row opens is the scrobbling screen, so the services it
+        // What the row opens is the integrations screen, so the services it
         // signs into are worth typing at this field even though none of
         // them is named on the row itself.
-        row(accountTitle, "scrobbling", "last.fm", "listenbrainz") {
+        row(accountTitle, "account", "spotify", "discord") {
             SettingsRow(
                 icon = Icons.Rounded.Person,
                 title = accountTitle,

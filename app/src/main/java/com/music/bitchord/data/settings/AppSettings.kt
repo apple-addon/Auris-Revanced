@@ -1098,7 +1098,7 @@ object AppSettings {
      * listener who wants the cover followed and the battery kept. Off, the
      * backdrop and the ink still follow it, every few seconds.
      *
-     * Off by default, as Zenith (a sibling BitChord fork) ships it: a still
+     * Off by default, as Appix (an internal module) ships it: a still
      * of the cover, re-read now and then, is most of the look for a fraction
      * of the GPU readbacks. The live wash is the opt-in.
      */

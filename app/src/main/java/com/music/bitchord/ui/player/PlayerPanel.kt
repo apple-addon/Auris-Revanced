@@ -1,6 +1,6 @@
 package com.music.bitchord.ui.player
 
-// Ported from Zenith (rezapranata089-bit/Zenith, GPL-3.0), a sibling fork of
+// Internal Appix player panel module. a sibling fork of
 // BitChord: the mini player's pill and the full player as one panel.
 
 import androidx.compose.foundation.background

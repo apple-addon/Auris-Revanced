@@ -420,11 +420,6 @@ fun SettingsScreen(
                 search = search,
             )
         }
-        if (shows(SettingsCategory.SUPPORT)) {
-            SupportSettings(
-                search = search,
-            )
-        }
         // Only for a search that found nothing. Without a query nothing has
         // been searched for, so nothing has missed — even on a page such as
         // Auris Pass, which has no searchable rows at all.
@@ -577,21 +572,7 @@ private fun SettingsColophon() {
     }
     Text(
         text = buildAnnotatedString {
-            append("Auris $version  ")
-            val linkStyles = TextLinkStyles(
-                style = SpanStyle(
-                    color = MaterialTheme.colorScheme.primary,
-                    textDecoration = TextDecoration.Underline,
-                ),
-            )
-            withLink(LinkAnnotation.Url("https://discord.gg/8VnWqcuzqg", linkStyles)) {
-                append("Discord")
-            }
-            append("  ")
-            withLink(LinkAnnotation.Url("https://auris.shehriyar.ink", linkStyles)) {
-                append("Website")
-            }
-            append("\n~YouTube Music & Listen Together Backend")
+            append("Appix $version")
         },
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -872,7 +853,6 @@ private val SettingsCategory.icon: ImageVector
         SettingsCategory.DATA -> Icons.Rounded.BarChart
         SettingsCategory.LANGUAGE -> Icons.Rounded.Language
         SettingsCategory.ADVANCED -> Icons.Rounded.Tune
-        SettingsCategory.SUPPORT -> Icons.Rounded.Favorite
     }
 
 /**

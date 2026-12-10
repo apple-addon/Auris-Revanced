@@ -185,7 +185,6 @@ import com.music.bitchord.ui.onboarding.SetupWizard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.music.bitchord.data.model.durationMillis
-import com.music.bitchord.data.scrobbling.LastFM
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.HomeProvider
 import com.music.bitchord.ui.components.ArtworkFlightLayer
@@ -302,7 +301,6 @@ import com.music.bitchord.ui.components.NavSearchState
 import com.music.bitchord.ui.components.floatingtabbar.FloatingTabBarScrollConnection
 import com.music.bitchord.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.music.bitchord.ui.components.FrostedTopBar
-import com.music.bitchord.ui.components.LastfmLoginAlert
 import com.music.bitchord.ui.components.GlassMotion
 import com.music.bitchord.ui.components.LocalAppBackdrop
 import com.music.bitchord.ui.components.LocalAppBackdropFrozen
@@ -318,7 +316,6 @@ import com.music.bitchord.ui.components.isGlassSupported
 import com.music.bitchord.data.sources.SourceConfig
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceRegistry
-import com.music.bitchord.ui.components.ListenBrainzTokenAlert
 import com.music.bitchord.ui.components.MiniPlayer
 import com.music.bitchord.ui.components.QueueActionNotice
 import com.music.bitchord.ui.components.QueueActionNoticeHost
@@ -3659,8 +3656,6 @@ private fun BitChordApp(
             nav.selectedTab = TAB_HOME
         }
         BackHandler(enabled = sheets.showUpdateDialog) { sheets.showUpdateDialog = false }
-        BackHandler(enabled = sheets.showListenBrainzLogin) { sheets.showListenBrainzLogin = false }
-        BackHandler(enabled = sheets.showLastfmLogin) { sheets.showLastfmLogin = false }
         BackHandler(enabled = sheets.discordDialog != null) { sheets.discordDialog = null }
         BackHandler(enabled = sheets.editingSource != null) { sheets.editingSource = null }
         BackHandler(enabled = sheets.editingPartyServer) { sheets.editingPartyServer = false }
@@ -4357,7 +4352,7 @@ private fun BitChordApp(
             }
         }
         // Whether the panel is all the way up over a portrait page, read from
-        // the panel's own dock. Derived, as Zenith does it: the open fraction
+        // the panel's own dock. Derived, as Appix does it: the open fraction
         // moves on every frame of the panel's travel, and read straight in the
         // page's draw it invalidated the page root on each of them. The flag
         // only flips twice per open or close.
@@ -4688,7 +4683,7 @@ private fun BitChordApp(
                         sheets.showQuickPicks -> quickPicksLabel
                         podcastUi.showContinueListening -> stringResource(R.string.continue_listening)
                         sheets.libraryShowAll != null && detail == null -> sheets.libraryShowAll?.title.orEmpty()
-                        nav.showAccountScrobbling -> stringResource(R.string.account_scrobbling)
+                        nav.showAccountScrobbling -> stringResource(R.string.account_integrations)
                         nav.showSources -> stringResource(R.string.sources)
                         nav.showListenTogether -> stringResource(R.string.listen_together)
                         nav.showEqualizer -> stringResource(R.string.equalizer)
@@ -5788,8 +5783,6 @@ private fun RootPage(
                 sheets.showAccountSelector = true
             },
             onSignOut = { viewModel.signOut() },
-            onOpenListenBrainzLogin = { sheets.showListenBrainzLogin = true },
-            onOpenLastfmLogin = { sheets.showLastfmLogin = true },
             onOpenDiscord = { sheets.showDiscord = true },
             onOpenSpotify = { sheets.showSpotify = true },
             contentPadding = listPadding,
@@ -7393,7 +7386,6 @@ private fun RootOverlays(
             }
         }
     }
-    val listenBrainzToken by AppSettings.listenBrainzToken.collectAsStateWithLifecycle()
     val googleAccounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
     val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
@@ -8337,63 +8329,6 @@ private fun RootOverlays(
         )
     }
 
-    if (sheets.showListenBrainzLogin) {
-        var tokenInput by remember { mutableStateOf(listenBrainzToken) }
-        ListenBrainzTokenAlert(
-            hazeState = hazeState,
-            tokenInput = tokenInput,
-            onTokenInputChange = { tokenInput = it },
-            onSave = {
-                AppSettings.setListenBrainzToken(tokenInput.trim())
-                sheets.showListenBrainzLogin = false
-            },
-            onDismiss = { sheets.showListenBrainzLogin = false },
-        )
-    }
-
-    if (sheets.showLastfmLogin) {
-        var usernameInput by remember { mutableStateOf("") }
-        var passwordInput by remember { mutableStateOf("") }
-        var lastfmError by remember { mutableStateOf<String?>(null) }
-        var lastfmLoading by remember { mutableStateOf(false) }
-        LastfmLoginAlert(
-            hazeState = hazeState,
-            usernameInput = usernameInput,
-            onUsernameInputChange = { usernameInput = it },
-            passwordInput = passwordInput,
-            onPasswordInputChange = { passwordInput = it },
-            error = lastfmError,
-            loading = lastfmLoading,
-            onSignIn = {
-                lastfmLoading = true
-                lastfmError = null
-                scope.launch {
-                    try {
-                        LastFM.initialize(
-                            apiKey = AppSettings.lastfmApiKey.value,
-                            secret = AppSettings.lastfmSecret.value,
-                        )
-                        LastFM.getMobileSession(usernameInput.trim(), passwordInput)
-                            .onSuccess { auth ->
-                                AppSettings.setLastfmSessionKey(auth.session.key)
-                                AppSettings.setLastfmUsername(auth.session.name)
-                                AppSettings.setLastfmEnabled(true)
-                                sheets.showLastfmLogin = false
-                            }
-                            .onFailure { e ->
-                                lastfmError = e.message ?: context.getString(R.string.login_failed)
-                            }
-                    } catch (e: Exception) {
-                        lastfmError = e.message ?: context.getString(R.string.login_failed)
-                    } finally {
-                        lastfmLoading = false
-                    }
-                }
-            },
-            onDismiss = { if (!lastfmLoading) sheets.showLastfmLogin = false },
-        )
-    }
-
     if (sheets.showWebDavEditor) {
         BackHandler { sheets.showWebDavEditor = false }
         ServerEditorHost(
@@ -9015,8 +8950,6 @@ internal class RootSheets {
     var showTranslationLanguage by mutableStateOf(false)
     var showAccountSelector by mutableStateOf(false)
     var pickingMusicCatalogue by mutableStateOf(false)
-    var showListenBrainzLogin by mutableStateOf(false)
-    var showLastfmLogin by mutableStateOf(false)
     var showWebDavEditor by mutableStateOf(false)
     var showSmbEditor by mutableStateOf(false)
     /**

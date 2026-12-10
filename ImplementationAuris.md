@@ -1,6 +1,6 @@
-# Auris / BitChord — Implementation Plan
+# Appix / Appix — Implementation Plan
 
-Status: working repo `/home/ubuntu/AurisResearch`, branch `sync/auris-2.3`, origin `https://github.com/OreoMuncher45/Auris.git`. Private artifact only — no GitHub tag, no public release. UI name **Auris**, package IDs `com.dev.bitchord` / `com.music.bitchord`.
+Status: working repo `/home/ubuntu/AurisResearch`, branch `sync/auris-2.3`, origin `https://github.com/appix`. Private artifact only — no GitHub tag, no public release. UI name **Appix**, package IDs `com.dev.bitchord` / `com.music.bitchord`.
 
 **Cave-man mode is ON.** Answers/tasks stay terse and technical. No filler, no fluff. This plan is written so a fresh bot with ZERO context can pick it up and execute.
 
@@ -9,7 +9,7 @@ Status: working repo `/home/ubuntu/AurisResearch`, branch `sync/auris-2.3`, orig
 ## 1. Environment & build (verified)
 
 - Android SDK at `/home/ubuntu/android-sdk`. `local.properties` exists (gitignored): `sdk.dir=/home/ubuntu/android-sdk`. SDK platforms android-36/37, build-tools 35/36.
-- Root project name `BitChord`. Modules `:shared`, `:sharedUi`, `:desktopApp`, `:app`. `:app` only included when SDK present.
+- Root project name `Appix`. Modules `:shared`, `:sharedUi`, `:desktopApp`, `:app`. `:app` only included when SDK present.
 - Commands:
   - `./gradlew :app:compileDevDebugKotlin --offline` — compiles app module (~2–5 min). PASSED (verified after folder feature).
   - `./gradlew :app:assembleDevDebug` — APK build.
@@ -67,7 +67,6 @@ Already implemented but not yet tested on device: RTTL correct opus decoding.
 ### B. Audio pipeline — Dolby Atmos, bit-perfect, resampling — HIGH
 
 User reports:
-1. Dolby Atmos (E-AC-3 JOC → 5.1 PCM, 6 channels) plays weirdly; JamesDSP doesn't work on it; Spatial audio doesn't work on it; **"dolby is just playing and not sending audio to dac tok"** → multichannel never reaches the USB DAC.
 2. Audio resampling randomly gets enabled even with bit-perfect output on; **"downsampling error is global"** (all tracks, not just Atmos).
 3. **"Bit-Perfect needs to stop dpinf that"** → bit-perfect must prevent the resampling/downsampling.
 
@@ -81,14 +80,11 @@ User reports:
 | 4 | `PrecisionAudioSink.kt:483` (`maybeAdoptExclusive`) | `channelCount !in 1..2` → return | Mid-track adoption blocked |
 | 5 | `PrecisionAudioSink.kt:982` (`getFormatSupport`) | `channelCount in 1..2` required for direct support | No direct path for multichannel |
 | 6 | `BitPerfectMixer.kt:101` | `channelCount !in 1..2` → State(false,"Multichannel track") | Platform bit-perfect mixer refused for multichannel (framework limit; honest) |
-| 7 | `JamesDspProcessor.kt:137` | `block.channelCount !in 1..2` → return (bypass) | JamesDSP silent on Atmos |
-| 8 | `JamesDspProcessor.kt:117` | scratch only allocated for 1..2 channels | |
 | 9 | `SpatialAudioProcessor.kt` | `process` returns if `block.channelCount != 2`; `onConfigure` requires PCM_16BIT && 2ch | Spatial silent on Atmos |
 | 10 | Media3 DefaultAudioSink 1.11 | NO internal ResamplingAudioProcessor class (verified absent in `media3-common`/`media3-exoplayer` aars); SonicAudioProcessor only for speed changes | App itself has no resampler; downsampling = Android AudioFlinger mixer resampling AudioTrack to device native rate (global) |
 
 **Fixes:**
 1. **Dolby → DAC:** Allow multichannel over the exclusive USB path. `UsbAudioDevice.findAltSetting(bits, rateHz, channelCount)` (`audio/decent-usb-audio-driver/.../UsbAudioDevice.kt:689`) ALREADY supports channel-count matching via `parsedAltChannels` — driver supports it; only the code gates block it. Change `channelCount !in 1..2` → `channelCount !in 1..MAX_CHANNELS` (MAX_CHANNELS=8 at `PrecisionAudioSink.kt:1194`) in `ExclusiveUsbOutput.configure` (307), `startExclusiveIfWanted` (374), `configure` reset gate (220), `maybeAdoptExclusive` (483), `getFormatSupport` (982). If the DAC offers no alt for that channel count, `findAltSetting` returns null → fail closed, fall back to AudioTrack with honest detail. Update `BitPerfectMixer` multichannel refusal? No — framework genuinely can't do bit-perfect mixer for multichannel (platform limit); leave as honest refusal.
-2. **JamesDSP on multichannel:** `JamesDspProcessor.process` currently bails for `channelCount !in 1..2`. Change to process each channel pair (or front L/R pair only) through the stereo engine, leaving remaining channels untouched. Reuse one native engine handle per block over pairs (reverb tail carries — acceptable), or create per-pair engines. Do NOT downmix.
 3. **Spatial on multichannel:** `SpatialAudioProcessor.process` bails if `block.channelCount != 2`. Apply widening to front L/R pair (channels 0,1) only, leave surround channels untouched. Document behaviour.
 4. **Stop global downsampling under bit-perfect:** The app has no resampler; the system mixer resamples to device native rate when AudioTrack rate ≠ device rate. To keep bit-perfect honest: when bit-perfect is on, prefer exclusive USB (DAC clock must equal source rate — already enforced at `ExclusiveUsbOutput.kt:593-602`, "DAC clock is N Hz, track needs M Hz (no resampling in bit-perfect)"). When exclusive USB unavailable, the system mixer resamples — the readout should say so honestly (`AudioPipelineDialog` System row already does at line 546-562; the old "Resampled 44.1→96" false attribution at 557-558 was already corrected). Verify `outputStatus.actualSampleRateHz` (= AudioTrack rate from `onAudioTrackInitialized`, `PlaybackService.kt:1292`) vs source rate; if they differ on a bit-perfect request, publish an honest mixer note rather than claiming passthrough.
 
@@ -175,7 +171,6 @@ Current `PodcastsScreen.kt` shows only saved shows (`YtMusicRepository.podcastSh
 - `sharedUi/src/jvmSharedMain/kotlin/com/music/bitchord/ui/screens/PodcastsScreen.kt` — podcast UI, add recommendations row here.
 - `app/src/main/java/com/music/bitchord/playback/audio/PrecisionAudioSink.kt` — multichannel gates at 220/374/483/982, MAX_CHANNELS=8 at 1194.
 - `app/src/main/java/com/music/bitchord/playback/usb/ExclusiveUsbOutput.kt` — multichannel gate at 307, clock/resample enforcement 593-602.
-- `app/src/main/java/com/music/bitchord/playback/audio/JamesDspProcessor.kt` — multichannel bail at 137, scratch at 117.
 - `app/src/main/java/com/music/bitchord/playback/SpatialAudioProcessor.kt` — stereo-only at `process` + `onConfigure`.
 - `app/src/main/java/com/music/bitchord/playback/audio/BitPerfectMixer.kt` — multichannel refusal at 101.
 - `app/src/main/java/com/music/bitchord/download/Downloads.kt` — `enqueueAll` at 369 (main-thread O(n²) ANR).

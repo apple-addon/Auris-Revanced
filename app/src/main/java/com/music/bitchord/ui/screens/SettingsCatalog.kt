@@ -41,7 +41,6 @@ enum class SettingsCategory(
     DATA("data", R.string.settings_category_data),
     LANGUAGE("language", R.string.settings_category_language),
     ADVANCED("advanced", R.string.settings_category_advanced),
-    SUPPORT("support", R.string.settings_category_support),
     ;
 
     companion object {
@@ -184,9 +183,6 @@ object SettingsCatalog {
         SettingsCategory.ADVANCED to listOf(
             "advanced.nerd_stats",
             "advanced.replay_onboarding",
-        ),
-        SettingsCategory.SUPPORT to listOf(
-            "support.donate",
         ),
     )
 

@@ -40,7 +40,7 @@ private const val PLAYER_SCRIM_ALPHA = 0.32f
  * [playerPullDown]) and the menu above it. The volume keys reach the activity,
  * which already handles them.
  *
- * Ported from Zenith (rezapranata089-bit/Zenith, GPL-3.0), a sibling fork of
+ * Internal Appix player panel module. a sibling fork of
  * BitChord.
  */
 @Composable

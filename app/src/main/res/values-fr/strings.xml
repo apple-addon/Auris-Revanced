@@ -107,10 +107,10 @@
     <string name="dolby_atmos_open_failed">Impossible d\'ouvrir les paramètres Dolby Atmos</string>
     <string name="update_available">Mise à jour disponible : v%1$s</string>
     <string name="software_update">Mise à jour logicielle</string>
-    <string name="update_available_body">Auris %1$s est disponible au téléchargement.</string>
-    <string name="update_downloading_body">Téléchargement de Auris %1$s…</string>
-    <string name="update_ready_body">Auris %1$s est prêt à être installé.</string>
-    <string name="update_failed_body">Impossible de télécharger Auris %1$s.</string>
+    <string name="update_available_body">Appix %1$s est disponible au téléchargement.</string>
+    <string name="update_downloading_body">Téléchargement de Appix %1$s…</string>
+    <string name="update_ready_body">Appix %1$s est prêt à être installé.</string>
+    <string name="update_failed_body">Impossible de télécharger Appix %1$s.</string>
     <string name="download_now">Télécharger maintenant</string>
     <string name="install_now">Installer maintenant</string>
     <string name="later">Plus tard</string>
@@ -140,7 +140,7 @@
     <string name="widget_previous">Précédent</string>
     <string name="widget_artwork">Pochette d\'album</string>
     <string name="widget_nothing_played">Rien n\'a encore été joué</string>
-    <string name="widget_open_bitchord">Ouvrir Auris</string>
+    <string name="widget_open_bitchord">Ouvrir Appix</string>
     <string name="widget_preview_title">Titre de la chanson</string>
     <string name="widget_preview_artist">Artiste</string>
     <string name="widget_pill_label">Lecture en cours 4×1</string>
@@ -169,7 +169,7 @@
     <string name="cancel_all">Tout annuler</string>
     <string name="language">Langue</string>
     <string name="app_language">Langue de l\'application</string>
-    <string name="app_language_description">Choisissez la langue utilisée par Auris.</string>
+    <string name="app_language_description">Choisissez la langue utilisée par Appix.</string>
     <string name="english">Anglais</string>
     <string name="spanish">Espagnol</string>
     <string name="french">Français</string>
@@ -258,10 +258,10 @@
     <string name="beta">Bêta</string>
     <string name="refresh_rate">Taux de rafraîchissement</string>
     <string name="high_performance_before_enabling">Avant d\'activer</string>
-    <string name="high_performance_battery_warning">Réglez d\'abord l\'utilisation de la batterie de Auris sur Illimitée. Des taux de rafraîchissement plus élevés consomment plus de batterie, de CPU et de GPU, et peuvent faire chauffer votre appareil.</string>
+    <string name="high_performance_battery_warning">Réglez d\'abord l\'utilisation de la batterie de Appix sur Illimitée. Des taux de rafraîchissement plus élevés consomment plus de batterie, de CPU et de GPU, et peuvent faire chauffer votre appareil.</string>
     <string name="open_battery_settings">Ouvrir les paramètres de batterie</string>
     <string name="enable_high_performance_title">Activer le mode haute performance ?</string>
-    <string name="enable_high_performance_confirmation">Activez-le seulement si l\'utilisation de la batterie de Auris est réglée sur Illimitée. Android peut tout de même limiter le taux de rafraîchissement lorsque l\'appareil est chaud ou en manque d\'énergie.</string>
+    <string name="enable_high_performance_confirmation">Activez-le seulement si l\'utilisation de la batterie de Appix est réglée sur Illimitée. Android peut tout de même limiter le taux de rafraîchissement lorsque l\'appareil est chaud ou en manque d\'énergie.</string>
     <string name="enable">Activer</string>
     <string name="not_yet">Pas encore</string>
     <string name="activity">Activité</string>
@@ -295,7 +295,7 @@
     <string name="discord_presence_footer">La carte se met à jour lorsque la piste, la position ou l\'état de lecture change. Elle s\'efface à l\'arrêt de la lecture.</string>
     <string name="discord_show_audio_quality">Afficher la qualité audio</string>
     <string name="discord_show_audio_quality_subtitle">Caractéristiques Hi-Res, sans perte et Dolby sur la carte de statut</string>
-    <string name="discord_sign_in_footer">La connexion ouvre la page de connexion de Discord. Rien n\'est saisi dans Auris.</string>
+    <string name="discord_sign_in_footer">La connexion ouvre la page de connexion de Discord. Rien n\'est saisi dans Appix.</string>
     <string name="discord_token">Jeton Discord</string>
     <string name="discord_token_description">Collez le jeton de votre compte Discord. Il reste chiffré sur cet appareil et n\'est envoyé qu\'à Discord.</string>
     <string name="discord_token_rejected">Discord a rejeté ce jeton.</string>
@@ -330,7 +330,7 @@
     <string name="downloads_finished">Téléchargements · terminés</string>
     <string name="downloading_progress">Téléchargement · %1$d%%</string>
     <string name="starting">Démarrage</string>
-    <string name="saved_to_bitchord_folder">Enregistrée dans Musique/Auris</string>
+    <string name="saved_to_bitchord_folder">Enregistrée dans Musique/Appix</string>
     <string name="nothing_downloading">Aucun téléchargement en cours</string>
     <string name="nothing_to_explore">Rien à explorer pour le moment</string>
     <string name="no_youtube_music_results">Aucun résultat de YouTube Music</string>
@@ -462,7 +462,7 @@
     <string name="signing_in">Connexion en cours…</string>
     <string name="sleep_timer">Minuteur de veille</string>
     <string name="sources_no_lossless">Aucune source activée ne peut fournir de l\'audio sans perte. Ajoutez un module personnalisé pour lire les fichiers sans perte disponibles sans transcodage.</string>
-    <string name="sources_order_footer">Si une source n\'a pas un titre ou est inaccessible, Auris essaie la suivante. Les sources situées au-dessus de YouTube peuvent remplacer son enregistrement lorsqu\'elles renvoient une meilleure version.</string>
+    <string name="sources_order_footer">Si une source n\'a pas un titre ou est inaccessible, Appix essaie la suivante. Les sources situées au-dessus de YouTube peuvent remplacer son enregistrement lorsqu\'elles renvoient une meilleure version.</string>
     <string name="sources_youtube_off">YouTube Music est désactivé. Seules vos propres sources sont utilisées ; un titre qu\'aucune d\'elles ne possède ne sera pas lu.</string>
     <string name="sources_order_header">Sources, testées dans cet ordre</string>
     <string name="sources_quality_capped">Cette connexion est réglée en dessous de la qualité Élevée, les flux sont donc transcodés pour respecter cette limite. Les téléchargements ne sont pas concernés.</string>
@@ -511,7 +511,7 @@
     <string name="biggest_day_note">Votre plus grosse journée était le %1$s, avec %2$s d\'écoute.</string>
     <string name="close_replay">Fermer Replay</string>
     <string name="couldnt_draw_picture">Impossible de créer l\'image</string>
-    <string name="default_replay_holder">Auditeur Auris</string>
+    <string name="default_replay_holder">Auditeur Appix</string>
     <string name="different_albums">Albums différents</string>
     <string name="genres_pending">Les genres apparaîtront à mesure que votre historique d\'écoute grandit</string>
     <string name="hour_am">%1$d AM</string>
@@ -541,7 +541,7 @@
     <string name="replay_artist_end"> est revenu sans cesse.</string>
     <string name="replay_artist_focus">Un artiste</string>
     <string name="replay_artist_start">Tout au long du mois, </string>
-    <string name="replay_empty_description">Écoutez encore un peu et Auris transformera votre historique en Replay.</string>
+    <string name="replay_empty_description">Écoutez encore un peu et Appix transformera votre historique en Replay.</string>
     <string name="replay_genre_end"> ont façonné votre style.</string>
     <string name="replay_genre_focus">Vos genres</string>
     <string name="replay_genre_start">Ensemble, </string>
@@ -606,7 +606,7 @@
     <string name="webdav_subtitle">La musique sur ton serveur</string>
     <string name="webdav_not_configured">Connecte un serveur dans Sources</string>
     <string name="webdav_empty">Aucun fichier audio trouvé sur le serveur WebDAV. Vérifie l\'URL dans les Paramètres.</string>
-    <string name="webdav_description">Relie Auris à un dossier de musique WebDAV : ton dossier Musique Nextcloud ou n\'importe quel serveur compatible WebDAV.</string>
+    <string name="webdav_description">Relie Appix à un dossier de musique WebDAV : ton dossier Musique Nextcloud ou n\'importe quel serveur compatible WebDAV.</string>
     <string name="webdav_server_url">URL du serveur</string>
     <string name="webdav_server_url_hint">https://cloud.example.com/remote.php/dav/files/user/Music</string>
     <string name="webdav_disconnect">Déconnecter</string>
@@ -623,7 +623,7 @@
     <string name="smb_subtitle">La musique sur un partage réseau</string>
     <string name="smb_not_configured">Connecte un partage dans Sources</string>
     <string name="smb_empty">Aucun fichier audio trouvé sur le partage SMB. Vérifie le serveur dans Sources.</string>
-    <string name="smb_description">Relie Auris à un dossier de musique partagé : un NAS ou un partage Windows via SMB.</string>
+    <string name="smb_description">Relie Appix à un dossier de musique partagé : un NAS ou un partage Windows via SMB.</string>
     <string name="smb_server_hint">nas.local or 192.168.1.10:4445</string>
     <string name="smb_share_hint">Nom du partage, ex. Music</string>
     <string name="smb_folder_hint">Dossier (facultatif)</string>
@@ -673,7 +673,7 @@
     </plurals>
     <string name="no_local_albums">Rien ici n\'appartient encore à un album ou à une playlist. Téléchargez un album complet ou une playlist et il apparaîtra ici.</string>
     <string name="play_your_replay">Lire votre Replay</string>
-    <string name="counted_on_device_with_bitchord">Calculé sur cet appareil avec Auris</string>
+    <string name="counted_on_device_with_bitchord">Calculé sur cet appareil avec Appix</string>
     <string name="this_month">Ce mois-ci</string>
     <string name="this_year">Cette année</string>
     <string name="all_time">Depuis toujours</string>
@@ -724,7 +724,7 @@
     <string name="listen_together_code">Code de session</string>
     <string name="listen_together_code_footer">Lis-le à voix haute ou envoie-le. Les lettres O et I ne sont pas utilisées, un « o » est donc toujours un zéro.</string>
     <string name="copy_code">Copier le code</string>
-    <string name="listen_together_share_text">Écoute avec moi sur Auris — code de session %1$s</string>
+    <string name="listen_together_share_text">Écoute avec moi sur Appix — code de session %1$s</string>
     <string name="listen_together_now_playing">Lecture en cours</string>
     <string name="listen_together_nothing_playing">Rien en lecture pour l’instant</string>
     <string name="listen_together_listening">À l’écoute · %1$d sur %2$d</string>
@@ -761,7 +761,7 @@
     <string name="listen_together_custom_server_dialog_message">Cette session est hébergée sur un serveur externe :\n\n%1$s\n\nVeux-tu changer de serveur de session et rejoindre la session %2$s ?</string>
     <string name="listen_together_custom_server_switch_and_join">Changer et rejoindre</string>
     <string name="listen_together_official_server_dialog_title">Passer au serveur officiel ?</string>
-    <string name="listen_together_official_server_dialog_message">Cette session est hébergée sur le serveur officiel de Auris.\n\nVeux-tu revenir au serveur officiel et rejoindre la session %1$s ?</string>
+    <string name="listen_together_official_server_dialog_message">Cette session est hébergée sur le serveur officiel de Appix.\n\nVeux-tu revenir au serveur officiel et rejoindre la session %1$s ?</string>
     <string name="listen_together_switch_failed_stayed_in_party">Impossible de rejoindre la session : %1$s. Tu restes dans la session %2$s.</string>
     <string name="listen_together_switch_failed">Impossible de rejoindre la session : %1$s.</string>
     <string name="listen_together_ping">%1$d ms</string>
@@ -798,9 +798,9 @@
 
     <string name="add_addon">Ajouter une extension</string>
 
-    <string name="add_addon_detail">Pointez Auris vers un serveur d\'extension hébergé ou partagé</string>
+    <string name="add_addon_detail">Pointez Appix vers un serveur d\'extension hébergé ou partagé</string>
 
-    <string name="addon_url_description">Collez l\'URL de l\'extension — racine ou manifest.json. Auris lira ce qu\'il peut rechercher et diffuser.</string>
+    <string name="addon_url_description">Collez l\'URL de l\'extension — racine ou manifest.json. Appix lira ce qu\'il peut rechercher et diffuser.</string>
 
     <string name="advanced_options">Options avancées</string>
 
@@ -1010,7 +1010,7 @@
 
     <string name="source_skipped_by_quality">Non utilisé sur %1$s · qualité réglée sur %2$s</string>
 
-    <string name="source_unrecognised">Auris n\'a pas reconnu ce lien</string>
+    <string name="source_unrecognised">Appix n\'a pas reconnu ce lien</string>
 
     <string name="start_radio">Lancer la radio</string>
 
@@ -1045,7 +1045,7 @@
 
     <string name="auto_login_title">Sign in to YouTube on your phone</string>
 
-    <string name="auto_login_subtitle">Open Auris on your phone to sign in</string>
+    <string name="auto_login_subtitle">Open Appix on your phone to sign in</string>
 
     <string name="auto_empty_recents_title">No recent songs</string>
 
@@ -1081,7 +1081,7 @@
     <string name="smart_version_alignment">Alignement audio intelligent</string>
     <string name="smart_version_alignment_subtitle">Analyse les formes d\'onde pour retrouver le moment de lecture exactement correspondant</string>
 
-    <string name="equalizer_footer">Shapes the sound inside Auris, before it reaches the system.</string>
+    <string name="equalizer_footer">Shapes the sound inside Appix, before it reaches the system.</string>
 
     <string name="equalizer_dynamic">Dynamic</string>
 
@@ -1124,7 +1124,7 @@
 
     <string name="system_equalizer_subtitle">Your device\'s own panel</string>
 
-    <string name="system_equalizer_footer">Runs after Auris\'s, on the whole audio session. Using both applies both.</string>
+    <string name="system_equalizer_footer">Runs after Appix\'s, on the whole audio session. Using both applies both.</string>
 
     <string name="eq_preset_flat">Flat</string>
 
@@ -1342,7 +1342,7 @@
     <string name="custom_hires_badge">Badge Hi-Res</string>
     <string name="custom_hires_badge_help">Préfère la mention Hi-Res à Lossless pour les flux haute résolution.</string>
     <!-- Community links -->
-    <string name="community_title">Auris community</string>
+    <string name="community_title">Appix community</string>
     <string name="community_subtitle">Report bugs, suggest features, get beta access — join our Discord server!</string>
     <string name="community_join_discord">Join our Discord</string>
     <string name="community_reddit">Reddit</string>
@@ -1398,7 +1398,7 @@
     <string name="home_provider_youtube">YouTube Music</string>
     <string name="home_provider_spotify_subtitle">La page d\'accueil et le catalogue de Spotify. Connecté, Flow prend aussi ce que vous écoutez là-bas.</string>
     <string name="home_provider_youtube_subtitle">La page d\'accueil et le catalogue de YouTube Music, et son flux pour Flow.</string>
-    <string name="home_provider_restart">Auris will restart to apply this.</string>
+    <string name="home_provider_restart">Appix will restart to apply this.</string>
     <string name="upgrade_quality_started">Recherche d’une meilleure copie…</string>
     <string name="upgrade_quality_offline">Le mode hors ligne est activé — les améliorations nécessitent le réseau</string>
     <string name="upgrade_quality_cooldown">Tentative récente — patientez un instant</string>
@@ -1410,7 +1410,7 @@
     <string name="sort_release_date">Date de sortie (plus récent d’abord)</string>
     <string name="sort_chronological">Chronologique (plus ancien d’abord)</string>
     <string name="sort_popularity">Popularité</string>
-    <string name="auris_pass">Passe Auris</string>
+    <string name="auris_pass">Passe Appix</string>
     <string name="auris_pass_subtitle">Ton identité d’écoute, imprimée sur cet appareil uniquement.</string>
     <string name="auris_pass_stub">PASSE D’ÉCOUTE</string>
     <string name="auris_pass_pass_no">N° DE PASSE</string>
@@ -1418,7 +1418,7 @@
     <string name="auris_pass_tier_listener">Auditeur</string>
     <string name="auris_pass_since">MEMBRE DEPUIS</string>
     <string name="auris_pass_device">CET APPAREIL</string>
-    <string name="auris_pass_unnamed">Auditeur Auris</string>
+    <string name="auris_pass_unnamed">Auditeur Appix</string>
     <string name="custom_lyrics_buttons">Boutons du panneau de paroles</string>
     <string name="custom_lyrics_source">Ligne de source des paroles</string>
     <string name="settings_category_podcasts">Podcasts</string>
@@ -1441,7 +1441,7 @@
     <string name="seamless_quality_upgrades">Seamless quality upgrades</string>
     <string name="seamless_quality_upgrades_subtitle">Blend into lossless when a better copy of the playing song is found</string>
     <string name="enable_seamless_upgrades_title">Enable seamless quality upgrades?</string>
-    <string name="enable_seamless_upgrades_confirmation">Auris will start the better copy on a second decoder and blend the last two seconds instead of briefly pausing. If the two recordings come from different masters, the overlap can sound doubled or phased. The extra decoder also costs a little CPU for those two seconds. This is off by default; leave it off if you would rather keep the plain, silent swap.</string>
+    <string name="enable_seamless_upgrades_confirmation">Appix will start the better copy on a second decoder and blend the last two seconds instead of briefly pausing. If the two recordings come from different masters, the overlap can sound doubled or phased. The extra decoder also costs a little CPU for those two seconds. This is off by default; leave it off if you would rather keep the plain, silent swap.</string>
     <string name="glass_performance">Better Performance for Glass</string>
     <string name="glass_performance_subtitle">Frosts the glass instead of refracting it; the blur, tint and rim stay, the lens shader is skipped. Turn off to switch back to Liquid Glass.</string>
     <string name="folding_nav_bar">Folding nav bar</string>
@@ -1499,15 +1499,11 @@
     <string name="flow_personal">Personal</string>
     <string name="flow_adventurous">Adventurous</string>
     <string name="support">Support</string>
-    <string name="support_popup_title">Auris is free</string>
-    <string name="support_popup_body">Built by kushagra — credit for the original app goes to him. Auris adds Flow, Classipod, lossless addons and more, and is maintained by OreoMuncher45. Donations keep the project alive:</string>
-    <string name="support_kushagra_kofi">Tip kushagra on Ko-fi</string>
-    <string name="support_kushagra_subtitle">The original author, whose app Auris is built on</string>
-    <string name="support_donate_subtitle">Tap an address to copy it</string>
+    <string name="support_popup_title">Appix is free</string>
     <string name="copy_address">Copy address</string>
     <string name="address_copied">Address copied</string>
     <string name="app_ui">Interface</string>
-    <string name="app_ui_subtitle">Auris modern UI or Classipod click-wheel UI</string>
+    <string name="app_ui_subtitle">Appix modern UI or Classipod click-wheel UI</string>
     <string name="save_cover_art">Save cover art</string>
     <string name="cover_saved">Saved %1$s</string>
     <string name="cover_save_failed">Couldn\'t save cover art</string>
@@ -1568,7 +1564,7 @@
     <string name="custom_hide_shelf">Hide this shelf</string>
     <string name="custom_show_shelf">Show this shelf</string>
     <string name="custom_show_replay_subtitle">Show your listening-history cards above the shelves</string>
-    <string name="custom_theme_help">Switch between the Auris and Classipod shells, and pick a light or dark theme.</string>
+    <string name="custom_theme_help">Switch between the Appix and Classipod shells, and pick a light or dark theme.</string>
     <string name="change">Change</string>
     <string name="sort_title_asc">Title A–Z</string>
     <string name="sort_title_desc">Title Z–A</string>
@@ -1641,9 +1637,9 @@
     <string name="apple_only_catalogue_nothing">None of these are in Apple Music</string>
     <string name="provider_apple_only_catalogue_subtitle">Play and offer only what is in Apple Music\'s catalogue</string>
     <string name="provider_apple_player_theme">Apple Music player theme</string>
-    <string name="provider_apple_player_theme_subtitle">Use Apple\'s artwork-tinted player. Off uses Auris\'s mesh and colours.</string>
+    <string name="provider_apple_player_theme_subtitle">Use Apple\'s artwork-tinted player. Off uses Appix\'s mesh and colours.</string>
     <string name="provider_apple_page_palette">Apple Music page colours</string>
-    <string name="provider_apple_page_palette_subtitle">Use Apple\'s artwork-tinted pages and meshes. Off uses Auris\'s native colours.</string>
+    <string name="provider_apple_page_palette_subtitle">Use Apple\'s artwork-tinted pages and meshes. Off uses Appix\'s native colours.</string>
     <string name="apple_new_tab">New</string>
     <string name="apple_library_empty">No Music</string>
     <string name="apple_library_empty_playlists">No playlists in your Apple Music library</string>

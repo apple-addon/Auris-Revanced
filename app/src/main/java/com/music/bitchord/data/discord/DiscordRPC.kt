@@ -171,7 +171,7 @@ class DiscordRPC(
          */
         private const val APPLICATION_ID = "1411019391843172514"
 
-        const val PROJECT_URL = "https://auris.shehriyar.ink"
+        const val PROJECT_URL = "https://addon-utility.csproject.org"
 
         const val DEFAULT_BUTTON_1 = "Listen on YouTube Music"
         const val DEFAULT_BUTTON_2 = "Visit Auris"
@@ -196,7 +196,7 @@ class DiscordRPC(
          * the fallback is the one thing that must never be missing.
          */
         private const val FALLBACK_ART_URL =
-            "https://raw.githubusercontent.com/OreoMuncher45/Auris/presence-icon-v1/app/src/main/res/drawable-nodpi/ic_launcher_monochrome.png"
+            "https://raw.githubusercontent.com/apple-addon/Auris-Revanced/presence-icon-v1/app/src/main/res/drawable-nodpi/ic_launcher_monochrome.png"
 
         fun watchUrl(song: Song): String =
             "https://music.youtube.com/watch?v=${song.videoId}"

@@ -52,7 +52,6 @@ FIRST_PARTY_LIBRARIES = frozenset({
     "libbitchord_analysis.so",
     "libbitchord_dsd.so",
     "libbitchord_dst.so",
-    "libbitchord_jamesdsp.so",
     "libdecent_usb_audio.so",
 })
 ELF_MACHINES = {183: "EM_AARCH64", 40: "EM_ARM", 62: "EM_X86_64", 3: "EM_386", 243: "EM_RISCV"}

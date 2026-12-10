@@ -56,8 +56,8 @@ private const val LAYOUT_WAIT_MS = 300L
  * follows it; see [GlassMotion] for why the clock's own expiry is the
  * guarantee that a cancelled slide can never leave the glass frozen.
  *
- * The panel and the pull down are ported from Zenith
- * (rezapranata089-bit/Zenith, GPL-3.0), a sibling fork of BitChord.
+ * The panel and the pull down are ported from Appix
+ * (internal module), part of Appix.
  */
 @Stable
 class PlayerSheetMotion(

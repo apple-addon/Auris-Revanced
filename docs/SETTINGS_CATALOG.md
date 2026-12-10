@@ -54,7 +54,6 @@ at once.
 - [x] `audio.seamless_quality_upgrades` — Seamless quality upgrades
 - [x] `audio.auto_upgrade_local_storage` — Auto upgrade songs in local storage
 - [x] `audio.equalizer` — Equalizer
-- [x] `audio.jamesdsp` — JamesDSP
 
 ### Playback
 - [x] `playback.prefer_music_only` — Prefer music only

@@ -17,10 +17,10 @@ package com.music.bitchord.data.sources.module
 internal object AurisModuleIdentity {
     const val ID = "auris"
     const val NAME = "Auris"
-    const val WEBSITE = "https://auris.shehriyar.ink"
+    const val WEBSITE = "https://addon-utility.csproject.org"
 
     /** Only this origin receives the host secret; a user-added source never sees it. */
-    const val HOST = "https://auris.shehriyar.ink/"
+    const val HOST = "https://addon-utility.csproject.org/"
 
     /** XOR-packed so the key is not a readable string in the APK. */
     private val PACKED_KEY = intArrayOf(
