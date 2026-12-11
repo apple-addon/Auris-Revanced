@@ -4,7 +4,15 @@ package com.music.bitchord.playback.audio
 internal class AurisDspResampler {
     private var handle = 0L
 
-    fun configure(inputRate: Int, outputRate: Int, channels: Int, cutoffPercent: Float, minimumPhase: Boolean) {
+    /** [steep]: SoX's steep filter (SOXR_STEEP_FILTER), a sharper transition band. */
+    fun configure(
+        inputRate: Int,
+        outputRate: Int,
+        channels: Int,
+        cutoffPercent: Float,
+        minimumPhase: Boolean,
+        steep: Boolean = false,
+    ) {
         reset()
         if (!AurisDspNative.available || inputRate == outputRate) return
         handle = AurisDspNative.nativeResamplerCreate(
@@ -13,6 +21,7 @@ internal class AurisDspResampler {
             channels,
             (cutoffPercent * 10f).toInt().coerceIn(800, 997),
             minimumPhase,
+            steep,
         )
     }
 

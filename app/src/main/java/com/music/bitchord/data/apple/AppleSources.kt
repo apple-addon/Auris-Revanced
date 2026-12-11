@@ -149,6 +149,7 @@ internal object AppleSources {
                     subtitle = shelf.subtitle,
                     items = items,
                     layout = shelf.layout,
+                    hasSeeAll = shelf.hasSeeAll,
                 )
             }
         }
@@ -798,6 +799,15 @@ private fun AppleItem.libraryRow(
         videoId = null,
         browseId = destination,
         dateAdded = dateAdded,
+        // Recently Added and the library lists animate like every other
+        // card: the row kept the still and dropped the motion the addon sent.
+        motionArtworkUrl = motionArtworkURL,
+        motionTallUrl = motionTallURL,
+        motionPreviewUrl = motionPreviewURL,
+        motionTallPreviewUrl = motionTallPreviewURL,
+        motionInLists = motionInLists,
+        mosaicArtworkUrls = mosaicArtworkURLs,
+        isFavoritesPlaylist = isFavorites,
     )
 }
 
@@ -909,6 +919,7 @@ internal fun AppleItem.shelfItem(
         heroIsEditorial = heroIsEditorial,
         detailHeroArtworkUrl = detailHeroArtworkURL,
         pageBackgroundColor = pageBackgroundColor,
+        artworkBgColor = artworkBgColor,
         badge = badge,
         description = description,
         stationId = id.takeIf { type.equals("station", true) || type.equals("stations", true) },
@@ -917,6 +928,8 @@ internal fun AppleItem.shelfItem(
         editorialType = type,
         motionArtworkUrl = motionArtworkURL,
         motionTallUrl = motionTallURL,
+        motionPreviewUrl = motionPreviewURL,
+        motionTallPreviewUrl = motionTallPreviewURL,
         motionInLists = motionInLists,
         explicit = explicit ?: contentRating?.equals("explicit", ignoreCase = true) == true,
         dateAdded = dateAdded,
@@ -1100,7 +1113,10 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
         footerArtworkUrl = footerArtworkURL,
         motionArtworkUrl = motionArtworkURL,
         motionTallUrl = motionTallURL,
+        motionPreviewUrl = motionPreviewURL,
+        motionTallPreviewUrl = motionTallPreviewURL,
         motionInLists = motionInLists,
+        pageBackgroundColor = item.pageBackgroundColor ?: pageBackgroundColor,
     )
 }
 

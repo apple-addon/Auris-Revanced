@@ -43,6 +43,33 @@ class HeldItem internal constructor(
 ) {
     var image: ImageBitmap? by mutableStateOf(null)
         internal set
+
+    /**
+     * The colour the item stands on, read from its copy's corners — what
+     * the menu it lifts into is painted in. Null until read, or when the
+     * corners disagree too much to call one colour.
+     */
+    var tint: androidx.compose.ui.graphics.Color? by mutableStateOf(null)
+        internal set
+}
+
+/** The shared colour of an image's four corner areas, or null. */
+private fun cornerTint(image: ImageBitmap): androidx.compose.ui.graphics.Color? {
+    val w = image.width
+    val h = image.height
+    if (w < 12 || h < 12) return null
+    val inset = 4
+    val points = listOf(inset to inset, w - 1 - inset to inset, inset to h - 1 - inset, w - 1 - inset to h - 1 - inset)
+    val pixel = IntArray(1)
+    val colours = points.map { (x, y) ->
+        image.readPixels(pixel, startX = x, startY = y, width = 1, height = 1)
+        pixel[0]
+    }
+    val r = colours.map { (it shr 16) and 0xFF }
+    val g = colours.map { (it shr 8) and 0xFF }
+    val b = colours.map { it and 0xFF }
+    if (listOf(r, g, b).any { (it.maxOrNull() ?: 0) - (it.minOrNull() ?: 0) > 24 }) return null
+    return androidx.compose.ui.graphics.Color(r.average().toInt(), g.average().toInt(), b.average().toInt())
 }
 
 /**
@@ -97,6 +124,7 @@ fun Modifier.longPressMenuClickable(
 ): Modifier {
     val capture = remember { HoldCapture() }
     val graphicsContext = LocalGraphicsContext.current
+    val copyWindow = rememberWindowPixelCopier()
     val scope = rememberCoroutineScope()
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -146,9 +174,34 @@ fun Modifier.longPressMenuClickable(
             capture.pending = null
             val layer = graphicsContext.createGraphicsLayer()
             layer.record { this@drawWithContent.drawContent() }
+            // Where the item stands on screen right now: its rest bounds
+            // shrunk about their centre by the press scale.
+            val pressScale = 1f - (1f - AppMotion.PRESS_SCALE) * press
+            val shown = item.bounds.let { b ->
+                val dx = b.width * (1f - pressScale) / 2f
+                val dy = b.height * (1f - pressScale) / 2f
+                Rect(b.left + dx, b.top + dy, b.right - dx, b.bottom - dy)
+            }
             scope.launch {
                 try {
-                    item.image = layer.toImageBitmap()
+                    val recorded = layer.toImageBitmap()
+                    // A moving cover plays on its own surface, which a
+                    // recorded layer leaves as a hole: the lifted copy would
+                    // show the dimmed page through it. Lay the recording over
+                    // what the screen itself shows there, so the hole holds
+                    // the video's current frame.
+                    val screen = if (item.bounds.width.toInt() in (recorded.width - 2)..(recorded.width + 2) &&
+                        item.bounds.height.toInt() in (recorded.height - 2)..(recorded.height + 2)
+                    ) {
+                        // The whole item as the screen shows it (its page colour
+                        // behind a row, a cover's video frame), the recording on top.
+                        copyWindow(shown, recorded, listOf(shown))
+                    } else {
+                        null
+                    }
+                    val shownImage = screen ?: recorded
+                    item.tint = runCatching { cornerTint(shownImage) }.getOrNull()
+                    item.image = shownImage
                 } finally {
                     graphicsContext.releaseGraphicsLayer(layer)
                 }
@@ -164,3 +217,4 @@ private class HoldCapture {
     var requests by mutableIntStateOf(0)
     var handled = 0
 }
+

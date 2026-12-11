@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.first
 @Stable
 internal class PlayerOverlayState {
     var audioOutput by mutableStateOf(false)
+    var eqHub by mutableStateOf(false)
     var audioPipeline by mutableStateOf(false)
     var cast by mutableStateOf(false)
     var lyricsProviders by mutableStateOf(false)
@@ -97,6 +98,9 @@ internal fun PlayerOverlays(
             spatialOn = spatialAudioOn,
             onToggleSpatial = onToggleSpatial,
         )
+    }
+    if (overlays.eqHub) {
+        PlayerPlatform.host.EqHubDialog(onDismiss = { overlays.eqHub = false })
     }
     if (overlays.lyricsProviders) {
         LyricsProviderSheet(

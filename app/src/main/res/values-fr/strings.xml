@@ -1654,4 +1654,25 @@
     <string name="motion_off">Désactivées</string>
     <string name="motion_mode_subtitle">Complètes, réduites ou désactivées. Les réglages Android de mouvement et de batterie sont respectés.</string>
     <string name="motion_system_override">La réduction des animations ou l’économiseur de batterie limite actuellement les animations.</string>
+    <string name="favourite_songs">Morceaux favoris</string>
+    <string name="add_to_apple_music_playlist">Ajouter à une playlist Apple Music</string>
+    <string name="add_to_youtube_music_playlist">Ajouter à une playlist YouTube Music</string>
+    <string name="local_library">Local</string>
+    <string name="local_all_songs">Tous les morceaux</string>
+    <string name="local_add_folders">Ajouter des dossiers</string>
+    <string name="local_add_folders_hint">Choisissez les dossiers de ce téléphone qui contiennent de la musique. Chacun devient une playlist qui affiche toujours tous ses morceaux.</string>
+    <string name="local_add_n_folders">Ajouter %1$d</string>
+    <string name="local_folder_scanning">Recherche des dossiers avec de la musique…</string>
+    <string name="local_no_music_folders">Aucun dossier contenant de la musique n\'a été trouvé sur ce téléphone.</string>
+    <string name="local_folder_added">Ajouté</string>
+    <string name="local_include_subfolders">Inclure les sous-dossiers</string>
+    <string name="local_select_all">Tout sélectionner</string>
+    <string name="local_folder_kind">Dossier · %1$s</string>
+    <string name="local_playlist_kind">Playlist · %1$s</string>
+    <string name="local_remove_folder">Retirer de Local</string>
+    <string name="local_rename_folder">Renommer</string>
+    <string name="local_folder_removed">« %1$s » retiré. Les fichiers ne sont pas modifiés.</string>
+    <string name="local_folders_added">%1$d dossiers ajoutés</string>
+    <string name="local_folder_empty">Aucun morceau dans ce dossier pour le moment.</string>
+    <string name="local_rescan">Analyser à nouveau</string>
 </resources>

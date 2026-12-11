@@ -563,7 +563,9 @@ internal class LyricPlayhead(
 
 @Composable
 internal fun rememberLyricPlayhead(position: PlaybackPosition): LyricPlayhead {
-    val offset = PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val userOffset = PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
+    val outputDelay = PlayerSettings.outputLyricsDelayMs.collectAsStateWithLifecycle()
+    val offset = remember { androidx.compose.runtime.derivedStateOf { userOffset.value + outputDelay.value } }
     return remember(position, offset) { LyricPlayhead(position, offset) }
 }
 

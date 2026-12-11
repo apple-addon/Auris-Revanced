@@ -427,7 +427,14 @@ class HibyHostRuntime {
      */
     fun applyOutputRules(): Map<String, NativeSettingState<Int>> = applyOutputRules(
         fixedRateHz = AppSettings.hibyFixedOutputRateHz.value,
-        dsdModeNativeValue = AppSettings.dsdOutputMode.value.nativeValue,
+        // DoP/raw DSD only toward a USB DAC; other outputs get DSD as PCM.
+        dsdModeNativeValue = if (com.music.bitchord.playback.AudioOutputStatus.current.value.routeKind ==
+            com.music.bitchord.playback.AudioRouting.Kind.USB
+        ) {
+            AppSettings.dsdOutputMode.value.nativeValue
+        } else {
+            com.music.bitchord.playback.audio.drivers.DsdOutputMode.PCM.nativeValue
+        },
         usbVolumeLock = AppSettings.hibyUsbVolumeLock.value,
     )
 

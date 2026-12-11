@@ -163,6 +163,13 @@ class PrecisionAudioSink(
      * which Media3 also calls on that thread.
      */
     @Volatile private var exclusiveActive = false
+    /**
+     * The AudioTrack is configured only as an idle standby at a rate Android
+     * accepts, because the track's own rate (352.8/384 kHz…) is above what
+     * this phone's mixer takes. Audio for it goes to the USB DAC only; it
+     * must never reach that standby, which would play it at the wrong speed.
+     */
+    @Volatile private var delegateStandbyOnly = false
 
     /** Set by [playToEndOfStream] once the exclusive stream has all its PCM. */
     private var exclusiveEnded = false
@@ -198,6 +205,26 @@ class PrecisionAudioSink(
     private var quantizerChannels = 0
     private var quantizerScratch = ByteArray(0)
     private val resampler = AurisDspResampler()
+
+    // ---- DSD Remastering (Settings › Audio › Bit Perfect) ----
+    /** Wanted for the configured track; used only if the DAC takes a DSD stream. */
+    private var remasterPlan: DsdRemasterPlan? = null
+    /** Live while the exclusive session carries the remastered DSD stream. */
+    private var remasterStage: DsdRemasterStage? = null
+    /** Processed PCM -> 8x base rate for the modulator (separate from L6 SoX). */
+    private val remasterResampler = AurisDspResampler()
+    private var remasterIn = FloatArray(0)
+    private var remasterOut = FloatArray(0)
+    private var remasterPending: ByteBuffer? = null
+    private var remasterPendingTimeUs: Long = C.TIME_UNSET
+    private var resamplerFilterKey: Triple<Float, Boolean, Boolean>? = null
+    private var resamplerChannels = 2
+
+    private fun com.music.bitchord.ui.audiophile.ResamplerSettingsState.filterKey() = Triple(
+        cutoffFrequencyPercent,
+        phase == com.music.bitchord.ui.audiophile.ResamplerPhase.MINIMUM,
+        steepFilterEnabled,
+    )
     private var resamplingActive = false
     private var resampledBlock: AudioBlock = AudioBlock(
         channelCount = AudioBlock.DEFAULT_CHANNELS,
@@ -264,10 +291,24 @@ class PrecisionAudioSink(
     private var processedEndUs: Long = C.TIME_UNSET
 
     override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
-        // A reconfigure starts a new format: a session latched to the old one
-        // would be fed the wrong clock, so let it go before anything else.
-        if (exclusiveActive) leaveExclusiveUsb(resume = false)
+        delegateStandbyOnly = false
         val format = audioSinkConfig.format
+        // A reconfigure to a new format lets the old session go first: it
+        // would be fed the wrong clock. The same format again (a gapless next
+        // track, repeat-one) keeps it: the USB session reuses the running
+        // stream after checking the DAC clock, so the boundary has no gap and
+        // the queued tail of the last track still plays out.
+        if (exclusiveActive) {
+            if (sameExclusiveStream(activeFormat, format)) {
+                // Adopted again below through the session's reuse check; if
+                // exclusive is not wanted for this format the check after the
+                // log line closes it.
+                exclusiveActive = false
+                exclusiveEnded = false
+            } else {
+                leaveExclusiveUsb(resume = false)
+            }
+        }
         TrackLog.i(
             "AUDIO_OUT",
             "sink configure probe=${BuildConfig.AUDIO_PROBE} mime=${format.sampleMimeType} " +
@@ -312,6 +353,17 @@ class PrecisionAudioSink(
                 //    tone, MSEB, reverb, compressor and limiter always run on
                 //    the source clock (L1-L5).
                 dspChain.configure(sampleRate, channelCount)
+                closeRemaster()
+                remasterPlan = if (dsdModeFor(format) == null) {
+                    DsdRemasterPlan.resolve(
+                        settings = AppSettings.audiophileAudioState.value.bitPerfect,
+                        sourceRateHz = sampleRate,
+                        outputMode = AppSettings.dsdOutputMode.value,
+                        packing = AppSettings.audiophileAudioState.value.advancedTweaks.dsdPackingMode,
+                    )
+                } else {
+                    null
+                }
 
                 // 2. Ensure internal buffers are sized for max frames and channel count
                 ensureBuffers(channelCount)
@@ -328,19 +380,40 @@ class PrecisionAudioSink(
                             UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB,
                             UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB,
                         ))
-                val profileRate = usbProfile
-                    ?.takeIf { usbProfileActive && it.sampleRateHz > 0 }
-                    ?.sampleRateHz
-                    ?: 0
-                val requestedRate = if (profileRate > 0) profileRate else resamplerSettings.targetRateHz
-                resamplingActive = (profileRate > 0 && profileRate != sampleRate) ||
-                    (resamplerSettings.type ==
-                        com.music.bitchord.ui.audiophile.ResamplerType.SOX &&
-                        requestedRate > 0 &&
-                        requestedRate != sampleRate &&
-                        !bitPerfect())
+                // The active output's profile decides the rate: USB DAC when the
+                // usbdevfs path is expected, otherwise the device that sounds.
+                val rateProfile = if (usbProfileActive) {
+                    com.music.bitchord.playback.ActiveOutputProfile.current()
+                        ?.takeIf { it.kind == com.music.bitchord.ui.audiophile.OutputDeviceKind.USB_DAC ||
+                            it.kind == com.music.bitchord.ui.audiophile.OutputDeviceKind.NAMED }
+                        ?: usbProfile
+                } else {
+                    com.music.bitchord.playback.ActiveOutputProfile.current()
+                }
+                val autoTarget = if (resamplerSettings.type ==
+                    com.music.bitchord.ui.audiophile.ResamplerType.SOX
+                ) resamplerSettings.targetRateHz else 0
+                val requestedRate = OutputRateResolver.resolve(
+                    trackRateHz = sampleRate,
+                    choiceHz = rateProfile?.sampleRateHz ?: 0,
+                    followTrackForced = AppSettings.audiophileAudioState.value.bitPerfect.followTrackSampleRate,
+                    allowedHz = rateProfile?.allowedSampleRatesHz.orEmpty(),
+                    supportedHz = if (usbProfileActive) {
+                        exclusiveUsb?.supportedHardwareRatesHz()?.takeIf { it.isNotEmpty() }
+                    } else {
+                        null
+                    },
+                    baseRateSync = rateProfile?.baseRateSynchronousScaling == true,
+                    autoTargetHz = autoTarget,
+                )
+                // Bit Perfect bypasses everything (no resampling); DoP/raw DSD
+                // carriers are never resampled.
+                resamplingActive = !bitPerfect() && dsdModeFor(format) == null &&
+                    requestedRate > 0 && requestedRate != sampleRate
                 configuredOutputRate = if (resamplingActive) requestedRate else sampleRate
                 if (resamplingActive) {
+                    resamplerFilterKey = resamplerSettings.filterKey()
+                    resamplerChannels = channelCount
                     resampler.configure(
                         inputRate = sampleRate,
                         outputRate = configuredOutputRate,
@@ -348,6 +421,7 @@ class PrecisionAudioSink(
                         cutoffPercent = resamplerSettings.cutoffFrequencyPercent,
                         minimumPhase = resamplerSettings.phase ==
                             com.music.bitchord.ui.audiophile.ResamplerPhase.MINIMUM,
+                        steep = resamplerSettings.steepFilterEnabled,
                     )
                     val outputCapacity = kotlin.math.ceil(
                         audioBlock.capacityFrames.toDouble() * configuredOutputRate / sampleRate,
@@ -383,7 +457,7 @@ class PrecisionAudioSink(
                             if (resamplerSettings.phase ==
                                 com.music.bitchord.ui.audiophile.ResamplerPhase.MINIMUM
                             ) "Minimum" else "Linear",
-                        )
+                        ) + if (resamplerSettings.steepFilterEnabled) " · Steep" else ""
                 } else {
                     "Resampler: Bypassed"
                 }
@@ -431,7 +505,7 @@ class PrecisionAudioSink(
                     .build()
 
                 val delegateConfig = AudioSink.AudioSinkConfig.Builder(delegateFormat)
-                    .setPreferredBufferSizeOverride(audioSinkConfig.preferredBufferSizeOverride)
+                    .setPreferredBufferSizeOverride(profileBufferBytes(audioSinkConfig, configuredOutputRate, channelCount, targetEncoding))
                     .setOutputChannelMapping(audioSinkConfig.outputChannelMapping)
                     .setTimeline(audioSinkConfig.timeline)
                     .setMediaPeriodId(audioSinkConfig.mediaPeriodId)
@@ -460,6 +534,42 @@ class PrecisionAudioSink(
                     requireExclusiveForRawDsd(format)
                     return
                 } catch (e: Exception) {
+                    // A rate Android's mixer refuses (above its maximum) can
+                    // still go to a USB DAC that takes it. The AudioTrack is
+                    // then only an idle standby; the DAC gets the audio.
+                    if (exclusiveWanted() && exclusiveUsb?.canOpen() == true) {
+                        val standbyRate = if (configuredOutputRate % 11_025 == 0) 44_100 else 48_000
+                        val standbyFormat = format.buildUpon()
+                            .setSampleRate(standbyRate)
+                            .setPcmEncoding(C.ENCODING_PCM_16BIT)
+                            .build()
+                        delegate.configure(
+                            AudioSink.AudioSinkConfig.Builder(standbyFormat)
+                                .setOutputChannelMapping(audioSinkConfig.outputChannelMapping)
+                                .setTimeline(audioSinkConfig.timeline)
+                                .setMediaPeriodId(audioSinkConfig.mediaPeriodId)
+                                .build(),
+                        )
+                        inputPcmEncoding = encoding
+                        targetOutputEncoding = targetEncoding
+                        isPrecisionActive = true
+                        delegateStandbyOnly = true
+                        publishTelemetry(encoding, targetEncoding)
+                        if (!isAudible()) return
+                        if (startExclusiveIfWanted(format, configuredOutputRate)) {
+                            exclusiveAdoptionSuppressed = true
+                        }
+                        if (exclusiveActive) {
+                            Log.i(TAG, "${configuredOutputRate} Hz is above Android's output; USB DAC only (AudioTrack idle at $standbyRate Hz)")
+                            return
+                        }
+                        delegateStandbyOnly = false
+                        throw AudioSink.ConfigurationException(
+                            "PCM FAILED: ${configuredOutputRate} Hz is above what Android's output takes, and the USB DAC " +
+                                "session did not start (${exclusiveUsb?.lastFailureReason ?: "no reason given"})",
+                            format,
+                        )
+                    }
                     requireExclusiveForRawDsd(format)
                     if (nativeReferenceRequested()) {
                         dspChain.reset()
@@ -469,7 +579,7 @@ class PrecisionAudioSink(
                     if (targetEncoding != PcmEncoding.PCM_16BIT) {
                         try {
                             val fallbackPcm16Config = AudioSink.AudioSinkConfig.Builder(pcm16Format)
-                                .setPreferredBufferSizeOverride(audioSinkConfig.preferredBufferSizeOverride)
+                                .setPreferredBufferSizeOverride(profileBufferBytes(audioSinkConfig, configuredOutputRate, channelCount, PcmEncoding.PCM_16BIT))
                                 .setOutputChannelMapping(audioSinkConfig.outputChannelMapping)
                                 .setTimeline(audioSinkConfig.timeline)
                                 .setMediaPeriodId(audioSinkConfig.mediaPeriodId)
@@ -602,7 +712,13 @@ class PrecisionAudioSink(
         // LastWave's order: release the mixer's claim before opening usbdevfs.
         runCatching { delegate.pause() }
         runCatching { delegate.flush() }
-        val pure = bitPerfect()
+        // A DSD file always leaves untouched as native DSD/DoP, in every mode:
+        // DSD bits cannot pass through the PCM DSP, so they bypass it like
+        // Bit Perfect does.
+        val pure = bitPerfect() || dsdModeFor(format) != null
+        // One Hybrid path: remastering follows the DSP. Perfect Bit Perfect
+        // bypasses everything, remastering included.
+        if (!pure && startRemaster(session, format)) return false
         val dsdMode = if (pure) dsdModeFor(format) else null
         // Bit-perfect sends the decoder's own bytes. Every other mode sends the
         // exact DSP output, so the exclusive endpoint must be configured for
@@ -627,7 +743,7 @@ class PrecisionAudioSink(
                     // mixer's 32-bit target, and a DAC plugged in mid-track
                     // would then get 32-bit words for a 16- or 24-bit source.
                     !pure && target != null -> usbWireBitsFor(format) ?: target.bitDepth
-                    else -> bitDepthHint()
+                    else -> pureWireBits(format)
                 },
                 dsdMode = dsdMode,
             )
@@ -693,6 +809,132 @@ class PrecisionAudioSink(
         return false
     }
 
+    /**
+     * DSD Remastering: opens the DAC's DSD endpoint for [remasterPlan],
+     * stepping down one DSD rate at a time when the DAC refuses a rate. Off,
+     * or nothing the DAC takes: false, and the PCM route opens as before.
+     */
+    private fun startRemaster(session: ExclusiveUsbOutput, format: Format): Boolean {
+        var plan = remasterPlan ?: return false
+        if (!AurisDspNative.available) {
+            publishRemasterStatus(null, "DSD Remastering: native DSP library unavailable")
+            return false
+        }
+        while (true) {
+            val carrier = format.buildUpon()
+                .setSampleRate(plan.carrierRateHz)
+                .setPcmEncoding(if (plan.wireBits == 24) C.ENCODING_PCM_24BIT else C.ENCODING_PCM_32BIT)
+                .build()
+            val started = runCatching {
+                session.configure(format = carrier, bitDepthHint = plan.wireBits, dsdMode = plan.mode)
+            }.getOrDefault(false)
+            if (started && session.isDsdActive() && session.currentRateHz() == plan.carrierRateHz) {
+                val stage = DsdRemasterStage(plan, format.channelCount)
+                if (!stage.ok) {
+                    stage.close()
+                    runCatching { session.reset() }
+                    publishRemasterStatus(null, "DSD Remastering: modulator failed to start")
+                    return false
+                }
+                remasterResampler.configure(
+                    inputRate = format.sampleRate,
+                    outputRate = plan.intermediateRateHz,
+                    channels = format.channelCount,
+                    cutoffPercent = 99.7f,
+                    minimumPhase = false,
+                )
+                remasterStage = stage
+                remasterPending = null
+                exclusiveActive = true
+                exclusiveEnded = false
+                publishRemasterStatus(plan, null)
+                Log.i(TAG, "DSD remastering active: ${plan.label} carrier=${plan.carrierRateHz}Hz/${plan.wireBits}-bit src=${format.sampleRate}Hz")
+                return true
+            }
+            if (started) runCatching { session.reset() }
+            val reason = session.lastFailureReason ?: "DAC refused ${plan.label}"
+            plan = plan.lower() ?: run {
+                publishRemasterStatus(null, "DSD Remastering not possible on this DAC: $reason; playing PCM")
+                return false
+            }
+            Log.w(TAG, "DSD remaster: $reason; trying ${plan.label}")
+        }
+    }
+
+    private fun publishRemasterStatus(plan: DsdRemasterPlan?, failure: String?) {
+        if (!isAudible()) return
+        if (plan == null) {
+            failure?.let { AudioOutputStatus.publishOutputExactness(exact = false, detail = it) }
+            return
+        }
+        val detail = "DSD Remastering: ${plan.label} " +
+            "(${plan.dsdBitRate / 1000.0} kHz 1-bit), 5th-order SDM after the DSP chain"
+        AudioOutputStatus.publishOutputExactness(exact = false, detail = detail)
+        AudioOutputStatus.publishExclusiveUsb(
+            active = true,
+            detail = "${plan.label} / carrier ${plan.carrierRateHz} Hz ${plan.wireBits}-bit via usbdevfs",
+        )
+        ReferenceEngineLoader.markDriver(
+            OutputDriverTelemetry(
+                driver = "USB Exclusive (usbdevfs)",
+                sharing = "Exclusive",
+                sampleRateHz = plan.carrierRateHz,
+                bitDepth = plan.wireBits,
+                bufferMs = 0,
+                xruns = 0,
+                detail = "DSD Remastering ${plan.label}; AudioFlinger not in the path",
+            ),
+        )
+    }
+
+    /**
+     * The active output's Buffer Size for the AudioTrack: buffer ms × buffers.
+     * The Normal preset keeps Android's own sizing (what Media3 picks).
+     */
+    private fun profileBufferBytes(
+        config: AudioSink.AudioSinkConfig,
+        rateHz: Int,
+        channels: Int,
+        encoding: PcmEncoding,
+    ): Int {
+        val profile = com.music.bitchord.playback.ActiveOutputProfile.current()
+            ?: return config.preferredBufferSizeOverride
+        if (profile.bufferPreset == com.music.bitchord.ui.audiophile.OutputBufferPreset.NORMAL ||
+            rateHz <= 0 || channels <= 0
+        ) return config.preferredBufferSizeOverride
+        val bytesPerSample = when (encoding) {
+            PcmEncoding.PCM_16BIT -> 2
+            PcmEncoding.PCM_24BIT_PACKED -> 3
+            else -> 4
+        }
+        val frames = rateHz.toLong() * profile.bufferMs * profile.bufferCount / 1000
+        return (frames * channels * bytesPerSample).coerceIn(4_096L, 16L * 1024 * 1024).toInt()
+    }
+
+    private fun closeRemaster() {
+        remasterStage?.close()
+        remasterStage = null
+        remasterPending = null
+        remasterResampler.release()
+    }
+
+    /** Sends packed DSD to the DAC; false = backpressure (keep [remasterPending]). */
+    private fun writeRemaster(): ExclusiveOutcome {
+        val pending = remasterPending ?: return ExclusiveOutcome.CONSUMED
+        val stage = remasterStage ?: return ExclusiveOutcome.FALL_THROUGH
+        val outcome = tryExclusiveProcessed(
+            pending,
+            remasterPendingTimeUs,
+            if (stage.plan.wireBits == 24) PcmEncoding.PCM_24BIT_PACKED else PcmEncoding.PCM_32BIT,
+        )
+        if (outcome == ExclusiveOutcome.CONSUMED && !pending.hasRemaining()) remasterPending = null
+        if (outcome == ExclusiveOutcome.FALL_THROUGH) {
+            // The DAC went away: the PCM route takes over from the next buffer.
+            closeRemaster()
+        }
+        return outcome
+    }
+
     /** The DSP-processed equivalent of [tryExclusiveBuffer]. */
     private fun tryExclusiveProcessed(
         buffer: ByteBuffer,
@@ -722,6 +964,17 @@ class PrecisionAudioSink(
     }
 
     /** Leaves the userspace session and re-reports the AudioTrack path. */
+    /** Whether [next] would open the exact stream [current] is already running. */
+    private fun sameExclusiveStream(current: Format?, next: Format): Boolean =
+        current != null &&
+            current.sampleMimeType == next.sampleMimeType &&
+            current.sampleRate == next.sampleRate &&
+            current.channelCount == next.channelCount &&
+            current.pcmEncoding == next.pcmEncoding &&
+            current.codecs == next.codecs &&
+            dsdModeFor(current) == dsdModeFor(next) &&
+            remasterStage == null
+
     private fun leaveExclusiveUsb(resume: Boolean) {
         val rate = configuredOutputRate.takeIf { it > 0 } ?: configuredSampleRate
         val bits = targetOutputEncoding?.bitDepth?.takeIf { it > 0 } ?: 16
@@ -776,6 +1029,18 @@ class PrecisionAudioSink(
             "INIT FAILED: raw DSD/DoP cannot enter the Android mixer ($reason); select PCM DSD output or fix the USB route",
             format,
         )
+    }
+
+    /**
+     * The delegate, when it may be given audio. A standby AudioTrack (see
+     * [delegateStandbyOnly]) is at the wrong rate: the track fails with the
+     * real reason instead of playing at the wrong speed.
+     */
+    private fun audibleDelegate(): AudioSink {
+        if (delegateStandbyOnly && !exclusiveActive) {
+            throw AudioSink.WriteException(-1, activeFormat ?: Format.Builder().build(), false)
+        }
+        return delegate
     }
 
     private enum class ExclusiveOutcome { CONSUMED, BACKPRESSURE, FALL_THROUGH }
@@ -904,8 +1169,23 @@ class PrecisionAudioSink(
         // PURE: processed playback also belongs on the usbdevfs endpoint once
         // the grant exists. Adoption is rate-limited and refused when another
         // sink owns the session.
+        // "Release USB DAC while paused" closed the endpoint; take it back
+        // now, before any buffer could reach the AudioTrack.
+        // While paused the player keeps pre-filling the sink. Taking those
+        // buffers would reclaim the DAC "Release USB DAC while paused" just
+        // gave back, so report full until playback resumes.
+        if (exclusiveUsb?.holdsReleaseForPause() == true) return false
+        if (exclusiveActive && exclusiveUsb?.consumeReleasedForPause() == true) {
+            exclusiveActive = false
+            exclusiveAdoptionSuppressed = false
+            lastExclusiveAttemptMs = 0L
+        }
         if (!exclusiveActive) maybeAdoptExclusive()
-        if (exclusiveActive && bitPerfect()) {
+        // A remastered stream stays DSD until the next configure: raw PCM must
+        // never be written into a DSD endpoint.
+        if (exclusiveActive && (bitPerfect() || activeFormat?.let(::dsdModeFor) != null) &&
+            remasterStage == null
+        ) {
             when (tryExclusiveBuffer(inputBuffer, presentationTimeUs)) {
                 ExclusiveOutcome.CONSUMED -> return true
                 ExclusiveOutcome.BACKPRESSURE -> return false
@@ -913,14 +1193,14 @@ class PrecisionAudioSink(
             }
         }
         if (!isPrecisionActive) {
-            return delegate.handleBuffer(inputBuffer, presentationTimeUs, encodedAccessUnitCount)
+            return audibleDelegate().handleBuffer(inputBuffer, presentationTimeUs, encodedAccessUnitCount)
         }
 
         // A pass-through buffer the delegate did not finish with last time.
         // The renderer passes the same buffer again; feeding it here first
         // leaves the bypass below an empty remainder rather than a second copy.
         passthroughBuffer?.let { pending ->
-            val accepted = delegate.handleBuffer(
+            val accepted = audibleDelegate().handleBuffer(
                 pending,
                 passthroughPresentationTimeUs,
                 passthroughAccessUnitCount,
@@ -929,7 +1209,7 @@ class PrecisionAudioSink(
             passthroughBuffer = null
         }
 
-        val inEncoding = inputPcmEncoding ?: return delegate.handleBuffer(
+        val inEncoding = inputPcmEncoding ?: return audibleDelegate().handleBuffer(
             inputBuffer,
             presentationTimeUs,
             encodedAccessUnitCount,
@@ -953,7 +1233,7 @@ class PrecisionAudioSink(
                 "PCM peak=$peak at ${presentationTimeUs / 1000}ms",
             )
         }
-        val outEncoding = targetOutputEncoding ?: return delegate.handleBuffer(
+        val outEncoding = targetOutputEncoding ?: return audibleDelegate().handleBuffer(
             inputBuffer,
             presentationTimeUs,
             encodedAccessUnitCount,
@@ -994,6 +1274,19 @@ class PrecisionAudioSink(
         } else {
             1f
         }
+        // "USB gain compensation": on the exclusive USB path the listener
+        // level is applied by the session, so the compensation is applied
+        // here on its own. Never under Bit Perfect or on DSD.
+        val usbGainCompensation = if (exclusiveActive && !skipDsp) {
+            val tweaks = AppSettings.audiophileAudioState.value.advancedTweaks
+            if (tweaks.usbGainCompensationEnabled && tweaks.usbGainCompensationDb != 0f) {
+                10f.pow(tweaks.usbGainCompensationDb.coerceIn(-24f, 24f) / 20f)
+            } else {
+                1f
+            }
+        } else {
+            1f
+        }
         val userGain = if (dsdDirect) {
             1f // DoP/raw DSD is never sample-scaled.
         } else if (appOwnsVolume) {
@@ -1025,13 +1318,20 @@ class PrecisionAudioSink(
         }
 
         // 1. Drain pending output from previous cycle if the endpoint had backpressure
+        if (remasterPending?.hasRemaining() == true) {
+            when (writeRemaster()) {
+                ExclusiveOutcome.BACKPRESSURE -> return false
+                ExclusiveOutcome.CONSUMED -> Unit
+                ExclusiveOutcome.FALL_THROUGH -> remasterPending = null
+            }
+        }
         if (outputByteBuffer.hasRemaining()) {
             if (exclusiveActive && !bitPerfect()) {
                 when (tryExclusiveProcessed(outputByteBuffer, pendingPresentationTimeUs, outEncoding)) {
                     ExclusiveOutcome.CONSUMED -> Unit
                     ExclusiveOutcome.BACKPRESSURE -> return false
                     ExclusiveOutcome.FALL_THROUGH -> {
-                        val consumed = delegate.handleBuffer(
+                        val consumed = audibleDelegate().handleBuffer(
                             outputByteBuffer,
                             pendingPresentationTimeUs,
                             pendingAccessUnitCount,
@@ -1040,7 +1340,7 @@ class PrecisionAudioSink(
                     }
                 }
             } else {
-                val consumed = delegate.handleBuffer(
+                val consumed = audibleDelegate().handleBuffer(
                     outputByteBuffer,
                     pendingPresentationTimeUs,
                     pendingAccessUnitCount,
@@ -1071,12 +1371,12 @@ class PrecisionAudioSink(
         // perfect still passes through untouched when every stage is idle.
         if (inEncoding == outEncoding && (dsdDirect || dspChain.isBypassed()) &&
             userGain >= 0.999f && !resamplingActive &&
-            !(exclusiveActive && !bitPerfect())
+            !(exclusiveActive && !bitPerfect()) && remasterStage == null
         ) {
             timestampedInputTimeUs = C.TIME_UNSET
             framesEmittedForInput = 0L
             if (!inputBuffer.hasRemaining()) return true
-            val accepted = delegate.handleBuffer(inputBuffer, presentationTimeUs, encodedAccessUnitCount)
+            val accepted = audibleDelegate().handleBuffer(inputBuffer, presentationTimeUs, encodedAccessUnitCount)
             if (!accepted || inputBuffer.hasRemaining()) {
                 // Keep the buffer (not a copy) so isEnded/hasPendingData answer
                 // for the bytes still in the delegate's hands.
@@ -1126,6 +1426,7 @@ class PrecisionAudioSink(
             // Process normalized Float32 samples through custom DSP chain
             if (!skipDsp) {
                 dspChain.process(audioBlock)
+                if (usbGainCompensation != 1f) scaleBlock(audioBlock, usbGainCompensation)
             } else if (userGain < 0.999f) {
                 scaleBlock(audioBlock, userGain)
             }
@@ -1169,12 +1470,69 @@ class PrecisionAudioSink(
                 }
             }
 
+            // DSD Remastering: the processed block goes to SoX at 8x the DSD
+            // base rate, then the 5th-order modulator, then DoP/raw packing
+            // for the DAC's DSD endpoint. Replaces the L6/PCM steps below.
+            val remaster = remasterStage
+            if (remaster != null && exclusiveActive) {
+                // Without a hardware volume the listener's level is applied
+                // here, in PCM, before modulation (DSD bits are never scaled).
+                val level = exclusiveUsb?.softwareGain() ?: 1f
+                if (level < 0.999f) scaleBlock(audioBlock, level)
+                val ch = audioBlock.channelCount
+                val capacity = (decodedFrames.toLong() * remaster.plan.intermediateRateHz /
+                    configuredSampleRate.coerceAtLeast(1)).toInt() + 256
+                if (remasterOut.size < capacity * ch) remasterOut = FloatArray(capacity * ch)
+                val produced = remasterResampler.process(
+                    input = audioBlock.samples,
+                    inputFrames = decodedFrames,
+                    output = remasterOut,
+                    outputCapacityFrames = capacity,
+                    channels = ch,
+                )
+                val advancedR = advanceTimestamp(presentationTimeUs, framesEmittedForInput)
+                val timeR = if (advancedR == C.TIME_UNSET) advancedR else advancedR - pawsPreRollOffsetUs
+                if (timeR != C.TIME_UNSET && configuredSampleRate > 0) {
+                    processedEndUs = timeR + Util.sampleCountToDurationUs(decodedFrames.toLong(), configuredSampleRate)
+                }
+                framesEmittedForInput += decodedFrames
+                if (produced < 0) {
+                    Log.e(TAG, "DSD remaster resampler failed; failing closed")
+                    return false
+                }
+                if (produced == 0) continue
+                val packed = remaster.process(remasterOut, produced)
+                if (packed.isEmpty()) continue
+                remasterPending = ByteBuffer.wrap(packed)
+                remasterPendingTimeUs = timeR
+                when (writeRemaster()) {
+                    ExclusiveOutcome.BACKPRESSURE -> return false
+                    else -> Unit
+                }
+                continue
+            }
+
             // L6: SoX VHQ runs after every DSP stage and before integer
             // quantization. The native stream keeps its own phase history;
             // the output block is preallocated at configure time.
             var outputBlock = audioBlock
             var outputFrames = decodedFrames
             if (resamplingActive) {
+                // Cutoff, phase and Steep Filter do not change the output
+                // rate, so a change rebuilds the SoX filter in place instead
+                // of waiting for the next track.
+                val live = AppSettings.audiophileAudioState.value.resampler
+                if (live.filterKey() != resamplerFilterKey) {
+                    resamplerFilterKey = live.filterKey()
+                    resampler.configure(
+                        inputRate = configuredSampleRate,
+                        outputRate = configuredOutputRate,
+                        channels = resamplerChannels,
+                        cutoffPercent = live.cutoffFrequencyPercent,
+                        minimumPhase = live.phase == com.music.bitchord.ui.audiophile.ResamplerPhase.MINIMUM,
+                        steep = live.steepFilterEnabled,
+                    )
+                }
                 val produced = resampler.process(
                     input = audioBlock.samples,
                     inputFrames = decodedFrames,
@@ -1265,7 +1623,7 @@ class PrecisionAudioSink(
                     ExclusiveOutcome.CONSUMED -> Unit
                     ExclusiveOutcome.BACKPRESSURE -> return false
                     ExclusiveOutcome.FALL_THROUGH -> {
-                        val consumed = delegate.handleBuffer(
+                        val consumed = audibleDelegate().handleBuffer(
                             outputByteBuffer,
                             blockTimeUs,
                             blockAccessUnits,
@@ -1274,7 +1632,7 @@ class PrecisionAudioSink(
                     }
                 }
             } else {
-                val consumed = delegate.handleBuffer(
+                val consumed = audibleDelegate().handleBuffer(
                     outputByteBuffer,
                     blockTimeUs,
                     blockAccessUnits,
@@ -1291,7 +1649,8 @@ class PrecisionAudioSink(
             inputBuffer.position(inputBuffer.limit())
         }
 
-        return !inputBuffer.hasRemaining() && !outputByteBuffer.hasRemaining()
+        return !inputBuffer.hasRemaining() && !outputByteBuffer.hasRemaining() &&
+            remasterPending?.hasRemaining() != true
     }
 
     /** [presentationTimeUs] moved on by [frames], or left alone when the rate is unknown. */
@@ -1336,6 +1695,10 @@ class PrecisionAudioSink(
     }
 
     override fun flush() {
+        // A seek starts the modulator and its resampler from silence.
+        remasterPending = null
+        remasterStage?.reset()
+        if (remasterStage != null) remasterResampler.reset()
         processedEndUs = C.TIME_UNSET
         dspChain.transition.leadUs = 0L
         streaming = false
@@ -1392,6 +1755,7 @@ class PrecisionAudioSink(
     }
 
     override fun reset() {
+        closeRemaster()
         // Keep the claimed endpoint between items when the switch is still
         // on: closing it would put the DAC back behind snd-usb-audio and the
         // next configure would pay the Feature Unit re-probe again.
@@ -1456,11 +1820,11 @@ class PrecisionAudioSink(
             return
         }
         passthroughBuffer?.let { pending ->
-            delegate.handleBuffer(pending, passthroughPresentationTimeUs, passthroughAccessUnitCount)
+            audibleDelegate().handleBuffer(pending, passthroughPresentationTimeUs, passthroughAccessUnitCount)
             if (!pending.hasRemaining()) passthroughBuffer = null
         }
         if (isPrecisionActive && outputByteBuffer.hasRemaining()) {
-            delegate.handleBuffer(outputByteBuffer, pendingPresentationTimeUs, pendingAccessUnitCount)
+            audibleDelegate().handleBuffer(outputByteBuffer, pendingPresentationTimeUs, pendingAccessUnitCount)
         }
         delegate.playToEndOfStream()
     }
@@ -1479,6 +1843,7 @@ class PrecisionAudioSink(
     }
 
     override fun hasPendingData(): Boolean {
+        if (remasterPending?.hasRemaining() == true) return true
         if (exclusiveActive) {
             return !exclusiveEnded && exclusiveUsb?.hasPendingData() == true
         }
@@ -1538,6 +1903,7 @@ class PrecisionAudioSink(
         // rebuild. Releasing it here let the outgoing player close the
         // endpoint the new player had just opened, which is what made a
         // PURE -> UNIFIED switch fall back to the speaker.
+        closeRemaster()
         exclusiveActive = false
         exclusiveEnded = false
         resampler.release()
@@ -1656,8 +2022,35 @@ class PrecisionAudioSink(
         val profileEncoding = AppSettings.audiophileAudioState.value.usbOutputProfile()
             ?.sampleFormat
             ?.toUsbPcmEncoding()
-        val encoding = profileEncoding ?: preferredOutputEncodingProvider?.invoke(format)
-        return encoding?.bitDepth?.takeIf { it > 0 }
+        if (profileEncoding != null) return profileEncoding.bitDepth.takeIf { it > 0 }
+        // Auto: the decoder's own depth for integer PCM. Float (how FFmpeg
+        // hands over 24-bit FLAC) gets at least 24 bits, so the DSP output of
+        // a hi-res track is never cut to 16 by a stale "previous track" depth.
+        return when (format.pcmEncoding) {
+            C.ENCODING_PCM_FLOAT -> maxOf(24, preferredOutputEncodingProvider?.invoke(format)?.bitDepth ?: 24)
+            else -> sourceIntegerBits(format)
+                ?: preferredOutputEncodingProvider?.invoke(format)?.bitDepth?.takeIf { it > 0 }
+        }
+    }
+
+    /**
+     * The wire depth for Bit Perfect, from the format being configured rather
+     * than the player's track statistics: those still describe the previous
+     * track when the DAC opens, which sent a 24-bit track after a 16-bit one
+     * out on a 16-bit wire. Float carries 16- and 24-bit sources exactly in a
+     * 24-bit word.
+     */
+    private fun pureWireBits(format: Format): Int? = when (format.pcmEncoding) {
+        C.ENCODING_PCM_FLOAT -> maxOf(24, bitDepthHint() ?: 24)
+        else -> sourceIntegerBits(format) ?: bitDepthHint()
+    }
+
+    private fun sourceIntegerBits(format: Format): Int? = when (format.pcmEncoding) {
+        C.ENCODING_PCM_16BIT, C.ENCODING_PCM_16BIT_BIG_ENDIAN -> 16
+        C.ENCODING_PCM_24BIT, C.ENCODING_PCM_24BIT_BIG_ENDIAN -> 24
+        C.ENCODING_PCM_32BIT, C.ENCODING_PCM_32BIT_BIG_ENDIAN -> 32
+        C.ENCODING_PCM_8BIT -> 16
+        else -> null
     }
 
     private fun resolveTargetEncoding(preferred: PcmEncoding?, floatFormat: Format): PcmEncoding {

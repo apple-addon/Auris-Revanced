@@ -94,11 +94,13 @@ data class CrossfadeFadeGaplessState(
     val shortManualCrossfadeLengthMs: Int = 400,
     val fadeOnPlayPauseStop: Boolean = true,
     val playPauseStopFadeLengthMs: Int = 400,
-    val fadeOnSeek: Boolean = false,
+    val fadeOnSeek: Boolean = true,
     val seekFadeLengthMs: Int = 100,
     val gaplessEnabled: Boolean = true,
     val cutSilenceEnabled: Boolean = true,
     val preloadGaplessTracksMs: Int = 0,
+    /** Poweramp's Silence Between Tracks (track_end_silence_ms), 0..5000 ms. */
+    val silenceBetweenTracksMs: Int = 0,
 )
 
 enum class AutoAdvanceFading(val label: String) {
@@ -143,7 +145,7 @@ data class AudioFocusState(
     val resumeAfterCall: Boolean = true,
     val resumeOnStart: Boolean = false,
     val resumeOnReopen: Boolean = false,
-    val resumeOnFocusGain: Boolean = false,
+    val resumeOnFocusGain: Boolean = true,
     val waitForStorage: Boolean = true,
 )
 
@@ -177,9 +179,29 @@ data class EqualizerSettingsState(
     val customBandsEnabled: Boolean = false,
     val customBandCount: Int = 10,
     val firstFrequencyHz: Int = 20,
-    val lastFrequencyHz: Int = 20_000,
+    val lastFrequencyHz: Int = 16_000,
     val layout: EqualizerLayout = EqualizerLayout.STANDARD,
+    /** Poweramp › Equalizer › Tone: bass shelf 20..250 Hz, Q 0.10..2.00. */
+    val toneBassHz: Int = 90,
+    val toneBassQ: Float = 0.8f,
+    /** Treble shelf 5..15 kHz, Q 0.10..2.00. */
+    val toneTrebleHz: Int = 10_000,
+    val toneTrebleQ: Float = 0.6f,
+    /** Poweramp's Equalizer Values: how the hub labels band gains. */
+    val eqValueLabels: EqValueLabels = EqValueLabels.DB,
+    /** Poweramp's Tone Values: how the hub labels the Bass/Treble knobs. */
+    val toneValueLabels: EqValueLabels = EqValueLabels.PERCENT,
+    /** Auto Save: edits are written back to the selected user preset. */
+    val autoSave: Boolean = false,
+    /** Smooth Equalizer/Tone Gains (dsp_border_gain), on by default. */
+    val smoothGains: Boolean = true,
 )
+
+enum class EqValueLabels(val label: String) {
+    HIDDEN("Hidden"),
+    DB("dB"),
+    PERCENT("%"),
+}
 
 val EqualizerSettingsState.effectiveBandCount: Int
     get() = if (customBandsEnabled) customBandCount else bandCount
@@ -293,6 +315,8 @@ data class AdvancedTweaksState(
     val volumeLevels: Int = 0,
     val volumeSteps: Int = 0,
     val musicFxEnabled: Boolean = false,
+    /** Poweramp's Pause/Resume on Volume: pause at volume 0, resume when raised from 0. */
+    val pauseOnVolume: Boolean = false,
     val forceSpeakerOff: Boolean = false,
     val forceAudioOnFocusChange: Boolean = false,
     val emulatedMediaStream: Boolean = false,
@@ -375,8 +399,8 @@ data class OutputDeviceProfile(
     val sampleFormat: OutputSampleFormat = OutputSampleFormat.AUTO,
     val actualSampleFormat: OutputSampleFormat? = null,
     val bufferPreset: OutputBufferPreset = OutputBufferPreset.NORMAL,
-    val bufferMs: Int = 100,
-    val bufferCount: Int = 8,
+    val bufferMs: Int = 50,
+    val bufferCount: Int = 2,
     val postFadeBufferCount: Int = 8,
     val visualizationLyricsDelayMs: Int = 0,
     val noDvc: Boolean = false,
@@ -386,7 +410,27 @@ data class OutputDeviceProfile(
     val equalizerPresetId: String? = null,
     val availableEqualizerPresets: List<EqualizerPresetOption> = emptyList(),
     val bitPerfect: BitPerfectSettingsState = BitPerfectSettingsState(),
+    /** Rates Follow Track may pick from (the "Allowed Sample Rates" chips). */
+    val allowedSampleRatesHz: List<Int> = supportedSampleRatesHz,
+    /** Follow Track prefers integer multiples of the track's 44.1/48 kHz family. */
+    val baseRateSynchronousScaling: Boolean = false,
+    // ---- USB DAC (usbdevfs) ----
+    /** Restore the level saved for this DAC on connect (else the DAC's own, often MAXIMUM). */
+    val syncHardwareVolume: Boolean = true,
+    /** Put the DAC's level back to what it was when the app took it, on release. */
+    val restoreHardwareVolumeOnRelease: Boolean = false,
+    /** Extra wait before a stream is reopened at a new rate/format. */
+    val reconfigurationDelayMs: Int = 0,
+    /** Hand the DAC back to Android while paused/stopped. */
+    val releaseUsbWhilePaused: Boolean = false,
+    /** Silence before the first audio after the DAC is opened. */
+    val usbWarmupOnStartup: Boolean = false,
+    /** Silence after every PCM/DSD format or rate change. */
+    val usbFormatWarmups: Boolean = false,
 )
+
+/** Sample-rate choice stored in [OutputDeviceProfile.sampleRateHz]. */
+const val OUTPUT_RATE_FOLLOW_TRACK = -1
 
 data class EqualizerPresetOption(
     val id: String,
@@ -441,7 +485,8 @@ object AudiophileAudioDefaults {
     const val NO_DVC_HEADROOM_GAIN_DB = -6f
     const val DSD_REMASTER_GAIN_DB = -2f
 
-    val fixedBandCounts: List<Int> = listOf(5, 8, 10, 12, 15, 16, 24, 31, 32)
+    /** Poweramp's Number of Bands choices (10, 15 and 31 are the ISO layouts). */
+    val fixedBandCounts: List<Int> = listOf(5, 10, 12, 15, 16, 24, 31, 32)
     val standardSampleRates: List<Int> = listOf(44_100, 48_000)
     val highResolutionSampleRates: List<Int> = listOf(
         44_100, 48_000, 88_200, 96_000, 176_400, 192_000, 352_800, 384_000,
@@ -494,6 +539,6 @@ object AudiophileAudioDefaults {
         } else {
             OutputBufferPreset.NORMAL
         },
-        bufferMs = if (routeId == AudioOutputRouteId.CHROMECAST) 1_500 else 100,
+        bufferMs = if (routeId == AudioOutputRouteId.CHROMECAST) 1_500 else 50,
     )
 }

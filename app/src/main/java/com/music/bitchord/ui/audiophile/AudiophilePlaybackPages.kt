@@ -1,6 +1,7 @@
 package com.music.bitchord.ui.audiophile
 
 import com.music.bitchord.ui.audio.components.AudioRotaryKnobRow
+import com.music.bitchord.ui.audio.components.AudioLeftBarCallout
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -20,20 +21,13 @@ fun CrossfadeFadeGaplessSettingsPage(
     callbacks: CrossfadeFadeGaplessCallbacks,
     modifier: Modifier = Modifier,
 ) {
+    val engineMode by AppSettings.audioEngineMode.collectAsStateWithLifecycle()
+    val pure = engineMode == AudioEngineMode.PURE_BIT_PERFECT
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
-        item {
-            Text(
-                text = "On the phone speaker with the PAWS graph, automatic crossfades and " +
-                    "manual blends are off to keep one PAWS session; gapless and cut-silence " +
-                    "still apply. Crossfade settings apply on USB/HiBy output.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            )
-        }
-        item { CrossfadeChoicesSection(settings, callbacks) }
-        item { FadeSettingsSection(settings, callbacks) }
+        item { CrossfadeChoicesSection(settings, callbacks, pure) }
+        item { FadeSettingsSection(settings, callbacks, pure) }
         item { GaplessSettingsSection(settings, callbacks) }
+        item { FadeLengthsSection(settings, callbacks, pure) }
         item { AudiophileRestoreButton(callbacks.onRestoreDefaults) }
     }
 }
@@ -42,40 +36,34 @@ fun CrossfadeFadeGaplessSettingsPage(
 private fun CrossfadeChoicesSection(
     settings: CrossfadeFadeGaplessState,
     callbacks: CrossfadeFadeGaplessCallbacks,
+    pure: Boolean,
 ) {
-    AudiophileSection(title = "Crossfade") {
+    AudiophileSection {
         AudiophileChoiceChips(
-            label = "Auto-advance fading",
+            label = "Auto-advance Fading",
+            subtitle = "Applied when the song is changed automatically",
             options = AutoAdvanceFading.entries,
             selected = settings.autoAdvanceFading,
             onSelect = callbacks.onAutoAdvanceFadingChange,
             optionLabel = AutoAdvanceFading::label,
+            enabled = !pure,
         )
         AudiophileChoiceChips(
-            label = "Manual track-change fading",
+            label = "Manual Track Change Fading",
+            subtitle = "Applied when the song is changed manually",
             options = ManualTrackChangeFading.entries,
             selected = settings.manualTrackChangeFading,
             onSelect = callbacks.onManualTrackChangeFadingChange,
             optionLabel = ManualTrackChangeFading::label,
+            enabled = !pure,
         )
-        AudiophileIntSliderRow(
-            label = "Crossfade length",
-            value = settings.crossfadeLengthMs,
-            range = 1_000..15_000,
-            step = 100,
-            valueText = formatMilliseconds(settings.crossfadeLengthMs),
-            enabled = settings.autoAdvanceFading == AutoAdvanceFading.CROSSFADE ||
-                settings.manualTrackChangeFading == ManualTrackChangeFading.CROSSFADE,
-            onValueChange = callbacks.onCrossfadeLengthMsChange,
-        )
-        AudiophileIntSliderRow(
-            label = "Short manual crossfade length",
-            value = settings.shortManualCrossfadeLengthMs,
-            range = 10..5_000,
-            step = 10,
-            valueText = formatMilliseconds(settings.shortManualCrossfadeLengthMs),
-            enabled = settings.manualTrackChangeFading == ManualTrackChangeFading.SHORT_CROSSFADE,
-            onValueChange = callbacks.onShortManualCrossfadeLengthMsChange,
+        AudioLeftBarCallout(
+            paragraphs = listOf(
+                "Perfect Bit Perfect mode disables all fading effects",
+                "Crossfades need two tracks playing at once. While a PAWS equalizer or effect " +
+                    "is in the Hybrid chain it runs a single native session, so crossfades fall " +
+                    "back: automatic changes join gaplessly, manual changes fade out and back in",
+            ),
         )
     }
 }
@@ -84,35 +72,20 @@ private fun CrossfadeChoicesSection(
 private fun FadeSettingsSection(
     settings: CrossfadeFadeGaplessState,
     callbacks: CrossfadeFadeGaplessCallbacks,
+    pure: Boolean,
 ) {
-    AudiophileSection(title = "Fade") {
+    AudiophileSection {
         AudiophileSwitchRow(
-            label = "Fade on play/pause/stop",
+            label = "Fade Play/Pause/Stop",
             checked = settings.fadeOnPlayPauseStop,
             onCheckedChange = callbacks.onFadeOnPlayPauseStopChange,
-        )
-        AudiophileIntSliderRow(
-            label = "Play/pause/stop fade length",
-            value = settings.playPauseStopFadeLengthMs,
-            range = 0..500,
-            step = 10,
-            valueText = formatMilliseconds(settings.playPauseStopFadeLengthMs),
-            enabled = settings.fadeOnPlayPauseStop,
-            onValueChange = callbacks.onPlayPauseStopFadeLengthMsChange,
+            enabled = !pure,
         )
         AudiophileSwitchRow(
-            label = "Fade on seek",
+            label = "Fade on Seek",
             checked = settings.fadeOnSeek,
             onCheckedChange = callbacks.onFadeOnSeekChange,
-        )
-        AudiophileIntSliderRow(
-            label = "Seek fade length",
-            value = settings.seekFadeLengthMs,
-            range = 0..500,
-            step = 10,
-            valueText = formatMilliseconds(settings.seekFadeLengthMs),
-            enabled = settings.fadeOnSeek,
-            onValueChange = callbacks.onSeekFadeLengthMsChange,
+            enabled = !pure,
         )
     }
 }
@@ -122,29 +95,87 @@ private fun GaplessSettingsSection(
     settings: CrossfadeFadeGaplessState,
     callbacks: CrossfadeFadeGaplessCallbacks,
 ) {
-    AudiophileSection(title = "Gapless") {
-        AudiophileSwitchRow(
-            label = "Gapless playback",
-            subtitle = "Preserve continuous albums without adding silence between tracks.",
-            checked = settings.gaplessEnabled,
-            onCheckedChange = callbacks.onGaplessEnabledChange,
+    AudiophileSection {
+        AudiophileIntSliderRow(
+            label = "Preload Gapless Tracks",
+            value = settings.preloadGaplessTracksMs,
+            range = 0..5_000,
+            step = 100,
+            valueText = when {
+                settings.preloadGaplessTracksMs == 0 -> "None"
+                settings.preloadGaplessTracksMs < 2_500 -> "${settings.preloadGaplessTracksMs} ms"
+                settings.preloadGaplessTracksMs == 2_500 -> "Normal"
+                else -> "${settings.preloadGaplessTracksMs} ms (More)"
+            },
+            subtitle = "Increase (to Normal or more) for slow storages to improve gapless",
+            onValueChange = callbacks.onPreloadGaplessTracksMsChange,
         )
-        AudiophileSwitchRow(
-            label = "Cut silence",
-            subtitle = "Trim leading and trailing silence supported by the decoder.",
-            checked = settings.cutSilenceEnabled,
-            onCheckedChange = callbacks.onCutSilenceEnabledChange,
-            enabled = settings.gaplessEnabled,
+        AudioLeftBarCallout(
+            paragraphs = listOf(
+                "Tracks with different sample rates may not be stitched together gaplessly",
+            ),
         )
         AudiophileIntSliderRow(
-            label = "Preload gapless tracks",
-            value = settings.preloadGaplessTracksMs,
-            range = 0..10_000,
+            label = "Silence Between Tracks",
+            value = settings.silenceBetweenTracksMs,
+            range = 0..5_000,
             step = 100,
-            valueText = formatMilliseconds(settings.preloadGaplessTracksMs),
-            enabled = settings.gaplessEnabled,
-            subtitle = "Use a larger preload for slow storage; 0 ms is the factory default.",
-            onValueChange = callbacks.onPreloadGaplessTracksMsChange,
+            valueText = formatMilliseconds(settings.silenceBetweenTracksMs),
+            subtitle = "Applied to all tracks excluding CUE tracks. Elapsed time may go beyond track duration",
+            onValueChange = callbacks.onSilenceBetweenTracksMsChange,
+        )
+        AudiophileSwitchRow(
+            label = "Cut Silence",
+            subtitle = "Trim leading and trailing silence supported by the decoder",
+            checked = settings.cutSilenceEnabled,
+            onCheckedChange = callbacks.onCutSilenceEnabledChange,
+        )
+    }
+}
+
+@Composable
+private fun FadeLengthsSection(
+    settings: CrossfadeFadeGaplessState,
+    callbacks: CrossfadeFadeGaplessCallbacks,
+    pure: Boolean,
+) {
+    AudiophileSection {
+        AudiophileIntSliderRow(
+            label = "Crossfade Length",
+            value = settings.crossfadeLengthMs,
+            range = 1_000..15_000,
+            step = 100,
+            valueText = formatMilliseconds(settings.crossfadeLengthMs),
+            enabled = !pure && (settings.autoAdvanceFading == AutoAdvanceFading.CROSSFADE ||
+                settings.manualTrackChangeFading == ManualTrackChangeFading.CROSSFADE),
+            onValueChange = callbacks.onCrossfadeLengthMsChange,
+        )
+        AudiophileIntSliderRow(
+            label = "Short Manual Crossfade Length",
+            value = settings.shortManualCrossfadeLengthMs,
+            range = 10..1_000,
+            step = 10,
+            valueText = formatMilliseconds(settings.shortManualCrossfadeLengthMs),
+            enabled = !pure && settings.manualTrackChangeFading == ManualTrackChangeFading.SHORT_CROSSFADE,
+            onValueChange = callbacks.onShortManualCrossfadeLengthMsChange,
+        )
+        AudiophileIntSliderRow(
+            label = "Play/Pause/Stop Fade Length",
+            value = settings.playPauseStopFadeLengthMs,
+            range = 10..1_000,
+            step = 10,
+            valueText = formatMilliseconds(settings.playPauseStopFadeLengthMs),
+            enabled = !pure && settings.fadeOnPlayPauseStop,
+            onValueChange = callbacks.onPlayPauseStopFadeLengthMsChange,
+        )
+        AudiophileIntSliderRow(
+            label = "Seek Fade Length",
+            value = settings.seekFadeLengthMs,
+            range = 10..500,
+            step = 10,
+            valueText = formatMilliseconds(settings.seekFadeLengthMs),
+            enabled = !pure && settings.fadeOnSeek,
+            onValueChange = callbacks.onSeekFadeLengthMsChange,
         )
     }
 }

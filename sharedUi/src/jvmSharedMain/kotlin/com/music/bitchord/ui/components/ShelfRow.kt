@@ -250,7 +250,7 @@ internal fun Modifier.verticalShelfPassThrough(): Modifier {
  * recomposition.
  */
 @Composable
-private fun rememberShelfFlingBehavior(state: LazyListState, snap: ShelfSnap): FlingBehavior {
+internal fun rememberShelfFlingBehavior(state: LazyListState, snap: ShelfSnap): FlingBehavior {
     val provider = remember(state, snap) {
         val nearestItem = SnapLayoutInfoProvider(state, SnapPosition.Start)
         when (snap) {

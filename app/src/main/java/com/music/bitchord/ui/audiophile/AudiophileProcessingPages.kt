@@ -19,6 +19,8 @@ fun EqualizerSettingsPage(
         item { EqualizerModeSection(settings, callbacks) }
         item { EqualizerBandsSection(settings, callbacks) }
         item { EqualizerFrequencySection(settings, callbacks) }
+        item { EqualizerToneSection(settings, callbacks) }
+        item { EqualizerBehaviourSection(settings, callbacks) }
         item { AudiophileRestoreButton(callbacks.onRestoreDefaults) }
     }
 }
@@ -80,12 +82,13 @@ private fun EqualizerFrequencySection(
     settings: EqualizerSettingsState,
     callbacks: EqualizerSettingsCallbacks,
 ) {
-    val enabled = settings.mode == AudiophileEqualizerMode.GRAPHIC
+    // Poweramp: First/Last Frequency belong to Custom Bands.
+    val enabled = settings.mode == AudiophileEqualizerMode.GRAPHIC && settings.customBandsEnabled
     AudiophileSection(title = "Frequency range") {
         AudiophileIntSliderRow(
             label = "First frequency",
-            value = settings.firstFrequencyHz,
-            range = 5..24_000,
+            value = settings.firstFrequencyHz.coerceIn(5, 400),
+            range = 5..400,
             step = 5,
             steps = 0,
             valueText = formatFrequency(settings.firstFrequencyHz),
@@ -94,9 +97,9 @@ private fun EqualizerFrequencySection(
         )
         AudiophileIntSliderRow(
             label = "Last frequency",
-            value = settings.lastFrequencyHz,
-            range = 5..24_000,
-            step = 5,
+            value = settings.lastFrequencyHz.coerceIn(10_000, 24_000),
+            range = 10_000..24_000,
+            step = 100,
             steps = 0,
             valueText = formatFrequency(settings.lastFrequencyHz),
             enabled = enabled,
@@ -273,4 +276,88 @@ private fun formatFrequency(value: Int): String = if (value >= 1_000) {
     String.format(Locale.US, "%.1f kHz", value / 1_000f)
 } else {
     "$value Hz"
+}
+
+
+/** Poweramp › Equalizer › Tone: shelf frequencies and Q (vendor gq1 ranges). */
+@Composable
+private fun EqualizerToneSection(settings: EqualizerSettingsState, callbacks: EqualizerSettingsCallbacks) {
+    fun send(
+        bassHz: Int = settings.toneBassHz,
+        bassQ: Float = settings.toneBassQ,
+        trebleHz: Int = settings.toneTrebleHz,
+        trebleQ: Float = settings.toneTrebleQ,
+    ) = callbacks.onToneChange(bassHz, (Math.round(bassQ * 100f) / 100f), trebleHz, (Math.round(trebleQ * 100f) / 100f))
+    AudiophileSection(title = "Tone") {
+        AudiophileIntSliderRow(
+            label = "Bass frequency",
+            value = settings.toneBassHz,
+            range = 20..250,
+            steps = 0,
+            valueText = "${settings.toneBassHz} Hz",
+            onValueChange = { send(bassHz = it) },
+        )
+        AudiophileFloatSliderRow(
+            label = "Bass Q",
+            value = settings.toneBassQ,
+            range = 0.1f..2f,
+            valueText = String.format(Locale.US, "%.2f", settings.toneBassQ),
+            onValueChange = { send(bassQ = it) },
+        )
+        AudiophileIntSliderRow(
+            label = "Treble frequency",
+            value = settings.toneTrebleHz,
+            range = 5_000..15_000,
+            step = 100,
+            steps = 0,
+            valueText = formatFrequency(settings.toneTrebleHz),
+            onValueChange = { send(trebleHz = it) },
+        )
+        AudiophileFloatSliderRow(
+            label = "Treble Q",
+            value = settings.toneTrebleQ,
+            range = 0.1f..2f,
+            valueText = String.format(Locale.US, "%.2f", settings.toneTrebleQ),
+            onValueChange = { send(trebleQ = it) },
+        )
+        Text(
+            text = "Defaults: bass 90 Hz Q 0.80, treble 10 kHz Q 0.60.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun EqualizerBehaviourSection(settings: EqualizerSettingsState, callbacks: EqualizerSettingsCallbacks) {
+    AudiophileSection(title = "Display & behaviour") {
+        AudiophileChoiceChips(
+            label = "Equalizer values",
+            options = EqValueLabels.entries,
+            selected = settings.eqValueLabels,
+            onSelect = callbacks.onEqValueLabelsChange,
+            optionLabel = EqValueLabels::label,
+        )
+        AudiophileChoiceChips(
+            label = "Tone values",
+            options = EqValueLabels.entries,
+            selected = settings.toneValueLabels,
+            onSelect = callbacks.onToneValueLabelsChange,
+            optionLabel = EqValueLabels::label,
+        )
+        AudiophileSwitchRow(
+            label = "Auto save",
+            subtitle = "Auto save current preset: edits are written to the selected saved preset.",
+            checked = settings.autoSave,
+            onCheckedChange = callbacks.onAutoSaveChange,
+        )
+        AudiophileSwitchRow(
+            label = "Smooth equalizer/tone gains",
+            subtitle = "Automatically reduce Equalizer/Tone band gains near maximum volume to avoid " +
+                "overloading (PAWS engine). The Auris engine always keeps headroom for boosts.",
+            checked = settings.smoothGains,
+            onCheckedChange = callbacks.onSmoothGainsChange,
+        )
+    }
 }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -23,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -48,21 +49,18 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
+import coil3.compose.AsyncImage
 import com.music.bitchord.R
 import com.music.bitchord.data.spotify.LocalPlaylist
 import com.music.bitchord.ui.icons.BitChordIcons
-import java.util.Locale
 
 /**
- * Where a track goes into a folder of the listener's own.
+ * Apple's Add to Playlist, for the listener's own playlists on this device.
  *
- * The folders are on this device and belong to nobody's account, so this
- * works signed out and offline — which is the whole point of a folder next to
- * the account's own playlists.
- *
- * The sheet is one of two things: a list of folders to put the track in, or
- * the form that makes a new one. Ticking several folders at once is allowed,
- * because a track often belongs in more than one.
+ * They belong to nobody's account, so this works signed out and offline.
+ * "New Playlist…" leads, then every playlist with its artwork; one tap adds
+ * the song and closes the sheet, the way Apple Music does it. A playlist that
+ * already holds the song carries a tick, so a second tap is never a surprise.
  */
 @Composable
 fun FolderPickerSheet(
@@ -71,9 +69,10 @@ fun FolderPickerSheet(
     onCreate: (String) -> Unit,
     modifier: Modifier = Modifier,
     startCreating: Boolean = false,
+    /** The song being added, so playlists that already have it are marked. */
+    songId: String? = null,
 ) {
     var creating by remember { mutableStateOf(startCreating) }
-    var selected by remember { mutableStateOf(emptySet<String>()) }
 
     if (creating) {
         NewFolderForm(
@@ -85,14 +84,15 @@ fun FolderPickerSheet(
     }
 
     Column(modifier.fillMaxWidth()) {
-        SheetHeading(stringResource(R.string.add_to_folder).uppercase(Locale.getDefault()))
-        ActionRow(
-            icon = BitChordIcons.Plus,
-            label = stringResource(R.string.new_folder),
-            onClick = { creating = true },
+        Text(
+            text = stringResource(R.string.add_to_folder),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 10.dp),
         )
+        NewPlaylistRow(onClick = { creating = true })
         HorizontalDivider(
-            modifier = Modifier.padding(vertical = 6.dp),
+            modifier = Modifier.padding(start = 82.dp),
             thickness = 0.5.dp,
             color = MaterialTheme.colorScheme.outline,
         )
@@ -104,27 +104,14 @@ fun FolderPickerSheet(
                 modifier = Modifier.padding(horizontal = 22.dp, vertical = 18.dp),
             )
         } else {
-            LazyColumn(Modifier.heightIn(max = 320.dp)) {
+            LazyColumn(Modifier.heightIn(max = 420.dp)) {
                 items(folders, key = { it.id }) { folder ->
-                    val ticked = folder.id in selected
                     FolderRow(
                         folder = folder,
-                        selected = ticked,
-                        onClick = {
-                            selected = if (ticked) selected - folder.id else selected + folder.id
-                        },
+                        holdsSong = songId != null && folder.songs.any { it.videoId == songId },
+                        onClick = { onAdd(listOf(folder)) },
                     )
                 }
-            }
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = { onAdd(folders.filter { it.id in selected }) },
-                enabled = selected.isNotEmpty(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp),
-            ) {
-                Text(stringResource(R.string.add_to_folder))
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -132,7 +119,7 @@ fun FolderPickerSheet(
 }
 
 @Composable
-private fun FolderRow(folder: LocalPlaylist, selected: Boolean, onClick: () -> Unit) {
+private fun NewPlaylistRow(onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -142,7 +129,7 @@ private fun FolderRow(folder: LocalPlaylist, selected: Boolean, onClick: () -> U
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(RoundedCornerShape(7.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
@@ -150,11 +137,53 @@ private fun FolderRow(folder: LocalPlaylist, selected: Boolean, onClick: () -> U
             Icon(
                 imageVector = BitChordIcons.Plus,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
             )
         }
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = stringResource(R.string.new_folder),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+@Composable
+private fun FolderRow(folder: LocalPlaylist, holdsSong: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            val art = folder.songs.firstNotNullOfOrNull { it.thumbnailUrl }
+            if (art != null) {
+                AsyncImage(
+                    model = art,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    imageVector = BitChordIcons.MusicNote,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = folder.title,
@@ -171,13 +200,15 @@ private fun FolderRow(folder: LocalPlaylist, selected: Boolean, onClick: () -> U
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.width(12.dp))
-        Icon(
-            imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-            contentDescription = null,
-            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp),
-        )
+        if (holdsSong) {
+            Spacer(Modifier.width(12.dp))
+            Icon(
+                imageVector = Icons.Rounded.CheckCircle,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
+            )
+        }
     }
 }
 

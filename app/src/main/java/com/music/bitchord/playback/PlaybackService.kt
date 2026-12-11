@@ -110,6 +110,7 @@ import com.music.bitchord.playback.policy.AudioFocusCommand
 import com.music.bitchord.playback.policy.AudioFocusEvent
 import com.music.bitchord.playback.policy.AudioFocusPolicy
 import com.music.bitchord.playback.policy.AudioFocusState
+import com.music.bitchord.playback.policy.AudioFocusTransition
 import com.music.bitchord.playback.policy.DvcSettings
 import com.music.bitchord.playback.policy.DvcVolumePolicy
 import com.music.bitchord.playback.policy.OutputRoute as PolicyOutputRoute
@@ -690,33 +691,148 @@ class PlaybackService : MediaLibraryService() {
     private var pureFocusRequest: AudioFocusRequest? = null
     private var pureFocusState = AudioFocusState()
 
+    /**
+     * Volume while another app holds a short duck: Audio Focus › Duck volume.
+     * Crossfades multiply by it so a blend ending mid-duck does not un-duck.
+     */
+    private var duckGain = 1f
+    /** The output whose assigned EQ preset was last loaded. */
+    private var lastEqPresetOutputId: String? = null
+
+    /** Whether the last short loss came from a call, for "Resume After Call". */
+    private var lastLossWasCall = false
+
+    /**
+     * App-managed audio focus, used in every mode, driven by Settings › Audio ›
+     * Audio Focus exactly as Poweramp's options read:
+     * - Short Audio Focus Change / Calls: pause temporarily on a short loss
+     *   (off: keep playing);
+     * - Pause In Call / Resume After Call for a call;
+     * - Resume On Focus Gain for any other short loss;
+     * - Duck Volume (+ per-source policy and level) when the other app only
+     *   asks us to lower the volume; Pure Bit Perfect pauses instead, since a
+     *   gain would change its untouched PCM;
+     * - Permanent Audio Focus Change: pause when another player takes over.
+     */
     private val pureFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
-        val event = when (change) {
-            AudioManager.AUDIOFOCUS_GAIN -> AudioFocusEvent.FocusChanged(AudioFocusChange.GAIN)
-            AudioManager.AUDIOFOCUS_LOSS -> AudioFocusEvent.FocusChanged(AudioFocusChange.LOSS)
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ->
-                AudioFocusEvent.FocusChanged(AudioFocusChange.LOSS_TRANSIENT)
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK ->
-                AudioFocusEvent.FocusChanged(AudioFocusChange.LOSS_TRANSIENT_CAN_DUCK)
+        val settings = AppSettings.audiophileAudioState.value.audioFocus
+        val pure = AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT
+        val wasPaused = pureFocusState.transientLoss
+        val event: AudioFocusChange
+        var duckBecomesPause = pure
+        when (change) {
+            AudioManager.AUDIOFOCUS_GAIN -> event = AudioFocusChange.GAIN
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                if (!settings.permanentAudioFocusChange) return@OnAudioFocusChangeListener
+                event = AudioFocusChange.LOSS
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                val call = isCallActive()
+                if (call && !settings.pauseInCall) return@OnAudioFocusChangeListener
+                if (!call && !settings.shortAudioFocusChangeCalls) return@OnAudioFocusChangeListener
+                lastLossWasCall = call
+                event = AudioFocusChange.LOSS_TRANSIENT
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                if (!settings.shortAudioFocusChangeCalls) return@OnAudioFocusChangeListener
+                val policy = duckPolicyFor(settings)
+                when {
+                    policy == com.music.bitchord.ui.audiophile.AudioFocusDuckPolicy.IGNORE ->
+                        return@OnAudioFocusChangeListener
+                    pure || policy == com.music.bitchord.ui.audiophile.AudioFocusDuckPolicy.PAUSE ||
+                        !settings.duckVolumeEnabled ||
+                        // "No Duck" on the playing output: pause instead.
+                        ActiveOutputProfile.current()?.noDuck == true -> duckBecomesPause = true
+                    else -> duckBecomesPause = false
+                }
+                lastLossWasCall = false
+                event = AudioFocusChange.LOSS_TRANSIENT_CAN_DUCK
+            }
             else -> return@OnAudioFocusChangeListener
         }
-        val transition = AudioFocusPolicy.reduce(
+        var transition = AudioFocusPolicy.reduce(
             pureFocusState,
-            event,
-            duckBecomesPause = true,
+            AudioFocusEvent.FocusChanged(event),
+            duckBecomesPause = duckBecomesPause,
         )
+        // Back from a short loss that paused us: resume only if allowed.
+        if (event == AudioFocusChange.GAIN && wasPaused) {
+            val resume = if (lastLossWasCall) settings.resumeAfterCall else settings.resumeOnFocusGain
+            if (!resume) {
+                transition = AudioFocusTransition(
+                    transition.state.copy(playWhenReady = false),
+                    transition.commands - AudioFocusCommand.PLAY,
+                )
+            }
+        }
         pureFocusState = transition.state
         if (change == AudioManager.AUDIOFOCUS_GAIN) outputTweaks.onFocusRegained()
+        PawsTrace.event(
+            "FOCUS",
+            "change=$change pure=$pure commands=${transition.commands} call=$lastLossWasCall " +
+                "duck=${settings.duckVolumePercent}%",
+        )
         transition.commands.forEach { command ->
             when (command) {
                 AudioFocusCommand.PLAY -> player?.play()
                 AudioFocusCommand.PAUSE -> eachPlayer { it.pause() }
-                AudioFocusCommand.REQUEST_FOCUS, AudioFocusCommand.ABANDON_FOCUS,
-                AudioFocusCommand.DUCK, AudioFocusCommand.UNDUCK,
-                -> Unit
+                AudioFocusCommand.DUCK -> applyDuckGain(settings.duckVolumePercent / 100f)
+                AudioFocusCommand.UNDUCK -> applyDuckGain(1f)
+                AudioFocusCommand.REQUEST_FOCUS, AudioFocusCommand.ABANDON_FOCUS -> Unit
             }
         }
     }
+
+    /** A call is ringing or in progress (cellular or VoIP). */
+    private fun isCallActive(): Boolean = when (audioManager?.mode) {
+        AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION, AudioManager.MODE_RINGTONE -> true
+        else -> false
+    }
+
+    /**
+     * Which duck rule applies: Android reports every duck the same way, so the
+     * other app's current playback tells a notification from navigation.
+     */
+    private fun duckPolicyFor(
+        settings: com.music.bitchord.ui.audiophile.AudioFocusState,
+    ): com.music.bitchord.ui.audiophile.AudioFocusDuckPolicy {
+        val usages = runCatching {
+            audioManager?.activePlaybackConfigurations.orEmpty().map { it.audioAttributes.usage }
+        }.getOrDefault(emptyList())
+        return when {
+            usages.any { it == android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE } ->
+                if (settings.navigationDuckingEnabled) {
+                    com.music.bitchord.ui.audiophile.AudioFocusDuckPolicy.DUCK
+                } else {
+                    com.music.bitchord.ui.audiophile.AudioFocusDuckPolicy.IGNORE
+                }
+            usages.any {
+                it == android.media.AudioAttributes.USAGE_NOTIFICATION ||
+                    it == android.media.AudioAttributes.USAGE_NOTIFICATION_EVENT ||
+                    it == android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE ||
+                    @Suppress("DEPRECATION")
+                    (it == android.media.AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT)
+            } -> settings.notificationDuckPolicy
+            else -> settings.shortFocusDuckPolicy
+        }
+    }
+
+    /** Glides the playing player's level to [target] over 120 ms. */
+    private fun applyDuckGain(target: Float) {
+        val from = duckGain
+        duckGain = target.coerceIn(0f, 1f)
+        val active = player ?: return
+        scope.launch(Dispatchers.Main) {
+            val start = active.volume.takeIf { it > 0f } ?: from
+            val steps = 15
+            for (i in 1..steps) {
+                if (duckGain != target.coerceIn(0f, 1f)) return@launch
+                active.volume = start + (duckGain - start) * i / steps
+                delay(8)
+            }
+        }
+    }
+
     private val usbDacMonitor by lazy { UsbDacMonitor(this, scope) }
     /** Last availability line this service put in the signal-path row. */
     private var lastUsbAvailabilityDetail: String? = null
@@ -1085,6 +1201,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onEvents(player: Player, events: Player.Events) {
             val activePlayer = this@PlaybackService.player ?: return
             if (player === activePlayer) updateAudioEffectSession(activePlayer)
+            if (player === activePlayer) applySilenceGap(activePlayer)
         }
 
         override fun onPlaybackSuppressionReasonChanged(reason: Int) {
@@ -1173,6 +1290,28 @@ class PlaybackService : MediaLibraryService() {
          * on the audio, which is what the media notification shows too.
          */
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // Silence Between Tracks: the player stopped at the end of a track
+            // (pauseAtEndOfMediaItems). Hold for the silence, keep focus and
+            // the playing state everywhere else, then go on.
+            silenceGapJob?.cancel()
+            silenceGapJob = null
+            if (!playWhenReady &&
+                reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM
+            ) {
+                val ms = silenceBetweenTracksMs()
+                val gapPlayer = this@PlaybackService.player
+                if (ms > 0 && gapPlayer != null) {
+                    PawsTrace.event("SILENCE", "gap ${ms}ms")
+                    silenceGapJob = scope.launch(Dispatchers.Main) {
+                        delay(ms.toLong())
+                        if (this@PlaybackService.player === gapPlayer && !gapPlayer.playWhenReady) {
+                            gapPlayer.play()
+                        }
+                    }
+                    return
+                }
+            }
+            if (playWhenReady) pausedByVolume = false
             // usbdevfs has no AudioTrack to pause; the writer's own gate has
             // to follow the listener's transport state in UNIFIED_MASTER too,
             // not only PURE_BIT_PERFECT. Track it even before a DAC exists:
@@ -1180,14 +1319,37 @@ class PlaybackService : MediaLibraryService() {
             // paused, and that session must inherit the pause instead of
             // starting the DAC on its own.
             exclusiveUsb.setPaused(!playWhenReady)
+            // "Release USB DAC while paused" (USB profile): after the pause
+            // has settled, hand the DAC back to Android. On resume, re-decode
+            // from the paused position (the released session dropped the
+            // audio decoded ahead) and the sink reclaims the DAC.
+            usbReleaseJob?.cancel()
+            usbReleaseJob = null
+            val releasePlayer = this@PlaybackService.player
+            if (!playWhenReady) {
+                val usbProfile = ActiveOutputProfile.current()
+                // Whether the DAC is open is checked when the timer fires: a
+                // pause right after a track (re)configured can land while the
+                // session is between streams, and it reopens a moment later.
+                if (usbProfile?.releaseUsbWhilePaused == true) {
+                    usbReleaseJob = scope.launch(Dispatchers.Main) {
+                        delay(USB_RELEASE_AFTER_PAUSE_MS)
+                        if (this@PlaybackService.player === releasePlayer && releasePlayer?.playWhenReady == false &&
+                            exclusiveUsb.isActive()
+                        ) {
+                            exclusiveUsb.releaseForPause()
+                        }
+                    }
+                }
+            } else if (exclusiveUsb.isReleasedForPause() && releasePlayer != null) {
+                releasePlayer.seekTo(releasePlayer.currentPosition)
+            }
             // PURE_BIT_PERFECT owns focus here: duck becomes pause, and a real
             // user pause releases the request (a focus-caused pause keeps it).
-            if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) {
-                if (playWhenReady) {
-                    requestPureFocus()
-                } else if (!pureFocusState.transientLoss) {
-                    abandonPureFocus()
-                }
+            if (playWhenReady) {
+                requestPureFocus()
+            } else if (!pureFocusState.transientLoss) {
+                abandonPureFocus()
             }
             // Something started the phone's own player while a receiver is the
             // speaker — an internal path, since the session player's door
@@ -1640,6 +1802,14 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         outputTweaks.start()
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(
+                this,
+                volumeLevelReceiver,
+                android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
+                androidx.core.content.ContextCompat.RECEIVER_EXPORTED,
+            )
+        }
 
         // The order of these steps is load-bearing: each one assumes the ones
         // above it have run. Keep it when moving anything.
@@ -1939,14 +2109,100 @@ class PlaybackService : MediaLibraryService() {
         }
         if (restored) {
             publishWidgetState()
-            if (AppSettings.audiophileAudioState.value.audioFocus.resumeOnStart) {
-                exoPlayer.prepare()
-                exoPlayer.playWhenReady = true
+            val focusSettings = AppSettings.audiophileAudioState.value.audioFocus
+            if (focusSettings.resumeOnStart) {
+                if (focusSettings.waitForStorage) {
+                    resumeWhenStorageReady(exoPlayer)
+                } else {
+                    exoPlayer.prepare()
+                    exoPlayer.playWhenReady = true
+                }
             }
         } else {
             MediaWidgetSnapshot.save(this, MediaWidgetSnapshot.EMPTY)
             MediaWidget.refresh(this)
         }
+    }
+
+    /**
+     * Resume On Start with Wait For Storage: a track on storage that is not
+     * mounted yet (USB, SD card) is waited for, up to 45 s, before playing.
+     * Streams and files that are already readable start at once.
+     */
+    private fun resumeWhenStorageReady(exoPlayer: ExoPlayer) {
+        scope.launch(Dispatchers.Main) {
+            val deadline = SystemClock.elapsedRealtime() + 45_000L
+            while (isActive) {
+                val uri = exoPlayer.currentMediaItem?.localConfiguration?.uri
+                if (uri == null || localUriReadable(uri)) break
+                if (SystemClock.elapsedRealtime() >= deadline) {
+                    PawsTrace.event("STORAGE", "gave up waiting for $uri")
+                    return@launch
+                }
+                delay(1_000L)
+            }
+            if (this@PlaybackService.player !== exoPlayer) return@launch
+            exoPlayer.prepare()
+            exoPlayer.playWhenReady = true
+        }
+    }
+
+    /** Remote streams count as ready; file and content URIs must open. */
+    private suspend fun localUriReadable(uri: android.net.Uri): Boolean = withContext(Dispatchers.IO) {
+        when (uri.scheme) {
+            "file", null -> uri.path?.let { java.io.File(it).canRead() } ?: true
+            "content" -> runCatching {
+                contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+            }.getOrDefault(false)
+            else -> true
+        }
+    }
+
+    private var silenceGapJob: Job? = null
+    private var usbReleaseJob: Job? = null
+
+    /** Set when Pause/Resume on Volume paused playback, so only that pause is undone. */
+    private var pausedByVolume = false
+
+    /** Settings › Audio › Advanced Tweaks › Pause/Resume on Volume. */
+    private val volumeLevelReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) != AudioManager.STREAM_MUSIC) return
+            val now = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1)
+            val before = intent.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", -1)
+            if (now < 0 || before < 0 || now == before) return
+            if (!AppSettings.audiophileAudioState.value.advancedTweaks.pauseOnVolume) {
+                pausedByVolume = false
+                return
+            }
+            val active = player ?: return
+            if (now == 0 && active.playWhenReady) {
+                PawsTrace.event("VOLUME", "volume 0: pause")
+                active.pause()
+                pausedByVolume = true
+            } else if (before == 0 && now > 0 && pausedByVolume) {
+                PawsTrace.event("VOLUME", "volume raised from 0: resume")
+                pausedByVolume = false
+                active.play()
+            }
+        }
+    }
+
+    /**
+     * Silence Between Tracks, in ms, or 0 when it does not apply: a crossfade
+     * or Automix owns the transition then, and repeat-one loops seamlessly.
+     */
+    private fun silenceBetweenTracksMs(): Int {
+        if (AppSettings.smartFadeEnabled.value || AppSettings.crossfadeSeconds.value > 0) return 0
+        return AppSettings.audiophileAudioState.value.crossfadeFadeGapless.silenceBetweenTracksMs
+    }
+
+    /** Stops the player at each track end only while a silence is wanted. */
+    private fun applySilenceGap(exoPlayer: ExoPlayer) {
+        val wanted = silenceBetweenTracksMs() > 0 &&
+            exoPlayer.repeatMode != Player.REPEAT_MODE_ONE &&
+            crossfade?.isTransitioning() != true
+        if (exoPlayer.pauseAtEndOfMediaItems != wanted) exoPlayer.pauseAtEndOfMediaItems = wanted
     }
 
     /** Hooks [playbackListener] to the active player. */
@@ -2022,7 +2278,17 @@ class PlaybackService : MediaLibraryService() {
         deferPlayToParty = { partySync?.shouldDeferPlay() == true },
         lockedTransport = { playing -> partySync?.onLockedTransport(playing) == true },
         cast = castPlayback,
+        fades = transportFades,
     ) { lastPublishedSubtitle }
+
+    /** Listener play/pause/skip fades, ending on the duck gain. */
+    private val transportFades = TransportFades(
+        level = { duckGain },
+        onPauseRequested = {
+            silenceGapJob?.cancel()
+            silenceGapJob = null
+        },
+    )
 
     /**
      * The stream a Cast receiver can open for [item], or null when there is none
@@ -2423,7 +2689,7 @@ class PlaybackService : MediaLibraryService() {
                     // Active player moved to another track or was changed
                     standbyPlayer.stop()
                     standbyPlayer.clearMediaItems()
-                    standbyPlayer.volume = 1f
+                    standbyPlayer.volume = duckGain
                     swappingMediaId = null
                     return@launch
                 }
@@ -2442,7 +2708,7 @@ class PlaybackService : MediaLibraryService() {
                 TrackLog.w("BitChord", "version swap standby player failed to prepare, applying directly", about = mediaId)
                 standbyPlayer.stop()
                 standbyPlayer.clearMediaItems()
-                standbyPlayer.volume = 1f
+                standbyPlayer.volume = duckGain
                 swappingMediaId = null
                 val pos = (activePlayer.currentPosition + alignmentOffsetMs).coerceAtLeast(0L)
                 activePlayer.replaceMediaItem(currentIndex, targetMediaItem)
@@ -2521,8 +2787,8 @@ class PlaybackService : MediaLibraryService() {
                     if (player !== activePlayer || activePlayer.currentMediaItemIndex != currentIndex) {
                         standbyPlayer.stop()
                         standbyPlayer.clearMediaItems()
-                        standbyPlayer.volume = 1f
-                        activePlayer.volume = 1f
+                        standbyPlayer.volume = duckGain
+                        activePlayer.volume = duckGain
                         swappingMediaId = null
                         return@launch
                     }
@@ -2533,8 +2799,8 @@ class PlaybackService : MediaLibraryService() {
 
                     val inGain = sin(progress * (PI / 2.0)).toFloat()
                     val outGain = cos(progress * (PI / 2.0)).toFloat()
-                    standbyPlayer.volume = inGain
-                    activePlayer.volume = outGain
+                    standbyPlayer.volume = inGain * duckGain
+                    activePlayer.volume = outGain * duckGain
                     // The same headroom a crossfade takes, and for the same
                     // reason — see [LoudnessProcessor]. More so here: two
                     // versions of one song line up peak for peak.
@@ -2792,10 +3058,10 @@ class PlaybackService : MediaLibraryService() {
         // a queue under it.
         crossfade?.rebind()
 
-        incoming.volume = 1f
+        incoming.volume = duckGain
         outgoing.stop()
         outgoing.clearMediaItems()
-        outgoing.volume = 1f
+        outgoing.volume = duckGain
 
         swappingMediaId = null
         refreshCustomLayouts()
@@ -2825,17 +3091,18 @@ class PlaybackService : MediaLibraryService() {
      */
     private suspend fun restoreOutgoingVolume(player: Player) {
         val from = player.volume
-        if (from >= 1f) return
+        val to = duckGain
+        if (from >= to) return
         val restoreMs = 150L
         val startedAt = SystemClock.elapsedRealtime()
         while (currentCoroutineContext().isActive) {
             val progress = ((SystemClock.elapsedRealtime() - startedAt).toFloat() / restoreMs)
                 .coerceIn(0f, 1f)
-            player.volume = from + (1f - from) * progress
+            player.volume = from + (to - from) * progress
             if (progress >= 1f) break
             delay(8)
         }
-        player.volume = 1f
+        player.volume = to
     }
 
     /**
@@ -3225,8 +3492,8 @@ class PlaybackService : MediaLibraryService() {
                 }
                 val inGain = sin(progress * (PI / 2.0)).toFloat()
                 val outGain = cos(progress * (PI / 2.0)).toFloat()
-                standby.volume = inGain
-                active.volume = outGain
+                standby.volume = inGain * duckGain
+                active.volume = outGain * duckGain
                 // The same headroom a crossfade takes, and for the same
                 // reason — see [LoudnessProcessor].
                 val trim = 1f / sqrt((inGain + outGain).coerceAtLeast(1f))
@@ -3256,8 +3523,8 @@ class PlaybackService : MediaLibraryService() {
                 standby.stop()
                 standby.clearMediaItems()
                 standby.playWhenReady = false
-                standby.volume = 1f
-                active.volume = 1f
+                standby.volume = duckGain
+                active.volume = duckGain
             }
         }
     }
@@ -3518,10 +3785,10 @@ class PlaybackService : MediaLibraryService() {
         // sits on the player about to be silenced.
         crossfade?.rebind()
 
-        incoming.volume = 1f
+        incoming.volume = duckGain
         outgoing.stop()
         outgoing.clearMediaItems()
-        outgoing.volume = 1f
+        outgoing.volume = duckGain
 
         // No transition will clear these: the session never changed items in
         // the player's own eyes. Left set, `swappingMediaId` would swallow the
@@ -3999,7 +4266,11 @@ class PlaybackService : MediaLibraryService() {
             silenceSkippingRenderers(sing, spatial, simAtmos, equalizer, filter, loudness, onSink),
         )
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
-        .setLoadControl(farBufferingLoadControl())
+        .setLoadControl(
+            PreloadAwareLoadControl(farBufferingLoadControl()) {
+                AppSettings.audiophileAudioState.value.crossfadeFadeGapless.preloadGaplessTracksMs
+            },
+        )
         .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ shouldHandleAudioFocus(ownsSession))
         .setHandleAudioBecomingNoisy(ownsSession)
         // Back restarts the track once you're this far into it; only a
@@ -4082,19 +4353,20 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun shouldHandleAudioFocus(ownsSession: Boolean): Boolean {
-        if (!ownsSession) return false
-        // PURE_BIT_PERFECT manages focus itself: duck -> pause, never a gain.
-        if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) return false
-        val settings = AppSettings.audiophileAudioState.value.audioFocus
-        return settings.pauseInCall || settings.shortAudioFocusChangeCalls || settings.permanentAudioFocusChange
+        // The app manages focus itself in every mode (see pureFocusListener),
+        // so ExoPlayer must not request it too: two requests from one app make
+        // the framework deliver LOSS to one of them.
+        return false
     }
 
     /** Requests focus for pure mode; a GRANTED result starts playback if the intent is play. */
     private fun requestPureFocus() {
-        if (AppSettings.audioEngineMode.value != AudioEngineMode.PURE_BIT_PERFECT) return
         val manager = audioManager ?: return
         val request = pureFocusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(AUDIO_ATTRIBUTES.platformAudioAttributes)
+            // Without this, Android ducks us itself and never says so, and
+            // the Duck volume / policy settings could not apply.
+            .setWillPauseWhenDucked(true)
             .setOnAudioFocusChangeListener(pureFocusListener)
             .build()
             .also { pureFocusRequest = it }
@@ -4132,7 +4404,12 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun updateAudioEffectSession(activePlayer: ExoPlayer) {
         val sessionId = activePlayer.audioSessionId
-        val shouldAdvertise = activePlayer.playWhenReady &&
+        // Settings › Audio › Advanced Tweaks › MusicFX: the session is offered
+        // to system/third-party effects (MusicFX, Dolby, SoundAlive) only
+        // while it is on.
+        val shouldAdvertise = AppSettings.audiophileAudioState.value.advancedTweaks.musicFxEnabled &&
+            AppSettings.audioEngineMode.value != AudioEngineMode.PURE_BIT_PERFECT &&
+            activePlayer.playWhenReady &&
             (activePlayer.playbackState == Player.STATE_BUFFERING ||
                 activePlayer.playbackState == Player.STATE_READY) &&
             sessionId != C.AUDIO_SESSION_ID_UNSET && sessionId > 0
@@ -8296,8 +8573,17 @@ class PlaybackService : MediaLibraryService() {
                 loudness = loudness,
                 isolateLegacy = true,
                 audible = { transition === activeFilter },
+                // Every route the listener hears runs the 64-bit exact DSP
+                // (libaurisdsp) instead of the PAWS S16 tap: the speaker since
+                // 2c855b20, and the USB DAC too. The tap hands back 16-bit PCM
+                // at a fixed 48 kHz, which on the DAC played 44.1 kHz tracks
+                // 8.8% slow and 96 kHz ones at double speed.
                 speakerOutput = {
-                    graphRouter.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK
+                    graphRouter.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK ||
+                        graphRouter.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB ||
+                        graphRouter.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB ||
+                        // Cached monitor state only: this runs per audio block.
+                        usbDacMonitor.state.value.dac?.hasUsbPeripheral == true
                 },
             )
             return PrecisionAudioSink(
@@ -8987,7 +9273,10 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun applyPawsCrossfadeGuard() {
-        val guard = AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
+        // Bit Perfect bypasses everything, crossfades included (two tracks
+        // mixed is not the decoder's output). In Hybrid the PAWS engine runs
+        // one native session, so it cannot carry two overlapping tracks.
+        val guard = AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT ||
             graphRouter.moduleTopology() != UnifiedMasterTopology.HIBY_ONLY
         if (guard) {
             if (AppSettings.crossfadeSeconds.value != 0 || crossfade?.isTransitioning() == true) {
@@ -9050,7 +9339,6 @@ class PlaybackService : MediaLibraryService() {
                 // collector can re-enable ExoPlayer focus as soon as the mode
                 // lands; if the pure request is still held at that moment, the
                 // framework reports LOSS to it and it pauses the track.
-                if (mode != AudioEngineMode.PURE_BIT_PERFECT) abandonPureFocus()
                 withContext(Dispatchers.IO) {
                     if (mode == AudioEngineMode.UNIFIED_MASTER) {
                         // Module switches decide which real engines are needed;
@@ -9081,7 +9369,7 @@ class PlaybackService : MediaLibraryService() {
                 // Entering PURE while already playing must take the app-managed
                 // request now: onPlayWhenReadyChanged will not fire because the
                 // player stays playing.
-                if (mode == AudioEngineMode.PURE_BIT_PERFECT && player?.playWhenReady == true) {
+                if (player?.playWhenReady == true) {
                     requestPureFocus()
                 }
                 // Reference processors open their PCM graph at sink configure;
@@ -9306,6 +9594,13 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         scope.launch {
+            // Per-output values the UI reads (lyrics delay) follow both the
+            // device that plays and edits to its profile.
+            combine(AppSettings.audiophileAudioState, AudioOutputStatus.current) { state, status ->
+                ActiveOutputProfile.resolve(state, status)?.profile?.visualizationLyricsDelayMs ?: 0
+            }.distinctUntilChanged().collect { ActiveOutputProfile.lyricsDelayMs.value = it }
+        }
+        scope.launch {
             // The playback route must follow the profile belonging to the
             // device that is actually connected. Without this, a USB page can
             // display USB Exclusive while the service still uses the last
@@ -9315,25 +9610,18 @@ class PlaybackService : MediaLibraryService() {
                 .distinctUntilChanged()
                 .collect { (kind, name, _) ->
                     val state = AppSettings.audiophileAudioState.value
-                    val routeId = when (kind) {
-                        AudioRouting.Kind.PHONE,
-                        AudioRouting.Kind.WIRED,
-                        AudioRouting.Kind.BLUETOOTH,
-                        -> AudioOutputRouteId.AUDIO_TRACK
-                        AudioRouting.Kind.USB -> AudioOutputRouteId.USB_EXCLUSIVE
-                        else -> return@collect
+                    val (route, profile) = ActiveOutputProfile.resolve(state, kind, name) ?: return@collect
+                    // The output's own Equalizer Preset loads when it becomes
+                    // the active device (once per switch, so a listener's edit
+                    // afterwards is never overwritten).
+                    if (profile.id != lastEqPresetOutputId) {
+                        lastEqPresetOutputId = profile.id
+                        profile.equalizerPresetId?.let { id ->
+                            runCatching {
+                                com.music.bitchord.ui.reference.OutputEqPresets.apply(this@PlaybackService, id)
+                            }
+                        }
                     }
-                    val profileKind = when (kind) {
-                        AudioRouting.Kind.PHONE -> OutputDeviceKind.SPEAKER
-                        AudioRouting.Kind.WIRED -> OutputDeviceKind.WIRED_HEADSET
-                        AudioRouting.Kind.BLUETOOTH -> OutputDeviceKind.BLUETOOTH
-                        AudioRouting.Kind.USB -> OutputDeviceKind.USB_DAC
-                        else -> null
-                    } ?: return@collect
-                    val route = state.outputs.firstOrNull { it.id == routeId } ?: return@collect
-                    val profile = route.profiles.firstOrNull {
-                        it.kind == OutputDeviceKind.NAMED && it.name == name
-                    } ?: route.profiles.firstOrNull { it.kind == profileKind } ?: return@collect
                     val driver = effectiveDriver(outputControlProfile(route.id, profile.kind), profile)
                         ?: return@collect
                     if (AppSettings.outputDriver.value != driver) {
@@ -9443,6 +9731,9 @@ class PlaybackService : MediaLibraryService() {
                 setupLoudness(player?.currentMediaItem?.mediaId)
                 player?.let { active -> setSessionOwner(active, owns = true) }
                 spare?.let { idle -> setSessionOwner(idle, owns = false) }
+                // MusicFX toggled: offer or withdraw the effect session now.
+                player?.let { active -> updateAudioEffectSession(active) }
+                player?.let { active -> applySilenceGap(active) }
             }
         }
         scope.launch {
@@ -9676,11 +9967,16 @@ class PlaybackService : MediaLibraryService() {
                 supported = if (bluetooth) state.bluetoothAbsoluteVolumeEnabled else null,
                 enabled = if (bluetooth) state.bluetoothAbsoluteVolumeEnabled else null,
             ),
-            settings = DvcSettings(
-                requested = AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER && state.dvcEnabled,
-                supported = true,
-                noDvcHeadroomGainDb = state.noDvcHeadroomGainDb.toDouble(),
-            ),
+            settings = run {
+                // The playing output's own No DVC / No Headroom Gain Reduction.
+                val output = ActiveOutputProfile.current()
+                DvcSettings(
+                    requested = AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
+                        state.dvcEnabled && output?.noDvc != true,
+                    supported = true,
+                    noDvcHeadroomGainDb = if (output?.noHeadroomGain == true) 0.0 else state.noDvcHeadroomGainDb.toDouble(),
+                )
+            },
         )
     }
 
@@ -10077,6 +10373,7 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(volumeLevelReceiver) }
         outputTweaks.release()
         ProcessLifecycleOwner.get().lifecycle.removeObserver(discordIdleObserver)
         // The panel's preview has no engine behind it once this service is
@@ -10351,6 +10648,8 @@ class PlaybackService : MediaLibraryService() {
         private val lockedTransport: (Boolean) -> Boolean,
         /** What plays on a Cast receiver, whose clock this reports while it is the speaker. */
         private val cast: CastPlayback,
+        /** Crossfade, Fade, and Gapless: play/pause/stop and manual-change fades. */
+        private val fades: TransportFades,
         private val getSubtitle: () -> String?,
     ) : ForwardingPlayer(player), CastSink {
 
@@ -10558,7 +10857,9 @@ class PlaybackService : MediaLibraryService() {
                 cast.play()
                 return
             }
+            fades.beforePlay(wrappedPlayer)
             super.play()
+            fades.afterPlay(wrappedPlayer)
         }
 
         override fun pause() {
@@ -10568,6 +10869,7 @@ class PlaybackService : MediaLibraryService() {
                 cast.pause()
                 return
             }
+            if (fades.fadeOutThen(wrappedPlayer) { wrappedPlayer.pause() }) return
             super.pause()
         }
 
@@ -10577,6 +10879,7 @@ class PlaybackService : MediaLibraryService() {
         override fun stop() {
             if (locked()) { super.stop(); return }
             onUserIntent()
+            if (fades.fadeOutThen(wrappedPlayer) { wrappedPlayer.stop() }) return
             super.stop()
         }
 
@@ -10588,7 +10891,14 @@ class PlaybackService : MediaLibraryService() {
                 if (playWhenReady) cast.play() else cast.pause()
                 return
             }
-            super.setPlayWhenReady(playWhenReady)
+            if (!playWhenReady) {
+                if (fades.fadeOutThen(wrappedPlayer) { wrappedPlayer.playWhenReady = false }) return
+                super.setPlayWhenReady(false)
+                return
+            }
+            fades.beforePlay(wrappedPlayer)
+            super.setPlayWhenReady(true)
+            fades.afterPlay(wrappedPlayer)
         }
 
         // The playhead belongs to the party while locked: it goes where the
@@ -10795,21 +11105,21 @@ class PlaybackService : MediaLibraryService() {
                 castPrevious()
                 return
             }
-            wrappedPlayer.seekToPrevious()
+            fades.manualChange(wrappedPlayer) { wrappedPlayer.seekToPrevious() }
         }
 
         override fun seekToNextMediaItem() {
             if (locked()) return
             onUserIntent()
             crossfade.onSkipRequested()
-            wrappedPlayer.seekToNextMediaItem()
+            fades.manualChange(wrappedPlayer) { wrappedPlayer.seekToNextMediaItem() }
         }
 
         override fun seekToNext() {
             if (locked()) return
             onUserIntent()
             crossfade.onSkipRequested()
-            wrappedPlayer.seekToNext()
+            fades.manualChange(wrappedPlayer) { wrappedPlayer.seekToNext() }
         }
     }
 
@@ -11889,6 +12199,8 @@ class PlaybackService : MediaLibraryService() {
 
         /** Past any song, so the byte ceiling is what stops loading. */
         const val FAR_BUFFER_MS = 15 * 60 * 1000
+        /** How long a pause lasts before "Release USB DAC while paused" acts. */
+        const val USB_RELEASE_AFTER_PAUSE_MS = 1_500L
 
         /** ~6 minutes at 160kbps: a whole track, for all but the longest. */
         const val FAR_BUFFER_BYTES = 12 * 1024 * 1024

@@ -509,6 +509,26 @@ data class ShelfItem(
     /** The portrait cut of the same motion rendition, for hero cards. */
     val motionTallUrl: String? = null,
     /**
+     * Apple's still of [motionArtworkUrl] (its previewFrame). Drawn under a
+     * card that is going to move, so the clip starting changes nothing.
+     */
+    val motionPreviewUrl: String? = null,
+    /** The still of [motionTallUrl], the same way. */
+    val motionTallPreviewUrl: String? = null,
+    /**
+     * Up to four covers from a playlist's first tracks, for a playlist the
+     * listener made without artwork (Apple's own is a generated gradient with
+     * the name on it). Four make a 2x2 grid; fewer, the first one alone.
+     */
+    val mosaicArtworkUrls: List<String> = emptyList(),
+    /** The listener's Favourite Songs playlist, which Playlists keeps first. */
+    val isFavoritesPlaylist: Boolean = false,
+    /**
+     * The cover's own published colour, unadjusted. A tall card holding only
+     * square art carries the cover on in this colour, as Apple's does.
+     */
+    val artworkBgColor: String? = null,
+    /**
      * Whether Apple animates this card in a list, not only on its own page:
      * it publishes a lockup cut (1:1, 3:4 or 21:9) and not only a detail one.
      */
@@ -679,6 +699,12 @@ data class HomeShelf(
     val moreParams: String? = null,
     /** Apple's own presentation hint; empty for an ordinary horizontal shelf. */
     val layout: String = "",
+    /**
+     * Whether the source gives this shelf a See All page. Apple draws the
+     * heading's chevron, and makes it tappable, only when it does; null is
+     * a source that doesn't say, which keeps the chevron.
+     */
+    val hasSeeAll: Boolean? = null,
 )
 
 /**
@@ -872,6 +898,9 @@ data class DetailPage(
     /** Apple's looping motion rendition for this page, when it has one. */
     val motionArtworkUrl: String? = null,
     val motionTallUrl: String? = null,
+    /** Apple's stills of the two motion renditions; see [ShelfItem.motionPreviewUrl]. */
+    val motionPreviewUrl: String? = null,
+    val motionTallPreviewUrl: String? = null,
     /** Apple's catalogue metadata, where the addon publishes it. */
     val releaseDate: String? = null,
     val copyright: String? = null,

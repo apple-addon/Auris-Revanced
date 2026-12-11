@@ -1465,6 +1465,7 @@ private fun CatalogueCard(
                 )
                 com.music.bitchord.ui.components.AppleMotionArtwork(
                     url = item.motionArtworkUrl,
+                    previewUrl = item.motionPreviewUrl,
                     modifier = Modifier.matchParentSize(),
                     appleAnimates = item.motionInLists,
                 )

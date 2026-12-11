@@ -85,6 +85,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val liveBlur get() = AppSettings.liveBlur
         override val textGlow get() = AppSettings.textGlow
         override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs
+        override val outputLyricsDelayMs get() = com.music.bitchord.playback.ActiveOutputProfile.lyricsDelayMs
         override val lyricsSourceOrder get() = AppSettings.lyricsSourceOrder
         override val meteredConnection get() = AppSettings.meteredConnection
         override val preferUsbDac get() = AppSettings.preferUsbDac
@@ -330,6 +331,17 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     @Composable
     override fun AudioOutputProcessing() {
         com.music.bitchord.ui.player.AndroidAudioOutputProcessing()
+    }
+
+    override val hasEqHub: Boolean get() = true
+
+    @Composable
+    override fun EqHubDialog(onDismiss: () -> Unit) {
+        com.music.bitchord.ui.player.AndroidAudioOutputProcessing(
+            initialEditor = com.music.bitchord.ui.player.ReferenceAudioEditor.POWERAMP,
+            editorOnly = true,
+            onEditorDismiss = onDismiss,
+        )
     }
 
     @Composable

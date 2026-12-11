@@ -34,6 +34,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.theme.rememberArtworkPalette
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -82,6 +85,8 @@ data class BrowseTarget(
     val title: String,
     val subtitle: String,
     val thumbnailUrl: String? = null,
+    /** A playlist's 2×2 of its own covers, when Apple only has a placeholder. */
+    val mosaicArtworkUrls: List<String> = emptyList(),
     val type: BrowseType = BrowseType.OTHER,
     /**
      * The tracks already in hand. Empty for a card whose page was never
@@ -255,10 +260,87 @@ fun BrowseActionsSheet(
     var confirmingDeleteDownload by remember { mutableStateOf(false) }
 
     val playlist = target.playlist
+    // The sheet wears the release's own colours, as the track sheet does —
+    // read off the cover it shows (the first of a mosaic's four).
+    val applePagePalette by AppSettings.applePagePalette.collectAsStateWithLifecycle()
+    val coverUrl = target.mosaicArtworkUrls.firstOrNull() ?: target.thumbnailUrl
+    if (!menu) {
+        // Raised from the page's own ⋯: exactly the page's colour, flat, as
+        // the page itself is painted. From a card: read off the cover.
+        val pagePalette = target.browseId
+            ?.takeIf { !target.fromCard && applePagePalette }
+            ?.let { PagePalettes.byBrowseId[it] }
+        val coverPalette = rememberArtworkPalette(
+            imageUrl = coverUrl.takeIf { applePagePalette && pagePalette == null },
+            artPx = ROW_ART_PX,
+        )
+        val palette = pagePalette ?: coverPalette
+        TintedSheet(palette = palette, imageUrl = coverUrl.takeIf { pagePalette == null }, modifier = modifier) {
+            BrowseActionsBody(
+                target, onPlayNext, onAddToQueue, Modifier, onPlay, onShuffle, onOpen, onDownloadAll,
+                onAddToPlaylist, onShare, isPinned, onTogglePin, isSavedVideo, onToggleSavedVideo,
+                musicActions, onRename, localCollection, onReorder, onCollaborate, onChangeCover,
+                onResetCover, onDelete, onDeleteDownload, menu, onRenameInSheet, renaming,
+                { renaming = it }, confirmingDelete, { confirmingDelete = it }, confirmingLocalDelete,
+                { confirmingLocalDelete = it }, confirmingDeleteDownload, { confirmingDeleteDownload = it },
+                palette,
+            )
+        }
+    } else {
+        BrowseActionsBody(
+            target, onPlayNext, onAddToQueue, modifier, onPlay, onShuffle, onOpen, onDownloadAll,
+            onAddToPlaylist, onShare, isPinned, onTogglePin, isSavedVideo, onToggleSavedVideo,
+            musicActions, onRename, localCollection, onReorder, onCollaborate, onChangeCover,
+            onResetCover, onDelete, onDeleteDownload, menu, onRenameInSheet, renaming,
+            { renaming = it }, confirmingDelete, { confirmingDelete = it }, confirmingLocalDelete,
+            { confirmingLocalDelete = it }, confirmingDeleteDownload, { confirmingDeleteDownload = it },
+            null,
+        )
+    }
+}
+
+@Composable
+private fun BrowseActionsBody(
+    target: BrowseTarget,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
+    modifier: Modifier,
+    onPlay: (() -> Unit)?,
+    onShuffle: (() -> Unit)?,
+    onOpen: (() -> Unit)?,
+    onDownloadAll: (() -> Unit)?,
+    onAddToPlaylist: (() -> Unit)?,
+    onShare: (() -> Unit)?,
+    isPinned: Boolean,
+    onTogglePin: (() -> Unit)?,
+    isSavedVideo: Boolean,
+    onToggleSavedVideo: (() -> Unit)?,
+    musicActions: Boolean,
+    onRename: ((String) -> Unit)?,
+    localCollection: LocalCollectionActions?,
+    onReorder: (() -> Unit)?,
+    onCollaborate: (() -> Unit)?,
+    onChangeCover: (() -> Unit)?,
+    onResetCover: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
+    onDeleteDownload: (() -> Unit)?,
+    menu: Boolean,
+    onRenameInSheet: (() -> Unit)?,
+    renaming: Boolean,
+    setRenaming: (Boolean) -> Unit,
+    confirmingDelete: Boolean,
+    setConfirmingDelete: (Boolean) -> Unit,
+    confirmingLocalDelete: Boolean,
+    setConfirmingLocalDelete: (Boolean) -> Unit,
+    confirmingDeleteDownload: Boolean,
+    setConfirmingDeleteDownload: (Boolean) -> Unit,
+    sheetPalette: com.music.bitchord.ui.theme.ArtworkPalette?,
+) {
+    val playlist = target.playlist
     if (renaming && playlist != null && onRename != null) {
         RenamePlaylistForm(
             playlist = playlist,
-            onBack = { renaming = false },
+            onBack = { setRenaming(false) },
             onRename = onRename,
             modifier = modifier,
         )
@@ -269,7 +351,7 @@ fun BrowseActionsSheet(
     if (renaming && localCollection != null) {
         RenameLocalCollectionForm(
             title = localCollection.title,
-            onBack = { renaming = false },
+            onBack = { setRenaming(false) },
             onRename = localCollection.onRename,
             modifier = modifier,
         )
@@ -283,8 +365,11 @@ fun BrowseActionsSheet(
                 .then(if (menu) Modifier.verticalScroll(rememberScrollState()) else Modifier),
         ) {
             if (!menu) {
-                BrowseSheetHeader(target)
-                HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+                BrowseSheetHeader(target, subtitleColor = sheetPalette?.onBackgroundVariant)
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = sheetPalette?.divider ?: MaterialTheme.colorScheme.outline,
+                )
             }
 
             if (musicActions) {
@@ -387,7 +472,7 @@ fun BrowseActionsSheet(
                     if (menu && onRenameInSheet != null) {
                         onRenameInSheet()
                     } else {
-                        renaming = true
+                        setRenaming(true)
                     }
                 }
             }
@@ -400,7 +485,7 @@ fun BrowseActionsSheet(
                     if (menu && onRenameInSheet != null) {
                         onRenameInSheet()
                     } else {
-                        renaming = true
+                        setRenaming(true)
                     }
                 }
                 if (confirmingLocalDelete) {
@@ -412,7 +497,7 @@ fun BrowseActionsSheet(
                     )
                 } else {
                     ActionRow(Icons.Rounded.Delete, stringResource(R.string.delete_folder)) {
-                        confirmingLocalDelete = true
+                        setConfirmingLocalDelete(true)
                     }
                 }
             }
@@ -428,7 +513,7 @@ fun BrowseActionsSheet(
                         onClick = onDelete,
                     )
                 } else {
-                    ActionRow(Icons.Rounded.Delete, stringResource(R.string.delete_playlist)) { confirmingDelete = true }
+                    ActionRow(Icons.Rounded.Delete, stringResource(R.string.delete_playlist)) { setConfirmingDelete(true) }
                 }
             }
             if (onDeleteDownload != null) {
@@ -441,7 +526,7 @@ fun BrowseActionsSheet(
                     )
                 } else {
                     ActionRow(Icons.Rounded.Delete, stringResource(R.string.delete_download)) {
-                        confirmingDeleteDownload = true
+                        setConfirmingDeleteDownload(true)
                     }
                 }
             }
@@ -452,7 +537,7 @@ fun BrowseActionsSheet(
 
 /** Which release the sheet is about: the same row the shelf card was. */
 @Composable
-private fun BrowseSheetHeader(target: BrowseTarget) {
+private fun BrowseSheetHeader(target: BrowseTarget, subtitleColor: Color? = null) {
     val shape = if (target.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(8.dp)
     Row(
         modifier = Modifier
@@ -460,10 +545,21 @@ private fun BrowseSheetHeader(target: BrowseTarget) {
             .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = target.thumbnailUrl.artworkAt(ROW_ART_PX),
-            contentDescription = null,
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        // The same cover the page shows: a placeholder playlist's 2×2 of
+        // its own songs rather than Apple's generated card.
+        val cover = remember(target.thumbnailUrl, target.mosaicArtworkUrls, target.title) {
+            com.music.bitchord.data.model.ShelfItem(
+                title = target.title,
+                subtitle = target.subtitle,
+                thumbnailUrl = target.thumbnailUrl,
+                videoId = null,
+                browseId = target.browseId,
+                mosaicArtworkUrls = target.mosaicArtworkUrls,
+            )
+        }
+        com.music.bitchord.ui.components.AppleCollectionArtwork(
+            item = cover,
+            artPx = ROW_ART_PX,
             modifier = Modifier
                 .size(52.dp)
                 .clip(shape)
@@ -492,7 +588,7 @@ private fun BrowseSheetHeader(target: BrowseTarget) {
                     }
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = subtitleColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

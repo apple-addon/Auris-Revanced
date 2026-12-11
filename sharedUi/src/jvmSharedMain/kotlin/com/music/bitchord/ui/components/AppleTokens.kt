@@ -49,10 +49,39 @@ object AppleTokens {
      * [SectionTitleTop] already gives. Measured on Apple Music 7.0.3: 44dp
      * from a shelf's last subtitle to the next title; ours was 14 without it.
      */
-    val ShelfBottom = 30.dp
+    val ShelfBottom = 34.dp
 
-    /** The space between a section title and its shelf. */
-    val SectionTitleBottom = 10.dp
+    /**
+     * Below an ordinary square-card shelf on Home: measured on the same phone
+     * against Apple Music for Android, 183px from a card's subtitle to the
+     * next title's centre, where [ShelfBottom] gave 198px. The tall cards
+     * keep [ShelfBottom], which already matches Apple there (172 vs 168px).
+     */
+    val CarouselBottom = 29.dp
+
+    /**
+     * Below each group on New. Measured against Apple Music on the same
+     * phone: 142px (50dp) from a card's subtitle to the centre of the next
+     * title, where the page had no gap of its own and sat at 82px.
+     */
+    val NewShelfBottom = 21.dp
+
+    /**
+     * The space between a section title and its shelf: 14dp, measured
+     * (Apple's title centre sits 75px above the cards at 2.8 px/dp, ours sat
+     * at 64px with 10dp).
+     */
+    val SectionTitleBottom = 14.dp
+
+    /**
+     * A square card in a horizontal shelf, on every Apple page. Apple's is
+     * 152dp (426px on a 1080px screen); the listener asked for them about
+     * 10 % larger, to fill more of the screen: two cards and a peek of the third.
+     */
+    val ShelfCardWidth = 168.dp
+
+    /** The gap between square cards in a shelf: Apple's 35px stride gap. */
+    val ShelfCardGutter = 12.dp
 
     /** `Subhead` — the 15sp "See All" and card subtitle. */
     val SubheadSize = 15.sp
@@ -75,8 +104,12 @@ object AppleTokens {
     /** A Library category row's height, from `large_list_a_item_library`. */
     val LibraryRowHeight = 41.dp
 
-    /** The width of a Musicify feature card: 327dp on a 393dp phone. */
-    val FeatureCardWidth = 327.dp
+    /**
+     * The width of New's showcase card. Measured against Apple Music for
+     * Android on the same phone: 888px at 2.8125 = 316dp, 20dp in, 12dp
+     * between cards. Musicify's 327dp was for a 393dp-wide phone.
+     */
+    val FeatureCardWidth = 316.dp
 
     /** The width of a Radio "On Air Now" card. */
     val OnAirCardWidth = 316.dp
@@ -88,7 +121,9 @@ object AppleTokens {
     val HeroCorner = 14.dp
 
     /** `default_showcase_aspect_ratio` — New's feature artwork. */
-    const val FeatureAspect = 1.4545f
+    // Measured on the phone: Apple's card is 888 x 592px, 1.50:1, which is
+    // multiply_showcase_aspect_ratio; default_showcase's 1.4545 was too tall.
+    const val FeatureAspect = 1.4955f
 
     /** A Home hero card's portrait crop. */
     const val HeroAspect = 0.75f

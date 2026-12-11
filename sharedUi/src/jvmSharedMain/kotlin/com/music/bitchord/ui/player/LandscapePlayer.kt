@@ -493,11 +493,10 @@ internal fun LandscapeCredits(
             }
         }
         Spacer(Modifier.width(4.dp))
-        // Same gate as the portrait player's: no account to like against for a
-        // guest, and no YouTube identity to rate a local file or a finished
-        // download against either. The marks are bare here too — the two
-        // layouts are the same player at two shapes.
-        if (signedIn && song.localUri == null) {
+        // Same gate as the portrait player's: the caller says whether a star
+        // has somewhere to be recorded. The marks are bare here too — the
+        // two layouts are the same player at two shapes.
+        if (signedIn) {
             val liked = likeStatus == LikeStatus.LIKE
             CircleGlyph(
                 icon = if (liked) PlayerIcons.Liked else PlayerIcons.LikedOff,

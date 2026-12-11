@@ -5,6 +5,11 @@ import java.nio.ByteOrder
 
 /** Exact DSPI 0x14/0x15 payloads recovered from the original serializer. */
 object PawsDspMessages {
+    fun eqFlags(bands: List<PawsEqBand>): Int {
+        val smooth = com.music.bitchord.data.settings.AppSettings.audiophileAudioState.value.equalizer.smoothGains
+        return (if (smooth) 1 else 0) or (if (bands.any { it.parametric }) 2 else 0)
+    }
+
     fun eqStructure(pluginId: Int, bands: List<PawsEqBand>): ByteBuffer {
         val buffer = ByteBuffer.allocate(40 + bands.size * 20).order(ByteOrder.nativeOrder())
         buffer.putInt(pluginId)
@@ -13,9 +18,9 @@ object PawsDspMessages {
         buffer.putInt(0x14)
         buffer.putInt(0)
         buffer.putInt(8 + bands.size * 20)
-        // flags: bit0 = EQ enabled; bit1 = parametric set (vendor v5 =
-        // b40.k.А | (pr.К() ? 2 : 0)). Never send 0 for an active EQ.
-        buffer.putInt(1 or (if (bands.any { it.parametric }) 2 else 0))
+        // flags (vendor t11.s): bit0 = Smooth Equalizer/Tone Gains
+        // (p20.l = "dsp_border_gain", default on); bit1 = parametric set.
+        buffer.putInt(eqFlags(bands))
         buffer.putInt(bands.size)
         bands.forEachIndexed { index, band ->
             // The native DSPI validator rejects type >= 6 (cmp #6 / b.hs). The UI

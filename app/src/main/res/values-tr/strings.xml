@@ -1610,4 +1610,25 @@
     <string name="motion_off">Kapalı</string>
     <string name="motion_mode_subtitle">Tam, azaltılmış veya kapalı. Android hareket ve pil ayarlarına uyulur.</string>
     <string name="motion_system_override">Sistem hareket azaltma veya Pil Tasarrufu şu anda animasyonları sınırlıyor.</string>
+    <string name="favourite_songs">Favori Şarkılar</string>
+    <string name="add_to_apple_music_playlist">Apple Music Çalma Listesine Ekle</string>
+    <string name="add_to_youtube_music_playlist">YouTube Music Çalma Listesine Ekle</string>
+    <string name="local_library">Yerel</string>
+    <string name="local_all_songs">Tüm Şarkılar</string>
+    <string name="local_add_folders">Klasör Ekle</string>
+    <string name="local_add_folders_hint">Bu telefonda müzik bulunan klasörleri seçin. Her biri, içindeki tüm şarkıları her zaman gösteren bir çalma listesine dönüşür.</string>
+    <string name="local_add_n_folders">%1$d Ekle</string>
+    <string name="local_folder_scanning">Müzik içeren klasörler aranıyor…</string>
+    <string name="local_no_music_folders">Bu telefonda müzik içeren klasör bulunamadı.</string>
+    <string name="local_folder_added">Eklendi</string>
+    <string name="local_include_subfolders">Alt klasörleri dahil et</string>
+    <string name="local_select_all">Tümünü Seç</string>
+    <string name="local_folder_kind">Klasör · %1$s</string>
+    <string name="local_playlist_kind">Çalma listesi · %1$s</string>
+    <string name="local_remove_folder">Yerel’den Kaldır</string>
+    <string name="local_rename_folder">Yeniden Adlandır</string>
+    <string name="local_folder_removed">“%1$s” kaldırıldı. Dosyalara dokunulmadı.</string>
+    <string name="local_folders_added">%1$d klasör eklendi</string>
+    <string name="local_folder_empty">Bu klasörde şu anda şarkı yok.</string>
+    <string name="local_rescan">Yeniden Tara</string>
 </resources>

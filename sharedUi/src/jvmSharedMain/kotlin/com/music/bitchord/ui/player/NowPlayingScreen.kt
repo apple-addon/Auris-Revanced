@@ -2063,6 +2063,7 @@ fun NowPlayingScreen(
             onToggleAutoplay = onToggleAutoplay,
             onOpenOutput = openAudioOutput,
             outputActive = castConnected,
+            onOpenEqHub = if (PlayerPlatform.host.hasEqHub) ({ overlays.eqHub = true }) else null,
             accountName = accountName,
             onOpenMembers = openListenTogetherMembers,
         )

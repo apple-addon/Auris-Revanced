@@ -180,7 +180,7 @@ private fun LazyListScope.appleHomeShelf(
     }
     item(
         key = shelfKey,
-        contentType = if (shelf.layout == "hero") LazyContent.HERO_SHELF else LazyContent.SHELF,
+        contentType = if (shelf.layout == "hero" || shelf.layout == "superhero") LazyContent.HERO_SHELF else LazyContent.SHELF,
     ) {
       Column(Modifier.fillMaxWidth()) {
         when (shelf.layout) {
@@ -189,6 +189,12 @@ private fun LazyListScope.appleHomeShelf(
                 onItemClick = onItemClick,
                 onItemLongPress = onItemLongPress,
             )
+            "superhero" -> AppleSuperHeroShelf(
+                shelf = shelf,
+                onItemClick = onItemClick,
+                onItemLongPress = onItemLongPress,
+            )
+            // Carries its own gap: dismissed, it leaves no space behind.
             "concert" -> AppleConcertShelf(
                 shelf = shelf,
                 onItemClick = onItemClick,
@@ -200,8 +206,90 @@ private fun LazyListScope.appleHomeShelf(
                 onShelfHeaderClick = onShelfHeaderClick,
             )
         }
-        Spacer(Modifier.height(AppleTokens.ShelfBottom))
+        when (shelf.layout) {
+            "concert" -> Unit
+            "hero", "superhero" -> Spacer(Modifier.height(AppleTokens.ShelfBottom))
+            else -> Spacer(Modifier.height(AppleTokens.CarouselBottom))
+        }
       }
+    }
+}
+
+/**
+ * Apple's super hero shelf (MusicSuperHeroShelf, "Best of 2026" on Home), as
+ * Musicify's ListenNowEpoxyController.buildSuperHero and
+ * super_hero_container_a.xml draw it on a phone: one card the width of the
+ * page, endMargin in each side (20dp on a phone), corner_radius_xl 14dp, 3:4
+ * (listen_now_is_super_hero_tall, super_hero_aspect_ratio 0.75) in the tall
+ * clip or its preview frame; a 175dp legibility gradient at the foot
+ * (transparent, 30 % then 40 % black); the note in Subhead 15sp white,
+ * centred, three lines at most, 12dp in and 13dp up.
+ */
+@Composable
+private fun AppleSuperHeroShelf(
+    shelf: HomeShelf,
+    onItemClick: (ShelfItem, String) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+) {
+    val item = shelf.items.firstOrNull() ?: return
+    Column(Modifier.fillMaxWidth()) {
+        AppleSectionHeader(title = shelf.title, showDivider = false)
+        Box(
+            modifier = Modifier
+                // endMargin: 20dp at w360dp and up, which is PAGE_GUTTER.
+                .padding(horizontal = PAGE_GUTTER)
+                .fillMaxWidth()
+                .aspectRatio(0.75f)
+                .clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .longPressMenuClickable(
+                    onClick = { onItemClick(item, shelf.title) },
+                    onLongClick = onItemLongPress?.let { { it(item) } },
+                    enabled = item.videoId != null || item.browseId != null || item.externalUrl != null,
+                ),
+        ) {
+            AsyncImage(
+                model = (item.heroArtworkUrl ?: item.thumbnailUrl)?.artworkAt(HEADER_ART_PX),
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            AppleMotionArtwork(
+                url = item.motionTallUrl ?: item.motionArtworkUrl,
+                previewUrl = if (item.motionTallUrl != null) item.motionTallPreviewUrl else item.motionPreviewUrl,
+                modifier = Modifier.matchParentSize(),
+                appleAnimates = item.motionInLists,
+                prominent = true,
+            )
+            val note = item.description.ifBlank { item.subtitle }
+            if (note.isNotBlank()) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(175.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.5f to Color.Black.copy(alpha = 0.30f),
+                                1f to Color.Black.copy(alpha = 0.40f),
+                            ),
+                        ),
+                )
+                Text(
+                    text = note,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                    color = Color.White,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 12.dp, bottom = 13.dp),
+                )
+            }
+        }
     }
 }
 
@@ -289,7 +377,7 @@ private fun AppleShelfHeading(
 ) {
     AppleSectionHeader(
         title = shelf.title,
-        onSeeAll = onShelfHeaderClick?.let { { it(shelf) } },
+        onSeeAll = onShelfHeaderClick?.takeIf { shelf.hasSeeAll != false }?.let { { it(shelf) } },
     )
 }
 
@@ -361,14 +449,14 @@ private fun AppleShelfCarousel(
         LazyRow(
             modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(AppleTokens.GridGutter),
+            horizontalArrangement = Arrangement.spacedBy(AppleTokens.ShelfCardGutter),
         ) {
             itemsIndexed(
                 shelf.items,
                 key = { index, item -> "apple:card:$index:${item.videoId ?: item.title}" },
             ) { _, item ->
                 Column(
-                    modifier = Modifier.width(158.dp),
+                    modifier = Modifier.width(AppleTokens.ShelfCardWidth),
                 ) {
                     Box(
                         modifier = Modifier
@@ -390,6 +478,7 @@ private fun AppleShelfCarousel(
                         )
                         AppleMotionArtwork(
                             url = item.motionArtworkUrl,
+                            previewUrl = item.motionPreviewUrl,
                             modifier = Modifier.matchParentSize(),
                             appleAnimates = item.motionInLists,
                         )
@@ -465,14 +554,58 @@ private fun AppleHeroCarousel(
                             enabled = item.videoId != null || item.browseId != null || item.externalUrl != null,
                         ),
                 ) {
-                    AsyncImage(
-                        model = (item.heroArtworkUrl ?: item.thumbnailUrl)?.artworkAt(HEADER_ART_PX),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    val tallArt = item.heroArtworkUrl
+                    if (tallArt != null) {
+                        AsyncImage(
+                            model = tallArt.artworkAt(HEADER_ART_PX),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        // No designed portrait art (a personal mix, a
+                        // station): Apple lays the square cover across the
+                        // top, whole, on the cover's own colour, and the
+                        // text sits on that colour below it. Cropping the
+                        // square to 3:4 zoomed it a third and cut its
+                        // corners, the Apple Music mark included.
+                        // The fill is the cover's own bottom edge, read from
+                        // its pixels, so the card is one continuous surface.
+                        // Apple's bgColor (the cover's average) only stands in
+                        // until that's read: under a photo on a coloured
+                        // ground it left a visible seam.
+                        val edge = com.music.bitchord.ui.theme.rememberArtworkBottomRowColor(item.thumbnailUrl)
+                        val fallback = com.music.bitchord.ui.theme.parseAppleHexColor(item.artworkBgColor)
+                            ?: MaterialTheme.colorScheme.surfaceVariant
+                        val fill by androidx.compose.animation.animateColorAsState(
+                            targetValue = edge ?: fallback,
+                            animationSpec = androidx.compose.animation.core.tween(220),
+                            label = "heroFill",
+                        )
+                        Box(Modifier.fillMaxSize().background(fill))
+                        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                            val side = maxWidth
+                            AsyncImage(
+                                model = item.thumbnailUrl?.artworkAt(HEADER_ART_PX),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.align(Alignment.TopCenter).size(side),
+                            )
+                            // Soften the cover's last rows into the fill, so
+                            // an edge that isn't one flat colour still blends.
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = side - 28.dp)
+                                    .fillMaxWidth()
+                                    .height(28.dp)
+                                    .background(Brush.verticalGradient(listOf(Color.Transparent, fill))),
+                            )
+                        }
+                    }
                     AppleMotionArtwork(
                         url = item.motionTallUrl ?: item.motionArtworkUrl,
+                        previewUrl = if (item.motionTallUrl != null) item.motionTallPreviewUrl else item.motionPreviewUrl,
                         modifier = Modifier.matchParentSize(),
                         appleAnimates = item.motionInLists,
                         prominent = true,
@@ -480,16 +613,21 @@ private fun AppleHeroCarousel(
                     if (item.isLive) {
                         AppleLiveBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
                     }
-                    Box(
-                        Modifier
-                            .matchParentSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    0.55f to Color.Transparent,
-                                    1f to Color.Black.copy(alpha = 0.72f),
+                    // Designed tall art runs under the text, so it gets the
+                    // scrim. A square cover carried on in its own colour
+                    // doesn't: Apple sets the text straight on that colour.
+                    if (tallArt != null) {
+                        Box(
+                            Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        0.55f to Color.Transparent,
+                                        1f to Color.Black.copy(alpha = 0.72f),
+                                    ),
                                 ),
-                            ),
-                    )
+                        )
+                    }
                     // Apple's power_swoosh_container_a (w360dp): eyebrow and
                     // subtitle Footnote 13sp at 45% / 80% white, the title
                     // SubheadEmphasized 15sp medium; 16dp in, 14dp up.
@@ -634,6 +772,7 @@ private fun AppleConcertShelf(
                 )
             }
         }
+        Spacer(Modifier.height(AppleTokens.ShelfBottom))
     }
 }
 
@@ -723,6 +862,7 @@ private fun AppleGridCard(
                 )
                 com.music.bitchord.ui.components.AppleMotionArtwork(
                     url = item.motionArtworkUrl,
+                    previewUrl = item.motionPreviewUrl,
                     modifier = Modifier.matchParentSize(),
                     appleAnimates = item.motionInLists,
                 )

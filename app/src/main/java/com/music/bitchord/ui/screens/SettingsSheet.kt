@@ -90,7 +90,6 @@ import com.music.bitchord.ui.components.AurisSlider
 import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.SearchField
 import com.music.bitchord.ui.components.thumbnailBorder
-import com.music.bitchord.ui.onboarding.AurisPass
 import com.music.bitchord.ui.onboarding.OnboardingState
 import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
 import com.music.bitchord.ui.performance.supportedPerformanceRefreshRates
@@ -290,26 +289,6 @@ fun SettingsScreen(
             placeholder = stringResource(R.string.settings_search_hint),
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
         )
-
-        if (openCategory == SettingsCategory.PASS) {
-            AurisPassHeader(account)
-        }
-
-        // The pass is also a row of its own in the search, so that typing
-        // "pass" or "Auris" finds it without knowing which category it lives
-        // under.
-        if (openCategory == null && searchActive) {
-            SearchableSettingsGroup(search, SettingsCategory.PASS) {
-                row("pass", "auris", "card", "listener", "identity") {
-                    SettingsRow(
-                        icon = Icons.Rounded.LocalOffer,
-                        title = stringResource(R.string.auris_pass),
-                        subtitle = stringResource(R.string.auris_pass_subtitle),
-                        onClick = { onOpenCategory(SettingsCategory.PASS.id) },
-                    )
-                }
-            }
-        }
 
         // The catalogue switch lives on the Provider page with the other two
         // axes. It used to be a card here, which made the index carry one
@@ -540,24 +519,6 @@ internal fun searchScrollFor(previous: String?, current: String): SearchScroll =
     else -> SearchScroll.RESTORE
 }
 
-/** The Auris Pass page: the card itself, under the name it was made for. */
-@Composable
-private fun AurisPassHeader(account: Account?) {
-    val context = LocalContext.current
-    val savedName = remember(context) { OnboardingState.name(context) }
-    val passName = savedName.ifBlank { account?.name.orEmpty() }
-    Column(
-        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        AurisPass(name = passName)
-        Text(
-            text = stringResource(R.string.auris_pass_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
 
 /** "Auris 3.0  Discord  Website": the version line under the index. */
 @Composable
@@ -838,7 +799,6 @@ private fun SettingsCategoryIndex(onOpen: (String) -> Unit) {
 /** The glyph shown beside a category on the index. */
 private val SettingsCategory.icon: ImageVector
     get() = when (this) {
-        SettingsCategory.PASS -> Icons.Rounded.LocalOffer
         SettingsCategory.ACCOUNT -> Icons.Rounded.Person
         SettingsCategory.AUDIO -> Icons.Rounded.GraphicEq
         SettingsCategory.PLAYBACK -> Icons.Rounded.PlayArrow

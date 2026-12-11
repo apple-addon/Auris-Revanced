@@ -11,7 +11,7 @@ namespace auris::dsp {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846264338327950288;
-constexpr double kDenormal = 1.0e-25;
+constexpr double kDenormal = 2.2250738585072014e-308;  // DBL_MIN
 constexpr double kSmoothingTauSeconds = 0.012;
 
 double clamp(double value, double low, double high) {
@@ -294,9 +294,15 @@ void Engine::computeBandCoefficients() {
 }
 
 void Engine::smoothControls() {
-    currentPreampLinear_ += (preampLinear_ - currentPreampLinear_) * preampStep_;
-    width_ += (targetWidth_ - width_) * preampStep_;
-    balance_ += (targetBalance_ - balance_) * preampStep_;
+    // Glide, then land exactly on the target, so a control returned to
+    // neutral is bit-exact again rather than 1e-12 away from it.
+    const auto glide = [this](double &current, double target) {
+        current += (target - current) * preampStep_;
+        if (std::abs(target - current) < 1.0e-9) current = target;
+    };
+    glide(currentPreampLinear_, preampLinear_);
+    glide(width_, targetWidth_);
+    glide(balance_, targetBalance_);
     transientAmount_ += (targetTransient_ - transientAmount_) * preampStep_;
     const auto toward = [this](double &current, double target) {
         current += (target - current) * controlStep_;
@@ -379,15 +385,21 @@ void Engine::processSample(double &left, double &right) {
     }
 
     if (monoAmount_ > 1.0e-6) {
-        const double mid = 0.5 * (left + right) * 0.7071067811865476;
+        // Mono is the plain average: a centred (L = R) signal keeps its
+        // level. The old extra 0.7071 made Mono 3 dB quieter.
+        const double mid = 0.5 * (left + right);
         left += (mid - left) * monoAmount_;
         right += (mid - right) * monoAmount_;
     }
-    {
+    if (width_ != 1.0) {
+        // Skipped at exactly 1.0: mid/side and back is not bit-exact for
+        // samples of very different size, and width 1 is the identity.
         const double mid = 0.5 * (left + right);
         const double side = 0.5 * (left - right);
         left = mid + width_ * side;
         right = mid - width_ * side;
+    }
+    {
         if (balance_ < -1.0e-6) {
             right *= 1.0 + balance_;
         } else if (balance_ > 1.0e-6) {
@@ -425,6 +437,8 @@ void Engine::processSample(double &left, double &right) {
     }
     if (!std::isfinite(left)) left = 0.0;
     if (!std::isfinite(right)) right = 0.0;
+    // Flush only true double denormals. A tiny but normal float sample
+    // (1e-30 is a valid float) must leave the engine unchanged.
     if (std::abs(left) < kDenormal) left = 0.0;
     if (std::abs(right) < kDenormal) right = 0.0;
 }

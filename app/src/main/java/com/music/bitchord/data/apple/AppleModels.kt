@@ -22,6 +22,8 @@ data class AppleShelf(
     @SerialName("artworkURL") val artworkURL: String? = null,
     /** Apple's presentation for this group: hero, concert, or an ordinary shelf. */
     @SerialName("layout") val layout: String = "",
+    /** Whether Apple gives this group a See All page; null from an addon that doesn't say. */
+    @SerialName("hasSeeAll") val hasSeeAll: Boolean? = null,
     @SerialName("items") val items: List<AppleItem> = emptyList(),
 )
 
@@ -70,6 +72,8 @@ data class AppleItem(
     @SerialName("heroIsEditorial") val heroIsEditorial: Boolean = false,
     /** Apple's Oklch-adjusted page wash, published by the addon. */
     @SerialName("pageBackgroundColor") val pageBackgroundColor: String? = null,
+    /** The cover's own published colour, unadjusted. */
+    @SerialName("artworkBgColor") val artworkBgColor: String? = null,
     @SerialName("badge") val badge: String = "",
     @SerialName("description") val description: String = "",
     @SerialName("isLive") val isLive: Boolean = false,
@@ -96,6 +100,12 @@ data class AppleItem(
     /** A looping square/tall motion rendition, when the addon publishes one. */
     @SerialName("motionArtworkURL") val motionArtworkURL: String? = null,
     @SerialName("motionTallURL") val motionTallURL: String? = null,
+    @SerialName("motionPreviewURL") val motionPreviewURL: String? = null,
+    @SerialName("motionTallPreviewURL") val motionTallPreviewURL: String? = null,
+    /** Covers from a placeholder-art playlist's first tracks; see ShelfItem.mosaicArtworkUrls. */
+    @SerialName("mosaicArtworkURLs") val mosaicArtworkURLs: List<String> = emptyList(),
+    /** Favourite Songs: the library playlist Apple allows neither editing nor deleting. */
+    @SerialName("isFavorites") val isFavorites: Boolean = false,
     @SerialName("motionInLists") val motionInLists: Boolean = false,
     /** The preview assets Apple publishes for a music video. */
     @SerialName("previewURL") val previewURL: String? = null,

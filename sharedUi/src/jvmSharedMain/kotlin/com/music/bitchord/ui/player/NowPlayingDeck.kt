@@ -52,6 +52,7 @@ internal fun PlayerActionsFooter(
     outputActive: Boolean,
     accountName: String?,
     onOpenMembers: () -> Unit,
+    onOpenEqHub: (() -> Unit)? = null,
 ) {
     PlayerActionRow(
         lyricsOpen = panels.lyricsOpen,
@@ -66,6 +67,7 @@ internal fun PlayerActionsFooter(
         onToggleAutoplay = onToggleAutoplay,
         onOpenOutput = onOpenOutput,
         outputActive = outputActive,
+        onOpenEqHub = onOpenEqHub,
     )
     if (showOutputLine || rememberPartyBadge().inParty) {
         Spacer(Modifier.height(18.dp))

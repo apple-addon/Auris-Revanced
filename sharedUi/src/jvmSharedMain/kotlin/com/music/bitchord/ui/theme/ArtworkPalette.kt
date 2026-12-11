@@ -106,6 +106,11 @@ fun rememberArtworkPalette(
      */
     artPx: Int = CARD_ART_PX,
     keyColors: ArtworkKeyColors? = null,
+    /**
+     * False hands back the colours as soon as they are read, unfaded, for a
+     * caller that runs its own single fade (two chained fades step visibly).
+     */
+    animate: Boolean = true,
 ): ArtworkPalette {
     val scheme = MaterialTheme.colorScheme
     val motionMode = rememberMotionMode()
@@ -128,7 +133,7 @@ fun rememberArtworkPalette(
         divider = scheme.outline,
     )
 
-    val spec: AnimationSpec<Color> = if (knownUpFront) {
+    val spec: AnimationSpec<Color> = if (knownUpFront || !animate) {
         snap()
     } else {
         AppMotion.tween(motionMode, fullMs = TINT_FADE_MS)
@@ -209,6 +214,61 @@ private const val SEED_CACHE_ENTRIES = 128
 private val seedLocks = mutableMapOf<String, Mutex>()
 
 private const val PALETTE_PX = 128
+
+/**
+ * The colour of the artwork's last few pixel rows, raw: no tint, no lightness
+ * correction. A square cover set at the top of a taller card is carried on
+ * below in this colour, so the card reads as one surface, the way Apple draws
+ * a station with no portrait art. Apple's own bgColor is the cover's average,
+ * which for a photo on a coloured ground is often far off the edge (a grey
+ * under an olive cover, navy under a bright blue one).
+ *
+ * Null until it has been read; cached by URL like [seedCache].
+ */
+@Composable
+fun rememberArtworkBottomRowColor(imageUrl: String?, artPx: Int = CARD_ART_PX): Color? {
+    val context = LocalPlatformContext.current
+    var colour by remember(imageUrl) { mutableStateOf(imageUrl?.let(bottomRowCache::get)) }
+    LaunchedEffect(imageUrl, artPx) {
+        if (imageUrl == null || colour != null) return@LaunchedEffect
+        val request = ImageRequest.Builder(context)
+            .data(imageUrl.artworkAt(artPx))
+            .size(PALETTE_PX)
+            .forPixelAccess()
+            .build()
+        val result = SingletonImageLoader.get(context).execute(request)
+        val bitmap = (result as? SuccessResult)?.image?.toImageBitmap() ?: return@LaunchedEffect
+        val found = withContext(Dispatchers.Default) { bitmap.bottomRowsColor() } ?: return@LaunchedEffect
+        bottomRowCache[imageUrl] = found
+        colour = found
+    }
+    return colour
+}
+
+private val bottomRowCache = object : LinkedHashMap<String, Color>(0, 0.75f, true) {
+    override fun removeEldestEntry(eldest: Map.Entry<String, Color>) = size > SEED_CACHE_ENTRIES
+}
+
+/** Mean of the bottom [BOTTOM_ROWS_BAND] of the picture, edge pixels only. */
+private fun ImageBitmap.bottomRowsColor(): Color? {
+    if (width <= 0 || height <= 0) return null
+    val band = (height * BOTTOM_ROWS_BAND).toInt().coerceIn(1, height)
+    val pixels = IntArray(width * band)
+    readPixels(pixels, startX = 0, startY = height - band, width = width, height = band)
+    var red = 0L
+    var green = 0L
+    var blue = 0L
+    pixels.forEach { pixel ->
+        red += (pixel shr 16) and 0xFF
+        green += (pixel shr 8) and 0xFF
+        blue += pixel and 0xFF
+    }
+    val count = pixels.size.coerceAtLeast(1)
+    return Color(red = (red / count).toInt(), green = (green / count).toInt(), blue = (blue / count).toInt())
+}
+
+/** Three rows of a 128px decode: the edge itself, not the picture above it. */
+private const val BOTTOM_ROWS_BAND = 0.025f
 
 /** Short: this is a surface settling into its colour, not an effect in itself. */
 private const val TINT_FADE_MS = 260
@@ -487,7 +547,8 @@ fun ArtworkPalette.withApplePageBackground(hex: String?): ArtworkPalette {
     )
 }
 
-private fun parseAppleHexColor(hex: String?): Color? {
+/** Apple's `#RRGGBB` colour, or null when [hex] isn't one. */
+fun parseAppleHexColor(hex: String?): Color? {
     val value = hex?.trim()?.removePrefix("#") ?: return null
     if (value.length != 6) return null
     val rgb = value.toLongOrNull(16) ?: return null

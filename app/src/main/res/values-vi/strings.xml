@@ -1570,4 +1570,25 @@
     <string name="motion_off">Tắt</string>
     <string name="motion_mode_subtitle">Đầy đủ, giảm hoặc tắt. Cài đặt chuyển động và pin của Android được tôn trọng.</string>
     <string name="motion_system_override">Chế độ giảm chuyển động của hệ thống hoặc Tiết kiệm pin đang giới hạn hoạt ảnh.</string>
+    <string name="favourite_songs">Bài hát yêu thích</string>
+    <string name="add_to_apple_music_playlist">Thêm vào playlist Apple Music</string>
+    <string name="add_to_youtube_music_playlist">Thêm vào playlist YouTube Music</string>
+    <string name="local_library">Trên máy</string>
+    <string name="local_all_songs">Tất cả bài hát</string>
+    <string name="local_add_folders">Thêm thư mục</string>
+    <string name="local_add_folders_hint">Chọn các thư mục trên điện thoại này có nhạc. Mỗi thư mục sẽ thành một playlist luôn hiển thị mọi bài hát bên trong.</string>
+    <string name="local_add_n_folders">Thêm %1$d</string>
+    <string name="local_folder_scanning">Đang tìm thư mục có nhạc…</string>
+    <string name="local_no_music_folders">Không tìm thấy thư mục nào có nhạc trên điện thoại này.</string>
+    <string name="local_folder_added">Đã thêm</string>
+    <string name="local_include_subfolders">Bao gồm thư mục con</string>
+    <string name="local_select_all">Chọn tất cả</string>
+    <string name="local_folder_kind">Thư mục · %1$s</string>
+    <string name="local_playlist_kind">Playlist · %1$s</string>
+    <string name="local_remove_folder">Xóa khỏi Trên máy</string>
+    <string name="local_rename_folder">Đổi tên</string>
+    <string name="local_folder_removed">Đã xóa “%1$s”. Các tệp không bị thay đổi.</string>
+    <string name="local_folders_added">Đã thêm %1$d thư mục</string>
+    <string name="local_folder_empty">Hiện không có bài hát nào trong thư mục này.</string>
+    <string name="local_rescan">Quét lại</string>
 </resources>

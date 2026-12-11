@@ -439,7 +439,8 @@ internal fun formatMilliseconds(value: Int): String = when {
 }
 
 internal fun formatSampleRate(value: Int): String = when {
-    value <= 0 -> "Auto (follow track)"
+    value == OUTPUT_RATE_FOLLOW_TRACK -> "Follow Track"
+    value <= 0 -> "Auto"
     value % 1_000 == 0 -> String.format(Locale.US, "%.0f kHz", value / 1_000f)
     else -> String.format(Locale.US, "%.1f kHz", value / 1_000f)
 }

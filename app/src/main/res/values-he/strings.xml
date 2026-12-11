@@ -1658,4 +1658,25 @@
     <string name="motion_off">כבויות</string>
     <string name="motion_mode_subtitle">מלאות, מופחתות או כבויות. הגדרות התנועה והסוללה של Android נשמרות.</string>
     <string name="motion_system_override">הפחתת תנועה או חיסכון בסוללה מגבילים כעת את האנימציות.</string>
+    <string name="favourite_songs">שירים מועדפים</string>
+    <string name="add_to_apple_music_playlist">הוספה לפלייליסט ב-Apple Music</string>
+    <string name="add_to_youtube_music_playlist">הוספה לפלייליסט ב-YouTube Music</string>
+    <string name="local_library">מקומי</string>
+    <string name="local_all_songs">כל השירים</string>
+    <string name="local_add_folders">הוספת תיקיות</string>
+    <string name="local_add_folders_hint">בחרו תיקיות בטלפון הזה שיש בהן מוזיקה. כל אחת תהפוך לפלייליסט שמציג תמיד את כל השירים שבה.</string>
+    <string name="local_add_n_folders">הוספת %1$d</string>
+    <string name="local_folder_scanning">מחפש תיקיות עם מוזיקה…</string>
+    <string name="local_no_music_folders">לא נמצאו בטלפון הזה תיקיות עם מוזיקה.</string>
+    <string name="local_folder_added">נוספה</string>
+    <string name="local_include_subfolders">כולל תיקיות משנה</string>
+    <string name="local_select_all">בחירת הכול</string>
+    <string name="local_folder_kind">תיקייה · %1$s</string>
+    <string name="local_playlist_kind">פלייליסט · %1$s</string>
+    <string name="local_remove_folder">הסרה ממקומי</string>
+    <string name="local_rename_folder">שינוי שם</string>
+    <string name="local_folder_removed">‏“%1$s” הוסרה. הקבצים לא שונו.</string>
+    <string name="local_folders_added">נוספו %1$d תיקיות</string>
+    <string name="local_folder_empty">אין כרגע שירים בתיקייה הזו.</string>
+    <string name="local_rescan">סריקה מחדש</string>
 </resources>

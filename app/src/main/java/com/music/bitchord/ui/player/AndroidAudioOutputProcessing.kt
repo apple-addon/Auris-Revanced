@@ -68,6 +68,11 @@ import com.music.bitchord.ui.reference.HiByMsebSurface
 import com.music.bitchord.ui.reference.HiByPresetAction
 import com.music.bitchord.ui.reference.MsebState
 import com.music.bitchord.ui.reference.PowerampEqHub
+import com.music.bitchord.ui.reference.PawsNameDialog
+import com.music.bitchord.ui.reference.PawsBuiltInPresets
+import com.music.bitchord.ui.reference.PawsEqStore
+import com.music.bitchord.ui.reference.PawsEqMenuAction
+import com.music.bitchord.ui.reference.PawsEqScreen
 import com.music.bitchord.ui.reference.PowerampEqLauncherTile
 import com.music.bitchord.ui.reference.PowerampEqState
 import com.music.bitchord.ui.reference.PowerampEqPage
@@ -305,6 +310,108 @@ fun AndroidAudioOutputProcessing(
         tags = setOf(AudioPresetTag.USER, if (poweramp.parametricMode) AudioPresetTag.PARAMETRIC else AudioPresetTag.GRAPHIC),
         previewGainsDb = poweramp.bands.map { it.gainDb },
     )
+    // The hub's own reading of the path: bit-perfect is the one mode where the
+    // controls are stored but not heard; everywhere else the exact app-side
+    // chain runs, whatever the native hosts are doing.
+    val pawsProcessing = when {
+        referenceMode == ReferenceEngineMode.BIT_PERFECT -> PowerampProcessingState.SAVED_ONLY
+        engineStatus.pawsOutputActive || engineStatus.hibyOutputActive || exactDspLive -> PowerampProcessingState.LIVE
+        else -> PowerampProcessingState.ARMED
+    }
+    val systemVolume by PlayerPlatform.host.volume.level.collectAsStateWithLifecycle()
+    var userPresetNames by remember { mutableStateOf(PawsEqStore.userPresetNames(context)) }
+    var saveAsDialog by remember { mutableStateOf(false) }
+    var renameUserPreset by remember { mutableStateOf<String?>(null) }
+    var restoreDefaultsDialog by remember { mutableStateOf(false) }
+    val pawsPresets = remember(userPresetNames, autoEqPresets, poweramp.parametricMode) {
+        buildList {
+            add(AudioPreset("mode:graphic", "Graphic", setOf(AudioPresetTag.USER, AudioPresetTag.GRAPHIC), subtitle = "Default Preset"))
+            add(AudioPreset("mode:parametric", "Parametric", setOf(AudioPresetTag.USER, AudioPresetTag.PARAMETRIC), subtitle = "Default Preset"))
+            userPresetNames.forEach { name ->
+                val stored = PawsEqStore.loadUserPreset(context, name)
+                add(
+                    AudioPreset(
+                        id = PawsEqStore.USER_ID_PREFIX + name,
+                        name = name,
+                        tags = setOf(
+                            AudioPresetTag.USER,
+                            if (stored?.parametricMode == true) AudioPresetTag.PARAMETRIC else AudioPresetTag.GRAPHIC,
+                        ),
+                        previewGainsDb = if (stored != null && !stored.parametricMode && stored.bands.size == 10) stored.bands.map { it.gainDb } else emptyList(),
+                    ),
+                )
+            }
+            PawsBuiltInPresets.ALL.forEach { builtIn ->
+                add(AudioPreset(builtIn.id, builtIn.name, setOf(AudioPresetTag.BUILT_IN, AudioPresetTag.GRAPHIC), previewGainsDb = builtIn.gainsDb))
+            }
+            addAll(autoEqPresets)
+        }
+    }
+
+    suspend fun presetState(preset: AudioPreset): PowerampEqState? = when {
+        preset.id.startsWith(PawsEqStore.USER_ID_PREFIX) -> PawsEqStore.loadUserPreset(context, preset.name)
+        preset.id.startsWith(PawsBuiltInPresets.ID_PREFIX) -> PawsBuiltInPresets.byId(preset.id)?.applyTo(poweramp)
+        else -> autoEqPresetRowId(preset.id)?.let { rowId ->
+            withContext(Dispatchers.IO) { runCatching { autoEqDb?.get(rowId) }.getOrNull() }?.toPowerampHubState(poweramp)
+        }
+    }
+
+    fun applyPawsPreset(preset: AudioPreset) {
+        when {
+            preset.id == "mode:graphic" -> {
+                AppSettings.setPowerampEqState(poweramp.copy(parametricMode = false), "Graphic")
+                powerampPresetId = preset.id
+            }
+            preset.id == "mode:parametric" -> {
+                AppSettings.setPowerampEqState(poweramp.copy(parametricMode = true), "Parametric")
+                powerampPresetId = preset.id
+            }
+            preset.id.startsWith(PawsEqStore.USER_ID_PREFIX) -> {
+                val stored = PawsEqStore.loadUserPreset(context, preset.name)
+                if (stored == null) toast("Preset could not be read") else {
+                    AppSettings.setPowerampEqState(stored.copy(volume = poweramp.volume), preset.name)
+                    powerampPresetId = preset.id
+                }
+            }
+            preset.id.startsWith(PawsBuiltInPresets.ID_PREFIX) -> {
+                PawsBuiltInPresets.byId(preset.id)?.let { builtIn ->
+                    AppSettings.setPowerampEqState(builtIn.applyTo(poweramp), builtIn.name)
+                    powerampPresetId = preset.id
+                }
+            }
+            else -> {
+                val rowId = autoEqPresetRowId(preset.id)
+                val db = autoEqDb
+                if (rowId == null || db == null) {
+                    toast("AutoEq database is not open")
+                } else {
+                    scope.launch {
+                        val loaded = withContext(Dispatchers.IO) { runCatching { db.get(rowId) }.getOrNull() }
+                        if (loaded != null) {
+                            AppSettings.setPowerampEqState(loaded.toPowerampHubState(poweramp), loaded.name)
+                            powerampPresetId = preset.id
+                        } else {
+                            toast("AutoEq preset could not be decoded")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val content = poweramp.toPeqPreset(powerampPresetName).let(PeqV1Codec::generateContent)
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray()) } ?: error("no stream")
+                }.isSuccess
+            }
+            toast(if (ok) "Preset exported" else "Export failed")
+        }
+    }
+
     val neutralMseb = AudioPreset("neutral", "Neutral", setOf(AudioPresetTag.BUILT_IN))
     val userMseb = AudioPreset("user", mseb.presetName, setOf(AudioPresetTag.USER))
 
@@ -340,144 +447,132 @@ fun AndroidAudioOutputProcessing(
             }
 
             when (editor) {
-                OutputEditor.POWERAMP -> {
-                    PowerampFullScreenTheme {
-                        ReferenceFullScreenDialog(
-                            title = "Poweramp EQ Hub",
-                            onDismissRequest = ::closeEditor,
-                        ) {
-                            EditorStatus(
-                                when (referenceMode) {
-                                    ReferenceEngineMode.POWERAMP ->
-                                        "Exact app-side EQ, tone, MSEB, reverb, compressor, limiter, balance, stereo and mono; volume uses Auris PCM gain."
-                                    ReferenceEngineMode.HIBY ->
-                                        "Exact app-side EQ, tone, MSEB, reverb, compressor, limiter, balance, stereo and mono feed the HiBy PCM output; volume uses Auris PCM gain."
-                                    ReferenceEngineMode.HYBRID ->
-                                        "Exact app-side EQ, tone, MSEB, reverb, compressor, limiter, balance, stereo and mono feed the HiBy PCM output without double EQ; volume uses Auris PCM gain."
-                                    ReferenceEngineMode.BIT_PERFECT ->
-                                        "Bit-perfect bypasses DSP. Editor choices are saved but are not processing audio."
-                                } + (autoEqStatus?.let { " AutoEq: $it." } ?: ""),
-                            )
-                            PowerampEqHub(
-                                state = poweramp,
-                                uiState = powerampUi,
-                                presets = listOf(userPoweramp, flatPoweramp) + autoEqPresets,
-                                selectedPresetId = powerampPresetId,
-                                processing = powerampProcessing,
-                                processingDetail = powerampProcessingDetail,
-                                responsePreviewFor = autoEqPreviewLoader,
-                                onStateChange = { next ->
-                                    val volumeChanged = next.volume != poweramp.volume
-                                    AppSettings.setPowerampEqState(next)
-                                    if (volumeChanged) {
-                                        // This dial is the same listener level as
-                                        // the player bar. Route it through the
-                                        // host so the system stream, the bar and
-                                        // the app gain move together; otherwise
-                                        // the system observer reads the old
-                                        // stream level and undoes the knob.
-                                        PlayerPlatform.host.volume.set(next.volume)
-                                    }
-                                },
-                                onUiStateChange = { powerampUi = it },
-                                onPresetSelected = { preset ->
-                                    powerampPresetId = preset.id
-                                    if (preset.id == "flat") {
-                                        AppSettings.setPowerampEqState(poweramp.copy(
-                                            preampDb = 0f,
-                                            bands = PowerampEqDefaults.bands,
-                                            bassGain = 0f,
-                                            trebleGain = 0f,
-                                        ))
-                                    } else {
-                                        val rowId = autoEqPresetRowId(preset.id)
-                                        if (rowId != null) {
-                                            val db = autoEqDb
-                                            if (db == null) {
-                                                toast("AutoEq database is not open")
-                                            } else {
-                                                scope.launch {
-                                                    val loaded = withContext(Dispatchers.IO) {
-                                                        runCatching { db.get(rowId) }.getOrNull()
-                                                    }
-                                                    if (loaded != null) {
-                                                        AppSettings.setPowerampEqState(
-                                                            loaded.toPowerampHubState(poweramp),
-                                                            loaded.name,
-                                                        )
-                                                    } else {
-                                                        toast("AutoEq preset could not be decoded")
-                                                    }
-                                                }
-                                            }
+                OutputEditor.POWERAMP, OutputEditor.MSEB -> {
+                    PawsEqScreen(
+                        // The Volume knob is the listener's real level, the one
+                        // the player bar and the hardware keys move — not the
+                        // copy stored in the EQ snapshot, which goes stale.
+                        state = poweramp.copy(volume = systemVolume),
+                        mseb = mseb,
+                        initialPage = if (editor == OutputEditor.MSEB) PowerampEqPage.MSEB else powerampUi.page,
+                        presetName = powerampPresetName,
+                        presets = pawsPresets,
+                        selectedPresetId = powerampPresetId,
+                        processing = pawsProcessing,
+                        openPresets = powerampUi.presetsVisible,
+                        onStateChange = { next ->
+                            if (next.volume != systemVolume) {
+                                // The dial is the listener's level: the system stream,
+                                // and so the player bar, follow it. Nothing else moved.
+                                PlayerPlatform.host.volume.set(next.volume)
+                            } else {
+                                val saved = next.copy(volume = poweramp.volume)
+                                AppSettings.setPowerampEqState(saved)
+                                // Auto Save: the selected user preset follows the edit.
+                                if (AppSettings.audiophileAudioState.value.equalizer.autoSave &&
+                                    powerampPresetName in userPresetNames
+                                ) {
+                                    PawsEqStore.saveUserPreset(context, powerampPresetName, AppSettings.powerampEqState.value)
+                                }
+                            }
+                        },
+                        onMsebChange = AppSettings::setHibyMsebState,
+                        onPresetSelected = ::applyPawsPreset,
+                        onPresetAction = { action, preset ->
+                            when (action) {
+                                ReferencePresetAction.SHARE -> {
+                                    if (preset == null || preset.id == powerampPresetId) sharePoweramp()
+                                    else scope.launch {
+                                        presetState(preset)?.let { s ->
+                                            shareText(s.toPeqPreset(preset.name).let(PeqV1Codec::generateContent), "Share ${preset.name}")
                                         }
                                     }
-                                },
-                                onPresetAction = { action, _ ->
-                                    when (action) {
-                                        ReferencePresetAction.SAVE, ReferencePresetAction.DUPLICATE -> {
-                                            AppSettings.setPowerampEqState(poweramp, powerampPresetName)
-                                            powerampPresetId = "user"
-                                            toast("Poweramp preset saved")
-                                        }
-                                        ReferencePresetAction.IMPORT -> import(OutputEditor.POWERAMP)
-                                        ReferencePresetAction.SHARE -> sharePoweramp()
-                                        ReferencePresetAction.RENAME -> renamePoweramp = true
-                                        ReferencePresetAction.DELETE, ReferencePresetAction.RESET -> {
-                                            // Reset is Flat: metadata becomes Flat and no user
-                                            // preset identity survives the reset.
-                                            AppSettings.setPowerampEqState(
-                                                PowerampEqState(),
-                                                PowerampPresetIdentity.FLAT_NAME,
-                                            )
-                                            powerampPresetId = PowerampPresetIdentity.FLAT_ID
-                                        }
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-                OutputEditor.MSEB -> {
-                    ProviderAudioTheme(provider = providerAxes.ui, surface = ProviderAudioSurface.MSEB) {
-                        ReferenceFullScreenDialog(
-                            title = "HiBy MSEB",
-                            onDismissRequest = ::closeEditor,
-                        ) {
-                            EditorStatus(
-                                // MSEB is the exact app-side cascade on every
-                                // PCM route. The native HiBy DspUtil host is not
-                                // the thing processing it, so its load state is
-                                // not a useful status here.
-                                "Exact app-side MSEB · 64-bit RBJ cascade. " +
-                                    "Live changes apply to the current PCM path.",
-                            )
-                            HiByMsebSurface(
-                                state = mseb,
-                                presets = listOf(userMseb, neutralMseb),
-                                onStateChange = AppSettings::setHibyMsebState,
-                                onPresetSelected = { preset ->
-                                    if (preset.id == "neutral") {
-                                        AppSettings.setHibyMsebState(MsebState(enabled = mseb.enabled, presetName = "Neutral"))
-                                    }
-                                },
-                                onAction = { action ->
-                                    when (action) {
-                                        HiByPresetAction.SAVE -> {
-                                            AppSettings.setHibyMsebState(mseb.copy(presetName = "User preset"))
-                                            toast("MSEB preset saved")
-                                        }
-                                        HiByPresetAction.IMPORT -> import(OutputEditor.MSEB)
-                                        HiByPresetAction.SHARE -> shareMseb()
-                                    }
-                                },
-                            )
-                        }
-                    }
+                                }
+                                ReferencePresetAction.RENAME -> preset?.let { renameUserPreset = it.name }
+                                ReferencePresetAction.DELETE -> preset?.takeIf { it.id.startsWith(PawsEqStore.USER_ID_PREFIX) }?.let {
+                                    PawsEqStore.deleteUserPreset(context, it.name)
+                                    userPresetNames = PawsEqStore.userPresetNames(context)
+                                }
+                                ReferencePresetAction.SAVE, ReferencePresetAction.DUPLICATE -> saveAsDialog = true
+                                ReferencePresetAction.IMPORT -> import(OutputEditor.POWERAMP)
+                                ReferencePresetAction.RESET -> restoreDefaultsDialog = true
+                            }
+                        },
+                        onMenu = { action ->
+                            when (action) {
+                                PawsEqMenuAction.SAVE_ASSIGN -> saveAsDialog = true
+                                PawsEqMenuAction.RENAME -> renamePoweramp = true
+                                PawsEqMenuAction.SHARE -> sharePoweramp()
+                                PawsEqMenuAction.EXPORT -> exportLauncher.launch(
+                                    powerampPresetName.replace(Regex("[^A-Za-z0-9 _.-]+"), "_").ifBlank { "preset" } + ".txt",
+                                )
+                                PawsEqMenuAction.IMPORT -> import(OutputEditor.POWERAMP)
+                                PawsEqMenuAction.RESTORE_DEFAULTS -> restoreDefaultsDialog = true
+                            }
+                        },
+                        onMsebAction = { action ->
+                            when (action) {
+                                HiByPresetAction.SAVE -> {
+                                    AppSettings.setHibyMsebState(mseb.copy(presetName = "User preset"))
+                                    toast("MSEB preset saved")
+                                }
+                                HiByPresetAction.IMPORT -> import(OutputEditor.MSEB)
+                                HiByPresetAction.SHARE -> shareMseb()
+                            }
+                        },
+                        onClose = ::closeEditor,
+                        responsePreviewFor = autoEqPreviewLoader,
+                    )
                 }
                 OutputEditor.NONE -> Unit
             }
         }
+    }
+
+    if (saveAsDialog) {
+        PawsNameDialog("Save/Assign preset", powerampPresetName.takeUnless { it == "Graphic" || it == "Parametric" } ?: "My preset", { saveAsDialog = false }) { name ->
+            PawsEqStore.saveUserPreset(context, name, poweramp)
+            userPresetNames = PawsEqStore.userPresetNames(context)
+            AppSettings.setPowerampEqState(poweramp, name)
+            powerampPresetId = PawsEqStore.USER_ID_PREFIX + name
+            toast("Saved \"$name\"")
+        }
+    }
+    renameUserPreset?.let { from ->
+        PawsNameDialog("Rename preset", from, { renameUserPreset = null }) { to ->
+            PawsEqStore.renameUserPreset(context, from, to)
+            userPresetNames = PawsEqStore.userPresetNames(context)
+            if (powerampPresetId == PawsEqStore.USER_ID_PREFIX + from) {
+                AppSettings.setPowerampEqState(poweramp, to)
+                powerampPresetId = PawsEqStore.USER_ID_PREFIX + to
+            }
+        }
+    }
+    if (restoreDefaultsDialog) {
+        AlertDialog(
+            onDismissRequest = { restoreDefaultsDialog = false },
+            containerColor = androidx.compose.ui.graphics.Color(0xFF1E1E1E),
+            title = { Text("Restore Defaults") },
+            text = { Text("The equalizer returns to Flat: all band gains, preamp and tone are reset to zero.") },
+            dismissButton = { TextButton(onClick = { restoreDefaultsDialog = false }) { Text("Cancel") } },
+            confirmButton = {
+                TextButton(onClick = {
+                    restoreDefaultsDialog = false
+                    AppSettings.setPowerampEqState(
+                        poweramp.copy(
+                            preampDb = 0f,
+                            bands = if (poweramp.parametricMode) poweramp.bands.map { it.copy(gainDb = 0f) } else PowerampEqDefaults.bands,
+                            leftBands = null,
+                            rightBands = null,
+                            bassGain = 0f,
+                            trebleGain = 0f,
+                        ),
+                        PowerampPresetIdentity.FLAT_NAME,
+                    )
+                    powerampPresetId = PawsBuiltInPresets.ID_PREFIX + "Flat"
+                }) { Text("Restore Defaults") }
+            },
+        )
     }
 
     if (renamePoweramp || renameMseb) {
@@ -502,7 +597,14 @@ fun AndroidAudioOutputProcessing(
                     val clean = name.trim()
                     if (clean.isNotEmpty()) {
                         when {
-                            renamePoweramp -> AppSettings.setPowerampEqState(poweramp, clean)
+                            renamePoweramp -> {
+                                if (powerampPresetId.startsWith(PawsEqStore.USER_ID_PREFIX)) {
+                                    PawsEqStore.renameUserPreset(context, powerampPresetName, clean)
+                                    userPresetNames = PawsEqStore.userPresetNames(context)
+                                    powerampPresetId = PawsEqStore.USER_ID_PREFIX + clean
+                                }
+                                AppSettings.setPowerampEqState(poweramp, clean)
+                            }
                             renameMseb -> AppSettings.setHibyMsebState(mseb.copy(presetName = clean))
                         }
                     }

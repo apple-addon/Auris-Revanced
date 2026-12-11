@@ -77,6 +77,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
@@ -269,6 +270,8 @@ import com.music.bitchord.ui.components.DownloadManagerSheet
 import com.music.bitchord.ui.components.PlaylistPickerSheet
 import com.music.bitchord.ui.components.PodcastEpisodeSheet
 import com.music.bitchord.ui.components.FolderPickerSheet
+import com.music.bitchord.ui.components.LocalFolderMenuSheet
+import com.music.bitchord.ui.components.LocalFolderPickerSheet
 import com.music.bitchord.ui.components.ReorderPlaylistSheet
 import com.music.bitchord.ui.components.LongPressOrigin
 import com.music.bitchord.ui.components.SongActionsPresentation
@@ -2427,6 +2430,7 @@ private fun BitChordApp(
                     title = item.title,
                     subtitle = item.subtitle,
                     thumbnailUrl = item.thumbnailUrl,
+                    mosaicArtworkUrls = item.mosaicArtworkUrls,
                     type = type ?: BrowseType.OTHER,
                     downloadId = downloadIdFor(id),
                 ),
@@ -2649,6 +2653,7 @@ private fun BitChordApp(
         if (granted) {
             viewModel.reloadLocalDetail("local:all")
             viewModel.reloadLocalDetail("local:downloads")
+            viewModel.refreshLocalLibraryPage(rescan = true)
             viewModel.loadLibrarySongs()
         } else {
             Toast.makeText(context, context.getString(R.string.storage_required_read), Toast.LENGTH_SHORT).show()
@@ -3238,8 +3243,12 @@ private fun BitChordApp(
             repeatMode = player.repeatMode,
             shuffleEnabled = shuffleEnabled,
             autoplayEnabled = autoplayEnabled,
-            signedIn = signedIn,
-            likeStatus = likeStatuses[song.videoId] ?: LikeStatus.INDIFFERENT,
+            // The star always has somewhere to go: Apple's ratings through
+            // the addon, YouTube's with an account, and otherwise the
+            // device's own Favourite Songs — so it is always shown.
+            signedIn = true,
+            likeStatus = likeStatuses[song.videoId]
+                ?: if (localPlaylists.hasFavourite(song.videoId)) LikeStatus.LIKE else LikeStatus.INDIFFERENT,
             onToggleLike = { viewModel.toggleLike(song) },
             // The service owns both the queue and the Shuffle state. Keeping
             // the toggle on that side prevents the UI from changing the icon
@@ -3841,7 +3850,12 @@ private fun BitChordApp(
                 song = song,
                 presentation = presentation,
                 signedIn = signedInState.value,
-                likeStatus = likeStatusesState.value[song.videoId] ?: LikeStatus.INDIFFERENT,
+                likeStatus = likeStatusesState.value[song.videoId]
+                    ?: if (localPlaylists.hasFavourite(song.videoId)) LikeStatus.LIKE else LikeStatus.INDIFFERENT,
+                // The star always lands somewhere: Apple, YouTube, or the
+                // device's Favourite Songs.
+                canFavourite = true,
+                appleAccount = providerAxes.source == com.music.bitchord.data.settings.MusicProvider.APPLE,
                 onPlayNext = { playNext(song); sheets.songMenu.song = null },
                 onAddToQueue = { addToQueue(song); sheets.songMenu.song = null },
                 onStartRadio = { startRadio(song); sheets.songMenu.song = null },
@@ -4611,8 +4625,18 @@ private fun BitChordApp(
                         detail.type == BrowseType.ARTIST) &&
                     !isLocalDetail && !sheets.showDiscord && !sheets.showHistory && !sheets.showFlow && !nav.showSettings &&
                     !nav.showAccountScrobbling && !nav.showSources && !nav.showListenTogether && !nav.showEqualizer && !nav.showReplay
+                // An Apple release page is filled flat with its wash, not its
+                // palette background: fading to the background drew a darker
+                // strip in another shade at the top and bottom of the page.
+                val appleFill = detail?.takeIf { it.appleCatalogue }
+                    ?.let { com.music.bitchord.ui.components.PagePalettes.byBrowseId[it.browseId]?.background }
+                // The open Apple page's fill this frame, mid-fade included.
+                val liveDetailId = detail?.takeIf { isDetailVisible && it.appleCatalogue }?.browseId
+                val liveChromeColor: () -> Color? = {
+                    liveDetailId?.let { com.music.bitchord.ui.components.PagePalettes.liveFill[it] }
+                }
                 val chromePageColor = if (isDetailVisible) {
-                    detailPalette.background
+                    appleFill ?: detailPalette.background
                 } else {
                     MaterialTheme.colorScheme.background
                 }
@@ -4661,6 +4685,7 @@ private fun BitChordApp(
                 }
                 BottomFadeScrim(
                     pageColor = chromePageColor,
+                    livePageColor = { liveChromeColor() },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .rotate(180f)
@@ -4923,6 +4948,53 @@ private fun BitChordApp(
                                 id.startsWith(com.music.bitchord.data.apple.AppleSources.GENRE_PREFIX) ||
                                     id.startsWith(com.music.bitchord.data.apple.AppleSources.CURATOR_PREFIX)
                             } == true
+                            // A library category (Playlists, Albums, …): Apple
+                            // keeps its sort up here, beside ⋮, and Playlists
+                            // has a "new playlist" button before it.
+                            if (detail != null && appleNonSongCategory) {
+                                val categoryCollection = detail.browseId.removePrefix("apple:library:")
+                                if (categoryCollection == "playlists") {
+                                    IconButton(onClick = { sheets.newApplePlaylistOpen = true }) {
+                                        Icon(
+                                            Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                            contentDescription = stringResource(R.string.new_playlist),
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                }
+                                val categorySorts = com.music.bitchord.ui.screens.appleLibrarySortOptions(categoryCollection)
+                                if (categorySorts.isNotEmpty()) {
+                                    Box {
+                                        var categorySortOpen by remember { mutableStateOf(false) }
+                                        IconButton(onClick = { categorySortOpen = true }) {
+                                            Icon(
+                                                Icons.Rounded.Sort,
+                                                contentDescription = stringResource(R.string.sort_library),
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                        val chosen = com.music.bitchord.ui.screens.AppleLibrarySortState.byRequest[detail.requestId]
+                                            ?: com.music.bitchord.ui.screens.AppleLibraryShelfSort.DEFAULT
+                                        DropdownMenu(
+                                            expanded = categorySortOpen,
+                                            onDismissRequest = { categorySortOpen = false },
+                                        ) {
+                                            categorySorts.forEach { option ->
+                                                DropdownMenuItem(
+                                                    text = { Text(com.music.bitchord.ui.screens.appleLibrarySortLabel(option)) },
+                                                    trailingIcon = if (option == chosen) {
+                                                        { Icon(Icons.Rounded.Check, contentDescription = null) }
+                                                    } else null,
+                                                    onClick = {
+                                                        com.music.bitchord.ui.screens.AppleLibrarySortState.byRequest[detail.requestId] = option
+                                                        categorySortOpen = false
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             if (detail != null && !isLocalDetail && detail.type != BrowseType.ARTIST &&
                                 !appleNonSongCategory && !appleEditorialPage
                             ) {
@@ -4990,6 +5062,7 @@ private fun BitChordApp(
                     // easing out of it and into this, so this is what is actually
                     // under the tab bar.
                     pageColor = chromePageColor,
+                    livePageColor = { liveChromeColor() },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
 
@@ -6338,7 +6411,14 @@ private fun RootPage(
                             title = item.title,
                             subtitle = item.subtitle,
                             thumbnailUrl = item.thumbnailUrl,
-                            type = BrowseType.ALBUM,
+                            // Library › Local's rows: the phone's own
+                            // playlists are playlists, and All Songs,
+                            // Downloaded and folders are device folders.
+                            type = when {
+                                id.startsWith(Downloads.PLAYLIST_PREFIX) -> BrowseType.PLAYLIST
+                                id.startsWith("local:") -> BrowseType.OTHER
+                                else -> BrowseType.ALBUM
+                            },
                         )
                     }
                 }
@@ -6363,7 +6443,22 @@ private fun RootPage(
             onConcertTicket = { url ->
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
             },
-            onSectionItemLongPress = pageActions.onBrowseLongPress,
+            // A folder on Library › Local has its own menu: play, shuffle,
+            // rename, remove. Everything else keeps the usual one.
+            onSectionItemLongPress = { item ->
+                if (item.browseId?.startsWith(com.music.bitchord.data.FolderPlaylist.PREFIX) == true) {
+                    sheets.localFolderMenu = item
+                } else {
+                    pageActions.onBrowseLongPress(item)
+                }
+            },
+            onAddLocalFolders = { sheets.addingLocalFolders = true },
+            onPlayLibraryCollection = { collection, shuffle ->
+                viewModel.appleLibrarySongs(collection) { songs ->
+                    if (shuffle) pageActions.playBrowsePageShuffled(page, songs)
+                    else pageActions.playBrowsePage(page, songs, 0)
+                }
+            },
             // The page's own tracks, so the sheet has them already and
             // Play, Shuffle and Open are the buttons beside the one that
             // opened it rather than rows on it. Download is the other
@@ -6372,11 +6467,18 @@ private fun RootPage(
             // arrive stamped with the album they came off, which is what
             // the download record groups them under.
             onMore = { songs ->
+                // A button, not a hold: the sheet, never a popup for a card
+                // held earlier and left behind as the origin.
+                sheets.browseMenu.origin = null
+                sheets.browseMenu.renameInSheet = false
                 sheets.browseMenu.target = BrowseTarget(
                     browseId = page.browseId,
                     title = page.title,
                     subtitle = page.subtitle,
                     thumbnailUrl = page.thumbnailUrl,
+                    // The 2×2 of its own songs the page header shows when
+                    // Apple only has a generated placeholder for it.
+                    mosaicArtworkUrls = com.music.bitchord.ui.screens.placeholderMosaic(page.thumbnailUrl, songs),
                     type = page.type,
                     songs = songs.map(withAlbum),
                     fromCard = false,
@@ -7405,13 +7507,22 @@ private fun RootOverlays(
     // The player's own three-dot menu is not here: it hangs off the
     // button, in the sheet's window, so it is drawn with the player.
     sheets.songMenu.song?.takeIf { sheets.songMenu.origin == null && !sheets.songMenu.fromPlayer }?.let { song ->
+        val songSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { sheets.songMenu.song = null },
+            sheetState = songSheetState,
+            // Back slides the sheet down, as a swipe does, rather than
+            // Material's predictive-back shrink towards the edge.
+            properties = androidx.compose.material3.ModalBottomSheetProperties(shouldDismissOnBackPress = false),
             // The sheet paints itself in the track's own colours, corners
             // and drag handle included — see SongActionsSheet.
             containerColor = Color.Transparent,
             dragHandle = null,
+            // The sheet's colour runs on under the navigation bar; its rows
+            // keep clear of it themselves (TintedSheet).
+            contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0) },
         ) {
+            SheetSlideDownOnBack(songSheetState) { sheets.songMenu.song = null }
             songMenuBody(song, SongActionsPresentation.Sheet)
         }
     }
@@ -7706,7 +7817,134 @@ private fun RootOverlays(
         }
     }
 
-    // ---- Add to folder / new folder ----
+    // ---- Library › Playlists: a new, empty Apple playlist ----
+    if (sheets.newApplePlaylistOpen) {
+        var name by remember { mutableStateOf("") }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { sheets.newApplePlaylistOpen = false },
+            title = { Text(stringResource(R.string.new_playlist)) },
+            text = {
+                androidx.compose.material3.OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.playlist_name)) },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = name.isNotBlank(),
+                    onClick = {
+                        val title = name.trim()
+                        sheets.newApplePlaylistOpen = false
+                        viewModel.createEmptyApplePlaylist(title) { ok ->
+                            if (!ok) showQueueNotice(context.getString(R.string.failed))
+                        }
+                    },
+                ) { Text(stringResource(R.string.new_playlist)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { sheets.newApplePlaylistOpen = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    // ---- Library › Local: add folders, and a folder's own menu ----
+    if (sheets.addingLocalFolders) {
+        var permissionTick by remember { mutableIntStateOf(0) }
+        val askPermission = rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { granted -> if (granted) permissionTick++ }
+        var musicFolders by remember { mutableStateOf<List<LocalMediaRepository.MusicFolder>?>(null) }
+        var pickerMessage by remember { mutableStateOf<String?>(null) }
+        var rescan by remember { mutableIntStateOf(0) }
+        val addedFolders by com.music.bitchord.data.LocalFolderPlaylists.folders.collectAsStateWithLifecycle()
+        LaunchedEffect(permissionTick, rescan) {
+            if (!LocalMediaRepository.hasStoragePermission(context)) {
+                pickerMessage = context.getString(R.string.storage_required_read)
+                askPermission.launch(
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        Manifest.permission.READ_MEDIA_AUDIO
+                    } else {
+                        Manifest.permission.READ_EXTERNAL_STORAGE
+                    },
+                )
+                return@LaunchedEffect
+            }
+            pickerMessage = null
+            musicFolders = null
+            if (rescan > 0) LocalMediaRepository.invalidateLocalMusicCache()
+            musicFolders = LocalMediaRepository.musicFolders(LocalMediaRepository.getLocalMusic(context))
+        }
+        ModalBottomSheet(
+            onDismissRequest = { sheets.addingLocalFolders = false },
+            containerColor = MaterialTheme.colorScheme.background,
+        ) {
+            LocalFolderPickerSheet(
+                folders = musicFolders,
+                message = pickerMessage,
+                alreadyAdded = addedFolders.mapTo(HashSet()) { it.path },
+                onAdd = { paths, includeSubfolders ->
+                    val added = com.music.bitchord.data.LocalFolderPlaylists.add(paths, includeSubfolders)
+                    if (added > 0) {
+                        showQueueNotice(
+                            if (added == 1) {
+                                context.getString(R.string.track_added_to_folder, java.io.File(paths.first()).name)
+                            } else {
+                                context.getString(R.string.local_folders_added, added)
+                            },
+                        )
+                    }
+                    sheets.addingLocalFolders = false
+                },
+                onRescan = { rescan++ },
+            )
+        }
+    }
+    sheets.localFolderMenu?.let { item ->
+        val path = com.music.bitchord.data.FolderPlaylist.pathOf(item.browseId)
+        val folder = path?.let(com.music.bitchord.data.LocalFolderPlaylists::find)
+        val close = { sheets.localFolderMenu = null }
+        if (folder == null) {
+            close()
+        } else {
+            val playFolder: (Boolean) -> Unit = { shuffled ->
+                scope.launch {
+                    val songs = LocalMediaRepository.getLocalMusic(context).filter(folder::holds)
+                    if (songs.isEmpty()) {
+                        showQueueNotice(context.getString(R.string.local_folder_empty))
+                    } else {
+                        if (shuffled) QueueShuffle.enableForNextQueue()
+                        tracks.play(songs, if (shuffled) songs.indices.random() else 0)
+                    }
+                }
+                close()
+            }
+            ModalBottomSheet(
+                onDismissRequest = close,
+                containerColor = MaterialTheme.colorScheme.background,
+            ) {
+                LocalFolderMenuSheet(
+                    title = folder.name,
+                    onPlay = { playFolder(false) },
+                    onShuffle = { playFolder(true) },
+                    onRename = { name ->
+                        com.music.bitchord.data.LocalFolderPlaylists.rename(folder.path, name)
+                        close()
+                    },
+                    onRemove = {
+                        com.music.bitchord.data.LocalFolderPlaylists.remove(folder.path)
+                        showQueueNotice(context.getString(R.string.local_folder_removed, folder.name))
+                        close()
+                    },
+                )
+            }
+        }
+    }
+
+    // ---- Add to Playlist (the device's own) / New Playlist ----
     // The same shape as the playlist picker above, for the same reason: a
     // list of folders and a way to make another are one decision.
     // `creatingFolder` opens it straight onto the form, which is what the
@@ -7724,6 +7962,7 @@ private fun RootOverlays(
             FolderPickerSheet(
                 folders = localPlaylists.filter { it.isFolder },
                 startCreating = target == null,
+                songId = target?.videoId,
                 onAdd = { picked ->
                     target?.let { song ->
                         var added = 0
@@ -8073,10 +8312,18 @@ private fun RootOverlays(
         )
     }
     sheets.browseMenu.target?.takeIf { sheets.browseMenu.origin == null }?.let { target ->
+        val browseSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { sheets.browseMenu.target = null },
-            containerColor = MaterialTheme.colorScheme.background,
+            // Opens whole, not parked at half height, and paints itself in
+            // the release's own colours like the track sheet does.
+            sheetState = browseSheetState,
+            properties = androidx.compose.material3.ModalBottomSheetProperties(shouldDismissOnBackPress = false),
+            containerColor = Color.Transparent,
+            dragHandle = null,
+            contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0) },
         ) {
+            SheetSlideDownOnBack(browseSheetState) { sheets.browseMenu.target = null }
             browseMenuBody(target, SongActionsPresentation.Sheet)
         }
     }
@@ -8945,6 +9192,8 @@ internal class RootSheets {
     var libraryShowAll by mutableStateOf<HomeShelf?>(null)
     var detailActiveShelf by mutableStateOf<HomeShelf?>(null)
     var librarySortMenuOpen by mutableStateOf(false)
+    /** Library › Playlists' "new playlist" name dialog. */
+    var newApplePlaylistOpen by mutableStateOf(false)
     var showLyricsSources by mutableStateOf(false)
     var showAppLanguage by mutableStateOf(false)
     var showTranslationLanguage by mutableStateOf(false)
@@ -9012,6 +9261,10 @@ internal class RootSheets {
     // The picker opened from the Library's "+" tile, where there is no track
     // and making the folder is the whole errand.
     var creatingFolder by mutableStateOf(false)
+    /** Library › Local's "+": the phone's music folders to add as playlists. */
+    var addingLocalFolders by mutableStateOf(false)
+    /** The folder held on Library › Local, whose menu is open. */
+    var localFolderMenu by mutableStateOf<ShelfItem?>(null)
     var showSpotifyImportDialog by mutableStateOf(false)
     /** The album / playlist menu — see [BrowseMenu]. */
     val browseMenu = BrowseMenu()
@@ -9266,6 +9519,13 @@ private fun SongSort.localizedLabel(): String = when (this) {
     SongSort.ARTIST_ASC -> stringResource(R.string.artists)
 }
 
+/** Whether [videoId] is in the device's own Favourite Songs. */
+private fun List<com.music.bitchord.data.spotify.LocalPlaylist>.hasFavourite(videoId: String): Boolean =
+    any { p ->
+        p.id == com.music.bitchord.data.spotify.LocalPlaylistStore.FAVOURITES_ID &&
+            p.songs.any { it.videoId == videoId }
+    }
+
 /**
  * Whether this page id is one of the two device folders — `local:downloads` and
  * `local:all`, the tabbed Songs / Artists / Albums view.
@@ -9516,3 +9776,19 @@ private fun coverImageUpload(context: Context, uri: Uri): Pair<ByteArray, String
     }
     bytes to mime
 }.getOrNull()
+
+/**
+ * Back on a menu sheet: the sheet slides down off the screen and then closes,
+ * the same motion as swiping it away.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SheetSlideDownOnBack(
+    state: androidx.compose.material3.SheetState,
+    onClosed: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    androidx.activity.compose.BackHandler {
+        scope.launch { state.hide() }.invokeOnCompletion { onClosed() }
+    }
+}

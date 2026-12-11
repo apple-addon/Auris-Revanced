@@ -17,7 +17,8 @@ class AudiophileAudioReducerTest {
         assertEquals(400, state.shortManualCrossfadeLengthMs)
         assertTrue(state.fadeOnPlayPauseStop)
         assertEquals(400, state.playPauseStopFadeLengthMs)
-        assertFalse(state.fadeOnSeek)
+        assertTrue(state.fadeOnSeek) // fade.xml: fade_seek defaultValue="true"
+        assertEquals(0, state.silenceBetweenTracksMs)
         assertEquals(100, state.seekFadeLengthMs)
         assertTrue(state.gaplessEnabled)
         assertTrue(state.cutSilenceEnabled)
@@ -397,7 +398,7 @@ class AudiophileAudioReducerTest {
         assertEquals(0, profile.sampleRateHz)
         assertEquals(OutputSampleFormat.AUTO, profile.sampleFormat)
         assertEquals(OutputBufferPreset.NORMAL, profile.bufferPreset)
-        assertEquals(100, profile.bufferMs)
+        assertEquals(50, profile.bufferMs)
         assertFalse(profile.noDvc)
         assertFalse(profile.noHeadroomGain)
         assertFalse(profile.noEquTone)

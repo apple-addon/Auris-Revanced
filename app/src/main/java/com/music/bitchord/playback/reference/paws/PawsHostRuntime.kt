@@ -1042,6 +1042,17 @@ class PawsHostRuntime(
         // X=1/15 and made a 100% tone knob about 0.8 dB.
         setGain.invoke(bass, controls.bassGain * TONE_MAX_DB)
         setGain.invoke(treble, controls.trebleGain * TONE_MAX_DB)
+        // Settings › Equalizer › Tone: vendor Band.X(int) is the frequency
+        // and Band.K(float) the Q, as the vendor Tone page (gq1) sets them.
+        runCatching {
+            val tone = com.music.bitchord.data.settings.AppSettings.audiophileAudioState.value.equalizer
+            val setFreq = bandClass.getMethod("X", Int::class.javaPrimitiveType)
+            val setQ = bandClass.getMethod("K", Float::class.javaPrimitiveType)
+            setFreq.invoke(bass, tone.toneBassHz)
+            setQ.invoke(bass, tone.toneBassQ)
+            setFreq.invoke(treble, tone.toneTrebleHz)
+            setQ.invoke(treble, tone.toneTrebleQ)
+        }.onFailure { PawsTrace.event("PAWS.EQ", "tone freq/Q not applied: ${it.message}") }
         val full = ArrayList<PawsEqBand>(controls.bands.size + 2)
         full += toneBand(bass, controls.toneEnabled, enabledField, controls.bassGain * TONE_MAX_DB)
         full += toneBand(treble, controls.toneEnabled, enabledField, controls.trebleGain * TONE_MAX_DB)
@@ -1103,7 +1114,7 @@ class PawsHostRuntime(
         val pluginId = dspi.javaClass.getField("id").getInt(dspi)
         val structure = PawsDspMessages.eqStructure(pluginId, bands)
         val gains = PawsDspMessages.eqGains(pluginId, bands)
-        val flags = 1 or (if (bands.any { it.parametric }) 2 else 0)
+        val flags = PawsDspMessages.eqFlags(bands)
         PawsTrace.event(
             "PAWS.EQ",
             "send 0x14 plugin=$pluginId bands=${bands.size} flags=$flags " +

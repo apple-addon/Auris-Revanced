@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -53,6 +54,8 @@ import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbDownOffAlt
 import androidx.compose.material.icons.rounded.Tune
@@ -138,6 +141,10 @@ fun SongActionsSheet(
     song: Song,
     signedIn: Boolean,
     likeStatus: LikeStatus,
+    /** Whether the star can be recorded somewhere for this row, account or not. */
+    canFavourite: Boolean = false,
+    /** Whether the account playlists are Apple's, reachable through the addon. */
+    appleAccount: Boolean = false,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onStartRadio: () -> Unit,
@@ -340,14 +347,22 @@ fun SongActionsSheet(
             GroupSeparator(palette)
         }
 
-        if (signedIn && !isOffline) {
+        // Apple's order: the star, then Add to Playlist, then the rest.
+        //
+        // The star has somewhere to go for every row — Apple's ratings, a
+        // YouTube account, or the device's own Favourite Songs — so it is
+        // offered whenever the host says it can be ([canFavourite]).
+        val accountWrites = signedIn && !isOffline
+        if (canFavourite || accountWrites) {
             ActionRow(
-                icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                icon = if (liked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                 label = if (liked) stringResource(R.string.remove_from_liked) else stringResource(R.string.like),
                 tint = if (liked) palette.accent else null,
                 accent = palette.accent,
                 onClick = onToggleLike,
             )
+        }
+        if (accountWrites) {
             ActionRow(
                 icon = if (disliked) Icons.Rounded.ThumbDown else Icons.Rounded.ThumbDownOffAlt,
                 label = if (disliked) stringResource(R.string.undo_dislike) else stringResource(R.string.dislike),
@@ -355,12 +370,38 @@ fun SongActionsSheet(
                 accent = palette.accent,
                 onClick = onToggleDislike,
             )
+        }
+        // The listener's own playlists, on this device: no account needed,
+        // so this is the Add to Playlist everyone gets.
+        onAddToFolder?.let {
             ActionRow(
                 icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                label = stringResource(R.string.add_to_playlist),
+                label = stringResource(R.string.add_to_folder),
+                accent = palette.accent,
+                onClick = it,
+            )
+        }
+        // The account's playlists, named for the service that holds them so
+        // the two rows never read the same. Apple's need only the addon.
+        if ((accountWrites || appleAccount) && !isOffline) {
+            ActionRow(
+                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                label = stringResource(
+                    if (appleAccount) R.string.add_to_apple_music_playlist else R.string.add_to_youtube_music_playlist,
+                ),
                 accent = palette.accent,
                 onClick = onAddToPlaylist,
             )
+        }
+        onRemoveFromFolder?.let {
+            ActionRow(
+                icon = Icons.Rounded.PlaylistRemove,
+                label = stringResource(R.string.remove_from_folder),
+                accent = palette.accent,
+                onClick = it,
+            )
+        }
+        if (accountWrites || appleAccount) {
             onRemoveFromPlaylist?.let {
                 ActionRow(
                     icon = Icons.Rounded.PlaylistRemove,
@@ -369,8 +410,8 @@ fun SongActionsSheet(
                     onClick = it,
                 )
             }
-            GroupSeparator(palette)
         }
+        if (canFavourite || accountWrites || onAddToFolder != null) GroupSeparator(palette)
 
             onTogglePin?.let { toggle ->
                 ActionRow(
@@ -404,27 +445,6 @@ fun SongActionsSheet(
                     onClick = it,
                 )
             }
-
-        // The folders are on this device, not on an account, so these two rows
-        // are here whether anyone is signed in or not — the account's playlists
-        // are the rows above, and a folder is the answer when there is no
-        // account to have a playlist on.
-        onAddToFolder?.let {
-            ActionRow(
-                icon = BitChordIcons.Plus,
-                label = stringResource(R.string.add_to_folder),
-                accent = palette.accent,
-                onClick = it,
-            )
-        }
-        onRemoveFromFolder?.let {
-            ActionRow(
-                icon = Icons.Rounded.PlaylistRemove,
-                label = stringResource(R.string.remove_from_folder),
-                accent = palette.accent,
-                onClick = it,
-            )
-        }
 
         DownloadRow(song, palette, isOffline, onDownload)
         WebDavUploadRow(song, palette, isOffline, onUploadToWebDav)
@@ -690,7 +710,7 @@ private fun GroupSeparator(palette: ArtworkPalette) {
  * sheet just grows past the window and sits there stuck at full height.
  */
 @Composable
-private fun TintedSheet(
+internal fun TintedSheet(
     palette: ArtworkPalette,
     imageUrl: String?,
     modifier: Modifier = Modifier,
@@ -733,7 +753,8 @@ private fun TintedSheet(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding(),
                 content = content,
             )
         }

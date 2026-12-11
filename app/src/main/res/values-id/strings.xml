@@ -1630,4 +1630,25 @@
     <string name="motion_off">Mati</string>
     <string name="motion_mode_subtitle">Penuh, dikurangi, atau mati. Setelan gerakan dan baterai Android dihormati.</string>
     <string name="motion_system_override">Gerakan terbatas sistem atau Penghemat Baterai sedang membatasi animasi.</string>
+    <string name="favourite_songs">Lagu Favorit</string>
+    <string name="add_to_apple_music_playlist">Tambahkan ke Playlist Apple Music</string>
+    <string name="add_to_youtube_music_playlist">Tambahkan ke Playlist YouTube Music</string>
+    <string name="local_library">Lokal</string>
+    <string name="local_all_songs">Semua Lagu</string>
+    <string name="local_add_folders">Tambah Folder</string>
+    <string name="local_add_folders_hint">Pilih folder di ponsel ini yang berisi musik. Setiap folder menjadi playlist yang selalu menampilkan semua lagu di dalamnya.</string>
+    <string name="local_add_n_folders">Tambah %1$d</string>
+    <string name="local_folder_scanning">Mencari folder berisi musik…</string>
+    <string name="local_no_music_folders">Tidak ada folder berisi musik di ponsel ini.</string>
+    <string name="local_folder_added">Ditambahkan</string>
+    <string name="local_include_subfolders">Sertakan subfolder</string>
+    <string name="local_select_all">Pilih Semua</string>
+    <string name="local_folder_kind">Folder · %1$s</string>
+    <string name="local_playlist_kind">Playlist · %1$s</string>
+    <string name="local_remove_folder">Hapus dari Lokal</string>
+    <string name="local_rename_folder">Ganti Nama</string>
+    <string name="local_folder_removed">“%1$s” dihapus. File tidak diubah.</string>
+    <string name="local_folders_added">%1$d folder ditambahkan</string>
+    <string name="local_folder_empty">Tidak ada lagu di folder ini sekarang.</string>
+    <string name="local_rescan">Pindai Ulang</string>
 </resources>

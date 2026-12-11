@@ -1,5 +1,6 @@
 package com.music.bitchord.data.settings
 
+import com.music.bitchord.ui.audiophile.normalized
 import com.music.bitchord.data.webdav.update
 import android.app.ActivityManager
 import android.content.BroadcastReceiver
@@ -659,11 +660,13 @@ object AppSettings {
     val unifiedMasterTopology = MutableStateFlow(UnifiedMasterTopology.CASCADE)
 
     val outputDriver = MutableStateFlow(OutputDriver.AUDIO_TRACK)
-    val dsdOutputMode = MutableStateFlow(DsdOutputMode.PCM)
+    val dsdOutputMode = MutableStateFlow(DsdOutputMode.DOP)
     val hibyFixedOutputRateHz = MutableStateFlow(0)
     val hibyUsbVolumeLock = MutableStateFlow(false)
     val hibyGainCompensationDb = MutableStateFlow(0)
     val usbKeepAlive = MutableStateFlow(false)
+    /** "Show Auris for USB DACs": open the app when a USB DAC is attached. */
+    val showForUsbDacs = MutableStateFlow(false)
 
     /** One pending conflict shared by Settings, the output sheet, and playback. */
     val audioPolicyState = MutableStateFlow(AudioPolicyUiState())
@@ -1874,6 +1877,7 @@ object AppSettings {
         offlineModeFlow.value =
             runCatching { prefs.getBoolean(KEY_OFFLINE_MODE, false) }.getOrDefault(false)
         com.music.bitchord.data.spotify.LocalPlaylistStore.init(context)
+        com.music.bitchord.data.LocalFolderPlaylists.init(context)
         // The listener's own Automix choices, kept with the songs. Initialized
         // here because this is the first point at which the app has a place to
         // keep files, and a choice that forgets itself when the app closes is
@@ -1988,7 +1992,43 @@ object AppSettings {
         // is derived from it, never the other way round.
         val decodedAudiophile = decodeAudiophileSnapshot(
             prefs.getString(KEY_AUDIOPHILE_AUDIO_STATE, null),
-        )
+        ).let { stored ->
+            // "Resume On Focus Gain" was saved but never read until the focus
+            // settings were wired (2026-12-11); the player always resumed. Its
+            // stored value was never a real choice, so start from Poweramp's
+            // default (on) once, then respect whatever the listener sets.
+            if (prefs.getBoolean(KEY_FOCUS_SETTINGS_WIRED, false)) {
+                stored
+            } else {
+                // MusicFX likewise: the session was always offered to effects
+                // (Dolby relies on it), so keep that behaviour as the start.
+                val migrated = stored.copy(
+                    audioFocus = stored.audioFocus.copy(resumeOnFocusGain = true),
+                    advancedTweaks = stored.advancedTweaks.copy(musicFxEnabled = true),
+                )
+                prefs.edit()
+                    .putString(KEY_AUDIOPHILE_AUDIO_STATE, encodeAudiophileSnapshot(migrated))
+                    .putBoolean(KEY_FOCUS_SETTINGS_WIRED, true)
+                    .apply()
+                migrated
+            }
+        }.let { stored ->
+            // Fade lengths and Fade on Seek follow Poweramp's defaults and
+            // ranges from 2026-12-11 (seek fade on, 100 ms; transport fades
+            // 10..1000 ms). Applied once; the listener's later choices stand.
+            if (prefs.getBoolean(KEY_FADE_DEFAULTS_V2, false)) {
+                stored
+            } else {
+                val migrated = stored.copy(
+                    crossfadeFadeGapless = stored.crossfadeFadeGapless.copy(fadeOnSeek = true).normalized(),
+                )
+                prefs.edit()
+                    .putString(KEY_AUDIOPHILE_AUDIO_STATE, encodeAudiophileSnapshot(migrated))
+                    .putBoolean(KEY_FADE_DEFAULTS_V2, true)
+                    .apply()
+                migrated
+            }
+        }
         val derived = AudioModePolicy.effective(
             mode = audioEngineMode.value,
             topology = unifiedMasterTopology.value,
@@ -2020,13 +2060,17 @@ object AppSettings {
         }.getOrDefault(OutputDriver.AUDIO_TRACK)
         syncAudioPolicyState()
         dsdOutputMode.value = runCatching {
-            DsdOutputMode.valueOf(prefs.getString(KEY_DSD_OUTPUT_MODE, DsdOutputMode.PCM.name) ?: DsdOutputMode.PCM.name)
+            DsdOutputMode.valueOf(prefs.getString(KEY_DSD_OUTPUT_MODE, DsdOutputMode.DOP.name) ?: DsdOutputMode.DOP.name)
         }.getOrDefault(DsdOutputMode.PCM)
         hibyFixedOutputRateHz.value = prefs.getInt(KEY_HIBY_FIXED_OUTPUT_RATE, 0).coerceIn(0, 768000)
         hibyUsbVolumeLock.value = prefs.getBoolean(KEY_HIBY_USB_VOLUME_LOCK, false)
         hibyGainCompensationDb.value = prefs.getInt(KEY_HIBY_GAIN_COMPENSATION, 0).coerceIn(-24, 24)
         usbKeepAlive.value = prefs.getBoolean(KEY_USB_KEEP_ALIVE, false)
-        powerampEqState.value = decodePowerampEqSnapshot(prefs.getString(KEY_POWERAMP_EQ_STATE, null))
+        showForUsbDacs.value = prefs.getBoolean(KEY_SHOW_FOR_USB_DACS, false)
+        powerampEqState.value = conformGraphicBands(
+            decodePowerampEqSnapshot(prefs.getString(KEY_POWERAMP_EQ_STATE, null)),
+            decodedAudiophile.equalizer,
+        )
         powerampPresetName.value = prefs.getString(KEY_POWERAMP_PRESET_NAME, "User preset")
             ?.trim()?.takeIf { it.isNotEmpty() } ?: "User preset"
         hibyMsebState.value = decodeMsebSnapshot(prefs.getString(KEY_HIBY_MSEB_STATE, null))
@@ -3605,7 +3649,7 @@ object AppSettings {
     }
 
     fun setPowerampEqState(value: PowerampEqState, presetName: String? = null) {
-        val normalized = value.normalized()
+        val normalized = conformGraphicBands(value.normalized())
         val normalizedPresetName = presetName?.trim()?.takeIf { it.isNotEmpty() }
         val previous = powerampEqState.value
         val caller = Throwable().stackTrace
@@ -3668,7 +3712,31 @@ object AppSettings {
         }
     }
 
+    /**
+     * Graphic mode always uses Poweramp's band layout for the count chosen in
+     * Settings › Audio › Equalizer (Number of Bands, or Custom Bands with its
+     * First/Last Frequency). Parametric bands are the listener's own.
+     */
+    internal fun conformGraphicBands(
+        state: PowerampEqState,
+        settings: com.music.bitchord.ui.audiophile.EqualizerSettingsState =
+            audiophileAudioState.value.equalizer,
+    ): PowerampEqState {
+        if (state.parametricMode) return state
+        val count = if (settings.customBandsEnabled) settings.customBandCount else settings.bandCount
+        val first = if (settings.customBandsEnabled) settings.firstFrequencyHz else 0
+        val last = if (settings.customBandsEnabled) settings.lastFrequencyHz else 0
+        fun fix(list: List<com.music.bitchord.ui.reference.PowerampEqBand>?) =
+            list?.let { com.music.bitchord.ui.reference.PawsGraphicBands.conform(it, count, first, last) }
+        return state.copy(
+            bands = fix(state.bands)!!,
+            leftBands = fix(state.leftBands),
+            rightBands = fix(state.rightBands),
+        )
+    }
+
     fun setAudiophileAudioState(value: AudiophileAudioState) {
+        val previousEqualizer = audiophileAudioState.value.equalizer
         // Route rows edit one scalar. The canonical policy reducer alone commits that selection.
         val requestedDriver = value.outputDriver
         // The 2-mode schema is the single source of truth: the UI state's
@@ -3734,6 +3802,10 @@ object AppSettings {
             }
         }
         if (requestedDriver != outputDriver.value) setOutputDriver(requestedDriver)
+        if (normalized.equalizer != previousEqualizer) {
+            // Number of Bands / Custom Bands changed: re-lay the graphic EQ.
+            setPowerampEqState(powerampEqState.value)
+        }
     }
 
     fun setDsdOutputMode(value: DsdOutputMode) {
@@ -3756,6 +3828,11 @@ object AppSettings {
         val clamped = value.coerceIn(-24, 24)
         if (::prefs.isInitialized && !prefs.edit().putInt(KEY_HIBY_GAIN_COMPENSATION, clamped).commit()) return
         hibyGainCompensationDb.value = clamped
+    }
+
+    fun setShowForUsbDacs(value: Boolean) {
+        if (::prefs.isInitialized && !prefs.edit().putBoolean(KEY_SHOW_FOR_USB_DACS, value).commit()) return
+        showForUsbDacs.value = value
     }
 
     fun setUsbKeepAlive(value: Boolean) {
@@ -4154,7 +4231,7 @@ object AppSettings {
         val updated = when {
             current.any { it.applePinKey() == key } -> current.filterNot { it.applePinKey() == key }
             current.size >= MAX_APPLE_PINS -> return false
-            else -> current + item.copy(motionArtworkUrl = null, motionTallUrl = null)
+            else -> current + item.copy(motionArtworkUrl = null, motionTallUrl = null, motionPreviewUrl = null, motionTallPreviewUrl = null)
         }
         applePins.value = updated
         writeApplePins(updated)
@@ -4168,7 +4245,7 @@ object AppSettings {
         val updated = if (current.any { it.applePinKey() == key }) {
             current.filterNot { it.applePinKey() == key }
         } else {
-            listOf(item.copy(motionArtworkUrl = null, motionTallUrl = null)) + current
+            listOf(item.copy(motionArtworkUrl = null, motionTallUrl = null, motionPreviewUrl = null, motionTallPreviewUrl = null)) + current
         }
         appleSavedVideos.value = updated
         runCatching {
@@ -4369,10 +4446,13 @@ object AppSettings {
     private const val KEY_HIBY_USB_VOLUME_LOCK = "hiby_usb_volume_lock"
     private const val KEY_HIBY_GAIN_COMPENSATION = "hiby_gain_compensation"
     private const val KEY_USB_KEEP_ALIVE = "usb_keep_alive"
+    private const val KEY_SHOW_FOR_USB_DACS = "show_for_usb_dacs"
     private const val KEY_POWERAMP_EQ_STATE = "poweramp_eq_state_v1"
     private const val KEY_POWERAMP_PRESET_NAME = "poweramp_preset_name"
     private const val KEY_HIBY_MSEB_STATE = "hiby_mseb_state_v1"
     private const val KEY_AUDIOPHILE_AUDIO_STATE = "audiophile_audio_state_v1"
+    private const val KEY_FOCUS_SETTINGS_WIRED = "audio_focus_settings_wired_v1"
+    private const val KEY_FADE_DEFAULTS_V2 = "fade_defaults_paws_v2"
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
     private const val KEY_PLAYER_VOLUME = "player_volume"
     private const val KEY_LOUDNESS_NORMALIZATION = "loudness_normalization"

@@ -299,10 +299,12 @@ object AudiophileAudioReducer {
 
 fun CrossfadeFadeGaplessState.normalized(): CrossfadeFadeGaplessState = copy(
     crossfadeLengthMs = crossfadeLengthMs.coerceIn(1_000, 15_000),
-    shortManualCrossfadeLengthMs = shortManualCrossfadeLengthMs.coerceIn(10, 5_000),
-    playPauseStopFadeLengthMs = playPauseStopFadeLengthMs.coerceIn(0, 500),
-    seekFadeLengthMs = seekFadeLengthMs.coerceIn(0, 500),
-    preloadGaplessTracksMs = preloadGaplessTracksMs.coerceIn(0, 10_000),
+    // Poweramp's ranges (fade.xml).
+    shortManualCrossfadeLengthMs = shortManualCrossfadeLengthMs.coerceIn(10, 1_000),
+    playPauseStopFadeLengthMs = playPauseStopFadeLengthMs.coerceIn(10, 1_000),
+    seekFadeLengthMs = seekFadeLengthMs.coerceIn(10, 500),
+    preloadGaplessTracksMs = preloadGaplessTracksMs.coerceIn(0, 5_000),
+    silenceBetweenTracksMs = silenceBetweenTracksMs.coerceIn(0, 5_000),
 )
 
 fun ReplayGainState.normalized(): ReplayGainState = copy(
@@ -317,8 +319,13 @@ fun AudioFocusState.normalized(): AudioFocusState = copy(
 fun EqualizerSettingsState.normalized(): EqualizerSettingsState = copy(
     bandCount = bandCount.coerceIn(5, 32),
     customBandCount = customBandCount.coerceIn(5, 32),
-    firstFrequencyHz = firstFrequencyHz.coerceIn(5, 24_000),
-    lastFrequencyHz = lastFrequencyHz.coerceIn(5, 24_000),
+    // Poweramp's limits (class iq): first 5..400 Hz, last 10..24 kHz.
+    firstFrequencyHz = firstFrequencyHz.coerceIn(5, 400),
+    lastFrequencyHz = lastFrequencyHz.coerceIn(10_000, 24_000),
+    toneBassHz = toneBassHz.coerceIn(20, 250),
+    toneBassQ = (Math.round(toneBassQ.finiteOr(0.8f) * 100f) / 100f).coerceIn(0.1f, 2f),
+    toneTrebleHz = toneTrebleHz.coerceIn(5_000, 15_000),
+    toneTrebleQ = (Math.round(toneTrebleQ.finiteOr(0.6f) * 100f) / 100f).coerceIn(0.1f, 2f),
 )
 
 fun ResamplerSettingsState.normalized(): ResamplerSettingsState = copy(
@@ -353,7 +360,10 @@ fun OutputDeviceProfile.normalized(): OutputDeviceProfile = copy(
         .filter { it in 8_000..768_000 }
         .distinct()
         .sorted(),
-    sampleRateHz = if (sampleRateHz == 0) 0 else sampleRateHz.coerceIn(8_000, 768_000),
+    sampleRateHz = if (sampleRateHz <= 0) sampleRateHz.coerceAtLeast(OUTPUT_RATE_FOLLOW_TRACK)
+        else sampleRateHz.coerceIn(8_000, 768_000),
+    allowedSampleRatesHz = allowedSampleRatesHz.filter { it in 8_000..768_000 }.distinct().sorted(),
+    reconfigurationDelayMs = reconfigurationDelayMs.coerceIn(0, 500),
     actualSampleRateHz = actualSampleRateHz?.coerceIn(8_000, 768_000),
     bufferMs = bufferMs.coerceIn(10, 2_000),
     bufferCount = bufferCount.coerceIn(1, 16),
@@ -386,6 +396,14 @@ fun OutputDeviceProfile.resetDefaults(routeId: AudioOutputRouteId): OutputDevice
         noDuck = defaults.noDuck,
         equalizerPresetId = null,
         bitPerfect = BitPerfectSettingsState(),
+        allowedSampleRatesHz = defaults.supportedSampleRatesHz,
+        baseRateSynchronousScaling = false,
+        syncHardwareVolume = true,
+        restoreHardwareVolumeOnRelease = false,
+        reconfigurationDelayMs = 0,
+        releaseUsbWhilePaused = false,
+        usbWarmupOnStartup = false,
+        usbFormatWarmups = false,
     )
 }
 

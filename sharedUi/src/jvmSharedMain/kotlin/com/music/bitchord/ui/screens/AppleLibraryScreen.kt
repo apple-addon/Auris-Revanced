@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -66,6 +67,7 @@ import com.music.bitchord.sharedui.resources.apple_library_artists
 import com.music.bitchord.sharedui.resources.apple_library_album
 import com.music.bitchord.sharedui.resources.apple_library_songs
 import com.music.bitchord.sharedui.resources.apple_library_tv_movies
+import com.music.bitchord.sharedui.resources.apple_library_local
 import com.music.bitchord.sharedui.resources.apple_albums
 import com.music.bitchord.sharedui.resources.apple_playlists
 import com.music.bitchord.sharedui.resources.apple_recently_added
@@ -236,11 +238,16 @@ private fun ApplePinCard(
                 .clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
-            AsyncImage(
-                model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
-                contentDescription = item.title,
-                contentScale = ContentScale.Crop,
+            com.music.bitchord.ui.components.AppleCollectionArtwork(
+                item = item,
+                artPx = CARD_ART_PX,
                 modifier = Modifier.fillMaxSize(),
+            )
+            com.music.bitchord.ui.components.AppleMotionArtwork(
+                url = item.motionArtworkUrl,
+                previewUrl = item.motionPreviewUrl,
+                modifier = Modifier.matchParentSize(),
+                appleAnimates = item.motionInLists,
             )
             Icon(
                 Icons.Rounded.PushPin,
@@ -279,6 +286,9 @@ private fun rememberLibraryCategories(
     out += AppleLibraryCategory("albums", stringResource(Res.string.apple_albums), Icons.Rounded.Album, Res.drawable.apple_library_album)
     out += AppleLibraryCategory("songs", stringResource(Res.string.apple_songs), Icons.Rounded.LibraryMusic, Res.drawable.apple_library_songs)
     out += AppleLibraryCategory("tv_and_movies", "TV & Movies", Icons.Rounded.Tv, Res.drawable.apple_library_tv_movies)
+    // Everything on this phone: All Songs, Downloaded, the listener's own
+    // playlists, and folders added as playlists.
+    out += AppleLibraryCategory("local", "Local", Icons.Rounded.Folder, Res.drawable.apple_library_local)
     return out
 }
 
@@ -304,16 +314,28 @@ private fun AppleTileRow(
                         enabled = item.browseId != null || item.videoId != null,
                     ),
             ) {
-                AsyncImage(
-                    model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
-                    contentDescription = item.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
+                // Recently Added animates the way Apple's own does: the
+                // release's motion artwork over its still, under the
+                // listener's Animated cover art setting.
+                Box(
+                    Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(AppleTokens.CornerMedium))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
-                )
+                ) {
+                    com.music.bitchord.ui.components.AppleCollectionArtwork(
+                        item = item,
+                        artPx = CARD_ART_PX,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    com.music.bitchord.ui.components.AppleMotionArtwork(
+                        url = item.motionArtworkUrl,
+                        previewUrl = item.motionPreviewUrl,
+                        modifier = Modifier.matchParentSize(),
+                        appleAnimates = item.motionInLists,
+                    )
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = item.title,

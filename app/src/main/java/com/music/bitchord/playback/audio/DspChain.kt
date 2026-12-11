@@ -130,18 +130,48 @@ class DspChain(
                 AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID ||
                 // 2-mode schema: UNIFIED_MASTER with PAWS in the graph (PAWS_ONLY
                 // or the S32_LE cascade) runs the PAWS tap.
-                AppSettings.unifiedMasterTopology.value != UnifiedMasterTopology.HIBY_ONLY)
+                AppSettings.unifiedMasterTopology.value != UnifiedMasterTopology.HIBY_ONLY) &&
+            // Safety net for any route still on PAWS: its tap hands back 16-bit
+            // PCM at a fixed 48 kHz, so it only joins the graph where that is
+            // the stream's own rate. Every other rate stays on the exact
+            // 64-bit path at its native rate, never resampled.
+            pawsCarriesRate()
+
+    /**
+     * The EQ state as it applies to the device that is playing: with "No
+     * Equ/Tone" on that output's profile, the equalizer and tone stages are off
+     * there (the saved EQ is untouched and returns on other outputs).
+     */
+    private fun liveEqState(): com.music.bitchord.ui.reference.PowerampEqState {
+        val eq = AppSettings.powerampEqState.value
+        if (!com.music.bitchord.playback.ActiveOutputProfile.eqToneDisabled()) return eq
+        // One copy per saved state, so the processor sees a stable object and
+        // does not rebuild its filters every block.
+        val cached = noEqCache
+        if (cached != null && cached.first === eq) return cached.second
+        val off = eq.copy(equEnabled = false, toneEnabled = false)
+        noEqCache = eq to off
+        return off
+    }
+
+    @Volatile private var noEqCache: Pair<com.music.bitchord.ui.reference.PowerampEqState,
+        com.music.bitchord.ui.reference.PowerampEqState>? = null
 
     /** Whether the exact DSP has anything to apply, so the sink cannot skip it. */
     private fun exactEqActive(): Boolean {
         if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) return false
-        val eq = AppSettings.powerampEqState.value
+        val eq = liveEqState()
         val mseb = AppSettings.hibyMsebState.value
+        // A pass or notch filter shapes the sound at 0 dB too; only a flat
+        // peak or shelf is nothing.
+        fun audible(b: com.music.bitchord.ui.reference.PowerampEqBand) = b.enabled && (
+            b.gainDb != 0f || b.shape !in FLAT_AT_ZERO
+            )
         val poweramp = (eq.equEnabled && (
             eq.preampDb != 0f ||
-                eq.bands.any { it.enabled && it.gainDb != 0f } ||
-                eq.leftBands?.any { it.enabled && it.gainDb != 0f } == true ||
-                eq.rightBands?.any { it.enabled && it.gainDb != 0f } == true
+                eq.bands.any(::audible) ||
+                eq.leftBands?.any(::audible) == true ||
+                eq.rightBands?.any(::audible) == true
             )) ||
             (eq.toneEnabled && (eq.bassGain != 0f || eq.trebleGain != 0f)) ||
             // These are all processed by AurisDspProcessor too. Leaving them
@@ -157,6 +187,26 @@ class DspChain(
             eq.monoEnabled
         val hiby = mseb.enabled && (mseb.preampDb != 0f || mseb.values.any { it != 0f })
         return poweramp || hiby
+    }
+
+    @Volatile private var pawsRateNoticeHz = 0
+
+    private fun pawsCarriesRate(): Boolean {
+        val rate = currentSampleRate
+        if (rate <= 0 || rate == PAWS_TAP_RATE_HZ) return true
+        if (pawsRateNoticeHz != rate && audible()) {
+            pawsRateNoticeHz = rate
+            runCatching {
+                com.music.bitchord.playback.reference.ReferenceEngineLoader.markPawsOutput(
+                    com.music.bitchord.playback.reference.NativeStreamState.CLOSED,
+                    "PAWS bypassed: its output is fixed at 48 kHz/16-bit; this ${rate} Hz stream uses the " +
+                        "64-bit Auris DSP at its own rate",
+                    producedFrames = 0,
+                )
+            }
+            Log.i(TAG, "PAWS bypassed at $rate Hz (tap is fixed 48 kHz)")
+        }
+        return false
     }
 
     /** Opens the graph on the audible side of a handoff, once it is audible. */
@@ -219,7 +269,7 @@ class DspChain(
             if (AppSettings.audioEngineMode.value != AudioEngineMode.PURE_BIT_PERFECT) {
                 exactEq.process(
                     block,
-                    AppSettings.powerampEqState.value,
+                    liveEqState(),
                     AppSettings.hibyMsebState.value,
                 )
                 if (BuildConfig.DEBUG) {
@@ -290,6 +340,14 @@ class DspChain(
     }
 
     companion object {
+        /** The only rate the PAWS tap returns (measured). */
+        const val PAWS_TAP_RATE_HZ = 48_000
+
         private const val TAG = "DspChain"
+        private val FLAT_AT_ZERO = setOf(
+            com.music.bitchord.ui.reference.PowerampFilterShape.PEAK,
+            com.music.bitchord.ui.reference.PowerampFilterShape.LOW_SHELF,
+            com.music.bitchord.ui.reference.PowerampFilterShape.HIGH_SHELF,
+        )
     }
 }

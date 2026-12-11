@@ -1653,4 +1653,25 @@
     <string name="motion_off">Aus</string>
     <string name="motion_mode_subtitle">Voll, reduziert oder aus. Android-Bewegungs- und Akkueinstellungen werden berücksichtigt.</string>
     <string name="motion_system_override">Systembewegung oder Akkusparmodus begrenzt die Bewegung gerade.</string>
+    <string name="favourite_songs">Lieblingssongs</string>
+    <string name="add_to_apple_music_playlist">Zu Apple Music-Playlist hinzufügen</string>
+    <string name="add_to_youtube_music_playlist">Zu YouTube Music-Playlist hinzufügen</string>
+    <string name="local_library">Lokal</string>
+    <string name="local_all_songs">Alle Songs</string>
+    <string name="local_add_folders">Ordner hinzufügen</string>
+    <string name="local_add_folders_hint">Wähle Ordner auf diesem Telefon, die Musik enthalten. Jeder wird zu einer Playlist, die immer alle Songs darin zeigt.</string>
+    <string name="local_add_n_folders">%1$d hinzufügen</string>
+    <string name="local_folder_scanning">Suche Ordner mit Musik…</string>
+    <string name="local_no_music_folders">Auf diesem Telefon wurden keine Ordner mit Musik gefunden.</string>
+    <string name="local_folder_added">Hinzugefügt</string>
+    <string name="local_include_subfolders">Unterordner einbeziehen</string>
+    <string name="local_select_all">Alle auswählen</string>
+    <string name="local_folder_kind">Ordner · %1$s</string>
+    <string name="local_playlist_kind">Playlist · %1$s</string>
+    <string name="local_remove_folder">Aus Lokal entfernen</string>
+    <string name="local_rename_folder">Umbenennen</string>
+    <string name="local_folder_removed">„%1$s“ entfernt. Die Dateien bleiben unverändert.</string>
+    <string name="local_folders_added">%1$d Ordner hinzugefügt</string>
+    <string name="local_folder_empty">Gerade keine Songs in diesem Ordner.</string>
+    <string name="local_rescan">Erneut scannen</string>
 </resources>

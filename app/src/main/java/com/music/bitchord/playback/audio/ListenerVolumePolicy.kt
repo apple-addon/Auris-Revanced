@@ -1,5 +1,6 @@
 package com.music.bitchord.playback.audio
 
+import kotlin.math.abs
 import kotlin.math.pow
 
 /**
@@ -148,4 +149,20 @@ object ListenerVolumePolicy {
         if (systemGain < 0.999f) return false
         return appLevel < 0.999f
     }
+
+    /**
+     * Whether a reading of the system's media volume should become the
+     * listener's level.
+     *
+     * Only a reading that moved does: a hardware key or the system panel. The
+     * same reading seen again — every new track re-arms the USB session and
+     * reads it — says nothing new, and adopting it would undo a level the
+     * listener set in the app on a phone where Android holds the media stream
+     * at maximum for a USB DAC: every track would start at full volume.
+     *
+     * @param systemGain the reading now, 0..1.
+     * @param lastSystemGain the previous reading, or a negative value if none.
+     */
+    fun shouldAdoptSystemReading(systemGain: Float, lastSystemGain: Float): Boolean =
+        lastSystemGain < 0f || abs(systemGain - lastSystemGain) > 1e-3f
 }

@@ -1,0 +1,395 @@
+package com.music.bitchord.playback.audio
+
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.AudioEngineMode
+import com.music.bitchord.playback.ActiveOutputProfile
+import com.music.bitchord.playback.AudioOutputStatus
+import com.music.bitchord.playback.PlaybackService
+import com.music.bitchord.playback.audio.drivers.DsdOutputMode
+import com.music.bitchord.playback.audio.drivers.DsdPackingMode
+import com.music.bitchord.playback.audio.drivers.OutputDriver
+import com.music.bitchord.playback.usb.ExclusiveUsbOutput
+import com.music.bitchord.playback.usb.UsbRateSwitchSequence
+import com.music.bitchord.ui.audiophile.AudioOutputRouteId
+import com.music.bitchord.ui.audiophile.AudiophileAudioReducer
+import com.music.bitchord.ui.audiophile.DsdRate
+import com.music.bitchord.ui.audiophile.OutputBufferPreset
+import com.music.bitchord.ui.audiophile.OutputDeviceKind
+import com.music.bitchord.ui.audiophile.OutputDeviceProfile
+import com.music.bitchord.ui.audiophile.OutputSampleFormat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * Debug-only audio lab, for measuring every output setting on a real device.
+ *
+ *   am broadcast -a com.music.bitchord.AUDIO_LAB -p com.android.appix --es cmd <cmd> ...
+ *
+ * cmd=set    --es json '{"usb.syncHardwareVolume":false,"engine":"PURE_BIT_PERFECT",...}'
+ *            Settings go through the same reducer/AppSettings setters as the UI.
+ * cmd=play   --es uri file:///... [--el posMs 0]
+ * cmd=pause | resume | stop | next
+ * cmd=status Logs one "AUDIO_LAB status {json}" line.
+ * cmd=capture --el bytes N --el waitMs T --es tag NAME
+ *            Copies the next N bytes sent to the DAC (after conversion and
+ *            DoP/raw packing) to files/lab/cap_NAME.bin plus a .json of the
+ *            session state at capture time.
+ * Every reply is a single logcat line tagged AUDIO_LAB.
+ */
+class AudioLabReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val app = context.applicationContext
+        val pending = goAsync()
+        val cmd = intent.getStringExtra("cmd").orEmpty()
+        val main = Handler(Looper.getMainLooper())
+        Thread {
+            try {
+                when (cmd) {
+                    "set" -> reply("set", applySettings(JSONObject(intent.getStringExtra("json") ?: "{}")))
+                    "status" -> reply("status", status(app, main))
+                    "capture" -> reply("capture", capture(app, intent))
+                    "arm" -> {
+                        ExclusiveUsbOutput.debugArmCapture = intent.getLongExtra("bytes", 1L shl 20)
+                        reply("arm", JSONObject().put("armed", ExclusiveUsbOutput.debugArmCapture))
+                    }
+                    "take" -> reply("take", take(app, intent))
+                    "knob" -> {
+                        val db = intent.getStringExtra("db")?.toDoubleOrNull() ?: 0.0
+                        val ok = ExclusiveUsbOutput.debugInstance?.debugSetKnobDb(db) ?: false
+                        reply("knob", JSONObject().put("db", db).put("ok", ok))
+                    }
+                    "play", "pause", "resume", "stop", "next", "seek" -> reply(cmd, control(app, main, cmd, intent))
+                    else -> reply("error", JSONObject().put("error", "unknown cmd '$cmd'"))
+                }
+            } catch (t: Throwable) {
+                Log.e(TAG, "cmd=$cmd failed", t)
+                reply("error", JSONObject().put("cmd", cmd).put("error", t.toString()))
+            } finally {
+                pending.finish()
+            }
+        }.start()
+    }
+
+    private fun reply(kind: String, body: JSONObject) {
+        Log.i(TAG, "$kind $body")
+    }
+
+    // ---- settings ----
+
+    private fun applySettings(json: JSONObject): JSONObject {
+        val applied = JSONObject()
+        var state = AppSettings.audiophileAudioState.value
+        val usbRoute = AudioOutputRouteId.USB_EXCLUSIVE
+        val usbId = state.outputs.firstOrNull { it.id == usbRoute }
+            ?.profiles?.firstOrNull { it.kind == OutputDeviceKind.USB_DAC }?.id
+        val speakerId = state.outputs.firstOrNull { it.id == AudioOutputRouteId.AUDIO_TRACK }
+            ?.profiles?.firstOrNull { it.kind == OutputDeviceKind.SPEAKER }?.id
+        for (key in json.keys()) {
+            val v = json.get(key)
+            when {
+                key == "engine" -> {
+                    val mode = AudioEngineMode.valueOf(v as String)
+                    state = state.copy(bitPerfect = state.bitPerfect.copy(
+                        perfectBitPerfectEnabled = mode == AudioEngineMode.PURE_BIT_PERFECT,
+                    ))
+                    AppSettings.setAudiophileAudioState(state)
+                    AppSettings.setAudioEngineMode(mode)
+                    state = AppSettings.audiophileAudioState.value
+                }
+                key == "dsdOutputMode" -> AppSettings.setDsdOutputMode(DsdOutputMode.valueOf(v as String))
+                key == "usbKeepAlive" -> AppSettings.setUsbKeepAlive(v as Boolean)
+                key == "outputDriver" -> AppSettings.setOutputDriver(OutputDriver.valueOf(v as String))
+                key == "eqBand" -> {
+                    val a = v as JSONArray
+                    val eq = AppSettings.powerampEqState.value
+                    val bands = eq.bands.toMutableList()
+                    bands[a.getInt(0)] = bands[a.getInt(0)].copy(gainDb = a.getDouble(1).toFloat())
+                    AppSettings.setPowerampEqState(eq.copy(bands = bands))
+                }
+                key == "eqEnabled" -> AppSettings.setPowerampEqState(AppSettings.powerampEqState.value.copy(equEnabled = v as Boolean))
+                key == "eqSnapshot" -> { savedEq = AppSettings.powerampEqState.value; savedMseb = AppSettings.hibyMsebState.value }
+                key == "eqRestore" -> { savedEq?.let(AppSettings::setPowerampEqState); savedMseb?.let(AppSettings::setHibyMsebState) }
+                key == "eqBandAt" -> {
+                    // [frequencyHz, gainDb]: the band nearest that frequency.
+                    val a = v as JSONArray
+                    val eq = AppSettings.powerampEqState.value
+                    val hz = a.getDouble(0)
+                    val i = eq.bands.indices.minBy { kotlin.math.abs(kotlin.math.ln(eq.bands[it].frequencyHz.toDouble() / hz)) }
+                    val bands = eq.bands.toMutableList()
+                    bands[i] = bands[i].copy(gainDb = a.getDouble(1).toFloat(), enabled = true)
+                    AppSettings.setPowerampEqState(eq.copy(bands = bands))
+                }
+                key == "eqFlat" -> {
+                    val eq = AppSettings.powerampEqState.value
+                    AppSettings.setPowerampEqState(eq.copy(
+                        preampDb = 0f, bands = eq.bands.map { it.copy(gainDb = 0f) }, leftBands = null, rightBands = null,
+                        bassGain = 0f, trebleGain = 0f, balance = 0f, stereoWidth = 0f, monoEnabled = false,
+                        limiterEnabled = false, reverb = eq.reverb.copy(enabled = false), compressor = eq.compressor.copy(enabled = false),
+                    ))
+                    AppSettings.setHibyMsebState(AppSettings.hibyMsebState.value.copy(enabled = false))
+                }
+                key == "eqBands" || key == "eqBandsL" || key == "eqBandsR" -> {
+                    // [[frequencyHz, gainDb, q, "SHAPE"], ...] replaces the band list.
+                    val a = v as JSONArray
+                    val list = List(a.length()) { i ->
+                        val b = a.getJSONArray(i)
+                        com.music.bitchord.ui.reference.PowerampEqBand(
+                            frequencyHz = b.getDouble(0).toFloat(), gainDb = b.getDouble(1).toFloat(),
+                            q = b.getDouble(2).toFloat(), enabled = true,
+                            shape = com.music.bitchord.ui.reference.PowerampFilterShape.valueOf(b.getString(3)),
+                        )
+                    }
+                    val eq = AppSettings.powerampEqState.value
+                    AppSettings.setPowerampEqState(when (key) {
+                        "eqBandsL" -> eq.copy(leftBands = list, rightBands = eq.rightBands ?: eq.bands)
+                        "eqBandsR" -> eq.copy(rightBands = list, leftBands = eq.leftBands ?: eq.bands)
+                        else -> eq.copy(bands = list, leftBands = null, rightBands = null)
+                    }.copy(parametricMode = true))
+                }
+                key.startsWith("rs.") -> {
+                    val r = state.resampler
+                    state = state.copy(resampler = when (key.removePrefix("rs.")) {
+                        "type" -> r.copy(type = com.music.bitchord.ui.audiophile.ResamplerType.valueOf(v as String))
+                        "targetRateHz" -> r.copy(targetRateHz = (v as Number).toInt())
+                        "dither" -> r.copy(dither = com.music.bitchord.ui.audiophile.DitherMode.valueOf(v as String))
+                        else -> throw IllegalArgumentException("unknown $key")
+                    })
+                    AppSettings.setAudiophileAudioState(state)
+                }
+                key.startsWith("eq.") -> {
+                    val eq = AppSettings.powerampEqState.value
+                    AppSettings.setPowerampEqState(when (key.removePrefix("eq.")) {
+                        "toneEnabled" -> eq.copy(toneEnabled = v as Boolean)
+                        "bassGain" -> eq.copy(bassGain = (v as Number).toFloat())
+                        "trebleGain" -> eq.copy(trebleGain = (v as Number).toFloat())
+                        "balance" -> eq.copy(balance = (v as Number).toFloat())
+                        "stereoWidth" -> eq.copy(stereoWidth = (v as Number).toFloat())
+                        "monoEnabled" -> eq.copy(monoEnabled = v as Boolean)
+                        "limiterEnabled" -> eq.copy(limiterEnabled = v as Boolean)
+                        "truePeakLimiterEnabled" -> eq.copy(truePeakLimiterEnabled = v as Boolean)
+                        "comp.enabled" -> eq.copy(compressor = eq.compressor.copy(enabled = v as Boolean))
+                        "comp.thresholdDb" -> eq.copy(compressor = eq.compressor.copy(thresholdDb = (v as Number).toFloat()))
+                        "comp.ratio" -> eq.copy(compressor = eq.compressor.copy(ratio = (v as Number).toFloat()))
+                        "rev.enabled" -> eq.copy(reverb = eq.reverb.copy(enabled = v as Boolean))
+                        "rev.size" -> eq.copy(reverb = eq.reverb.copy(size = (v as Number).toFloat()))
+                        "rev.mix" -> eq.copy(reverb = eq.reverb.copy(mix = (v as Number).toFloat()))
+                        "rev.damp" -> eq.copy(reverb = eq.reverb.copy(damp = (v as Number).toFloat()))
+                        "rev.preDelay" -> eq.copy(reverb = eq.reverb.copy(preDelay = (v as Number).toFloat()))
+                        "rev.preDelayMix" -> eq.copy(reverb = eq.reverb.copy(preDelayMix = (v as Number).toFloat()))
+                        "extendedRange" -> eq.copy(extendedRange = v as Boolean)
+                        "comp.makeupDb" -> eq.copy(compressor = eq.compressor.copy(makeupDb = (v as Number).toFloat()))
+                        else -> throw IllegalArgumentException("unknown $key")
+                    })
+                }
+                key.startsWith("mseb.") -> {
+                    val m = AppSettings.hibyMsebState.value
+                    AppSettings.setHibyMsebState(when (key.removePrefix("mseb.")) {
+                        "enabled" -> m.copy(enabled = v as Boolean)
+                        "preampDb" -> m.copy(preampDb = (v as Number).toFloat())
+                        "value" -> (v as JSONArray).let { a -> m.copy(values = m.values.toMutableList().also { it[a.getInt(0)] = a.getDouble(1).toFloat() }) }
+                        else -> throw IllegalArgumentException("unknown $key")
+                    })
+                }
+                key == "eqPreamp" -> AppSettings.setPowerampEqState(AppSettings.powerampEqState.value.copy(preampDb = (v as Number).toFloat()))
+                key == "playerVolume" -> AppSettings.setPlayerVolume((v as Number).toFloat())
+                key.startsWith("bp.") -> state = state.copy(bitPerfect = patchBitPerfect(state.bitPerfect, key.removePrefix("bp."), v))
+                key.startsWith("adv.") -> state = state.copy(advancedTweaks = patchAdvanced(state.advancedTweaks, key.removePrefix("adv."), v))
+                key.startsWith("usb.") && usbId != null ->
+                    state = AudiophileAudioReducer.updateOutputProfile(state, usbRoute, usbId) { patchProfile(it, key.removePrefix("usb."), v) }
+                key.startsWith("spk.") && speakerId != null ->
+                    state = AudiophileAudioReducer.updateOutputProfile(state, AudioOutputRouteId.AUDIO_TRACK, speakerId) { patchProfile(it, key.removePrefix("spk."), v) }
+                else -> throw IllegalArgumentException("unknown key $key")
+            }
+            applied.put(key, v)
+            if (key.startsWith("bp.") || key.startsWith("adv.") || key.startsWith("usb.") || key.startsWith("spk.")) {
+                AppSettings.setAudiophileAudioState(state)
+                state = AppSettings.audiophileAudioState.value
+            }
+        }
+        return applied
+    }
+
+    private fun patchBitPerfect(b: com.music.bitchord.ui.audiophile.BitPerfectSettingsState, k: String, v: Any) = when (k) {
+        "pipeline64Enabled" -> b.copy(pipeline64Enabled = v as Boolean)
+        "followTrackSampleRate" -> b.copy(followTrackSampleRate = v as Boolean)
+        "dsdRemasteringEnabled" -> b.copy(dsdRemasteringEnabled = v as Boolean)
+        "dsdRate" -> b.copy(dsdRate = DsdRate.valueOf(v as String))
+        "dsdRemaster48kFamilyEnabled" -> b.copy(dsdRemaster48kFamilyEnabled = v as Boolean)
+        "dsdRemasterGainDb" -> b.copy(dsdRemasterGainDb = (v as Number).toFloat())
+        else -> throw IllegalArgumentException("unknown bp.$k")
+    }
+
+    private fun patchAdvanced(a: com.music.bitchord.ui.audiophile.AdvancedTweaksState, k: String, v: Any) = when (k) {
+        "usbSoftwareVolumeEnabled" -> a.copy(usbSoftwareVolumeEnabled = v as Boolean)
+        "usbRateSwitchSequence" -> a.copy(usbRateSwitchSequence = UsbRateSwitchSequence.valueOf(v as String))
+        "usbGainCompensationEnabled" -> a.copy(usbGainCompensationEnabled = v as Boolean)
+        "usbGainCompensationDb" -> a.copy(usbGainCompensationDb = (v as Number).toFloat())
+        "dsdPackingMode" -> a.copy(dsdPackingMode = DsdPackingMode.valueOf(v as String))
+        "usbPllSettleMs" -> a.copy(usbPllSettleMs = (v as Number).toInt())
+        else -> throw IllegalArgumentException("unknown adv.$k")
+    }
+
+    private fun patchProfile(p: OutputDeviceProfile, k: String, v: Any): OutputDeviceProfile = when (k) {
+        "enabled" -> p.copy(enabled = v as Boolean)
+        "driver" -> p.copy(driver = (v as String).takeIf { it != "null" }?.let(OutputDriver::valueOf))
+        "sampleRateHz" -> p.copy(sampleRateHz = (v as Number).toInt())
+        "sampleFormat" -> p.copy(sampleFormat = OutputSampleFormat.valueOf(v as String))
+        "allowedSampleRatesHz" -> p.copy(allowedSampleRatesHz = (v as JSONArray).let { a -> List(a.length()) { a.getInt(it) } })
+        "baseRateSynchronousScaling" -> p.copy(baseRateSynchronousScaling = v as Boolean)
+        "syncHardwareVolume" -> p.copy(syncHardwareVolume = v as Boolean)
+        "restoreHardwareVolumeOnRelease" -> p.copy(restoreHardwareVolumeOnRelease = v as Boolean)
+        "reconfigurationDelayMs" -> p.copy(reconfigurationDelayMs = (v as Number).toInt())
+        "releaseUsbWhilePaused" -> p.copy(releaseUsbWhilePaused = v as Boolean)
+        "usbWarmupOnStartup" -> p.copy(usbWarmupOnStartup = v as Boolean)
+        "usbFormatWarmups" -> p.copy(usbFormatWarmups = v as Boolean)
+        "noDvc" -> p.copy(noDvc = v as Boolean)
+        "noHeadroomGain" -> p.copy(noHeadroomGain = v as Boolean)
+        "noEquTone" -> p.copy(noEquTone = v as Boolean)
+        "noDuck" -> p.copy(noDuck = v as Boolean)
+        "equalizerPresetId" -> p.copy(equalizerPresetId = (v as String).takeIf { it != "null" })
+        "visualizationLyricsDelayMs" -> p.copy(visualizationLyricsDelayMs = (v as Number).toInt())
+        "bufferPreset" -> p.copy(bufferPreset = OutputBufferPreset.valueOf(v as String))
+        "bufferMs" -> p.copy(bufferMs = (v as Number).toInt())
+        "bufferCount" -> p.copy(bufferCount = (v as Number).toInt())
+        else -> throw IllegalArgumentException("unknown profile field $k")
+    }
+
+    // ---- playback ----
+
+    private fun <T> onMain(main: Handler, block: () -> T): T {
+        var result: Result<T>? = null
+        val lock = Object()
+        main.post {
+            val r = runCatching(block)
+            synchronized(lock) { result = r; lock.notifyAll() }
+        }
+        synchronized(lock) { while (result == null) lock.wait(5_000) }
+        return result!!.getOrThrow()
+    }
+
+    private fun controller(app: Context, main: Handler): MediaController {
+        cached?.let { c -> if (onMain(main) { c.isConnected }) return c }
+        val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
+        val future = onMain(main) { MediaController.Builder(app, token).setApplicationLooper(Looper.getMainLooper()).buildAsync() }
+        val c = future.get(15, java.util.concurrent.TimeUnit.SECONDS)
+        cached = c
+        return c
+    }
+
+    private fun control(app: Context, main: Handler, cmd: String, intent: Intent): JSONObject {
+        val c = controller(app, main)
+        onMain(main) {
+            when (cmd) {
+                "play" -> {
+                    val uri = Uri.parse(intent.getStringExtra("uri"))
+                    // Capture the first bytes of this track on the phone, with
+                    // no adb round trip: arm a new session, or start on the
+                    // live one when the format lets it be reused.
+                    val cap = intent.getLongExtra("capBytes", 0L)
+                    if (cap > 0) {
+                        ExclusiveUsbOutput.debugArmCapture = cap
+                        ExclusiveUsbOutput.debugInstance?.debugStartCapture(cap)
+                    }
+                    c.repeatMode = if (intent.getBooleanExtra("loop", false)) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+                    c.setMediaItem(MediaItem.Builder().setUri(uri).setMediaId(uri.toString()).build(), intent.getLongExtra("posMs", 0L))
+                    c.prepare()
+                    c.play()
+                }
+                "pause" -> c.pause()
+                "resume" -> c.play()
+                "stop" -> c.stop()
+                "next" -> c.seekToNext()
+                "seek" -> c.seekTo(intent.getLongExtra("posMs", 0L))
+            }
+        }
+        return playerJson(c, main)
+    }
+
+    private fun playerJson(c: MediaController, main: Handler): JSONObject = onMain(main) {
+        JSONObject()
+            .put("state", when (c.playbackState) {
+                Player.STATE_IDLE -> "IDLE"; Player.STATE_BUFFERING -> "BUFFERING"
+                Player.STATE_READY -> "READY"; Player.STATE_ENDED -> "ENDED"; else -> "?"
+            })
+            .put("playWhenReady", c.playWhenReady)
+            .put("isPlaying", c.isPlaying)
+            .put("posMs", c.currentPosition)
+            .put("error", c.playerError?.let { "${it.errorCodeName}: ${it.message} / ${it.cause}" })
+            .put("item", c.currentMediaItem?.localConfiguration?.uri?.toString())
+    }
+
+    private fun status(app: Context, main: Handler): JSONObject {
+        val out = JSONObject()
+        val usb = ExclusiveUsbOutput.debugInstance
+        out.put("usb", usb?.debugStatus()?.let { JSONObject(it.mapValues { (_, v) -> v ?: JSONObject.NULL }) })
+        out.put("player", runCatching { playerJson(controller(app, main), main) }.getOrElse { JSONObject().put("error", it.toString()) })
+        out.put("engine", AppSettings.audioEngineMode.value.name)
+        out.put("bitPerfect", AppSettings.bitPerfect.value)
+        out.put("outputDriver", AppSettings.outputDriver.value.name)
+        out.put("dsdOutputMode", AppSettings.dsdOutputMode.value.name)
+        out.put("playerVolume", AppSettings.playerVolume.value.toDouble())
+        val snap = AudioOutputStatus.current.value
+        out.put("route", "${snap.routeKind} '${snap.deviceName}'")
+        out.put("sink", snap.sink)
+        out.put("transport", "${snap.requestedTransportType}->${snap.transportType}")
+        out.put("actual", "${snap.actualSampleRateHz}Hz enc=${snap.actualEncoding} ch=${snap.actualChannelCount}")
+        out.put("fallback", "${snap.fallbackReason} ${snap.fallbackDetail}")
+        out.put("mixerRateHz", snap.systemMixerRateHz)
+        out.put("decoderName", snap.decoderName)
+        val prof = ActiveOutputProfile.current()
+        out.put("activeProfile", prof?.let { "${it.kind}/${it.id} rate=${it.sampleRateHz} buf=${it.bufferPreset}" })
+        out.put("lyricsDelayMs", ActiveOutputProfile.lyricsDelayMs.value)
+        out.put("eqToneDisabled", ActiveOutputProfile.eqToneDisabled())
+        out.put("eq", AppSettings.powerampEqState.value.let { "equ=${it.equEnabled} tone=${it.toneEnabled} preamp=${it.preampDb} bands=${it.bands.map { b -> b.gainDb }}" })
+        return out
+    }
+
+    private fun capture(app: Context, intent: Intent): JSONObject {
+        val usb = ExclusiveUsbOutput.debugInstance ?: return JSONObject().put("error", "no USB output")
+        val bytes = intent.getLongExtra("bytes", 1L shl 20)
+        val waitMs = intent.getLongExtra("waitMs", 3_000L)
+        val tag = intent.getStringExtra("tag") ?: "cap"
+        if (!usb.debugStartCapture(bytes)) return JSONObject().put("error", "no live USB stream")
+        val before = usb.debugStatus()
+        Thread.sleep(waitMs)
+        val data = usb.debugTakeCapture()
+        val dir = File(app.filesDir, "lab").apply { mkdirs() }
+        File(dir, "cap_$tag.bin").writeBytes(data)
+        val meta = JSONObject(before.mapValues { (_, v) -> v ?: JSONObject.NULL })
+            .put("capturedBytes", data.size)
+        File(dir, "cap_$tag.json").writeText(meta.toString())
+        return meta.put("file", File(dir, "cap_$tag.bin").absolutePath)
+    }
+
+    private fun take(app: Context, intent: Intent): JSONObject {
+        val usb = ExclusiveUsbOutput.debugInstance ?: return JSONObject().put("error", "no USB output")
+        val tag = intent.getStringExtra("tag") ?: "take"
+        ExclusiveUsbOutput.debugArmCapture = 0L
+        val data = usb.debugTakeCapture()
+        val dir = File(app.filesDir, "lab").apply { mkdirs() }
+        File(dir, "cap_$tag.bin").writeBytes(data)
+        val meta = JSONObject(usb.debugStatus().mapValues { (_, v) -> v ?: JSONObject.NULL })
+            .put("capturedBytes", data.size)
+        return meta.put("file", File(dir, "cap_$tag.bin").absolutePath)
+    }
+
+    companion object {
+        @Volatile private var savedEq: com.music.bitchord.ui.reference.PowerampEqState? = null
+        @Volatile private var savedMseb: com.music.bitchord.ui.reference.MsebState? = null
+        const val TAG = "AUDIO_LAB"
+        @Volatile private var cached: MediaController? = null
+    }
+}

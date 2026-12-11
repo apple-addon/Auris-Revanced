@@ -919,6 +919,8 @@ private fun TextureView.applyContentTransform(
     val pivotX = bounds.width / 2f
     val pivotY = if (alignPortraitTop && contentMode == CanvasContentMode.FIT_PORTRAIT && clipAspect <= PORTRAIT_FIT_MAX_ASPECT) {
         0f
+    } else if (contentMode == CanvasContentMode.CROP_TOP) {
+        0f
     } else bounds.height / 2f
     val matrix = Matrix().apply {
         val fit = contentMode == CanvasContentMode.FIT_PORTRAIT && clipAspect <= PORTRAIT_FIT_MAX_ASPECT
@@ -1118,7 +1120,9 @@ internal fun AndroidCanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) {
     // and blur included, and four covers looping out of phase held Home at
     // the panel's full 120 Hz with a third of those frames late.
     val listMaxPx = spec.maxVideoPx
-    if (listMaxPx != null && spec.onFrameCaptured == null && spec.canvas.url.isNotBlank()) {
+    if (listMaxPx != null && spec.onFrameCaptured == null && spec.canvas.url.isNotBlank() &&
+        spec.contentMode != CanvasContentMode.CROP_TOP
+    ) {
         AndroidListClip(spec.canvas.url, spec.isPlaying, listMaxPx, modifier)
         return
     }
@@ -1183,6 +1187,9 @@ private const val LIST_CLIP_RELEASE_GAP_MS = 20L
  * the overrun to listeners, of which a released list clip has none.
  */
 private const val LIST_CLIP_RELEASE_WAIT_MS = 4L
+
+/** How much of a list clip's card must be clear of the glass bars for it to show. */
+private const val LIST_CLIP_CLEAR_FRACTION = 0.6f
 
 @Composable
 private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, modifier: Modifier) {
@@ -1259,6 +1266,7 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
     // Clear of the glass bars, top and bottom. Under one, the surface is
     // hidden and its hole closed, so the bar blurs the still art as before.
     var clear by remember { mutableStateOf(false) }
+    val holeKey = remember { Any() }
     AndroidView(
         factory = { viewContext ->
             android.view.SurfaceView(viewContext).also { view ->
@@ -1319,9 +1327,16 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
         modifier = modifier.onGloballyPositioned { coordinates ->
             val bounds = coordinates.boundsInWindow()
             val windowHeight = coordinates.findRootCoordinates().size.height
-            clear = bounds.height > 0f &&
-                bounds.top >= com.music.bitchord.ui.ChromeInsets.topPx &&
-                bounds.bottom <= windowHeight - com.music.bitchord.ui.ChromeInsets.bottomPx
+            // Most of the card clear of the bars, not all of it: a row
+            // resting half under the tab bar used to stay still until it
+            // was scrolled fully clear, and flip to moving at that instant.
+            val top = maxOf(bounds.top, com.music.bitchord.ui.ChromeInsets.topPx.toFloat())
+            val bottom = minOf(bounds.bottom, windowHeight - com.music.bitchord.ui.ChromeInsets.bottomPx.toFloat())
+            clear = bounds.height > 0f && (bottom - top) >= bounds.height * LIST_CLIP_CLEAR_FRACTION
+            com.music.bitchord.ui.components.VideoHoles.set(holeKey, bounds)
         },
     )
+    androidx.compose.runtime.DisposableEffect(holeKey) {
+        onDispose { com.music.bitchord.ui.components.VideoHoles.set(holeKey, null) }
+    }
 }

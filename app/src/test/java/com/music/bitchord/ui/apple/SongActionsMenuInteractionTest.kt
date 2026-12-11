@@ -83,7 +83,9 @@ class SongActionsMenuInteractionTest {
     private val removeFromLiked get() = label(R.string.remove_from_liked)
     private val dislike get() = label(R.string.dislike)
     private val undoDislike get() = label(R.string.undo_dislike)
-    private val addToPlaylist get() = label(R.string.add_to_playlist)
+    // The account's playlists row names its service, so it never reads the
+    // same as the device's own Add to Playlist; this menu is a YouTube one.
+    private val addToPlaylist get() = label(R.string.add_to_youtube_music_playlist)
     private val download get() = label(R.string.download)
     private val openAlbum get() = label(R.string.open_album)
     private val openArtist get() = label(R.string.open_artist)

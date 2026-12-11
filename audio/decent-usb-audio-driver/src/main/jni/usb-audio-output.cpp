@@ -1160,6 +1160,15 @@ void submitPcmToUrbs(UsbAudioContext *ctx, const uint8_t *pcmData, int totalByte
         ctx->submittedHash.store(hash, std::memory_order_relaxed);
         ctx->submittedBytes.fetch_add(static_cast<uint64_t>(totalBytes),
                                       std::memory_order_relaxed);
+        const int64_t limit = ctx->captureLimit.load(std::memory_order_relaxed);
+        if (limit > 0) {
+            std::lock_guard<std::mutex> guard(ctx->captureLock);
+            const int64_t room = limit - static_cast<int64_t>(ctx->capture.size());
+            if (room > 0) {
+                const int n = static_cast<int>(room < totalBytes ? room : totalBytes);
+                ctx->capture.insert(ctx->capture.end(), pcmData, pcmData + n);
+            }
+        }
     }
     // Prepend any residual bytes from the previous call to avoid
     // micro-discontinuities (pops) at buffer boundaries.
@@ -1483,3 +1492,32 @@ Java_com_decent_usbaudio_UsbAudioStream_nativeUsbAudioWriteRawEx(
 }
 
 } // extern "C"
+
+
+// ── Debug measurement: wire capture ─────────────────────────────────
+extern "C" JNIEXPORT void JNICALL
+Java_com_decent_usbaudio_UsbAudioStream_nativeStartCapture(
+        JNIEnv *, jobject, jlong h, jlong limitBytes) {
+    auto *ctx = reinterpret_cast<UsbAudioContext *>(h);
+    if (!ctx) return;
+    std::lock_guard<std::mutex> guard(ctx->captureLock);
+    ctx->capture.clear();
+    ctx->capture.reserve(static_cast<size_t>(limitBytes > 0 ? limitBytes : 0));
+    ctx->captureLimit.store(limitBytes, std::memory_order_relaxed);
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_com_decent_usbaudio_UsbAudioStream_nativeTakeCapture(
+        JNIEnv *env, jobject, jlong h) {
+    auto *ctx = reinterpret_cast<UsbAudioContext *>(h);
+    if (!ctx) return env->NewByteArray(0);
+    std::lock_guard<std::mutex> guard(ctx->captureLock);
+    jbyteArray out = env->NewByteArray(static_cast<jsize>(ctx->capture.size()));
+    if (out && !ctx->capture.empty()) {
+        env->SetByteArrayRegion(out, 0, static_cast<jsize>(ctx->capture.size()),
+                                reinterpret_cast<const jbyte *>(ctx->capture.data()));
+    }
+    ctx->capture.clear();
+    ctx->captureLimit.store(0, std::memory_order_relaxed);
+    return out;
+}

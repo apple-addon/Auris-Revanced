@@ -19,6 +19,19 @@ class UsbAttachActivity : Activity() {
         runCatching {
             sendBroadcast(Intent(UsbDacMonitor.ACTION_USB_PERMISSION).setPackage(packageName))
         }
+        // "Show Auris for USB DACs" (Settings › Audio › Audio Outputs › Advanced).
+        // Read straight from prefs: the app may not be running yet.
+        val show = runCatching {
+            getSharedPreferences("bitchord_settings", MODE_PRIVATE)
+                .getBoolean("show_for_usb_dacs", false)
+        }.getOrDefault(false) || com.music.bitchord.data.settings.AppSettings.showForUsbDacs.value
+        if (show) {
+            runCatching {
+                packageManager.getLaunchIntentForPackage(packageName)?.let {
+                    startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                }
+            }
+        }
         finish()
     }
 }

@@ -155,6 +155,7 @@ private fun crossfadeCallbacks(
         onGaplessEnabledChange = { value -> update { it.copy(gaplessEnabled = value) } },
         onCutSilenceEnabledChange = { value -> update { it.copy(cutSilenceEnabled = value) } },
         onPreloadGaplessTracksMsChange = { value -> update { it.copy(preloadGaplessTracksMs = value) } },
+        onSilenceBetweenTracksMsChange = { value -> update { it.copy(silenceBetweenTracksMs = value) } },
         onRestoreDefaults = {
             onChange(
                 AudiophileAudioReducer.resetSection(
@@ -231,6 +232,13 @@ private fun equalizerCallbacks(
         onCustomBandCountChange = { value -> update { it.copy(customBandCount = value) } },
         onFirstFrequencyHzChange = { value -> update { it.copy(firstFrequencyHz = value) } },
         onLastFrequencyHzChange = { value -> update { it.copy(lastFrequencyHz = value) } },
+        onEqValueLabelsChange = { value -> update { it.copy(eqValueLabels = value) } },
+        onToneValueLabelsChange = { value -> update { it.copy(toneValueLabels = value) } },
+        onAutoSaveChange = { value -> update { it.copy(autoSave = value) } },
+        onSmoothGainsChange = { value -> update { it.copy(smoothGains = value) } },
+        onToneChange = { bassHz, bassQ, trebleHz, trebleQ ->
+            update { it.copy(toneBassHz = bassHz, toneBassQ = bassQ, toneTrebleHz = trebleHz, toneTrebleQ = trebleQ) }
+        },
         onLayoutChange = { value -> update { it.copy(layout = value) } },
         onRestoreDefaults = {
             onChange(AudiophileAudioReducer.resetSection(state, AudiophileSettingsSection.EQUALIZER))
@@ -338,6 +346,7 @@ private fun outputCallbacks(
         onChange(AudiophileAudioReducer.updateOutputBitPerfect(state, routeId, profileId, update))
     }
     return OutputSettingsCallbacks(
+        onProfileUpdate = { routeId, profileId, update -> profile(routeId, profileId, update) },
         onRouteSelected = { routeId ->
             onChange(AudiophileAudioReducer.selectOutputRoute(state, routeId))
         },
@@ -361,7 +370,14 @@ private fun outputCallbacks(
             profile(routeId, profileId) { it.copy(sampleFormat = value) }
         },
         onBufferPresetChange = { routeId, profileId, value ->
-            profile(routeId, profileId) { it.copy(bufferPreset = value) }
+            profile(routeId, profileId) {
+                when (value) {
+                    OutputBufferPreset.SMALL -> it.copy(bufferPreset = value, bufferMs = 25, bufferCount = 2)
+                    OutputBufferPreset.NORMAL -> it.copy(bufferPreset = value, bufferMs = 50, bufferCount = 2)
+                    OutputBufferPreset.LARGE -> it.copy(bufferPreset = value, bufferMs = 200, bufferCount = 4)
+                    OutputBufferPreset.CUSTOM -> it.copy(bufferPreset = value)
+                }
+            }
         },
         onBufferMsChange = { routeId, profileId, value ->
             profile(routeId, profileId) { it.copy(bufferMs = value, bufferPreset = OutputBufferPreset.CUSTOM) }
@@ -460,6 +476,7 @@ private fun advancedTweaksCallbacks(
         onVolumeLevelsChange = { value -> update { it.copy(volumeLevels = value) } },
         onVolumeStepsChange = { value -> update { it.copy(volumeSteps = value) } },
         onMusicFxEnabledChange = { value -> update { it.copy(musicFxEnabled = value) } },
+        onPauseOnVolumeChange = { value -> update { it.copy(pauseOnVolume = value) } },
         onForceSpeakerOffChange = { value -> update { it.copy(forceSpeakerOff = value) } },
         onForceAudioOnFocusChange = { value -> update { it.copy(forceAudioOnFocusChange = value) } },
         onEmulatedMediaStreamChange = { value -> update { it.copy(emulatedMediaStream = value) } },

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Headphones
@@ -182,6 +183,9 @@ object PlayerIcons {
      */
     val AirPlay = PlayerIcon.Vector(BitChordIcons.PlayerAirPlay)
 
+    /** The equalizer: four faders, as on the equalizer's own first tab. */
+    val EqHub = PlayerIcon.Vector(EqHubGlyph)
+
     // ---- Playback modes --------------------------------------------------
 
     /** Shuffle, in the three-up capsule. */
@@ -233,4 +237,30 @@ object PlayerIcons {
      * reached.
      */
     val Microphone = PlayerIcon.Drawable(Res.drawable.mic)
+}
+private val EqHubGlyph: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    androidx.compose.ui.graphics.vector.ImageVector.Builder(
+        name = "EqHub",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        val fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black)
+        listOf(4.5f to 14f, 9.5f to 7f, 14.5f to 12f, 19.5f to 6f).forEach { (x, knob) ->
+            // The fader's line, broken where its cap sits.
+            addPath(
+                pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                    "M${x - 0.9f},2.5h1.8v${knob - 2.5f - 2.2f}h-1.8z M${x - 0.9f},${knob + 2.2f}h1.8v${21.5f - knob - 2.2f}h-1.8z",
+                ).toNodes(),
+                fill = fill,
+            )
+            addPath(
+                pathData = androidx.compose.ui.graphics.vector.PathParser().parsePathString(
+                    "M${x - 2.4f},${knob - 1.6f}h4.8a0.8,0.8 0 0 1 0.8,0.8v1.6a0.8,0.8 0 0 1 -0.8,0.8h-4.8a0.8,0.8 0 0 1 -0.8,-0.8v-1.6a0.8,0.8 0 0 1 0.8,-0.8z",
+                ).toNodes(),
+                fill = fill,
+            )
+        }
+    }.build()
 }

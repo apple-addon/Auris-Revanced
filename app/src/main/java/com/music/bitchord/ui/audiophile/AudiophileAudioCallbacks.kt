@@ -56,6 +56,7 @@ data class CrossfadeFadeGaplessCallbacks(
     val onGaplessEnabledChange: (Boolean) -> Unit,
     val onCutSilenceEnabledChange: (Boolean) -> Unit,
     val onPreloadGaplessTracksMsChange: (Int) -> Unit,
+    val onSilenceBetweenTracksMsChange: (Int) -> Unit = {},
     val onRestoreDefaults: () -> Unit,
 )
 
@@ -93,6 +94,11 @@ data class EqualizerSettingsCallbacks(
     val onLastFrequencyHzChange: (Int) -> Unit,
     val onLayoutChange: (EqualizerLayout) -> Unit,
     val onRestoreDefaults: () -> Unit,
+    val onToneChange: (bassHz: Int, bassQ: Float, trebleHz: Int, trebleQ: Float) -> Unit = { _, _, _, _ -> },
+    val onEqValueLabelsChange: (EqValueLabels) -> Unit = {},
+    val onToneValueLabelsChange: (EqValueLabels) -> Unit = {},
+    val onAutoSaveChange: (Boolean) -> Unit = {},
+    val onSmoothGainsChange: (Boolean) -> Unit = {},
 )
 
 data class ResamplerSettingsCallbacks(
@@ -157,6 +163,8 @@ data class OutputSettingsCallbacks(
     val onRestoreRouteDefaults: (AudioOutputRouteId) -> Unit,
     val onRestoreProfileDefaults: (AudioOutputRouteId, String) -> Unit,
     val onRestoreAllOutputs: () -> Unit,
+    /** Any other per-output field (USB DAC options, allowed rates…). */
+    val onProfileUpdate: (AudioOutputRouteId, String, (OutputDeviceProfile) -> OutputDeviceProfile) -> Unit = { _, _, _ -> },
 )
 
 data class AdvancedTweaksCallbacks(
@@ -173,6 +181,7 @@ data class AdvancedTweaksCallbacks(
     val onVolumeLevelsChange: (Int) -> Unit,
     val onVolumeStepsChange: (Int) -> Unit,
     val onMusicFxEnabledChange: (Boolean) -> Unit,
+    val onPauseOnVolumeChange: (Boolean) -> Unit = {},
     val onForceSpeakerOffChange: (Boolean) -> Unit,
     val onForceAudioOnFocusChange: (Boolean) -> Unit,
     val onEmulatedMediaStreamChange: (Boolean) -> Unit,

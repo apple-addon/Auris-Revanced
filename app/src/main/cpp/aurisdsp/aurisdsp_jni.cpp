@@ -7,6 +7,7 @@
 #include <soxr.h>
 
 #include "aurisdsp_core.h"
+#include "auris_dsd_modulator.h"
 
 namespace {
 
@@ -182,10 +183,11 @@ struct SoxrStream {
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_music_bitchord_playback_audio_AurisDspNative_nativeResamplerCreate(
         JNIEnv *, jobject, jint inRate, jint outRate, jint channels,
-        jint cutoffPermille, jboolean minimumPhase) {
+        jint cutoffPermille, jboolean minimumPhase, jboolean steep) {
     if (inRate <= 0 || outRate <= 0 || channels < 1 || channels > 2) return 0;
     soxr_quality_spec_t quality = soxr_quality_spec(
-        SOXR_VHQ, minimumPhase ? SOXR_MINIMUM_PHASE : 0);
+        SOXR_VHQ, (minimumPhase ? SOXR_MINIMUM_PHASE : 0) |
+                      (steep ? SOXR_STEEP_FILTER : 0));
     quality.passband_end = static_cast<double>(std::clamp<int>(cutoffPermille, 800, 997)) / 1000.0;
     quality.stopband_begin = 1.0;
     soxr_io_spec_t io = soxr_io_spec(SOXR_FLOAT32_I, SOXR_FLOAT32_I);
@@ -240,4 +242,52 @@ Java_com_music_bitchord_playback_audio_AurisDspNative_nativeResamplerDestroy(
     if (!stream) return;
     if (stream->handle) soxr_delete(stream->handle);
     delete stream;
+}
+
+// ---- DSD Remastering: PCM (8x base rate) -> 1-bit DSD bytes ----
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_music_bitchord_playback_audio_AurisDspNative_nativeDsdCreate(
+        JNIEnv *, jobject, jint channels, jint upFactor, jdouble gainDb) {
+    auto *m = new aurisdsp::DsdModulator();
+    if (!m->configure(channels, upFactor, gainDb)) {
+        delete m;
+        return 0;
+    }
+    return reinterpret_cast<jlong>(m);
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_music_bitchord_playback_audio_AurisDspNative_nativeDsdProcess(
+        JNIEnv *env, jobject, jlong handle, jfloatArray input, jint frames, jbyteArray output) {
+    auto *m = reinterpret_cast<aurisdsp::DsdModulator *>(handle);
+    if (!m || !input || !output || frames <= 0) return -1;
+    const jsize outLen = env->GetArrayLength(output);
+    auto *in = static_cast<float *>(env->GetPrimitiveArrayCritical(input, nullptr));
+    auto *out = static_cast<uint8_t *>(env->GetPrimitiveArrayCritical(output, nullptr));
+    int written = -1;
+    if (in && out) written = m->process(in, frames, out, outLen);
+    if (out) env->ReleasePrimitiveArrayCritical(output, out, 0);
+    if (in) env->ReleasePrimitiveArrayCritical(input, in, JNI_ABORT);
+    return written;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_music_bitchord_playback_audio_AurisDspNative_nativeDsdReset(
+        JNIEnv *, jobject, jlong handle) {
+    auto *m = reinterpret_cast<aurisdsp::DsdModulator *>(handle);
+    if (m) m->reset();
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_music_bitchord_playback_audio_AurisDspNative_nativeDsdLoopResets(
+        JNIEnv *, jobject, jlong handle) {
+    auto *m = reinterpret_cast<aurisdsp::DsdModulator *>(handle);
+    return m ? static_cast<jlong>(m->resets()) : 0;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_music_bitchord_playback_audio_AurisDspNative_nativeDsdDestroy(
+        JNIEnv *, jobject, jlong handle) {
+    delete reinterpret_cast<aurisdsp::DsdModulator *>(handle);
 }

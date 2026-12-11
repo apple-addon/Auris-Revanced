@@ -119,6 +119,16 @@ interface PlayerHost {
     @Composable
     fun AudioOutputProcessing() = Unit
 
+    /**
+     * Whether the player's output button is the equalizer instead: a tap
+     * opens [EqHubDialog], a hold the output drawer.
+     */
+    val hasEqHub: Boolean get() = false
+
+    /** The full-window equalizer the player's EQ button opens. */
+    @Composable
+    fun EqHubDialog(onDismiss: () -> Unit) = Unit
+
     /** Casting to a network receiver. Absent, and so never drawn, where the platform has none. */
     val castState: StateFlow<CastUi> get() = NoCast
 
@@ -284,6 +294,12 @@ interface PlayerSettingsSource {
     val liveBlur: StateFlow<Boolean>
     val textGlow: StateFlow<Boolean>
     val lyricsOffsetMs: StateFlow<Int>
+    /**
+     * The playing output's "Visualization/Lyrics Delay": its latency, added to
+     * the lyric clock only (a tapped line still seeks to its own time).
+     */
+    val outputLyricsDelayMs: StateFlow<Int>
+        get() = NO_OUTPUT_DELAY
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
     val meteredConnection: StateFlow<Boolean?>
     val preferUsbDac: StateFlow<Boolean>
@@ -383,6 +399,8 @@ interface PlayerSettingsSource {
 internal val PlayerSettings: PlayerSettingsSource
     get() = PlayerPlatform.host.settings
 
+private val NO_OUTPUT_DELAY: StateFlow<Int> = kotlinx.coroutines.flow.MutableStateFlow(0)
+
 /** The lyric offset sheet's range, in milliseconds either way. */
 const val MIN_LYRICS_OFFSET_MS = -5_000
 const val MAX_LYRICS_OFFSET_MS = 5_000
@@ -444,6 +462,14 @@ sealed interface LyricsRomanizationResult {
 enum class CanvasContentMode {
     CROP,
     FIT_PORTRAIT,
+    /**
+     * Fills the view and crops, keeping the clip's top edge: a square cut in
+     * a wider card loses its bottom, not its title. Cropped inside the view,
+     * so the view stays the card's own size; on Android it plays on a
+     * TextureView, which the card's clip applies to (a SurfaceView laid out
+     * taller than its card showed through the next row's clips).
+     */
+    CROP_TOP,
 }
 
 /** Everything [CanvasArtworkPlayer] is asked, handed to the platform's decoder as one value. */

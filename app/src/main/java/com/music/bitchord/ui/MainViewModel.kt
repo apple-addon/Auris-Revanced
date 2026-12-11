@@ -402,6 +402,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Every song of the Apple library, for a category page's Play and Shuffle.
+     * Albums plays them album by album, as Apple's Albums Play does; anything
+     * else in the library's own order. Nothing is handed over when the
+     * library can't be read.
+     */
+    fun appleLibrarySongs(collection: String, onReady: (List<Song>) -> Unit) {
+        viewModelScope.launch {
+            val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@launch
+            val rows = com.music.bitchord.data.apple.AppleSources.libraryAll(handle, "songs")
+                .getOrNull().orEmpty()
+            val songs = rows.filter { it.title.isNotBlank() }.map { it.song(handle.configId) }
+            val ordered = if (collection == "albums") {
+                songs.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.albumName.orEmpty() })
+            } else {
+                songs
+            }
+            if (ordered.isNotEmpty()) onReady(ordered)
+        }
+    }
+
     private suspend fun readAppleLibrary(generation: Long) {
         // Apple queries at most 66 albums and 66 containers for Recently Added.
         // Both real lists are merged by Apple's timestamps; none is cut to an
@@ -2501,17 +2522,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * keeps its rating rather than being given a fake one.
      */
     fun toggleLike(song: Song) {
-        if (!requireSignIn()) return
         // An Apple row is rated in Apple's own ratings, through the installed
-        // manifest — the source axis decides which service owns the heart.
+        // manifest — the source axis decides which service owns the star.
+        // That needs the addon, not a Google account, so it is asked first.
         if (AppSettings.providerAxes.value.source == MusicProvider.APPLE) {
             viewModelScope.launch {
                 if (rateAppleRow(song)) return@launch
-                rateSongInYouTube(song)
+                rateInYouTubeOrDevice(song)
             }
             return
         }
-        rateSongInYouTube(song)
+        rateInYouTubeOrDevice(song)
+    }
+
+    /**
+     * YouTube's rating when there is an account to hold it and a YouTube
+     * recording to rate; otherwise the device's own Favourite Songs, so the
+     * star works for local files and for guests too.
+     */
+    private fun rateInYouTubeOrDevice(song: Song) {
+        if (requireSignIn() && song.localUri == null) {
+            rateSongInYouTube(song)
+            return
+        }
+        val liked = com.music.bitchord.data.spotify.LocalPlaylistStore.toggleFavourite(
+            song,
+            text(R.string.favourite_songs),
+        )
+        LikeState.set(song.videoId, if (liked) LikeStatus.LIKE else LikeStatus.INDIFFERENT)
     }
 
     /** The heart for a row that is not Apple's: YouTube's own rating. */
@@ -3777,14 +3815,45 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_library.value is UiState.Success) refresh(Feed.LIBRARY)
     }
 
+    /**
+     * Apple's pages, asked for again whenever the app comes back.
+     *
+     * Apple Music re-queries Listen Now each time its page comes up, showing
+     * the copy it has while the new one arrives (ListenNowViewModel,
+     * shouldEmitExpiredResponse). Here a page read hours ago stayed exactly
+     * as it was until pulled down, so Apple's changes (a new feature card, a
+     * reordered shelf) never showed. Pages already open are refreshed in
+     * place; the addon's own cache (ten minutes at most, and Apple's next
+     * update time for Home) decides whether anything new is fetched.
+     */
+    private var lastForegroundRefresh = 0L
+    private val foregroundRefresh = object : androidx.lifecycle.DefaultLifecycleObserver {
+        override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            val first = lastForegroundRefresh == 0L
+            if (!first && now - lastForegroundRefresh < FOREGROUND_REFRESH_GAP_MS) return
+            lastForegroundRefresh = now
+            // The first start is the app opening: every page loads anyway.
+            if (first) return
+            if (AppSettings.providerAxes.value.ui != MusicProvider.APPLE) return
+            if (_home.value is UiState.Success) refresh(Feed.HOME)
+            if (_appleBrowse.value is UiState.Success) loadAppleBrowse()
+            if (_appleRadio.value is UiState.Success) refresh(Feed.EXPLORE)
+        }
+    }
+
     init {
         com.music.bitchord.util.MemoryPressure.register(onMemoryPressure)
+        // Absent in plain JVM tests, which have no app process to watch.
+        runCatching { androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(foregroundRefresh) }
     }
 
     override fun onCleared() {
         com.music.bitchord.util.MemoryPressure.unregister(onMemoryPressure)
+        runCatching { androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.removeObserver(foregroundRefresh) }
         super.onCleared()
     }
+
 
     init {
         // A Spotify session opens on Spotify's catalogue. The listener chose
@@ -6285,6 +6354,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     else UiState.Success(songs)
                 }
                 browseId == CACHE_FOLDER_BROWSE_ID -> cachedSongsState()
+                browseId.startsWith(com.music.bitchord.data.FolderPlaylist.PREFIX) -> folderPlaylistState(browseId)
                 browseId == "local:all" -> {
                     val context = getApplication<Application>()
                     if (!LocalMediaRepository.hasStoragePermission(context)) {
@@ -6478,6 +6548,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
                 return
             }
+            "local" -> {
+                openLocalLibrary()
+                return
+            }
             "recentlyAdded" -> {
                 val items = (_appleLibrary.value as? UiState.Success)
                     ?.data?.recentlyAdded.orEmpty()
@@ -6543,6 +6617,133 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     requestId = requestId,
                     collection = collection.replace('_', '-'),
                 )
+            }
+        }
+    }
+
+    /**
+     * Library › Playlists' "new playlist" button: an empty Apple playlist,
+     * after which the open Playlists page is read again so it shows.
+     */
+    fun createEmptyApplePlaylist(title: String, onResult: (Boolean) -> Unit) {
+        createApplePlaylist(title, emptyList()) { _, failed ->
+            onResult(failed == 0)
+            if (failed != 0) return@createApplePlaylist
+            val browseId = "apple:library:playlists"
+            val open = _detailStack.value.lastOrNull { it.browseId == browseId } ?: return@createApplePlaylist
+            viewModelScope.launch {
+                val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@launch
+                readAppleShelfCategory(handle, browseId, open.requestId, "playlists")
+            }
+        }
+    }
+
+    /** Keeps an open Library › Local page in step with what it lists. */
+    private var localLibraryWatch: Job? = null
+
+    /**
+     * Library › Local: everything on this phone in one place.
+     *
+     * All Songs and Downloaded lead, then the listener's own playlists
+     * (Favourite Songs among them), then each folder added with the page's
+     * "+", which lists whatever is in that folder whenever it is opened.
+     */
+    fun openLocalLibrary() {
+        if (_detailStack.value.lastOrNull()?.browseId == LOCAL_LIBRARY_ID) return
+        _detailStack.value += DetailPage(
+            browseId = LOCAL_LIBRARY_ID,
+            title = text(R.string.local_library),
+            subtitle = "",
+            thumbnailUrl = null,
+            songs = UiState.Loading,
+            type = BrowseType.OTHER,
+            requestId = applePageRequests.incrementAndGet(),
+            appleCatalogue = true,
+        )
+        if (localLibraryWatch == null) {
+            // The first emission draws the page; every later one is a folder
+            // added, renamed or removed, or a song put in a playlist.
+            localLibraryWatch = viewModelScope.launch {
+                combine(
+                    com.music.bitchord.data.LocalFolderPlaylists.folders,
+                    com.music.bitchord.data.spotify.LocalPlaylistStore.playlists,
+                ) { _, _ -> }.collect { refreshLocalLibraryPage() }
+            }
+        } else {
+            refreshLocalLibraryPage()
+        }
+    }
+
+    /** Redraws Library › Local if it is open; [rescan] re-reads the device first. */
+    fun refreshLocalLibraryPage(rescan: Boolean = false) {
+        if (_detailStack.value.none { it.browseId == LOCAL_LIBRARY_ID }) return
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            if (rescan) LocalMediaRepository.invalidateLocalMusicCache()
+            val songs = if (LocalMediaRepository.hasStoragePermission(context)) {
+                LocalMediaRepository.getLocalMusic(context)
+            } else {
+                emptyList()
+            }
+            fun count(n: Int) = context.resources.getQuantityString(R.plurals.track_count_plural, n, n)
+            val items = buildList {
+                add(
+                    ShelfItem(
+                        title = text(R.string.local_all_songs),
+                        subtitle = count(songs.size),
+                        thumbnailUrl = songs.firstNotNullOfOrNull { it.thumbnailUrl },
+                        videoId = null,
+                        browseId = "local:all",
+                    ),
+                )
+                val downloaded = Downloads.snapshotSongs()
+                if (downloaded.isNotEmpty()) {
+                    add(
+                        ShelfItem(
+                            title = text(R.string.downloaded),
+                            subtitle = count(downloaded.size),
+                            thumbnailUrl = downloaded.firstNotNullOfOrNull { it.thumbnailUrl },
+                            videoId = null,
+                            browseId = "local:downloads",
+                        ),
+                    )
+                }
+                com.music.bitchord.data.spotify.LocalPlaylistStore.folders().forEach { p ->
+                    add(
+                        ShelfItem(
+                            title = p.title,
+                            subtitle = context.getString(R.string.local_playlist_kind, count(p.songs.size)),
+                            thumbnailUrl = p.songs.firstNotNullOfOrNull { it.thumbnailUrl },
+                            videoId = null,
+                            browseId = p.browseId,
+                            // Folder ids carry their creation time.
+                            dateAdded = p.id.substringAfterLast('_').toLongOrNull()?.let { "%013d".format(it) },
+                        ),
+                    )
+                }
+                com.music.bitchord.data.LocalFolderPlaylists.folders.value.forEach { f ->
+                    val inIt = songs.filter(f::holds)
+                    add(
+                        ShelfItem(
+                            title = f.name,
+                            subtitle = context.getString(R.string.local_folder_kind, count(inIt.size)),
+                            thumbnailUrl = inIt.firstNotNullOfOrNull { it.thumbnailUrl },
+                            videoId = null,
+                            browseId = f.browseId,
+                            dateAdded = "%013d".format(f.addedAt),
+                        ),
+                    )
+                }
+            }
+            _detailStack.value = _detailStack.value.map {
+                if (it.browseId == LOCAL_LIBRARY_ID) {
+                    it.copy(
+                        songs = UiState.Success(emptyList()),
+                        sections = listOf(HomeShelf(title = it.title, subtitle = "", items = items)),
+                    )
+                } else {
+                    it
+                }
             }
         }
     }
@@ -6656,11 +6857,45 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Songs appear on page one and grow in place as later real pages arrive. */
+/**
+     * Marks every track of the listener's Favourite Songs as liked, so the
+     * library's song rows can show Apple's star. Ratings changed this session
+     * are left as they are (see LikeState.seedLiked).
+     */
+    private var appleFavouritesReadAt = 0L
+
+    /**
+     * Reads Favourite Songs again when it is older than five minutes (or
+     * [force]), so an Apple page's rows can star what the listener loves.
+     */
+    private fun refreshAppleFavourites(force: Boolean = false) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && appleFavouritesReadAt != 0L && now - appleFavouritesReadAt < 5 * 60_000L) return
+        appleFavouritesReadAt = now
+        viewModelScope.launch {
+            val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@launch
+            runCatching { seedAppleFavourites(handle) }
+        }
+    }
+
+    private suspend fun seedAppleFavourites(handle: com.music.bitchord.data.apple.AppleSources.Handle) {
+        val favourites = com.music.bitchord.data.apple.AppleCatalogue
+            .library(handle.baseUrl, "playlists", 0, 100)
+            .getOrNull()?.tracks?.firstOrNull { it.isFavorites } ?: return
+        val tracks = com.music.bitchord.data.apple.AppleSources
+            .libraryTracks(handle, "playlists", favourites.id)
+            .getOrNull().orEmpty()
+        LikeState.seedLiked(tracks.mapTo(HashSet()) { it.song(handle.configId).videoId })
+    }
+
     private suspend fun readAppleSongCategory(
         handle: com.music.bitchord.data.apple.AppleSources.Handle,
         browseId: String,
         requestId: Long,
     ) {
+        // Apple stars a favourite in this list. The favourites are the
+        // tracks of Favourite Songs, read once alongside the list itself.
+        refreshAppleFavourites(force = true)
         // The list as it was last read, at once. Page one of the fresh read
         // replaces it, and later pages grow it as before.
         val showedKept = com.music.bitchord.data.apple.AppleSources.keptLibrarySongPage(handle)
@@ -7146,6 +7381,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             pageBackgroundColor = item.pageBackgroundColor,
             motionArtworkUrl = item.motionArtworkUrl,
             motionTallUrl = item.motionTallUrl,
+            motionPreviewUrl = item.motionPreviewUrl,
+            motionTallPreviewUrl = item.motionTallPreviewUrl,
             appleCatalogue = true,
         )
         viewModelScope.launch {
@@ -7226,6 +7463,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         requestId: Long? = null,
         appleMeta: com.music.bitchord.data.apple.ApplePageMeta? = null,
     ) {
+        // Apple stars a loved track on every page it appears on.
+        if (songs is UiState.Success && songs.data.isNotEmpty()) refreshAppleFavourites()
         _detailStack.value = _detailStack.value.map {
             if (it.browseId != browseId || requestId != null && it.requestId != requestId) {
                 return@map it
@@ -7245,6 +7484,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 artworkBgColor = appleMeta?.artworkBgColor ?: it.artworkBgColor,
                 motionArtworkUrl = appleMeta?.motionArtworkURL ?: it.motionArtworkUrl,
                 motionTallUrl = appleMeta?.motionTallURL ?: it.motionTallUrl,
+                motionPreviewUrl = appleMeta?.motionPreviewURL ?: it.motionPreviewUrl,
+                motionTallPreviewUrl = appleMeta?.motionTallPreviewURL ?: it.motionTallPreviewUrl,
                 description = appleMeta?.description?.takeIf { value -> value.isNotBlank() }
                     ?: appleMeta?.subtitle?.takeIf { value -> value.isNotBlank() }
                     ?: it.description,
@@ -7492,6 +7733,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         publishResolved()
     }
 
+    /**
+     * A folder from Library › Local: whatever audio is in it right now,
+     * read from the same device scan Local Music uses.
+     */
+    private suspend fun folderPlaylistState(browseId: String): UiState<List<Song>> {
+        val context = getApplication<Application>()
+        if (!LocalMediaRepository.hasStoragePermission(context)) {
+            return UiState.Error(text(R.string.storage_required_read))
+        }
+        val folder = com.music.bitchord.data.FolderPlaylist.pathOf(browseId)
+            ?.let(com.music.bitchord.data.LocalFolderPlaylists::find)
+            ?: return UiState.Error(text(R.string.local_folder_empty))
+        val songs = LocalMediaRepository.getLocalMusic(context).filter(folder::holds)
+        return if (songs.isEmpty()) UiState.Error(text(R.string.local_folder_empty)) else UiState.Success(songs)
+    }
+
     fun reloadLocalDetail(browseId: String) {
         viewModelScope.launch {
             val context = getApplication<Application>()
@@ -7526,6 +7783,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     else UiState.Success(songs)
                 }
                 browseId == CACHE_FOLDER_BROWSE_ID -> cachedSongsState()
+                browseId.startsWith(com.music.bitchord.data.FolderPlaylist.PREFIX) -> folderPlaylistState(browseId)
                 browseId == "local:all" -> {
                     if (!LocalMediaRepository.hasStoragePermission(context)) {
                         UiState.Error(text(R.string.storage_required_read))
@@ -8625,6 +8883,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun text(id: Int): String = getApplication<Application>().getString(id)
 }
 
+/** The page id of Library › Local. */
+const val LOCAL_LIBRARY_ID = "apple:library:local"
+
 /** The collaboration sheet's state: the last answer, and any request on it. */
 data class AppleCollaborationUi(
     val playlistId: String,
@@ -8670,3 +8931,6 @@ private const val FLOW_MOOD_POOL_SIZE = 240
  * what was never played.
  */
 private const val FLOW_RECENT_LIMIT = 50
+
+/** Coming back sooner than this reads nothing new from the addon's cache anyway. */
+private const val FOREGROUND_REFRESH_GAP_MS = 2 * 60_000L

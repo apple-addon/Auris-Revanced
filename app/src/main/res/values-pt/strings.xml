@@ -1658,4 +1658,25 @@
     <string name="motion_off">Desligadas</string>
     <string name="motion_mode_subtitle">Completas, reduzidas ou desligadas. As definições de movimento e bateria do Android são respeitadas.</string>
     <string name="motion_system_override">O movimento reduzido do sistema ou a poupança de bateria está a limitar as animações.</string>
+    <string name="favourite_songs">Músicas favoritas</string>
+    <string name="add_to_apple_music_playlist">Adicionar a playlist do Apple Music</string>
+    <string name="add_to_youtube_music_playlist">Adicionar a playlist do YouTube Music</string>
+    <string name="local_library">Local</string>
+    <string name="local_all_songs">Todas as músicas</string>
+    <string name="local_add_folders">Adicionar pastas</string>
+    <string name="local_add_folders_hint">Escolha pastas deste telefone que tenham música. Cada uma vira uma playlist que sempre mostra todas as músicas dentro dela.</string>
+    <string name="local_add_n_folders">Adicionar %1$d</string>
+    <string name="local_folder_scanning">Procurando pastas com música…</string>
+    <string name="local_no_music_folders">Nenhuma pasta com música foi encontrada neste telefone.</string>
+    <string name="local_folder_added">Adicionada</string>
+    <string name="local_include_subfolders">Incluir subpastas</string>
+    <string name="local_select_all">Selecionar tudo</string>
+    <string name="local_folder_kind">Pasta · %1$s</string>
+    <string name="local_playlist_kind">Playlist · %1$s</string>
+    <string name="local_remove_folder">Remover de Local</string>
+    <string name="local_rename_folder">Renomear</string>
+    <string name="local_folder_removed">“%1$s” removida. Os arquivos não foram alterados.</string>
+    <string name="local_folders_added">%1$d pastas adicionadas</string>
+    <string name="local_folder_empty">Nenhuma música nesta pasta no momento.</string>
+    <string name="local_rescan">Procurar de novo</string>
 </resources>

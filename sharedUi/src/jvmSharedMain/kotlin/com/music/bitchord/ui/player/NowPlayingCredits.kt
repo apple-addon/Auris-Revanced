@@ -203,16 +203,16 @@ internal fun PortraitCredits(
         Spacer(Modifier.width(4.dp))
         // Beside the credits rather than down in the toggle row:
         // liking is about *this song*, and the row below is about
-        // how the queue plays. Guests get nothing to tap, since
-        // there's no account to record it against — and neither
-        // does a local file or a finished download, which carries
-        // no YouTube identity to rate.
+        // how the queue plays. [signedIn] is the caller's answer to
+        // "is there somewhere to record a star": Android always has
+        // one (Apple, YouTube or the device's Favourite Songs); the
+        // desktop only with a YouTube account and a streamed track.
         //
         // Both marks are bare, with no disc behind them: the star
         // and the ellipsis are things about the song, and a filled
         // circle under each turned them into two more buttons on a
         // screen that already has a row of them.
-        if (signedIn && song.localUri == null) {
+        if (signedIn) {
             val liked = likeStatus == LikeStatus.LIKE
             CircleGlyph(
                 icon = if (liked) PlayerIcons.Liked else PlayerIcons.LikedOff,

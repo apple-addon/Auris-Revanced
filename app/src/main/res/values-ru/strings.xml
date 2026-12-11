@@ -1685,4 +1685,25 @@
     <string name="motion_off">Выкл.</string>
     <string name="motion_mode_subtitle">Полные, уменьшенные или выключенные. Настройки движения и батареи Android учитываются.</string>
     <string name="motion_system_override">Системное уменьшение движения или режим энергосбережения сейчас ограничивает анимации.</string>
+    <string name="favourite_songs">Избранные песни</string>
+    <string name="add_to_apple_music_playlist">Добавить в плейлист Apple Music</string>
+    <string name="add_to_youtube_music_playlist">Добавить в плейлист YouTube Music</string>
+    <string name="local_library">На устройстве</string>
+    <string name="local_all_songs">Все песни</string>
+    <string name="local_add_folders">Добавить папки</string>
+    <string name="local_add_folders_hint">Выберите папки на этом телефоне, в которых есть музыка. Каждая станет плейлистом, который всегда показывает все песни внутри.</string>
+    <string name="local_add_n_folders">Добавить: %1$d</string>
+    <string name="local_folder_scanning">Поиск папок с музыкой…</string>
+    <string name="local_no_music_folders">На этом телефоне не найдено папок с музыкой.</string>
+    <string name="local_folder_added">Добавлено</string>
+    <string name="local_include_subfolders">Включая вложенные папки</string>
+    <string name="local_select_all">Выбрать все</string>
+    <string name="local_folder_kind">Папка · %1$s</string>
+    <string name="local_playlist_kind">Плейлист · %1$s</string>
+    <string name="local_remove_folder">Убрать из раздела</string>
+    <string name="local_rename_folder">Переименовать</string>
+    <string name="local_folder_removed">«%1$s» убрана. Файлы не затронуты.</string>
+    <string name="local_folders_added">Добавлено папок: %1$d</string>
+    <string name="local_folder_empty">Сейчас в этой папке нет песен.</string>
+    <string name="local_rescan">Пересканировать</string>
 </resources>

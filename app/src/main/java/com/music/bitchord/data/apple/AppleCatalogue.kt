@@ -1220,6 +1220,8 @@ data class ApplePageMeta(
     @kotlinx.serialization.SerialName("artworkBgColor") val artworkBgColor: String? = null,
     @kotlinx.serialization.SerialName("motionArtworkURL") val motionArtworkURL: String? = null,
     @kotlinx.serialization.SerialName("motionTallURL") val motionTallURL: String? = null,
+    @kotlinx.serialization.SerialName("motionPreviewURL") val motionPreviewURL: String? = null,
+    @kotlinx.serialization.SerialName("motionTallPreviewURL") val motionTallPreviewURL: String? = null,
     @kotlinx.serialization.SerialName("audioBadges") val audioBadges: List<String> = emptyList(),
     @kotlinx.serialization.SerialName("digitalMaster") val digitalMaster: Boolean = false,
     @kotlinx.serialization.SerialName("inLibrary") val inLibrary: Boolean? = null,
@@ -1602,7 +1604,11 @@ data class AppleEditorialItem(
     @SerialName("isEpisode") val isEpisode: Boolean = false,
     @SerialName("motionArtworkURL") val motionArtworkURL: String? = null,
     @SerialName("motionTallURL") val motionTallURL: String? = null,
+    @SerialName("motionPreviewURL") val motionPreviewURL: String? = null,
+    @SerialName("motionTallPreviewURL") val motionTallPreviewURL: String? = null,
     @SerialName("motionInLists") val motionInLists: Boolean = false,
+    /** Apple's wash for the page this card opens, so it opens on it. */
+    @SerialName("pageBackgroundColor") val pageBackgroundColor: String? = null,
 )
 
 @Serializable

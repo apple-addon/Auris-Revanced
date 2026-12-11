@@ -28,7 +28,9 @@ private fun SystemWorkaroundsSection(
     AudiophileSection(title = "System workarounds") {
         AudiophileChoiceChips(
             label = "Volume Levels",
-            options = listOf(0, 16, 30, 50, 100, 150, 200, 256),
+            // Poweramp's list (pref_volume_levels_values); an older stored
+            // value stays selectable so it is never shown as unset.
+            options = (listOf(0, 30, 51, 76, 101) + settings.volumeLevels).distinct().sorted(),
             selected = settings.volumeLevels,
             onSelect = callbacks.onVolumeLevelsChange,
             optionLabel = { value -> if (value == 0) "Default" else "$value steps" },
@@ -43,9 +45,15 @@ private fun SystemWorkaroundsSection(
         )
         AudiophileSwitchRow(
             label = "MusicFX",
-            subtitle = "Allow the Android system MusicFX panel and effects integration.",
+            subtitle = "Offer the playback session to Android system audio effects (MusicFX, Dolby, SoundAlive).",
             checked = settings.musicFxEnabled,
             onCheckedChange = callbacks.onMusicFxEnabledChange,
+        )
+        AudiophileSwitchRow(
+            label = "Pause/Resume on Volume",
+            subtitle = "Pause when volume is set to 0, resume when volume increased from 0.",
+            checked = settings.pauseOnVolume,
+            onCheckedChange = callbacks.onPauseOnVolumeChange,
         )
         AudiophileChoiceChips(
             label = "Audio thread priority",

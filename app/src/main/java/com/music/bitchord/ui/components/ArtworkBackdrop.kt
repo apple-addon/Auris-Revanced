@@ -81,6 +81,9 @@ fun ArtworkBackdrop(
                     .blur(72.dp, BlurredEdgeTreatment.Unbounded),
             )
         }
+        // With no sleeve under it the wash is the same colour over itself:
+        // nothing to show but rounding steps, so the fill stays flat.
+        if (!(canBlur && imageUrl != null)) return@Box
         val isDark = androidx.compose.foundation.isSystemInDarkTheme()
         val alpha0 = if (isDark) 0.40f else 0.08f
         val alpha1 = if (isDark) 0.55f else 0.25f

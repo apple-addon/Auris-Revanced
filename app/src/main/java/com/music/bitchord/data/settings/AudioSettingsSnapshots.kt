@@ -19,6 +19,7 @@ import com.music.bitchord.ui.audiophile.DirectVolumeControlState
 import com.music.bitchord.ui.audiophile.DitherMode
 import com.music.bitchord.ui.audiophile.DsdRate
 import com.music.bitchord.ui.audiophile.EqualizerLayout
+import com.music.bitchord.ui.audiophile.EqValueLabels
 import com.music.bitchord.ui.audiophile.EqualizerSettingsState
 import com.music.bitchord.ui.audiophile.ManualTrackChangeFading
 import com.music.bitchord.ui.audiophile.OutputBufferPreset
@@ -212,6 +213,7 @@ internal fun encodeAudiophileSnapshot(state: AudiophileAudioState): String = sna
                 "gapless" to value.gaplessEnabled.json,
                 "cut" to value.cutSilenceEnabled.json,
                 "preload" to value.preloadGaplessTracksMs.json,
+                "silenceMs" to value.silenceBetweenTracksMs.json,
             ))
         },
         "replayGain" to state.replayGain.let { value ->
@@ -248,6 +250,14 @@ internal fun encodeAudiophileSnapshot(state: AudiophileAudioState): String = sna
                 "first" to value.firstFrequencyHz.json,
                 "last" to value.lastFrequencyHz.json,
                 "layout" to value.layout.name.json,
+                "bassHz" to value.toneBassHz.json,
+                "bassQ" to value.toneBassQ.json,
+                "trebleHz" to value.toneTrebleHz.json,
+                "trebleQ" to value.toneTrebleQ.json,
+                "eqLabels" to value.eqValueLabels.name.json,
+                "toneLabels" to value.toneValueLabels.name.json,
+                "autoSave" to value.autoSave.json,
+                "smoothGains" to value.smoothGains.json,
             ))
         },
         "resampler" to state.resampler.let { value ->
@@ -288,6 +298,7 @@ internal fun encodeAudiophileSnapshot(state: AudiophileAudioState): String = sna
                 "musicFx" to value.musicFxEnabled.json,
                 "speakerOff" to value.forceSpeakerOff.json,
                 "focusAudio" to value.forceAudioOnFocusChange.json,
+                "pauseOnVolume" to value.pauseOnVolume.json,
                 "emulated" to value.emulatedMediaStream.json,
                 "thread" to value.audioThreadPriority.json,
             ))
@@ -322,12 +333,13 @@ internal fun decodeAudiophileSnapshot(encoded: String?): AudiophileAudioState = 
             crossfadeLengthMs = crossfade.int("length", 5_000),
             shortManualCrossfadeLengthMs = crossfade.int("short", 400),
             fadeOnPlayPauseStop = crossfade.boolean("transport", true),
-            playPauseStopFadeLengthMs = crossfade.int("transportMs", 50),
-            fadeOnSeek = crossfade.boolean("seek", false),
-            seekFadeLengthMs = crossfade.int("seekMs", 50),
+            playPauseStopFadeLengthMs = crossfade.int("transportMs", 400),
+            fadeOnSeek = crossfade.boolean("seek", true),
+            seekFadeLengthMs = crossfade.int("seekMs", 100),
             gaplessEnabled = crossfade.boolean("gapless", true),
             cutSilenceEnabled = crossfade.boolean("cut", true),
             preloadGaplessTracksMs = crossfade.int("preload", 0),
+            silenceBetweenTracksMs = crossfade.int("silenceMs", 0),
         ).normalized(),
         replayGain = ReplayGainState(
             mode = replayGain.enumValue("mode", ReplayGainMode.APPLY_GAIN_PREVENT_CLIPPING),
@@ -358,6 +370,14 @@ internal fun decodeAudiophileSnapshot(encoded: String?): AudiophileAudioState = 
             firstFrequencyHz = equalizer.int("first", 20),
             lastFrequencyHz = equalizer.int("last", 20_000),
             layout = equalizer.enumValue("layout", EqualizerLayout.STANDARD),
+            toneBassHz = equalizer.int("bassHz", 90),
+            toneBassQ = equalizer.float("bassQ", 0.8f),
+            toneTrebleHz = equalizer.int("trebleHz", 10_000),
+            toneTrebleQ = equalizer.float("trebleQ", 0.6f),
+            eqValueLabels = equalizer.enumValue("eqLabels", EqValueLabels.DB),
+            toneValueLabels = equalizer.enumValue("toneLabels", EqValueLabels.PERCENT),
+            autoSave = equalizer.boolean("autoSave", false),
+            smoothGains = equalizer.boolean("smoothGains", true),
         ).normalized(),
         resampler = ResamplerSettingsState(
             type = resampler.enumValue("type", ResamplerType.BYPASS),
@@ -392,6 +412,7 @@ internal fun decodeAudiophileSnapshot(encoded: String?): AudiophileAudioState = 
             musicFxEnabled = advanced.boolean("musicFx", false),
             forceSpeakerOff = advanced.boolean("speakerOff", false),
             forceAudioOnFocusChange = advanced.boolean("focusAudio", false),
+            pauseOnVolume = advanced.boolean("pauseOnVolume", false),
             emulatedMediaStream = advanced.boolean("emulated", false),
             audioThreadPriority = advanced.int("thread", 0),
         ).normalized(),
@@ -437,6 +458,15 @@ private fun encodeOutputProfile(profile: OutputDeviceProfile) = JsonObject(mapOf
     "noEq" to profile.noEquTone.json,
     "noDuck" to profile.noDuck.json,
     "bitPerfect" to encodeBitPerfect(profile.bitPerfect),
+    "eqPreset" to (profile.equalizerPresetId?.json ?: JsonNull),
+    "allowed" to JsonArray(profile.allowedSampleRatesHz.map { it.json }),
+    "baseSync" to profile.baseRateSynchronousScaling.json,
+    "hwSync" to profile.syncHardwareVolume.json,
+    "hwRestore" to profile.restoreHardwareVolumeOnRelease.json,
+    "reconfMs" to profile.reconfigurationDelayMs.json,
+    "releasePaused" to profile.releaseUsbWhilePaused.json,
+    "warmStart" to profile.usbWarmupOnStartup.json,
+    "warmFormat" to profile.usbFormatWarmups.json,
 ))
 
 private fun decodeOutputRoutes(
@@ -480,6 +510,19 @@ private fun decodeOutputRoutes(
                 noEquTone = profile.boolean("noEq", false),
                 noDuck = profile.boolean("noDuck", false),
                 bitPerfect = decodeBitPerfect(profile.objectOrNull("bitPerfect")),
+                equalizerPresetId = (profile["eqPreset"] as? kotlinx.serialization.json.JsonPrimitive)
+                    ?.takeIf { it.isString }?.content,
+                allowedSampleRatesHz = profile.array("allowed")
+                    ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull() }
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: profileDefaults.supportedSampleRatesHz,
+                baseRateSynchronousScaling = profile.boolean("baseSync", false),
+                syncHardwareVolume = profile.boolean("hwSync", true),
+                restoreHardwareVolumeOnRelease = profile.boolean("hwRestore", false),
+                reconfigurationDelayMs = profile.int("reconfMs", 0),
+                releaseUsbWhilePaused = profile.boolean("releasePaused", false),
+                usbWarmupOnStartup = profile.boolean("warmStart", false),
+                usbFormatWarmups = profile.boolean("warmFormat", false),
             ).normalized()
         } ?: defaults.profiles
         defaults.copy(

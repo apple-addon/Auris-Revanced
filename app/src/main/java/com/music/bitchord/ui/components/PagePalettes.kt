@@ -1,0 +1,67 @@
+package com.music.bitchord.ui.components
+
+import android.content.Context
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import com.music.bitchord.ui.theme.ArtworkPalette
+
+/**
+ * The colours each open release page is painted in, by browse id, so a sheet
+ * raised from that page's own ⋯ wears the page's colour rather than one read
+ * afresh off a cover (a mosaic's first cover is not the page's colour).
+ */
+object PagePalettes {
+    val byBrowseId = mutableStateMapOf<String, ArtworkPalette>()
+
+    /** The fill an open page is showing this frame, mid-fade included. */
+    val liveFill = mutableStateMapOf<String, androidx.compose.ui.graphics.Color>()
+}
+
+/**
+ * The fill colours a page settled on last time it was opened, kept on the
+ * device, so opening it again starts in its own colour on the first frame
+ * instead of on black and fading in once the artwork has been read.
+ */
+object PageColourMemory {
+    private const val PREFS = "page_colours"
+    private const val MAX = 400
+    private val memory = HashMap<String, Pair<Color, Color>>()
+    private var loaded = false
+
+    private fun load(context: Context) {
+        if (loaded) return
+        loaded = true
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.all.forEach { (key, value) ->
+            val parts = (value as? String)?.split(',') ?: return@forEach
+            val bg = parts.getOrNull(0)?.toLongOrNull() ?: return@forEach
+            val wash = parts.getOrNull(1)?.toLongOrNull() ?: return@forEach
+            memory[key] = Color(bg.toInt()) to Color(wash.toInt())
+        }
+    }
+
+    /** Background and wash the page last settled on, or null. */
+    fun get(context: Context, browseId: String): Pair<Color, Color>? {
+        load(context)
+        return memory[browseId]
+    }
+
+    fun put(context: Context, browseId: String, background: Color, wash: Color) {
+        load(context)
+        val value = background to wash
+        if (memory[browseId] == value) return
+        memory[browseId] = value
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val editor = prefs.edit()
+        if (memory.size > MAX) {
+            // Forget an arbitrary half rather than track ages: a forgotten page
+            // only costs one fade the next time it is opened.
+            memory.keys.take(MAX / 2).filter { it != browseId }.forEach {
+                memory.remove(it)
+                editor.remove(it)
+            }
+        }
+        editor.putString(browseId, "${background.toArgb().toLong()},${wash.toArgb().toLong()}").apply()
+    }
+}

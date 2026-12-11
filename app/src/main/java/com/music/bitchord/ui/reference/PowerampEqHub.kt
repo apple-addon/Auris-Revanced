@@ -115,6 +115,7 @@ fun PowerampEqHub(
                 onOpenBandEditor = { onUiStateChange(ui.copy(bandEditorIndex = it)) },
                 onPresetAction = onPresetAction,
             )
+            PowerampEqPage.MSEB -> Unit
             PowerampEqPage.PLAYBACK -> PowerampPlaybackPage(model, onStateChange)
             PowerampEqPage.REVERB -> PowerampReverbPage(model, onStateChange)
         }

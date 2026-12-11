@@ -1653,4 +1653,25 @@
     <string name="motion_off">बंद</string>
     <string name="motion_mode_subtitle">पूर्ण, कम या बंद। Android की गति और बैटरी सेटिंग्स का सम्मान किया जाता है।</string>
     <string name="motion_system_override">सिस्टम की कम गति या बैटरी सेवर इस समय एनिमेशन सीमित कर रहा है।</string>
+    <string name="favourite_songs">पसंदीदा गाने</string>
+    <string name="add_to_apple_music_playlist">Apple Music प्लेलिस्ट में जोड़ें</string>
+    <string name="add_to_youtube_music_playlist">YouTube Music प्लेलिस्ट में जोड़ें</string>
+    <string name="local_library">लोकल</string>
+    <string name="local_all_songs">सभी गाने</string>
+    <string name="local_add_folders">फ़ोल्डर जोड़ें</string>
+    <string name="local_add_folders_hint">इस फ़ोन के वे फ़ोल्डर चुनें जिनमें संगीत है। हर फ़ोल्डर एक प्लेलिस्ट बन जाता है जो हमेशा उसके सभी गाने दिखाती है।</string>
+    <string name="local_add_n_folders">%1$d जोड़ें</string>
+    <string name="local_folder_scanning">संगीत वाले फ़ोल्डर खोजे जा रहे हैं…</string>
+    <string name="local_no_music_folders">इस फ़ोन पर संगीत वाला कोई फ़ोल्डर नहीं मिला।</string>
+    <string name="local_folder_added">जोड़ा गया</string>
+    <string name="local_include_subfolders">सबफ़ोल्डर शामिल करें</string>
+    <string name="local_select_all">सभी चुनें</string>
+    <string name="local_folder_kind">फ़ोल्डर · %1$s</string>
+    <string name="local_playlist_kind">प्लेलिस्ट · %1$s</string>
+    <string name="local_remove_folder">लोकल से हटाएं</string>
+    <string name="local_rename_folder">नाम बदलें</string>
+    <string name="local_folder_removed">“%1$s” हटाया गया। फ़ाइलें नहीं बदली गईं।</string>
+    <string name="local_folders_added">%1$d फ़ोल्डर जोड़े गए</string>
+    <string name="local_folder_empty">इस फ़ोल्डर में अभी कोई गाना नहीं है।</string>
+    <string name="local_rescan">फिर से स्कैन करें</string>
 </resources>

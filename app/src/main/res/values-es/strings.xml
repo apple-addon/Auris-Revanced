@@ -1625,4 +1625,25 @@
     <string name="motion_off">Desactivadas</string>
     <string name="motion_mode_subtitle">Completas, reducidas o desactivadas. Se respetan los ajustes de movimiento y batería de Android.</string>
     <string name="motion_system_override">El movimiento reducido del sistema o el ahorro de batería está limitando las animaciones.</string>
+    <string name="favourite_songs">Canciones favoritas</string>
+    <string name="add_to_apple_music_playlist">Añadir a playlist de Apple Music</string>
+    <string name="add_to_youtube_music_playlist">Añadir a playlist de YouTube Music</string>
+    <string name="local_library">Local</string>
+    <string name="local_all_songs">Todas las canciones</string>
+    <string name="local_add_folders">Añadir carpetas</string>
+    <string name="local_add_folders_hint">Elige carpetas de este teléfono que tengan música. Cada una se convierte en una playlist que siempre muestra todas sus canciones.</string>
+    <string name="local_add_n_folders">Añadir %1$d</string>
+    <string name="local_folder_scanning">Buscando carpetas con música…</string>
+    <string name="local_no_music_folders">No se encontraron carpetas con música en este teléfono.</string>
+    <string name="local_folder_added">Añadida</string>
+    <string name="local_include_subfolders">Incluir subcarpetas</string>
+    <string name="local_select_all">Seleccionar todo</string>
+    <string name="local_folder_kind">Carpeta · %1$s</string>
+    <string name="local_playlist_kind">Playlist · %1$s</string>
+    <string name="local_remove_folder">Quitar de Local</string>
+    <string name="local_rename_folder">Renombrar</string>
+    <string name="local_folder_removed">Se quitó «%1$s». Los archivos no se tocan.</string>
+    <string name="local_folders_added">%1$d carpetas añadidas</string>
+    <string name="local_folder_empty">No hay canciones en esta carpeta ahora.</string>
+    <string name="local_rescan">Volver a buscar</string>
 </resources>

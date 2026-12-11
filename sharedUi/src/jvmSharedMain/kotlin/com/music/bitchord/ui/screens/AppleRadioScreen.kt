@@ -148,7 +148,7 @@ private fun AppleRadioCarousel(
         items(rows, key = { "apple-radio:carousel:${it.id}" }) { row ->
             Column(
                 modifier = Modifier
-                    .width(150.dp)
+                    .width(com.music.bitchord.ui.components.AppleTokens.ShelfCardWidth)
                     .clickable { onRowClick(row) },
             ) {
                 AsyncImage(

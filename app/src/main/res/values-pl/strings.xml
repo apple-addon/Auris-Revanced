@@ -1693,4 +1693,25 @@
     <string name="motion_off">Wył.</string>
     <string name="motion_mode_subtitle">Pełne, ograniczone lub wyłączone. Ustawienia ruchu i baterii Androida są respektowane.</string>
     <string name="motion_system_override">Ograniczenie ruchu systemu lub oszczędzanie baterii obecnie ogranicza animacje.</string>
+    <string name="favourite_songs">Ulubione utwory</string>
+    <string name="add_to_apple_music_playlist">Dodaj do playlisty Apple Music</string>
+    <string name="add_to_youtube_music_playlist">Dodaj do playlisty YouTube Music</string>
+    <string name="local_library">Lokalne</string>
+    <string name="local_all_songs">Wszystkie utwory</string>
+    <string name="local_add_folders">Dodaj foldery</string>
+    <string name="local_add_folders_hint">Wybierz foldery na tym telefonie, w których jest muzyka. Każdy stanie się playlistą, która zawsze pokazuje wszystkie utwory w środku.</string>
+    <string name="local_add_n_folders">Dodaj %1$d</string>
+    <string name="local_folder_scanning">Szukanie folderów z muzyką…</string>
+    <string name="local_no_music_folders">Na tym telefonie nie znaleziono folderów z muzyką.</string>
+    <string name="local_folder_added">Dodano</string>
+    <string name="local_include_subfolders">Uwzględnij podfoldery</string>
+    <string name="local_select_all">Zaznacz wszystko</string>
+    <string name="local_folder_kind">Folder · %1$s</string>
+    <string name="local_playlist_kind">Playlista · %1$s</string>
+    <string name="local_remove_folder">Usuń z Lokalnych</string>
+    <string name="local_rename_folder">Zmień nazwę</string>
+    <string name="local_folder_removed">Usunięto „%1$s”. Pliki pozostały nietknięte.</string>
+    <string name="local_folders_added">Dodano folderów: %1$d</string>
+    <string name="local_folder_empty">Brak utworów w tym folderze.</string>
+    <string name="local_rescan">Skanuj ponownie</string>
 </resources>

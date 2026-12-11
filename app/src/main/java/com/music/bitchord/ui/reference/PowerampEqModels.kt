@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.reference
 
+import kotlin.math.log10
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.pow
@@ -196,6 +197,7 @@ object PowerampReverbBuiltIns {
 
 enum class PowerampEqPage(val label: String) {
     EQUALIZER("Equalizer"),
+    MSEB("MSEB"),
     PLAYBACK("Balance & Tempo"),
     REVERB("Reverb"),
 }
@@ -229,8 +231,9 @@ object PowerampEqDefaults {
     /** Graphic/parametric band count is selectable in [MIN_BAND_COUNT]..[MAX_BAND_COUNT]. */
     const val MIN_BAND_COUNT = 5
     const val MAX_BAND_COUNT = 64
-    const val MIN_DB = -12f
-    const val MAX_DB = 12f
+    /** Poweramp's graphic range: its preset values are fractions of 15 dB. */
+    const val MIN_DB = -15f
+    const val MAX_DB = 15f
     const val MIN_PREAMP_DB = -24f
     const val MAX_PREAMP_DB = 24f
     const val MIN_FREQUENCY_HZ = 20f
@@ -443,3 +446,84 @@ fun powerampFractionToFrequency(fraction: Float): Float {
 internal fun Float.finiteOr(fallback: Float): Float = if (isFinite()) this else fallback
 
 internal fun Float.unitOr(fallback: Float): Float = finiteOr(fallback).coerceIn(0f, 1f)
+
+
+/**
+ * Poweramp's graphic-equalizer band layout, from its code (class iq):
+ *
+ * - range by band count: < 10 bands 60 Hz..14 kHz; 10-11: 31 Hz..16 kHz;
+ *   12-14: 29.5 Hz..16 kHz; 15-23: 25 Hz..16 kHz; 24-30: 25 Hz..20 kHz;
+ *   31-32: 15.874 Hz..20 kHz; Custom Bands use First/Last Frequency instead
+ *   (first clamped 5..400 Hz, last 10..24 kHz);
+ * - centre i = round(10^(log f1 + (log f2 - log f1) * i / (n - 1)));
+ * - Q of every band = 1.084095 + (3.33 - 1.084095) * (n - 5) / 27, so
+ *   10 bands are Q 1.5 and 32 bands Q 3.33 (narrower as they get denser).
+ */
+object PawsGraphicBands {
+    const val MIN_COUNT = 5
+    const val MAX_COUNT = 32
+
+    fun q(count: Int): Float {
+        val n = count.coerceIn(MIN_COUNT, MAX_COUNT)
+        return 1.084095f + (3.33f - 1.084095f) * ((n - 5).toFloat() / 27f)
+    }
+
+    fun range(count: Int, customFirstHz: Int = 0, customLastHz: Int = 0): Pair<Float, Float> {
+        val n = count.coerceIn(MIN_COUNT, MAX_COUNT)
+        if (customFirstHz > 0 && customLastHz > 0) {
+            return customFirstHz.coerceIn(5, 400).toFloat() to customLastHz.coerceIn(10_000, 24_000).toFloat()
+        }
+        return when {
+            n < 10 -> 60f to 14_000f
+            n < 12 -> 31f to 16_000f
+            n < 15 -> 29.5f to 16_000f
+            n < 24 -> 25f to 16_000f
+            n < 31 -> 25f to 20_000f
+            else -> 15.87401f to 20_000f
+        }
+    }
+
+    fun frequencies(count: Int, customFirstHz: Int = 0, customLastHz: Int = 0): List<Float> {
+        val n = count.coerceIn(MIN_COUNT, MAX_COUNT)
+        val (f1, f2) = range(n, customFirstHz, customLastHz)
+        val l1 = log10(f1)
+        val l2 = log10(f2)
+        return List(n) { i -> Math.round(10.0.pow((l1 + (l2 - l1) * i / (n - 1)).toDouble())).toFloat() }
+    }
+
+    /**
+     * [bands] on Poweramp's layout for [count] bands: the same centres, all
+     * peaking at the layout's Q. Gains carry over (interpolated on a log
+     * frequency axis when the layout changes); enabled flags are kept.
+     */
+    fun conform(
+        bands: List<PowerampEqBand>,
+        count: Int,
+        customFirstHz: Int = 0,
+        customLastHz: Int = 0,
+    ): List<PowerampEqBand> {
+        val freqs = frequencies(count, customFirstHz, customLastHz)
+        val q = q(count)
+        val source = bands.map { it.normalized() }.sortedBy { it.frequencyHz }
+        val sameLayout = source.size == freqs.size
+        return freqs.mapIndexed { i, f ->
+            val gain = when {
+                source.isEmpty() -> 0f
+                sameLayout -> source[i].gainDb
+                else -> gainAt(source, f)
+            }
+            val enabled = if (sameLayout) source[i].enabled else true
+            PowerampEqBand(f, gain, q, enabled, PowerampFilterShape.PEAK).normalized()
+        }
+    }
+
+    private fun gainAt(source: List<PowerampEqBand>, f: Float): Float {
+        val lower = source.lastOrNull { it.frequencyHz <= f }
+        val upper = source.firstOrNull { it.frequencyHz >= f }
+        if (lower == null) return upper!!.gainDb
+        if (upper == null) return lower.gainDb
+        if (upper.frequencyHz <= lower.frequencyHz) return lower.gainDb
+        val t = (ln(f / lower.frequencyHz) / ln(upper.frequencyHz / lower.frequencyHz)).coerceIn(0f, 1f)
+        return lower.gainDb + (upper.gainDb - lower.gainDb) * t
+    }
+}

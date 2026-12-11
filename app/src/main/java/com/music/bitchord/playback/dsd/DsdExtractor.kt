@@ -44,33 +44,45 @@ class DsdExtractorsFactory(
 
     override fun createExtractors(): Array<Extractor> = arrayOf(
         sacdExtractor(),
-        DsdExtractor(),
+        dsdFileExtractor(),
         *delegate.createExtractors(),
     )
 
     override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> = arrayOf(
         sacdExtractor(),
-        DsdExtractor(),
+        dsdFileExtractor(),
         *delegate.createExtractors(uri, responseHeaders),
     )
 
-    private fun sacdExtractor(): Extractor {
+    private fun dsdTransport(): SacdIsoExtractor.Transport {
         val packing = AppSettings.audiophileAudioState.value.advancedTweaks.dsdPackingMode
-        val mode = AppSettings.dsdOutputMode.value.withPacking(packing)
-        return SacdIsoExtractor(
-            trackIndex = sacdTrackIndex,
-            transport = sacdTransportFor(
-                mode = mode,
-                exclusiveRawRequested = AppSettings.bitPerfect.value ||
-                    AppSettings.outputDriver.value == OutputDriver.USB_EXCLUSIVE,
-            ),
-            rawByteOrder = if (packing == DsdPackingMode.U32_LE) {
-                ByteOrder.LITTLE_ENDIAN
-            } else {
-                ByteOrder.BIG_ENDIAN
-            },
+        return sacdTransportFor(
+            mode = AppSettings.dsdOutputMode.value.withPacking(packing),
+            // Packed DSD only when a USB DAC is the output right now: on the
+            // speaker/BT a DSD track is converted to PCM instead of failing.
+            exclusiveRawRequested = (
+                AppSettings.bitPerfect.value ||
+                    AppSettings.outputDriver.value == OutputDriver.USB_EXCLUSIVE
+                ) && com.music.bitchord.playback.AudioOutputStatus.current.value.routeKind ==
+                com.music.bitchord.playback.AudioRouting.Kind.USB,
         )
     }
+
+    private fun rawByteOrder(): ByteOrder =
+        if (AppSettings.audiophileAudioState.value.advancedTweaks.dsdPackingMode == DsdPackingMode.U32_LE) {
+            ByteOrder.LITTLE_ENDIAN
+        } else {
+            ByteOrder.BIG_ENDIAN
+        }
+
+    private fun sacdExtractor(): Extractor = SacdIsoExtractor(
+        trackIndex = sacdTrackIndex,
+        transport = dsdTransport(),
+        rawByteOrder = rawByteOrder(),
+    )
+
+    /** DSF/DFF: native DSD (DoP or raw UAC2) to a USB DAC, PCM everywhere else. */
+    private fun dsdFileExtractor(): Extractor = DsdExtractor(dsdTransport(), rawByteOrder())
 }
 
 /** Packed DSD is offered only to the userspace exclusive path; all other routes get PCM. */
@@ -95,7 +107,18 @@ internal fun sacdTransportFor(
  * phone ever sees DSD itself.
  */
 @UnstableApi
-class DsdExtractor : Extractor {
+class DsdExtractor(
+    /** PCM decodes to 176.4 kHz float; DOP and RAW_UAC2 carry the DSD bits untouched. */
+    private val transport: SacdIsoExtractor.Transport = SacdIsoExtractor.Transport.PCM,
+    private val rawByteOrder: ByteOrder = ByteOrder.BIG_ENDIAN,
+) : Extractor {
+    private val native get() = transport != SacdIsoExtractor.Transport.PCM
+    private var dop: com.music.bitchord.playback.decoder.DopPacker? = null
+    private var rawPacker: com.music.bitchord.playback.decoder.RawDsdUac2Packer? = null
+    /** Interleaved MSB-first bytes waiting for a whole DoP/raw word. */
+    private var carry = ByteArray(0)
+    private var carrySample = 0L
+
     private enum class State { HEADER, DFF_CHUNKS, DST_CHUNKS, DSF_METADATA, AUDIO }
 
     private var state = State.HEADER
@@ -156,6 +179,7 @@ class DsdExtractor : Extractor {
         // DST frames can only be decoded whole, so start at the one holding the preroll.
         val sourceByte = if (dstFrames.isNotEmpty()) requestedByte / DST_FRAME_BYTES * DST_FRAME_BYTES else requestedByte
         decoder?.reset(sourceByte, frame)
+        dop?.reset(); carry = ByteArray(0); carrySample = 0L
         if (dstFrames.isNotEmpty()) {
             dstFrame = (sourceByte / DST_FRAME_BYTES).toInt(); dstByte = 0; dstLoaded = false
             dstDecoder?.close(); dstDecoder = DstDecoder(f.channels)
@@ -363,7 +387,8 @@ class DsdExtractor : Extractor {
     private fun startAudio() {
         val f = checkNotNull(format)
         decoder?.close()
-        decoder = DsdBlockDecoder(f)
+        // Native DSD carries the bits as they are: no decimator to build.
+        decoder = if (native) null else DsdBlockDecoder(f)
         rawSource = DsdRawSource(f)
         dstFrame = 0; dstByte = 0; dstLoaded = false
         if (dstFrames.isNotEmpty()) {
@@ -375,12 +400,27 @@ class DsdExtractor : Extractor {
                 Format.Builder()
                     .setSampleMimeType(MimeTypes.AUDIO_RAW)
                     .setContainerMimeType(if (f.container == DsdContainer.DSF) "audio/x-dsf" else "audio/x-dff")
-                    .setCodecs("dsd${f.bitRate / 44_100}")
-                    .setSampleRate(f.pcmRate)
+                    // "dsd-dop" is what the sink keys native DSD on (DoP or raw).
+                    .setCodecs(if (native) "dsd-dop" else "dsd${f.bitRate / 44_100}")
+                    .setSampleRate(
+                        when (transport) {
+                            SacdIsoExtractor.Transport.DOP ->
+                                com.music.bitchord.playback.decoder.DsdTransport.dopCarrierRate(f.bitRate)
+                            SacdIsoExtractor.Transport.RAW_UAC2 ->
+                                com.music.bitchord.playback.decoder.DsdTransport.rawUac2CarrierRate(f.bitRate)
+                            SacdIsoExtractor.Transport.PCM -> f.pcmRate
+                        },
+                    )
                     .setChannelCount(f.channels)
-                    .setPcmEncoding(C.ENCODING_PCM_FLOAT)
+                    .setPcmEncoding(
+                        when (transport) {
+                            SacdIsoExtractor.Transport.DOP -> C.ENCODING_PCM_24BIT
+                            SacdIsoExtractor.Transport.RAW_UAC2 -> C.ENCODING_PCM_32BIT
+                            SacdIsoExtractor.Transport.PCM -> C.ENCODING_PCM_FLOAT
+                        },
+                    )
                     .setAverageBitrate(f.bitRate * f.channels)
-                    .setMaxInputSize(pcmBytes.size)
+                    .setMaxInputSize(if (native) NATIVE_MAX_INPUT else pcmBytes.size)
                     .setMetadata(Metadata(metadata))
                     .build(),
             )
@@ -400,11 +440,67 @@ class DsdExtractor : Extractor {
             }
         })
         output.endTracks()
+        if (native) {
+            dop = com.music.bitchord.playback.decoder.DopPacker(f.channels)
+            rawPacker = com.music.bitchord.playback.decoder.RawDsdUac2Packer(f.channels)
+            carry = ByteArray(0); carrySample = 0L
+        }
         state = State.AUDIO
+    }
+
+    /**
+     * Packs interleaved MSB-first DSD bytes as DoP or raw UAC2 words, carrying
+     * a partial word over to the next call. [end] pads the tail with DSD
+     * silence (0x69) so the last word is whole.
+     */
+    private fun writeNative(bytes: ByteArray, size: Int, firstSample: Long, end: Boolean) {
+        val f = checkNotNull(format)
+        val word = f.channels * if (transport == SacdIsoExtractor.Transport.DOP) 2 else 4
+        val start = if (carry.isEmpty()) firstSample else carrySample
+        var all = if (carry.isEmpty()) bytes.copyOf(size) else carry + bytes.copyOf(size)
+        if (end && all.size % word != 0) {
+            all = all + ByteArray(word - all.size % word) { DSD_SILENCE }
+        }
+        val whole = all.size - all.size % word
+        carry = all.copyOfRange(whole, all.size)
+        carrySample = start + whole / f.channels * 8L
+        if (whole == 0) return
+        val packed = when (transport) {
+            SacdIsoExtractor.Transport.DOP -> checkNotNull(dop).pack(all, 0, whole)
+            else -> checkNotNull(rawPacker).pack(all, 0, whole, byteOrder = rawByteOrder)
+        }
+        val output = checkNotNull(track)
+        val isDop = transport == SacdIsoExtractor.Transport.DOP
+        val frameOut = f.channels * if (isDop) 3 else 4
+        val samplesPerFrame = if (isDop) 16L else 32L
+        val maxFrames = NATIVE_MAX_INPUT / frameOut
+        var frame = 0
+        val frames = packed.size / frameOut
+        while (frame < frames) {
+            val n = minOf(maxFrames, frames - frame)
+            val offset = frame * frameOut
+            output.sampleData(ParsableByteArray(packed.copyOfRange(offset, offset + n * frameOut)), n * frameOut)
+            val sample = start + frame * samplesPerFrame
+            output.sampleMetadata(sample * 1_000_000L / f.bitRate, C.BUFFER_FLAG_KEY_FRAME, n * frameOut, 0, null)
+            frame += n
+        }
     }
 
     private fun readAudio(input: ExtractorInput, seek: PositionHolder): Int {
         if (dstFrames.isNotEmpty()) return readDstAudio(input, seek)
+        if (native) {
+            val raw = checkNotNull(rawSource)
+            if (raw.ended) {
+                if (carry.isNotEmpty()) writeNative(ByteArray(0), 0, carrySample, end = true)
+                return Extractor.RESULT_END_OF_INPUT
+            }
+            if (input.position != raw.filePosition) return reposition(seek, raw.filePosition)
+            val size = raw.readSize
+            input.readFully(cache, 0, size)
+            val block = raw.consume(cache, size)
+            writeNative(block.bytes, block.size, block.firstSample, end = raw.ended)
+            return Extractor.RESULT_CONTINUE
+        }
         val d = checkNotNull(decoder)
         if (d.ended) return Extractor.RESULT_END_OF_INPUT
         val raw = checkNotNull(rawSource)
@@ -423,6 +519,25 @@ class DsdExtractor : Extractor {
 
     private fun readDstAudio(input: ExtractorInput, seek: PositionHolder): Int {
         val f = checkNotNull(format)
+        if (native) {
+            if (dstFrame >= dstFrames.size) {
+                if (carry.isNotEmpty()) writeNative(ByteArray(0), 0, carrySample, end = true)
+                return Extractor.RESULT_END_OF_INPUT
+            }
+            val entry = dstFrames[dstFrame]
+            if (!dstLoaded) {
+                if (input.position != entry.offset) return reposition(seek, entry.offset)
+                checkNotNull(dstDecoder).decode(bytes(input, entry.size), dstDecoded)
+                require(entry.crc == null || entry.crc == DstFrameCrc.calculate(dstDecoded)) { "DST frame checksum failed." }
+                dstLoaded = true; dstByte = 0
+            }
+            val first = dstFrame * DST_FRAME_SAMPLES + dstByte / f.channels * 8L
+            val count = dstDecoded.size - dstByte
+            val last = dstFrame == dstFrames.lastIndex
+            writeNative(dstDecoded.copyOfRange(dstByte, dstDecoded.size), count, first, end = last)
+            dstLoaded = false; dstFrame++; dstByte = 0
+            return Extractor.RESULT_CONTINUE
+        }
         val d = checkNotNull(decoder)
         if (d.ended) return Extractor.RESULT_END_OF_INPUT
         var block: DsdRawBlock? = null
@@ -479,6 +594,9 @@ class DsdExtractor : Extractor {
     }
 
     private companion object {
+        private const val NATIVE_MAX_INPUT = 49_152
+        private const val DSD_SILENCE: Byte = 0x69
+
         const val MAX_METADATA_BYTES = 4 * 1024 * 1024
         /** One DST frame: 1/75 s of DSD64 per channel, in bytes and in 1-bit samples. */
         const val DST_FRAME_BYTES = 4704

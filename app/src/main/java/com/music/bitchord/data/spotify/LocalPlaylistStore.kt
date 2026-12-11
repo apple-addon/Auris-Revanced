@@ -62,6 +62,11 @@ object LocalPlaylistStore {
                         albumId = sObj.optString("albumId", null).takeIf { !it.isNullOrBlank() && it != "null" },
                         albumName = sObj.optString("albumName", null).takeIf { !it.isNullOrBlank() && it != "null" },
                         isVideo = sObj.optBoolean("isVideo", false),
+                        // A file on this device plays from these; without
+                        // them a local track saved here came back unplayable
+                        // after the app restarted.
+                        localUri = sObj.optString("localUri", null).takeIf { !it.isNullOrBlank() && it != "null" },
+                        localPath = sObj.optString("localPath", null).takeIf { !it.isNullOrBlank() && it != "null" },
                     )
                     songs.add(song)
                 }
@@ -118,6 +123,45 @@ object LocalPlaylistStore {
             if (it.id == folder.id) it.copy(songs = it.songs + song) else it
         }
         _playlists.value = updated
+        persist()
+        return true
+    }
+
+    /**
+     * The fixed id of Favourite Songs kept on this device.
+     *
+     * The player's star writes here when there is no account to rate the song
+     * on: a local file, or a song from a source with no ratings of its own.
+     * It is an ordinary folder otherwise, so it opens, plays and edits like
+     * every other playlist of the listener's own.
+     */
+    const val FAVOURITES_ID = "sp_folder_favourites"
+
+    /** Whether [videoId] is in the device's Favourite Songs. */
+    fun isFavourite(videoId: String): Boolean =
+        _playlists.value.firstOrNull { it.id == FAVOURITES_ID }
+            ?.songs?.any { it.videoId == videoId } == true
+
+    /**
+     * Stars or unstars [song] in the device's Favourite Songs, creating the
+     * playlist on first use. Returns whether the song is now a favourite.
+     * Newest favourites come first, the way Apple lists them.
+     */
+    fun toggleFavourite(song: Song, title: String): Boolean {
+        val current = _playlists.value
+        val existing = current.firstOrNull { it.id == FAVOURITES_ID }
+        if (existing != null && existing.songs.any { it.videoId == song.videoId }) {
+            _playlists.value = current.map {
+                if (it.id == FAVOURITES_ID) it.copy(songs = it.songs.filterNot { s -> s.videoId == song.videoId }) else it
+            }
+            persist()
+            return false
+        }
+        _playlists.value = if (existing == null) {
+            listOf(LocalPlaylist(id = FAVOURITES_ID, title = title, songs = listOf(song), isFolder = true)) + current
+        } else {
+            current.map { if (it.id == FAVOURITES_ID) it.copy(songs = listOf(song) + it.songs) else it }
+        }
         persist()
         return true
     }
@@ -196,6 +240,8 @@ object LocalPlaylistStore {
                     sObj.put("albumId", song.albumId)
                     sObj.put("albumName", song.albumName)
                     sObj.put("isVideo", song.isVideo)
+                    song.localUri?.let { sObj.put("localUri", it) }
+                    song.localPath?.let { sObj.put("localPath", it) }
                     songsArray.put(sObj)
                 }
                 pObj.put("songs", songsArray)

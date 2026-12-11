@@ -138,7 +138,7 @@ internal fun DesktopPlayerShell(
             },
             shuffleEnabled = settings.shuffle,
             autoplayEnabled = DesktopAutoplay.enabled(partyState, settings.autoplay),
-            signedIn = account.youtubeSignedIn,
+            signedIn = account.youtubeSignedIn && current.localUri == null,
             accountName = activeAccount?.name?.takeIf(String::isNotBlank),
             likeStatus = when (current.videoId) {
                 in library.likedIds -> LikeStatus.LIKE

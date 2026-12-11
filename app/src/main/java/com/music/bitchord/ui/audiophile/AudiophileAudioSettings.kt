@@ -290,6 +290,8 @@ fun AudiophileAudioSettingsScreen(
                             advancedTweaks = settings.advancedTweaks,
                             advancedCallbacks = callbacks.advancedTweaks,
                             callbacks = callbacks.outputs,
+                            bitPerfect = settings.bitPerfect,
+                            bitPerfectCallbacks = callbacks.bitPerfect,
                         )
                         route != null -> AudioOutputRouteSettingsPage(
                             route = route,

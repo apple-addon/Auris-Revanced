@@ -2,6 +2,7 @@
 
 package com.music.bitchord.playback.usb
 
+import com.music.bitchord.ui.audiophile.usbOutputProfile
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -47,6 +48,73 @@ class ExclusiveUsbOutput(
     private val appContext = context.applicationContext
     private val lock = Any()
 
+    init {
+        if (com.music.bitchord.BuildConfig.DEBUG) debugInstance = this
+    }
+
+    // ---- Debug measurement (debug builds only; see AudioLabReceiver) ----
+
+    /** Live state for on-device verification. Reads only; changes nothing. */
+    fun debugStatus(): Map<String, Any?> {
+        val s = stream
+        val fv = featureVolume
+        return linkedMapOf(
+            "wanted" to wanted,
+            "active" to active,
+            "paused" to paused,
+            "dsd" to activeDsd,
+            "dsdMode" to activeDsdMode.name,
+            "rateHz" to configuredRateHz,
+            "channels" to configuredChannelCount,
+            "wireBits" to activeWireBits,
+            "hardwareVolume" to hardwareVolume,
+            "forceSoftwareVolume" to forceSoftwareVolume,
+            "dacBaseDb" to (if (dacBaseKnown) dacBaseDb else null),
+            "dacCurrentDb" to runCatching { fv?.currentDb() }.getOrNull(),
+            "dacRangeDb" to fv?.let { "${it.minDb()}..${it.maxDb()}" },
+            "claimDb" to claimDb,
+            "softwareGain" to softwareGainValue,
+            "listenerLevel" to listenerLevel,
+            "keepAlive" to keepAliveEnabled,
+            "releasedForPause" to releasedForPause,
+            "lastStreamRateHz" to lastStreamRateHz,
+            "device" to currentDeviceKey,
+            "streamAlive" to s?.isAlive,
+            "feedbackRateHz" to s?.feedbackRateHz,
+            "xruns" to s?.xrunCount,
+            "submittedBytes" to s?.submittedBytes,
+            "submittedHash" to s?.submittedHash?.let { java.lang.Long.toHexString(it) },
+            "framesWritten" to s?.framesWritten,
+            "hwRateHz" to runCatching { if (active) usbAudio.readSampleRate() else null }.getOrNull(),
+            "summary" to sessionSummary,
+            "lastFailure" to lastFailureReason,
+        )
+    }
+
+    fun debugStartCapture(limitBytes: Long): Boolean {
+        val s = stream ?: return false
+        s.startCapture(limitBytes)
+        return true
+    }
+
+    fun debugTakeCapture(): ByteArray = stream?.takeCapture() ?: ByteArray(0)
+
+    /** Debug lab: turn the DAC's own knob to [db], as if the listener had. */
+    fun debugSetKnobDb(db: Double): Boolean = synchronized(lock) {
+        val control = featureVolume ?: return false
+        if (!featureVolumeAttached || !control.setDb(db)) return false
+        dacBaseDb = db
+        dacBaseKnown = true
+        claimDb = db
+        lastWrittenDb = null
+        carriedDeviceKey = currentDeviceKey
+        carriedBaseDb = db
+        carriedWrittenDb = db
+        saveHardwareLevelLocked()
+        applyVolumeLocked()
+        true
+    }
+
     @Volatile private var wanted = false
     @Volatile private var active = false
     @Volatile private var activeSinceMs = 0L
@@ -73,6 +141,15 @@ class ExclusiveUsbOutput(
 
     /** The level the DAC is set to, in dB, before the app's offset is added. */
     private var dacBaseDb: Double = 0.0
+    /**
+     * Survives teardown: the knob level and what the app last wrote for the
+     * DAC it belongs to. A new session (next track, new rate) reads back the
+     * level the app wrote, not the listener's knob; without this the slider
+     * offset was applied again on every track until the DAC sat at minimum.
+     */
+    private var carriedDeviceKey: String? = null
+    private var carriedBaseDb: Double? = null
+    private var carriedWrittenDb: Double? = null
     private var dacBaseKnown = false
 
     /** The level the app last wrote to the DAC, in dB. */
@@ -244,6 +321,58 @@ class ExclusiveUsbOutput(
 
     @Volatile private var featureVolumeAttached = false
 
+    // ---- Per-output USB options (Settings › Audio Outputs › USB DAC) ----
+    /** The DAC's level when the app took it, for "Restore Hardware Volume On Release". */
+    private var claimDb: Double? = null
+    /** Rate the last stream ran at, for "Reconfiguration Delay". */
+    private var lastStreamRateHz = 0
+    /** Devices warmed up since they were attached ("USB DAC Warmup on Startup"). */
+    private val warmedDevices = HashSet<String>()
+    /** Silence the writer sends before the first audio of this stream. */
+    @Volatile private var pendingWarmupMs = 0
+    /** Closed by "Release USB DAC while paused"; reopened by the sink on play. */
+    @Volatile private var releasedForPause = false
+
+    private fun usbProfile(): com.music.bitchord.ui.audiophile.OutputDeviceProfile? =
+        com.music.bitchord.playback.ActiveOutputProfile.current()?.takeIf {
+            it.kind == com.music.bitchord.ui.audiophile.OutputDeviceKind.USB_DAC ||
+                it.kind == com.music.bitchord.ui.audiophile.OutputDeviceKind.NAMED
+        } ?: AppSettings.audiophileAudioState.value.usbOutputProfile()
+
+    private fun savedLevelKey(deviceKey: String) = "hw_level_db:$deviceKey"
+
+    /** Remembers the DAC's own level for "Synchronize Hardware Volume". */
+    private fun saveHardwareLevelLocked() {
+        val key = currentDeviceKey ?: return
+        if (!hardwareVolume || !dacBaseKnown) return
+        volumePrefs?.edit()?.putFloat(savedLevelKey(key), dacBaseDb.toFloat())?.apply()
+    }
+
+    /**
+     * "Release USB DAC while paused": hands the DAC back to Android. The
+     * decoded audio already queued is kept; [consumeReleasedForPause] tells
+     * the sink to reopen the endpoint when playback resumes.
+     */
+    fun releaseForPause() {
+        synchronized(lock) {
+            if (!active || !paused) return
+            releasedForPause = true
+            teardownLocked(closeDevice = true)
+            Log.i(TAG, "USB DAC released while paused")
+        }
+    }
+
+    fun isReleasedForPause(): Boolean = releasedForPause
+
+    /** Released for a pause that is still on: the DAC belongs to Android. */
+    fun holdsReleaseForPause(): Boolean = releasedForPause && paused
+
+    fun consumeReleasedForPause(): Boolean {
+        val was = releasedForPause
+        releasedForPause = false
+        return was
+    }
+
     fun isActive(): Boolean = active && stream?.isDetached != true
 
     fun isDsdActive(): Boolean = active && activeDsd
@@ -375,6 +504,9 @@ class ExclusiveUsbOutput(
         }
     }
 
+    /** The last media-volume reading [syncSystemVolume] saw; negative before the first. */
+    @Volatile private var lastSystemLevel = -1f
+
     /**
      * Follows the system's own media volume, when the system is in charge.
      *
@@ -386,6 +518,11 @@ class ExclusiveUsbOutput(
      */
     fun syncSystemVolume() {
         val system = MediaVolumeProbe.levelOf(audioManager)
+        val last = lastSystemLevel
+        lastSystemLevel = system
+        // Only a reading that moved is the listener's doing; the same one
+        // seen again at a track start must not undo the app's own level.
+        if (!ListenerVolumePolicy.shouldAdoptSystemReading(system, last)) return
         val usbAttached = MediaVolumeProbe.usbOutputAttached(audioManager) || active
         val attachPin = usbAttached && system >= 0.999f &&
             AppSettings.playerVolume.value < 0.999f &&
@@ -409,6 +546,13 @@ class ExclusiveUsbOutput(
         dsdMode: DsdOutputMode? = null,
     ): Boolean {
         if (!wanted) return false
+        // "Release USB DAC while paused" handed the DAC back to Android; it
+        // stays released until playback resumes ([setPaused] false), or
+        // another app could never use it.
+        if (releasedForPause && paused) {
+            Log.i(TAG, "open deferred: DAC released while paused, reopening on resume")
+            return false
+        }
         if (format.sampleMimeType != MimeTypes.AUDIO_RAW ||
             format.sampleRate <= 0 ||
             format.channelCount !in 1..PrecisionAudioSink.MAX_CHANNELS
@@ -418,10 +562,13 @@ class ExclusiveUsbOutput(
         val floatSource = format.pcmEncoding == C.ENCODING_PCM_FLOAT
         val sourceBits = sourceBitDepth(format.pcmEncoding)
         if (!floatSource && sourceBits == 0) return false
+        // An explicit depth (the output's Sample Format, or the source depth
+        // under Bit Perfect) wins; configureLocked falls back to a depth the
+        // DAC offers at this rate when it has no alt for the requested one.
         val resolvedBits = when {
+            bitDepthHint != null && bitDepthHint > 0 -> bitDepthHint
             format.sampleRate > 192_000 -> 32
             format.sampleRate > 48_000 -> 24
-            bitDepthHint != null && bitDepthHint > 0 -> bitDepthHint
             sourceBits > 0 -> sourceBits
             else -> 16
         }
@@ -723,6 +870,15 @@ class ExclusiveUsbOutput(
             Log.w(TAG, "reuse rejected: DAC clock is ${reported}Hz, track needs ${sampleRate}Hz")
         }
 
+        // "Reconfiguration Delay": DACs that need time between a stream ending
+        // and the next one starting at another rate.
+        val profileNow = usbProfile()
+        val reconfDelay = profileNow?.reconfigurationDelayMs ?: 0
+        if (reconfDelay > 0 && lastStreamRateHz > 0 && lastStreamRateHz != sampleRate) {
+            stopStreamLocked()
+            Log.i(TAG, "reconfiguration delay ${reconfDelay}ms: ${lastStreamRateHz}Hz -> ${sampleRate}Hz")
+            Thread.sleep(reconfDelay.toLong())
+        }
         stopStreamLocked()
         usbAudio.closeDevice()
         connection = null
@@ -787,7 +943,10 @@ class ExclusiveUsbOutput(
         // Drop Alt-0 first is the quirk for DACs that reject or mis-apply
         // SET_CUR while a streaming alternate is active. The settle delay is
         // applied in both orderings, before GET_CUR is trusted.
-        if (quirk.altBeforeSetCur) usbAudio.setAltSetting(0)
+        if (quirk.altBeforeSetCur) {
+            Log.i(TAG, "rate switch: drop alt 0 first, then SET_CUR ${effectiveSampleRate}Hz")
+            usbAudio.setAltSetting(0)
+        }
         var rateSetBefore = usbAudio.setSampleRate(effectiveSampleRate)
         if (quirk.settleDelayMs > 0) Thread.sleep(quirk.settleDelayMs.toLong())
         if (!armStreamingAlt()) return failLocked("setAltSetting $alt failed")
@@ -925,8 +1084,35 @@ class ExclusiveUsbOutput(
                 // listener's knob, and the base the phone's slider offsets
                 // from. What the control reads now is the same thing unless
                 // the verification failed to put it back.
-                val base = volumeControl.originalDb() ?: volumeControl.currentDb()
-                if (base != null) {
+                val read = volumeControl.originalDb() ?: volumeControl.currentDb()
+                val carried = carriedBaseDb
+                val written = carriedWrittenDb
+                val base = if (read != null && carried != null && written != null &&
+                    carriedDeviceKey == deviceKey &&
+                    kotlin.math.abs(read - written) <= volumeControl.resolutionDb() + 0.5
+                ) {
+                    // Still where this app left it: the knob is the carried base.
+                    carried
+                } else {
+                    read
+                }
+                claimDb = base
+                // "Synchronize Hardware Volume": put back the level saved for
+                // this DAC (DACs that forget it come up at MAXIMUM).
+                val saved = if (profileNow?.syncHardwareVolume != false) {
+                    volumePrefs?.takeIf { it.contains(savedLevelKey(deviceKey)) }
+                        ?.getFloat(savedLevelKey(deviceKey), 0f)?.toDouble()
+                        ?.takeIf { it in volumeControl.minDb()..volumeControl.maxDb() }
+                } else {
+                    null
+                }
+                if (saved != null && (base == null || kotlin.math.abs(saved - base) > 0.05) &&
+                    volumeControl.setDb(saved)
+                ) {
+                    dacBaseDb = saved
+                    dacBaseKnown = true
+                    Log.i(TAG, "hardware volume synchronized to saved ${saved}dB (DAC was ${base}dB)")
+                } else if (base != null) {
                     dacBaseDb = base
                     dacBaseKnown = true
                 }
@@ -943,6 +1129,8 @@ class ExclusiveUsbOutput(
                 "hardwareVolume=$hardwareVolume transportPaused=$transportPaused",
         )
 
+        // Playing again on the DAC: a later pause starts a fresh release.
+        releasedForPause = false
         ensureVolumeObserverLocked()
         listenerLevel = AppSettings.playerVolume.value.coerceIn(0f, 1f)
         // Applied here rather than left to the writer thread: this is the
@@ -957,6 +1145,15 @@ class ExclusiveUsbOutput(
             "reported=$reported clockMatched=$clockMatched readback=$clockReadbackSupported " +
             "hardwareVolume=$hardwareVolume maxPacket=$maxPacket interval=$dataInterval " +
             "feedback=${selectedFeedback != null} dsdMode=$activeDsdMode"
+        val warmStart = profileNow?.usbWarmupOnStartup == true && deviceKey !in warmedDevices
+        val warmFormat = profileNow?.usbFormatWarmups == true && lastStreamRateHz > 0
+        pendingWarmupMs = if (warmStart || warmFormat) WARMUP_MS else 0
+        warmedDevices += deviceKey
+        lastStreamRateHz = effectiveSampleRate
+        debugArmCapture.takeIf { it > 0 }?.let { n ->
+            created.startCapture(n)
+            debugArmCapture = 0L
+        }
         startWriterLocked(created)
         return true
     }
@@ -1042,6 +1239,9 @@ class ExclusiveUsbOutput(
                 if (needsWrite) {
                     if (control.setDb(target)) {
                         lastWrittenDb = target
+                        carriedDeviceKey = currentDeviceKey
+                        carriedBaseDb = base
+                        carriedWrittenDb = target
                         softwareGainValue = 1f
                         return
                     }
@@ -1052,6 +1252,9 @@ class ExclusiveUsbOutput(
                     // with the knob where the listener left it, nothing is
                     // written to it at all.
                     lastWrittenDb = target
+                    carriedDeviceKey = currentDeviceKey
+                    carriedBaseDb = base
+                    carriedWrittenDb = target
                     softwareGainValue = 1f
                     return
                 }
@@ -1119,6 +1322,7 @@ class ExclusiveUsbOutput(
     }
 
     private fun writeLoop(target: UsbAudioStream) {
+        runCatching { writeWarmup(target) }
         while (!writerStop) {
             val next = synchronized(pcmLock) {
                 if (!writerStop && !flushRequested && (paused || pcmQueue.isEmpty())) {
@@ -1177,6 +1381,45 @@ class ExclusiveUsbOutput(
                 lastWriteElapsedMs = SystemClock.elapsedRealtime()
             }
         }
+    }
+
+    /**
+     * Warm-up silence: PCM zeros, or DSD idle (0x69) packed as DoP / raw, so
+     * the DAC locks onto the format before the first note.
+     */
+    private fun writeWarmup(target: UsbAudioStream) {
+        val ms = pendingWarmupMs
+        pendingWarmupMs = 0
+        if (ms <= 0) return
+        val ch = configuredChannelCount.coerceAtLeast(1)
+        val frames = configuredRateHz.toLong() * ms / 1000
+        if (activeDsd) {
+            // One carrier frame = 2 (DoP) or 4 (raw) DSD bytes per channel.
+            val perFrame = if (activeDsdMode == DsdOutputMode.DOP) 2 else 4
+            val idle = ByteArray((frames * perFrame * ch).toInt().coerceAtMost(4 shl 20)) { 0x69 }
+            val packed = if (activeDsdMode == DsdOutputMode.DOP) {
+                com.music.bitchord.playback.decoder.DopPacker(ch).pack(idle, 0, idle.size)
+            } else {
+                com.music.bitchord.playback.decoder.RawDsdUac2Packer(ch)
+                    .pack(idle, 0, idle.size, java.nio.ByteOrder.BIG_ENDIAN)
+            }
+            target.writeDsd(packed, activeWireBits)
+        } else {
+            val encoding = when (activeWireBits) {
+                16 -> C.ENCODING_PCM_16BIT
+                24 -> C.ENCODING_PCM_24BIT
+                else -> C.ENCODING_PCM_32BIT
+            }
+            val bytesPerFrame = ch * (activeWireBits.coerceAtLeast(16) / 8)
+            var left = frames * bytesPerFrame
+            while (left > 0 && !writerStop) {
+                val n = minOf(left, keepAliveSilence.size.toLong()).toInt() / bytesPerFrame * bytesPerFrame
+                if (n <= 0) break
+                target.writeRaw(if (n == keepAliveSilence.size) keepAliveSilence else keepAliveSilence.copyOf(n), encoding)
+                left -= n
+            }
+        }
+        Log.i(TAG, "USB warm-up: ${ms}ms of silence before the first audio")
     }
 
     /**
@@ -1257,6 +1500,13 @@ class ExclusiveUsbOutput(
     }
 
     private fun teardownLocked(closeDevice: Boolean) {
+        saveHardwareLevelLocked()
+        if (closeDevice && hardwareVolume && usbProfile()?.restoreHardwareVolumeOnRelease == true) {
+            // "Restore Hardware Volume On Release": the level the DAC had
+            // when the app took it.
+            claimDb?.let { level -> runCatching { featureVolume?.setDb(level) } }
+        }
+        claimDb = null
         stopStreamLocked()
         if (closeDevice) {
             runCatching { usbAudio.closeDevice() }
@@ -1301,11 +1551,17 @@ class ExclusiveUsbOutput(
         return false
     }
 
-    private companion object {
+    companion object {
+        /** The live instance, for the debug-only audio lab. Null in release. */
+        @Volatile var debugInstance: ExclusiveUsbOutput? = null
+        /** Debug: capture this many bytes from the first byte of the next stream. */
+        @Volatile var debugArmCapture: Long = 0L
+
         const val TAG = "ExclusiveUsb"
         const val VOLUME_CHANGED_ACTION = "android.media.VOLUME_CHANGED_ACTION"
         const val EXTRA_VOLUME_STREAM_TYPE = "android.media.EXTRA_VOLUME_STREAM_TYPE"
         const val KEY_BLOCK_PREFIX = "blocked_dac_"
+        const val WARMUP_MS = 250
         const val CLOCK_CHECK_INTERVAL_MS = 5_000L
         /** How often the DAC's own level is re-read while the session plays. */
         const val DAC_LEVEL_CHECK_INTERVAL_MS = 2_000L
@@ -1319,8 +1575,8 @@ class ExclusiveUsbOutput(
         // 64 KB is ~0.25 s at 44.1 kHz/24-bit and ~55 ms at 192 kHz/24-bit,
         // while still giving the writer enough to absorb scheduling jitter.
         const val MAX_QUEUED_BYTES = 64 * 1024
-        val FLUSH_MARKER = QueuedPcm(null, null, -1, 0)
-        val IDLE_MARKER = QueuedPcm(null, null, -2, 0)
+        private val FLUSH_MARKER = QueuedPcm(null, null, -1, 0)
+        private val IDLE_MARKER = QueuedPcm(null, null, -2, 0)
 
         fun isoPacketBytes(raw: Int): Int {
             if (raw <= 0) return 0

@@ -196,6 +196,17 @@ class UsbAudioStream(
     val submittedHash: Long
         get() = if (nativeHandle != 0L) nativeGetSubmittedHash(nativeHandle) else 0L
 
+    /**
+     * Debug measurement: copy the next [limitBytes] payload bytes submitted to
+     * the DAC (after conversion and DoP/raw packing). [takeCapture] returns
+     * them and stops capturing.
+     */
+    fun startCapture(limitBytes: Long) {
+        if (nativeHandle != 0L) nativeStartCapture(nativeHandle, limitBytes)
+    }
+
+    fun takeCapture(): ByteArray = if (nativeHandle != 0L) nativeTakeCapture(nativeHandle) else ByteArray(0)
+
     /** Payload bytes covered by [submittedHash]. */
     val submittedBytes: Long
         get() = if (nativeHandle != 0L) nativeGetSubmittedBytes(nativeHandle) else 0L
@@ -316,6 +327,8 @@ class UsbAudioStream(
     private external fun nativeIsRunning(handle: Long): Boolean
     private external fun nativeGetFramesWritten(handle: Long): Long
     private external fun nativeGetSubmittedHash(handle: Long): Long
+    private external fun nativeStartCapture(handle: Long, limitBytes: Long)
+    private external fun nativeTakeCapture(handle: Long): ByteArray
     private external fun nativeGetSubmittedBytes(handle: Long): Long
     private external fun nativeGetFeedbackRateHz(handle: Long): Double
     private external fun nativeGetFeedbackCount(handle: Long): Long

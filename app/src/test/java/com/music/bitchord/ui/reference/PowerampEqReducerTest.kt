@@ -24,7 +24,7 @@ class PowerampEqReducerTest {
 
         assertNotSame(original, changed)
         assertFloat(0f, original.bands[4].gainDb)
-        assertFloat(12f, changed.bands[4].gainDb)
+        assertFloat(PowerampEqDefaults.MAX_DB, changed.bands[4].gainDb)
         assertFloat(20f, changed.bands[4].frequencyHz)
         assertFloat(1f, changed.bands[4].q)
         assertFloat(-3f, changed.preampDb)

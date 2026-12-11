@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.audiophile
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -36,17 +37,25 @@ fun AudioOutputsAdvancedSettingsPage(
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
         item {
             AudiophileSection(title = "Output detection") {
-                // "Show Auris for USB DACs" needs a persisted auto-launch
-                // preference that does not exist yet; it stays hidden rather
-                // than shipping a placebo switch.
+                val showForUsb by com.music.bitchord.data.settings.AppSettings.showForUsbDacs
+                    .collectAsStateWithLifecycle()
+                AudiophileSwitchRow(
+                    label = "Show Auris for USB DACs",
+                    subtitle = "Automatically open Auris when a USB DAC is attached. Allows the device to be " +
+                        "remembered, so connection dialogs can be skipped in the future",
+                    checked = showForUsb,
+                    onCheckedChange = { com.music.bitchord.data.settings.AppSettings.setShowForUsbDacs(it) },
+                )
                 AudiophileSwitchRow(
                     label = "Force Speaker Off (for Hi-Res Output)",
+                    subtitle = "Enable this if the speaker doesn't switch off after calls, some notifications, etc.",
                     checked = settings.forceSpeakerOff,
                     onCheckedChange = callbacks.onForceSpeakerOffChange,
                 )
                 AudiophileSwitchRow(
                     label = "Emulate Media Stream (for Hi-Res output)",
-                    subtitle = "Use the compatibility media stream for devices with a broken music stream.",
+                    subtitle = "Enable this if volume or other media actions don't work for the lock screen " +
+                        "or when the screen is off",
                     checked = settings.emulatedMediaStream,
                     onCheckedChange = callbacks.onEmulatedMediaStreamChange,
                 )

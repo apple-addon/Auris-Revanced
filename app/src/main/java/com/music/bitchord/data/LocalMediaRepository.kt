@@ -441,6 +441,32 @@ object LocalMediaRepository {
         return songs
     }
 
+    /** A folder on the phone with music directly in it, for the Local picker. */
+    data class MusicFolder(
+        val path: String,
+        val name: String,
+        val songCount: Int,
+        val artworkUrl: String?,
+    )
+
+    /**
+     * Every folder that holds audio directly, busiest first, from [songs]
+     * (a [getLocalMusic] result). A song with no real path behind it cannot
+     * be placed in a folder and is left out.
+     */
+    fun musicFolders(songs: List<Song>): List<MusicFolder> =
+        songs.groupBy { song -> song.localPath?.let { File(it).parent } }
+            .mapNotNull { (path, inFolder) ->
+                path ?: return@mapNotNull null
+                MusicFolder(
+                    path = path,
+                    name = File(path).name.ifBlank { path },
+                    songCount = inFolder.size,
+                    artworkUrl = inFolder.firstNotNullOfOrNull { it.thumbnailUrl },
+                )
+            }
+            .sortedWith(compareByDescending<MusicFolder> { it.songCount }.thenBy { it.name.lowercase() })
+
     /** Human-readable path for the folder setting without exposing provider internals. */
     fun selectedFolderLabel(treeUri: String): String? = selectedFolder(treeUri)?.label
 

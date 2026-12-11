@@ -117,15 +117,12 @@ internal fun NameStep(
     onName: (String) -> Unit,
     footer: @Composable ColumnScope.() -> Unit,
 ) {
-    val tilt = rememberDeviceTilt()
     OnboardingPage(
         badge = { PageBadge(Icons.Rounded.Person) },
         title = "What should I call you?",
         subtitle = "It stays on this device — nothing here is uploaded, and nothing needs an account.",
         footer = footer,
     ) {
-        AurisPass(name = name, tilt = tilt)
-        Spacer(Modifier.height(18.dp))
         OnbField(
             value = name,
             onValueChange = onName,

@@ -12,6 +12,8 @@
 #pragma once
 
 #include <atomic>
+#include <mutex>
+#include <vector>
 #include <cstdint>
 #include <linux/usbdevice_fs.h>
 
@@ -216,6 +218,11 @@ struct UsbAudioContext {
     /** Debug/Stage-2 proof: FNV-1a over the exact bytes handed to SUBMITURB. */
     std::atomic<uint64_t> submittedHash{14695981039346656037ULL};
     std::atomic<uint64_t> submittedBytes{0};
+    // Debug measurement: a copy of the first captureLimit payload bytes
+    // submitted to the DAC (after every conversion/packing). Off when 0.
+    std::mutex captureLock;
+    std::vector<uint8_t> capture;
+    std::atomic<int64_t> captureLimit{0};
     /** Async-feedback clock as reported by the DAC, in Hz. */
     std::atomic<double> feedbackRateHz{0.0};
     std::atomic<int64_t> feedbackCount{0};

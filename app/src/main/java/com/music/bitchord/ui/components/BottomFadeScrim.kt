@@ -3,7 +3,6 @@ package com.music.bitchord.ui.components
 import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,7 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -43,7 +45,6 @@ private val FADE_HEIGHT_WITH_MINI_PLAYER = 254.dp
  * Sampling the curve at intervals hands the shader short spans to interpolate
  * across instead, and the banding goes with them.
  */
-private const val STOPS = 16
 
 /**
  * The floor the floating bars sit on: the page's own colour, faded in from
@@ -74,6 +75,11 @@ fun BottomFadeScrim(
      * its wash has settled into down here rather than the wash itself.
      */
     pageColor: Color = MaterialTheme.colorScheme.background,
+    /**
+     * The page's colour this frame, read while drawing — a page mid-fade is
+     * followed without recomposing anything. Null falls back to [pageColor].
+     */
+    livePageColor: () -> Color? = { null },
 ) {
     // The gesture bar sits below the tab pill and wants covering too, so it is
     // added on rather than being part of the fade's own run.
@@ -86,26 +92,66 @@ fun BottomFadeScrim(
         label = "bottomScrimHeight",
     )
 
-    val brush = remember(pageColor) {
-        Brush.verticalGradient(
-            // A cubic ease-in rather than a straight ramp: the alpha then holds
-            // under a few percent for the first half of the strip, which is what
-            // stops the eye from finding the line where the layer starts. Its
-            // whole run is spent arriving — the same curve the blur it replaced
-            // ramped its radius along, so the strip reads at the same weight.
-            colorStops = Array(STOPS) { i ->
-                val t = i / (STOPS - 1f)
-                t to pageColor.copy(alpha = EaseInCubic.transform(t))
-            },
-        )
-    }
+    // A cubic ease-in rather than a straight ramp: the alpha then holds under
+    // a few percent for the first half of the strip, which is what stops the
+    // eye from finding the line where the layer starts.
+    // The ramp lives in an alpha-only bitmap, drawn in the page's colour.
+    // Its alpha carries a little random noise: where the strip lies over the
+    // same colour (a page's own fill) blending a colour with itself shows
+    // nothing at all, and where it lies over something else (black over the
+    // grey cards in Settings) the noise breaks up the 8-bit steps that would
+    // otherwise show as bands. Platform dithering is not used: its ordered
+    // pattern drew faint lines even over a flat page.
+    val ramp = remember { RampCache() }
+    val paint = remember { android.graphics.Paint() }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .background(brush),
+            .drawBehind {
+                val h = size.height.toInt()
+                if (h <= 0) return@drawBehind
+                val shader = ramp.shaderFor(h)
+                val colour = livePageColor() ?: pageColor
+                paint.shader = shader
+                paint.color = colour.copy(alpha = 1f).toArgb()
+                paint.alpha = (colour.alpha * 255).toInt()
+                drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint) }
+            },
     )
+}
+
+/** The noisy ramp, rebuilt only when the strip's height in pixels changes. */
+private class RampCache {
+    private var height = -1
+    private var shader: android.graphics.BitmapShader? = null
+
+    fun shaderFor(h: Int): android.graphics.BitmapShader {
+        shader?.takeIf { height == h }?.let { return it }
+        val width = 128
+        val bitmap = android.graphics.Bitmap.createBitmap(width, h, android.graphics.Bitmap.Config.ALPHA_8)
+        val random = java.util.Random(7)
+        val pixels = ByteArray(width * h)
+        for (y in 0 until h) {
+            // A cubic ease-in: the alpha holds under a few percent for the
+            // first half of the strip, which hides where the layer starts.
+            val base = EaseInCubic.transform(y / (h - 1f).coerceAtLeast(1f)) * 255f
+            for (x in 0 until width) {
+                // Triangular noise of about ±3 alpha steps, fading out at
+                // the ends so the strip still starts at 0 and ends at 255.
+                val noise = (random.nextFloat() - random.nextFloat()) * 3f * minOf(1f, base / 6f, (255f - base) / 6f)
+                pixels[y * width + x] = (base + noise + 0.5f).toInt().coerceIn(0, 255).toByte()
+            }
+        }
+        bitmap.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(pixels))
+        height = h
+        return android.graphics.BitmapShader(
+            bitmap,
+            android.graphics.Shader.TileMode.REPEAT,
+            android.graphics.Shader.TileMode.CLAMP,
+        ).also { shader = it }
+    }
 }
 
 /**

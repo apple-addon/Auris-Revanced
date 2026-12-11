@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -167,7 +168,8 @@ fun <T : Any> HeldContextMenu(
     }
     val cardShape = RoundedCornerShape(CARD_RADIUS)
     val menuShape = RoundedCornerShape(MENU_RADIUS)
-    val platePadding = 8.dp
+    // No plate around the held item: it lifts as itself, corners rounded.
+    val platePadding = 0.dp
     // The card keeps its own radius for the whole of the lift; the menu's runs
     // from the card's to its own as it opens, so both are needed in pixels.
     val density = LocalDensity.current
@@ -230,7 +232,7 @@ fun <T : Any> HeldContextMenu(
                         },
                     )
                     .pointerInput(Unit) {}
-                    .heldMenuSurface(cardShape, plate, hairline, reduceDynamicBlur)
+                    .clip(cardShape)
                     .then(
                         if (onPreviewClick != null) {
                             Modifier.clickable(enabled = open) { onPreviewClick(menuItem) }
@@ -264,7 +266,17 @@ fun <T : Any> HeldContextMenu(
                 Modifier
                     // Taps between rows land on the menu, not the scrim under it.
                     .pointerInput(Unit) {}
-                    .heldMenuSurface(menuShapeFrame, plate, hairline, reduceDynamicBlur),
+                    .then(
+                        // The menu in the held item's own colour where it has
+                        // one (a row on its page's wash), so the two read as
+                        // one thing; glass or the plate otherwise.
+                        heldItem.tint?.takeIf { dark && it.luminance() < 0.45f }?.let { tint ->
+                            Modifier
+                                .clip(menuShapeFrame)
+                                .background(tint.copy(alpha = 0.96f), menuShapeFrame)
+                                .border(0.5.dp, hairline, menuShapeFrame)
+                        } ?: Modifier.heldMenuSurface(menuShapeFrame, plate, hairline, reduceDynamicBlur),
+                    ),
             ) {
                 actions(menuItem)
             }
@@ -414,5 +426,5 @@ private suspend fun PointerInputScope.swallowAll() {
  * own surface. Both the shape and the morph are built from these, so the
  * drawn corner and the animated one cannot drift apart.
  */
-private val CARD_RADIUS = 20.dp
+private val CARD_RADIUS = 14.dp
 private val MENU_RADIUS = 16.dp

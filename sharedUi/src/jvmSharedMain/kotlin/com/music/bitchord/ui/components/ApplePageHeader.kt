@@ -5,6 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -308,10 +312,47 @@ fun AppleMotionArtwork(
     modifier: Modifier = Modifier,
     prominent: Boolean = false,
     appleAnimates: Boolean = false,
+    /**
+     * Apple's still of this very clip (its previewFrame). When the card is
+     * going to move, it is drawn over the card's own art straight away, so
+     * the clip starting, stopping or starting again changes nothing on
+     * screen: the cover is often a different picture from the clip, and the
+     * swap between the two was the jump, the text appearing or vanishing,
+     * and the apparent resize.
+     */
+    previewUrl: String? = null,
+    /**
+     * The clip's own width / height, to lay it out at that shape pinned to
+     * the top of the card rather than centre-cropped to the card. Apple's
+     * showcase card (about 1.45:1) plays the square cut this way: the title
+     * along the top stays whole, and the bottom is what is cut. Centred,
+     * the title was sliced through. 0 fills the card, centred.
+     */
+    videoAspect: Float = 0f,
 ) {
     if (url.isNullOrBlank()) return
     val mode by PlayerPlatform.host.settings.animatedArtwork.collectAsStateWithLifecycle()
     if (!mode.playsInList(prominent, appleAnimates)) return
+    // The still and the clip share one frame: the card, or the clip's own
+    // shape pinned to the card's top. Either way they line up exactly.
+    // Always the card's own size. A clip pinned to the top is cropped
+    // inside the player (CROP_TOP), never laid out taller than the card:
+    // an oversized SurfaceView spilled past the card's clip onto the row
+    // below. The still is cropped the same way, so the two line up.
+    val frame: Modifier = Modifier.fillMaxSize()
+    if (!previewUrl.isNullOrBlank()) {
+        Box(modifier.clipToBounds()) {
+            coil3.compose.AsyncImage(
+                model = coil3.request.ImageRequest.Builder(coil3.compose.LocalPlatformContext.current)
+                    .data(previewUrl)
+                    .build(),
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = frame,
+            )
+        }
+    }
     // A card has to stay on screen a moment before its clip starts. Each clip
     // is a player and a decoder built on the main thread, and a fling past a
     // shelf used to build and tear one down for every card it crossed; that
@@ -409,12 +450,20 @@ fun AppleMotionArtwork(
             if (px != clipPx) clipPx = px
         },
     ) {
-        if (settled && !stopped && clipPx > 0) {
+        if (settled && !stopped && clipPx > 0) Box(Modifier.matchParentSize().clipToBounds()) {
             CanvasArtworkPlayer(
                 canvas = CanvasArtwork(url = url),
-                // Held on its last frame while a list moves; see ScrollActivity.
-                isPlaying = !com.music.bitchord.ui.ScrollActivity.active,
-                modifier = Modifier.matchParentSize(),
+                // Plays on through a scroll, as Apple's do: holding the frame
+                // while a list moved read as the cover going still. The clip
+                // is on a SurfaceView, composited by the system, so its frames
+                // cost the scroll nothing.
+                isPlaying = true,
+                modifier = frame,
+                contentMode = if (videoAspect > 0f) {
+                    com.music.bitchord.ui.player.CanvasContentMode.CROP_TOP
+                } else {
+                    com.music.bitchord.ui.player.CanvasContentMode.CROP
+                },
                 // A little over the card's own size, so it stays sharp. The
                 // prefetch above asked for this same size.
                 maxVideoPx = clipPx,
@@ -431,9 +480,13 @@ private fun visibilityLevel(fraction: Float): Int = when {
     else -> 0
 }
 
-/** Start at 60 % shown, stop under 40 %: a carousel's middle card, not its edges. */
+/**
+ * Start at 60 % shown, stop only once the card is gone. Stopping at a sliver
+ * took a clip down as it neared the edge of a carousel and built it again on
+ * the way back, which is the still-then-moving flicker a swipe caused.
+ */
 private const val VISIBLE_START = 3
-private const val VISIBLE_STOP = 1
+private const val VISIBLE_STOP = 0
 
 private fun listClipPx(cardPx: Int): Int = (cardPx * 5 / 4).coerceIn(LIST_CLIP_MIN_PX, LIST_CLIP_MAX_PX)
 
@@ -508,4 +561,11 @@ fun AppleLiveBadge(modifier: Modifier = Modifier) {
             .background(Color(0xFFFA233B))
             .padding(horizontal = 6.dp, vertical = 3.dp),
     )
+}
+
+/** Whether [AppleMotionArtwork] would play [url] here, under the current setting. */
+@Composable
+fun appleMotionPlays(url: String?, prominent: Boolean = false, appleAnimates: Boolean = false): Boolean {
+    val mode by PlayerPlatform.host.settings.animatedArtwork.collectAsStateWithLifecycle()
+    return !url.isNullOrBlank() && mode.playsInList(prominent, appleAnimates)
 }

@@ -1,5 +1,6 @@
 package com.music.bitchord.playback.audio
 
+import com.music.bitchord.data.settings.AppSettings
 import android.util.Log
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.ui.reference.MsebState
@@ -48,8 +49,12 @@ class AurisDspProcessor {
         channels = channelCount
         lastEq = null
         lastMseb = null
+        lastTone = null
         lastConfig = null
     }
+
+    /** Settings › Equalizer › Tone (shelf frequencies and Q) last sent to native. */
+    private var lastTone: com.music.bitchord.ui.audiophile.EqualizerSettingsState? = null
 
     fun process(block: AudioBlock, eq: PowerampEqState, mseb: MsebState) {
         if (!AurisDspNative.available) {
@@ -57,7 +62,8 @@ class AurisDspProcessor {
             return
         }
         if (handle == 0L || block.frameCount == 0) return
-        if (eq !== lastEq || mseb !== lastMseb || lastConfig == null) {
+        val tone = AppSettings.audiophileAudioState.value.equalizer
+        if (eq !== lastEq || mseb !== lastMseb || tone !== lastTone || lastConfig == null) {
             val config = buildConfig(eq, mseb, sampleRate, channels)
             // The native side owns a four-entry SPSC control queue. A fast
             // knob drag can fill it, and the old code still marked the
@@ -68,6 +74,7 @@ class AurisDspProcessor {
                 lastConfig = config
                 lastEq = eq
                 lastMseb = mseb
+                lastTone = tone
                 lastConfigAppliedAtMs = android.os.SystemClock.elapsedRealtime()
                 if (BuildConfig.DEBUG) {
                     Log.d(
@@ -142,8 +149,13 @@ class AurisDspProcessor {
             // Tone is stereo. Channel 1/2 would put bass only in the left ear
             // and treble only in the right, which is exactly the imbalance
             // that made the two dials feel broken.
-            band(90.0, (eq.bassGain.coerceIn(0f, 1f) * 15f).toDouble(), 0.7, 1, 0)
-            band(10_000.0, (eq.trebleGain.coerceIn(0f, 1f) * 15f).toDouble(), 0.7, 2, 0)
+            // Poweramp's tone defaults (Settings › Equalizer › Tone): bass
+            // shelf at 90 Hz, Q 0.80; treble shelf at 10 kHz, Q 0.60; full
+            // travel is the PAWS host's 12.5 dB.
+            // Frequency and Q come from Settings › Equalizer › Tone.
+            val tone = AppSettings.audiophileAudioState.value.equalizer
+            band(tone.toneBassHz.toDouble(), (eq.bassGain.coerceIn(0f, 1f) * TONE_MAX_DB).toDouble(), tone.toneBassQ.toDouble(), 1, 0)
+            band(tone.toneTrebleHz.toDouble(), (eq.trebleGain.coerceIn(0f, 1f) * TONE_MAX_DB).toDouble(), tone.toneTrebleQ.toDouble(), 2, 0)
         }
         if (mseb.enabled) {
             fun v(index: Int): Double {
@@ -228,6 +240,10 @@ class AurisDspProcessor {
         out += bands.size.toDouble()
         bands.forEach { out.addAll(it.toList()) }
         return out.toDoubleArray()
+    }
+
+    private companion object {
+        const val TONE_MAX_DB = 12.5f
     }
 
     private fun PowerampFilterShape.engineShape(): Int = when (this) {

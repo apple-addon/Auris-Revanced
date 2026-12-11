@@ -1107,6 +1107,11 @@ internal fun PlayerActionRow(
     onOpenOutput: () -> Unit,
     /** The sound is on a receiver rather than this device — see [CAST_CONNECTED_GREEN]. */
     outputActive: Boolean = false,
+    /**
+     * Where the platform has an equalizer, the output button becomes it: a
+     * tap opens the equalizer and a hold opens the output drawer.
+     */
+    onOpenEqHub: (() -> Unit)? = null,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Sized for the wider centre control — the three-up capsule — in both
@@ -1197,7 +1202,13 @@ internal fun PlayerActionRow(
                         )
                     }
                 } else {
-                    BottomGlyph(
+                    if (onOpenEqHub != null) BottomGlyph(
+                        icon = PlayerIcons.EqHub,
+                        contentDescription = "Equalizer",
+                        onClick = onOpenEqHub,
+                        onLongClick = onOpenOutput,
+                        tint = if (outputActive) CAST_CONNECTED_GREEN else null,
+                    ) else BottomGlyph(
                         icon = PlayerIcons.AirPlay,
                         contentDescription = stringResource(Res.string.audio_output),
                         onClick = onOpenOutput,
@@ -1804,6 +1815,8 @@ private fun BottomGlyph(
      * ask for a window.
      */
     tapWindowMs: Long = 0L,
+    /** A hold's own action; the glyph then answers press-and-hold as well as a tap. */
+    onLongClick: (() -> Unit)? = null,
 ) {
     val haptics = rememberHaptics()
     val ink = LocalPlayerAccent.current ?: LocalPlayerInk.current.value
@@ -1849,9 +1862,10 @@ private fun BottomGlyph(
                     Modifier
                 },
             )
-            .clickable(
+            .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
+                onLongClick = onLongClick?.let { hold -> { haptics.play(Haptic.Expand); hold() } },
             ) {
                 val now = uptimeMillis()
                 if (now - lastTap.longValue >= tapWindowMs) {
@@ -2276,12 +2290,19 @@ private fun LosslessOrStats(
         // which is how an Atmos track spent its opening seconds reading as a
         // plain lossy one, and how a phone that could not decode it kept
         // saying nothing at all.
-        nerdStats?.isDolbyAtmos == true -> LosslessLabel(
-            text = "Dolby Atmos",
-            animated = true,
-            iconPainter = painterResource(Res.drawable.ic_dolby_atmos),
-            modifier = modifier,
-        )
+        // Drawn as Apple's player draws it: the solid double-D, "Dolby" bold
+        // and "Atmos" regular, in the caption colour and with no shimmer.
+        nerdStats?.isDolbyAtmos == true -> {
+            val ink = LocalPlayerAccent.current ?: LocalPlayerInk.current.value
+            com.music.bitchord.ui.components.AppleAudioBadge(
+                kind = com.music.bitchord.ui.components.AppleAudioBadgeKind.DOLBY_ATMOS,
+                color = ink.copy(alpha = LocalPlayerAlphas.current.secondary * QUALITY_BADGE_ALPHA),
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + 2).sp,
+                ),
+                modifier = modifier,
+            )
+        }
         // Still resolving — either the player itself is buffering, or a
         // module is still racing YouTube for this track in the background
         // (see [NerdStats.racingLossless]) even though YouTube already won

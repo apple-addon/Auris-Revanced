@@ -429,7 +429,7 @@ private fun PosterTvPlusCard(
     }
     Column(
         modifier = Modifier
-            .width(150.dp)
+            .width(com.music.bitchord.ui.components.AppleTokens.ShelfCardWidth)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
         Box(

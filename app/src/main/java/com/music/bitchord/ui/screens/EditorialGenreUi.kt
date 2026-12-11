@@ -541,7 +541,7 @@ private fun EditorialGenreCard(
     // Apple's lockup on these pages, measured on the device: 152dp cards,
     // the title and subtitle in regular 15sp, 5dp under the art.
     val apple = com.music.bitchord.ui.components.AppleChrome.active
-    val cardWidth = if (apple) 152.dp else SHELF_CARD_WIDTH
+    val cardWidth = if (apple) com.music.bitchord.ui.components.AppleTokens.ShelfCardWidth else SHELF_CARD_WIDTH
     Column(
         modifier = Modifier
             // Apple draws video bricks at 16:9; keep their height level with
@@ -554,17 +554,31 @@ private fun EditorialGenreCard(
             ),
         horizontalAlignment = if (artist) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        AsyncImage(
-            model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
+        Box(
+            Modifier
                 .fillMaxWidth()
                 .aspectRatio(if (video) 16f / 9f else 1f)
                 .clip(shape)
                 .thumbnailBorder(shape)
                 .background(palette.elevated),
-        )
+        ) {
+            AsyncImage(
+                model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            // A genre page's albums and playlists animate like every other
+            // Apple list card, under the same Animated cover art setting.
+            if (!artist && !video) {
+                com.music.bitchord.ui.components.AppleMotionArtwork(
+                    url = item.motionArtworkUrl,
+                    previewUrl = item.motionPreviewUrl,
+                    modifier = Modifier.matchParentSize(),
+                    appleAnimates = item.motionInLists,
+                )
+            }
+        }
         Spacer(Modifier.height(if (apple) 5.dp else 8.dp))
         Text(
             text = item.title,

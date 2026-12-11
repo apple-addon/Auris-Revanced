@@ -114,7 +114,6 @@ class SettingsCatalogTest {
     @Test
     fun `the known settings are all present`() {
         val required = listOf(
-            "pass.card",
             "account.integrations", "account.apple_people", "account.listen_together",
             "provider.apple_master", "provider.apple_player_theme",
             "provider.apple_page_palette", "provider.ui",

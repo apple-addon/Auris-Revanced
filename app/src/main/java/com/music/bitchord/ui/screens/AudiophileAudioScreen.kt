@@ -100,10 +100,15 @@ internal fun AudiophileAudioScreen(
             add(AudioInfoEntry("Tracker modules", "MOD/IT/S3M/XM signature detection only; no tracker decoder is advertised"))
             add(AudioInfoEntry(
                 "Resampler",
-                "${settings.resampler.type.label} / ${settings.resampler.quality.label} is a saved request; no arbitrary output-rate converter is claimed",
+                // What the sink reports it is running (SoX VHQ when active).
+                output.resampler ?: "Resampler: Bypassed",
             ))
             if (settings.bitPerfect.dsdRemasteringEnabled) {
-                add(AudioInfoEntry("DSD remastering", "Requested, not active: the installed DSD path decodes to PCM and does not re-encode DSD"))
+                add(AudioInfoEntry(
+                    "DSD remastering",
+                    if (output.exclusiveUsbDetail?.startsWith("DSD") == true) output.exclusiveUsbDetail!!
+                    else "On; active on USB Exclusive with a DSD-capable DAC (bypassed by Perfect Bit Perfect)",
+                ))
             }
         },
         output = listOfNotNull(

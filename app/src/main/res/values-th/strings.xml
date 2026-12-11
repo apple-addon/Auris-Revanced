@@ -1636,4 +1636,25 @@
     <string name="motion_off">ปิด</string>
     <string name="motion_mode_subtitle">เต็ม ลดลง หรือปิด ระบบจะใช้การตั้งค่าการเคลื่อนไหวและแบตเตอรี่ของ Android</string>
     <string name="motion_system_override">การลดการเคลื่อนไหวของระบบหรือโหมดประหยัดแบตเตอรี่กำลังจำกัดแอนิเมชัน</string>
+    <string name="favourite_songs">เพลงโปรด</string>
+    <string name="add_to_apple_music_playlist">เพิ่มลงเพลย์ลิสต์ Apple Music</string>
+    <string name="add_to_youtube_music_playlist">เพิ่มลงเพลย์ลิสต์ YouTube Music</string>
+    <string name="local_library">ในเครื่อง</string>
+    <string name="local_all_songs">เพลงทั้งหมด</string>
+    <string name="local_add_folders">เพิ่มโฟลเดอร์</string>
+    <string name="local_add_folders_hint">เลือกโฟลเดอร์ในโทรศัพท์นี้ที่มีเพลง แต่ละโฟลเดอร์จะกลายเป็นเพลย์ลิสต์ที่แสดงเพลงทั้งหมดข้างในเสมอ</string>
+    <string name="local_add_n_folders">เพิ่ม %1$d</string>
+    <string name="local_folder_scanning">กำลังค้นหาโฟลเดอร์ที่มีเพลง…</string>
+    <string name="local_no_music_folders">ไม่พบโฟลเดอร์ที่มีเพลงในโทรศัพท์นี้</string>
+    <string name="local_folder_added">เพิ่มแล้ว</string>
+    <string name="local_include_subfolders">รวมโฟลเดอร์ย่อย</string>
+    <string name="local_select_all">เลือกทั้งหมด</string>
+    <string name="local_folder_kind">โฟลเดอร์ · %1$s</string>
+    <string name="local_playlist_kind">เพลย์ลิสต์ · %1$s</string>
+    <string name="local_remove_folder">นำออกจากในเครื่อง</string>
+    <string name="local_rename_folder">เปลี่ยนชื่อ</string>
+    <string name="local_folder_removed">นำ “%1$s” ออกแล้ว ไฟล์ยังอยู่เหมือนเดิม</string>
+    <string name="local_folders_added">เพิ่มแล้ว %1$d โฟลเดอร์</string>
+    <string name="local_folder_empty">ตอนนี้ไม่มีเพลงในโฟลเดอร์นี้</string>
+    <string name="local_rescan">สแกนอีกครั้ง</string>
 </resources>

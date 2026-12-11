@@ -11,6 +11,9 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.music.bitchord.playback.audio.drivers.OutputDriver
 import org.junit.Assert.assertEquals
@@ -273,6 +276,8 @@ class AudiophileLayoutTest {
         showScreen(AudiophileAudioPage.OUTPUT_PROFILE)
 
         compose.onNodeWithText("Output unavailable").assertDoesNotExist()
+        compose.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasText("DVC not supported", substring = true))
         compose.onNodeWithText("DVC not supported", substring = true).assertExists()
         compose.onNodeWithText("DSD Remastering").assertDoesNotExist()
         compose.onNodeWithText("Perfect Bit Perfect").assertDoesNotExist()

@@ -157,4 +157,23 @@ class ListenerVolumePolicyTest {
             ),
         )
     }
+
+    @Test
+    fun `the first system reading is adopted`() {
+        assertTrue(ListenerVolumePolicy.shouldAdoptSystemReading(systemGain = 0.6f, lastSystemGain = -1f))
+    }
+
+    @Test
+    fun `a key press that moves the system volume is adopted`() {
+        assertTrue(ListenerVolumePolicy.shouldAdoptSystemReading(systemGain = 11f / 15f, lastSystemGain = 1f))
+        assertTrue(ListenerVolumePolicy.shouldAdoptSystemReading(systemGain = 1f, lastSystemGain = 14f / 15f))
+    }
+
+    @Test
+    fun `the same pinned reading at a track start keeps the app's own level`() {
+        // Android holds the stream at 15/15 for the DAC; the listener set 50 %
+        // in the app. Every new track reads 15/15 again: no change, no reset.
+        assertFalse(ListenerVolumePolicy.shouldAdoptSystemReading(systemGain = 1f, lastSystemGain = 1f))
+        assertFalse(ListenerVolumePolicy.shouldAdoptSystemReading(systemGain = 0.4f, lastSystemGain = 0.4f))
+    }
 }

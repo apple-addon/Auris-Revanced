@@ -66,6 +66,22 @@ fun AppleNewEditorialElement(
     onShelfHeaderClick: (HomeShelf) -> Unit,
     onLinkClick: (AppleEditorialLink) -> Unit,
 ) {
+    // Apple separates New's groups with space, and the page had none of
+    // its own: each element ends with the measured gap.
+    Column(Modifier.fillMaxWidth()) {
+        AppleNewEditorialElementBody(element, onItemClick, onItemLongPress, onShelfHeaderClick, onLinkClick)
+        Spacer(Modifier.height(AppleTokens.NewShelfBottom))
+    }
+}
+
+@Composable
+private fun AppleNewEditorialElementBody(
+    element: AppleEditorialElement,
+    onItemClick: (ShelfItem, String) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+    onShelfHeaderClick: (HomeShelf) -> Unit,
+    onLinkClick: (AppleEditorialLink) -> Unit,
+) {
     when (element.kind) {
         "316" -> AppleEditorialHeroes(element.items, element.title, onItemClick, onItemLongPress)
         "391", "405" -> AppleEditorialLinks(element.title, element.links, onLinkClick)
@@ -283,7 +299,14 @@ private fun AppleEditorialHeroes(
         } ?: 0
         with(density) { tallest.toDp() }
     }
+    // Snaps a card at a time onto the page's 20dp edge, as Apple's does;
+    // free-scrolling left it resting a few dp off wherever the finger let go.
+    val heroState = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyRow(
+        state = heroState,
+        flingBehavior = com.music.bitchord.ui.components.rememberShelfFlingBehavior(
+            heroState, com.music.bitchord.ui.components.ShelfSnap.OneItemPerFling,
+        ),
         modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -339,11 +362,23 @@ private fun AppleEditorialHeroes(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
+                    // A card Apple designed wide art for (heroKind, e.g. 317:
+                    // Bollywood Hits' 1600x1100 with the title along its top)
+                    // shows that art, still, as Apple's does. The square clip
+                    // over it put the  music mark above the title and cut
+                    // the face. Only a card without designed art plays the
+                    // square cut, pinned to the top, and then drops the
+                    // small cover in the corner.
+                    val showcaseClip = item.motionArtworkUrl.takeIf {
+                        item.heroKind.isBlank() || item.heroArtworkUrl == null
+                    }
                     AppleMotionArtwork(
-                        url = item.motionArtworkUrl,
+                        url = showcaseClip,
+                        previewUrl = item.motionPreviewUrl,
                         modifier = Modifier.matchParentSize(),
                         appleAnimates = item.motionInLists,
                         prominent = true,
+                        videoAspect = 1f,
                     )
                     if (item.isLive) {
                         AppleLiveBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
@@ -371,23 +406,12 @@ private fun AppleEditorialHeroes(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
-                                .padding(start = 10.dp, end = 78.dp, bottom = 7.dp),
+                                // Measured on Apple's: 12dp in, running the card's width.
+                                .padding(start = 12.dp, end = 12.dp, bottom = 7.dp),
                         )
                     }
-                    val footerArt = item.footerArtworkUrl
-                    if (footerArt != null) {
-                        AsyncImage(
-                            model = footerArt.artworkAt(CARD_ART_PX),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            // showcase.xml: 58dp, 10dp in from the end, 7dp up.
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(end = 10.dp, bottom = 7.dp)
-                                .size(58.dp)
-                                .clip(RoundedCornerShape(AppleTokens.CornerSmall)),
-                        )
-                    }
+                    // Apple's card draws no small cover in the corner (measured
+                    // on the phone), so the caption has the card's full width.
                 }
             }
         }
@@ -522,6 +546,7 @@ private fun AppleRadioExpandedPages(
                             )
                             com.music.bitchord.ui.components.AppleMotionArtwork(
                                 url = item.motionArtworkUrl,
+                                previewUrl = item.motionPreviewUrl,
                                 modifier = Modifier.matchParentSize(),
                                 appleAnimates = item.motionInLists,
                             )
@@ -585,10 +610,15 @@ private fun AppleEditorialCards(
     // row look ragged; Apple keeps every card in a row the same size.
     val videoShelf = videoCards && items.isNotEmpty() &&
         items.all { it.editorialType.lowercase() in VIDEO_TYPES }
+    val cardsState = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyRow(
+        state = cardsState,
+        flingBehavior = com.music.bitchord.ui.components.rememberShelfFlingBehavior(
+            cardsState, com.music.bitchord.ui.components.ShelfSnap.Item,
+        ),
         modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-        horizontalArrangement = Arrangement.spacedBy(AppleTokens.GridGutter),
+        horizontalArrangement = Arrangement.spacedBy(AppleTokens.ShelfCardGutter),
     ) {
         itemsIndexed(items, key = { index, item -> "editorial-card:$index:${item.browseId ?: item.title}" }) { _, item ->
             AppleEditorialCard(
@@ -597,7 +627,7 @@ private fun AppleEditorialCards(
                 onItemClick = onItemClick,
                 onItemLongPress = onItemLongPress,
                 videoCard = videoShelf,
-                modifier = Modifier.width(if (videoShelf) 240.dp else 158.dp),
+                modifier = Modifier.width(if (videoShelf) 240.dp else AppleTokens.ShelfCardWidth),
             )
         }
     }
@@ -633,6 +663,7 @@ private fun AppleEditorialCard(
             )
             AppleMotionArtwork(
                 url = item.motionArtworkUrl,
+                previewUrl = item.motionPreviewUrl,
                 modifier = Modifier.matchParentSize(),
                 appleAnimates = item.motionInLists,
             )

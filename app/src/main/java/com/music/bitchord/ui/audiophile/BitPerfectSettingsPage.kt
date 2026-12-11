@@ -32,6 +32,15 @@ fun BitPerfectSettingsPage(
     val perfect = engineMode == AudioEngineMode.PURE_BIT_PERFECT
     val effectiveSettings = settings.copy(perfectBitPerfectEnabled = perfect)
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
+        item {
+            AudioLeftBarCallout(
+                paragraphs = listOf(
+                    "Each setting on this page can also be overridden individually for the specific output or profile",
+                    "These settings are only supported by compatible drivers. To make an option take " +
+                        "effect, switch to a driver that supports it",
+                ),
+            )
+        }
         item { EngineSection() }
         item { BitPerfectStatusSection(effectiveSettings, info, showMore, callbacks.onShowMoreChange) }
         item {
@@ -117,7 +126,7 @@ private fun BitPerfectTechnicalDetails(settings: BitPerfectSettingsState, info: 
     AudiophileValueRow(
         label = "DSD remastering",
         value = if (settings.dsdRemasteringEnabled) {
-            "${settings.dsdRate.label} · ${if (settings.dsdRemaster48kFamilyEnabled) "48k family" else "44.1k family"} · ${formatDb(settings.dsdRemasterGainDb)}"
+            "${settings.dsdRate.label} · ${if (settings.dsdRemaster48kFamilyEnabled) "48k allowed" else "44.1k family"} · ${formatDb(settings.dsdRemasterGainDb)}"
         } else {
             "Disabled"
         },
@@ -151,48 +160,83 @@ internal fun BitPerfectControls(
         checked = settings.pipeline64Enabled,
         onCheckedChange = onPipeline64EnabledChange,
     )
+    if (showPipeline64) AudioLeftBarCallout(
+        paragraphs = listOf(
+            "Float 64-bit is fully transparent for any sample formats, no bits lost",
+            "Increases power consumption. Equalizer and DSP are switched to the 64-bit mode",
+        ),
+    )
     if (showFollowTrack) AudiophileSwitchRow(
         label = "Follow Track Sample Rate",
         subtitle = "Select a supported output rate for every track instead of forcing one rate.",
         checked = settings.followTrackSampleRate,
         onCheckedChange = onFollowTrackSampleRateChange,
     )
+    if (showFollowTrack) AudioLeftBarCallout(
+        paragraphs = listOf(
+            "In Follow Track mode, the player will try to match the track sample rate to a supported " +
+                "by the device rate from the allowed list, or it will upsample to the next higher " +
+                "allowed and supported rate",
+        ),
+    )
     if (showDsd) AudiophileBooleanChoiceRow(
         label = "DSD Remastering",
-        subtitle = "Convert PCM-domain audio to a DSD stream for a compatible output.",
+        subtitle = "Remasters PCM to DSD (5th-order sigma-delta, DoP or native, USB Exclusive). " +
+            if (settings.perfectBitPerfectEnabled) "Bypassed: Perfect Bit Perfect bypasses everything." else "Applied after the DSP; Perfect Bit Perfect bypasses it.",
         checked = settings.dsdRemasteringEnabled,
         onCheckedChange = onDsdRemasteringEnabledChange,
+        enabled = !settings.perfectBitPerfectEnabled,
     )
-    if (showDsd) AudiophileChoiceChips(
-        label = "DSD rate",
+    if (showDsd) AudioLeftBarCallout(
+        paragraphs = listOf(
+            "Keeps the full DSP chain in the PCM domain for PCM tracks and remasters the result " +
+                "to DSD for output. It does not add detail; leave it off for the purest PCM path. " +
+                "DSD tracks are always sent natively",
+        ),
+    )
+    if (showDsd && settings.dsdRemasteringEnabled && !settings.perfectBitPerfectEnabled) AudioLeftBarCallout(
+        title = "DSD Remastering",
+        paragraphs = listOf(
+            "This option overrides Sample Rate and Allowed Sample Rates selection.",
+            "If the DAC does not take the selected DSD rate, the next lower rate is used.",
+        ),
+    )
+    if (showDsd && settings.dsdRemasteringEnabled && !settings.perfectBitPerfectEnabled) AudiophileChoiceChips(
+        label = "Target DSD sample rate",
         options = DsdRate.entries.filter { it != DsdRate.DSD1024 },
-        selected = settings.dsdRate,
+        selected = settings.dsdRate.takeIf { it != DsdRate.DSD1024 } ?: DsdRate.DSD512,
         onSelect = onDsdRateChange,
         optionLabel = DsdRate::label,
-        enabled = settings.dsdRemasteringEnabled,
     )
-    if (showDsd) AudiophileSwitchRow(
-        label = "48k-family DSD Remastering",
-        subtitle = "Use 48 kHz-based DSD rates instead of the default 44.1 kHz family.",
+    if (showDsd && settings.dsdRemasteringEnabled && !settings.perfectBitPerfectEnabled) AudiophileSwitchRow(
+        label = "Allow 48 kHz-based DSD",
+        subtitle = "48 kHz-family tracks use 48 kHz-based DSD rates (e.g. 3.072 MHz) instead of 44.1 kHz-based ones.",
         checked = settings.dsdRemaster48kFamilyEnabled,
         onCheckedChange = onDsdRemaster48kFamilyEnabledChange,
-        enabled = settings.dsdRemasteringEnabled,
     )
-    if (showDsd) AudioRotaryKnobRow(
+    if (showDsd && settings.dsdRemasteringEnabled && !settings.perfectBitPerfectEnabled) AudioRotaryKnobRow(
         title = "DSD Remaster Gain",
         value = settings.dsdRemasterGainDb,
         valueRange = -6f..0f,
         valueLabel = formatDb(settings.dsdRemasterGainDb),
-        enabled = settings.dsdRemasteringEnabled,
-        subtitle = "Factory default: -2.0 dB. Double-tap or long-press to reset.",
+        subtitle = "Attenuates the signal before PCM to DSD conversion, adds headroom for loud tracks. " +
+            "Lower it in case of clipping or overloading. Default -2.0 dB.",
         onValueChange = onDsdRemasterGainDbChange,
         onReset = { onDsdRemasterGainDbChange(-2f) },
     )
     if (showPerfect) AudiophileBooleanChoiceRow(
         label = "Perfect Bit Perfect",
-        subtitle = "Temporarily bypass DSP, gains, and crossfade. Saved settings are not changed and can be combined with DSD Remastering.",
+        subtitle = "Direct decoder-to-output path. Enables DSD output for DSD tracks. No Equalizer, no DSP, no software volume control",
         checked = settings.perfectBitPerfectEnabled,
         onCheckedChange = onPerfectBitPerfectEnabledChange,
+    )
+    if (showPerfect) AudioLeftBarCallout(
+        paragraphs = listOf(
+            "Intended for DAP and USB DACs with hardware volume control",
+            "Direct decoder-to-output path: no Equalizer, no DSP, no resampling, no fades or " +
+                "crossfades, no software volume",
+            "DSD bitstream is directly sent to the output if supported/allowed",
+        ),
     )
     if (showPerfect && settings.perfectBitPerfectEnabled) {
         AudioLeftBarCallout(

@@ -233,7 +233,7 @@ private fun ChartSongRow(
 private fun ChartCard(item: ShelfItem, onClick: () -> Unit) {
     Column(
         modifier = Modifier
-            .width(150.dp)
+            .width(com.music.bitchord.ui.components.AppleTokens.ShelfCardWidth)
             .longPressMenuClickable(onClick = onClick, onLongClick = null),
     ) {
         androidx.compose.foundation.layout.Box(
@@ -251,6 +251,7 @@ private fun ChartCard(item: ShelfItem, onClick: () -> Unit) {
             )
             com.music.bitchord.ui.components.AppleMotionArtwork(
                 url = item.motionArtworkUrl,
+                previewUrl = item.motionPreviewUrl,
                 modifier = Modifier.matchParentSize(),
                 appleAnimates = item.motionInLists,
             )

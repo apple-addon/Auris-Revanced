@@ -21,7 +21,7 @@ internal object AurisDspNative {
     )
     external fun nativeResamplerCreate(
         inRate: Int, outRate: Int, channels: Int,
-        cutoffPermille: Int, minimumPhase: Boolean,
+        cutoffPermille: Int, minimumPhase: Boolean, steep: Boolean,
     ): Long
     external fun nativeResamplerProcess(
         handle: Long, input: FloatArray, inputFrames: Int,
@@ -29,4 +29,11 @@ internal object AurisDspNative {
     ): Int
     external fun nativeResamplerReset(handle: Long)
     external fun nativeResamplerDestroy(handle: Long)
+
+    // DSD Remastering (auris_dsd_modulator.cpp).
+    external fun nativeDsdCreate(channels: Int, upFactor: Int, gainDb: Double): Long
+    external fun nativeDsdProcess(handle: Long, input: FloatArray, frames: Int, output: ByteArray): Int
+    external fun nativeDsdReset(handle: Long)
+    external fun nativeDsdLoopResets(handle: Long): Long
+    external fun nativeDsdDestroy(handle: Long)
 }
