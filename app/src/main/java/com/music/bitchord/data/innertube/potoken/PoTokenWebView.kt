@@ -23,6 +23,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withTimeout
 import okhttp3.Headers.Companion.toHeaders
 import okhttp3.OkHttpClient
@@ -452,12 +454,23 @@ class PoTokenWebView private constructor(
         // A live renderer mints a poToken in well under a second.
         private const val GENERATE_TIMEOUT_MS = 15_000L
 
+        private const val SCROLL_IDLE_WAIT_MS = 1_500L
+
         private val httpClient: OkHttpClient get() = Http.client
 
         suspend fun getNewPoTokenGenerator(context: Context): PoTokenWebView {
             var created: PoTokenWebView? = null
             try {
                 return withTimeout(INIT_TIMEOUT_MS) {
+                    // Building a WebView is ~140 ms on the main thread (trace,
+                    // 2026-12-11), and this one is built in the background a
+                    // few seconds after start, often mid-fling: wait for the
+                    // lists to stop moving first, but never long enough to hold
+                    // up a song waiting on the token.
+                    withTimeoutOrNull(SCROLL_IDLE_WAIT_MS) {
+                        androidx.compose.runtime.snapshotFlow { com.music.bitchord.ui.ScrollActivity.active }
+                            .first { !it }
+                    }
                     withContext(Dispatchers.Main) {
                         suspendCancellableCoroutine { cont ->
                             val potWv = PoTokenWebView(context, cont)

@@ -201,6 +201,7 @@
     <string name="italian">Tiếng Ý</string>
     <string name="turkish">Tiếng Thổ Nhĩ Kỳ</string>
     <string name="vietnamese">Tiếng Việt</string>
+    <string name="urdu">Tiếng Urdu</string>
     <string name="show_all">Xem tất cả</string>
     <string name="grid_view">Lưới</string>
     <string name="list_view">Danh sách</string>
@@ -304,6 +305,7 @@
     <string name="activity_name_message">Nội dung theo sau động từ trên hồ sơ. Để trống để sử dụng %1$s.</string>
     <string name="activity_playing">Đang phát</string>
     <string name="activity_watching">Đang xem</string>
+    <string name="add_source">Add source</string>
     <string name="add_addon">Thêm tiện ích mở rộng</string>
     <string name="add_addon_detail">Trỏ Appix tới máy chủ tiện ích bạn tự lưu trữ hoặc được chia sẻ liên kết</string>
     <string name="add_to_queue">Thêm vào hàng đợi</string>
@@ -1289,7 +1291,9 @@
     <string name="settings_categories">Categories</string>
     <string name="settings_home_order">Home shelves</string>
     <string name="settings_category_account">Account &amp; social</string>
-    <string name="settings_category_audio">Audio quality</string>
+    <string name="settings_category_audio">Audio</string>
+    <string name="settings_category_general">Chung</string>
+    <string name="settings_category_audiophiles">Audiophiles</string>
     <string name="settings_category_playback">Playback</string>
     <string name="settings_category_downloads">Downloads</string>
     <string name="settings_category_now_playing">Now Playing</string>
@@ -1447,8 +1451,6 @@
     <string name="font_serif">Serif</string>
     <string name="font_rounded">Rounded</string>
     <string name="font_custom">Your own font…</string>
-    <string name="custom_script_fonts">Arabic and Urdu faces</string>
-    <string name="custom_script_fonts_help">Arabic is set in a naskh face and Urdu in a nastaliq one, so both read as the scripts they are written in</string>
     <string name="custom_motion">Motion</string>
     <string name="custom_motion_help">What moves, what does not, and what the glass costs.</string>
     <string name="customization_subtitle">Colours, Home order and the interface shell</string>

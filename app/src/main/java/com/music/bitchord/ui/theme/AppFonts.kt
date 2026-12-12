@@ -37,39 +37,6 @@ object AppFonts {
     /** Every choice, in the order the picker lists them. */
     val CHOICES = listOf(CHOICE_DEFAULT, CHOICE_SYSTEM, CHOICE_SERIF, CHOICE_ROUNDED, CHOICE_CUSTOM)
 
-    /**
-     * Arabic, in a naskh face.
-     *
-     * The face that ships with the app, so an Arabic song is set in Arabic
-     * without the listener having to find one — and so a Persian lyric in a
-     * song nobody asked to be in Persian is still readable.
-     */
-    val Arabic: FontFamily by lazy {
-        FontFamily(
-            Font(R.font.auris_arabic, FontWeight.Normal),
-            Font(R.font.auris_arabic, FontWeight.Medium),
-            Font(R.font.auris_arabic, FontWeight.SemiBold),
-            Font(R.font.auris_arabic, FontWeight.Bold),
-        )
-    }
-
-    /**
-     * Urdu, in a nastaliq face.
-     *
-     * Nastaliq rather than naskh because Urdu is written that way: the
-     * letters hang below the line on a diagonal, and a naskh face breaks the
-     * words apart. The face is large — it carries nineteen thousand glyphs of
-     * joined forms — and is loaded only when something is actually set in it.
-     */
-    val Urdu: FontFamily by lazy {
-        FontFamily(
-            Font(R.font.auris_urdu, FontWeight.Normal),
-            Font(R.font.auris_urdu, FontWeight.Medium),
-            Font(R.font.auris_urdu, FontWeight.SemiBold),
-            Font(R.font.auris_urdu, FontWeight.Bold),
-        )
-    }
-
     /** The Classipod face. */
     val Rounded: FontFamily by lazy {
         FontFamily(

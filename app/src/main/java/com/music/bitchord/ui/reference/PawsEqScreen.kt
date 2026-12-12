@@ -1158,7 +1158,7 @@ private fun ColumnScope.PawsMsebPage(
     var editing by remember { mutableStateOf<Int?>(null) }
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            PawsTogglePill("MSEB", model.enabled, { onChange(model.copy(enabled = !model.enabled)) }, width = 84.dp, enabled = !locked)
+            PawsTogglePill("Character", model.enabled, { onChange(model.copy(enabled = !model.enabled)) }, width = 84.dp, enabled = !locked)
             Spacer(Modifier.weight(1f))
             Box {
                 PawsOutlinePill(model.presetName.ifBlank { "Custom" }, { menu = true }, enabled = !locked)

@@ -781,6 +781,8 @@
 
     <string name="vietnamese">वियतनामी</string>
 
+    <string name="urdu">उर्दू</string>
+
     <string name="miscellaneous_footer">चालू होने पर, हाल के ऐप्स स्क्रीन से ऐप बंद करने पर संगीत प्लेबैक भी रुक जाएगा।</string>
 
 
@@ -795,6 +797,7 @@
 
     <string name="add_account">खाता जोड़ें</string>
 
+    <string name="add_source">Add source</string>
     <string name="add_addon">एडऑन जोड़ें</string>
 
     <string name="add_addon_detail">Appix को किसी एडऑन सर्वर से कनेक्ट करें</string>
@@ -1372,7 +1375,9 @@
     <string name="settings_categories">Categories</string>
     <string name="settings_home_order">Home shelves</string>
     <string name="settings_category_account">Account &amp; social</string>
-    <string name="settings_category_audio">Audio quality</string>
+    <string name="settings_category_audio">Audio</string>
+    <string name="settings_category_general">सामान्य</string>
+    <string name="settings_category_audiophiles">Audiophiles</string>
     <string name="settings_category_playback">Playback</string>
     <string name="settings_category_downloads">Downloads</string>
     <string name="settings_category_now_playing">Now Playing</string>
@@ -1530,8 +1535,6 @@
     <string name="font_serif">Serif</string>
     <string name="font_rounded">Rounded</string>
     <string name="font_custom">Your own font…</string>
-    <string name="custom_script_fonts">Arabic and Urdu faces</string>
-    <string name="custom_script_fonts_help">Arabic is set in a naskh face and Urdu in a nastaliq one, so both read as the scripts they are written in</string>
     <string name="custom_motion">Motion</string>
     <string name="custom_motion_help">What moves, what does not, and what the glass costs.</string>
     <string name="customization_subtitle">Colours, Home order and the interface shell</string>

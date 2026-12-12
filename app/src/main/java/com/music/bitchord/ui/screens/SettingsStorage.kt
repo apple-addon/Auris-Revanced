@@ -50,19 +50,41 @@ internal fun StorageSettings(
         val cacheLimitMb = if (cacheUnlimited) CACHE_UNLIMITED_STOP_MB else (cacheLimitBytes / (1024 * 1024)).toInt()
         val unlimitedLabel = stringResource(R.string.song_cache_unlimited)
         val cacheLimitLabel = if (cacheUnlimited) unlimitedLabel else formatCacheSize(cacheLimitMb)
-        val showCacheFolderTitle = stringResource(R.string.show_cache_folder)
-        row(showCacheFolderTitle, "cache", "cached songs", "library", "folder") {
+        val localMusicFolderTitle = stringResource(R.string.local_music_folder)
+        row(localMusicFolderTitle, "folder", "offline", "files") {
             SettingsRow(
-                icon = Icons.Rounded.Cached,
-                title = showCacheFolderTitle,
-                subtitle = stringResource(R.string.show_cache_folder_subtitle),
+                icon = Icons.Rounded.Folder,
+                title = localMusicFolderTitle,
+                subtitle = remember(localMusicFolderUri) {
+                    LocalMediaRepository.selectedFolderLabel(localMusicFolderUri)
+                } ?: stringResource(R.string.all_audio_folders),
+                onClick = { localMusicFolderPicker.launch(null) },
+            )
+        }
+        if (localMusicFolderUri.isNotBlank()) {
+            val useAllAudioFoldersTitle = stringResource(R.string.use_all_audio_folders)
+            row(useAllAudioFoldersTitle, "folder") {
+                SettingsRow(
+                    icon = Icons.Rounded.LibraryMusic,
+                    title = useAllAudioFoldersTitle,
+                    subtitle = stringResource(R.string.use_all_audio_folders_subtitle),
+                    onClick = { AppSettings.setLocalMusicFolderUri("") },
+                )
+            }
+        }
+        val filterNonMusicAudioTitle = stringResource(R.string.filter_non_music_audio)
+        row(filterNonMusicAudioTitle, "podcast", "recording") {
+            SettingsRow(
+                icon = Icons.Rounded.FilterAlt,
+                title = filterNonMusicAudioTitle,
+                subtitle = stringResource(R.string.filter_non_music_audio_subtitle),
                 trailing = {
                     SettingsSwitch(
-                        checked = showCacheFolder,
-                        onCheckedChange = AppSettings::setShowCacheFolder,
+                        checked = filterNonMusicAudio,
+                        onCheckedChange = AppSettings::setFilterNonMusicAudio,
                     )
                 },
-                onClick = { AppSettings.setShowCacheFolder(!showCacheFolder) },
+                onClick = { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
             )
         }
         val songCacheLimitTitle = stringResource(R.string.song_cache_limit)
@@ -144,41 +166,19 @@ internal fun StorageSettings(
                 },
             )
         }
-        val localMusicFolderTitle = stringResource(R.string.local_music_folder)
-        row(localMusicFolderTitle, "folder", "offline", "files") {
+        val showCacheFolderTitle = stringResource(R.string.show_cache_folder)
+        row(showCacheFolderTitle, "cache", "cached songs", "library", "folder") {
             SettingsRow(
-                icon = Icons.Rounded.Folder,
-                title = localMusicFolderTitle,
-                subtitle = remember(localMusicFolderUri) {
-                    LocalMediaRepository.selectedFolderLabel(localMusicFolderUri)
-                } ?: stringResource(R.string.all_audio_folders),
-                onClick = { localMusicFolderPicker.launch(null) },
-            )
-        }
-        if (localMusicFolderUri.isNotBlank()) {
-            val useAllAudioFoldersTitle = stringResource(R.string.use_all_audio_folders)
-            row(useAllAudioFoldersTitle, "folder") {
-                SettingsRow(
-                    icon = Icons.Rounded.LibraryMusic,
-                    title = useAllAudioFoldersTitle,
-                    subtitle = stringResource(R.string.use_all_audio_folders_subtitle),
-                    onClick = { AppSettings.setLocalMusicFolderUri("") },
-                )
-            }
-        }
-        val filterNonMusicAudioTitle = stringResource(R.string.filter_non_music_audio)
-        row(filterNonMusicAudioTitle, "podcast", "recording") {
-            SettingsRow(
-                icon = Icons.Rounded.FilterAlt,
-                title = filterNonMusicAudioTitle,
-                subtitle = stringResource(R.string.filter_non_music_audio_subtitle),
+                icon = Icons.Rounded.Cached,
+                title = showCacheFolderTitle,
+                subtitle = stringResource(R.string.show_cache_folder_subtitle),
                 trailing = {
                     SettingsSwitch(
-                        checked = filterNonMusicAudio,
-                        onCheckedChange = AppSettings::setFilterNonMusicAudio,
+                        checked = showCacheFolder,
+                        onCheckedChange = AppSettings::setShowCacheFolder,
                     )
                 },
-                onClick = { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
+                onClick = { AppSettings.setShowCacheFolder(!showCacheFolder) },
             )
         }
     }

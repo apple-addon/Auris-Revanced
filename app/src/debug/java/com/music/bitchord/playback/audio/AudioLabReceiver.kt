@@ -72,6 +72,8 @@ class AudioLabReceiver : BroadcastReceiver() {
                         reply("knob", JSONObject().put("db", db).put("ok", ok))
                     }
                     "play", "pause", "resume", "stop", "next", "seek" -> reply(cmd, control(app, main, cmd, intent))
+                    "saveQueue" -> reply(cmd, saveQueue(app, main))
+                    "restoreQueue" -> reply(cmd, restoreQueue(app, main))
                     else -> reply("error", JSONObject().put("error", "unknown cmd '$cmd'"))
                 }
             } catch (t: Throwable) {
@@ -205,6 +207,7 @@ class AudioLabReceiver : BroadcastReceiver() {
                 }
                 key == "eqPreamp" -> AppSettings.setPowerampEqState(AppSettings.powerampEqState.value.copy(preampDb = (v as Number).toFloat()))
                 key == "playerVolume" -> AppSettings.setPlayerVolume((v as Number).toFloat())
+                key == "crossfadeSeconds" -> AppSettings.setCrossfadeSeconds((v as Number).toInt())
                 key.startsWith("bp.") -> state = state.copy(bitPerfect = patchBitPerfect(state.bitPerfect, key.removePrefix("bp."), v))
                 key.startsWith("adv.") -> state = state.copy(advancedTweaks = patchAdvanced(state.advancedTweaks, key.removePrefix("adv."), v))
                 key.startsWith("usb.") && usbId != null ->
@@ -294,7 +297,7 @@ class AudioLabReceiver : BroadcastReceiver() {
         onMain(main) {
             when (cmd) {
                 "play" -> {
-                    val uri = Uri.parse(intent.getStringExtra("uri"))
+                    val uri = intent.getStringExtra("uri")
                     // Capture the first bytes of this track on the phone, with
                     // no adb round trip: arm a new session, or start on the
                     // live one when the format lets it be reused.
@@ -304,7 +307,10 @@ class AudioLabReceiver : BroadcastReceiver() {
                         ExclusiveUsbOutput.debugInstance?.debugStartCapture(cap)
                     }
                     c.repeatMode = if (intent.getBooleanExtra("loop", false)) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
-                    c.setMediaItem(MediaItem.Builder().setUri(uri).setMediaId(uri.toString()).build(), intent.getLongExtra("posMs", 0L))
+                    // "uris": several songs, '|'-separated, for crossfade runs.
+                    val items = (intent.getStringExtra("uris")?.split('|') ?: listOf(requireNotNull(uri) { "uri or uris" }))
+                        .map { u -> MediaItem.Builder().setUri(Uri.parse(u)).setMediaId(u).build() }
+                    c.setMediaItems(items, 0, intent.getLongExtra("posMs", 0L))
                     c.prepare()
                     c.play()
                 }
@@ -317,6 +323,44 @@ class AudioLabReceiver : BroadcastReceiver() {
         }
         return playerJson(c, main)
     }
+
+    /** Remembers the listener's queue, position and play state before a lab run. */
+    private fun saveQueue(app: Context, main: Handler): JSONObject {
+        val c = controller(app, main)
+        return onMain(main) {
+            savedQueue = SavedQueue(
+                items = List(c.mediaItemCount) { c.getMediaItemAt(it) },
+                index = c.currentMediaItemIndex,
+                positionMs = c.currentPosition,
+                playing = c.playWhenReady,
+                repeatMode = c.repeatMode,
+            )
+            JSONObject().put("items", c.mediaItemCount).put("index", c.currentMediaItemIndex)
+                .put("posMs", c.currentPosition).put("playing", c.playWhenReady)
+        }
+    }
+
+    /** Puts the saved queue back, paused or playing as it was. */
+    private fun restoreQueue(app: Context, main: Handler): JSONObject {
+        val q = savedQueue ?: return JSONObject().put("error", "nothing saved")
+        val c = controller(app, main)
+        return onMain(main) {
+            c.repeatMode = q.repeatMode
+            c.setMediaItems(q.items, q.index.coerceAtLeast(0), q.positionMs)
+            c.prepare()
+            c.playWhenReady = q.playing
+            savedQueue = null
+            JSONObject().put("items", q.items.size).put("index", q.index).put("posMs", q.positionMs)
+        }
+    }
+
+    private class SavedQueue(
+        val items: List<MediaItem>,
+        val index: Int,
+        val positionMs: Long,
+        val playing: Boolean,
+        val repeatMode: Int,
+    )
 
     private fun playerJson(c: MediaController, main: Handler): JSONObject = onMain(main) {
         JSONObject()
@@ -341,6 +385,8 @@ class AudioLabReceiver : BroadcastReceiver() {
         out.put("outputDriver", AppSettings.outputDriver.value.name)
         out.put("dsdOutputMode", AppSettings.dsdOutputMode.value.name)
         out.put("playerVolume", AppSettings.playerVolume.value.toDouble())
+        out.put("crossfadeSeconds", AppSettings.crossfadeSeconds.value)
+        out.put("smartFadeEnabled", AppSettings.smartFadeEnabled.value)
         val snap = AudioOutputStatus.current.value
         out.put("route", "${snap.routeKind} '${snap.deviceName}'")
         out.put("sink", snap.sink)
@@ -353,6 +399,11 @@ class AudioLabReceiver : BroadcastReceiver() {
         out.put("activeProfile", prof?.let { "${it.kind}/${it.id} rate=${it.sampleRateHz} buf=${it.bufferPreset}" })
         out.put("lyricsDelayMs", ActiveOutputProfile.lyricsDelayMs.value)
         out.put("eqToneDisabled", ActiveOutputProfile.eqToneDisabled())
+        AppSettings.audiophileAudioState.value.let { s ->
+            out.put("rs.type", s.resampler.type.name)
+            out.put("rs.dither", s.resampler.dither.name)
+            out.put("adv.usbSoftwareVolumeEnabled", s.advancedTweaks.usbSoftwareVolumeEnabled)
+        }
         out.put("eq", AppSettings.powerampEqState.value.let { "equ=${it.equEnabled} tone=${it.toneEnabled} preamp=${it.preampDb} bands=${it.bands.map { b -> b.gainDb }}" })
         return out
     }
@@ -391,5 +442,6 @@ class AudioLabReceiver : BroadcastReceiver() {
         @Volatile private var savedMseb: com.music.bitchord.ui.reference.MsebState? = null
         const val TAG = "AUDIO_LAB"
         @Volatile private var cached: MediaController? = null
+        @Volatile private var savedQueue: SavedQueue? = null
     }
 }

@@ -94,6 +94,47 @@ internal fun ProviderSettings(
         category = SettingsCategory.PROVIDER,
         footer = stringResource(R.string.provider_footer),
     ) {
+        // The three choices first; the switches that refine them after.
+        val sourceTitle = stringResource(R.string.provider_axis_source)
+        // Apple, Spotify and YouTube are named in the keywords because the
+        // catalogue switch used to sit on the settings index, where searching
+        // "Spotify" found it. It lives here now, and typing a service name
+        // should still bring its answer to the top.
+        row(sourceTitle, *PROVIDER_SOURCE_KEYWORDS) {
+            ProviderAxisRow(
+                axis = ProviderAxis.SOURCE,
+                icon = Icons.Rounded.LibraryMusic,
+                title = sourceTitle,
+                subtitle = stringResource(R.string.provider_axis_source_subtitle),
+                current = axes.source,
+                onPick = { sheets.pickingProviderAxis = ProviderAxis.SOURCE },
+            )
+        }
+
+        val uiTitle = stringResource(R.string.provider_axis_ui)
+        row(uiTitle, "ui", "look", "layout", "skin", "theme", "design") {
+            ProviderAxisRow(
+                axis = ProviderAxis.UI,
+                icon = Icons.Rounded.Palette,
+                title = uiTitle,
+                subtitle = stringResource(R.string.provider_axis_ui_subtitle),
+                current = axes.ui,
+                onPick = { sheets.pickingProviderAxis = ProviderAxis.UI },
+            )
+        }
+
+        val recTitle = stringResource(R.string.provider_axis_recommendation)
+        row(recTitle, "recommendation", "algorithm", "suggest", "home", "flow", "autoplay") {
+            ProviderAxisRow(
+                axis = ProviderAxis.RECOMMENDATION,
+                icon = Icons.Rounded.AutoAwesome,
+                title = recTitle,
+                subtitle = stringResource(R.string.provider_axis_recommendation_subtitle),
+                current = axes.recommendation,
+                onPick = { sheets.pickingProviderAxis = ProviderAxis.RECOMMENDATION },
+            )
+        }
+
         val masterTitle = stringResource(R.string.provider_apple_master)
         // The master switch is Apple's alone, and it only works with an
         // Apple Music manifest installed: without one there is no Apple
@@ -122,6 +163,47 @@ internal fun ProviderSettings(
                     )
                 },
             )
+        }
+
+        // Only when there is no Apple Music manifest installed. The Apple
+        // axes are still selectable — the listener may install one next —
+        // but the page says plainly that nothing will answer until they do.
+        if (appleInstalled == false) {
+            val noteTitle = stringResource(R.string.provider_apple_manifest_missing_title)
+            row(noteTitle, "apple", "manifest", "install", "addon", "missing") {
+                SettingsRow(
+                    icon = Icons.Rounded.MusicNote,
+                    title = noteTitle,
+                    subtitle = stringResource(R.string.provider_apple_manifest_missing_subtitle),
+                )
+            }
+        }
+        // Only Apple's own catalogue, when the app is Apple's.
+        //
+        // The switch is under the master toggle because it is a rule about
+        // the whole app, not about one axis: a track that is not in Apple's
+        // catalogue is not played and not offered, whatever else could have
+        // played it.
+        if (axes.allApple) {
+            val onlyTitle = stringResource(R.string.provider_apple_only_catalogue)
+            row(onlyTitle, "apple", "catalogue", "only", "apple music", "exclusive") {
+                SettingsRow(
+                    icon = Icons.Rounded.LibraryMusic,
+                    title = onlyTitle,
+                    subtitle = stringResource(R.string.provider_apple_only_catalogue_subtitle),
+                    trailing = {
+                        SettingsSwitch(
+                            checked = appleOnlyCatalogue,
+                            onCheckedChange = { wanted ->
+                                AppSettings.setAppleOnlyCatalogue(wanted)
+                            },
+                        )
+                    },
+                    onClick = {
+                        AppSettings.setAppleOnlyCatalogue(!appleOnlyCatalogue)
+                    },
+                )
+            }
         }
 
         // The player is a screen of its own: it can wear Apple's artwork-
@@ -170,87 +252,6 @@ internal fun ProviderSettings(
             )
         }
 
-        // Only Apple's own catalogue, when the app is Apple's.
-        //
-        // The switch is under the master toggle because it is a rule about
-        // the whole app, not about one axis: a track that is not in Apple's
-        // catalogue is not played and not offered, whatever else could have
-        // played it.
-        if (axes.allApple) {
-            val onlyTitle = stringResource(R.string.provider_apple_only_catalogue)
-            row(onlyTitle, "apple", "catalogue", "only", "apple music", "exclusive") {
-                SettingsRow(
-                    icon = Icons.Rounded.LibraryMusic,
-                    title = onlyTitle,
-                    subtitle = stringResource(R.string.provider_apple_only_catalogue_subtitle),
-                    trailing = {
-                        SettingsSwitch(
-                            checked = appleOnlyCatalogue,
-                            onCheckedChange = { wanted ->
-                                AppSettings.setAppleOnlyCatalogue(wanted)
-                            },
-                        )
-                    },
-                    onClick = {
-                        AppSettings.setAppleOnlyCatalogue(!appleOnlyCatalogue)
-                    },
-                )
-            }
-        }
-
-        val uiTitle = stringResource(R.string.provider_axis_ui)
-        row(uiTitle, "ui", "look", "layout", "skin", "theme", "design") {
-            ProviderAxisRow(
-                axis = ProviderAxis.UI,
-                icon = Icons.Rounded.Palette,
-                title = uiTitle,
-                subtitle = stringResource(R.string.provider_axis_ui_subtitle),
-                current = axes.ui,
-                onPick = { sheets.pickingProviderAxis = ProviderAxis.UI },
-            )
-        }
-
-        val recTitle = stringResource(R.string.provider_axis_recommendation)
-        row(recTitle, "recommendation", "algorithm", "suggest", "home", "flow", "autoplay") {
-            ProviderAxisRow(
-                axis = ProviderAxis.RECOMMENDATION,
-                icon = Icons.Rounded.AutoAwesome,
-                title = recTitle,
-                subtitle = stringResource(R.string.provider_axis_recommendation_subtitle),
-                current = axes.recommendation,
-                onPick = { sheets.pickingProviderAxis = ProviderAxis.RECOMMENDATION },
-            )
-        }
-
-        val sourceTitle = stringResource(R.string.provider_axis_source)
-        // Apple, Spotify and YouTube are named in the keywords because the
-        // catalogue switch used to sit on the settings index, where searching
-        // "Spotify" found it. It lives here now, and typing a service name
-        // should still bring its answer to the top.
-        row(sourceTitle, *PROVIDER_SOURCE_KEYWORDS) {
-            ProviderAxisRow(
-                axis = ProviderAxis.SOURCE,
-                icon = Icons.Rounded.LibraryMusic,
-                title = sourceTitle,
-                subtitle = stringResource(R.string.provider_axis_source_subtitle),
-                current = axes.source,
-                onPick = { sheets.pickingProviderAxis = ProviderAxis.SOURCE },
-            )
-        }
-
-        // Only when there is no Apple Music manifest installed. The Apple
-        // axes are still selectable — the listener may install one next —
-        // but the page says plainly that nothing will answer until they do.
-        if (appleInstalled == false) {
-            val noteTitle = stringResource(R.string.provider_apple_manifest_missing_title)
-            row(noteTitle, "apple", "manifest", "install", "addon", "missing") {
-                SettingsRow(
-                    icon = Icons.Rounded.MusicNote,
-                    title = noteTitle,
-                    subtitle = stringResource(R.string.provider_apple_manifest_missing_subtitle),
-                )
-            }
-        }
     }
 }
 

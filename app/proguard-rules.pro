@@ -38,22 +38,27 @@
 -keep class com.dokar.quickjs.** { *; }
 
 # ---- Native and crypto --------------------------------------------------------
-# Reference engines, vendor services and their USB/native callbacks are reached
-# through JNI or reflection, so their package contracts must survive R8 whole.
+# Vendor services and their USB/native callbacks are reached through JNI or
+# reflection (the Cast options provider by name), so they survive R8 whole.
 -keep class com.auris.** { *; }
--keep class com.hiby.** { *; }
 -keep class com.decent.** { *; }
--keep class com.music.bitchord.playback.reference.** { *; }
 # Native DSP/bootstrap entry points and the USB terminal that calls them.
 -keep class com.music.bitchord.playback.audio.AurisDspNative { *; }
 -keep class com.music.bitchord.playback.usb.DecentUsbAudioOutput { *; }
 -keep class com.music.bitchord.playback.usb.ExclusiveUsbOutput { *; }
 # ONNX Runtime and QuickJS are called from JNI, which R8 cannot see. SMBJ picks
-# its BouncyCastle providers and event bus handlers reflectively.
+# its event bus handlers reflectively.
 -keep class ai.onnxruntime.** { *; }
 -keep class com.hierynomus.** { *; }
 -keep class net.engio.mbassy.** { *; }
--keep class org.bouncycastle.** { *; }
+# SMBJ's default security provider (BCSecurityProvider) builds BouncyCastle's
+# lightweight digests, MACs and ciphers with plain `new`: MD4/MD5/SHA, HMAC,
+# CMAC, AES (GCM/CCM), RC4, DES and the SP800-108 KDF, all in
+# org.bouncycastle.crypto. That package is kept whole; R8 follows its own
+# references into the rest. The JCA provider, post-quantum and certificate
+# code nothing here can reach (about 3 MB of dex) is dropped.
+-keep class org.bouncycastle.crypto.** { *; }
+-keep class org.bouncycastle.util.Arrays { *; }
 -keepclasseswithmembernames,includedescriptorclasses class * { native <methods>; }
 # The vendored FFmpeg extension's JNI calls back into this by name to grow
 # its output buffer (native/ffmpeg/ffmpeg_jni.cc, JNI_OnLoad).

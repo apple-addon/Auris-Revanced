@@ -126,14 +126,6 @@ enum class OutputPcmMode(val label: String) {
     FLOAT_32("32-bit float"),
 }
 
-/** Native reference graph selected while Quality Options is enabled. */
-enum class ReferenceEngineMode(val label: String) {
-    POWERAMP("Poweramp Reference"),
-    HIBY("HiBy Reference"),
-    HYBRID("Hybrid"),
-    BIT_PERFECT("Bit-perfect"),
-}
-
 /**
  * The frozen 2-mode audio schema (selected from the unified Audio screen's
  * Bit Perfect page): Mode 1 is PURE_BIT_PERFECT, Mode 2 is
@@ -144,13 +136,6 @@ enum class ReferenceEngineMode(val label: String) {
 enum class AudioEngineMode {
     PURE_BIT_PERFECT,
     UNIFIED_MASTER,
-}
-
-/** The UNIFIED_MASTER sub-topology (bindingUpdates.hOutRoutingLock keys). */
-enum class UnifiedMasterTopology {
-    PAWS_ONLY,
-    HIBY_ONLY,
-    CASCADE,
 }
 
 /**
@@ -627,7 +612,11 @@ object AppSettings {
     val skipSilence = MutableStateFlow(false)
 
     /** Requested PCM representation at the Android AudioTrack boundary. */
-    val outputPcmMode = MutableStateFlow(OutputPcmMode.PCM_16)
+    // 32-bit float only (2026-12-12): the 16-bit choice was removed. The engine
+    // opened float whatever it said, so the setting and the Audio Pipeline
+    // disagreed; the phone speaker is still capped at 16-bit by the output
+    // negotiator for its own reasons.
+    val outputPcmMode = MutableStateFlow(OutputPcmMode.FLOAT_32)
 
     /**
      * Bit-perfect output: the decoder's samples reach the output unchanged.
@@ -645,9 +634,6 @@ object AppSettings {
     /** Master gate for the optional native PAWS/HiBy reference graph. */
     val qualityOptions = MutableStateFlow(false)
 
-    /** Selected reference graph; persisted independently of [qualityOptions]. */
-    val referenceEngineMode = MutableStateFlow(ReferenceEngineMode.POWERAMP)
-
     /**
      * Authoritative 2-mode schema (PURE_BIT_PERFECT vs UNIFIED_MASTER), frozen
      * with the UI contract. Legacy [bitPerfect]/[preferUsbDac]/[qualityOptions]
@@ -655,9 +641,6 @@ object AppSettings {
      * [migrateLegacyAudioMode].
      */
     val audioEngineMode = MutableStateFlow(AudioEngineMode.UNIFIED_MASTER)
-
-    /** One unified engine: Hybrid (PAWS + HiBy) via the CASCADE bridge. */
-    val unifiedMasterTopology = MutableStateFlow(UnifiedMasterTopology.CASCADE)
 
     val outputDriver = MutableStateFlow(OutputDriver.AUDIO_TRACK)
     val dsdOutputMode = MutableStateFlow(DsdOutputMode.DOP)
@@ -728,13 +711,6 @@ object AppSettings {
     /** The face the listener brought, as a path in the app's own storage. */
     val customFontPath = MutableStateFlow<String?>(null)
 
-    /**
-     * Whether Arabic and Urdu text is set in faces of its own.
-     *
-     * On by default: an Arabic song read in a Latin face is not readable, and
-     * the listener did not ask for that.
-     */
-    val scriptFonts = MutableStateFlow(true)
 
     /**
      * How many downloads run at once, 1 to 6.
@@ -1824,6 +1800,18 @@ object AppSettings {
     }
     val streamingAvailable: StateFlow<Boolean> = streamingAvailableFlow.asStateFlow()
 
+    /**
+     * Fires each time a network with working internet appears after none did:
+     * the moment to retry what failed for want of one. The online flag rides
+     * out short gaps on purpose, so a lookup that failed inside such a gap —
+     * the addon manifest at launch, before Wi-Fi was up — is never told the
+     * network came back unless something says so.
+     */
+    private val networkValidatedEvents = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val networkRecovered: kotlinx.coroutines.flow.SharedFlow<Unit> = networkValidatedEvents
+
+    @Volatile private var lastValidatedNetwork: Network? = null
+
     /** The ceiling that applies to a stream started right now. */
     val effectiveAudioQuality: AudioQuality
         get() = if (meteredConnection.value == true) {
@@ -1931,7 +1919,6 @@ object AppSettings {
                     ?: AudioEngineMode.UNIFIED_MASTER.name,
             )
         }.getOrDefault(AudioEngineMode.UNIFIED_MASTER)
-        unifiedMasterTopology.value = UnifiedMasterTopology.CASCADE
         audioQualityWifi.value = readQuality(KEY_QUALITY_WIFI)
         audioQualityCellular.value = readQuality(KEY_QUALITY_CELLULAR)
         upgradeLengthSlackSeconds.value = prefs.getInt(
@@ -1981,12 +1968,12 @@ object AppSettings {
             )
         }.getOrDefault(AutomixEngine.V2)
         skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
-        outputPcmMode.value = runCatching {
-            OutputPcmMode.valueOf(
-                prefs.getString(KEY_OUTPUT_PCM_MODE, OutputPcmMode.PCM_16.name)
-                    ?: OutputPcmMode.PCM_16.name,
-            )
-        }.getOrDefault(OutputPcmMode.PCM_16)
+        // 32-bit float is the only precision now; a stored 16-bit choice is
+        // rewritten rather than honoured.
+        outputPcmMode.value = OutputPcmMode.FLOAT_32
+        if (prefs.getString(KEY_OUTPUT_PCM_MODE, null) != OutputPcmMode.FLOAT_32.name) {
+            prefs.edit().putString(KEY_OUTPUT_PCM_MODE, OutputPcmMode.FLOAT_32.name).apply()
+        }
         // With the 2-mode schema present it is the ONLY source of truth: every
         // legacy flag (and the effective loudness/follow-track/duck behaviour)
         // is derived from it, never the other way round.
@@ -2031,7 +2018,6 @@ object AppSettings {
         }
         val derived = AudioModePolicy.effective(
             mode = audioEngineMode.value,
-            topology = unifiedMasterTopology.value,
             loudnessSetting = prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, false),
             followTrackSetting = decodedAudiophile.bitPerfect.followTrackSampleRate,
         )
@@ -2044,16 +2030,6 @@ object AppSettings {
             derived.qualityOptionsActive
         } else {
             prefs.getBoolean(KEY_QUALITY_OPTIONS, false)
-        }
-        referenceEngineMode.value = if (schemaPresent) {
-            derived.referenceEngineMode
-        } else {
-            runCatching {
-                ReferenceEngineMode.valueOf(
-                    prefs.getString(KEY_REFERENCE_ENGINE_MODE, ReferenceEngineMode.POWERAMP.name)
-                        ?: ReferenceEngineMode.POWERAMP.name,
-                )
-            }.getOrDefault(ReferenceEngineMode.POWERAMP)
         }
         outputDriver.value = runCatching {
             OutputDriver.valueOf(prefs.getString(KEY_OUTPUT_DRIVER, OutputDriver.AUDIO_TRACK.name) ?: OutputDriver.AUDIO_TRACK.name)
@@ -2076,16 +2052,13 @@ object AppSettings {
         hibyMsebState.value = decodeMsebSnapshot(prefs.getString(KEY_HIBY_MSEB_STATE, null))
             .let { if (prefs.contains(KEY_HIBY_MSEB_STATE)) it else it.copy(enabled = false) }
         audiophileAudioState.value = com.music.bitchord.ui.audiophile.AudiophileOutputRouting.reconcile(
-            decodedAudiophile.copy(
+            decodedAudiophile.withListenerFades().copy(
                 qualityOptionsEnabled = derived.qualityOptionsActive,
                 bitPerfect = decodedAudiophile.bitPerfect.copy(
                     perfectBitPerfectEnabled = derived.bitPerfectLegacy,
                     // PURE_BIT_PERFECT atomically forces Follow Track Sample
                     // Rate ON; UNIFIED_MASTER keeps the listener's choice.
                     followTrackSampleRate = derived.followTrackSampleRate,
-                ),
-                advancedTweaks = decodedAudiophile.advancedTweaks.copy(
-                    referenceMode = currentAudiophileReferenceMode(),
                 ),
             ),
             outputDriver.value,
@@ -2251,7 +2224,6 @@ object AppSettings {
             .coerceIn(MIN_CONCURRENT_DOWNLOADS, MAX_CONCURRENT_DOWNLOADS)
         appFont.value = prefs.getString(KEY_APP_FONT, KEY_APP_FONT_DEFAULT) ?: KEY_APP_FONT_DEFAULT
         customFontPath.value = prefs.getString(KEY_CUSTOM_FONT_PATH, null)
-        scriptFonts.value = prefs.getBoolean(KEY_SCRIPT_FONTS, true)
         showCacheFolder.value = prefs.getBoolean(KEY_SHOW_CACHE_FOLDER, false)
         lastfmEnabled.value = prefs.getBoolean(KEY_LASTFM_ENABLED, false)
         lastfmUsername.value = prefs.getString(KEY_LASTFM_USERNAME, "").orEmpty()
@@ -2405,18 +2377,20 @@ object AppSettings {
     }
 
     private fun migrateLegacyAudioMode() {
+        // The old engine choices (Equalizer / Native USB / Hybrid and their
+        // topology) are gone: one engine runs everything. Drop what they left.
+        if (prefs.contains("reference_engine_mode") || prefs.contains("unified_master_topology")) {
+            prefs.edit().remove("reference_engine_mode").remove("unified_master_topology").apply()
+        }
         // One-way: once the schema key exists, legacy flags are never consulted.
         if (prefs.contains(KEY_AUDIO_ENGINE_MODE)) return
-        val (mode, topology) = legacyAudioModeMapping(
+        val mode = legacyAudioModeMapping(
             legacyBitPerfect = prefs.getBoolean(KEY_BIT_PERFECT, false),
             legacyPreferUsbDac = prefs.getBoolean(KEY_PREFER_USB_DAC, false),
             legacyDriver = prefs.getString(KEY_OUTPUT_DRIVER, null),
-            legacyQualityOptions = prefs.getBoolean(KEY_QUALITY_OPTIONS, false),
-            legacyReferenceMode = prefs.getString(KEY_REFERENCE_ENGINE_MODE, null),
         )
         prefs.edit()
             .putString(KEY_AUDIO_ENGINE_MODE, mode.name)
-            .putString(KEY_UNIFIED_MASTER_TOPOLOGY, topology.name)
             // Consumed, not kept: a stale flag must not survive to override
             // the schema on a later readAll.
             .remove(KEY_BIT_PERFECT)
@@ -2428,33 +2402,20 @@ object AppSettings {
      * Pure legacy -> 2-mode mapping (unit-tested without prefs).
      *
      * Old "Prefer USB DAC" / "Bit-Perfect" / USB-exclusive driver map to
-     * PURE_BIT_PERFECT; an old Quality Options install maps to UNIFIED_MASTER
-     * with the topology its reference engine named (HIBY -> HIBY_ONLY,
-     * HYBRID -> CASCADE, anything else -> PAWS_ONLY).
+     * PURE_BIT_PERFECT; everything else is UNIFIED_MASTER.
      */
     internal fun legacyAudioModeMapping(
         legacyBitPerfect: Boolean,
         legacyPreferUsbDac: Boolean,
         legacyDriver: String?,
-        legacyQualityOptions: Boolean,
-        legacyReferenceMode: String?,
-    ): Pair<AudioEngineMode, UnifiedMasterTopology> {
-        val mode = when {
+    ): AudioEngineMode {
+        return when {
             legacyBitPerfect || legacyPreferUsbDac ||
                 legacyDriver == OutputDriver.USB_EXCLUSIVE.name ||
                 legacyDriver == OutputDriver.USB_SYSTEM_BIT_PERFECT.name ->
                 AudioEngineMode.PURE_BIT_PERFECT
             else -> AudioEngineMode.UNIFIED_MASTER
         }
-        val topology = when (legacyReferenceMode) {
-            ReferenceEngineMode.HIBY.name -> UnifiedMasterTopology.HIBY_ONLY
-            ReferenceEngineMode.HYBRID.name -> UnifiedMasterTopology.CASCADE
-            else -> UnifiedMasterTopology.PAWS_ONLY
-        }.let {
-            if (mode == AudioEngineMode.UNIFIED_MASTER && legacyQualityOptions) it
-            else UnifiedMasterTopology.PAWS_ONLY
-        }
-        return mode to topology
     }
 
     private fun readQuality(key: String): AudioQuality {
@@ -2566,12 +2527,18 @@ object AppSettings {
                     }
                     override fun onLost(network: Network) {
                         android.util.Log.i(networkTag, "network lost=$network")
+                        if (lastValidatedNetwork == network) lastValidatedNetwork = null
                         refresh()
                     }
                     override fun onCapabilitiesChanged(
                         network: Network,
                         capabilities: NetworkCapabilities,
                     ) {
+                        val validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                        if (validated && lastValidatedNetwork != network) {
+                            lastValidatedNetwork = network
+                            networkValidatedEvents.tryEmit(Unit)
+                        }
                         android.util.Log.i(
                             networkTag,
                             "network caps=$network validated=" +
@@ -2735,6 +2702,41 @@ object AppSettings {
     fun setCrossfadeSeconds(value: Int) {
         crossfadeSeconds.value = value
         prefs.edit().putInt(KEY_CROSSFADE, value).apply()
+        syncListenerFadesIntoAudioState()
+    }
+
+    /**
+     * The Audio hub's snapshot keeps a copy of auto-advance crossfade and of
+     * Cut Silence. Every save of the hub used to write those copies back over
+     * [crossfadeSeconds] and [skipSilence], so any hub edit — an EQ band, Bit
+     * Perfect, DVC — silently reset the crossfade to 0 and turned Skip Silence
+     * back on (its hub default). The Playback controls are the only place
+     * either is set; the copies only mirror them for export.
+     */
+    private fun AudiophileAudioState.withListenerFades(): AudiophileAudioState {
+        val seconds = crossfadeSeconds.value
+        val fade = crossfadeFadeGapless
+        val synced = fade.copy(
+            autoAdvanceFading = if (seconds > 0) {
+                com.music.bitchord.ui.audiophile.AutoAdvanceFading.CROSSFADE
+            } else {
+                com.music.bitchord.ui.audiophile.AutoAdvanceFading.NO_FADING
+            },
+            cutSilenceEnabled = skipSilence.value,
+        )
+        return if (synced == fade) this else copy(crossfadeFadeGapless = synced)
+    }
+
+    private fun syncListenerFadesIntoAudioState() {
+        synchronized(audioSnapshotLock) {
+            val current = audiophileAudioState.value
+            val synced = current.withListenerFades()
+            if (synced == current) return
+            if (::prefs.isInitialized) {
+                prefs.edit().putString(KEY_AUDIOPHILE_AUDIO_STATE, encodeAudiophileSnapshot(synced)).apply()
+            }
+            audiophileAudioState.value = synced
+        }
     }
 
     fun setSmartFadeEnabled(value: Boolean) {
@@ -2794,6 +2796,7 @@ object AppSettings {
     fun setSkipSilence(value: Boolean) {
         skipSilence.value = value
         prefs.edit().putBoolean(KEY_SKIP_SILENCE, value).apply()
+        syncListenerFadesIntoAudioState()
     }
 
     fun setLiquidGlassHaptics(value: Boolean) {
@@ -3093,6 +3096,65 @@ object AppSettings {
         }
         editor.apply()
         updateEffectiveMotion()
+    }
+
+    /**
+     * Picks the [PerformanceTier] for this phone once per install (installs that
+     * predate this get it once too): the screen's fastest mode chooses the
+     * tier, the hardware may lower it, and the tier's combination of visual
+     * settings is written as if chosen in Settings, where each one can still be
+     * changed. Not while Battery Saver is on: it hides the faster display modes
+     * from apps, so the choice waits for a start without it.
+     */
+    fun applyPerformanceTierOnce(
+        supportedRates: List<Int>,
+        powerSaveMode: Boolean,
+        totalRamBytes: Long,
+        mediaPerformanceClass: Int,
+        maxCpuKhz: Int = 0,
+    ) {
+        if (prefs.getBoolean(KEY_PERFORMANCE_TIER_APPLIED, false) || powerSaveMode) return
+        val best = supportedRates.filter { it in 50..240 }.maxOrNull() ?: return
+        val tier = PerformanceTier.recommended(best, totalRamBytes, lowEndDevice, mediaPerformanceClass, maxCpuKhz)
+        // Automatic, so it only fills in what the listener never chose: a
+        // setting already written to disk is theirs and stays (an S24 FE that
+        // had text glow switched off kept it off). The refresh rate is the
+        // tier's whole point and is always set.
+        applyPerformanceTier(tier, best, keepChosen = true)
+        prefs.edit().putBoolean(KEY_PERFORMANCE_TIER_APPLIED, true).apply()
+    }
+
+    /** Writes [tier]'s combination; [maxRefreshRate] is the rate a high-refresh tier asks for. */
+    fun applyPerformanceTier(tier: PerformanceTier, maxRefreshRate: Int, keepChosen: Boolean = false) {
+        val c = tier.combination
+        fun open(key: String) = !keepChosen || !prefs.contains(key)
+        setPerformanceRefreshRate(maxRefreshRate)
+        if (c.highRefresh) setHighPerformanceMode(true) else setHighPerformanceMode(false)
+        if (open(KEY_REDUCE_BLUR)) setReduceDynamicBlur(c.reduceDynamicBlur)
+        if (open(KEY_ANIMATED_ARTWORK)) setAnimatedArtwork(c.animatedArtwork)
+        if (open(KEY_LIQUID_GLASS)) setLiquidGlass(c.liquidGlass)
+        if (open(KEY_GLASS_PERFORMANCE)) setGlassPerformance(c.glassPerformance)
+        if (open(KEY_LIVE_BLUR)) setLiveBlur(c.liveBlur)
+        if (open(KEY_LYRICS_BLUR)) setLyricsBlur(c.lyricsBlur)
+        if (open(KEY_TEXT_GLOW)) setTextGlow(c.textGlow)
+        if (open(KEY_MOTION_MODE)) setMotionMode(c.motion)
+        // setMotionMode drops the high-refresh request below FULL motion; a
+        // tier that asks for it gets it back.
+        if (c.highRefresh && !highPerformanceMode.value) setHighPerformanceMode(true)
+    }
+
+    /** The tier whose combination the current settings match exactly, or null for a custom mix. */
+    fun matchingPerformanceTier(): PerformanceTier? = PerformanceTier.entries.firstOrNull { tier ->
+        val c = tier.combination
+        animatedArtwork.value == c.animatedArtwork &&
+            liquidGlass.value == c.liquidGlass &&
+            glassPerformance.value == c.glassPerformance &&
+            reduceDynamicBlur.value == c.reduceDynamicBlur &&
+            liveBlur.value == c.liveBlur &&
+            lyricsBlur.value == c.lyricsBlur &&
+            textGlow.value == c.textGlow &&
+            highPerformanceMode.value == c.highRefresh &&
+            motionMode.value == c.motion
     }
 
     fun setPerformanceRefreshRate(value: Int) {
@@ -3410,9 +3472,11 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LASTFM_NOW_PLAYING, value).apply()
     }
 
+    /** 32-bit float is the only precision; anything else asked for is float. */
+    @Suppress("UNUSED_PARAMETER")
     fun setOutputPcmMode(value: OutputPcmMode) {
-        outputPcmMode.value = value
-        prefs.edit().putString(KEY_OUTPUT_PCM_MODE, value.name).apply()
+        outputPcmMode.value = OutputPcmMode.FLOAT_32
+        prefs.edit().putString(KEY_OUTPUT_PCM_MODE, OutputPcmMode.FLOAT_32.name).apply()
     }
 
     /**
@@ -3426,19 +3490,15 @@ object AppSettings {
         if (value) {
             setAudioEngineMode(AudioEngineMode.PURE_BIT_PERFECT)
         } else if (audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) {
-            setAudioEngineMode(AudioEngineMode.UNIFIED_MASTER, unifiedMasterTopology.value)
+            setAudioEngineMode(AudioEngineMode.UNIFIED_MASTER)
         }
     }
 
     /** Legacy Quality Options edit: routed into the 2-mode schema (ON only). */
     fun setQualityOptions(value: Boolean) {
         if (value && audioEngineMode.value != AudioEngineMode.UNIFIED_MASTER) {
-            setAudioEngineMode(AudioEngineMode.UNIFIED_MASTER, unifiedMasterTopology.value)
+            setAudioEngineMode(AudioEngineMode.UNIFIED_MASTER)
         }
-    }
-
-    fun setReferenceEngineMode(value: ReferenceEngineMode) {
-        requestAudioPolicyChange(AudioPolicyChange.SetReferenceEngineMode(value))
     }
 
     fun setOutputDriver(value: OutputDriver) {
@@ -3447,25 +3507,12 @@ object AppSettings {
 
     /**
      * The driver the listener saved for the output that just became active —
-     * the DAC's own "USB Exclusive", say, when it is plugged in.
-     *
-     * That choice was already made on the output's page, so the USB-ownership
-     * question ("Switch exclusive USB output?") is not asked again: its answer
-     * for a driver change only applies the driver. Any other conflict still
-     * waits for the listener, as a manual change would.
+     * the DAC's own "USB Exclusive", say, when it is plugged in. That choice
+     * was already made on the output's page; a real conflict (Bit Perfect
+     * against active DSP) still waits for the listener, as a manual change would.
      */
     fun applyRouteOutputDriver(value: OutputDriver) {
-        val change = AudioPolicyChange.SetOutputDriver(value)
-        synchronized(audioPolicyLock) {
-            requestAudioPolicyChange(change)
-            val pending = audioPolicyState.value.pendingConflict
-            if (pending != null &&
-                pending.request == change &&
-                pending.kind == com.music.bitchord.ui.policy.AudioConflictKind.COMPETING_EXCLUSIVE_USB_SINKS
-            ) {
-                confirmAudioPolicyConflict()
-            }
-        }
+        requestAudioPolicyChange(AudioPolicyChange.SetOutputDriver(value))
     }
 
     /**
@@ -3477,20 +3524,14 @@ object AppSettings {
      * remains for legacy flag edits, which the one-way migration has already
      * drained into the schema.
      */
-    fun setAudioEngineMode(
-        mode: AudioEngineMode,
-        topology: UnifiedMasterTopology = UnifiedMasterTopology.CASCADE,
-    ) {
-        val forcedTopology = UnifiedMasterTopology.CASCADE
+    fun setAudioEngineMode(mode: AudioEngineMode) {
         synchronized(audioPolicyLock) {
             if (::prefs.isInitialized &&
                 !prefs.edit()
                     .putString(KEY_AUDIO_ENGINE_MODE, mode.name)
-                    .putString(KEY_UNIFIED_MASTER_TOPOLOGY, forcedTopology.name)
                     .commit()
             ) return
             audioEngineMode.value = mode
-            unifiedMasterTopology.value = forcedTopology
             applyDerivedAudioMode()
             syncAudioPolicyState()
         }
@@ -3503,10 +3544,8 @@ object AppSettings {
      */
     private fun applyDerivedAudioMode() {
         val mode = audioEngineMode.value
-        val topology = unifiedMasterTopology.value
         val derived = AudioModePolicy.effective(
             mode = mode,
-            topology = topology,
             // Read the stored preference, not the effective value just forced
             // to false by the previous pure-mode derivation.
             loudnessSetting = if (::prefs.isInitialized) {
@@ -3520,13 +3559,11 @@ object AppSettings {
             prefs.edit()
                 .putBoolean(KEY_BIT_PERFECT, derived.bitPerfectLegacy)
                 .putBoolean(KEY_QUALITY_OPTIONS, derived.qualityOptionsActive)
-                .putString(KEY_REFERENCE_ENGINE_MODE, derived.referenceEngineMode.name)
                 .putBoolean(KEY_PREFER_USB_DAC, derived.bitPerfectLegacy)
                 .apply()
         }
         bitPerfect.value = derived.bitPerfectLegacy
         qualityOptions.value = derived.qualityOptionsActive
-        referenceEngineMode.value = derived.referenceEngineMode
         preferUsbDac.value = derived.bitPerfectLegacy
         // Effective loudness is forced OFF in pure mode; the stored preference
         // is left untouched so switching back restores the listener's choice.
@@ -3578,26 +3615,15 @@ object AppSettings {
                     bitPerfect = audiophileAudioState.value.bitPerfect.copy(
                         perfectBitPerfectEnabled = bitPerfect.value,
                     ),
-                    advancedTweaks = audiophileAudioState.value.advancedTweaks.copy(
-                        referenceMode = currentAudiophileReferenceMode(),
-                    ),
                 ),
                 outputDriver.value,
             )
         }
     }
 
-    private fun currentAudiophileReferenceMode() = when (referenceEngineMode.value) {
-        ReferenceEngineMode.POWERAMP -> com.music.bitchord.ui.audiophile.ReferenceMode.POWERAMP
-        ReferenceEngineMode.HIBY -> com.music.bitchord.ui.audiophile.ReferenceMode.HIBY
-        ReferenceEngineMode.HYBRID -> com.music.bitchord.ui.audiophile.ReferenceMode.HYBRID
-        ReferenceEngineMode.BIT_PERFECT -> com.music.bitchord.ui.audiophile.ReferenceMode.BIT_PERFECT
-    }
-
     private fun audioPolicySnapshot() = AudioPolicySettings(
         bitPerfect = bitPerfect.value,
         qualityOptions = qualityOptions.value,
-        referenceEngineMode = referenceEngineMode.value,
         outputDriver = outputDriver.value,
     )
 
@@ -3624,9 +3650,6 @@ object AppSettings {
             if (before.qualityOptions != after.qualityOptions) {
                 editor.putBoolean(KEY_QUALITY_OPTIONS, after.qualityOptions)
             }
-            if (before.referenceEngineMode != after.referenceEngineMode) {
-                editor.putString(KEY_REFERENCE_ENGINE_MODE, after.referenceEngineMode.name)
-            }
             if (before.outputDriver != after.outputDriver) {
                 editor.putString(KEY_OUTPUT_DRIVER, after.outputDriver.name)
             }
@@ -3638,10 +3661,6 @@ object AppSettings {
                 // 2-mode schema so the accumulator can never diverge from it.
                 is AudioPolicyOperation.SetBitPerfect -> setBitPerfect(operation.enabled)
                 is AudioPolicyOperation.SetQualityOptions -> setQualityOptions(operation.enabled)
-                is AudioPolicyOperation.SetReferenceEngineMode -> setAudioEngineMode(
-                    AudioEngineMode.UNIFIED_MASTER,
-                    AudioModePolicy.topologyFor(operation.mode),
-                )
                 is AudioPolicyOperation.SetOutputDriver -> outputDriver.value = operation.driver
             }
         }
@@ -3697,7 +3716,7 @@ object AppSettings {
             PawsTrace.event(
                 "UI.EQ",
                 "published equ=${powerampEqState.value.equEnabled} " +
-                    "refMode=${referenceEngineMode.value}",
+                    "mode=${audioEngineMode.value}",
             )
         }
     }
@@ -3744,31 +3763,17 @@ object AppSettings {
         // re-derive UNIFIED_MASTER or PURE_BIT_PERFECT.
         val mode = audioEngineMode.value
         val pure = mode == AudioEngineMode.PURE_BIT_PERFECT
-        val requestedReferenceMode = when (value.advancedTweaks.referenceMode) {
-            com.music.bitchord.ui.audiophile.ReferenceMode.POWERAMP -> ReferenceEngineMode.POWERAMP
-            com.music.bitchord.ui.audiophile.ReferenceMode.HIBY -> ReferenceEngineMode.HIBY
-            com.music.bitchord.ui.audiophile.ReferenceMode.HYBRID -> ReferenceEngineMode.HYBRID
-            com.music.bitchord.ui.audiophile.ReferenceMode.BIT_PERFECT -> ReferenceEngineMode.BIT_PERFECT
-        }
         val normalized = com.music.bitchord.ui.audiophile.AudiophileOutputRouting.reconcile(
-            value.copy(
+            value.withListenerFades().copy(
                 qualityOptionsEnabled = mode == AudioEngineMode.UNIFIED_MASTER,
                 bitPerfect = value.bitPerfect.copy(
                     perfectBitPerfectEnabled = pure,
                     // Pure mode atomically forces Follow Track Sample Rate ON.
                     followTrackSampleRate = if (pure) true else value.bitPerfect.followTrackSampleRate,
                 ),
-                advancedTweaks = value.advancedTweaks.copy(referenceMode = currentAudiophileReferenceMode()),
             ),
             outputDriver.value,
         )
-        val fade = normalized.crossfadeFadeGapless
-        val crossfade = if (fade.autoAdvanceFading == com.music.bitchord.ui.audiophile.AutoAdvanceFading.CROSSFADE) {
-            (fade.crossfadeLengthMs / 1_000).coerceIn(0, 60)
-        } else {
-            0
-        }
-        val cutSilence = fade.cutSilenceEnabled
         val usbLock = normalized.advancedTweaks.usbVolumeLockEnabled
         // The dB value is kept while the switch is off, but only applied when on.
         val gain = if (normalized.advancedTweaks.usbGainCompensationEnabled) {
@@ -3780,26 +3785,14 @@ object AppSettings {
             if (::prefs.isInitialized) {
                 val committed = prefs.edit()
                     .putString(KEY_AUDIOPHILE_AUDIO_STATE, encodeAudiophileSnapshot(normalized))
-                    .putInt(KEY_CROSSFADE, crossfade)
-                    .putBoolean(KEY_SKIP_SILENCE, cutSilence)
                     .putBoolean(KEY_HIBY_USB_VOLUME_LOCK, usbLock)
                     .putInt(KEY_HIBY_GAIN_COMPENSATION, gain)
                     .commit()
                 if (!committed) return
             }
             audiophileAudioState.value = normalized
-            crossfadeSeconds.value = crossfade
-            skipSilence.value = cutSilence
             hibyUsbVolumeLock.value = usbLock
             hibyGainCompensationDb.value = gain
-        }
-        // A reference-mode edit inside UNIFIED_MASTER is a topology edit, not a
-        // legacy-flag edit: it is committed through the same schema writer.
-        if (!pure && value.advancedTweaks.referenceModeEnabled) {
-            val topology = AudioModePolicy.topologyFor(requestedReferenceMode)
-            if (topology != unifiedMasterTopology.value) {
-                setAudioEngineMode(AudioEngineMode.UNIFIED_MASTER, topology)
-            }
         }
         if (requestedDriver != outputDriver.value) setOutputDriver(requestedDriver)
         if (normalized.equalizer != previousEqualizer) {
@@ -3850,12 +3843,6 @@ object AppSettings {
     fun setCustomFontPath(value: String?) {
         customFontPath.value = value
         prefs.edit().putString(KEY_CUSTOM_FONT_PATH, value).apply()
-    }
-
-    /** Sets whether Arabic and Urdu text gets faces of its own. */
-    fun setScriptFonts(value: Boolean) {
-        scriptFonts.value = value
-        prefs.edit().putBoolean(KEY_SCRIPT_FONTS, value).apply()
     }
 
     /** Sets how many downloads run at once. Clamped to 1..6. */
@@ -4437,10 +4424,8 @@ object AppSettings {
     private const val KEY_OUTPUT_PCM_MODE = "output_pcm_mode"
     private const val KEY_BIT_PERFECT = "bit_perfect"
     private const val KEY_QUALITY_OPTIONS = "quality_options"
-    private const val KEY_REFERENCE_ENGINE_MODE = "reference_engine_mode"
     private const val KEY_OUTPUT_DRIVER = "output_driver"
     private const val KEY_AUDIO_ENGINE_MODE = "audio_engine_mode"
-    private const val KEY_UNIFIED_MASTER_TOPOLOGY = "unified_master_topology"
     private const val KEY_DSD_OUTPUT_MODE = "dsd_output_mode"
     private const val KEY_HIBY_FIXED_OUTPUT_RATE = "hiby_fixed_output_rate"
     private const val KEY_HIBY_USB_VOLUME_LOCK = "hiby_usb_volume_lock"
@@ -4507,7 +4492,6 @@ object AppSettings {
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_APP_FONT_DEFAULT = "default"
     private const val KEY_CUSTOM_FONT_PATH = "custom_font_path"
-    private const val KEY_SCRIPT_FONTS = "script_fonts"
 
     /** Downloads in flight at once, when the listener has not said otherwise. */
     const val DEFAULT_CONCURRENT_DOWNLOADS = 4
@@ -4521,6 +4505,7 @@ object AppSettings {
     private const val KEY_MOTION_MODE = "motion_mode"
     private const val KEY_HIGH_PERFORMANCE_MODE = "high_performance_mode"
     private const val KEY_PERFORMANCE_REFRESH_RATE = "performance_refresh_rate"
+    private const val KEY_PERFORMANCE_TIER_APPLIED = "performance_tier_applied_v3"
     private const val KEY_STOP_ON_TASK_REMOVED = "stop_on_task_removed"
     private const val KEY_HIDE_VOLUME_BAR = "hide_volume_bar"
     private const val KEY_HIDE_SONG_STATUS = "hide_song_status"

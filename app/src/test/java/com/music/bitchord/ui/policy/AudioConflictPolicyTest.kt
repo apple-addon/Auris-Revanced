@@ -1,6 +1,5 @@
 package com.music.bitchord.ui.policy
 
-import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.playback.audio.drivers.OutputDriver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -14,7 +13,6 @@ class AudioConflictPolicyTest {
         val settings = AudioPolicySettings(
             bitPerfect = false,
             qualityOptions = true,
-            referenceEngineMode = ReferenceEngineMode.HYBRID,
             outputDriver = OutputDriver.HI_RES,
         )
         val requested = AudioConflictPolicy.reduce(
@@ -37,7 +35,6 @@ class AudioConflictPolicyTest {
     fun `confirm disables Quality Options before atomically enabling Bit-perfect`() {
         val before = AudioPolicySettings(
             qualityOptions = true,
-            referenceEngineMode = ReferenceEngineMode.HIBY,
             outputDriver = OutputDriver.HI_RES,
         )
         val pending = request(before, AudioPolicyChange.SetBitPerfect(true))
@@ -49,7 +46,6 @@ class AudioConflictPolicyTest {
             AudioPolicySettings(
                 bitPerfect = true,
                 qualityOptions = false,
-                referenceEngineMode = ReferenceEngineMode.HIBY,
                 outputDriver = OutputDriver.HI_RES,
             ),
             transaction.after,
@@ -68,10 +64,7 @@ class AudioConflictPolicyTest {
 
     @Test
     fun `inactive Quality Options does not invent a conflict`() {
-        val bitPerfectMode = AudioPolicySettings(
-            qualityOptions = true,
-            referenceEngineMode = ReferenceEngineMode.BIT_PERFECT,
-        )
+        val bitPerfectMode = AudioPolicySettings(qualityOptions = false)
         val direct = request(bitPerfectMode, AudioPolicyChange.SetBitPerfect(true))
         assertNull(direct.state.pendingConflict)
         assertEquals(bitPerfectMode.copy(bitPerfect = true), direct.state.settings)
@@ -82,7 +75,6 @@ class AudioConflictPolicyTest {
 
         val alreadyUsbBypassed = AudioPolicySettings(
             qualityOptions = true,
-            referenceEngineMode = ReferenceEngineMode.HIBY,
             outputDriver = OutputDriver.USB_EXCLUSIVE,
         )
         val usb = request(alreadyUsbBypassed, AudioPolicyChange.SetBitPerfect(true))
@@ -94,7 +86,6 @@ class AudioConflictPolicyTest {
     fun `reverse DSP request releases Bit-perfect before enabling DSP`() {
         val before = AudioPolicySettings(
             bitPerfect = true,
-            referenceEngineMode = ReferenceEngineMode.POWERAMP,
         )
         val pending = request(before, AudioPolicyChange.SetQualityOptions(true))
         assertEquals(AudioConflictKind.BIT_PERFECT_VS_QUALITY_DSP, pending.state.pendingConflict?.kind)
@@ -112,80 +103,9 @@ class AudioConflictPolicyTest {
     }
 
     @Test
-    fun `exclusive USB confirmation retires HiBy before opening Auris sink`() {
-        val before = AudioPolicySettings(
-            qualityOptions = true,
-            referenceEngineMode = ReferenceEngineMode.HIBY,
-            outputDriver = OutputDriver.AUDIO_TRACK,
-        )
-        val pending = request(before, AudioPolicyChange.SetOutputDriver(OutputDriver.USB_EXCLUSIVE))
-        assertEquals(AudioConflictKind.COMPETING_EXCLUSIVE_USB_SINKS, pending.state.pendingConflict?.kind)
-        assertEquals(before, pending.state.settings)
-
-        val confirmed = AudioConflictPolicy.reduce(pending.state, AudioPolicyIntent.ConfirmConflict)
-        assertEquals(
-            listOf(AudioPolicyOperation.SetOutputDriver(OutputDriver.USB_EXCLUSIVE)),
-            confirmed.transaction?.operations,
-        )
-        assertEquals(
-            before.copy(outputDriver = OutputDriver.USB_EXCLUSIVE),
-            confirmed.state.settings,
-        )
-    }
-
-    @Test
-    fun `HiBy request releases Auris USB before native sink selection`() {
-        val before = AudioPolicySettings(
-            qualityOptions = true,
-            referenceEngineMode = ReferenceEngineMode.POWERAMP,
-            outputDriver = OutputDriver.USB_EXCLUSIVE,
-        )
-        val pending = request(before, AudioPolicyChange.SetReferenceEngineMode(ReferenceEngineMode.HIBY))
-        assertEquals(AudioConflictKind.COMPETING_EXCLUSIVE_USB_SINKS, pending.state.pendingConflict?.kind)
-
-        val confirmed = AudioConflictPolicy.reduce(pending.state, AudioPolicyIntent.ConfirmConflict)
-        assertEquals(
-            listOf(
-                AudioPolicyOperation.SetOutputDriver(OutputDriver.AUDIO_TRACK),
-                AudioPolicyOperation.SetReferenceEngineMode(ReferenceEngineMode.HIBY),
-            ),
-            confirmed.transaction?.operations,
-        )
-        assertEquals(
-            before.copy(
-                referenceEngineMode = ReferenceEngineMode.HIBY,
-                outputDriver = OutputDriver.AUDIO_TRACK,
-            ),
-            confirmed.state.settings,
-        )
-        assertEquals(ExclusiveUsbSink.HIBY_NATIVE, confirmed.state.settings.exclusiveUsbSink)
-    }
-
-    @Test
-    fun `Hybrid runs inside the Auris USB sink and competes with nothing`() {
-        val before = AudioPolicySettings(
-            qualityOptions = true,
-            referenceEngineMode = ReferenceEngineMode.POWERAMP,
-            outputDriver = OutputDriver.USB_EXCLUSIVE,
-        )
-        val toHybrid = request(before, AudioPolicyChange.SetReferenceEngineMode(ReferenceEngineMode.HYBRID))
-        assertNull(toHybrid.state.pendingConflict)
-        assertEquals(OutputDriver.USB_EXCLUSIVE, toHybrid.state.settings.outputDriver)
-        assertEquals(ReferenceEngineMode.HYBRID, toHybrid.state.settings.referenceEngineMode)
-
-        // Plugging the DAC in under Hybrid: the USB output's saved driver applies without a question.
-        val onSpeaker = before.copy(referenceEngineMode = ReferenceEngineMode.HYBRID, outputDriver = OutputDriver.AUDIO_TRACK)
-        assertNull(onSpeaker.exclusiveUsbSink)
-        val toUsb = request(onSpeaker, AudioPolicyChange.SetOutputDriver(OutputDriver.USB_EXCLUSIVE))
-        assertNull(toUsb.state.pendingConflict)
-        assertEquals(OutputDriver.USB_EXCLUSIVE, toUsb.state.settings.outputDriver)
-    }
-
-    @Test
     fun `selecting USB Exclusive keeps Quality Options and DSP on`() {
         val before = AudioPolicySettings(
             qualityOptions = true,
-            referenceEngineMode = ReferenceEngineMode.POWERAMP,
             outputDriver = OutputDriver.AUDIO_TRACK,
         )
         val result = request(before, AudioPolicyChange.SetOutputDriver(OutputDriver.USB_EXCLUSIVE))
@@ -205,8 +125,6 @@ class AudioConflictPolicyTest {
         val before = AudioPolicySettings(bitPerfect = true)
         val result = request(before, AudioPolicyChange.SetOutputDriver(OutputDriver.USB_EXCLUSIVE))
         assertNull(result.state.pendingConflict)
-        assertEquals(ExclusiveUsbSink.AURIS_USBDEVFS, before.exclusiveUsbSink)
-        assertEquals(ExclusiveUsbSink.AURIS_USBDEVFS, result.state.settings.exclusiveUsbSink)
         assertEquals(
             listOf(AudioPolicyOperation.SetOutputDriver(OutputDriver.USB_EXCLUSIVE)),
             result.transaction?.operations,
@@ -217,7 +135,6 @@ class AudioConflictPolicyTest {
     fun `confirm uses latest synchronized state and cannot replay stale writes`() {
         val before = AudioPolicySettings(
             qualityOptions = true,
-            referenceEngineMode = ReferenceEngineMode.POWERAMP,
         )
         val pending = request(before, AudioPolicyChange.SetBitPerfect(true))
         val externallyResolved = before.copy(qualityOptions = false)
@@ -246,7 +163,6 @@ class AudioConflictPolicyTest {
             AudioPolicySettings(bitPerfect = true) to AudioPolicyChange.SetBitPerfect(false),
             AudioPolicySettings(qualityOptions = true) to AudioPolicyChange.SetQualityOptions(false),
             AudioPolicySettings() to AudioPolicyChange.SetOutputDriver(OutputDriver.AAUDIO),
-            AudioPolicySettings() to AudioPolicyChange.SetReferenceEngineMode(ReferenceEngineMode.HIBY),
         )
         states.forEach { (settings, change) ->
             val result = request(settings, change)
@@ -256,34 +172,13 @@ class AudioConflictPolicyTest {
     }
 
     @Test
-    fun `cancelling output driver conflict keeps the previous scalar`() {
-        val before = AudioPolicySettings(
-            qualityOptions = true,
-            referenceEngineMode = ReferenceEngineMode.HIBY,
-            outputDriver = OutputDriver.AUDIO_TRACK,
-        )
-        val pending = request(before, AudioPolicyChange.SetOutputDriver(OutputDriver.USB_EXCLUSIVE))
-        assertEquals(AudioConflictKind.COMPETING_EXCLUSIVE_USB_SINKS, pending.state.pendingConflict?.kind)
-        assertNull(pending.transaction)
-
-        val cancelled = AudioConflictPolicy.reduce(pending.state, AudioPolicyIntent.CancelConflict)
-
-        assertSame(before, cancelled.state.settings)
-        assertEquals(OutputDriver.AUDIO_TRACK, cancelled.state.settings.outputDriver)
-        assertNull(cancelled.state.pendingConflict)
-        assertNull(cancelled.transaction)
-    }
-
-    @Test
     fun `inactive DSP and independent output driver combinations stay legal`() {
         val states = listOf(
             AudioPolicySettings(
                 qualityOptions = true,
-                referenceEngineMode = ReferenceEngineMode.BIT_PERFECT,
             ) to OutputDriver.USB_EXCLUSIVE,
             AudioPolicySettings(
                 qualityOptions = false,
-                referenceEngineMode = ReferenceEngineMode.HIBY,
                 outputDriver = OutputDriver.HI_RES,
             ) to OutputDriver.AAUDIO,
             AudioPolicySettings(

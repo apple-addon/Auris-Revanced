@@ -786,6 +786,8 @@
 
     <string name="vietnamese">Vietnamita</string>
 
+    <string name="urdu">Urdu</string>
+
     <string name="miscellaneous_footer">Quando ativado, fechar o app pela tela de apps recentes também interrompe a reprodução de música.</string>
 
 
@@ -800,6 +802,7 @@
 
     <string name="add_account">Adicionar conta</string>
 
+    <string name="add_source">Add source</string>
     <string name="add_addon">Adicionar extensão</string>
 
     <string name="add_addon_detail">Aponte o Appix para um servidor de extensão que você hospeda ou recebeu um link</string>
@@ -1377,7 +1380,9 @@
     <string name="settings_categories">Categories</string>
     <string name="settings_home_order">Home shelves</string>
     <string name="settings_category_account">Account &amp; social</string>
-    <string name="settings_category_audio">Audio quality</string>
+    <string name="settings_category_audio">Audio</string>
+    <string name="settings_category_general">Geral</string>
+    <string name="settings_category_audiophiles">Audiophiles</string>
     <string name="settings_category_playback">Playback</string>
     <string name="settings_category_downloads">Downloads</string>
     <string name="settings_category_now_playing">Now Playing</string>
@@ -1535,8 +1540,6 @@
     <string name="font_serif">Serif</string>
     <string name="font_rounded">Rounded</string>
     <string name="font_custom">Your own font…</string>
-    <string name="custom_script_fonts">Arabic and Urdu faces</string>
-    <string name="custom_script_fonts_help">Arabic is set in a naskh face and Urdu in a nastaliq one, so both read as the scripts they are written in</string>
     <string name="custom_motion">Motion</string>
     <string name="custom_motion_help">What moves, what does not, and what the glass costs.</string>
     <string name="customization_subtitle">Colours, Home order and the interface shell</string>

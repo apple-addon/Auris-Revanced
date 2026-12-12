@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.music.bitchord.ui.motion.pressFeedback
 import com.music.bitchord.R
 
 import androidx.compose.foundation.background
@@ -606,23 +608,26 @@ fun MiniPlayer(
                     )
                 }
             } else {
+                val playPress = remember { MutableInteractionSource() }
                 IconButton(
                     onClick = {
                         haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
                         onPlayPause()
                     },
                     modifier = Modifier.size(glyphSlot),
+                    interactionSource = playPress,
                 ) {
                     MiniPlayPauseGlyph(
                         isPlaying = isPlaying,
                         tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(glyphSize),
+                        modifier = Modifier.size(glyphSize).pressFeedback(playPress),
                     )
                 }
             }
             Spacer(Modifier.width(if (apple) 8.dp else TRANSPORT_GAP))
             // Faded and inert rather than removed while the host holds the
             // controls, so the bar keeps its shape — see [controlsLocked].
+            val nextPress = remember { MutableInteractionSource() }
             IconButton(
                 onClick = {
                     haptics.play(Haptic.SkipNext)
@@ -630,11 +635,14 @@ fun MiniPlayer(
                 },
                 enabled = !controlsLocked,
                 modifier = Modifier.size(glyphSlot),
+                interactionSource = nextPress,
             ) {
-                MiniPlayerNextGlyph(
-                    tint = MaterialTheme.colorScheme.onBackground
-                        .copy(alpha = if (controlsLocked) 0.3f else 1f),
-                )
+                Box(Modifier.pressFeedback(nextPress)) {
+                    MiniPlayerNextGlyph(
+                        tint = MaterialTheme.colorScheme.onBackground
+                            .copy(alpha = if (controlsLocked) 0.3f else 1f),
+                    )
+                }
             }
         }
     }
@@ -666,7 +674,7 @@ internal fun MiniPlayPauseGlyph(isPlaying: Boolean, tint: Color, modifier: Modif
     val motionMode by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
     val pause by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0f,
-        animationSpec = AppMotion.tween(motionMode, fullMs = 200, reducedMs = 120),
+        animationSpec = com.music.bitchord.ui.motion.MotionSpec.lively(motionMode),
         label = "miniTransportShape",
     )
     val transportLabel = stringResource(if (isPlaying) R.string.pause else R.string.play)
@@ -684,7 +692,7 @@ internal fun MiniPlayPauseGlyph(isPlaying: Boolean, tint: Color, modifier: Modif
                     val scale = 1f + 0.16f * pause
                     scaleX = scale
                     scaleY = scale
-                    alpha = 1f - pause
+                    alpha = (1f - pause).coerceIn(0f, 1f)
                 },
         )
         Icon(
@@ -697,7 +705,7 @@ internal fun MiniPlayPauseGlyph(isPlaying: Boolean, tint: Color, modifier: Modif
                     val scale = 0.84f + 0.16f * pause
                     scaleX = scale
                     scaleY = scale
-                    alpha = pause
+                    alpha = pause.coerceIn(0f, 1f)
                 },
         )
     }

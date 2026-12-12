@@ -32,7 +32,7 @@ fun HiByMsebSurface(
         HiByNativeMismatchBanner(nativeStates)
         ReferenceSection {
             HiByProcessorHeader(
-                title = "HiBy MSEB",
+                title = "Sound Character",
                 enabled = model.enabled,
                 presetName = model.presetName,
                 presets = presets,
@@ -75,7 +75,7 @@ fun HiByMsebSurface(
                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        ReferenceSection(title = "MSEB sound character") {
+        ReferenceSection(title = "Sound character") {
             MsebControl.entries.forEachIndexed { index, control ->
                 val stored = model.values[index]
                 val outside = model.isValueOutsideRange(index)

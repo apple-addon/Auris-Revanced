@@ -958,6 +958,7 @@
 
     <string name="legacy_mesh_gradient_subtitle">Brings back the drifting colour blobs behind the player from v1.5</string>
 
+    <string name="add_source">Add source</string>
     <string name="add_addon">Add an addon</string>
 
     <string name="add_addon_detail">Point Appix at an addon server you host or were given a link to</string>
@@ -1078,6 +1079,18 @@
 
 
     <string name="vietnamese">Vietnamese</string>
+
+
+
+
+
+
+
+
+
+
+
+    <string name="urdu">ภาษาอูรดู</string>
 
 
     <string name="miscellaneous_footer">When enabled, closing the app from the recent apps screen will also stop music playback.</string>
@@ -1355,7 +1368,9 @@
     <string name="settings_categories">Categories</string>
     <string name="settings_home_order">Home shelves</string>
     <string name="settings_category_account">Account &amp; social</string>
-    <string name="settings_category_audio">Audio quality</string>
+    <string name="settings_category_audio">Audio</string>
+    <string name="settings_category_general">ทั่วไป</string>
+    <string name="settings_category_audiophiles">Audiophiles</string>
     <string name="settings_category_playback">Playback</string>
     <string name="settings_category_downloads">Downloads</string>
     <string name="settings_category_now_playing">Now Playing</string>
@@ -1513,8 +1528,6 @@
     <string name="font_serif">Serif</string>
     <string name="font_rounded">Rounded</string>
     <string name="font_custom">Your own font…</string>
-    <string name="custom_script_fonts">Arabic and Urdu faces</string>
-    <string name="custom_script_fonts_help">Arabic is set in a naskh face and Urdu in a nastaliq one, so both read as the scripts they are written in</string>
     <string name="custom_motion">Motion</string>
     <string name="custom_motion_help">What moves, what does not, and what the glass costs.</string>
     <string name="customization_subtitle">Colours, Home order and the interface shell</string>

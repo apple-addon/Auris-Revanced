@@ -368,12 +368,14 @@ class SongActionsMenuInteractionTest {
             dislike,
             addToPlaylist,
             download,
-            startRadio,
+            // Most-used first: queue it, go to its album or artist, share it;
+            // radio and the rarely-used rows after.
             playNext,
             addToQueue,
             openAlbum,
             openArtist,
             share,
+            startRadio,
             saveCoverArt,
         )
 

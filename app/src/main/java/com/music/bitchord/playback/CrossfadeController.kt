@@ -242,6 +242,15 @@ class CrossfadeController(
      * [Phase.IDLE] is the only phase that can still be preempted for free.
      */
     private val versionSwapActive: () -> Boolean = { false },
+    /**
+     * True while two tracks must not sound at once: Bit Perfect, or a USB DAC
+     * on the app's exclusive session, which carries one stream at one song's
+     * own rate and depth. Nothing is armed then; automatic changes join
+     * gaplessly and manual ones use their own fade. The listener's crossfade
+     * and Automix settings are left as they are, and apply again as soon as
+     * this turns false.
+     */
+    private val blendBlocked: () -> Boolean = { AppSettings.bitPerfect.value },
 ) {
 
     private enum class Phase {
@@ -1022,7 +1031,7 @@ class CrossfadeController(
         // The sleep timer is the one exception: fading the last track out to
         // silence is how the session ends, not a blend into the next one, and
         // the ordinary paths below still run for it.
-        if (AppSettings.bitPerfect.value) {
+        if (blendBlocked()) {
             AppSettings.smartTransitionWindow.value = null
             AppSettings.smartMixInProgress.value = false
             if (!SleepTimer.afterTrack.value) return
@@ -1121,9 +1130,9 @@ class CrossfadeController(
             beginSleepFadeOut(fade)
             return
         }
-        // Bit-perfect: the sleep fade above is allowed, a blend into the next
-        // track is not.
-        if (AppSettings.bitPerfect.value) return
+        // Bit-perfect or the exclusive DAC: the sleep fade above is allowed, a
+        // blend into the next track is not.
+        if (blendBlocked()) return
         // Arm early: the standby has to open the incoming track and buffer to
         // its cue point, and that work has to be finished by the time the fade
         // is due rather than started then. And before this player starts
@@ -1285,8 +1294,9 @@ class CrossfadeController(
             beginSleepFadeOut(fade)
             return
         }
-        // Bit-perfect: the sleep fade above is allowed, an Automix blend is not.
-        if (AppSettings.bitPerfect.value) return
+        // Bit-perfect or the exclusive DAC: the sleep fade above is allowed, an
+        // Automix blend is not.
+        if (blendBlocked()) return
         // Same arm-ahead margin as the standard path, just measured against
         // the plan's own start rather than a fixed offset from track end —
         // an analyzed mix-out anchor can place that start well before the

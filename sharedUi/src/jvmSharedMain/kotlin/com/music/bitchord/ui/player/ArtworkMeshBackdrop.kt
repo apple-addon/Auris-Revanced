@@ -224,7 +224,31 @@ fun FullArtworkBlurBackdrop(
     // The blur of the frame, re-blurred as the frame changes. While there is
     // one it *is* the backdrop.
     val liveBlur = rememberLiveBlurImage(liveFrames)
-    val shown = liveBlur ?: image
+    // A track change crossfades from the old cover's colours into the new
+    // one's. The still image used to be dropped the moment the track
+    // changed: the backdrop went black for the beat the next cover took to
+    // load and then faded up from black, a hard flash between two songs.
+    // The last cover is held until the next one is ready, and drawn under it
+    // while it fades in.
+    val heldStill = remember { mutableStateOf<ImageBitmap?>(null) }
+    val fadingOut = remember { mutableStateOf<ImageBitmap?>(null) }
+    val swap = remember { Animatable(1f) }
+    LaunchedEffect(image) {
+        val next = image ?: return@LaunchedEffect
+        val old = heldStill.value
+        if (old === next) return@LaunchedEffect
+        heldStill.value = next
+        if (old == null) return@LaunchedEffect
+        fadingOut.value = old
+        swap.snapTo(0f)
+        try {
+            swap.animateTo(1f, tween(TRACK_COLOR_FADE_MS, easing = FastOutSlowInEasing))
+        } finally {
+            fadingOut.value = null
+        }
+    }
+    val still = heldStill.value ?: image
+    val shown = liveBlur ?: still
     LaunchedEffect(shown) { shown?.let { onShown(it) } }
     val imageAlpha by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (shown != null) 1f else 0f,
@@ -232,17 +256,31 @@ fun FullArtworkBlurBackdrop(
         label = "preparedBackdropImage",
     )
     Box(modifier = modifier.fillMaxSize().background(FallbackBackdrop)) {
-        val appleSource = if (liveBlur == null) image?.let { appleFrameSources[it] } else null
+        val appleSource = if (liveBlur == null) still?.let { appleFrameSources[it] } else null
         if (appleSource != null) {
             AppleMotionBackdrop(source = appleSource, alpha = { imageAlpha }, lyrics = lyrics)
-        } else shown?.let { bitmap ->
-            val painter = remember(bitmap) { BitmapPainter(bitmap) }
-            Image(
-                painter = painter,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = imageAlpha },
-            )
+        } else {
+            val outgoing = fadingOut.value.takeIf { liveBlur == null }
+            outgoing?.let { bitmap ->
+                val painter = remember(bitmap) { BitmapPainter(bitmap) }
+                Image(
+                    painter = painter,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = imageAlpha },
+                )
+            }
+            shown?.let { bitmap ->
+                val painter = remember(bitmap) { BitmapPainter(bitmap) }
+                Image(
+                    painter = painter,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().graphicsLayer {
+                        alpha = imageAlpha * (if (outgoing != null) swap.value else 1f)
+                    },
+                )
+            }
         }
 
         // Lyrics and queue are dense foregrounds. Preserve the cover's
@@ -1130,3 +1168,6 @@ private fun Int.lifted(): Int {
 // beige-grey wash once the cells were averaged.
 private const val MESH_VIBRANCE = 1.35f
 private const val MESH_FLOOR = 0.045f
+
+/** How long the player's background takes to cross from one track's colours to the next. */
+private const val TRACK_COLOR_FADE_MS = 500

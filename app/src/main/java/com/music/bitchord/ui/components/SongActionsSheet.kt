@@ -449,12 +449,6 @@ fun SongActionsSheet(
         DownloadRow(song, palette, isOffline, onDownload)
         WebDavUploadRow(song, palette, isOffline, onUploadToWebDav)
         ActionRow(
-            icon = Icons.Rounded.Radio,
-            label = stringResource(R.string.start_radio),
-            accent = palette.accent,
-            onClick = onStartRadio,
-        )
-        ActionRow(
             icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
             label = stringResource(R.string.play_next),
             accent = palette.accent,
@@ -486,6 +480,11 @@ fun SongActionsSheet(
                 accent = palette.accent,
             ) { onOpenArtist(id) }
         }
+        if (!isOffline) {
+            onShare?.let {
+                ActionRow(Icons.Rounded.Share, stringResource(R.string.share), accent = palette.accent, onClick = it)
+            }
+        }
         if (showSleepTimer) {
             ActionRow(
                 icon = Icons.Rounded.Bedtime,
@@ -506,14 +505,38 @@ fun SongActionsSheet(
                 onClick = it,
             )
         }
-        // Sing, Replay, Spatial and Listen Together sit together: all four
-        // are about the listening session in progress rather than the song as
-        // a library entry, and all four are player-only for that reason.
+        if (spatialAudioOn != null && onToggleSpatialAudio != null) {
+            val on = spatialAudioOn
+            ActionRow(
+                icon = Icons.Rounded.SurroundSound,
+                label = stringResource(R.string.spatial_audio),
+                value = stringResource(if (on) R.string.on else R.string.off),
+                accent = palette.accent,
+                onClick = onToggleSpatialAudio,
+            )
+        }
+        ActionRow(
+            icon = Icons.Rounded.Radio,
+            label = stringResource(R.string.start_radio),
+            accent = palette.accent,
+            onClick = onStartRadio,
+        )
+        // Sing, Listen Together and Replay are player-only: they are about
+        // the listening session in progress, not the song as a library entry.
         onOpenSing?.let {
             ActionRow(
                 icon = Icons.Rounded.Mic,
                 label = stringResource(R.string.sing),
                 value = singStatus(),
+                accent = palette.accent,
+                onClick = it,
+            )
+        }
+        onOpenListenTogether?.let {
+            ActionRow(
+                icon = Icons.Rounded.Groups,
+                label = stringResource(R.string.listen_together),
+                value = listenTogetherMembers?.toString(),
                 accent = palette.accent,
                 onClick = it,
             )
@@ -526,29 +549,9 @@ fun SongActionsSheet(
                 onClick = it,
             )
         }
-        if (spatialAudioOn != null && onToggleSpatialAudio != null) {
-            val on = spatialAudioOn
-            ActionRow(
-                icon = Icons.Rounded.SurroundSound,
-                label = stringResource(R.string.spatial_audio),
-                value = stringResource(if (on) R.string.on else R.string.off),
-                accent = palette.accent,
-                onClick = onToggleSpatialAudio,
-            )
-        }
-        onOpenListenTogether?.let {
-            ActionRow(
-                icon = Icons.Rounded.Groups,
-                label = stringResource(R.string.listen_together),
-                value = listenTogetherMembers?.toString(),
-                accent = palette.accent,
-                onClick = it,
-            )
-        }
         // Automix analysis: what the app measured about this track and what it
         // planned for the handoff into the next one, and the listener's own
-        // answer to both. Player-only for the same reason the four above are:
-        // it is about the track playing right now.
+        // answer to both. Player-only: it is about the track playing now.
         onOpenAutomix?.let {
             ActionRow(
                 icon = Icons.Rounded.GraphicEq,
@@ -557,12 +560,7 @@ fun SongActionsSheet(
                 onClick = it,
             )
         }
-        if (!isOffline) {
-            onShare?.let {
-                ActionRow(Icons.Rounded.Share, stringResource(R.string.share), accent = palette.accent, onClick = it)
-            }
-        }
-        // Beside share: the row's own art is a thumbnail, so this fetches
+        // The row's own art is a thumbnail, so this fetches
         // the largest rendition first — see ArtworkDownload. Hidden only
         // when there is no art to save.
         if (song.thumbnailUrl != null) {

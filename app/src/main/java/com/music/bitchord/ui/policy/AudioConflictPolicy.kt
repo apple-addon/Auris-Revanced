@@ -1,6 +1,5 @@
 package com.music.bitchord.ui.policy
 
-import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.playback.audio.drivers.OutputDriver
 
 /**
@@ -14,7 +13,6 @@ import com.music.bitchord.playback.audio.drivers.OutputDriver
 data class AudioPolicySettings(
     val bitPerfect: Boolean = false,
     val qualityOptions: Boolean = false,
-    val referenceEngineMode: ReferenceEngineMode = ReferenceEngineMode.POWERAMP,
     val outputDriver: OutputDriver = OutputDriver.AUDIO_TRACK,
 ) {
     /**
@@ -26,43 +24,20 @@ data class AudioPolicySettings(
      */
     val qualityDspActive: Boolean
         get() = qualityOptions &&
-            referenceEngineMode != ReferenceEngineMode.BIT_PERFECT &&
             !bitPerfect &&
             outputDriver != OutputDriver.USB_EXCLUSIVE
 
-    /** The sole userspace/native USB owner, or null when neither owns it. */
-    val exclusiveUsbSink: ExclusiveUsbSink?
-        get() = when {
-            outputDriver == OutputDriver.USB_EXCLUSIVE || bitPerfect ->
-                ExclusiveUsbSink.AURIS_USBDEVFS
-            // Only HiBy run on its own claims the DAC through its native sink.
-            // Hybrid is the unified graph: HiBy's stages run inside it and the
-            // DAC belongs to the Auris USB sink, so it competes with nothing.
-            qualityOptions &&
-                referenceEngineMode == ReferenceEngineMode.HIBY &&
-                outputDriver == OutputDriver.AUDIO_TRACK ->
-                ExclusiveUsbSink.HIBY_NATIVE
-            else -> null
-        }
-}
-
-/** USB paths which cannot own the same endpoint at once. */
-enum class ExclusiveUsbSink(val label: String) {
-    AURIS_USBDEVFS("Auris USB Exclusive"),
-    HIBY_NATIVE("HiBy native USB"),
 }
 
 /** A user request before any conflict resolution is applied. */
 sealed interface AudioPolicyChange {
     data class SetBitPerfect(val enabled: Boolean) : AudioPolicyChange
     data class SetQualityOptions(val enabled: Boolean) : AudioPolicyChange
-    data class SetReferenceEngineMode(val mode: ReferenceEngineMode) : AudioPolicyChange
     data class SetOutputDriver(val driver: OutputDriver) : AudioPolicyChange
 }
 
 enum class AudioConflictKind {
     BIT_PERFECT_VS_QUALITY_DSP,
-    COMPETING_EXCLUSIVE_USB_SINKS,
 }
 
 /** A pending request. No setting has changed while this exists. */
@@ -92,7 +67,6 @@ sealed interface AudioPolicyIntent {
 sealed interface AudioPolicyOperation {
     data class SetBitPerfect(val enabled: Boolean) : AudioPolicyOperation
     data class SetQualityOptions(val enabled: Boolean) : AudioPolicyOperation
-    data class SetReferenceEngineMode(val mode: ReferenceEngineMode) : AudioPolicyOperation
     data class SetOutputDriver(val driver: OutputDriver) : AudioPolicyOperation
 }
 
@@ -202,17 +176,8 @@ object AudioConflictPolicy {
     ): AudioConflictKind? {
         val after = change.applyTo(before)
         val enablesAurisBitPerfect = change is AudioPolicyChange.SetBitPerfect && change.enabled
-        val enablesAurisUsb = change is AudioPolicyChange.SetOutputDriver &&
-            change.driver == OutputDriver.USB_EXCLUSIVE
         val activatesDsp = after.qualityOptions &&
-            after.referenceEngineMode != ReferenceEngineMode.BIT_PERFECT &&
-            when (change) {
-                is AudioPolicyChange.SetQualityOptions -> change.enabled
-                is AudioPolicyChange.SetReferenceEngineMode -> true
-                else -> false
-            }
-        val activatesHiby = activatesDsp &&
-            after.referenceEngineMode == ReferenceEngineMode.HIBY
+            change is AudioPolicyChange.SetQualityOptions && change.enabled
 
         return when {
             // Enabling either direct path must first retire a genuinely active
@@ -223,22 +188,10 @@ object AudioConflictPolicy {
             enablesAurisBitPerfect && before.qualityDspActive ->
                 AudioConflictKind.BIT_PERFECT_VS_QUALITY_DSP
 
-            // HiBy native and Auris usbdevfs still cannot own one endpoint.
-            enablesAurisUsb && before.exclusiveUsbSink == ExclusiveUsbSink.HIBY_NATIVE ->
-                AudioConflictKind.COMPETING_EXCLUSIVE_USB_SINKS
-
             // The reverse request is real too: enabling DSP while Bit-perfect
             // owns the path cannot silently leave the new switch ineffectual.
             activatesDsp && before.bitPerfect ->
                 AudioConflictKind.BIT_PERFECT_VS_QUALITY_DSP
-
-            enablesAurisUsb && before.exclusiveUsbSink == ExclusiveUsbSink.HIBY_NATIVE ->
-                AudioConflictKind.COMPETING_EXCLUSIVE_USB_SINKS
-
-            // Selecting HiBy while Auris owns usbdevfs requires handing the
-            // endpoint back before native HiBy output can be enabled.
-            activatesHiby && before.exclusiveUsbSink == ExclusiveUsbSink.AURIS_USBDEVFS ->
-                AudioConflictKind.COMPETING_EXCLUSIVE_USB_SINKS
 
             else -> null
         }
@@ -256,15 +209,6 @@ object AudioConflictPolicy {
                 is AudioPolicyChange.SetOutputDriver,
                 -> requested.copy(qualityOptions = false)
                 else -> requested.copy(bitPerfect = false)
-            }
-            AudioConflictKind.COMPETING_EXCLUSIVE_USB_SINKS -> when (request) {
-                is AudioPolicyChange.SetBitPerfect,
-                is AudioPolicyChange.SetOutputDriver,
-                -> requested
-                else -> requested.copy(
-                    bitPerfect = false,
-                    outputDriver = OutputDriver.AUDIO_TRACK,
-                )
             }
         }
     }
@@ -294,17 +238,13 @@ object AudioConflictPolicy {
         val requestedOperation = request.toOperation()
         if (requestedOperation !in operations) operations += requestedOperation
 
-        // A resolution can require one additional write (for example, moving
-        // from USB Exclusive to AudioTrack before selecting HiBy). Preserve it
-        // without touching any unrelated preference.
+        // A resolution can require one additional write. Preserve it without
+        // touching any unrelated preference.
         if (before.qualityOptions != after.qualityOptions) {
             operations += AudioPolicyOperation.SetQualityOptions(after.qualityOptions)
         }
         if (before.bitPerfect != after.bitPerfect) {
             operations += AudioPolicyOperation.SetBitPerfect(after.bitPerfect)
-        }
-        if (before.referenceEngineMode != after.referenceEngineMode) {
-            operations += AudioPolicyOperation.SetReferenceEngineMode(after.referenceEngineMode)
         }
         if (before.outputDriver != after.outputDriver) {
             operations += AudioPolicyOperation.SetOutputDriver(after.outputDriver)
@@ -336,25 +276,6 @@ object AudioConflictPolicy {
                     confirmLabel = if (enablingDirectPath) "Turn off DSP & enable" else "Turn off Bit-perfect",
                 )
             }
-            AudioConflictKind.COMPETING_EXCLUSIVE_USB_SINKS -> {
-                val current = before.exclusiveUsbSink?.label ?: "The current USB sink"
-                val enablingAuris = request is AudioPolicyChange.SetBitPerfect ||
-                    request is AudioPolicyChange.SetOutputDriver
-                PendingAudioConflict(
-                    kind = kind,
-                    request = request,
-                    title = "Switch exclusive USB output?",
-                    message = if (enablingAuris) {
-                        "$current and Auris USB Exclusive cannot own the same USB device. " +
-                            "The HiBy native sink will be released before the Auris sink is enabled; " +
-                            "Quality Options and DSP stay on."
-                    } else {
-                        "$current and HiBy native USB cannot own the same USB device. " +
-                            "The Auris sink will be released before HiBy native output is enabled."
-                    },
-                    confirmLabel = "Switch USB output",
-                )
-            }
         }
     }
 }
@@ -362,20 +283,17 @@ object AudioConflictPolicy {
 fun AudioPolicyChange.applyTo(settings: AudioPolicySettings): AudioPolicySettings = when (this) {
     is AudioPolicyChange.SetBitPerfect -> settings.copy(bitPerfect = enabled)
     is AudioPolicyChange.SetQualityOptions -> settings.copy(qualityOptions = enabled)
-    is AudioPolicyChange.SetReferenceEngineMode -> settings.copy(referenceEngineMode = mode)
     is AudioPolicyChange.SetOutputDriver -> settings.copy(outputDriver = driver)
 }
 
 private fun AudioPolicyChange.toOperation(): AudioPolicyOperation = when (this) {
     is AudioPolicyChange.SetBitPerfect -> AudioPolicyOperation.SetBitPerfect(enabled)
     is AudioPolicyChange.SetQualityOptions -> AudioPolicyOperation.SetQualityOptions(enabled)
-    is AudioPolicyChange.SetReferenceEngineMode -> AudioPolicyOperation.SetReferenceEngineMode(mode)
     is AudioPolicyChange.SetOutputDriver -> AudioPolicyOperation.SetOutputDriver(driver)
 }
 
 private fun AudioPolicyChange.label(): String = when (this) {
     is AudioPolicyChange.SetBitPerfect -> if (enabled) "Bit-perfect" else "Bit-perfect off"
     is AudioPolicyChange.SetQualityOptions -> if (enabled) "Quality Options" else "Quality Options off"
-    is AudioPolicyChange.SetReferenceEngineMode -> mode.label
     is AudioPolicyChange.SetOutputDriver -> driver.label
 }

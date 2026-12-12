@@ -127,7 +127,11 @@ public final class FfmpegAudioRenderer extends DecoderAudioRenderer<FfmpegAudioD
       @Nullable AudioRendererEventListener eventListener,
       AudioSink audioSink) {
     super(eventHandler, eventListener, audioSink);
+    this.audioSink = audioSink;
   }
+
+  /** The sink this renderer feeds; told each song's encoded format (Auris). */
+  private final AudioSink audioSink;
 
   @Override
   public String getName() {
@@ -159,6 +163,11 @@ public final class FfmpegAudioRenderer extends DecoderAudioRenderer<FfmpegAudioD
   protected FfmpegAudioDecoder createDecoder(Format format, @Nullable CryptoConfig cryptoConfig)
       throws FfmpegDecoderException {
     TraceUtil.beginSection("createFfmpegAudioDecoder");
+    // Auris: a new decoder means a new song format. Tell the sink the song's
+    // mastered depth before its first decoded buffer configures the sink.
+    if (audioSink instanceof com.music.bitchord.playback.audio.PrecisionAudioSink) {
+      ((com.music.bitchord.playback.audio.PrecisionAudioSink) audioSink).noteDecoderInput(format);
+    }
     int initialInputBufferSize =
         format.maxInputSize != Format.NO_VALUE ? format.maxInputSize : DEFAULT_INPUT_BUFFER_SIZE;
     FfmpegAudioDecoder decoder =

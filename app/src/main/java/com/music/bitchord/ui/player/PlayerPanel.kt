@@ -159,7 +159,12 @@ internal fun PlayerPanel(
     overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    val full = remember { arrayOf(IntSize.Zero) }
+    // State, not a plain holder: the player is laid out at this size, and a
+    // change of it (the phone turned on its side with the player open) has to
+    // lay the player out again. Held in an array it was read once, and a
+    // player opened in portrait stayed a 1080 x 2340 portrait in landscape —
+    // drawn down the left of the screen with the rest of it black.
+    val full = remember { mutableStateOf(IntSize.Zero) }
     // Whatever takes the panel away, the pill comes back with it.
     DisposableEffect(dock) {
         onDispose { dock?.releasePanel() }
@@ -198,7 +203,7 @@ internal fun PlayerPanel(
         modifier
             .fillMaxSize()
             .onSizeChanged {
-                full[0] = it
+                full.value = it
                 onLaidOut(it)
             }
             .onGloballyPositioned { dock?.panelPlaced(it) }
@@ -235,7 +240,7 @@ internal fun PlayerPanel(
             }
             Box(Modifier.fillMaxSize().clip(shape)) {
                 Box(
-                    (if (dock != null) Modifier.windowSized(dock) { full[0] } else Modifier.fillMaxSize())
+                    (if (dock != null) Modifier.windowSized(dock) { full.value } else Modifier.fillMaxSize())
                         .graphicsLayer {
                             // Once the player takes part in the docking it fades
                             // itself (and flies its cover and credits outside

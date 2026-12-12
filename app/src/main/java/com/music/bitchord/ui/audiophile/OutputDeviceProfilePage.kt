@@ -89,9 +89,6 @@ fun OutputDeviceProfileSettingsPage(
                 )
             }
         }
-        if (flags.float32) {
-            item { OutputDeviceFloat32Section(routeId, profile, callbacks) }
-        }
         if (flags.pipeline64 || flags.followTrack || flags.perfectBitPerfect || flags.dsd) {
             item {
                 OutputDeviceBitPerfectSection(
@@ -212,7 +209,7 @@ private fun OutputDeviceStatusSection(
         AudioTelemetryRow(
             icon = Icons.Rounded.GraphicEq,
             label = "Sample Format",
-            value = "${formatSampleRate(profile.sampleRateHz)} · ${profile.sampleFormat.label}",
+            value = formatSampleRate(profile.sampleRateHz),
         )
         profile.actualSampleRateHz?.let { actualRate ->
             AudioTelemetryRow(
@@ -317,43 +314,25 @@ private fun OutputDeviceFormatSection(
             }
         }
         if (flags.sampleFormat) {
-            val formats = when {
-                control == OutputControlProfile.CHROMECAST -> listOf(
-                    OutputSampleFormat.AUTO,
-                    OutputSampleFormat.PCM_16,
-                    OutputSampleFormat.PCM_24_PACKED,
-                    OutputSampleFormat.PCM_24,
-                )
-                selectedDriver == OutputDriver.HI_RES || control == OutputControlProfile.USB_DAC -> listOf(
-                    OutputSampleFormat.AUTO,
-                    OutputSampleFormat.PCM_16,
-                    OutputSampleFormat.PCM_32,
-                    OutputSampleFormat.FLOAT_32,
-                    OutputSampleFormat.PCM_24,
-                    OutputSampleFormat.PCM_24_PACKED,
-                ) + if (control == OutputControlProfile.USB_DAC) listOf(
-                    OutputSampleFormat.DSD_NATIVE,
-                    OutputSampleFormat.DSD_OVER_PCM,
-                ) else emptyList()
-                else -> listOf(
-                    OutputSampleFormat.AUTO,
-                    OutputSampleFormat.PCM_16,
-                    OutputSampleFormat.PCM_24,
-                    OutputSampleFormat.FLOAT_32,
+            // One format rule, no choice: a USB DAC gets integer PCM at the
+            // song's own depth (16 as 16, 24 as 24, 32 as 32). Android's
+            // outputs get Float32, the format Android's own mixer works in.
+            AudioTelemetryRow(
+                icon = Icons.Rounded.GraphicEq,
+                label = "Sample Format",
+                value = if (control == OutputControlProfile.USB_DAC) {
+                    "Same as the song (16, 24 or 32-bit PCM)"
+                } else {
+                    "32-bit float into Android's mixer"
+                },
+            )
+            profile.actualSampleFormat?.let { actual ->
+                AudioTelemetryRow(
+                    icon = Icons.Rounded.GraphicEq,
+                    label = "Playing as",
+                    value = actual.label,
                 )
             }
-            AudiophileChoiceChips(
-                label = "Sample Format",
-                subtitle = "The sample format Auris uses for the output",
-                options = formats,
-                selected = profile.sampleFormat,
-                onSelect = { callbacks.onSampleFormatChange(routeId, profile.id, it) },
-                optionLabel = OutputSampleFormat::label,
-            )
-            OutputSelectedUsingRow(
-                selected = profile.sampleFormat.label,
-                using = profile.actualSampleFormat?.label ?: "-",
-            )
             AudioLeftBarCallout(
                 paragraphs = listOf(
                     "Sample rate/format may be detected only when playback is active",
@@ -408,28 +387,6 @@ private fun OutputMultiRateChips(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun OutputDeviceFloat32Section(
-    routeId: AudioOutputRouteId,
-    profile: OutputDeviceProfile,
-    callbacks: OutputSettingsCallbacks,
-) {
-    AudiophileSection {
-        AudiophileSwitchRow(
-            label = "Float32 Sample Format",
-            subtitle = "Hi-Res sample format. Disables dithering. Usually converted by Android to 16 bit except for Hi-Res DACs and BT codecs",
-            checked = profile.sampleFormat == OutputSampleFormat.FLOAT_32,
-            onCheckedChange = { enabled ->
-                callbacks.onSampleFormatChange(
-                    routeId,
-                    profile.id,
-                    if (enabled) OutputSampleFormat.FLOAT_32 else OutputSampleFormat.AUTO,
-                )
-            },
-        )
     }
 }
 
@@ -638,12 +595,6 @@ private fun UsbDacHardwareSection(
             valueText = formatDb(settings.usbGainCompensationDb),
             enabled = settings.usbGainCompensationEnabled,
             onValueChange = callbacks.onUsbGainCompensationDbChange,
-        )
-        AudiophileSwitchRow(
-            label = "USB Volume Lock (HiBy engine)",
-            subtitle = "HiBy engine only: keep the DAC hardware volume fixed and control the level digitally",
-            checked = settings.usbVolumeLockEnabled,
-            onCheckedChange = callbacks.onUsbVolumeLockEnabledChange,
         )
         AudiophileChoiceChips(
             label = "Async Feedback Mode",

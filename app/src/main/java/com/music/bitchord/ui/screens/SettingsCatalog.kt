@@ -49,6 +49,50 @@ enum class SettingsCategory(
 }
 
 /**
+ * The pages the Settings index opens, most-used first.
+ *
+ * Fourteen categories on the index was a list to read rather than a map: one
+ * page held a single row (Language, Podcasts), two held two (Performance,
+ * Advanced), and Downloads sat apart from the audio quality it is about. A
+ * page shows one or more categories, each under its own heading, so every
+ * setting keeps its home in [SettingsCatalog] and the index stays short.
+ *
+ * A page's [id] is its first category's, so a link to any category still
+ * lands on the page that holds it — see [forCategoryId].
+ */
+enum class SettingsPage(
+    @StringRes val titleRes: Int,
+    val categories: List<SettingsCategory>,
+) {
+    GENERAL(R.string.settings_category_general, listOf(SettingsCategory.AUDIO, SettingsCategory.DOWNLOADS)),
+    PROVIDER(R.string.settings_category_provider, listOf(SettingsCategory.PROVIDER)),
+    APPEARANCE(
+        R.string.settings_category_appearance,
+        listOf(SettingsCategory.APPEARANCE, SettingsCategory.PERFORMANCE, SettingsCategory.LANGUAGE),
+    ),
+    PLAYBACK(R.string.settings_category_playback, listOf(SettingsCategory.PLAYBACK)),
+    NOW_PLAYING(R.string.settings_category_now_playing, listOf(SettingsCategory.NOW_PLAYING)),
+    HOME_LIBRARY(
+        R.string.settings_category_home_library,
+        listOf(SettingsCategory.HOME_LIBRARY, SettingsCategory.PODCASTS),
+    ),
+    ACCOUNT(R.string.settings_category_account, listOf(SettingsCategory.ACCOUNT)),
+    STORAGE(R.string.settings_category_storage, listOf(SettingsCategory.STORAGE, SettingsCategory.DATA)),
+    ADVANCED(R.string.settings_category_advanced, listOf(SettingsCategory.ADVANCED)),
+    ;
+
+    val id: String get() = categories.first().id
+
+    companion object {
+        /** The page holding the category with this identifier, or null. */
+        fun forCategoryId(id: String?): SettingsPage? {
+            val category = SettingsCategory.fromId(id ?: return null) ?: return null
+            return entries.firstOrNull { category in it.categories }
+        }
+    }
+}
+
+/**
  * The catalogue of every setting in the app.
  *
  * [entries] is the whole of it: one line per setting, saying which category
@@ -72,7 +116,6 @@ object SettingsCatalog {
             "audio.offline_mode",
             "audio.wifi",
             "audio.mobile_data",
-            "audio.output_precision",
             "audio.bit_perfect",
             "audio.prefer_usb_dac",
             "audio.loudness_normalization",
@@ -82,12 +125,12 @@ object SettingsCatalog {
             "audio.equalizer",
         ),
         SettingsCategory.PROVIDER to listOf(
+            "provider.source",
+            "provider.ui",
+            "provider.recommendation",
             "provider.apple_master",
             "provider.apple_player_theme",
             "provider.apple_page_palette",
-            "provider.ui",
-            "provider.recommendation",
-            "provider.source",
         ),
         SettingsCategory.PLAYBACK to listOf(
             "playback.prefer_music_only",

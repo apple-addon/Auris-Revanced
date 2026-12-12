@@ -71,22 +71,8 @@ internal fun PlaybackSettings(
     val dontRepeatSuggestions by AppSettings.dontRepeatSuggestions.collectAsStateWithLifecycle()
     val preferMusicOnly by AppSettings.preferMusicOnly.collectAsStateWithLifecycle()
     val smartVersionAlignment by AppSettings.smartVersionAlignment.collectAsStateWithLifecycle()
-    SearchableSettingsGroup(search, SettingsCategory.PLAYBACK) {
-        val preferMusicOnlyTitle = stringResource(R.string.prefer_music_only)
-        row(preferMusicOnlyTitle, "video", "audio", "music video") {
-            SettingsRow(
-                icon = Icons.Rounded.SmartDisplay,
-                title = preferMusicOnlyTitle,
-                subtitle = stringResource(R.string.prefer_music_only_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = preferMusicOnly,
-                        onCheckedChange = AppSettings::setPreferMusicOnly,
-                    )
-                },
-                onClick = { AppSettings.setPreferMusicOnly(!preferMusicOnly) },
-            )
-        }
+    SearchableSettingsGroup(search, SettingsCategory.PLAYBACK, header = "Transitions") {
+        // Most-used first: how songs join, then sound, then the queue.
         // Automix decides its own length from each pair of tracks —
         // tempo, key, structure — so it replaces the manual slider rather
         // than needing it set to anything first.
@@ -165,6 +151,8 @@ internal fun PlaybackSettings(
                 onClick = { AppSettings.setSkipSilence(!skipSilence) },
             )
         }
+    }
+    SearchableSettingsGroup(search, SettingsCategory.PLAYBACK, header = "Sound") {
         val spatialAudioTitle = stringResource(R.string.spatial_audio)
         row(spatialAudioTitle, "surround", "3d") {
             SettingsRow(
@@ -207,19 +195,21 @@ internal fun PlaybackSettings(
                 onClick = { AppSettings.setSimulatedAtmos(!simulatedAtmos) },
             )
         }
-        val smartAlignmentTitle = stringResource(R.string.smart_version_alignment)
-        row(smartAlignmentTitle, "alignment", "sync", "waveform", "video", "audio", "skit", "intro") {
+    }
+    SearchableSettingsGroup(search, SettingsCategory.PLAYBACK, header = "Queue & behaviour") {
+        val dontRepeatSongsTitle = stringResource(R.string.dont_repeat_songs)
+        row(dontRepeatSongsTitle, "radio", "suggestions") {
             SettingsRow(
-                icon = Icons.Rounded.GraphicEq,
-                title = smartAlignmentTitle,
-                subtitle = stringResource(R.string.smart_version_alignment_subtitle),
+                icon = Icons.Rounded.History,
+                title = dontRepeatSongsTitle,
+                subtitle = stringResource(R.string.dont_repeat_songs_subtitle),
                 trailing = {
                     SettingsSwitch(
-                        checked = smartVersionAlignment,
-                        onCheckedChange = AppSettings::setSmartVersionAlignment,
+                        checked = dontRepeatSuggestions,
+                        onCheckedChange = AppSettings::setDontRepeatSuggestions,
                     )
                 },
-                onClick = { AppSettings.setSmartVersionAlignment(!smartVersionAlignment) },
+                onClick = { AppSettings.setDontRepeatSuggestions(!dontRepeatSuggestions) },
             )
         }
         val playNextOnSwipeTitle = stringResource(R.string.play_next_on_swipe)
@@ -241,19 +231,34 @@ internal fun PlaybackSettings(
                 onClick = { AppSettings.setSwipeToPlayNext(!swipeToPlayNext) },
             )
         }
-        val dontRepeatSongsTitle = stringResource(R.string.dont_repeat_songs)
-        row(dontRepeatSongsTitle, "radio", "suggestions") {
+        val preferMusicOnlyTitle = stringResource(R.string.prefer_music_only)
+        row(preferMusicOnlyTitle, "video", "audio", "music video") {
             SettingsRow(
-                icon = Icons.Rounded.History,
-                title = dontRepeatSongsTitle,
-                subtitle = stringResource(R.string.dont_repeat_songs_subtitle),
+                icon = Icons.Rounded.SmartDisplay,
+                title = preferMusicOnlyTitle,
+                subtitle = stringResource(R.string.prefer_music_only_subtitle),
                 trailing = {
                     SettingsSwitch(
-                        checked = dontRepeatSuggestions,
-                        onCheckedChange = AppSettings::setDontRepeatSuggestions,
+                        checked = preferMusicOnly,
+                        onCheckedChange = AppSettings::setPreferMusicOnly,
                     )
                 },
-                onClick = { AppSettings.setDontRepeatSuggestions(!dontRepeatSuggestions) },
+                onClick = { AppSettings.setPreferMusicOnly(!preferMusicOnly) },
+            )
+        }
+        val smartAlignmentTitle = stringResource(R.string.smart_version_alignment)
+        row(smartAlignmentTitle, "alignment", "sync", "waveform", "video", "audio", "skit", "intro") {
+            SettingsRow(
+                icon = Icons.Rounded.GraphicEq,
+                title = smartAlignmentTitle,
+                subtitle = stringResource(R.string.smart_version_alignment_subtitle),
+                trailing = {
+                    SettingsSwitch(
+                        checked = smartVersionAlignment,
+                        onCheckedChange = AppSettings::setSmartVersionAlignment,
+                    )
+                },
+                onClick = { AppSettings.setSmartVersionAlignment(!smartVersionAlignment) },
             )
         }
         val stopMusicOnCloseTitle = stringResource(R.string.stop_music_on_close)

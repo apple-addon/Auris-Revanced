@@ -57,12 +57,21 @@ object AppleManifestLocator {
         cachedBaseUrl?.let { base ->
             if (now - cachedAt < TTL_MS) return@withContext base
         }
+        unreachable = false
         val found = find()
         cachedBaseUrl = found
         cachedAt = now
-        lastInstalled = found != null
+        // An addon that could not be reached says nothing about what is
+        // installed: at launch, before the network is up, every addon fails
+        // that way, and answering "not installed" left Home without Apple's
+        // shelves until the app was restarted. Unknown, not no.
+        lastInstalled = if (found == null && unreachable) null else found != null
         found
     }
+
+    /** Whether the last lookup failed to reach an addon (no network, DNS, 5xx). */
+    @Volatile
+    private var unreachable = false
 
     /** Whether an Apple Music manifest is installed. */
     suspend fun isInstalled(): Boolean = baseUrl() != null
@@ -127,7 +136,12 @@ object AppleManifestLocator {
                 config.baseUrl.isNotBlank()
         }
         for (config in configs) {
-            val manifest = client(config.baseUrl).manifest().getOrNull() ?: continue
+            val result = client(config.baseUrl).manifest()
+            val manifest = result.getOrNull()
+            if (manifest == null) {
+                if (result.exceptionOrNull() !is com.music.bitchord.data.sources.addon.AddonNotFound) unreachable = true
+                continue
+            }
             if (AppleManifest.detect(manifest)) return config.baseUrl
         }
         return null

@@ -47,3 +47,4 @@ AGENTS.md
 
 # Locally downloaded CI artifacts
 dist/
+__pycache__/

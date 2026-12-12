@@ -86,7 +86,6 @@ internal fun AudiophileAudioScreen(
             nerdStats?.bitDepth?.let { AudioInfoEntry("Source depth", "$it-bit") },
         ),
         processing = buildList {
-            add(AudioInfoEntry("Reference graph", ReferenceEngineLoader.telemetrySummary()))
             if (dsdSource) {
                 add(AudioInfoEntry(
                     "DSD / SACD",
@@ -97,7 +96,6 @@ internal fun AudiophileAudioScreen(
                     },
                 ))
             }
-            add(AudioInfoEntry("Tracker modules", "MOD/IT/S3M/XM signature detection only; no tracker decoder is advertised"))
             add(AudioInfoEntry(
                 "Resampler",
                 // What the sink reports it is running (SoX VHQ when active).
@@ -115,7 +113,7 @@ internal fun AudiophileAudioScreen(
             AudioInfoEntry(
                 "Driver",
                 if (output.exclusiveUsbActive) "USB Exclusive (usbdevfs)"
-                else engines.driverTelemetry?.driver ?: output.sink.ifBlank { "Not reported" },
+                else engines.driverTelemetry?.driver?.let(::plainEngineText) ?: output.sink.ifBlank { "Not reported" },
             ),
             AudioInfoEntry("Device", output.deviceName.ifBlank { "System default" }),
             (exclusiveRate ?: engines.driverTelemetry?.sampleRateHz ?: output.actualSampleRateHz)
@@ -123,7 +121,7 @@ internal fun AudiophileAudioScreen(
             (exclusiveBits ?: engines.driverTelemetry?.bitDepth)?.takeIf { it > 0 }
                 ?.let { AudioInfoEntry("Output stream depth", "$it-bit") },
             engines.driverTelemetry?.sharing?.let { AudioInfoEntry("Sharing", it) },
-            engines.driverTelemetry?.detail?.let { AudioInfoEntry("Driver detail", it) },
+            engines.driverTelemetry?.detail?.let { AudioInfoEntry("Driver detail", plainEngineText(it)) },
         ),
         badges = buildList {
             if (settings.qualityOptionsEnabled) {
@@ -136,10 +134,10 @@ internal fun AudiophileAudioScreen(
                 add(AudioStatusBadge("USB Exclusive", AudioStatusBadgeTone.SUCCESS))
             }
             if (engines.pawsOutputActive) {
-                add(AudioStatusBadge("PAWS PCM Active", AudioStatusBadgeTone.SUCCESS))
+                add(AudioStatusBadge("DSP Active", AudioStatusBadgeTone.SUCCESS))
             }
             if (engines.hibyOutputActive) {
-                add(AudioStatusBadge("HiBy Native Active", AudioStatusBadgeTone.SUCCESS))
+                add(AudioStatusBadge("Native USB Active", AudioStatusBadgeTone.SUCCESS))
             }
         },
     )
@@ -223,3 +221,17 @@ private fun audioOutputKind(type: Int): OutputDeviceKind? = when (type) {
     -> OutputDeviceKind.USB_DAC
     else -> null
 }
+
+/**
+ * Driver names as the engines report them, in plain words: the listener sees
+ * what the output is, not which third-party library it came from.
+ */
+internal fun plainEngineText(text: String): String = text
+    .replace(Regex("(?i)\\bHiBy native\\b"), "Native USB")
+    .replace(Regex("(?i)\\bHiBy\\b"), "Native USB")
+    .replace(Regex("(?i)\\bHIBS\\b"), "Native USB")
+    .replace(Regex("(?i)\\bPAWS\\b"), "DSP")
+    .replace(Regex("(?i)\\bPoweramp\\b"), "DSP")
+    .replace("UNIFIED_MASTER", "")
+    .replace(Regex(" {2,}"), " ")
+    .trim()

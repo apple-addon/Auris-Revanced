@@ -197,7 +197,7 @@ object PowerampReverbBuiltIns {
 
 enum class PowerampEqPage(val label: String) {
     EQUALIZER("Equalizer"),
-    MSEB("MSEB"),
+    MSEB("Sound character"),
     PLAYBACK("Balance & Tempo"),
     REVERB("Reverb"),
 }

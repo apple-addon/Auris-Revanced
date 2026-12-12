@@ -106,6 +106,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -401,6 +404,7 @@ import com.music.bitchord.data.canvas.keyColors
 import com.music.bitchord.ui.theme.SystemBarIcons
 import com.music.bitchord.ui.utils.rememberIosOverscrollFactory
 import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
+import com.music.bitchord.ui.performance.supportedPerformanceRefreshRates
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
@@ -490,6 +494,10 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        // The window's own background sits under the app's root fill, which
+        // already covers every pixel: one full-screen layer of overdraw on
+        // every frame for nothing once the first frame is up.
+        window.decorView.post { window.setBackgroundDrawable(null) }
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
@@ -519,6 +527,30 @@ class MainActivity : AppCompatActivity() {
                 if (!showOnboarding) onboardingReveal = 0f
             }
             val composeView = LocalView.current
+            LaunchedEffect(composeView) {
+                val memory = android.app.ActivityManager.MemoryInfo().also {
+                    getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(it)
+                }
+                AppSettings.applyPerformanceTierOnce(
+                    supportedRates = composeView.display.supportedPerformanceRefreshRates(),
+                    powerSaveMode = getSystemService(android.os.PowerManager::class.java)
+                        ?.isPowerSaveMode == true,
+                    totalRamBytes = memory.totalMem,
+                    mediaPerformanceClass = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        Build.VERSION.MEDIA_PERFORMANCE_CLASS
+                    } else {
+                        0
+                    },
+                    maxCpuKhz = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        (0 until Runtime.getRuntime().availableProcessors()).maxOfOrNull { cpu ->
+                            runCatching {
+                                java.io.File("/sys/devices/system/cpu/cpu$cpu/cpufreq/cpuinfo_max_freq")
+                                    .readText().trim().toInt()
+                            }.getOrDefault(0)
+                        } ?: 0
+                    },
+                )
+            }
             LaunchedEffect(highPerformance, performanceRefreshRate, composeView) {
                 applyPerformanceMode(highPerformance, performanceRefreshRate, composeView)
             }
@@ -748,6 +780,18 @@ private fun BitChordApp(
     // own copy of the same state.
     val providerAxes by AppSettings.providerAxes.collectAsStateWithLifecycle()
     val nav = rememberSaveable(saver = RootNav.Saver) { RootNav() }
+    // "No Apple Music manifest installed" leads straight to Sources: every
+    // section showing that message gets an Add source button beside Retry.
+    val missingAppleManifest = stringResource(R.string.provider_apple_manifest_missing_subtitle)
+    val addSourceLabel = stringResource(R.string.add_source)
+    androidx.compose.runtime.DisposableEffect(missingAppleManifest, addSourceLabel) {
+        com.music.bitchord.ui.components.AddSourceLink.target =
+            com.music.bitchord.ui.components.AddSourceLink.Target(missingAppleManifest, addSourceLabel) {
+                nav.settingsSubScreen = "sources"
+                nav.showSources = true
+            }
+        onDispose { com.music.bitchord.ui.components.AddSourceLink.target = null }
+    }
     /**
      * Whether the player's sheet is up. The player is always a full-screen
      * take-over raised over the page, on every window size — the library
@@ -3613,7 +3657,7 @@ private fun BitChordApp(
         // The Audiophile screen owns its own back stack (child -> launch root
         // -> Settings). Only the reference editors need the root fallback.
         BackHandler(enabled = nav.settingsSubScreen?.startsWith("reference:") == true) {
-            nav.settingsSubScreen = null
+            nav.settingsSubScreen = referenceEditorReturn(nav.settingsSubScreen)
         }
         // One back step out of Settings, or out of any tab but Home, lands on
         // Home rather than exiting — only Home itself hands back to the system,
@@ -4166,16 +4210,10 @@ private fun BitChordApp(
                 } else {
                     null
                 },
-                spatialAudioOn = if (fromPlayer) {
-                    AppSettings.spatialAudio.collectAsStateWithLifecycle().value
-                } else {
-                    null
-                },
-                onToggleSpatialAudio = if (fromPlayer) {
-                    { AppSettings.setSpatialAudio(!AppSettings.spatialAudio.value) }
-                } else {
-                    null
-                },
+                // Spatial is in the output sheet (hold the EQ button) and in
+                // Settings › Playback; a third switch here was one too many.
+                spatialAudioOn = null,
+                onToggleSpatialAudio = null,
                 onOpenListenTogether = if (fromPlayer) {
                     {
                         sheets.songMenu.song = null
@@ -4428,115 +4466,13 @@ private fun BitChordApp(
                     LocalDecorativeMotionEnabled provides
                         (LocalDecorativeMotionEnabled.current && !pageHiddenByPlayer),
                 ) {
-                AnimatedContent(
-                    targetState = pageKey,
-                    // Tabs swap outright; everything else crossfades.
-                    //
-                    // A tab is not a place you travel to — the bar is the whole
-                    // navigation and it carries its own movement — so a fade
-                    // between two of them only ever reads as a stutter. And it
-                    // cannot read as anything else: neither page paints a
-                    // background, so a crossfade dissolves both through to the
-                    // window and the switch dips through a dimmer frame in the
-                    // middle. Pushing a page or raising Settings is a real
-                    // change of context and keeps the fade.
-                    //
-                    // "Show all" swapping with the Library tab underneath it is
-                    // the same case as a tab swap, not a pushed page: it's still
-                    // that tab, just laid out as a grid instead of a row, sharing
-                    // its background rather than painting its own — so this one
-                    // pair gets the tab's no-fade swap too, in both directions, or
-                    // the dip through a dim frame shows up on every hold of a
-                    // card there. A card opened *from* the grid is a real page
-                    // and keeps the fade, same as one opened from the row.
-                    transitionSpec = {
-                        val tabSwap = initialState.startsWith(TAB_KEY) && targetState.startsWith(TAB_KEY)
-                        val libraryTabKey = "$TAB_KEY$TAB_LIBRARY"
-                        val libraryShowAllSwap = (initialState == "library_show_all" && targetState == libraryTabKey) ||
-                            (targetState == "library_show_all" && initialState == libraryTabKey)
-                        when {
-                            // No motion at all: the listener asked for none.
-                            // "Reduce animation" read for the page transitions too: with
-                            // every animation off there is no motion between pages either —
-                            // the page is simply the next page.
-                            reducePlayerMotion -> EnterTransition.None togetherWith ExitTransition.None
-                            // A tab swap slides a little, the way a phone's
-                            // own tabs do. It used to cut: the page vanished
-                            // and the next one was simply there, which reads
-                            // as a glitch rather than as a move — the screen
-                            // under the finger never looked like it went
-                            // anywhere. A fraction of the width, in the
-                            // direction of the tab, is enough to carry the
-                            // eye without pretending to be a different app.
-                            tabSwap -> {
-                                val from = initialState.removePrefix(TAB_KEY).toIntOrNull() ?: 0
-                                val to = targetState.removePrefix(TAB_KEY).toIntOrNull() ?: 0
-                                val forward = to >= from
-                                val sign = if (forward) 1 else -1
-                                (
-                                    slideInHorizontally(
-                                        AppMotion.tween(motionMode, fullMs = TAB_SWAP_MS),
-                                    ) { it / 8 * sign } + fadeIn(
-                                        AppMotion.tween(motionMode, fullMs = TAB_SWAP_FADE_MS),
-                                    )
-                                    ) togetherWith (
-                                    slideOutHorizontally(
-                                        AppMotion.tween(motionMode, fullMs = TAB_SWAP_MS),
-                                    ) { -it / 10 * sign } + fadeOut(
-                                        AppMotion.tween(motionMode, fullMs = TAB_SWAP_FADE_MS),
-                                    )
-                                    )
-                            }
-                            // The grid and the row are the same tab laid out
-                            // two ways, and they share a background: a slide
-                            // between them would say they are different
-                            // places, which they are not.
-                            libraryShowAllSwap -> EnterTransition.None togetherWith ExitTransition.None
-                            // Apple's push: the new page slides in whole and
-                            // opaque over the one underneath, which drifts a
-                            // third to the left and dims; Back runs the same
-                            // in reverse with the leaving page kept on top.
-                            //
-                            // It used to cross-fade a short slide both ways,
-                            // so for a few frames both pages were half
-                            // visible at once — the new header's transport row
-                            // laid across the old list like a stray band.
-                            else -> {
-                                val back = pageDirection < 0
-                                val slide = AppMotion.tween<IntOffset>(
-                                    motionMode,
-                                    fullMs = PAGE_PUSH_MS,
-                                    easing = PAGE_PUSH_EASING,
-                                )
-                                val dim = AppMotion.tween<Float>(
-                                    motionMode,
-                                    fullMs = PAGE_PUSH_MS,
-                                    easing = PAGE_PUSH_EASING,
-                                )
-                                // The page going under is in shade by the
-                                // time the new one is half in: on the slide's
-                                // own curve it was still bright as the soft
-                                // landing left a sliver of it showing.
-                                val dimUnder = AppMotion.tween<Float>(
-                                    motionMode,
-                                    fullMs = PAGE_PUSH_MS / 2,
-                                    easing = androidx.compose.animation.core.LinearOutSlowInEasing,
-                                )
-                                if (!back) {
-                                    (slideInHorizontally(slide) { it }) togetherWith (
-                                        slideOutHorizontally(slide) { -it / 3 } +
-                                            fadeOut(dimUnder, targetAlpha = PAGE_UNDER_ALPHA)
-                                        )
-                                } else {
-                                    (
-                                        slideInHorizontally(slide) { -it / 3 } +
-                                            fadeIn(dim, initialAlpha = PAGE_UNDER_ALPHA)
-                                        ) togetherWith (slideOutHorizontally(slide) { it })
-                                }.apply { targetContentZIndex = if (back) -1f else 1f }
-                            }
-                        }
-                    },
-                    modifier = Modifier
+                // Every tab shares one key in the stack, and the tabs themselves
+                // live in [KeptTabPages] under it, so a tab switch reuses the
+                // page instead of composing a new one — see [KeptTabs].
+                val keptTabs = remember { KeptTabs() }
+                val stackKey = if (pageKey.startsWith(TAB_KEY)) TABS_HOST_KEY else pageKey
+                Box(
+                    Modifier
                         .hazeSource(hazeState)
                         .observeScrollActivity(playerSheetScope)
                         // The page stops above the keyboard rather than under
@@ -4568,9 +4504,136 @@ private fun BitChordApp(
                             } else {
                                 Modifier
                             },
-                        ),
+                        )
+                        .onGloballyPositioned { keptTabs.hostRootX = it.positionInRoot().x },
+                ) {
+                KeptTabPages(
+                    kept = keptTabs,
+                    selectedTab = nav.selectedTab,
+                    present = stackKey == TABS_HOST_KEY || keptTabs.standIns > 0,
+                    inputs = pageInputs,
+                    motionMode = motionMode,
+                )
+                AnimatedContent(
+                    targetState = stackKey,
+                    // Tabs swap outright; everything else crossfades.
+                    //
+                    // A tab is not a place you travel to — the bar is the whole
+                    // navigation and it carries its own movement — so a fade
+                    // between two of them only ever reads as a stutter. And it
+                    // cannot read as anything else: neither page paints a
+                    // background, so a crossfade dissolves both through to the
+                    // window and the switch dips through a dimmer frame in the
+                    // middle. Pushing a page or raising Settings is a real
+                    // change of context and keeps the fade.
+                    //
+                    // "Show all" swapping with the Library tab underneath it is
+                    // the same case as a tab swap, not a pushed page: it's still
+                    // that tab, just laid out as a grid instead of a row, sharing
+                    // its background rather than painting its own — so this one
+                    // pair gets the tab's no-fade swap too, in both directions, or
+                    // the dip through a dim frame shows up on every hold of a
+                    // card there. A card opened *from* the grid is a real page
+                    // and keeps the fade, same as one opened from the row.
+                    transitionSpec = {
+                        val tabSwap = initialState.startsWith(TAB_KEY) && targetState.startsWith(TAB_KEY)
+                        val libraryTabKey = if (nav.selectedTab == TAB_LIBRARY) TABS_HOST_KEY else "$TAB_KEY$TAB_LIBRARY"
+                        val libraryShowAllSwap = (initialState == "library_show_all" && targetState == libraryTabKey) ||
+                            (targetState == "library_show_all" && initialState == libraryTabKey)
+                        when {
+                            // No motion at all: the listener asked for none.
+                            // "Reduce animation" read for the page transitions too: with
+                            // every animation off there is no motion between pages either —
+                            // the page is simply the next page.
+                            reducePlayerMotion -> EnterTransition.None togetherWith ExitTransition.None
+                            // A tab swap slides a little, the way a phone's
+                            // own tabs do. It used to cut: the page vanished
+                            // and the next one was simply there, which reads
+                            // as a glitch rather than as a move — the screen
+                            // under the finger never looked like it went
+                            // anywhere. A fraction of the width, in the
+                            // direction of the tab, is enough to carry the
+                            // eye without pretending to be a different app.
+                            tabSwap -> {
+                                val from = initialState.removePrefix(TAB_KEY).toIntOrNull() ?: 0
+                                val to = targetState.removePrefix(TAB_KEY).toIntOrNull() ?: 0
+                                val forward = to >= from
+                                val sign = if (forward) 1 else -1
+                                (
+                                    slideInHorizontally(
+                                        com.music.bitchord.ui.motion.MotionSpec.snappyOffset(motionMode),
+                                    ) { it / 8 * sign } + fadeIn(
+                                        AppMotion.tween(motionMode, fullMs = TAB_SWAP_FADE_MS),
+                                    )
+                                    ) togetherWith (
+                                    slideOutHorizontally(
+                                        com.music.bitchord.ui.motion.MotionSpec.snappyOffset(motionMode),
+                                    ) { -it / 10 * sign } + fadeOut(
+                                        AppMotion.tween(motionMode, fullMs = TAB_SWAP_FADE_MS),
+                                    )
+                                    )
+                            }
+                            // The grid and the row are the same tab laid out
+                            // two ways, and they share a background: a slide
+                            // between them would say they are different
+                            // places, which they are not.
+                            libraryShowAllSwap -> EnterTransition.None togetherWith ExitTransition.None
+                            // Apple's push: the new page slides in whole and
+                            // opaque over the one underneath, which drifts a
+                            // third to the left and dims; Back runs the same
+                            // in reverse with the leaving page kept on top.
+                            //
+                            // It used to cross-fade a short slide both ways,
+                            // so for a few frames both pages were half
+                            // visible at once — the new header's transport row
+                            // laid across the old list like a stray band.
+                            else -> {
+                                val back = pageDirection < 0
+                                // A spring, so a Back pressed while the page is
+                                // still sliding in turns it round from where it
+                                // is, at the speed it had, rather than starting
+                                // a fresh 300 ms curve from a standstill.
+                                val slide = com.music.bitchord.ui.motion.MotionSpec.page(motionMode)
+                                val dim = AppMotion.tween<Float>(
+                                    motionMode,
+                                    fullMs = PAGE_PUSH_MS,
+                                    easing = PAGE_PUSH_EASING,
+                                )
+                                // The page going under is in shade by the
+                                // time the new one is half in: on the slide's
+                                // own curve it was still bright as the soft
+                                // landing left a sliver of it showing.
+                                val dimUnder = AppMotion.tween<Float>(
+                                    motionMode,
+                                    fullMs = PAGE_PUSH_MS / 2,
+                                    easing = androidx.compose.animation.core.LinearOutSlowInEasing,
+                                )
+                                if (!back) {
+                                    (slideInHorizontally(slide) { it }) togetherWith (
+                                        slideOutHorizontally(slide) { -it / 3 } +
+                                            fadeOut(dimUnder, targetAlpha = PAGE_UNDER_ALPHA)
+                                        )
+                                } else {
+                                    (
+                                        slideInHorizontally(slide) { -it / 3 } +
+                                            fadeIn(dim, initialAlpha = PAGE_UNDER_ALPHA)
+                                        ) togetherWith (slideOutHorizontally(slide) { it })
+                                }.apply { targetContentZIndex = if (back) -1f else 1f }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
                     label = "content",
                 ) { key ->
+                    if (key == TABS_HOST_KEY) {
+                        KeptTabsStandIn(
+                            kept = keptTabs,
+                            settled = transition.currentState == androidx.compose.animation.EnterExitState.Visible &&
+                                transition.targetState == androidx.compose.animation.EnterExitState.Visible,
+                            leaving = transition.targetState != androidx.compose.animation.EnterExitState.Visible,
+                        )
+                        return@AnimatedContent
+                    }
                     // Settled only once this page has finished arriving, and
                     // no longer from the moment it starts to leave. Video on
                     // a SurfaceView does not fade or slide with its page, so
@@ -4605,14 +4668,28 @@ private fun BitChordApp(
                         // dropped and the strip went black. The root behind
                         // every page is this same colour, so at rest nothing
                         // changes.
+                        // Painted only while pages are moving. At rest the
+                        // root's own fill is the floor, and a second
+                        // full-screen fill under every page was one more
+                        // layer of overdraw on every frame — the whole screen
+                        // showed 4x overdraw on a Snapdragon 680 (2026-12-11).
+                        val pageFill = MaterialTheme.colorScheme.background
+                        val pageTransition = transition
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.background),
+                                .drawBehind {
+                                    if (pageTransition.isRunning ||
+                                        pageTransition.currentState != pageTransition.targetState
+                                    ) {
+                                        drawRect(pageFill)
+                                    }
+                                },
                         ) {
                             RootPage(key = key, inputs = shownInputs)
                         }
                     }
+                }
                 }
                 }
 
@@ -4714,7 +4791,7 @@ private fun BitChordApp(
                         nav.showEqualizer -> stringResource(R.string.equalizer)
                         nav.settingsSubScreen?.startsWith("audiophile:") == true ||
                             nav.settingsSubScreen?.startsWith("reference:") == true ||
-                            nav.settingsSubScreen == "audiophile_audio" -> "Audio"
+                            nav.settingsSubScreen == "audiophile_audio" -> "Audiophiles"
                         nav.showSettings -> nav.settingsCategory
                             ?.let { com.music.bitchord.ui.screens.SettingsCategory.fromId(it) }
                             ?.let { stringResource(it.titleRes) }
@@ -4779,7 +4856,7 @@ private fun BitChordApp(
                         nav.settingsSubScreen?.startsWith("audiophile:") == true ||
                             nav.settingsSubScreen?.startsWith("reference:") == true ||
                             nav.settingsSubScreen == "audiophile_audio" -> ({
-                            nav.settingsSubScreen = null
+                            nav.settingsSubScreen = referenceEditorReturn(nav.settingsSubScreen)
                         })
                         nav.showSettings && nav.settingsCategory != null -> ({
                             nav.settingsCategory = null
@@ -6109,17 +6186,19 @@ private fun RootPage(
                                         nav.settingsSubScreen = null
                                     }
                                 },
+                                // Opened from the hub, so Back comes back to it.
                                 onOpenPowerampEq = {
-                                    nav.settingsSubScreen = "reference:POWERAMP:EQUALIZER"
+                                    nav.settingsSubScreen = "reference:POWERAMP:EQUALIZER$REFERENCE_FROM_HUB"
                                 },
                                 onOpenHibyMseb = {
-                                    nav.settingsSubScreen = "reference:MSEB"
+                                    nav.settingsSubScreen = "reference:MSEB$REFERENCE_FROM_HUB"
                                 },
                             )
                         }
                     }
                 } else if (sub?.startsWith("reference:") == true) {
-                    val parts = sub.removePrefix("reference:").split(":", limit = 2)
+                    val parts = sub.removePrefix("reference:").removeSuffix(REFERENCE_FROM_HUB)
+                        .split(":", limit = 2)
                     val editor = runCatching {
                         com.music.bitchord.ui.player.ReferenceAudioEditor.valueOf(
                             parts.getOrElse(0) { "POWERAMP" },
@@ -6134,7 +6213,7 @@ private fun RootPage(
                         initialEditor = editor,
                         initialPowerampPage = powerampPage,
                         editorOnly = true,
-                        onEditorDismiss = { nav.settingsSubScreen = null },
+                        onEditorDismiss = { nav.settingsSubScreen = referenceEditorReturn(sub) },
                     )
                 }
             },
@@ -9679,8 +9758,6 @@ private fun AppGlassNav(
     }
 }
 
-/** How long a tab swap takes: long enough to read as a move, short enough not to wait. */
-private const val TAB_SWAP_MS = 240
 
 /** The fade that rides with a tab swap. */
 private const val TAB_SWAP_FADE_MS = 180
@@ -9792,3 +9869,188 @@ private fun SheetSlideDownOnBack(
         scope.launch { state.hide() }.invokeOnCompletion { onClosed() }
     }
 }
+
+/** The page-stack key every tab shares, so switching tabs never rebuilds a page. */
+private const val TABS_HOST_KEY = "tabs-host"
+
+/**
+ * Shared between the tabs' stand-in inside the page stack and the layer that
+ * actually holds the tabs, under it. The stand-in reports where the push
+ * transition has moved it and whether it is arriving or leaving; the layer
+ * follows, so the kept tabs slide and dim exactly as a page in the stack would.
+ */
+@androidx.compose.runtime.Stable
+private class KeptTabs {
+    val offsetX = mutableFloatStateOf(0f)
+    var standIns by androidx.compose.runtime.mutableIntStateOf(0)
+    var settled by mutableStateOf(true)
+    var leaving by mutableStateOf(false)
+    var hostRootX = 0f
+}
+
+/** The tabs' place in the page stack: draws nothing, reports its motion to [KeptTabs]. */
+@Composable
+private fun KeptTabsStandIn(kept: KeptTabs, settled: Boolean, leaving: Boolean) {
+    androidx.compose.runtime.DisposableEffect(kept) {
+        kept.standIns++
+        onDispose {
+            kept.standIns--
+            if (kept.standIns == 0) kept.offsetX.floatValue = 0f
+        }
+    }
+    androidx.compose.runtime.SideEffect {
+        kept.settled = settled
+        kept.leaving = leaving
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { kept.offsetX.floatValue = it.positionInRoot().x - kept.hostRootX },
+    )
+}
+
+/**
+ * Every tab visited so far, kept composed. Rebuilding a tab on each switch was
+ * one 200-plus ms frame to compose the new page and another long one to tear
+ * the old one down (trace, 2026-12-11); a kept tab switches in the next frame
+ * with its scroll, images and loaded rows where they were.
+ *
+ * Only the tab on screen (and, for the length of a swap, the one leaving) is
+ * measured and placed: the rest are not laid out, drawn, hit or read by
+ * accessibility, so a kept tab costs memory and nothing per frame. They see
+ * themselves as unsettled (their motion clips stop) and get a Back dispatcher
+ * of their own that nothing calls, so a hidden tab's Back handler can never
+ * answer for the tab on screen.
+ */
+@Composable
+private fun KeptTabPages(
+    kept: KeptTabs,
+    selectedTab: Int,
+    present: Boolean,
+    inputs: PageInputs,
+    motionMode: MotionMode,
+) {
+    val visited = remember { mutableListOf<Int>() }
+    if (selectedTab !in visited) visited += selectedTab
+    // The swap: a new progress per switch, created at 0 in the very
+    // composition that switches, so the first frame is already the start of
+    // the slide rather than a frame of the finished page.
+    val previous = remember { intArrayOf(selectedTab) }
+    val fromTab = remember(selectedTab) {
+        val p = previous[0]
+        previous[0] = selectedTab
+        if (p == selectedTab) -1 else p
+    }
+    val animate = motionMode != MotionMode.OFF && present && kept.settled && fromTab >= 0
+    val progress = remember(selectedTab) {
+        androidx.compose.animation.core.Animatable(if (animate) 0f else 1f)
+    }
+    LaunchedEffect(progress) {
+        if (progress.value < 1f) {
+            progress.animateTo(
+                1f,
+                com.music.bitchord.ui.motion.MotionSpec.spring(
+                    motionMode,
+                    com.music.bitchord.ui.motion.MotionSpec.SnappyStiffness,
+                    1f,
+                    0.002f,
+                ),
+            )
+        }
+    }
+    val swapping by remember(progress) { derivedStateOf { progress.value < 1f } }
+    val forward = fromTab < 0 || selectedTab >= fromTab
+    val sign = if (forward) 1f else -1f
+    // A tab keeps the insets it had while the stack slides a page over it
+    // (see the same rule for pages in the stack).
+    val keptPadding = remember { mutableStateOf(inputs.listPadding) }
+    if (present && !kept.leaving) keptPadding.value = inputs.listPadding
+    val shownInputs = if (keptPadding.value != inputs.listPadding) {
+        inputs.copy(listPadding = keptPadding.value)
+    } else {
+        inputs
+    }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    val tabs = visited.toList()
+    androidx.compose.ui.layout.Layout(
+        content = {
+            tabs.forEach { tab ->
+                androidx.compose.runtime.key(tab) {
+                    val isSelected = tab == selectedTab
+                    val isLeaving = tab == fromTab && swapping
+                    val shown = present && (isSelected || isLeaving)
+                    val settled = present && isSelected && kept.settled && !swapping
+                    val pageScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val idleBack = remember {
+                        object : androidx.activity.OnBackPressedDispatcherOwner {
+                            override val lifecycle: androidx.lifecycle.Lifecycle get() = lifecycle
+                            override val onBackPressedDispatcher = androidx.activity.OnBackPressedDispatcher()
+                        }
+                    }
+                    val realBack = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current
+                    val tabFill = MaterialTheme.colorScheme.background
+                    CompositionLocalProvider(
+                        com.music.bitchord.ui.LocalPageSettled provides settled,
+                        com.music.bitchord.ui.LocalPageScope provides pageScope,
+                        LocalPageAnimationActive provides (LocalPageAnimationActive.current && shown),
+                        LocalDecorativeMotionEnabled provides (LocalDecorativeMotionEnabled.current && shown),
+                        androidx.activity.compose.LocalOnBackPressedDispatcherOwner provides
+                            (if (present && isSelected && realBack != null) realBack else idleBack),
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val w = size.width
+                                    val p = progress.value
+                                    val hostX = kept.offsetX.floatValue
+                                    val dim = 1f - (1f - PAGE_UNDER_ALPHA) *
+                                        (kotlin.math.abs(hostX) / (w / 3f)).coerceIn(0f, 1f)
+                                    if (tab == selectedTab) {
+                                        translationX = hostX + (1f - p) * w / 8f * sign
+                                        alpha = dim * (p * 1.35f).coerceIn(0f, 1f)
+                                    } else {
+                                        translationX = hostX - p * w / 10f * sign
+                                        alpha = dim * (1f - p).coerceIn(0f, 1f)
+                                    }
+                                }
+                                // Opaque only while it moves over something; at
+                                // rest the root's fill is the floor (overdraw).
+                                .drawBehind {
+                                    if (kept.offsetX.floatValue != 0f || progress.value < 1f) {
+                                        drawRect(tabFill)
+                                    }
+                                },
+                        ) {
+                            // A hidden tab is handed the very inputs it last
+                            // drew with, so Compose skips it outright: the
+                            // app's root recomposes on every page change, and
+                            // without this each kept tab recomposed with it.
+                            val lastInputs = remember { arrayOf(shownInputs) }
+                            if (shown) lastInputs[0] = shownInputs
+                            RootPage(key = "$TAB_KEY$tab", inputs = lastInputs[0])
+                        }
+                    }
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val placeables = measurables.mapIndexedNotNull { index, measurable ->
+            val tab = tabs[index]
+            val show = present && (tab == selectedTab || (tab == fromTab && swapping))
+            if (show) tab to measurable.measure(constraints) else null
+        }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placeables.forEach { (tab, placeable) ->
+                placeable.place(0, 0, zIndex = if (tab == selectedTab) 1f else 0f)
+            }
+        }
+    }
+}
+
+/** Marks an audio editor opened from the Audiophiles hub, so Back returns there. */
+private const val REFERENCE_FROM_HUB = "@hub"
+
+/** Where Back from an audio editor lands: the hub it came from, or Settings. */
+private fun referenceEditorReturn(sub: String?): String? =
+    if (sub?.startsWith("reference:") == true && sub.endsWith(REFERENCE_FROM_HUB)) "audiophile:HOME" else null

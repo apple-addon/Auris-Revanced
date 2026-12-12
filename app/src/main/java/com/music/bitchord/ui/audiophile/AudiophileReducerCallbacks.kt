@@ -367,7 +367,7 @@ private fun outputCallbacks(
             profile(routeId, profileId) { it.copy(sampleRateHz = value) }
         },
         onSampleFormatChange = { routeId, profileId, value ->
-            profile(routeId, profileId) { it.copy(sampleFormat = value) }
+            profile(routeId, profileId) { it.copy(sampleFormat = OutputSampleFormat.AUTO) }
         },
         onBufferPresetChange = { routeId, profileId, value ->
             profile(routeId, profileId) {
@@ -459,8 +459,6 @@ private fun advancedTweaksCallbacks(
         onChange(AudiophileAudioReducer.updateAdvancedTweaks(state, update))
     }
     return AdvancedTweaksCallbacks(
-        onReferenceModeEnabledChange = { value -> update { it.copy(referenceModeEnabled = value) } },
-        onReferenceModeChange = { value -> update { it.copy(referenceMode = value) } },
         onUsbVolumeLockEnabledChange = { value -> update { it.copy(usbVolumeLockEnabled = value) } },
         onUsbSoftwareVolumeEnabledChange = { value ->
             update { it.copy(usbSoftwareVolumeEnabled = value) }

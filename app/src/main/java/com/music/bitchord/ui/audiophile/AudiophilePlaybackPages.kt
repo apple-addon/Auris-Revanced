@@ -40,17 +40,9 @@ private fun CrossfadeChoicesSection(
 ) {
     AudiophileSection {
         AudiophileChoiceChips(
-            label = "Auto-advance Fading",
-            subtitle = "Applied when the song is changed automatically",
-            options = AutoAdvanceFading.entries,
-            selected = settings.autoAdvanceFading,
-            onSelect = callbacks.onAutoAdvanceFadingChange,
-            optionLabel = AutoAdvanceFading::label,
-            enabled = !pure,
-        )
-        AudiophileChoiceChips(
             label = "Manual Track Change Fading",
-            subtitle = "Applied when the song is changed manually",
+            subtitle = "When you skip or pick a song. Crossfade between songs that play on " +
+                "their own is set in Settings › Playback › Crossfade",
             options = ManualTrackChangeFading.entries,
             selected = settings.manualTrackChangeFading,
             onSelect = callbacks.onManualTrackChangeFadingChange,
@@ -60,9 +52,10 @@ private fun CrossfadeChoicesSection(
         AudioLeftBarCallout(
             paragraphs = listOf(
                 "Perfect Bit Perfect mode disables all fading effects",
-                "Crossfades need two tracks playing at once. While a PAWS equalizer or effect " +
-                    "is in the Hybrid chain it runs a single native session, so crossfades fall " +
-                    "back: automatic changes join gaplessly, manual changes fade out and back in",
+                "Crossfades need two tracks playing at once. On a USB DAC in the app's exclusive " +
+                    "session there is one stream at the song's own rate and depth, so there " +
+                    "automatic changes join gaplessly and manual changes fade out and back in. " +
+                    "Every other output crossfades normally",
             ),
         )
     }
@@ -124,12 +117,6 @@ private fun GaplessSettingsSection(
             subtitle = "Applied to all tracks excluding CUE tracks. Elapsed time may go beyond track duration",
             onValueChange = callbacks.onSilenceBetweenTracksMsChange,
         )
-        AudiophileSwitchRow(
-            label = "Cut Silence",
-            subtitle = "Trim leading and trailing silence supported by the decoder",
-            checked = settings.cutSilenceEnabled,
-            onCheckedChange = callbacks.onCutSilenceEnabledChange,
-        )
     }
 }
 
@@ -141,13 +128,12 @@ private fun FadeLengthsSection(
 ) {
     AudiophileSection {
         AudiophileIntSliderRow(
-            label = "Crossfade Length",
+            label = "Manual Crossfade Length",
             value = settings.crossfadeLengthMs,
             range = 1_000..15_000,
             step = 100,
             valueText = formatMilliseconds(settings.crossfadeLengthMs),
-            enabled = !pure && (settings.autoAdvanceFading == AutoAdvanceFading.CROSSFADE ||
-                settings.manualTrackChangeFading == ManualTrackChangeFading.CROSSFADE),
+            enabled = !pure && settings.manualTrackChangeFading == ManualTrackChangeFading.CROSSFADE,
             onValueChange = callbacks.onCrossfadeLengthMsChange,
         )
         AudiophileIntSliderRow(

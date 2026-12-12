@@ -168,8 +168,6 @@ data class OutputSettingsCallbacks(
 )
 
 data class AdvancedTweaksCallbacks(
-    val onReferenceModeEnabledChange: (Boolean) -> Unit,
-    val onReferenceModeChange: (ReferenceMode) -> Unit,
     val onUsbVolumeLockEnabledChange: (Boolean) -> Unit,
     val onUsbSoftwareVolumeEnabledChange: (Boolean) -> Unit,
     val onUsbGainCompensationEnabledChange: (Boolean) -> Unit,

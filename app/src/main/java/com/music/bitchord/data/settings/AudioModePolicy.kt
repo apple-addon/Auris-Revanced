@@ -20,12 +20,10 @@ object AudioModePolicy {
         val duckBecomesPause: Boolean,
         val qualityOptionsActive: Boolean,
         val bitPerfectLegacy: Boolean,
-        val referenceEngineMode: ReferenceEngineMode,
     )
 
     fun effective(
         mode: AudioEngineMode,
-        topology: UnifiedMasterTopology,
         loudnessSetting: Boolean,
         followTrackSetting: Boolean,
     ): Effective = when (mode) {
@@ -36,7 +34,6 @@ object AudioModePolicy {
             duckBecomesPause = true,
             qualityOptionsActive = false,
             bitPerfectLegacy = true,
-            referenceEngineMode = ReferenceEngineMode.BIT_PERFECT,
         )
         AudioEngineMode.UNIFIED_MASTER -> Effective(
             dspBypassed = false,
@@ -45,21 +42,7 @@ object AudioModePolicy {
             duckBecomesPause = false,
             qualityOptionsActive = true,
             bitPerfectLegacy = false,
-            referenceEngineMode = referenceEngineModeFor(topology),
         )
-    }
-
-    fun referenceEngineModeFor(topology: UnifiedMasterTopology): ReferenceEngineMode = when (topology) {
-        UnifiedMasterTopology.PAWS_ONLY -> ReferenceEngineMode.POWERAMP
-        UnifiedMasterTopology.HIBY_ONLY -> ReferenceEngineMode.HIBY
-        UnifiedMasterTopology.CASCADE -> ReferenceEngineMode.HYBRID
-    }
-
-    fun topologyFor(referenceEngineMode: ReferenceEngineMode): UnifiedMasterTopology = when (referenceEngineMode) {
-        ReferenceEngineMode.POWERAMP -> UnifiedMasterTopology.PAWS_ONLY
-        ReferenceEngineMode.HIBY -> UnifiedMasterTopology.HIBY_ONLY
-        ReferenceEngineMode.HYBRID -> UnifiedMasterTopology.CASCADE
-        ReferenceEngineMode.BIT_PERFECT -> UnifiedMasterTopology.PAWS_ONLY
     }
 
     /** What the 2-mode schema implies for the legacy Quality Options gate readers. */

@@ -26,22 +26,20 @@ private fun SystemWorkaroundsSection(
     callbacks: AdvancedTweaksCallbacks,
 ) {
     AudiophileSection(title = "System workarounds") {
-        AudiophileChoiceChips(
-            label = "Volume Levels",
-            // Poweramp's list (pref_volume_levels_values); an older stored
-            // value stays selectable so it is never shown as unset.
-            options = (listOf(0, 30, 51, 76, 101) + settings.volumeLevels).distinct().sorted(),
-            selected = settings.volumeLevels,
-            onSelect = callbacks.onVolumeLevelsChange,
-            optionLabel = { value -> if (value == 0) "Default" else "$value steps" },
-        )
+        // One control: Poweramp's Volume Levels list and the custom step count
+        // set the same thing (steps win when both are set), so they were two
+        // rows fighting over one value.
+        val effectiveSteps = if (settings.volumeSteps > 0) settings.volumeSteps else settings.volumeLevels
         AudiophileIntSliderRow(
             label = "Volume steps",
-            value = settings.volumeSteps,
+            value = effectiveSteps,
             range = 0..256,
-            valueText = if (settings.volumeSteps == 0) "System default" else "${settings.volumeSteps} steps",
-            subtitle = "Independent custom hardware-volume granularity; 0 uses the system default.",
-            onValueChange = callbacks.onVolumeStepsChange,
+            valueText = if (effectiveSteps == 0) "System default" else "$effectiveSteps steps",
+            subtitle = "How many steps the volume keys and slider have. 0 uses the system default.",
+            onValueChange = { steps ->
+                callbacks.onVolumeStepsChange(steps)
+                if (settings.volumeLevels != 0) callbacks.onVolumeLevelsChange(0)
+            },
         )
         AudiophileSwitchRow(
             label = "MusicFX",
@@ -63,21 +61,10 @@ private fun SystemWorkaroundsSection(
             optionLabel = ::threadPriorityLabel,
         )
         AudiophileSwitchRow(
-            label = "Force Speaker Off (for Hi-Res Output)",
-            checked = settings.forceSpeakerOff,
-            onCheckedChange = callbacks.onForceSpeakerOffChange,
-        )
-        AudiophileSwitchRow(
             label = "Force Audio On Focus Change",
             subtitle = "Keep audio running on devices which incorrectly route focus changes.",
             checked = settings.forceAudioOnFocusChange,
             onCheckedChange = callbacks.onForceAudioOnFocusChange,
-        )
-        AudiophileSwitchRow(
-            label = "Emulated Media Stream",
-            subtitle = "Use the compatibility media stream for devices with a broken music stream.",
-            checked = settings.emulatedMediaStream,
-            onCheckedChange = callbacks.onEmulatedMediaStreamChange,
         )
     }
 }

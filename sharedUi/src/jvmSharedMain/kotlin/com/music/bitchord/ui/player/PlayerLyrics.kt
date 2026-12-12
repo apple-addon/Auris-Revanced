@@ -117,7 +117,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.playback.PlaybackPosition
-import com.music.bitchord.ui.components.forText
 import com.music.bitchord.ui.components.isRtlText
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.data.lyrics.CharGrowth
@@ -800,7 +799,7 @@ private fun SweptLyricLine(
     ) {
         Text(
             text = line.text,
-            style = style.forText(line.text),
+            style = style,
             color = ink.copy(alpha = dimAlpha),
             maxLines = maxLines,
             overflow = overflow,
@@ -810,7 +809,7 @@ private fun SweptLyricLine(
         if (glowAlpha > 0.01f) {
             Text(
                 text = line.text,
-                style = style.forText(line.text),
+                style = style,
                 color = ink,
                 maxLines = maxLines,
                 overflow = overflow,
@@ -842,7 +841,7 @@ private fun SweptLyricLine(
         }
         Text(
             text = line.text,
-            style = style.forText(line.text),
+            style = style,
             color = ink,
             maxLines = maxLines,
             overflow = overflow,
@@ -2479,7 +2478,7 @@ private fun PanelVoice(
         var layout by remember(line.text) { mutableStateOf<TextLayoutResult?>(null) }
         Text(
             text = line.text,
-            style = style.forText(line.text),
+            style = style,
             // The enlarged line follows the album-derived ink (or the pinned
             // lyric colour), not a fixed white — see LocalPlayerLyrics.
             color = (LocalPlayerLyrics.current ?: LocalPlayerInk.current.value).copy(alpha = lit),
@@ -2750,7 +2749,7 @@ private fun CurrentLyricLine(
             } else {
                 Text(
                     text = lineText,
-                    style = lineStyle.forText(lineText),
+                    style = lineStyle,
                     color = if (itemInstrumental) {
                         ink.copy(alpha = alphas.tertiary)
                     } else {

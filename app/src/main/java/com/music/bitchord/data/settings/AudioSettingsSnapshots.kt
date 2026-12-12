@@ -29,7 +29,6 @@ import com.music.bitchord.ui.audiophile.OutputSampleFormat
 import com.music.bitchord.ui.audiophile.ReplayGainMode
 import com.music.bitchord.ui.audiophile.ReplayGainSource
 import com.music.bitchord.ui.audiophile.ReplayGainState
-import com.music.bitchord.ui.audiophile.ReferenceMode
 import com.music.bitchord.ui.audiophile.ResamplerPhase
 import com.music.bitchord.ui.audiophile.ResamplerQuality
 import com.music.bitchord.ui.audiophile.ResamplerSettingsState
@@ -283,8 +282,6 @@ internal fun encodeAudiophileSnapshot(state: AudiophileAudioState): String = sna
         "bitPerfect" to encodeBitPerfect(state.bitPerfect),
         "advanced" to state.advancedTweaks.let { value ->
             JsonObject(mapOf(
-                "reference" to value.referenceModeEnabled.json,
-                "referenceMode" to value.referenceMode.name.json,
                 "usbLock" to value.usbVolumeLockEnabled.json,
                 "softwareVolume" to value.usbSoftwareVolumeEnabled.json,
                 "gainOn" to value.usbGainCompensationEnabled.json,
@@ -397,8 +394,6 @@ internal fun decodeAudiophileSnapshot(encoded: String?): AudiophileAudioState = 
         ).normalized(),
         bitPerfect = decodeBitPerfect(root.objectOrNull("bitPerfect")),
         advancedTweaks = AdvancedTweaksState(
-            referenceModeEnabled = advanced.boolean("reference", false),
-            referenceMode = advanced.enumValue("referenceMode", ReferenceMode.POWERAMP),
             usbVolumeLockEnabled = advanced.boolean("usbLock", false),
             usbSoftwareVolumeEnabled = advanced.boolean("softwareVolume", true),
             usbGainCompensationEnabled = advanced.boolean("gainOn", false),
@@ -499,7 +494,9 @@ private fun decodeOutputRoutes(
                 driver = profile.enumValueOrNull<OutputDriver>("driver"),
                 sampleRateHz = if (legacyAuto) 0 else storedRate,
                 supportedSampleRatesHz = profileDefaults.supportedSampleRatesHz,
-                sampleFormat = if (legacyAuto) OutputSampleFormat.AUTO else storedFormat,
+                // There is no format choice any more: every output plays the
+                // song at its own depth (Auto), whatever an older save held.
+                sampleFormat = OutputSampleFormat.AUTO,
                 bufferPreset = profile.enumValue("preset", profileDefaults.bufferPreset),
                 bufferMs = profile.int("bufferMs", profileDefaults.bufferMs),
                 bufferCount = profile.int("buffers", profileDefaults.bufferCount),

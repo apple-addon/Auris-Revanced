@@ -16,13 +16,11 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.audiophile.OutputSampleFormat
 import com.music.bitchord.ui.audiophile.usbOutputProfile
 import com.music.bitchord.data.settings.AudioEngineMode
-import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.audio.usb.DirectAudioOutput
 import com.music.bitchord.playback.audio.drivers.DsdOutputMode
 import com.music.bitchord.playback.audio.drivers.OutputDriverTelemetry
 import com.music.bitchord.playback.audio.drivers.withPacking
-import com.music.bitchord.playback.reference.CascadeHeadroomCalculator
 import com.music.bitchord.playback.reference.NativeStreamState
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
 import com.music.bitchord.playback.reference.UnifiedAudioGraphRouter
@@ -128,10 +126,8 @@ class PrecisionAudioSink(
     /** Source bit depth, for float decodes that cannot name their own. */
     private val bitDepthHint: () -> Int? = { null },
     /**
-     * Phase 5 graph router. When set, the sink follows the unified 2-mode
-     * route: the CASCADE route targets S32_LE for the delegate and every
-     * Float32 -> S32 quantize on that route passes the one-way `<= 0 dB`
-     * headroom + limiter proof gate in [CascadeHeadroomCalculator] first.
+     * The output router. When set, the sink targets the USB DAC's integer
+     * depth on the USB routes and Android's own format otherwise.
      */
     private val graphRouter: UnifiedAudioGraphRouter? = null,
 ) : ForwardingAudioSink(delegate) {
@@ -151,6 +147,32 @@ class PrecisionAudioSink(
     /** The format passed to the most recent [configure] invocation. */
     var activeFormat: Format? = null
         private set
+
+    /**
+     * The mastered depth of the song whose decoded audio arrives next, set by
+     * this sink's renderers from the song's encoded format ([noteDecoderInput]).
+     * The renderer sees the new song's format on the playback thread before its
+     * first decoded buffer configures this sink, so it never describes the
+     * previous song.
+     */
+    @Volatile private var pendingSourceBits: Int? = null
+
+    /** The mastered depth of the configured song, or null when unknown (lossy). */
+    private var activeSongBits: Int? = null
+
+    /** The last configure's input, kept for a mid-song depth switch. */
+    private var lastSinkConfig: AudioSink.AudioSinkConfig? = null
+
+    /** When a mid-song depth switch started waiting for the DAC queue; 0 when not waiting. */
+    private var depthSwitchWaitSinceMs = 0L
+
+    /** Android's output refused 24-bit for this song; it stays at 16 until the next one. */
+    private var depthUpgradeRefused = false
+
+    /** Called by this sink's renderers with each new song's encoded format. */
+    fun noteDecoderInput(format: Format) {
+        pendingSourceBits = SourceBitDepth.of(format)
+    }
 
     private var processCounter: Long = 0L
 
@@ -272,8 +294,6 @@ class PrecisionAudioSink(
      */
     private var timestampedInputTimeUs: Long = C.TIME_UNSET
     private var framesEmittedForInput: Long = 0L
-    /** Input discarded while PAWS primes; subtract from output PTS to stay exact. */
-    private var pawsPreRollOffsetUs: Long = 0L
 
     /**
      * Whether audio has flowed since the last flush — which is what tells a
@@ -293,13 +313,19 @@ class PrecisionAudioSink(
     override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
         delegateStandbyOnly = false
         val format = audioSinkConfig.format
+        // Integer PCM names its own depth; Float32 carries the depth the
+        // renderer read from the song's encoded format.
+        val songBits = sourceIntegerBits(format)
+            ?: pendingSourceBits.takeIf { format.pcmEncoding == C.ENCODING_PCM_FLOAT }
         // A reconfigure to a new format lets the old session go first: it
         // would be fed the wrong clock. The same format again (a gapless next
         // track, repeat-one) keeps it: the USB session reuses the running
         // stream after checking the DAC clock, so the boundary has no gap and
         // the queued tail of the last track still plays out.
         if (exclusiveActive) {
-            if (sameExclusiveStream(activeFormat, format)) {
+            // A song of another depth needs the DAC in another mode, even at
+            // the same rate and decoder format.
+            if (sameExclusiveStream(activeFormat, format) && activeSongBits == songBits) {
                 // Adopted again below through the session's reuse check; if
                 // exclusive is not wanted for this format the check after the
                 // log line closes it.
@@ -330,18 +356,10 @@ class PrecisionAudioSink(
         // level starts from the app's.
         exclusiveLevelApplied = Float.NaN
         activeFormat = format
-
-        // Phase 5: on a HiBy topology apply the one-way <=0 dB preamp headroom
-        // now, through peq_global_param_peq only (cascadeAndUiPreampBinding).
-        graphRouter?.let { router ->
-            when (router.currentRoute()) {
-                UnifiedAudioGraphRouter.GraphRoute.HIBY_DIRECT,
-                UnifiedAudioGraphRouter.GraphRoute.CASCADE ->
-                    // HiBy PEQ was removed; the exact app-side EQ/MSEB owns preamp and headroom.
-                    router.applyUnifiedPreampDb(0f)
-                else -> Unit
-            }
-        }
+        activeSongBits = songBits
+        lastSinkConfig = audioSinkConfig
+        depthSwitchWaitSinceMs = 0L
+        depthUpgradeRefused = false
 
         if (shouldActivatePrecision(format)) {
             val encoding = mapToPcmEncoding(format.pcmEncoding)
@@ -378,7 +396,7 @@ class PrecisionAudioSink(
                     (usbOutputExpected() ||
                         graphRouter?.currentRoute() in setOf(
                             UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB,
-                            UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB,
+                            UnifiedAudioGraphRouter.GraphRoute.DSP_TO_USB,
                         ))
                 // The active output's profile decides the rate: USB DAC when the
                 // usbdevfs path is expected, otherwise the device that sounds.
@@ -474,13 +492,9 @@ class PrecisionAudioSink(
                     .setPcmEncoding(C.ENCODING_PCM_16BIT)
                     .build()
 
-                // Phase 4.5: on the CASCADE route the delegate target is S32_LE;
-                // the PAWS tap's Float32 is quantized to S32 only through the
-                // one-way headroom + limiter proof gate in handleBuffer.
                 val route = graphRouter?.currentRoute()
-                val cascadeRoute = route == UnifiedAudioGraphRouter.GraphRoute.CASCADE
                 val usbIntegerRoute = route == UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB ||
-                    route == UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB ||
+                    route == UnifiedAudioGraphRouter.GraphRoute.DSP_TO_USB ||
                     usbOutputExpected()
                 val preferred = preferredOutputEncodingProvider?.invoke(format)
                 val profileEncoding = usbProfile
@@ -488,11 +502,13 @@ class PrecisionAudioSink(
                     ?.sampleFormat
                     ?.toUsbPcmEncoding()
                 val targetEncoding = when {
-                    cascadeRoute -> PcmEncoding.PCM_32BIT
                     // An explicit USB profile format wins; Auto keeps the
                     // device-derived integer depth below.
                     usbIntegerRoute && profileEncoding != null -> profileEncoding
-                    // Decent UAC2: the requested integer encoding is the target.
+                    // A USB DAC gets the song's own depth: 16 as 16, 24 as
+                    // 24, 32 as 32 (see [wireBitsForSong]).
+                    usbIntegerRoute && songBits != null -> usbEncodingFor(wireBitsForSong(songBits))
+                    // Depth unknown (lossy): the requested integer encoding.
                     // Never collapse a 24/32-bit USB DAC path to 16-bit.
                     usbIntegerRoute && preferred != null -> preferred
                     else -> resolveTargetEncoding(preferred = preferred, floatFormat = floatFormat)
@@ -571,10 +587,6 @@ class PrecisionAudioSink(
                         )
                     }
                     requireExclusiveForRawDsd(format)
-                    if (nativeReferenceRequested()) {
-                        dspChain.reset()
-                        throw AudioSink.ConfigurationException("INIT FAILED: ${e.message ?: "native output configure failed"}", format)
-                    }
                     // If the Float32 delegate config failed, try PCM16 before aborting precision
                     if (targetEncoding != PcmEncoding.PCM_16BIT) {
                         try {
@@ -607,10 +619,6 @@ class PrecisionAudioSink(
                             return
                         } catch (e2: Exception) {
                             requireExclusiveForRawDsd(format)
-                            if (nativeReferenceRequested()) {
-                                dspChain.reset()
-                                throw AudioSink.ConfigurationException("INIT FAILED: ${e2.message ?: "native output configure failed"}", format)
-                            }
                             // Delegate configuration failed completely; fall back safely
                         }
                     }
@@ -654,14 +662,6 @@ class PrecisionAudioSink(
             )
         }
         requireExclusiveForRawDsd(format)
-        // A decoder may hand over more channels than the DSP host supports —
-        // Dolby's DAP asks for twelve on this device. The delegate's downmix
-        // processor folds that to stereo, so the native reference is not a
-        // reason to fail the track.
-        if (nativeReferenceRequested() && format.channelCount <= MAX_CHANNELS) {
-            dspChain.reset()
-            throw AudioSink.ConfigurationException("INIT FAILED: native reference output could not configure", format)
-        }
         delegate.configure(audioSinkConfig)
         logConfig(
             precisionActive = false,
@@ -1009,18 +1009,6 @@ class PrecisionAudioSink(
         )
     }
 
-    /**
-     * Native reference DSP is in the graph whenever UNIFIED_MASTER runs it.
-     * The old Quality Options gate is gone: a module switch that is ON must
-     * route live PCM through the real engine and never report "Saved only".
-     */
-    private fun nativeReferenceRequested(): Boolean =
-        AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
-            AppSettings.referenceEngineMode.value != ReferenceEngineMode.BIT_PERFECT &&
-            // A loaded host is the precondition; without one the sink takes its
-            // normal fallback and the loader keeps the INIT FAILED detail.
-            (ReferenceEngineLoader.pawsHost != null || ReferenceEngineLoader.hibyHost != null)
-
     private fun requireExclusiveForRawDsd(format: Format) {
         if (!isAudible() || exclusiveActive || dsdModeFor(format) == null) return
         val reason = exclusiveUsb?.lastFailureReason?.takeIf { it.isNotBlank() }
@@ -1052,6 +1040,71 @@ class PrecisionAudioSink(
      * AudioTrack. One attempt per configured track: a refused claim should
      * not re-prompt or re-open on every buffer.
      */
+    /**
+     * Moves a 16-bit song to 24 bits on the DAC as soon as its samples start
+     * being changed mid-song (EQ, an effect, tone, software volume), so the
+     * change is not rounded back to 16 bits until the next track. The DAC's
+     * queue plays out first, so no audio is lost; the listener hears one short
+     * gap while the DAC switches alt settings. It never steps back down
+     * mid-song: 16-bit samples carried in 24-bit words are still exact, and a
+     * second gap would buy nothing. The next song starts at its own depth.
+     *
+     * Returns true while the switch waits for the queue or has just happened.
+     * The caller then reports backpressure, so the renderer hands the same
+     * buffer back and it is encoded at the new depth.
+     */
+    private fun upgradeWireDepthIfAltered(): Boolean {
+        if (!exclusiveActive || !isAudible() || bitPerfect() || depthUpgradeRefused) return false
+        if (targetOutputEncoding != PcmEncoding.PCM_16BIT) return false
+        val songBits = activeSongBits ?: return false
+        val format = activeFormat ?: return false
+        if (dsdModeFor(format) != null || remasterStage != null || remasterPlan != null) return false
+        if (wireBitsForSong(songBits) != 24) return false
+        if (outputByteBuffer.hasRemaining() || passthroughBuffer != null) return false
+        val session = exclusiveUsb ?: return false
+        if (session.isPaused()) return false
+        val now = SystemClock.elapsedRealtime()
+        if (session.queuedPcmBytes() > 0) {
+            if (depthSwitchWaitSinceMs == 0L) depthSwitchWaitSinceMs = now
+            if (now - depthSwitchWaitSinceMs < DEPTH_SWITCH_DRAIN_MS) return true
+        }
+        depthSwitchWaitSinceMs = 0L
+        val sinkConfig = lastSinkConfig ?: return false
+        val next = PcmEncoding.PCM_24BIT_PACKED
+        // The idle fallback follows, so a session that dies later hands the
+        // AudioTrack bytes in the encoding it was opened for. If Android's
+        // output cannot take 24-bit, the song stays at 16 as it was.
+        if (!delegateStandbyOnly) {
+            val delegateFormat = format.buildUpon()
+                .setSampleRate(configuredOutputRate)
+                .setPcmEncoding(next.toMedia3PcmEncoding())
+                .build()
+            val reconfigured = runCatching {
+                delegate.configure(
+                    AudioSink.AudioSinkConfig.Builder(delegateFormat)
+                        .setPreferredBufferSizeOverride(
+                            profileBufferBytes(sinkConfig, configuredOutputRate, format.channelCount, next),
+                        )
+                        .setOutputChannelMapping(sinkConfig.outputChannelMapping)
+                        .setTimeline(sinkConfig.timeline)
+                        .setMediaPeriodId(sinkConfig.mediaPeriodId)
+                        .build(),
+                )
+            }
+            if (reconfigured.isFailure) {
+                Log.w(TAG, "mid-song 24-bit switch refused by the fallback output; staying at 16-bit", reconfigured.exceptionOrNull())
+                depthUpgradeRefused = true
+                return false
+            }
+        }
+        targetOutputEncoding = next
+        exclusiveLevelApplied = Float.NaN
+        Log.i(TAG, "16-bit song now changed by the app: DAC moves to 24-bit mid-song at ${configuredOutputRate} Hz")
+        startExclusiveIfWanted(format, configuredOutputRate)
+        inputPcmEncoding?.let { publishTelemetry(it, next) }
+        return true
+    }
+
     private fun maybeAdoptExclusive() {
         if (!exclusiveWanted()) {
             // A fresh ask starts a fresh attempt after an earlier refusal.
@@ -1082,7 +1135,6 @@ class PrecisionAudioSink(
         passthroughBuffer = null
         timestampedInputTimeUs = C.TIME_UNSET
         framesEmittedForInput = 0L
-        pawsPreRollOffsetUs = 0L
         if (startExclusiveIfWanted(format)) exclusiveAdoptionSuppressed = true
         requireExclusiveForRawDsd(format)
     }
@@ -1265,15 +1317,7 @@ class PrecisionAudioSink(
         val mixerOutOfPath = skipDsp && mixerBypassed()
         // The exclusive session applies the listener level itself (DAC Feature
         // Unit or its software gain). Scaling here too would attenuate twice.
-        val appOwnsVolume = !exclusiveActive &&
-            (mixerOutOfPath || (nativeReferenceRequested() && !skipDsp))
-        val nativeGainCompensation = if (nativeReferenceRequested() &&
-            AppSettings.referenceEngineMode.value != ReferenceEngineMode.POWERAMP
-        ) {
-            10f.pow(AppSettings.hibyGainCompensationDb.value / 20f)
-        } else {
-            1f
-        }
+        val appOwnsVolume = !exclusiveActive && mixerOutOfPath
         // "USB gain compensation": on the exclusive USB path the listener
         // level is applied by the session, so the compensation is applied
         // here on its own. Never under Bit Perfect or on DSD.
@@ -1290,7 +1334,7 @@ class PrecisionAudioSink(
         val userGain = if (dsdDirect) {
             1f // DoP/raw DSD is never sample-scaled.
         } else if (appOwnsVolume) {
-            ListenerVolumePolicy.perceptualGain(AppSettings.playerVolume.value) * nativeGainCompensation
+            ListenerVolumePolicy.perceptualGain(AppSettings.playerVolume.value)
         } else {
             1f
         }
@@ -1304,10 +1348,7 @@ class PrecisionAudioSink(
             },
             userGain,
             if (appOwnsVolume) {
-                ListenerVolumePolicy.offsetDb(AppSettings.playerVolume.value) +
-                    if (nativeReferenceRequested() &&
-                        AppSettings.referenceEngineMode.value != ReferenceEngineMode.POWERAMP
-                    ) AppSettings.hibyGainCompensationDb.value.toDouble() else 0.0
+                ListenerVolumePolicy.offsetDb(AppSettings.playerVolume.value)
             } else {
                 null
             },
@@ -1351,6 +1392,10 @@ class PrecisionAudioSink(
                 }
             }
         }
+
+        // 1b. A 16-bit song the listener has just started changing moves to
+        //     24 bits on the DAC; the renderer hands this buffer back after.
+        if (upgradeWireDepthIfAltered()) return false
 
         // 2. Output buffer is drained; process available input in blocks.
         //    A decoder buffer larger than the block capacity is split, and each
@@ -1431,45 +1476,6 @@ class PrecisionAudioSink(
                 scaleBlock(audioBlock, userGain)
             }
 
-            // The first tap packets do not exist yet. Do not start AudioTrack
-            // on silence: skip the block and subtract the priming time from the
-            // first real PTS so the seek still lands exactly where asked.
-            if (!skipDsp && dspChain.isPawsSkippingOutput()) {
-                if (configuredSampleRate > 0) {
-                    pawsPreRollOffsetUs += Util.sampleCountToDurationUs(
-                        decodedFrames.toLong(),
-                        configuredSampleRate,
-                    )
-                }
-                framesEmittedForInput += decodedFrames
-                continue
-            }
-
-            // Phase 4.5 cascade gate: on the CASCADE route the Float32 block is
-            // quantized to S32_LE only after the one-way <=0 dB headroom AND a
-            // limiter proof peak<=1.0f. Without both, the block is never
-            // quantized — fail closed with backpressure, never to HiBy float.
-            if (outEncoding == PcmEncoding.PCM_32BIT &&
-                graphRouter?.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.CASCADE
-            ) {
-                val decision = CascadeHeadroomCalculator.decideFloat32ToS32(
-                    0f,
-                    audioBlock.samples,
-                    0,
-                    audioBlock.sampleCount,
-                )
-                if (!decision.allowed) {
-                    ReferenceEngineLoader.markHibyOutput(NativeStreamState.FAILED, decision.reason)
-                    if (isAudible()) {
-                        AudioOutputStatus.publishOutputExactness(exact = false, detail = decision.reason)
-                    }
-                    return false
-                }
-                if (decision.headroomLinear < 0.999f) {
-                    scaleBlock(audioBlock, decision.headroomLinear)
-                }
-            }
-
             // DSD Remastering: the processed block goes to SoX at 8x the DSD
             // base rate, then the 5th-order modulator, then DoP/raw packing
             // for the DAC's DSD endpoint. Replaces the L6/PCM steps below.
@@ -1491,7 +1497,7 @@ class PrecisionAudioSink(
                     channels = ch,
                 )
                 val advancedR = advanceTimestamp(presentationTimeUs, framesEmittedForInput)
-                val timeR = if (advancedR == C.TIME_UNSET) advancedR else advancedR - pawsPreRollOffsetUs
+                val timeR = if (advancedR == C.TIME_UNSET) advancedR else advancedR
                 if (timeR != C.TIME_UNSET && configuredSampleRate > 0) {
                     processedEndUs = timeR + Util.sampleCountToDurationUs(decodedFrames.toLong(), configuredSampleRate)
                 }
@@ -1560,7 +1566,14 @@ class PrecisionAudioSink(
             // Integer USB exclusive output gets the native TPDF/noise-shaped
             // quantizer at the L6 output rate; the float speaker path never does.
             val ditherMode = AppSettings.audiophileAudioState.value.resampler.dither
-            val useDither = exclusiveActive && !bitPerfect() &&
+            // Dither only a block whose samples were actually changed (DSP,
+            // gain or resampling). An untouched 16/24-bit source decoded to
+            // Float32 converts back to its exact original integers; adding
+            // dither noise there would alter a lossless stream for nothing.
+            val blockAltered = resamplingActive ||
+                (!skipDsp && (!dspChain.isBypassed() || usbGainCompensation != 1f)) ||
+                (skipDsp && userGain < 0.999f)
+            val useDither = exclusiveActive && !bitPerfect() && blockAltered &&
                 ditherMode != com.music.bitchord.ui.audiophile.DitherMode.NONE &&
                 (outEncoding == PcmEncoding.PCM_16BIT ||
                     outEncoding == PcmEncoding.PCM_24BIT_PACKED)
@@ -1602,11 +1615,7 @@ class PrecisionAudioSink(
             }
 
             val advanced = advanceTimestamp(presentationTimeUs, framesEmittedForInput)
-            val blockTimeUs = if (advanced == C.TIME_UNSET) {
-                advanced
-            } else {
-                advanced - pawsPreRollOffsetUs
-            }
+            val blockTimeUs = advanced
             if (blockTimeUs != C.TIME_UNSET && configuredOutputRate > 0) {
                 processedEndUs = blockTimeUs +
                     Util.sampleCountToDurationUs(outputFrames.toLong(), configuredOutputRate)
@@ -1713,7 +1722,6 @@ class PrecisionAudioSink(
         pendingAccessUnitCount = 0
         timestampedInputTimeUs = C.TIME_UNSET
         framesEmittedForInput = 0L
-        pawsPreRollOffsetUs = 0L
         passthroughBuffer = null
         passthroughPresentationTimeUs = C.TIME_UNSET
         passthroughAccessUnitCount = 0
@@ -1780,7 +1788,6 @@ class PrecisionAudioSink(
         pendingAccessUnitCount = 0
         timestampedInputTimeUs = C.TIME_UNSET
         framesEmittedForInput = 0L
-        pawsPreRollOffsetUs = 0L
         passthroughBuffer = null
         passthroughPresentationTimeUs = C.TIME_UNSET
         passthroughAccessUnitCount = 0
@@ -1948,22 +1955,11 @@ class PrecisionAudioSink(
                 delegate.getFormatSupport(pcm16Format) != AudioSink.SINK_FORMAT_UNSUPPORTED
             val floatIsNative = floatIsNative(floatFormat)
 
-            // CASCADE route: the delegate is targeted at S32_LE, so direct
-            // support means the provider can carry PCM32 to the HiBy terminal
-            // (sampleBits=32, formatType=1).
             val route = graphRouter?.currentRoute()
-            if (route == UnifiedAudioGraphRouter.GraphRoute.CASCADE) {
-                val pcm32Format = format.buildUpon()
-                    .setPcmEncoding(C.ENCODING_PCM_32BIT)
-                    .build()
-                if (delegate.getFormatSupport(pcm32Format) != AudioSink.SINK_FORMAT_UNSUPPORTED) {
-                    return AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
-                }
-            }
             // Decent UAC2 routes preserve the requested integer depth; direct
             // support means the delegate/provider can carry that exact encoding.
             if (route == UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB ||
-                route == UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB ||
+                route == UnifiedAudioGraphRouter.GraphRoute.DSP_TO_USB ||
                 usbOutputExpected()
             ) {
                 val preferred = preferredOutputEncodingProvider?.invoke(format) ?: PcmEncoding.PCM_32BIT
@@ -2023,9 +2019,10 @@ class PrecisionAudioSink(
             ?.sampleFormat
             ?.toUsbPcmEncoding()
         if (profileEncoding != null) return profileEncoding.bitDepth.takeIf { it > 0 }
-        // Auto: the decoder's own depth for integer PCM. Float (how FFmpeg
-        // hands over 24-bit FLAC) gets at least 24 bits, so the DSP output of
-        // a hi-res track is never cut to 16 by a stale "previous track" depth.
+        // The song's own depth when it is known (see [wireBitsForSong]).
+        activeSongBits?.let { return wireBitsForSong(it) }
+        // Unknown (lossy): the decoder's own depth for integer PCM. Float gets
+        // at least 24 bits, so the DSP output is never cut to 16.
         return when (format.pcmEncoding) {
             C.ENCODING_PCM_FLOAT -> maxOf(24, preferredOutputEncodingProvider?.invoke(format)?.bitDepth ?: 24)
             else -> sourceIntegerBits(format)
@@ -2041,8 +2038,38 @@ class PrecisionAudioSink(
      * 24-bit word.
      */
     private fun pureWireBits(format: Format): Int? = when (format.pcmEncoding) {
-        C.ENCODING_PCM_FLOAT -> maxOf(24, bitDepthHint() ?: 24)
+        C.ENCODING_PCM_FLOAT -> activeSongBits?.let(::wireBitsForSong) ?: maxOf(24, bitDepthHint() ?: 24)
         else -> sourceIntegerBits(format) ?: bitDepthHint()
+    }
+
+    /**
+     * The DAC depth for a song mastered at [songBits]: its own depth, so the
+     * DAC receives exactly the song's samples (16 as 16, 24 as 24, 32 as 32).
+     *
+     * One exception: when the app changes the samples of a 16-bit song (EQ or
+     * another effect, resampling, or software volume below full), the result
+     * goes out at 24 bits so the change is rounded below the song's own
+     * resolution instead of into it. Nothing is lost either way; a 24-bit word
+     * holds every 16-bit value exactly.
+     */
+    private fun wireBitsForSong(songBits: Int): Int {
+        val own = when {
+            songBits <= 16 -> 16
+            songBits <= 24 -> 24
+            else -> 32
+        }
+        return if (own == 16 && samplesAltered()) 24 else own
+    }
+
+    /** Whether the app will change the samples of the configured song. */
+    private fun samplesAltered(): Boolean =
+        (!bitPerfect() && (!dspChain.isBypassed() || resamplingActive)) ||
+            exclusiveUsb?.appliesSoftwareGain() == true
+
+    private fun usbEncodingFor(bits: Int): PcmEncoding = when {
+        bits <= 16 -> PcmEncoding.PCM_16BIT
+        bits <= 24 -> PcmEncoding.PCM_24BIT_PACKED
+        else -> PcmEncoding.PCM_32BIT
     }
 
     private fun sourceIntegerBits(format: Format): Int? = when (format.pcmEncoding) {
@@ -2281,6 +2308,9 @@ class PrecisionAudioSink(
 
         /** How often an unclaimed exclusive session is retried mid-track. */
         private const val EXCLUSIVE_RETRY_MS = 5_000L
+
+        /** Longest a mid-song depth switch waits for the DAC queue to play out. */
+        private const val DEPTH_SWITCH_DRAIN_MS = 1_000L
 
         /**
          * Widest channel layout the precision path will take on. Eight covers

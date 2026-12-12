@@ -46,7 +46,7 @@ fun AudioOutputStatus.Snapshot.toSignalPathStages(): AudioOutputStatus.Stages {
         detail = decoderName,
     )
     val engine = AudioOutputStatus.Stage(
-        label = "Native engine",
+        label = "Sound processing",
         status = when {
             !dspAvailable -> AudioOutputStatus.StageStatus.UNKNOWN
             dspBypassed -> AudioOutputStatus.StageStatus.BYPASSED

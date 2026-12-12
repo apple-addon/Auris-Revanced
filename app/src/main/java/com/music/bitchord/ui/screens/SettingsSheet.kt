@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Home
@@ -239,17 +240,17 @@ fun SettingsScreen(
     // The category this page is showing, or null for the index. On the index
     // with a query, the rows of every category are asked — that is what makes
     // the search reach across all of them.
-    val openCategory = SettingsCategory.fromId(category ?: "")
+    val openPage = SettingsPage.forCategoryId(category)
     val searchActive = searchQuery.isNotBlank()
     // A category's rows are composed on its own page, and on the index while a
     // search is reaching into every category.
     fun shows(category: SettingsCategory) =
-        openCategory == category || (openCategory == null && searchActive)
+        openPage?.categories?.contains(category) == true || (openPage == null && searchActive)
 
     // Which page is on screen, and therefore which list the scroll offset
     // belongs to. The index and each category are different lists, and an
     // offset that belonged to one of them means nothing in another.
-    val scrollPage = openCategory?.id ?: SETTINGS_INDEX_PAGE
+    val scrollPage = openPage?.id ?: SETTINGS_INDEX_PAGE
     // The page Settings opened on, for as long as Settings stays open. Opened
     // afresh from elsewhere in the app, that page starts at its top, as
     // Apple's does: the remembered offset left the large title half under
@@ -265,8 +266,8 @@ fun SettingsScreen(
         fromTop = firstVisit && scrollPage == openedOn,
     )
     // The hub belongs to the Audio category; leaving the category closes it.
-    LaunchedEffect(openCategory) {
-        if (openCategory != SettingsCategory.AUDIO) onAudioHubOpenChange(false)
+    LaunchedEffect(openPage) {
+        if (openPage != SettingsPage.GENERAL) onAudioHubOpenChange(false)
     }
 
     Column(
@@ -276,7 +277,7 @@ fun SettingsScreen(
             .padding(contentPadding),
     ) {
         Text(
-            text = openCategory?.let { stringResource(it.titleRes) }
+            text = openPage?.let { stringResource(it.titleRes) }
                 ?: stringResource(R.string.settings),
             style = MaterialTheme.typography.displayLarge,
             color = MaterialTheme.colorScheme.onBackground,
@@ -294,27 +295,35 @@ fun SettingsScreen(
         // axes. It used to be a card here, which made the index carry one
         // provider choice while Appearance and Recommendations waited a page
         // deeper — three answers to one question, split across two screens.
-        if (openCategory == null && !searchActive) {
+        if (openPage == null && !searchActive) {
             // The index: one row per category. Each opens a page of its own;
             // the search field above reaches into all of them at once.
-            SettingsCategoryIndex(onOpen = onOpenCategory)
-        }
-        if (shows(SettingsCategory.ACCOUNT)) {
-            AccountSettings(
-                search = search,
-                signedIn = signedIn,
-                account = account,
-                onAccountScrobbling = onAccountScrobbling,
-                onListenTogether = onListenTogether,
-                onOpenPeople = onOpenPeople,
+            SettingsCategoryIndex(
+                onOpen = onOpenCategory,
+                onOpenAudiophiles = {
+                    onAudioEditor(
+                        com.music.bitchord.ui.audio.AudioEditorTarget.Page(
+                            com.music.bitchord.ui.audiophile.AudiophileAudioPage.HOME,
+                        ),
+                    )
+                },
             )
         }
         if (shows(SettingsCategory.AUDIO)) {
             AudioSettings(
                 search = search,
+                // The audio pages live under Audiophiles now; on General
+                // they are only reached by a search from the index.
+                showAudiophileRows = openPage == null,
                 sheets = sheets,
                 onSources = onSources,
                 onAudioEditor = onAudioEditor,
+            )
+        }
+        if (shows(SettingsCategory.DOWNLOADS)) {
+            DownloadsSettings(
+                search = search,
+                sheets = sheets,
             )
         }
         if (shows(SettingsCategory.PROVIDER)) {
@@ -323,14 +332,29 @@ fun SettingsScreen(
                 sheets = sheets,
             )
         }
-        if (shows(SettingsCategory.PLAYBACK)) {
-            PlaybackSettings(
+        if (shows(SettingsCategory.APPEARANCE)) {
+            AppearanceSettings(
                 search = search,
                 sheets = sheets,
             )
         }
-        if (shows(SettingsCategory.DOWNLOADS)) {
-            DownloadsSettings(
+        if (shows(SettingsCategory.PERFORMANCE)) {
+            PerformanceSettings(
+                search = search,
+                sheets = sheets,
+                selectedPerformanceRefreshRate = selectedPerformanceRefreshRate,
+                supportedRefreshRates = supportedRefreshRates,
+            )
+        }
+        // Language closes the Appearance page.
+        if (shows(SettingsCategory.LANGUAGE)) {
+            LanguageSettings(
+                search = search,
+                onAppLanguage = onAppLanguage,
+            )
+        }
+        if (shows(SettingsCategory.PLAYBACK)) {
+            PlaybackSettings(
                 search = search,
                 sheets = sheets,
             )
@@ -357,18 +381,14 @@ fun SettingsScreen(
                 search = search,
             )
         }
-        if (shows(SettingsCategory.APPEARANCE)) {
-            AppearanceSettings(
+        if (shows(SettingsCategory.ACCOUNT)) {
+            AccountSettings(
                 search = search,
-                sheets = sheets,
-            )
-        }
-        if (shows(SettingsCategory.PERFORMANCE)) {
-            PerformanceSettings(
-                search = search,
-                sheets = sheets,
-                selectedPerformanceRefreshRate = selectedPerformanceRefreshRate,
-                supportedRefreshRates = supportedRefreshRates,
+                signedIn = signedIn,
+                account = account,
+                onAccountScrobbling = onAccountScrobbling,
+                onListenTogether = onListenTogether,
+                onOpenPeople = onOpenPeople,
             )
         }
         if (shows(SettingsCategory.STORAGE)) {
@@ -388,12 +408,6 @@ fun SettingsScreen(
                 importStatus = importStatus,
             )
         }
-        if (shows(SettingsCategory.LANGUAGE)) {
-            LanguageSettings(
-                search = search,
-                onAppLanguage = onAppLanguage,
-            )
-        }
         if (shows(SettingsCategory.ADVANCED)) {
             AdvancedSettings(
                 search = search,
@@ -411,7 +425,7 @@ fun SettingsScreen(
         }
         // The version line is the page's colophon, not a setting: it belongs to
         // the whole list, so it goes when the list is narrowed to a few rows.
-        if (searchQuery.isBlank() && openCategory == null) {
+        if (searchQuery.isBlank() && openPage == null) {
             SettingsColophon()
         }
     }
@@ -782,16 +796,27 @@ internal fun SearchableSettingsGroup(
  * category, so the index is only what is shown when nothing has been typed.
  */
 @Composable
-private fun SettingsCategoryIndex(onOpen: (String) -> Unit) {
+private fun SettingsCategoryIndex(onOpen: (String) -> Unit, onOpenAudiophiles: () -> Unit) {
     SettingsGroup(header = stringResource(R.string.settings_categories)) {
-        SettingsCategory.entries.forEachIndexed { index, category ->
+        SettingsPage.entries.forEachIndexed { index, page ->
             if (index > 0) RowDivider()
             SettingsRow(
-                icon = category.icon,
-                title = stringResource(category.titleRes),
-                onClick = { onOpen(category.id) },
+                icon = if (page == SettingsPage.GENERAL) Icons.Rounded.Settings else page.categories.first().icon,
+                title = stringResource(page.titleRes),
+                onClick = { onOpen(page.id) },
                 trailing = { Chevron() },
             )
+            // Every audio page (outputs, Bit Perfect, sound, playback) has a
+            // place of its own on the index, straight under General.
+            if (page == SettingsPage.GENERAL) {
+                RowDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.GraphicEq,
+                    title = stringResource(R.string.settings_category_audiophiles),
+                    onClick = onOpenAudiophiles,
+                    trailing = { Chevron() },
+                )
+            }
         }
     }
 }

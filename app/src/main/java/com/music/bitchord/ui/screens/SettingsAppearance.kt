@@ -47,8 +47,7 @@ internal fun AppearanceSettings(
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val appUi by AppSettings.appUi.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
-    val scriptFonts by AppSettings.scriptFonts.collectAsStateWithLifecycle()
-    SearchableSettingsGroup(search, SettingsCategory.APPEARANCE) {
+    SearchableSettingsGroup(search, SettingsCategory.APPEARANCE, header = "Theme & text") {
         val themeTitle = stringResource(R.string.theme)
         row(themeTitle, "dark mode", "light mode") {
             SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
@@ -73,45 +72,24 @@ internal fun AppearanceSettings(
                 modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
             )
         }
-        val animationsTitle = stringResource(R.string.animations)
-        row(animationsTitle, "motion", "animation", "battery saver", "reduced motion") {
+        val fontsTitle = stringResource(R.string.custom_fonts)
+        val fontValue = when (appFont) {
+            AppFonts.CHOICE_SYSTEM -> stringResource(R.string.font_system)
+            AppFonts.CHOICE_SERIF -> stringResource(R.string.font_serif)
+            AppFonts.CHOICE_ROUNDED -> stringResource(R.string.font_rounded)
+            AppFonts.CHOICE_CUSTOM -> stringResource(R.string.font_custom)
+            else -> stringResource(R.string.font_default)
+        }
+        row(fontsTitle, "typeface", "face", "font") {
             SettingsRow(
-                icon = Icons.Rounded.MotionPhotosOff,
-                title = animationsTitle,
-                subtitle = stringResource(
-                    if (motionMode == effectiveMotionMode) {
-                        R.string.motion_mode_subtitle
-                    } else {
-                        R.string.motion_system_override
-                    },
-                ),
-            )
-            SegmentedControl(
-                options = listOf(
-                    stringResource(R.string.motion_full),
-                    stringResource(R.string.motion_reduced),
-                    stringResource(R.string.motion_off),
-                ),
-                selectedIndex = MotionMode.entries.indexOf(motionMode),
-                onSelect = { AppSettings.setMotionMode(MotionMode.entries[it]) },
-                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                icon = Icons.Rounded.TextFields,
+                title = fontsTitle,
+                value = fontValue,
+                onClick = { sheets.showFontSheet = true },
             )
         }
-        val reduceDynamicBlurTitle = stringResource(R.string.reduce_dynamic_blur)
-        row(reduceDynamicBlurTitle, "blur", "performance") {
-            SettingsRow(
-                icon = Icons.Rounded.BlurOff,
-                title = reduceDynamicBlurTitle,
-                subtitle = stringResource(R.string.reduce_dynamic_blur_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = reduceDynamicBlur,
-                        onCheckedChange = AppSettings::setReduceDynamicBlur,
-                    )
-                },
-                onClick = { AppSettings.setReduceDynamicBlur(!reduceDynamicBlur) },
-            )
-        }
+    }
+    SearchableSettingsGroup(search, SettingsCategory.APPEARANCE, header = "Liquid Glass") {
         val liquidGlassTitle = stringResource(R.string.liquid_glass)
         row(liquidGlassTitle, "glass", "blur") {
             SettingsRow(
@@ -167,6 +145,21 @@ internal fun AppearanceSettings(
                 )
             }
         }
+        val hapticsTitle = stringResource(R.string.liquid_glass_haptics)
+        row(hapticsTitle, "haptics", "glass", "vibrate") {
+            SettingsRow(
+                icon = Icons.Rounded.Vibration,
+                title = hapticsTitle,
+                subtitle = stringResource(R.string.liquid_glass_haptics_subtitle),
+                trailing = {
+                    SettingsSwitch(
+                        checked = liquidGlassHaptics,
+                        onCheckedChange = AppSettings::setLiquidGlassHaptics,
+                    )
+                },
+                onClick = { AppSettings.setLiquidGlassHaptics(!liquidGlassHaptics) },
+            )
+        }
         if (liquidGlassSupported) {
             val foldingNavTitle = stringResource(R.string.folding_nav_bar)
             row(foldingNavTitle, "glass", "fold", "nav") {
@@ -184,19 +177,45 @@ internal fun AppearanceSettings(
                 )
             }
         }
-        val hapticsTitle = stringResource(R.string.liquid_glass_haptics)
-        row(hapticsTitle, "haptics", "glass", "vibrate") {
+    }
+    SearchableSettingsGroup(search, SettingsCategory.APPEARANCE, header = "Motion & display") {
+        val animationsTitle = stringResource(R.string.animations)
+        row(animationsTitle, "motion", "animation", "battery saver", "reduced motion") {
             SettingsRow(
-                icon = Icons.Rounded.Vibration,
-                title = hapticsTitle,
-                subtitle = stringResource(R.string.liquid_glass_haptics_subtitle),
+                icon = Icons.Rounded.MotionPhotosOff,
+                title = animationsTitle,
+                subtitle = stringResource(
+                    if (motionMode == effectiveMotionMode) {
+                        R.string.motion_mode_subtitle
+                    } else {
+                        R.string.motion_system_override
+                    },
+                ),
+            )
+            SegmentedControl(
+                options = listOf(
+                    stringResource(R.string.motion_full),
+                    stringResource(R.string.motion_reduced),
+                    stringResource(R.string.motion_off),
+                ),
+                selectedIndex = MotionMode.entries.indexOf(motionMode),
+                onSelect = { AppSettings.setMotionMode(MotionMode.entries[it]) },
+                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+            )
+        }
+        val reduceDynamicBlurTitle = stringResource(R.string.reduce_dynamic_blur)
+        row(reduceDynamicBlurTitle, "blur", "performance") {
+            SettingsRow(
+                icon = Icons.Rounded.BlurOff,
+                title = reduceDynamicBlurTitle,
+                subtitle = stringResource(R.string.reduce_dynamic_blur_subtitle),
                 trailing = {
                     SettingsSwitch(
-                        checked = liquidGlassHaptics,
-                        onCheckedChange = AppSettings::setLiquidGlassHaptics,
+                        checked = reduceDynamicBlur,
+                        onCheckedChange = AppSettings::setReduceDynamicBlur,
                     )
                 },
-                onClick = { AppSettings.setLiquidGlassHaptics(!liquidGlassHaptics) },
+                onClick = { AppSettings.setReduceDynamicBlur(!reduceDynamicBlur) },
             )
         }
         val hideStatusBarTitle = stringResource(R.string.hide_status_bar_in_player)
@@ -212,37 +231,6 @@ internal fun AppearanceSettings(
                     )
                 },
                 onClick = { AppSettings.setHideStatusBarInPlayer(!hideStatusBarInPlayer) },
-            )
-        }
-        val fontsTitle = stringResource(R.string.custom_fonts)
-        val fontValue = when (appFont) {
-            AppFonts.CHOICE_SYSTEM -> stringResource(R.string.font_system)
-            AppFonts.CHOICE_SERIF -> stringResource(R.string.font_serif)
-            AppFonts.CHOICE_ROUNDED -> stringResource(R.string.font_rounded)
-            AppFonts.CHOICE_CUSTOM -> stringResource(R.string.font_custom)
-            else -> stringResource(R.string.font_default)
-        }
-        row(fontsTitle, "typeface", "face", "font") {
-            SettingsRow(
-                icon = Icons.Rounded.TextFields,
-                title = fontsTitle,
-                value = fontValue,
-                onClick = { sheets.showFontSheet = true },
-            )
-        }
-        val scriptFontsTitle = stringResource(R.string.custom_script_fonts)
-        row(scriptFontsTitle, "arabic", "urdu", "hebrew", "script") {
-            SettingsRow(
-                icon = Icons.Rounded.Language,
-                title = scriptFontsTitle,
-                subtitle = stringResource(R.string.custom_script_fonts_help),
-                trailing = {
-                    SettingsSwitch(
-                        checked = scriptFonts,
-                        onCheckedChange = AppSettings::setScriptFonts,
-                    )
-                },
-                onClick = { AppSettings.setScriptFonts(!scriptFonts) },
             )
         }
     }

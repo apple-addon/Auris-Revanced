@@ -18,8 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.data.settings.OutputPcmMode
-import com.music.bitchord.playback.audio.drivers.DsdOutputMode
 import com.music.bitchord.ui.screens.audioQualityLabel
 
 /**
@@ -42,12 +40,24 @@ internal fun PlaybackBasicsSettings(
     val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
     val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
-    val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
-    val dsdOutputMode by AppSettings.dsdOutputMode.collectAsStateWithLifecycle()
-    val bitPerfect by AppSettings.bitPerfect.collectAsStateWithLifecycle()
-    val outputDriver by AppSettings.outputDriver.collectAsStateWithLifecycle()
 
-    com.music.bitchord.ui.screens.SettingsGroup(header = "Playback & streaming") {
+    com.music.bitchord.ui.screens.SettingsGroup(header = "Streaming") {
+        com.music.bitchord.ui.screens.SettingsRow(
+            icon = Icons.Rounded.Wifi,
+            title = stringResource(R.string.on_wifi),
+            badge = stringResource(R.string.in_use).takeIf { metered == false },
+            value = wifiQuality.audioQualityLabel(),
+            onClick = { onPickQuality(com.music.bitchord.ui.screens.QualityTarget.WIFI) },
+        )
+        com.music.bitchord.ui.screens.RowDivider()
+        com.music.bitchord.ui.screens.SettingsRow(
+            icon = Icons.Rounded.SignalCellularAlt,
+            title = stringResource(R.string.on_mobile_data),
+            badge = stringResource(R.string.in_use).takeIf { metered == true },
+            value = cellularQuality.audioQualityLabel(),
+            onClick = { onPickQuality(com.music.bitchord.ui.screens.QualityTarget.CELLULAR) },
+        )
+        com.music.bitchord.ui.screens.RowDivider()
         com.music.bitchord.ui.screens.SettingsRow(
             title = stringResource(R.string.source),
             subtitle = stringResource(R.string.sources_subtitle),
@@ -66,22 +76,6 @@ internal fun PlaybackBasicsSettings(
             trailing = {
                 Switch(checked = offlineOn, onCheckedChange = AppSettings::setOfflineMode)
             },
-        )
-        com.music.bitchord.ui.screens.RowDivider()
-        com.music.bitchord.ui.screens.SettingsRow(
-            icon = Icons.Rounded.Wifi,
-            title = stringResource(R.string.on_wifi),
-            badge = stringResource(R.string.in_use).takeIf { metered == false },
-            value = wifiQuality.audioQualityLabel(),
-            onClick = { onPickQuality(com.music.bitchord.ui.screens.QualityTarget.WIFI) },
-        )
-        com.music.bitchord.ui.screens.RowDivider()
-        com.music.bitchord.ui.screens.SettingsRow(
-            icon = Icons.Rounded.SignalCellularAlt,
-            title = stringResource(R.string.on_mobile_data),
-            badge = stringResource(R.string.in_use).takeIf { metered == true },
-            value = cellularQuality.audioQualityLabel(),
-            onClick = { onPickQuality(com.music.bitchord.ui.screens.QualityTarget.CELLULAR) },
         )
         com.music.bitchord.ui.screens.RowDivider()
         com.music.bitchord.ui.screens.SettingsRow(
@@ -134,52 +128,5 @@ internal fun PlaybackBasicsSettings(
                 )
             },
         )
-    }
-
-    com.music.bitchord.ui.screens.SettingsGroup(header = "Output") {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.output_precision),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            com.music.bitchord.ui.screens.SegmentedControl(
-                options = OutputPcmMode.entries.map(OutputPcmMode::label),
-                selectedIndex = OutputPcmMode.entries.indexOf(outputPcmMode),
-                onSelect = { AppSettings.setOutputPcmMode(OutputPcmMode.entries[it]) },
-            )
-        }
-        com.music.bitchord.ui.screens.RowDivider()
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = "DSD output",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            com.music.bitchord.ui.screens.SegmentedControl(
-                options = DsdOutputMode.entries.map(DsdOutputMode::label),
-                selectedIndex = DsdOutputMode.entries.indexOf(dsdOutputMode),
-                onSelect = { AppSettings.setDsdOutputMode(DsdOutputMode.entries[it]) },
-            )
-            Text(
-                text = if (bitPerfect || outputDriver == com.music.bitchord.playback.audio.drivers.OutputDriver.USB_EXCLUSIVE) {
-                    "SACD ISO: ${dsdOutputMode.label} requested. Unsupported DAC formats fail closed."
-                } else {
-                    "PCM fallback. Packed DoP/raw DSD requires Bit-perfect or USB Exclusive."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }

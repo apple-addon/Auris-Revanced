@@ -4377,6 +4377,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        // The network coming back is the other moment the Apple pages may be
+        // short of their catalogue: at launch the addon is often asked before
+        // Wi-Fi is up, the lookup fails, and Home drew only what was on the
+        // device. Retry whatever was drawn without Apple's answer.
+        viewModelScope.launch {
+            AppSettings.networkRecovered.collect {
+                val locator = com.music.bitchord.data.apple.AppleManifestLocator
+                if (locator.isInstalledKnown() == true && _home.value !is UiState.Error) return@collect
+                locator.invalidate()
+                if (!locator.isInstalled()) return@collect
+                loadHome()
+                if (_appleLibrary.value is UiState.Error) loadAppleLibrary()
+                if (_appleRadio.value is UiState.Error) loadAppleRadio()
+                if (_appleBrowse.value is UiState.Error) loadAppleBrowse(refresh = true)
+            }
+        }
         // Adding (or switching on) the Apple Music addon used to leave Home,
         // Library, Radio and New on "Install an Apple Music manifest" until
         // Retry was tapped. A change to the enabled addons now clears the

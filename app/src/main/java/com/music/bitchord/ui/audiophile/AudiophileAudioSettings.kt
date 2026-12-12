@@ -148,14 +148,14 @@ fun AudiophileAudioSettingsScreen(
     // editable, even while the hardware is disconnected.
     val profile = route?.outputProfileOrDefault(uiState.selectedProfileId)
     val title = when (uiState.page) {
-        AudiophileAudioPage.HOME -> "Audio"
+        AudiophileAudioPage.HOME -> "Audiophiles"
         AudiophileAudioPage.AUDIO_INFO -> "Audio Info"
-        AudiophileAudioPage.CROSSFADE_FADE_GAPLESS -> "Crossfade, Fade, and Gapless"
-        AudiophileAudioPage.REPLAY_GAIN -> "Replay Gain (RG)"
-        AudiophileAudioPage.AUDIO_FOCUS -> "Audio Focus"
+        AudiophileAudioPage.CROSSFADE_FADE_GAPLESS -> "Fades & Gapless"
+        AudiophileAudioPage.REPLAY_GAIN -> "Replay Gain"
+        AudiophileAudioPage.AUDIO_FOCUS -> "Calls & Interruptions"
         AudiophileAudioPage.EQUALIZER -> "Equalizer Settings"
         AudiophileAudioPage.RESAMPLER -> "Resampler & Dither"
-        AudiophileAudioPage.DIRECT_VOLUME_CONTROL -> "Direct Volume Control (DVC)"
+        AudiophileAudioPage.DIRECT_VOLUME_CONTROL -> "Volume Control (DVC)"
         AudiophileAudioPage.OUTPUTS -> "Audio Outputs"
         AudiophileAudioPage.OUTPUT_ROUTE -> when {
             route == null -> "Audio Outputs"
@@ -421,81 +421,87 @@ internal fun AudiophileHomePage(
     onOpenPowerampEq: () -> Unit = {},
     onOpenHibyMseb: () -> Unit = {},
 ) {
+    // Where the sound goes first, then what changes it, then how songs
+    // join, then the pages nobody opens twice.
     AudiophilePageList(modifier = Modifier.fillMaxSize()) {
-        item {
-            AudioSettingsGroupCard(header = "Audio") {
-                AudioSettingNavRow(
-                    title = "Audio Info",
-                    subtitle = "Detailed info about the audio processing and live pipeline telemetry. " +
-                        "Also available by long-press on the player meta badge.",
-                    onClick = navigation.onOpenAudioInfo,
-                    showChevron = false,
-                )
-                AudioSettingNavRow(
-                    title = "Crossfade, Fade, and Gapless",
-                    subtitle = "Crossfade options, fade type and length, gapless",
-                    onClick = navigation.onOpenCrossfadeFadeGapless,
-                    showChevron = false,
-                )
-                AudioSettingNavRow(
-                    title = "Replay Gain (RG)",
-                    subtitle = "Enable RG, set source, preamp values",
-                    onClick = navigation.onOpenReplayGain,
-                    showChevron = false,
-                )
-                AudioSettingNavRow(
-                    title = "Audio Focus",
-                    subtitle = "Pause, resume and duck volume on calls, notifications and start",
-                    onClick = navigation.onOpenAudioFocus,
-                    showChevron = false,
-                )
-                AudioSettingNavRow(
-                    title = "Equalizer",
-                    subtitle = "Poweramp EQ hub, tone, compressor, reverb, AutoEQ",
-                    onClick = onOpenPowerampEq,
-                    showChevron = false,
-                )
-                AudioSettingNavRow(
-                    title = "HiBy MSEB & Spatial",
-                    subtitle = "10-axis MSEB tuning and HiBy spatial plugins",
-                    onClick = onOpenHibyMseb,
-                    showChevron = false,
-                )
-                AudioSettingNavRow(
-                    title = "Resampler & Dither",
-                    subtitle = "SoX VHQ resampler cutoff, phase, target rate and integer dither",
-                    onClick = navigation.onOpenResampler,
-                    showChevron = false,
-                )
-                AudioSettingNavRow(
-                    title = "Direct Volume Control (DVC)",
-                    subtitle = "DVC options, UAC2 hardware volume, DVC for Bluetooth",
-                    onClick = navigation.onOpenDirectVolumeControl,
-                    showChevron = false,
-                )
-            }
-        }
         item {
             AudioSettingsGroupCard(header = "Output") {
                 AudioSettingNavRow(
                     title = "Audio Outputs",
-                    subtitle = "Wired headset, speaker, Bluetooth, USB DAC, Chromecast and other outputs",
+                    subtitle = "USB DAC, wired, Bluetooth, speaker and Chromecast, each with its own profile; DSD output",
                     onClick = navigation.onOpenOutputs,
                     showChevron = false,
                 )
                 AudioSettingNavRow(
                     title = "Bit Perfect",
-                    subtitle = "64-bit audio pipeline, follow track sample rate, DSD, Perfect Bit Perfect",
+                    subtitle = "Bit Perfect mode, 64-bit pipeline, sample rate, DSD",
                     onClick = navigation.onOpenBitPerfect,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "Volume Control (DVC)",
+                    subtitle = "DAC hardware volume, Bluetooth absolute volume, headroom",
+                    onClick = navigation.onOpenDirectVolumeControl,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "Resampler & Dither",
+                    subtitle = "Output sample rate, SoX filter, dither",
+                    onClick = navigation.onOpenResampler,
                     showChevron = false,
                 )
             }
         }
         item {
-            AudioSettingsGroupCard(header = "Other") {
+            AudioSettingsGroupCard(header = "Sound") {
+                AudioSettingNavRow(
+                    title = "Equalizer",
+                    subtitle = "EQ presets and bands, bass & treble, compressor, reverb, AutoEQ",
+                    onClick = onOpenPowerampEq,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "Sound Character",
+                    subtitle = "Shape the sound by character (warmth, air, bass) and spatial effects",
+                    onClick = onOpenHibyMseb,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "Replay Gain",
+                    subtitle = "Even out loudness between songs and albums",
+                    onClick = navigation.onOpenReplayGain,
+                    showChevron = false,
+                )
+            }
+        }
+        item {
+            AudioSettingsGroupCard(header = "Playback") {
+                AudioSettingNavRow(
+                    title = "Fades & Gapless",
+                    subtitle = "Fade on skip, pause and seek; gapless; silence between songs",
+                    onClick = navigation.onOpenCrossfadeFadeGapless,
+                    showChevron = false,
+                )
+                AudioSettingNavRow(
+                    title = "Calls & Interruptions",
+                    subtitle = "Pause or lower the music for calls, notifications and navigation",
+                    onClick = navigation.onOpenAudioFocus,
+                    showChevron = false,
+                )
+            }
+        }
+        item {
+            AudioSettingsGroupCard(header = "Info & advanced") {
+                AudioSettingNavRow(
+                    title = "Audio Info",
+                    subtitle = "What is playing and how: source, processing and output, live. " +
+                        "Also a long-press on the player's quality badge",
+                    onClick = navigation.onOpenAudioInfo,
+                    showChevron = false,
+                )
                 AudioSettingNavRow(
                     title = "Advanced Tweaks",
-                    subtitle = "Volume levels, USB quirks, audio focus force, preset resets",
+                    subtitle = "Volume steps, MusicFX, thread priority, preset resets",
                     onClick = navigation.onOpenAdvancedTweaks,
                     showChevron = false,
                 )

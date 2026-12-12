@@ -9,6 +9,7 @@ import com.music.bitchord.data.model.ArtistCredit
 import com.music.bitchord.data.model.CreditSegment
 import com.music.bitchord.data.model.creditSegments
 import com.music.bitchord.ui.motion.AppMotion
+import com.music.bitchord.ui.motion.pressFeedback
 import com.music.bitchord.ui.motion.rememberMotionMode
 import com.music.bitchord.ui.motion.rememberDecorativeMotionEnabled
 import com.music.bitchord.sharedui.resources.*
@@ -512,6 +513,9 @@ private const val QUALITY_BADGE_ALPHA = 0.82f
  */
 val LocalRenditionSwitch = compositionLocalOf<((Boolean) -> Unit)?> { null }
 
+/** Opens the Audio Pipeline over the player: what a hold on the quality badge does. */
+val LocalOpenAudioPipeline = compositionLocalOf<(() -> Unit)?> { null }
+
 /**
  * The quality badge between the timestamps — "Lossless", "Hi-Res", a loading
  * shimmer while a lossless source is still being looked for.
@@ -544,8 +548,6 @@ internal fun PlaybackQualityLabel(
     // should keep saying "loading" through that stretch rather than going
     // blank only to possibly say "loading" again a moment later.
     val racingLossless by NerdStats.racingLossless.collectAsStateWithLifecycle()
-    // The stats behind the badge. A hold opens them; a tap switches.
-    var details by remember { mutableStateOf(false) }
     // The rendition switch. The cue sits after the badge, because the badge
     // itself says what is playing and the cue says that there is another
     // answer to ask for — two different claims, and the cue only appears when
@@ -557,22 +559,19 @@ internal fun PlaybackQualityLabel(
     val renditionSwitchable = switchRendition != null &&
         (nerdStats?.isDolbyAtmos == true ||
             (song.atmosAvailable && nerdStats?.isLossless == true))
+    // A tap switches the rendition (Dolby Atmos <-> lossless) where there is
+    // another one; a hold opens the Audio Pipeline. No stats card any more.
+    val openPipeline = LocalOpenAudioPipeline.current
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Row(
-            modifier = Modifier.then(
-                if (renditionSwitchable) {
-                    Modifier.combinedClickable(
-                        onClick = {
-                            // The badge states what is playing; the tap asks
-                            // for the other mix of the same recording, at the
-                            // same position.
-                            switchRendition?.invoke(nerdStats?.isDolbyAtmos != true)
-                        },
-                        onLongClick = { if (nerdStats != null) details = true },
-                    )
-                } else {
-                    Modifier.clickable(enabled = nerdStats != null) { details = true }
+            modifier = Modifier.combinedClickable(
+                enabled = renditionSwitchable || openPipeline != null,
+                onClick = {
+                    // The badge states what is playing; the tap asks for the
+                    // other mix of the same recording, at the same position.
+                    if (renditionSwitchable) switchRendition?.invoke(nerdStats?.isDolbyAtmos != true)
                 },
+                onLongClick = openPipeline,
             ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -592,16 +591,6 @@ internal fun PlaybackQualityLabel(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 2.dp),
                 )
-            }
-        }
-        val measured = nerdStats
-        if (details && measured != null) {
-            Popup(
-                onDismissRequest = { details = false },
-                alignment = Alignment.BottomCenter,
-                offset = IntOffset(0, -QUALITY_CARD_OFFSET_PX),
-            ) {
-                QualityDetailsCard(stats = measured)
             }
         }
     }
@@ -658,8 +647,7 @@ private fun Modifier.qualityBadgeGestures(
     }
 }
 
-/** How far above the bottom of the screen the quality card sits. */
-private const val QUALITY_CARD_OFFSET_PX = 260
+
 
 /**
  * Stats for nerds, on the foot of the sleeve: the measured stream, and under
@@ -1399,11 +1387,12 @@ private fun TransportGlyph(
         targetValue = if (enabled) 1f else 0.3f,
         label = "transportAlpha",
     )
+    val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .size(touchSize)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interaction,
                 indication = null,
                 enabled = enabled,
             ) {
@@ -1414,6 +1403,7 @@ private fun TransportGlyph(
     ) {
         val glyphModifier = Modifier
             .size(size)
+            .pressFeedback(interaction)
             .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier)
         when {
             shape != null -> {
@@ -1426,7 +1416,9 @@ private fun TransportGlyph(
                     val motionMode = rememberMotionMode()
                     val pause by animateFloatAsState(
                         targetValue = if (shape == TransportShape.PAUSE) 1f else 0f,
-                        animationSpec = AppMotion.tween(motionMode, fullMs = 220, reducedMs = 140),
+                        // A spring: tapped twice fast, the morph turns
+                        // round where it is instead of jumping to restart.
+                        animationSpec = com.music.bitchord.ui.motion.MotionSpec.lively(motionMode),
                         label = "transportShape",
                     )
                     Box(
@@ -1452,7 +1444,7 @@ private fun TransportGlyph(
                                     val s = 1f + 0.14f * pause
                                     scaleX = s
                                     scaleY = s
-                                    this.alpha = 1f - pause
+                                    this.alpha = (1f - pause).coerceIn(0f, 1f)
                                 },
                         )
                         TransportShapeGlyph(
@@ -1466,7 +1458,7 @@ private fun TransportGlyph(
                                     val s = 0.86f + 0.14f * pause
                                     scaleX = s
                                     scaleY = s
-                                    this.alpha = pause
+                                    this.alpha = pause.coerceIn(0f, 1f)
                                 },
                         )
                     }

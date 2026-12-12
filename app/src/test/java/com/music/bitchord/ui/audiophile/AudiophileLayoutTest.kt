@@ -41,20 +41,24 @@ class AudiophileLayoutTest {
     }
 
     @Test
-    fun `home uses reference order without section headings or quality control`() {
+    fun `home lists pages under output, sound, playback and advanced`() {
         showScreen(AudiophileAudioPage.HOME)
 
         val titles = listOf(
-            "Audio Info",
-            "Crossfade, Fade, and Gapless",
-            "Replay Gain (RG)",
-            "Audio Focus",
-            "Equalizer",
-            "HiBy MSEB & Spatial",
-            "Resampler & Dither",
-            "Direct Volume Control (DVC)",
+            "OUTPUT",
             "Audio Outputs",
             "Bit Perfect",
+            "Volume Control (DVC)",
+            "Resampler & Dither",
+            "SOUND",
+            "Equalizer",
+            "Sound Character",
+            "Replay Gain",
+            "PLAYBACK",
+            "Fades & Gapless",
+            "Calls & Interruptions",
+            "INFO & ADVANCED",
+            "Audio Info",
             "Advanced Tweaks",
         )
         val tops = titles.map { title ->
@@ -62,9 +66,6 @@ class AudiophileLayoutTest {
         }
         assertEquals(tops.sorted(), tops)
         compose.onNodeWithText("Quality Options").assertDoesNotExist()
-        listOf("Audiophile", "Playback", "Processing", "Output & device").forEach { heading ->
-            compose.onNodeWithText(heading).assertDoesNotExist()
-        }
 
         compose.onNodeWithText("Audio Info").performClick()
         assertEquals(AudiophileAudioPage.AUDIO_INFO, uiState.page)
@@ -77,7 +78,9 @@ class AudiophileLayoutTest {
         compose.onNodeWithText("Quality Options").assertDoesNotExist()
         compose.onNodeWithText("Reference Mode").assertDoesNotExist()
         compose.onNodeWithText("USB Volume Lock").assertDoesNotExist()
-        compose.onNodeWithText("Volume Levels").assertExists()
+        // Volume Levels and Volume steps were two rows for one value.
+        compose.onNodeWithText("Volume Levels").assertDoesNotExist()
+        compose.onNodeWithText("Volume steps").assertExists()
     }
 
     @Test
@@ -173,11 +176,12 @@ class AudiophileLayoutTest {
         )
         showScreen(AudiophileAudioPage.OUTPUT_PROFILE)
 
-        compose.onNodeWithText("Float32 Sample Format").performClick()
+        // No format choice exists: every output plays the song at its own depth.
+        compose.onNodeWithText("Float32 Sample Format").assertDoesNotExist()
 
         val speaker = settings.outputs.first { it.id == AudioOutputRouteId.HI_RES }
             .profiles.first { it.id == "speaker" }
-        assertEquals(OutputSampleFormat.FLOAT_32, speaker.sampleFormat)
+        assertEquals(OutputSampleFormat.AUTO, speaker.sampleFormat)
         assertTrue(speaker.noDvc)
         assertEquals(OutputDriver.AUDIO_TRACK, settings.outputDriver)
     }
@@ -205,7 +209,7 @@ class AudiophileLayoutTest {
         compose.onNodeWithText("USB Exclusive").assertDoesNotExist()
         compose.onNodeWithText("DSD Remastering").assertDoesNotExist()
         compose.onNodeWithText("Perfect Bit Perfect").assertDoesNotExist()
-        compose.onNodeWithText("Float32 Sample Format").assertExists()
+        compose.onNodeWithText("Float32 Sample Format").assertDoesNotExist()
     }
 
     @Test
@@ -238,7 +242,7 @@ class AudiophileLayoutTest {
                 )
             }
         }
-        compose.onNodeWithText("HiBy MSEB & Spatial").performClick()
+        compose.onNodeWithText("Sound Character").performClick()
         assertTrue(opened)
     }
 

@@ -239,6 +239,19 @@ android {
          * build is interpreted and verified at runtime and says little about
          * either. `./gradlew installDevBenchmark`.
          */
+        /*
+         * The everyday install: the release build's runtime (R8, not
+         * debuggable, so ART compiles it fully) signed with the debug key under
+         * the debug app's own package, so it installs over a debug build and
+         * keeps its data. A debuggable app runs with ART's optimisations held
+         * back, and on a Snapdragon 680 that alone was most of a scroll's
+         * missed frames (trace, 2026-12-11). `./gradlew assembleDevFast`.
+         */
+        create("fast") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
         create("benchmark") {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
@@ -254,13 +267,18 @@ android {
         resources {
             // SMBJ's BouncyCastle and jspecify both ship this descriptor.
             excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            // BouncyCastle's post-quantum (Picnic) tables and certificate-path
+            // messages, ~1.2 MB. Only its pqc and x509 code reads them, and
+            // R8 drops that code: SMBJ uses org.bouncycastle.crypto alone
+            // (see proguard-rules.pro).
+            excludes += "org/bouncycastle/pqc/**"
+            excludes += "org/bouncycastle/x509/**"
         }
         jniLibs {
             // Compress .so inside the APK (extractNativeLibs=true) so the
             // download is far smaller; they are extracted once at install.
             // The big win is libonnxruntime.so (~27 MB stored -> ~10 MB).
             useLegacyPackaging = true
-            keepDebugSymbols += setOf("**/libauriscore.so", "**/libhibyservice.so")
         }
     }
     androidResources {
@@ -436,6 +454,9 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    // Names each composable in system traces (Perfetto), debug builds only.
+    debugImplementation("androidx.compose.runtime:runtime-tracing:1.10.5")
+    debugImplementation("androidx.tracing:tracing-perfetto-binary:1.0.0")
 
     // ---- Media playback: Media3 / ExoPlayer ----
     implementation("androidx.media3:media3-exoplayer:1.11.0")
@@ -619,7 +640,7 @@ val verifyNativeContracts = tasks.register<org.gradle.api.tasks.Exec>("verifyNat
     environment("PYTHONDONTWRITEBYTECODE", "1")
     inputs.file(script)
     inputs.files(rootProject.fileTree("app/src/main/jniLibs") { include("**/*.so") })
-    inputs.files(rootProject.fileTree("app/src/main/assets") { include("Plugins/**/*.so", "reference/*.apk") })
+    inputs.files(rootProject.fileTree("app/src/main/assets") { include("Plugins/**/*.so") })
     inputs.files(rootProject.fileTree("app/src/main/cpp") { include("**/CMakeLists.txt") })
     inputs.file(rootProject.file("audio/decent-usb-audio-driver/src/main/jni/CMakeLists.txt"))
     inputs.file(rootProject.file("docs/native_audit/provenance.json"))

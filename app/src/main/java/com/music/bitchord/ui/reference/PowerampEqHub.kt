@@ -223,10 +223,10 @@ private fun PowerampProcessingBanner(
         ) {
             Text(
                 text = when (processing) {
-                    PowerampProcessingState.LIVE -> "Live processing · UNIFIED_MASTER"
-                    PowerampProcessingState.ARMED -> "Armed · UNIFIED_MASTER"
+                    PowerampProcessingState.LIVE -> "Live processing"
+                    PowerampProcessingState.ARMED -> "Ready"
                     PowerampProcessingState.SAVED_ONLY -> "Saved only · PURE_BIT_PERFECT"
-                    PowerampProcessingState.UNAVAILABLE -> "Saved only · PAWS not in graph"
+                    PowerampProcessingState.UNAVAILABLE -> "Saved only · equalizer not running"
                 },
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
@@ -236,11 +236,11 @@ private fun PowerampProcessingBanner(
                     PowerampProcessingState.LIVE ->
                         "Applied by the running audio engine; changes take effect immediately."
                     PowerampProcessingState.ARMED ->
-                        "PAWS is loaded but not streaming yet; changes apply when playback starts."
+                        "The equalizer is ready; changes apply when playback starts."
                     PowerampProcessingState.SAVED_ONLY ->
                         "Bit-perfect bypasses DSP in this mode; values are stored but not processed."
                     PowerampProcessingState.UNAVAILABLE ->
-                        "The HiBy-only topology does not run PAWS EQ; values are stored but not processed."
+                        "This output does not run the equalizer; values are saved but not applied."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 3,
@@ -290,7 +290,7 @@ fun PowerampEqLauncherTile(
                 tint = MaterialTheme.colorScheme.primary,
             )
             Column(modifier = Modifier.weight(1f)) {
-                Text("Poweramp EQ Hub", style = MaterialTheme.typography.titleMedium)
+                Text("Equalizer", style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = buildString {
                         append(selectedPresetName)

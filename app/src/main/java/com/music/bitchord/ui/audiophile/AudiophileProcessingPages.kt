@@ -117,7 +117,7 @@ fun ResamplerSettingsPage(
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
         item {
             Text(
-                text = "SoX VHQ runs live at L6, after EQ, tone, MSEB, spatial, reverb, " +
+                text = "SoX VHQ runs live at L6, after EQ, tone, sound character, spatial, reverb, " +
                     "compressor and the true-peak limiter, and before integer quantization. " +
                     "Bypass keeps the source rate and modifies zero bits.",
                 style = MaterialTheme.typography.bodySmall,
@@ -355,7 +355,7 @@ private fun EqualizerBehaviourSection(settings: EqualizerSettingsState, callback
         AudiophileSwitchRow(
             label = "Smooth equalizer/tone gains",
             subtitle = "Automatically reduce Equalizer/Tone band gains near maximum volume to avoid " +
-                "overloading (PAWS engine). The Auris engine always keeps headroom for boosts.",
+                "overloading. The Auris engine always keeps headroom for boosts.",
             checked = settings.smoothGains,
             onCheckedChange = callbacks.onSmoothGainsChange,
         )

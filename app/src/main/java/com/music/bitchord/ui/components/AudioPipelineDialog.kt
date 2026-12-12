@@ -76,9 +76,6 @@ import com.music.bitchord.playback.dsd.DsdFilter
 import com.music.bitchord.playback.dsd.DsdFormat
 import com.music.bitchord.playback.audio.drivers.DsdOutputMode
 import com.music.bitchord.playback.reference.AurisAudioOutputProvider
-import com.music.bitchord.playback.reference.ReferenceEngineLoader
-import com.music.bitchord.ui.policy.AudioPipelineExtension
-import com.music.bitchord.ui.policy.buildAudioPipelineExtension
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -239,11 +236,6 @@ fun AudioPipelineDialog(
     val loudnessNormalization by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
     val singLevel by AppSettings.singLevel.collectAsStateWithLifecycle()
     val dsdOutputMode by AppSettings.dsdOutputMode.collectAsStateWithLifecycle()
-    val qualityOptions by AppSettings.qualityOptions.collectAsStateWithLifecycle()
-    val referenceMode by AppSettings.referenceEngineMode.collectAsStateWithLifecycle()
-    val providerAxes by AppSettings.providerAxes.collectAsStateWithLifecycle()
-    val engineSnapshot by ReferenceEngineLoader.status.collectAsStateWithLifecycle()
-    val nativeOutput by AurisAudioOutputProvider.nativeOutputTelemetry.collectAsStateWithLifecycle()
 
     // The endpoint owns its frame/xrun counters. Poll them only while this
     // dialog is visible; no background telemetry loop lives in the player.
@@ -740,19 +732,6 @@ fun AudioPipelineDialog(
                 }
             }
 
-            // Preserve the original five-stage readout and append the native
-            // facts rather than replacing them with a second pipeline UI.
-            AudioPipelineExtension(
-                model = buildAudioPipelineExtension(
-                    qualityOptions = qualityOptions,
-                    mode = referenceMode,
-                    engines = engineSnapshot,
-                    fidelityDeductions = fidelity.deductions,
-                    nativeOutput = nativeOutput,
-                ),
-                provider = providerAxes.ui,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            )
         }
     }
 }

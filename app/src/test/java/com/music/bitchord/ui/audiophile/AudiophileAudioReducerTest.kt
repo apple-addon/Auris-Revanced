@@ -51,8 +51,7 @@ class AudiophileAudioReducerTest {
         assertFloat(-2f, state.bitPerfect.dsdRemasterGainDb)
         assertFalse(state.bitPerfect.perfectBitPerfectEnabled)
         assertFalse(state.bitPerfect.dsdRemaster48kFamilyEnabled)
-        assertFalse(state.advancedTweaks.referenceModeEnabled)
-        assertEquals(ReferenceMode.POWERAMP, state.advancedTweaks.referenceMode)
+        assertFalse(state.advancedTweaks.pauseOnVolume)
         assertEquals(0, state.advancedTweaks.volumeSteps)
         assertFalse(state.advancedTweaks.musicFxEnabled)
         assertFalse(state.advancedTweaks.usbVolumeLockEnabled)
@@ -70,7 +69,7 @@ class AudiophileAudioReducerTest {
             ),
             replayGain = ReplayGainState(source = ReplayGainSource.TRACK, rgPreampDb = 7f),
             resampler = ResamplerSettingsState(type = ResamplerType.SOX, dither = DitherMode.SHIBATA),
-            advancedTweaks = AdvancedTweaksState(referenceModeEnabled = true),
+            advancedTweaks = AdvancedTweaksState(pauseOnVolume = true),
         )
         val reset = AudiophileAudioReducer.resetSection(
             original,
@@ -97,7 +96,7 @@ class AudiophileAudioReducerTest {
             resampler = ResamplerSettingsState(type = ResamplerType.SOX),
             directVolumeControl = DirectVolumeControlState(dvcEnabled = false),
             bitPerfect = BitPerfectSettingsState(pipeline64Enabled = true),
-            advancedTweaks = AdvancedTweaksState(referenceModeEnabled = true),
+            advancedTweaks = AdvancedTweaksState(pauseOnVolume = true),
         )
         val sections = AudiophileSettingsSection.entries.filterNot {
             it == AudiophileSettingsSection.OUTPUTS || it == AudiophileSettingsSection.QUALITY_OPTIONS
@@ -186,20 +185,18 @@ class AudiophileAudioReducerTest {
     fun advancedSelectorStepsAndMusicFxAreIndependent() {
         val original = AudiophileAudioState(
             advancedTweaks = AdvancedTweaksState(
-                referenceModeEnabled = true,
+                pauseOnVolume = true,
                 usbVolumeLockEnabled = true,
                 volumeLevels = 100,
             ),
         )
         val changed = AudiophileAudioReducer.updateAdvancedTweaks(original) {
             it.copy(
-                referenceMode = ReferenceMode.HYBRID,
                 volumeSteps = 64,
                 musicFxEnabled = true,
             )
         }
-        assertTrue(changed.advancedTweaks.referenceModeEnabled)
-        assertEquals(ReferenceMode.HYBRID, changed.advancedTweaks.referenceMode)
+        assertTrue(changed.advancedTweaks.pauseOnVolume)
         assertEquals(100, changed.advancedTweaks.volumeLevels)
         assertEquals(64, changed.advancedTweaks.volumeSteps)
         assertTrue(changed.advancedTweaks.musicFxEnabled)
@@ -208,7 +205,7 @@ class AudiophileAudioReducerTest {
             it.copy(volumeSteps = 999)
         }
         assertEquals(256, clamped.advancedTweaks.volumeSteps)
-        assertEquals(ReferenceMode.HYBRID, clamped.advancedTweaks.referenceMode)
+        assertTrue(clamped.advancedTweaks.pauseOnVolume)
         val reset = AudiophileAudioReducer.resetSection(
             clamped,
             AudiophileSettingsSection.ADVANCED_TWEAKS,
@@ -456,8 +453,8 @@ class AudiophileAudioReducerTest {
             onResetReverbPresets = { reverbResets += 1 },
         )
 
-        callbacks.advancedTweaks.onReferenceModeChange(ReferenceMode.BIT_PERFECT)
-        assertEquals(ReferenceMode.BIT_PERFECT, updated?.advancedTweaks?.referenceMode)
+        callbacks.advancedTweaks.onPauseOnVolumeChange(true)
+        assertEquals(true, updated?.advancedTweaks?.pauseOnVolume)
         callbacks.advancedTweaks.onResetEqualizerPresets()
         callbacks.advancedTweaks.onResetReverbPresets()
 

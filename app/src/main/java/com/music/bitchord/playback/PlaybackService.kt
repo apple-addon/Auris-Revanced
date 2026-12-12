@@ -131,21 +131,13 @@ import com.music.bitchord.ui.audiophile.ReplayGainSource as UiReplayGainSource
 import com.music.bitchord.ui.reference.MsebState
 import com.music.bitchord.ui.reference.PowerampEqState
 import com.music.bitchord.playback.reference.AurisAudioOutputProvider
-import com.music.bitchord.playback.reference.HibyNativeTrackWriter
 import com.music.bitchord.playback.reference.NativeLoadState
-import com.music.bitchord.playback.reference.NativeSettingState
 import com.music.bitchord.playback.reference.NativeStreamState
-import com.music.bitchord.playback.reference.ReferenceDiagnostics
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
 import com.music.bitchord.playback.reference.UnifiedAudioGraphRouter
-import com.music.bitchord.playback.reference.describe
 import com.music.bitchord.playback.reference.isNativeLoadFailure
-import com.music.bitchord.playback.reference.paws.PawsControlState
-import com.music.bitchord.playback.reference.paws.PawsEqBand
 import com.music.bitchord.playback.reference.paws.PawsTrace
 import com.music.bitchord.data.settings.AudioEngineMode
-import com.music.bitchord.data.settings.ReferenceEngineMode
-import com.music.bitchord.data.settings.UnifiedMasterTopology
 import com.music.bitchord.playback.cast.CastController
 import com.music.bitchord.playback.cast.CastPlayback
 import com.music.bitchord.playback.cast.CastSink
@@ -366,27 +358,6 @@ private fun Song.canStartStation(): Boolean =
     videoId.isNotBlank() &&
         !videoId.startsWith("content://") &&
         !videoId.startsWith("file://")
-
-/**
- * Background playback via Media3. A [MediaLibraryService] gives us the media
- * notification, lockscreen/Bluetooth controls, and Android Auto surface for
- * free; UI processes attach with a MediaController.
- *
- * Queue items carry a `bitchord://watch?v=<videoId>` URI. The actual stream
- * URL is resolved lazily by [ResolvingDataSource] the moment ExoPlayer opens
- * the item — stream URLs expire after a few hours, so resolving at play time
- * (on Media3's loader thread, hence runBlocking is safe) keeps queues valid.
- *
- * A single ExoPlayer owns the queue and backs the session for the service's
- * whole life; [CrossfadeController] rides on top of it as volume automation.
- */
-@UnstableApi
-private data class PawsControlInput(
-    val eq: PowerampEqState,
-    val mseb: MsebState,
-    val pawsState: NativeLoadState,
-    val selfTest: Boolean = false,
-)
 
 class PlaybackService : MediaLibraryService() {
 
@@ -849,6 +820,7 @@ class PlaybackService : MediaLibraryService() {
                 if (player != null) {
                     ensureUsbPermission()
                     exclusiveUsb.setWanted(exclusiveUsbWanted())
+                    endBlendIfBlocked()
                     publishExclusiveUsbAvailability()
                     return
                 }
@@ -870,6 +842,7 @@ class PlaybackService : MediaLibraryService() {
                 player != null
             ) {
                 exclusiveUsb.setWanted(exclusiveUsbWanted())
+                endBlendIfBlocked()
                 publishExclusiveUsbAvailability()
                 return
             }
@@ -927,10 +900,6 @@ class PlaybackService : MediaLibraryService() {
     private var liveOutputDriver: OutputDriver = OutputDriver.AUDIO_TRACK
 
     private var crossfade: CrossfadeController? = null
-    // PAWS owns one process-global PCM graph. Never feed it both halves of a
-    // blend; the listener's fade choices remain persisted and resume on exit.
-    private var crossfadeBeforePaws: Int? = null
-    private var smartFadeBeforePaws: Boolean? = null
 
     /**
      * What the players currently in hand were built for.
@@ -1477,28 +1446,7 @@ class PlaybackService : MediaLibraryService() {
             // leave the listener on a stopped player. Re-open the same track
             // as lossless once, at the same position.
             if (recoverAtmosRendition("playback error ${error.errorCodeName}")) return
-            // Native graph/ABI/format failures cannot be repaired by deleting a
-            // stream cache or skipping a valid song. Preserve their exact state.
             val exoPlayer = player ?: return
-            val snapshot = ReferenceEngineLoader.status.value
-            // No Quality Options gate: in UNIFIED_MASTER a real native failure
-            // is preserved verbatim, and PURE_BIT_PERFECT has no native graph.
-            val nativeFailure = AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
-                when (AppSettings.referenceEngineMode.value) {
-                ReferenceEngineMode.POWERAMP ->
-                    snapshot.paws.state.isNativeLoadFailure() || snapshot.pawsOutput.state == NativeStreamState.FAILED
-                ReferenceEngineMode.HIBY ->
-                    snapshot.hiby.state.isNativeLoadFailure() || snapshot.hibyOutput.state == NativeStreamState.FAILED
-                ReferenceEngineMode.HYBRID ->
-                    snapshot.paws.state.isNativeLoadFailure() || snapshot.hiby.state.isNativeLoadFailure() ||
-                        snapshot.pawsOutput.state == NativeStreamState.FAILED || snapshot.hibyOutput.state == NativeStreamState.FAILED
-                ReferenceEngineMode.BIT_PERFECT -> false
-            }
-            if (nativeFailure) {
-                exoPlayer.playWhenReady = false
-                TrackLog.w("AUDIO_OUT", ReferenceEngineLoader.telemetrySummary(), about = exoPlayer.currentMediaItem?.mediaId)
-                return
-            }
             recoverFrom(error, exoPlayer)
         }
 
@@ -1823,7 +1771,7 @@ class PlaybackService : MediaLibraryService() {
         // it is never deferred onto ExoPlayer's audio thread. The 2-mode schema
         // decides (PURE bypasses, UNIFIED loads the engines its modules need).
         if (AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER) {
-            ReferenceEngineLoader.ensureLoaded(this, graphRouter.loadMode())
+            ReferenceEngineLoader.ensureLoaded(this, graphRouter.bitPerfectMode())
         }
         val (exoPlayer, sparePlayer) = createPlayers()
 
@@ -2400,6 +2348,7 @@ class PlaybackService : MediaLibraryService() {
                 loudnessB.setBlendTrim(trim)
             },
             versionSwapActive = { versionSwapJob?.isActive == true || upgradeFadeActive },
+            blendBlocked = ::crossfadeBlocked,
         ).also { controller ->
             // The Automix panel's preview. Installed here rather than at the
             // call site so that the handler always belongs to the controller
@@ -8443,6 +8392,13 @@ class PlaybackService : MediaLibraryService() {
                 ) {
                     private val logged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
+                    override fun onInputFormatChanged(
+                        formatHolder: androidx.media3.exoplayer.FormatHolder,
+                    ): androidx.media3.exoplayer.DecoderReuseEvaluation? {
+                        formatHolder.format?.let { (audioSink as? PrecisionAudioSink)?.noteDecoderInput(it) }
+                        return super.onInputFormatChanged(formatHolder)
+                    }
+
                     override fun supportsFormat(
                         mediaCodecSelector: MediaCodecSelector,
                         format: Format,
@@ -8479,6 +8435,28 @@ class PlaybackService : MediaLibraryService() {
                 eventListener,
                 out,
             )
+            // Media3's stock audio renderer (FLAC and other platform codecs),
+            // built with exactly the stock arguments, plus one hook: each new
+            // song's encoded format tells the sink the song's mastered depth.
+            val stock = out.indexOfFirst { it.javaClass == MediaCodecAudioRenderer::class.java }
+            if (stock >= 0) {
+                out[stock] = object : MediaCodecAudioRenderer(
+                    context,
+                    getCodecAdapterFactory(),
+                    mediaCodecSelector,
+                    enableDecoderFallback,
+                    eventHandler,
+                    eventListener,
+                    audioSink,
+                ) {
+                    override fun onInputFormatChanged(
+                        formatHolder: androidx.media3.exoplayer.FormatHolder,
+                    ): androidx.media3.exoplayer.DecoderReuseEvaluation? {
+                        formatHolder.format?.let { (audioSink as? PrecisionAudioSink)?.noteDecoderInput(it) }
+                        return super.onInputFormatChanged(formatHolder)
+                    }
+                }
+            }
             out.add(FfmpegAudioRenderer(eventHandler, eventListener, audioSink))
         }
 
@@ -8572,19 +8550,6 @@ class PlaybackService : MediaLibraryService() {
                 transition = transition,
                 loudness = loudness,
                 isolateLegacy = true,
-                audible = { transition === activeFilter },
-                // Every route the listener hears runs the 64-bit exact DSP
-                // (libaurisdsp) instead of the PAWS S16 tap: the speaker since
-                // 2c855b20, and the USB DAC too. The tap hands back 16-bit PCM
-                // at a fixed 48 kHz, which on the DAC played 44.1 kHz tracks
-                // 8.8% slow and 96 kHz ones at double speed.
-                speakerOutput = {
-                    graphRouter.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK ||
-                        graphRouter.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB ||
-                        graphRouter.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB ||
-                        // Cached monitor state only: this runs per audio block.
-                        usbDacMonitor.state.value.dac?.hasUsbPeripheral == true
-                },
             )
             return PrecisionAudioSink(
                 delegate = defaultSink,
@@ -8593,12 +8558,8 @@ class PlaybackService : MediaLibraryService() {
                 graphRouter = graphRouter,
                 preferredOutputEncodingProvider = { format ->
                     val route = graphRouter.currentRoute()
-                    if (route == UnifiedAudioGraphRouter.GraphRoute.CASCADE) {
-                        // S32_LE cascade: the delegate carries PCM32 to the HiBy
-                        // terminal (sampleBits=32, formatType=1).
-                        PcmEncoding.PCM_32BIT
-                    } else if (route == UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB ||
-                        route == UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB ||
+                    if (route == UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB ||
+                        route == UnifiedAudioGraphRouter.GraphRoute.DSP_TO_USB ||
                         usbDacAttached()
                     ) {
                         // Decent UAC2: the DAC's own highest integer depth —
@@ -8606,20 +8567,9 @@ class PlaybackService : MediaLibraryService() {
                         // descriptor check also covers the brief route
                         // transition during a PURE -> UNIFIED rebuild.
                         preferredUsbIntegerEncoding()
-                    } else if (route == UnifiedAudioGraphRouter.GraphRoute.HIBY_DIRECT) {
-                        // OtHiByTrackUtils has no verified float formatType;
-                        // only PCM16/24-packed/32 with formatType=1.
-                        PcmEncoding.PCM_16BIT
                     } else if (AppSettings.outputDriver.value in NATIVE_PCM_DRIVERS) {
                         // The native endpoints accept interleaved Float32 only.
                         PcmEncoding.PCM_FLOAT
-                    } else if (AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
-                        (AppSettings.referenceEngineMode.value == ReferenceEngineMode.HIBY ||
-                            AppSettings.referenceEngineMode.value == ReferenceEngineMode.HYBRID)
-                    ) {
-                        // OtHiByTrackUtils is configured for PCM16 in this
-                        // bridge; no float-as-integer format guessing.
-                        PcmEncoding.PCM_16BIT
                     } else {
                         resolvePreferredOutputEncoding(format)
                     }
@@ -8786,7 +8736,7 @@ class PlaybackService : MediaLibraryService() {
                 // mixer and would silently lose Android 14 bit-perfect.
                 sinkEncoding = when (graphRouter.currentRoute()) {
                     UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB,
-                    UnifiedAudioGraphRouter.GraphRoute.PAWS_TO_USB,
+                    UnifiedAudioGraphRouter.GraphRoute.DSP_TO_USB,
                     -> when (preferredUsbIntegerEncoding()) {
                         PcmEncoding.PCM_32BIT -> AudioFormat.ENCODING_PCM_32BIT
                         PcmEncoding.PCM_24BIT_PACKED -> AudioFormat.ENCODING_PCM_24BIT_PACKED
@@ -9031,12 +8981,6 @@ class PlaybackService : MediaLibraryService() {
         oldActive.removeListener(playbackListener)
         oldActive.removeAnalyticsListener(formatListener)
 
-        // New Media3 sinks have new owner tokens. Retire the old process-global
-        // endpoints before they configure, rather than reporting a false busy graph.
-        // closePcm() retires the current bridge generation (nativePawsClose(generation));
-        // the next openPcm starts a fresh generation with a fresh nativeRef.
-        runCatching { ReferenceEngineLoader.pawsHost?.closePcm() }
-        runCatching { HibyNativeTrackWriter.close() }
         configure()
         activeFilter = transitionFilterA
         spareFilter = transitionFilterB
@@ -9187,14 +9131,11 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * Decent UAC2 target depth. Auto follows the stream's own depth; an
-     * explicit USB profile format wins. Never float on the wire, and never a
+     * Decent UAC2 target depth: the
+     * song's own depth is the only rule. Never float on the wire, and never a
      * forced 24-bit padding of a 16-bit master.
      */
     private fun preferredUsbIntegerEncoding(): PcmEncoding {
-        val profileFormat = AppSettings.audiophileAudioState.value
-            .usbOutputProfile()
-            ?.sampleFormat
         if (usbDacAttached()) {
             // Auto means the source depth: never invent a 24-bit wire for a
             // 16-bit track, and never narrow a 24/32-bit one. The stream's own
@@ -9202,20 +9143,10 @@ class PlaybackService : MediaLibraryService() {
             val sourceBits = NerdStats.current.value?.bitDepth
                 ?: currentAudioInputFormat?.let { bitDepthOf(it.pcmEncoding) }
                 ?: 24
-            return when (profileFormat) {
-                com.music.bitchord.ui.audiophile.OutputSampleFormat.PCM_16 ->
-                    PcmEncoding.PCM_16BIT
-                com.music.bitchord.ui.audiophile.OutputSampleFormat.PCM_24,
-                com.music.bitchord.ui.audiophile.OutputSampleFormat.PCM_24_PACKED,
-                -> PcmEncoding.PCM_24BIT_PACKED
-                com.music.bitchord.ui.audiophile.OutputSampleFormat.PCM_32,
-                com.music.bitchord.ui.audiophile.OutputSampleFormat.FLOAT_32,
-                -> PcmEncoding.PCM_32BIT
-                else -> when {
-                    sourceBits >= 32 -> PcmEncoding.PCM_32BIT
-                    sourceBits >= 24 -> PcmEncoding.PCM_24BIT_PACKED
-                    else -> PcmEncoding.PCM_16BIT
-                }
+            return when {
+                sourceBits >= 32 -> PcmEncoding.PCM_32BIT
+                sourceBits >= 24 -> PcmEncoding.PCM_24BIT_PACKED
+                else -> PcmEncoding.PCM_16BIT
             }
         }
         val encodings = resolveActiveOutputDevice()?.encodings ?: IntArray(0)
@@ -9229,14 +9160,6 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun shouldEnableFloatOutput(): Boolean {
-        // HiBy's OtHiByTrackUtils accepts verified integer PCM only. Letting
-        // DefaultAudioSink convert the delegate target to Float32 makes the
-        // provider reject it and the track skip.
-        if (graphRouter.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.HIBY_DIRECT ||
-            graphRouter.currentRoute() == UnifiedAudioGraphRouter.GraphRoute.CASCADE
-        ) {
-            return false
-        }
         // Keep decoder output at Float32 even when a USB DAC is attached. A
         // 24-bit ALAC/FLAC must not be decoded to PCM16 before the sink sees
         // it; PrecisionAudioSink then quantizes the same samples to the USB
@@ -9272,44 +9195,28 @@ class PlaybackService : MediaLibraryService() {
         spare?.let(body)
     }
 
-    private fun applyPawsCrossfadeGuard() {
-        // Bit Perfect bypasses everything, crossfades included (two tracks
-        // mixed is not the decoder's output). In Hybrid the PAWS engine runs
-        // one native session, so it cannot carry two overlapping tracks.
-        val guard = AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT ||
-            graphRouter.moduleTopology() != UnifiedMasterTopology.HIBY_ONLY
-        if (guard) {
-            if (AppSettings.crossfadeSeconds.value != 0 || crossfade?.isTransitioning() == true) {
-                crossfadeBeforePaws = AppSettings.crossfadeSeconds.value
-                AppSettings.crossfadeSeconds.value = 0
-                crossfade?.onSkipRequested()
-            } else if (crossfadeBeforePaws == null) {
-                crossfadeBeforePaws = 0
-            }
-            if (AppSettings.smartFadeEnabled.value) {
-                smartFadeBeforePaws = true
-                AppSettings.smartFadeEnabled.value = false
-                crossfade?.onSkipRequested()
-            } else if (smartFadeBeforePaws == null) {
-                smartFadeBeforePaws = false
-            }
-            return
-        }
-        crossfadeBeforePaws?.let { saved ->
-            crossfadeBeforePaws = null
-            if (AppSettings.crossfadeSeconds.value == 0) AppSettings.crossfadeSeconds.value = saved
-        }
-        smartFadeBeforePaws?.let { saved ->
-            smartFadeBeforePaws = null
-            AppSettings.smartFadeEnabled.value = saved
-        }
-    }
+    /**
+     * Whether a crossfade or Automix blend must not start: Bit Perfect (two
+     * tracks mixed is not the decoder's output), or a USB DAC on the app's
+     * exclusive session. That session carries one stream at one song's own
+     * rate and depth; the standby player never claims it, so its half of a
+     * blend would have nowhere to go, and mixing two songs of different
+     * rates into it would need resampling. Every Android output (speaker,
+     * Bluetooth, wired, USB through Android) blends normally in Hybrid.
+     *
+     * Only read, never written into the listener's settings: their crossfade
+     * length and Automix choice stay as set and apply again on the next
+     * output that can carry a blend.
+     */
+    private fun crossfadeBlocked(): Boolean =
+        AppSettings.bitPerfect.value ||
+            AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT ||
+            exclusiveUsbWanted()
 
-    /** The 2-mode schema plus the engine module switches that route live PCM. */
-    private data class ModuleRouting(
-        val mode: AudioEngineMode,
-        val topology: UnifiedMasterTopology,
-    )
+    /** A blend already running when its output stops allowing one ends now. */
+    private fun endBlendIfBlocked() {
+        if (crossfade?.isTransitioning() == true && crossfadeBlocked()) crossfade?.onSkipRequested()
+    }
 
     private fun observeSettings() {
         var initialReferenceSettings = true
@@ -9320,19 +9227,13 @@ class PlaybackService : MediaLibraryService() {
             // UsbExclusiveArbiter handoff (with its 30 ms equal-power
             // cross-topology transition) and rebuilds the renderer so live PCM
             // is routed through that engine - never "Saved only".
-            combine(
-                AppSettings.audioEngineMode,
-                AppSettings.unifiedMasterTopology,
-            ) { mode, topology ->
-                // EQ/MSEB are purchased by the app-side exact cascade; toggling
-                // either must never reload an engine or rebuild the sink.
-                ModuleRouting(mode, topology)
-            }.distinctUntilChanged().collect { routing ->
-                val mode = routing.mode
+            // EQ/MSEB run in the app-side exact cascade; toggling either must
+            // never rebuild the sink, so only the mode itself is watched here.
+            AppSettings.audioEngineMode.collect { mode ->
                 PawsTrace.event(
                     "SETTINGS.ROUTE",
-                    "emit mode=$mode topology=${routing.topology} " +
-                        "loadMode=${graphRouter.loadMode()} initial=$initialReferenceSettings",
+                    "emit mode=$mode bitPerfect=${graphRouter.bitPerfectMode()} " +
+                        "initial=$initialReferenceSettings",
                 )
                 // Leaving PURE must release the app-managed request before the
                 // engine load below (seconds on a cold module). The settings
@@ -9344,7 +9245,7 @@ class PlaybackService : MediaLibraryService() {
                         // Module switches decide which real engines are needed;
                         // a switch that is ON loads its host before the
                         // reconfigure below routes live PCM through it.
-                        ReferenceEngineLoader.ensureLoaded(this@PlaybackService, graphRouter.loadMode())
+                        ReferenceEngineLoader.ensureLoaded(this@PlaybackService, graphRouter.bitPerfectMode())
                     } else {
                         ReferenceEngineLoader.bypass(bitPerfect = true)
                     }
@@ -9360,7 +9261,7 @@ class PlaybackService : MediaLibraryService() {
                 // the forced rebuild configures the new sink.
                 if (usbPathRequested()) ensureUsbPermission()
                 exclusiveUsb.setWanted(exclusiveUsbWanted())
-                applyPawsCrossfadeGuard()
+                endBlendIfBlocked()
                 graphRouter.currentRoute()
                 // Both players re-apply their focus handling to the rebuilt
                 // audio attributes.
@@ -9384,120 +9285,6 @@ class PlaybackService : MediaLibraryService() {
                     requestOutputReconfiguration(forceRebuild = true)
                 }
             }
-        }
-        scope.launch {
-            combine(
-                AppSettings.hibyFixedOutputRateHz,
-                AppSettings.dsdOutputMode,
-                AppSettings.hibyUsbVolumeLock,
-            ) { _, _, _ -> Unit }.collect {
-                // Only the HiBy native USB sink owns these output rules.
-                // Hybrid/CASCADE renders through Auris usbdevfs.
-                if (AppSettings.unifiedMasterTopology.value != UnifiedMasterTopology.HIBY_ONLY) {
-                    return@collect
-                }
-                withContext(Dispatchers.IO) {
-                    val outcome = runCatching { ReferenceEngineLoader.hibyHost?.applyOutputRules() }
-                    // Per-key states: a readback mismatch or error is surfaced as
-                    // failure text, never thrown into playback.
-                    val failedRule = outcome.getOrNull()?.values?.firstOrNull { it !is NativeSettingState.Verified }
-                    val detail = when {
-                        outcome.isFailure -> "INIT FAILED: ${outcome.exceptionOrNull()?.message}"
-                        failedRule != null -> "INIT FAILED: HiBy output rule ${failedRule.describe()}"
-                        else -> null
-                    }
-                    if (detail != null) {
-                        ReferenceEngineLoader.markHibyOutput(NativeStreamState.FAILED, detail)
-                    }
-                }
-                requestOutputReconfiguration()
-            }
-        }
-        scope.launch {
-            combine(
-                AppSettings.powerampEqState,
-                AppSettings.hibyMsebState,
-                ReferenceEngineLoader.status,
-                ReferenceDiagnostics.selfTestActive,
-            ) { eq, mseb, snapshot, selfTest ->
-                PawsControlInput(eq, mseb, snapshot.paws.state, selfTest)
-            }
-                .distinctUntilChanged()
-                .collect { input ->
-                    // The debug self-test owns the single PAWS graph while it
-                    // measures; the live settings must not overwrite a scenario.
-                    if (input.selfTest) return@collect
-                    val eq = input.eq
-                    val mseb = input.mseb
-                    // The app's exact RBJ cascade owns every EQ band
-                    // (Poweramp and MSEB) on every PCM route. PAWS keeps one
-                    // disabled slot so the DSPI structure stays valid, and
-                    // applies only tone/limiter/stereo/balance/reverb.
-                    val bands = listOf(
-                        PawsEqBand(
-                            frequencyHz = 1_000,
-                            gainDb = 0f,
-                            q = 1f,
-                            type = 2,
-                            enabled = false,
-                            parametric = false,
-                        ),
-                    )
-                    val equEnabled = false
-                    val preampLinear = 1f
-                    PawsTrace.event(
-                        "SETTINGS.PAWS",
-                        "poweramp state equ=${eq.equEnabled} tone=${eq.toneEnabled} " +
-                            "limit=${eq.limiterEnabled} par=${eq.parametricMode} " +
-                            "preamp=${eq.preampDb} bass=${eq.bassGain} treble=${eq.trebleGain} " +
-                            "width=${eq.stereoWidth} balance=${eq.balance} mono=${eq.monoEnabled} " +
-                            "tempo=${eq.tempo} reverb=${eq.reverb.enabled} bands=${eq.bands.size} " +
-                            "hibyMseb=${mseb.enabled}",
-                    )
-                    withContext(Dispatchers.IO) {
-                        runCatching {
-                            val host = ReferenceEngineLoader.pawsHost ?: return@runCatching
-                            // Each PAWS module keeps its own independent switch: EQ,
-                            // tone, limiter, mono and reverb are applied separately in
-                            // the host and never collapsed into one master flag.
-                            host.setControls(
-                                PawsControlState(
-                                    bands = bands,
-                                    // One-way <=0 dB headroom on the PAWS preamp:
-                                    // linear gain may only attenuate (<=1), never boost.
-                                    preampLinear = preampLinear,
-                                    equEnabled = equEnabled,
-                                    // EQ, tone and MSEB are app-side now; the
-                                    // native tone stage must stay neutral.
-                                    toneEnabled = false,
-                                    limiterEnabled = false,
-                                    bassGain = 0f,
-                                    trebleGain = 0f,
-                                    stereoWide = 0f,
-                                    balance = 0f,
-                                    monoEnabled = false,
-                                    // Tempo is Media3's playback speed now.
-                                    tempo = 1f,
-                                    reverbEnabled = false,
-                                    reverbValues = FloatArray(7),
-                                ),
-                            )
-                            PawsTrace.event("SETTINGS.PAWS", "setControls returned")
-                        }.onFailure {
-                            val detail = ReferenceEngineLoader.status.value.pawsOutput.detail
-                                ?.takeIf { ReferenceEngineLoader.status.value.pawsOutput.state == NativeStreamState.FAILED }
-                                ?: "INIT FAILED: PAWS controls: ${it.message}"
-                            PawsTrace.error("SETTINGS.PAWS", "setControls failed: ${it.message}", it)
-                            ReferenceEngineLoader.markPawsOutput(NativeStreamState.FAILED, detail)
-                        }
-                    }
-                }
-        }
-        scope.launch {
-            AppSettings.crossfadeSeconds.collect { applyPawsCrossfadeGuard() }
-        }
-        scope.launch {
-            AppSettings.smartFadeEnabled.collect { applyPawsCrossfadeGuard() }
         }
         scope.launch {
             AppSettings.usbKeepAlive.collect { exclusiveUsb.setKeepAlive(it) }
@@ -9543,6 +9330,7 @@ class PlaybackService : MediaLibraryService() {
                 val previous = liveOutputDriver
                 if (driver == OutputDriver.USB_EXCLUSIVE) ensureUsbPermission()
                 exclusiveUsb.setWanted(exclusiveUsbWanted())
+                endBlendIfBlocked()
                 publishExclusiveUsbAvailability()
                 // Local PCM drivers share the same float stream and the same
                 // player. Swap the provider under the running sink so the
@@ -9586,6 +9374,7 @@ class PlaybackService : MediaLibraryService() {
             AppSettings.bitPerfect.collect { enabled ->
                 if (enabled) ensureUsbPermission()
                 exclusiveUsb.setWanted(exclusiveUsbWanted())
+                endBlendIfBlocked()
                 publishExclusiveUsbAvailability()
                 // The engine-mode flow owns the renderer rebuild. Rebuilding
                 // here as well raced it and captured the momentary pause from
@@ -9640,6 +9429,7 @@ class PlaybackService : MediaLibraryService() {
                     if (usbPathRequested()) ensureUsbPermission()
                     val usbWanted = exclusiveUsbWanted()
                     exclusiveUsb.setWanted(usbWanted)
+                    endBlendIfBlocked()
                     // Do NOT rebuild the players here. This state emits on
                     // every USB/audio-device callback; rebuilding on it aborted
                     // the source load and skipped tracks. A grant that arrives
@@ -9780,8 +9570,7 @@ class PlaybackService : MediaLibraryService() {
      * audio thread is the one place that must not do that.
      */
     private fun applyEqualizer() {
-        val referenceOwnsBalance = AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
-            graphRouter.moduleTopology() != UnifiedMasterTopology.HIBY_ONLY
+        val referenceOwnsBalance = AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER
         if (referenceOwnsBalance) {
             // PAWS already applies this exact balance in u21. Never apply it twice.
             equalizerProcessorA.setTuning(false, manualCurve(EqualizerPreset.FLAT.bands), 0f)

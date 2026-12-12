@@ -119,7 +119,7 @@ class SettingsCatalogTest {
             "provider.apple_page_palette", "provider.ui",
             "provider.recommendation", "provider.source",
             "audio.source", "audio.offline_mode", "audio.wifi", "audio.mobile_data",
-            "audio.output_precision", "audio.bit_perfect", "audio.prefer_usb_dac",
+            "audio.bit_perfect", "audio.prefer_usb_dac",
             "audio.loudness_normalization", "audio.loudness_off_on_speaker",
             "audio.seamless_quality_upgrades", "audio.auto_upgrade_local_storage",
             "audio.equalizer",

@@ -301,8 +301,6 @@ enum class DsdRate(val label: String, val multiplier: Int) {
 }
 
 data class AdvancedTweaksState(
-    val referenceModeEnabled: Boolean = false,
-    val referenceMode: ReferenceMode = ReferenceMode.POWERAMP,
     val usbVolumeLockEnabled: Boolean = false,
     /** Default on: apply the player level to samples, keep the DAC knob fixed. */
     val usbSoftwareVolumeEnabled: Boolean = true,
@@ -322,13 +320,6 @@ data class AdvancedTweaksState(
     val emulatedMediaStream: Boolean = false,
     val audioThreadPriority: Int = 0,
 )
-
-enum class ReferenceMode(val label: String) {
-    POWERAMP("Poweramp"),
-    HIBY("HiBy"),
-    HYBRID("Hybrid"),
-    BIT_PERFECT("Bit-perfect"),
-}
 
 enum class AudioOutputRouteId(val label: String, val description: String) {
     OPEN_SL_ES("OpenSL ES Output", "Native optimized output"),
@@ -458,7 +449,7 @@ enum class OutputConnectionStatus(val label: String) {
 }
 
 enum class OutputSampleFormat(val label: String) {
-    AUTO("Auto (device/track)"),
+    AUTO("Same as the song"),
     PCM_16("16-bit PCM"),
     PCM_24("24-bit PCM"),
     PCM_24_PACKED("24-bit packed PCM"),

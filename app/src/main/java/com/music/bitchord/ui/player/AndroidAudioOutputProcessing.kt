@@ -43,7 +43,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.data.settings.ReferenceEngineMode
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.preset.AutoEqDatabase
 import com.music.bitchord.playback.preset.AutoEqEntry
@@ -106,7 +105,8 @@ fun AndroidAudioOutputProcessing(
     val poweramp by AppSettings.powerampEqState.collectAsStateWithLifecycle()
     val powerampPresetName by AppSettings.powerampPresetName.collectAsStateWithLifecycle()
     val mseb by AppSettings.hibyMsebState.collectAsStateWithLifecycle()
-    val referenceMode by AppSettings.referenceEngineMode.collectAsStateWithLifecycle()
+    val engineMode by AppSettings.audioEngineMode.collectAsStateWithLifecycle()
+    val bitPerfectMode = engineMode == com.music.bitchord.data.settings.AudioEngineMode.PURE_BIT_PERFECT
     val qualityOptions by AppSettings.qualityOptions.collectAsStateWithLifecycle()
     val providerAxes by AppSettings.providerAxes.collectAsStateWithLifecycle()
     val engineStatus by ReferenceEngineLoader.status.collectAsStateWithLifecycle()
@@ -147,25 +147,23 @@ fun AndroidAudioOutputProcessing(
     // the same audio is still being processed.
     val exactDspLive = outputStatus.dspAvailable && !outputStatus.dspBypassed
     val powerampProcessing = when {
-        referenceMode == ReferenceEngineMode.BIT_PERFECT -> PowerampProcessingState.SAVED_ONLY
+        bitPerfectMode -> PowerampProcessingState.SAVED_ONLY
         engineStatus.pawsOutputActive || engineStatus.hibyOutputActive || exactDspLive ->
             PowerampProcessingState.LIVE
         engineStatus.paws.state.isNativeLoadFailure() ||
             engineStatus.hiby.state.isNativeLoadFailure() -> PowerampProcessingState.SAVED_ONLY
         else -> PowerampProcessingState.ARMED
     }
-    val powerampProcessingDetail = when (referenceMode) {
-        ReferenceEngineMode.BIT_PERFECT ->
+    val powerampProcessingDetail = when {
+        bitPerfectMode ->
             "Bit-perfect bypasses DSP. EQ, tone, limiter, balance, stereo, tempo and reverb are stored but not processed."
-        ReferenceEngineMode.HIBY ->
-            "Exact app-side EQ, tone, MSEB, reverb, compressor, limiter, balance, stereo and mono feed the HiBy PCM output. Volume uses Auris PCM gain."
-        ReferenceEngineMode.POWERAMP, ReferenceEngineMode.HYBRID -> when {
+        else -> when {
             engineStatus.paws.state.isNativeLoadFailure() ->
-                "PAWS failed to load (${engineStatus.paws.detail}). The exact EQ, tone, MSEB, reverb, compressor, limiter, balance, stereo and mono still run app-side."
+                "The DSP engine failed to load (${engineStatus.paws.detail}). The exact EQ, tone, sound character, reverb, compressor, limiter, balance, stereo and mono still run app-side."
             engineStatus.pawsOutputActive || exactDspLive ->
-                "Exact app-side EQ, tone, MSEB, reverb, compressor, limiter, balance, stereo and mono active."
+                "Exact app-side EQ, tone, sound character, reverb, compressor, limiter, balance, stereo and mono active."
             else ->
-                "Exact EQ, tone, MSEB and reverb are ready; processing starts with the first PCM buffer."
+                "Exact EQ, tone, sound character and reverb are ready; processing starts with the first PCM buffer."
         }
     }
 
@@ -264,7 +262,7 @@ fun AndroidAudioOutputProcessing(
     }
 
     fun sharePoweramp() = shareText(poweramp.toPeqPreset(powerampPresetName).let(PeqV1Codec::generateContent), "Share PEQ preset")
-    fun shareMseb() = shareText(mseb.toWirePreset().let(MsebV1Codec::generateContent), "Share MSEB preset")
+    fun shareMseb() = shareText(mseb.toWirePreset().let(MsebV1Codec::generateContent), "Share sound character preset")
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -314,7 +312,7 @@ fun AndroidAudioOutputProcessing(
     // controls are stored but not heard; everywhere else the exact app-side
     // chain runs, whatever the native hosts are doing.
     val pawsProcessing = when {
-        referenceMode == ReferenceEngineMode.BIT_PERFECT -> PowerampProcessingState.SAVED_ONLY
+        bitPerfectMode -> PowerampProcessingState.SAVED_ONLY
         engineStatus.pawsOutputActive || engineStatus.hibyOutputActive || exactDspLive -> PowerampProcessingState.LIVE
         else -> PowerampProcessingState.ARMED
     }
@@ -439,7 +437,7 @@ fun AndroidAudioOutputProcessing(
                 processing = powerampProcessing,
             )
             ReferenceLauncherTile(
-                title = "HiBy MSEB",
+                title = "Sound Character",
                 subtitle = "${mseb.presetName} · ${if (mseb.enabled) "On" else "Off"} · hold to share",
                 onClick = { editor = OutputEditor.MSEB },
                 onLongClick = ::shareMseb,
@@ -514,7 +512,7 @@ fun AndroidAudioOutputProcessing(
                             when (action) {
                                 HiByPresetAction.SAVE -> {
                                     AppSettings.setHibyMsebState(mseb.copy(presetName = "User preset"))
-                                    toast("MSEB preset saved")
+                                    toast("Sound character preset saved")
                                 }
                                 HiByPresetAction.IMPORT -> import(OutputEditor.MSEB)
                                 HiByPresetAction.SHARE -> shareMseb()
@@ -671,7 +669,7 @@ private fun EditorStatus(text: String) {
 
 private fun PowerampEqState.toPeqPreset(name: String) = PeqPreset(
     name = name,
-    description = "Poweramp EQ Hub export. Balance, tempo, volume and reverb are not PEQ fields.",
+    description = "Equalizer export. Balance, tempo, volume and reverb are not PEQ fields.",
     preampDb = preampDb.toDouble().coerceIn(-24.0, 24.0),
     bands = normalized().bands.map { band ->
         WirePeqBand(0, band.frequencyHz.toDouble(), band.enabled, band.gainDb.toDouble(), band.q.toDouble())
@@ -687,7 +685,7 @@ private fun MsebState.toWirePreset() = MsebPreset(
 
 private fun MsebPreset.toEditorState(enabled: Boolean) = MsebState(
     enabled = enabled,
-    presetName = name?.takeIf { it.isNotBlank() } ?: "Imported MSEB",
+    presetName = name?.takeIf { it.isNotBlank() } ?: "Imported sound character",
     // MSEB v1 deliberately has no preamp field; never invent one on import.
     preampDb = 0f,
     range = range,

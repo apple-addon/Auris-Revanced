@@ -69,19 +69,6 @@ target_link_options(bitchord_dst PRIVATE "-Wl,-z,max-page-size=16384"
     "-Wl,-z,relro"
     "-Wl,-z,now")
 
-# Direct JNI bridge into the real PAWS/HiBy reference engines. The steady-state
-# PCM writer uses preallocated storage and does not attach audio threads to JNI.
-add_library(auris_native_bridge SHARED
-    auris_native_bridge/native_bridge.cpp
-    paws_reference/paws_pcm_bridge.cpp
-)
-target_compile_options(auris_native_bridge PRIVATE -O3 -ffp-contract=off -fvisibility=hidden)
-target_link_options(auris_native_bridge PRIVATE "-Wl,-z,max-page-size=16384"
-    "-Wl,-z,common-page-size=16384"
-    "-Wl,-z,relro"
-    "-Wl,-z,now")
-target_link_libraries(auris_native_bridge ${log-lib} dl)
-
 # Exact 64-bit double DSP engine (EQ/tone/MSEB/reverb/compressor/limiter/soxr/dither).
 add_subdirectory(aurisdsp)
 

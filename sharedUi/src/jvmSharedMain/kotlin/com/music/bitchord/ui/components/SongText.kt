@@ -73,7 +73,7 @@ fun ExplicitSongTitle(
         }
         Text(
             text = song.title,
-            style = style.forText(song.title),
+            style = style,
             color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

@@ -808,9 +808,11 @@ private fun PlayerColors(
     lyricsButtons: State<Color>,
     lyricsSource: State<Color>,
     alphas: NowPlayingAlphas,
+    openPipeline: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     CompositionLocalProvider(
+        LocalOpenAudioPipeline provides openPipeline,
         LocalPlayerInk provides ink,
         LocalPlayerInkGlow provides if (textGlow) glow else glowOff,
         LocalPlayerAccent provides colors.accent,
@@ -1393,6 +1395,7 @@ fun NowPlayingScreen(
     val playerHaze = remember { HazeState() }
     // Which drawers and dialogs are up over the player — see [PlayerOverlays].
     val overlays = remember { PlayerOverlayState() }
+    val openAudioPipeline: () -> Unit = remember(overlays) { { overlays.audioPipeline = true } }
     // Gated on the Bluetooth permission the first time — see [rememberOutputPicker].
     val openAudioOutput = rememberOutputPicker { overlays.audioOutput = true }
     // Listening in a party whose host has taken the controls: the transport
@@ -2402,6 +2405,7 @@ fun NowPlayingScreen(
             lyricsButtons = lyricsButtonsInk,
             lyricsSource = lyricsSourceInk,
             alphas = nowPlayingPalette.alphas,
+            openPipeline = openAudioPipeline,
         ) {
             LandscapeNowPlaying(
                 song = song,
@@ -2501,6 +2505,7 @@ fun NowPlayingScreen(
             lyricsButtons = lyricsButtonsInk,
             lyricsSource = lyricsSourceInk,
             alphas = nowPlayingPalette.alphas,
+            openPipeline = openAudioPipeline,
         ) {
         PortraitBackdrop(
             legacyMesh = legacyMeshBackdrop,

@@ -78,8 +78,8 @@ private fun EngineSection() {
     AudiophileSection(title = "Engine") {
         AudiophileValueRow(
             label = "Audio Engine",
-            value = "Hybrid (PAWS + HiBy)",
-            subtitle = "One unified engine. Perfect Bit Perfect is the only bypass.",
+            value = "Hybrid",
+            subtitle = "One engine for everything. Perfect Bit Perfect is the only bypass.",
         )
     }
 }
@@ -155,7 +155,7 @@ internal fun BitPerfectControls(
 ) {
     if (showPipeline64) AudiophileBooleanChoiceRow(
         label = "64-bit Pipeline",
-        subtitle = "Process EQ, MSEB, reverb, and limiter in 64-bit float " +
+        subtitle = "Process EQ, sound character, reverb, and limiter in 64-bit float " +
             "(libaurisdsp.so), outputting Float32 on speaker/BT or 24/32-bit integer on USB DAC.",
         checked = settings.pipeline64Enabled,
         onCheckedChange = onPipeline64EnabledChange,

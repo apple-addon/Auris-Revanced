@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.text.font.FontWeight
@@ -455,6 +459,10 @@ private fun AppleShelfCarousel(
                 shelf.items,
                 key = { index, item -> "apple:card:$index:${item.videoId ?: item.title}" },
             ) { _, item ->
+                // The grey stands in only until the cover arrives: painted
+                // under a loaded cover it was a layer of overdraw on every
+                // card of every frame (see [fillUntilLoaded]).
+                val cardLoaded = remember(item.thumbnailUrl) { mutableStateOf(false) }
                 Column(
                     modifier = Modifier.width(AppleTokens.ShelfCardWidth),
                 ) {
@@ -463,7 +471,7 @@ private fun AppleShelfCarousel(
                             .fillMaxWidth()
                             .aspectRatio(1f)
                             .clip(RoundedCornerShape(AppleTokens.CornerMedium))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .fillUntilLoaded(MaterialTheme.colorScheme.surfaceVariant) { cardLoaded.value }
                             .longPressMenuClickable(
                                 onClick = { onItemClick(item, shelf.title) },
                                 onLongClick = onItemLongPress?.let { { it(item) } },
@@ -475,6 +483,7 @@ private fun AppleShelfCarousel(
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
+                            onSuccess = { cardLoaded.value = true },
                         )
                         AppleMotionArtwork(
                             url = item.motionArtworkUrl,
@@ -542,12 +551,16 @@ private fun AppleHeroCarousel(
                 shelf.items,
                 key = { index, item -> "apple:hero:$index:${item.videoId ?: item.browseId ?: item.title}" },
             ) { _, item ->
+                // A square cover is laid on its own colour fill, which covers
+                // the card; tall art covers it once loaded. Either way the grey
+                // is only for the moment before (see [fillUntilLoaded]).
+                val heroLoaded = remember(item.heroArtworkUrl) { mutableStateOf(item.heroArtworkUrl == null) }
                 Box(
                     modifier = Modifier
                         .width(AppleTokens.HomeHeroWidth)
                         .aspectRatio(AppleTokens.HeroAspect)
                         .clip(RoundedCornerShape(AppleTokens.HeroCorner))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .fillUntilLoaded(MaterialTheme.colorScheme.surfaceVariant) { heroLoaded.value }
                         .longPressMenuClickable(
                             onClick = { onItemClick(item, shelf.title) },
                             onLongClick = onItemLongPress?.let { { it(item) } },
@@ -561,6 +574,7 @@ private fun AppleHeroCarousel(
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
+                            onSuccess = { heroLoaded.value = true },
                         )
                     } else {
                         // No designed portrait art (a personal mix, a
@@ -617,12 +631,17 @@ private fun AppleHeroCarousel(
                     // scrim. A square cover carried on in its own colour
                     // doesn't: Apple sets the text straight on that colour.
                     if (tallArt != null) {
+                        // Only the lower 45%, where the gradient is not
+                        // transparent: the same scrim, without painting the
+                        // top half of every card a second time for nothing.
                         Box(
                             Modifier
-                                .matchParentSize()
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .fillMaxHeight(0.45f)
                                 .background(
                                     Brush.verticalGradient(
-                                        0.55f to Color.Transparent,
+                                        0f to Color.Transparent,
                                         1f to Color.Black.copy(alpha = 0.72f),
                                     ),
                                 ),
@@ -934,3 +953,12 @@ private fun AppleExploreRow(
         }
     }
 }
+
+/**
+ * A card's placeholder fill, painted only until its cover has loaded. A plain
+ * `background` stays under the cover for good: one more full layer of every
+ * card on every frame, and on a budget GPU (Adreno 610) the cards were the
+ * parts of Home still drawn four times over.
+ */
+private fun Modifier.fillUntilLoaded(color: Color, loaded: () -> Boolean): Modifier =
+    drawBehind { if (!loaded()) drawRect(color) }

@@ -33,7 +33,16 @@ internal fun HomeLibrarySettings(
     val blockAi by AppSettings.blockAiMusic.collectAsStateWithLifecycle()
     val librarySort by AppSettings.librarySort.collectAsStateWithLifecycle()
     val libraryReplayVisible by AppSettings.libraryReplayVisible.collectAsStateWithLifecycle()
-    SearchableSettingsGroup(search, SettingsCategory.HOME_LIBRARY) {
+    SearchableSettingsGroup(search, SettingsCategory.HOME_LIBRARY, header = "Home") {
+        val shelfOrderTitle = stringResource(R.string.settings_home_order)
+        row(shelfOrderTitle, "shelf", "shelves", "order", "reorder", "arrange", "home") {
+            SettingsRow(
+                icon = Icons.Rounded.ViewList,
+                title = shelfOrderTitle,
+                subtitle = stringResource(R.string.custom_home_help),
+                onClick = { sheets.showShelfOrder = true },
+            )
+        }
         val homeFlowVisibleTitle = stringResource(R.string.show_flow_on_home)
         row(homeFlowVisibleTitle, "flow", "home", "hide") {
             SettingsRow(
@@ -49,6 +58,52 @@ internal fun HomeLibrarySettings(
                 onClick = { AppSettings.setHomeFlowVisible(!homeFlowVisible) },
             )
         }
+        val homeReplayVisibleTitle = stringResource(R.string.show_replay_on_home)
+        row(homeReplayVisibleTitle, "replay", "home", "hide", "card") {
+            SettingsRow(
+                icon = Icons.Rounded.Replay,
+                title = homeReplayVisibleTitle,
+                subtitle = stringResource(R.string.show_replay_on_home_subtitle),
+                trailing = {
+                    SettingsSwitch(
+                        checked = homeReplayVisible,
+                        onCheckedChange = AppSettings::setHomeReplayVisible,
+                    )
+                },
+                onClick = { AppSettings.setHomeReplayVisible(!homeReplayVisible) },
+            )
+        }
+    }
+    SearchableSettingsGroup(search, SettingsCategory.HOME_LIBRARY, header = "Library") {
+        val librarySortTitle = stringResource(R.string.custom_library_sort)
+        row(librarySortTitle, "sort", "library", "order", "a-z") {
+            SettingsRow(icon = Icons.Rounded.Sort, title = librarySortTitle)
+            SegmentedControl(
+                options = listOf(
+                    stringResource(R.string.sort_default),
+                    stringResource(R.string.sort_title_asc),
+                    stringResource(R.string.sort_title_desc),
+                ),
+                selectedIndex = LibrarySort.entries.indexOf(librarySort),
+                onSelect = { AppSettings.setLibrarySort(LibrarySort.entries[it]) },
+                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+            )
+        }
+        val showReplayTitle = stringResource(R.string.custom_show_replay)
+        row(showReplayTitle, "replay", "library", "stats") {
+            SettingsRow(
+                icon = Icons.Rounded.BarChart,
+                title = showReplayTitle,
+                subtitle = stringResource(R.string.custom_show_replay_subtitle),
+                trailing = {
+                    SettingsSwitch(
+                        checked = libraryReplayVisible,
+                        onCheckedChange = AppSettings::setLibraryReplayVisible,
+                    )
+                },
+                onClick = { AppSettings.setLibraryReplayVisible(!libraryReplayVisible) },
+            )
+        }
         val importSpotifyTitle = stringResource(R.string.import_spotify)
         row(importSpotifyTitle, "spotify", "import", "playlist") {
             SettingsRow(
@@ -58,6 +113,8 @@ internal fun HomeLibrarySettings(
                 onClick = onImportSpotifyPlaylist,
             )
         }
+    }
+    SearchableSettingsGroup(search, SettingsCategory.HOME_LIBRARY, header = "Filters") {
         val blockedArtistsTitle = stringResource(R.string.blocked_artists)
         row(blockedArtistsTitle, "block", "hide", "artist") {
             SettingsRow(
@@ -84,59 +141,6 @@ internal fun HomeLibrarySettings(
                     )
                 },
                 onClick = { AppSettings.setBlockAiMusic(!blockAi) },
-            )
-        }
-        val homeReplayVisibleTitle = stringResource(R.string.show_replay_on_home)
-        row(homeReplayVisibleTitle, "replay", "home", "hide", "card") {
-            SettingsRow(
-                icon = Icons.Rounded.Replay,
-                title = homeReplayVisibleTitle,
-                subtitle = stringResource(R.string.show_replay_on_home_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = homeReplayVisible,
-                        onCheckedChange = AppSettings::setHomeReplayVisible,
-                    )
-                },
-                onClick = { AppSettings.setHomeReplayVisible(!homeReplayVisible) },
-            )
-        }
-        val shelfOrderTitle = stringResource(R.string.settings_home_order)
-        row(shelfOrderTitle, "shelf", "shelves", "order", "reorder", "arrange", "home") {
-            SettingsRow(
-                icon = Icons.Rounded.ViewList,
-                title = shelfOrderTitle,
-                subtitle = stringResource(R.string.custom_home_help),
-                onClick = { sheets.showShelfOrder = true },
-            )
-        }
-        val showReplayTitle = stringResource(R.string.custom_show_replay)
-        row(showReplayTitle, "replay", "library", "stats") {
-            SettingsRow(
-                icon = Icons.Rounded.BarChart,
-                title = showReplayTitle,
-                subtitle = stringResource(R.string.custom_show_replay_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = libraryReplayVisible,
-                        onCheckedChange = AppSettings::setLibraryReplayVisible,
-                    )
-                },
-                onClick = { AppSettings.setLibraryReplayVisible(!libraryReplayVisible) },
-            )
-        }
-        val librarySortTitle = stringResource(R.string.custom_library_sort)
-        row(librarySortTitle, "sort", "library", "order", "a-z") {
-            SettingsRow(icon = Icons.Rounded.Sort, title = librarySortTitle)
-            SegmentedControl(
-                options = listOf(
-                    stringResource(R.string.sort_default),
-                    stringResource(R.string.sort_title_asc),
-                    stringResource(R.string.sort_title_desc),
-                ),
-                selectedIndex = LibrarySort.entries.indexOf(librarySort),
-                onSelect = { AppSettings.setLibrarySort(LibrarySort.entries[it]) },
-                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
             )
         }
     }

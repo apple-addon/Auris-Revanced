@@ -13,7 +13,7 @@ class SignalPathTest {
         val stages = AudioOutputStatus.Snapshot().toSignalPathStages()
 
         assertEquals(
-            listOf("Source", "Decoder", "Native engine", "Final sink"),
+            listOf("Source", "Decoder", "Sound processing", "Final sink"),
             with(stages) { listOf(source.label, decoder.label, engine.label, sink.label) },
         )
         assertEquals(AudioOutputStatus.StageStatus.UNKNOWN, stages.source.status)

@@ -27,18 +27,6 @@ internal fun AdvancedSettings(
         // full-screen flow itself, and the activity is the thing that owns
         // the composition it would sit on.
         val replayContext = LocalContext.current
-        val replayOnboardingTitle = "Replay onboarding"
-        row(replayOnboardingTitle, "debug", "onboarding", "setup", "first run") {
-            SettingsRow(
-                icon = Icons.Rounded.AutoAwesome,
-                title = replayOnboardingTitle,
-                subtitle = "Show the first-run flow again",
-                onClick = {
-                    OnboardingState.reset(replayContext)
-                    OnboardingState.requestReplay()
-                },
-            )
-        }
         val showNerdStatsTitle = stringResource(R.string.show_nerd_stats)
         row(showNerdStatsTitle, "debug", "bitrate", "codec") {
             SettingsRow(
@@ -52,6 +40,18 @@ internal fun AdvancedSettings(
                     )
                 },
                 onClick = { AppSettings.setShowNerdStats(!nerdStats) },
+            )
+        }
+        val replayOnboardingTitle = "Replay onboarding"
+        row(replayOnboardingTitle, "debug", "onboarding", "setup", "first run") {
+            SettingsRow(
+                icon = Icons.Rounded.AutoAwesome,
+                title = replayOnboardingTitle,
+                subtitle = "Show the first-run flow again",
+                onClick = {
+                    OnboardingState.reset(replayContext)
+                    OnboardingState.requestReplay()
+                },
             )
         }
     }

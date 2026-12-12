@@ -12,7 +12,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.HorizontalDivider
@@ -35,33 +38,73 @@ import com.music.bitchord.ui.audiophile.AudiophileAudioPage
 import java.util.Locale
 
 /**
- * The Audio category opens the single Poweramp-style Audio hierarchy. The old
- * card-wrapped Audiophile section hub is gone; every audio editor is reached
- * from the unified Audio screen or its output pages.
+ * The General page: streaming quality and the basics of where music comes
+ * from. Every audio editor lives under Audiophiles on the index; its four
+ * doors are drawn here only for a search from the index, so typing
+ * "equalizer" still finds them.
  */
 @Composable
 internal fun AudioSettings(
     search: SettingsSearch,
+    showAudiophileRows: Boolean,
     sheets: SettingsSheets,
     onSources: () -> Unit,
     onAudioEditor: (AudioEditorTarget) -> Unit,
 ) {
-    SearchableSettingsGroup(search, SettingsCategory.AUDIO) {
+    if (showAudiophileRows) SearchableSettingsGroup(
+        search,
+        SettingsCategory.AUDIO,
+        header = stringResource(R.string.settings_category_audiophiles),
+    ) {
+        row("Equalizer", "eq", "bass", "treble", "tone", "preset", "autoeq", "reverb", "compressor") {
+            SettingsRow(
+                icon = Icons.Rounded.Equalizer,
+                title = "Equalizer",
+                subtitle = "Presets, bands, bass & treble, AutoEQ",
+                onClick = {
+                    onAudioEditor(
+                        AudioEditorTarget.Reference(com.music.bitchord.ui.player.ReferenceAudioEditor.POWERAMP),
+                    )
+                },
+                trailing = { Chevron() },
+            )
+        }
+        row("Bit Perfect", "bitperfect", "64-bit", "dsd", "sample rate", "hi-res") {
+            SettingsRow(
+                icon = Icons.Rounded.HighQuality,
+                title = "Bit Perfect",
+                subtitle = "Untouched output to a DAC, 64-bit pipeline, DSD",
+                onClick = { onAudioEditor(AudioEditorTarget.Page(AudiophileAudioPage.BIT_PERFECT)) },
+                trailing = { Chevron() },
+            )
+        }
+        row("Audio Outputs", "usb dac", "dac", "bluetooth", "wired", "speaker", "output", "chromecast") {
+            SettingsRow(
+                icon = Icons.Rounded.Headphones,
+                title = "Audio Outputs",
+                subtitle = "USB DAC, wired, Bluetooth and speaker profiles",
+                onClick = { onAudioEditor(AudioEditorTarget.Page(AudiophileAudioPage.OUTPUTS)) },
+                trailing = { Chevron() },
+            )
+        }
         row(
-            "Audio settings",
-            "poweramp layout",
+            "All audio settings",
+            "audio settings",
+            "poweramp",
             "audio info",
-            "outputs",
-            "bit perfect",
-            "usb dac",
             "resampler",
-            "equalizer",
+            "replay gain",
+            "fade",
+            "gapless",
+            "volume",
+            "dvc",
         ) {
             SettingsRow(
                 icon = Icons.Rounded.GraphicEq,
-                title = "Audio settings",
-                subtitle = "Poweramp-style audio, outputs, DSP and bit-perfect pages",
+                title = "All audio settings",
+                subtitle = "Replay Gain, volume, resampler, fades, calls and advanced",
                 onClick = { onAudioEditor(AudioEditorTarget.Page(AudiophileAudioPage.HOME)) },
+                trailing = { Chevron() },
             )
         }
     }

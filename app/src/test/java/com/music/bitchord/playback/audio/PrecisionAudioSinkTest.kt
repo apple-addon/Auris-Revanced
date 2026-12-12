@@ -167,6 +167,70 @@ class PrecisionAudioSinkTest {
         .setSampleRate(48000)
         .build()
 
+    // ---- USB DAC depth follows the song ---------------------------------------
+
+    /** A 34-byte FLAC STREAMINFO body stating [bits]. */
+    private fun flacFormat(bits: Int): Format {
+        val b = ByteArray(34)
+        val rate = 48_000
+        val bps = bits - 1
+        b[10] = (rate shr 12).toByte()
+        b[11] = (rate shr 4).toByte()
+        b[12] = (((rate and 0x0F) shl 4) or (1 shl 1) or (bps shr 4)).toByte()
+        b[13] = ((bps and 0x0F) shl 4).toByte()
+        return Format.Builder().setSampleMimeType(MimeTypes.AUDIO_FLAC).setInitializationData(listOf(b)).build()
+    }
+
+    private fun usbSink(delegate: AudioSink, chain: DspChain = idleDspChain()) = PrecisionAudioSink(
+        delegate = delegate,
+        dspChain = chain,
+        enableFloatOutput = true,
+        usbOutputExpected = { true },
+    )
+
+    @Test
+    fun `a USB DAC gets each song at its own depth from a float decode`() {
+        val sink = usbSink(FakeAudioSink())
+        for ((bits, expected) in listOf(
+            16 to PcmEncoding.PCM_16BIT,
+            24 to PcmEncoding.PCM_24BIT_PACKED,
+            32 to PcmEncoding.PCM_32BIT,
+            16 to PcmEncoding.PCM_16BIT,
+        )) {
+            sink.noteDecoderInput(flacFormat(bits))
+            sink.configure(AudioSink.AudioSinkConfig.Builder(rawFormat(C.ENCODING_PCM_FLOAT)).build())
+            assertEquals("song bits=$bits", expected, sink.targetOutputEncoding)
+        }
+    }
+
+    @Test
+    fun `a 16-bit song the DSP is changing goes to the DAC at 24 bits`() {
+        val chain = idleDspChain()
+        chain.spatial.enabled = true
+        val sink = usbSink(FakeAudioSink(), chain)
+        sink.noteDecoderInput(flacFormat(16))
+        sink.configure(AudioSink.AudioSinkConfig.Builder(rawFormat(C.ENCODING_PCM_FLOAT)).build())
+        assertEquals(PcmEncoding.PCM_24BIT_PACKED, sink.targetOutputEncoding)
+        // A 24-bit song keeps 24 either way.
+        sink.noteDecoderInput(flacFormat(24))
+        sink.configure(AudioSink.AudioSinkConfig.Builder(rawFormat(C.ENCODING_PCM_FLOAT)).build())
+        assertEquals(PcmEncoding.PCM_24BIT_PACKED, sink.targetOutputEncoding)
+    }
+
+    @Test
+    fun `a lossy song after a lossless one does not inherit its depth`() {
+        val sink = usbSink(FakeAudioSink())
+        sink.noteDecoderInput(flacFormat(16))
+        sink.configure(AudioSink.AudioSinkConfig.Builder(rawFormat(C.ENCODING_PCM_FLOAT)).build())
+        assertEquals(PcmEncoding.PCM_16BIT, sink.targetOutputEncoding)
+        sink.noteDecoderInput(Format.Builder().setSampleMimeType(MimeTypes.AUDIO_AAC).build())
+        sink.configure(AudioSink.AudioSinkConfig.Builder(rawFormat(C.ENCODING_PCM_FLOAT)).build())
+        assertTrue(
+            "lossy must not be cut to 16: ${sink.targetOutputEncoding}",
+            sink.targetOutputEncoding != PcmEncoding.PCM_16BIT,
+        )
+    }
+
     // ---- L6 SoX routing ----------------------------------------------------
 
     @Test

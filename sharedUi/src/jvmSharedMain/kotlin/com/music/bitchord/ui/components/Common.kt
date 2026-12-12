@@ -953,6 +953,20 @@ fun SignInBanner(
     }
 }
 
+/**
+ * Where a "nothing to read from" message leads.
+ *
+ * The shared UI cannot open the app's Sources screen itself, so the app sets
+ * [target] once: the exact text of its "no Apple Music manifest" error, the
+ * button's label and how to open Sources. Any [MessageState] showing that text
+ * then offers the button beside its retry, on Home and every other section.
+ */
+object AddSourceLink {
+    class Target(val message: String, val label: String, val open: () -> Unit)
+
+    var target by mutableStateOf<Target?>(null)
+}
+
 @Composable
 fun MessageState(
     message: String,
@@ -960,6 +974,7 @@ fun MessageState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
+    val addSource = AddSourceLink.target?.takeIf { it.message == message }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -973,8 +988,15 @@ fun MessageState(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        if (actionLabel != null && onAction != null) {
-            Button(onClick = onAction) { Text(actionLabel) }
+        val retry = actionLabel != null && onAction != null
+        if (retry || addSource != null) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (retry) Button(onClick = onAction!!) { Text(actionLabel!!) }
+                if (addSource != null) Button(onClick = addSource.open) { Text(addSource.label) }
+            }
         }
     }
 }

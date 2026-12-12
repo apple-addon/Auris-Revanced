@@ -22,8 +22,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.components.LocalScriptFontFamilies
-import com.music.bitchord.ui.components.ScriptFontFamilies
 import com.music.bitchord.ui.policy.AudioConflictDialog
 import com.music.bitchord.ui.policy.AudioPolicyIntent
 
@@ -176,9 +174,7 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
  *
  * The face is the listener's to choose: the default is the one Apple Music
  * sets its text in, and the others — the platform's, a serif, the Classipod
- * face, one of their own — are all here. The faces for Arabic and Urdu are
- * provided alongside, so a song in those scripts is set in a face that can
- * actually set it.
+ * face, one of their own — are all here.
  */
 @Composable
 fun BitChordTheme(
@@ -187,47 +183,37 @@ fun BitChordTheme(
 ) {
     val fontChoice by AppSettings.appFont.collectAsStateWithLifecycle()
     val customPath by AppSettings.customFontPath.collectAsStateWithLifecycle()
-    val scriptFonts by AppSettings.scriptFonts.collectAsStateWithLifecycle()
     val providerAxesForType by AppSettings.providerAxes.collectAsStateWithLifecycle()
     val appleType = providerAxesForType.ui == com.music.bitchord.data.settings.MusicProvider.APPLE &&
         fontChoice == AppFonts.CHOICE_DEFAULT
     val family = remember(fontChoice, customPath, appleType) {
         if (appleType) SFProAndroidUi else AppFonts.family(fontChoice, customPath)
     }
-    val scriptFamilies = remember(scriptFonts) {
-        if (scriptFonts) {
-            ScriptFontFamilies(arabic = AppFonts.Arabic, urdu = AppFonts.Urdu)
-        } else {
-            ScriptFontFamilies()
-        }
-    }
     // Apple's look wears Apple's own colours, and only then: an app that is
     // Auris's keeps Auris's palette.
     val providerAxes by AppSettings.providerAxes.collectAsStateWithLifecycle()
     val appleLook =
         providerAxes.ui == com.music.bitchord.data.settings.MusicProvider.APPLE
-    CompositionLocalProvider(LocalScriptFontFamilies provides scriptFamilies) {
-        MaterialTheme(
-            colorScheme = when {
-                appleLook && darkTheme -> AppleDarkColors
-                appleLook -> AppleLightColors
-                darkTheme -> DarkColors
-                else -> LightColors
-            },
-            typography = BitChordTypography.withFamily(family)
-                .let { if (appleType) it.appleSpacing() else it },
-            content = {
-                content()
-                val policyState by AppSettings.audioPolicyState.collectAsStateWithLifecycle()
-                AudioConflictDialog(
-                    pending = policyState.pendingConflict,
-                    provider = providerAxes.ui,
-                    onCancel = AppSettings::cancelAudioPolicyConflict,
-                    onConfirm = AppSettings::confirmAudioPolicyConflict,
-                )
-            },
-        )
-    }
+    MaterialTheme(
+        colorScheme = when {
+            appleLook && darkTheme -> AppleDarkColors
+            appleLook -> AppleLightColors
+            darkTheme -> DarkColors
+            else -> LightColors
+        },
+        typography = BitChordTypography.withFamily(family)
+            .let { if (appleType) it.appleSpacing() else it },
+        content = {
+            content()
+            val policyState by AppSettings.audioPolicyState.collectAsStateWithLifecycle()
+            AudioConflictDialog(
+                pending = policyState.pendingConflict,
+                provider = providerAxes.ui,
+                onCancel = AppSettings::cancelAudioPolicyConflict,
+                onConfirm = AppSettings::confirmAudioPolicyConflict,
+            )
+        },
+    )
 }
 
 /**

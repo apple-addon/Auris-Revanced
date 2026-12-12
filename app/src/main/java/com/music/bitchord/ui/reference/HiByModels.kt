@@ -224,14 +224,14 @@ fun MsebState.isValueOutsideRange(index: Int): Boolean {
 }
 
 /**
- * Honest clipping warning: any positive preamp adds gain ahead of the native
+ * Honest clipping warning: any positive preamp adds gain ahead of the DSP
  * processor and can clip; MSEB has no automatic headroom recovery. Null at or
  * below 0 dB.
  */
 fun preampHeadroomWarning(preampDb: Float): String? {
     if (!(preampDb > 0f)) return null
-    return "Preamp ${formatDb(preampDb)} adds gain ahead of the native engine and can clip. " +
-        "MSEB/PEQ do not apply automatic headroom."
+    return "Preamp ${formatDb(preampDb)} adds gain ahead of the DSP and can clip. " +
+        "Sound character and EQ do not add automatic headroom."
 }
 
 object PeqReducer {
@@ -339,8 +339,7 @@ data class PeqResponsePlanes(
 
 /** Native PEQ `boost` cap in words, shown next to the gain slider. */
 fun peqGainRangeRationale(): String =
-    "Native HiBy PEQ boost is capped at ±9 dB (hiby.peq.nativeRanges). " +
-        "+12 dB is a Poweramp value: HiBy's native PEQ does not apply it, so this editor does not offer it."
+    "Native USB EQ boost is capped at ±9 dB, so this editor does not offer +12 dB."
 
 /** Band indices sorted by frequency for tab labels/display; stored band order is untouched. */
 fun peqBandsByFrequency(bands: List<PeqBand>): List<Int> =

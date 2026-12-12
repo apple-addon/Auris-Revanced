@@ -118,37 +118,33 @@ internal fun AudioOutputSheet(
             // receivers behind it are chosen in a popup of their own — there
             // can be any number of them, and they come and go while it is open.
             if (cast.supported) CastRow(cast = cast, onClick = onOpenCast)
-            // A party is another place the music reaches. Once there is one,
-            // the row says who is listening and opens the member list; before
-            // that it opens the page that creates or joins one.
-            onListenTogether?.let { openParty ->
-                PartyRow(
-                    inParty = party.inParty,
-                    members = party.members,
-                    onClick = if (party.inParty && onOpenListenTogetherMembers != null) {
-                        onOpenListenTogetherMembers
-                    } else {
-                        openParty
-                    },
-                )
-            }
         }
 
         Spacer(Modifier.height(10.dp))
         VolumeRow(routeKey = outputs)
 
         Spacer(Modifier.height(6.dp))
-        // Spatial lives here rather than in Settings because this is where
-        // the listener is already thinking about how the music sounds — the
-        // output, its volume, its pipeline, and now its width, in one place.
-        onToggleSpatial?.let { toggle ->
-            SpatialToggleRow(on = spatialOn, onClick = toggle)
-            Spacer(Modifier.height(6.dp))
-        }
-        // Android's reference EQ/MSEB/PEQ editors deliberately have no inner
-        // vertical scroller: this existing drawer owns the one scroll gesture.
-        PlayerPlatform.host.AudioOutputProcessing()
+        // Where the sound goes, how loud, and what it goes through. The sound
+        // itself (equalizer, sound shaping, spatial) is set in Settings › Audio
+        // and the Equalizer button, not here (2026-12-12).
         AudioPipelineRow(onClick = onOpenPipeline)
+        // Last: where and how the sound plays is what this sheet is opened
+        // for; a party is the occasional extra.
+        if (onListenTogether != null) Spacer(Modifier.height(6.dp))
+        // A party is another place the music reaches. Once there is one,
+        // the row says who is listening and opens the member list; before
+        // that it opens the page that creates or joins one.
+        onListenTogether?.let { openParty ->
+            PartyRow(
+                inParty = party.inParty,
+                members = party.members,
+                onClick = if (party.inParty && onOpenListenTogetherMembers != null) {
+                    onOpenListenTogetherMembers
+                } else {
+                    openParty
+                },
+            )
+        }
     }
 }
 

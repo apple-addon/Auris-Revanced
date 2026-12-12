@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.playback.audio.drivers.OutputDriver
 import com.music.bitchord.ui.audio.components.AudioLeftBarCallout
 import com.music.bitchord.ui.audio.components.AudioSettingNavRow
@@ -137,6 +138,7 @@ fun AudioOutputsSettingsPage(
                 )
             }
         }
+        item { DsdOutputSection(settings) }
         item {
             AudiophileSection(title = "Other") {
                 AudioSettingNavRow(
@@ -477,3 +479,42 @@ internal fun outputProfileBadges(profile: OutputDeviceProfile): List<AudioStatus
     if (profile.noEquTone) add(AudioStatusBadge("No Equ / Tone"))
     if (profile.noDuck) add(AudioStatusBadge("No Duck"))
 }.distinctBy(AudioStatusBadge::label)
+
+/**
+ * What DSD becomes on the way out. Here, with the outputs it depends on,
+ * rather than in Playback: packed DoP and raw DSD reach a DAC only through
+ * Bit-perfect or USB Exclusive, and everything else gets PCM.
+ */
+@Composable
+private fun DsdOutputSection(settings: AudiophileAudioState) {
+    val dsdOutputMode by com.music.bitchord.data.settings.AppSettings.dsdOutputMode
+        .collectAsStateWithLifecycle()
+    val bitPerfect by com.music.bitchord.data.settings.AppSettings.bitPerfect.collectAsStateWithLifecycle()
+    AudiophileSection(title = "DSD output") {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            com.music.bitchord.ui.screens.SegmentedControl(
+                options = com.music.bitchord.playback.audio.drivers.DsdOutputMode.entries.map { it.label },
+                selectedIndex = com.music.bitchord.playback.audio.drivers.DsdOutputMode.entries.indexOf(dsdOutputMode),
+                onSelect = {
+                    com.music.bitchord.data.settings.AppSettings.setDsdOutputMode(
+                        com.music.bitchord.playback.audio.drivers.DsdOutputMode.entries[it],
+                    )
+                },
+            )
+            Text(
+                text = if (bitPerfect || settings.outputDriver == OutputDriver.USB_EXCLUSIVE) {
+                    "SACD ISO: ${dsdOutputMode.label} requested. Unsupported DAC formats fail closed."
+                } else {
+                    "PCM fallback. Packed DoP/raw DSD requires Bit-perfect or USB Exclusive."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}

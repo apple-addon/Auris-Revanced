@@ -448,23 +448,61 @@ fun rememberPlayerReads(controller: MediaController?): PlayerReads {
         // main thread, for as long as the queue kept playing.
         var queueChanged = false
 
+        // A skip while playing fades the song out before it moves on (see
+        // TransportFades.manualChange). The controller shows the next track the
+        // moment it is asked, then the session's reports from inside the fade
+        // say the old one is still current, then the skip lands: the player
+        // read next → old → next, and the cover slid out, came back, and slid
+        // out again. Once a change has been shown, a report of the track it
+        // left is held off for as long as such a fade lasts.
+        var shownMediaId: String? = null
+        var heldFromId: String? = null
+        var heldItem: androidx.media3.common.MediaItem? = null
+        var heldIndex = 0
+        var heldUntil = 0L
+        val resync = android.os.Handler(android.os.Looper.getMainLooper())
+
         fun sync(
             error: String? = null,
             rebuildQueue: Boolean = false,
             refreshCurrentQueueItem: Boolean = false,
         ) {
-            val item = player.currentMediaItem
+            val actual = player.currentMediaItem
+            val now = android.os.SystemClock.uptimeMillis()
+            var item = actual
+            var itemIndex = player.currentMediaItemIndex
+            val actualId = actual?.mediaId
+            if (heldItem != null) {
+                if (now < heldUntil && actualId != null && actualId == heldFromId) {
+                    item = heldItem
+                    itemIndex = heldIndex
+                } else {
+                    heldItem = null
+                }
+            }
+            if (heldItem == null && actualId != null && shownMediaId != null && actualId != shownMediaId) {
+                heldFromId = shownMediaId
+                heldItem = actual
+                heldIndex = itemIndex
+                heldUntil = now + manualSkipFadeHoldMs()
+            }
+            if (item === heldItem && item !== actual) {
+                // Look again once the hold runs out, in case the skip never came.
+                resync.removeCallbacksAndMessages(null)
+                resync.postAtTime({ sync(error = state.error) }, heldUntil + 1)
+            }
+            shownMediaId = item?.mediaId
             if (rebuildQueue) {
                 queueSnapshot = (0 until player.mediaItemCount)
                     .map { player.getMediaItemAt(it).toSong() }
-            } else if (refreshCurrentQueueItem && item != null) {
+            } else if (refreshCurrentQueueItem && actual != null) {
                 val index = player.currentMediaItemIndex
                 // Metadata events also come from playlist metadata — the
                 // service's lyric subtitle sets it on every line — which leaves
                 // the item itself as it was. Copying the queue for those meant
                 // an O(queue) copy, and an O(queue) equality check in the
                 // `queue` read, once per lyric line.
-                val refreshed = item.toSong()
+                val refreshed = actual.toSong()
                 if (index in queueSnapshot.indices && queueSnapshot[index] != refreshed) {
                     queueSnapshot = queueSnapshot.toMutableList().also { it[index] = refreshed }
                 }
@@ -485,7 +523,7 @@ fun rememberPlayerReads(controller: MediaController?): PlayerReads {
                 isLoading = player.playbackState == Player.STATE_BUFFERING,
                 repeatMode = player.repeatMode,
                 queue = queueSnapshot,
-                queueIndex = player.currentMediaItemIndex,
+                queueIndex = itemIndex,
                 hasPrevious = player.hasPreviousMediaItem(),
                 hasNext = player.hasNextMediaItem(),
                 isQualityUpgraded = item?.mediaMetadata?.extras
@@ -526,7 +564,10 @@ fun rememberPlayerReads(controller: MediaController?): PlayerReads {
         }
         player.addListener(listener)
         sync(rebuildQueue = true)
-        onDispose { player.removeListener(listener) }
+        onDispose {
+            resync.removeCallbacksAndMessages(null)
+            player.removeListener(listener)
+        }
     }
 
     // Only while the app is on screen. The poll exists to move a scrubber, and
@@ -1244,3 +1285,18 @@ suspend fun MediaController.playSongs(
  */
 internal fun queueStartIndex(requestedIndex: Int, itemCount: Int, shuffled: Boolean): Int =
     if (shuffled) 0 else requestedIndex.coerceIn(0, itemCount - 1)
+
+/**
+ * How long a skip's fade-out can keep the session on the old track: half the
+ * manual track-change fade (TransportFades ramps down for half, then skips),
+ * plus room for the session's report to cross over. Zero with no fade.
+ */
+private fun manualSkipFadeHoldMs(): Long {
+    val s = com.music.bitchord.data.settings.AppSettings.audiophileAudioState.value.crossfadeFadeGapless
+    val total = when (s.manualTrackChangeFading) {
+        com.music.bitchord.ui.audiophile.ManualTrackChangeFading.NO_FADING -> 0
+        com.music.bitchord.ui.audiophile.ManualTrackChangeFading.SHORT_CROSSFADE -> s.shortManualCrossfadeLengthMs
+        com.music.bitchord.ui.audiophile.ManualTrackChangeFading.CROSSFADE -> s.crossfadeLengthMs
+    }
+    return if (total <= 0) 0L else total / 2L + 400L
+}

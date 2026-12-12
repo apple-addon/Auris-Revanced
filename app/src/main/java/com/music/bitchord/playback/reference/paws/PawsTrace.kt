@@ -6,7 +6,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Single, greppable trace channel for the whole PAWS path.
+ * Single, greppable trace channel for the audio path.
  *
  * Every line is `AurisTrace: +<ms> #<seq> <area>: <message>` so a logcat capture
  * can be replayed in order without guessing which tag or thread produced it.
@@ -61,11 +61,6 @@ object PawsTrace {
 
     fun hex(array: ByteArray, limit: Int = 96): String =
         array.take(limit).joinToString("") { "%02x".format(it.toInt() and 0xff) }
-
-    fun bands(bands: List<PawsEqBand>): String = bands.joinToString("; ") { band ->
-        "f=${band.frequencyHz} g=${"%.2f".format(band.gainDb)} q=${"%.2f".format(band.q)} " +
-            "t=${band.type} on=${band.enabled} par=${band.parametric}"
-    }
 
     fun samples(values: FloatArray, limit: Int = 12): String =
         values.take(limit).joinToString(",") { "%.4f".format(it) }

@@ -17,7 +17,6 @@ class AudioModePolicyTest {
     fun `pure mode atomically bypasses DSP, forces loudness off and follow-track on`() {
         val effective = AudioModePolicy.effective(
             mode = AudioEngineMode.PURE_BIT_PERFECT,
-            topology = UnifiedMasterTopology.CASCADE,
             loudnessSetting = true, // stale preference must not win
             followTrackSetting = false, // stale preference must not win
         )
@@ -27,14 +26,12 @@ class AudioModePolicyTest {
         assertTrue(effective.duckBecomesPause)
         assertFalse(effective.qualityOptionsActive)
         assertTrue(effective.bitPerfectLegacy)
-        assertEquals(ReferenceEngineMode.BIT_PERFECT, effective.referenceEngineMode)
     }
 
     @Test
     fun `hub reopen derives the same pure state from the persisted mode`() {
         val first = AudioModePolicy.effective(
             AudioEngineMode.PURE_BIT_PERFECT,
-            UnifiedMasterTopology.PAWS_ONLY,
             loudnessSetting = false,
             followTrackSetting = true,
         )
@@ -42,7 +39,6 @@ class AudioModePolicyTest {
         // written by other editors in between. They must not change the answer.
         val reopened = AudioModePolicy.effective(
             AudioEngineMode.PURE_BIT_PERFECT,
-            UnifiedMasterTopology.PAWS_ONLY,
             loudnessSetting = true,
             followTrackSetting = false,
         )
@@ -53,7 +49,6 @@ class AudioModePolicyTest {
     fun `track change cannot flip pure mode back to unified from module flags`() {
         val trackStart = AudioModePolicy.effective(
             AudioEngineMode.PURE_BIT_PERFECT,
-            UnifiedMasterTopology.PAWS_ONLY,
             loudnessSetting = true,
             followTrackSetting = false,
         )
@@ -61,7 +56,6 @@ class AudioModePolicyTest {
         // the new track are irrelevant to the mode.
         val nextTrack = AudioModePolicy.effective(
             AudioEngineMode.PURE_BIT_PERFECT,
-            UnifiedMasterTopology.PAWS_ONLY,
             loudnessSetting = true,
             followTrackSetting = false,
         )
@@ -74,7 +68,6 @@ class AudioModePolicyTest {
         // Simulate a fresh process: no legacy flags are consulted at all.
         val recreated = AudioModePolicy.effective(
             mode = AudioEngineMode.PURE_BIT_PERFECT,
-            topology = UnifiedMasterTopology.PAWS_ONLY,
             loudnessSetting = true,
             followTrackSetting = false,
         )
@@ -86,7 +79,6 @@ class AudioModePolicyTest {
                 duckBecomesPause = true,
                 qualityOptionsActive = false,
                 bitPerfectLegacy = true,
-                referenceEngineMode = ReferenceEngineMode.BIT_PERFECT,
             ),
             recreated,
         )
@@ -96,7 +88,6 @@ class AudioModePolicyTest {
     fun `unified master keeps the listener's loudness and follow-track choices`() {
         val on = AudioModePolicy.effective(
             AudioEngineMode.UNIFIED_MASTER,
-            UnifiedMasterTopology.PAWS_ONLY,
             loudnessSetting = true,
             followTrackSetting = true,
         )
@@ -108,23 +99,10 @@ class AudioModePolicyTest {
 
         val off = AudioModePolicy.effective(
             AudioEngineMode.UNIFIED_MASTER,
-            UnifiedMasterTopology.HIBY_ONLY,
             loudnessSetting = false,
             followTrackSetting = false,
         )
         assertFalse(off.loudnessNormalizationEnabled)
         assertFalse(off.followTrackSampleRate)
-        assertEquals(ReferenceEngineMode.HIBY, off.referenceEngineMode)
-    }
-
-    @Test
-    fun `schema and legacy reference modes map both ways`() {
-        for (topology in UnifiedMasterTopology.entries) {
-            assertEquals(
-                topology,
-                AudioModePolicy.topologyFor(AudioModePolicy.referenceEngineModeFor(topology)),
-            )
-        }
-        assertEquals(UnifiedMasterTopology.PAWS_ONLY, AudioModePolicy.topologyFor(ReferenceEngineMode.BIT_PERFECT))
     }
 }

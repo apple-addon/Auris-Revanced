@@ -139,6 +139,13 @@ class ExclusiveUsbOutput(
     @Volatile private var listenerLevel: Float =
         AppSettings.playerVolume.value.coerceIn(0f, 1f)
 
+    /**
+     * Whether the last DAC opened had a usable volume control of its own.
+     * Unlike [hardwareVolume] it survives the session closing between songs,
+     * so the next song's depth can be chosen before its session opens.
+     */
+    @Volatile private var dacHasHardwareVolume = false
+
     /** The level the DAC is set to, in dB, before the app's offset is added. */
     private var dacBaseDb: Double = 0.0
     /**
@@ -393,6 +400,15 @@ class ExclusiveUsbOutput(
     fun softwareGain(): Float = if (!active || (hardwareVolume && !forceSoftwareVolume)) 1f else softwareGainValue
 
     /**
+     * Whether the listener's level will be applied to the samples (rather than
+     * the DAC's own control) at less than full scale. Read before a session
+     * opens, so it does not require [active].
+     */
+    fun appliesSoftwareGain(): Boolean =
+        (forceSoftwareVolume || !dacHasHardwareVolume) &&
+            ListenerVolumePolicy.perceptualGain(AppSettings.playerVolume.value.coerceIn(0f, 1f)) < 1f - 1e-6f
+
+    /**
      * The absolute level the DAC's own volume control is at, in dB.
      *
      * What the app last wrote to it — the knob's own level plus the phone's
@@ -432,6 +448,9 @@ class ExclusiveUsbOutput(
     fun submittedHash(): Long = stream?.submittedHash ?: 0L
 
     fun isPaused(): Boolean = paused
+
+    /** Bytes the sink has handed over that the DAC has not been sent yet. */
+    fun queuedPcmBytes(): Int = queuedBytes
 
     /**
      * Pause/resume ISO writes without tearing down the USB session or
@@ -1079,6 +1098,7 @@ class ExclusiveUsbOutput(
             val attached = volumeControl.attach()
             featureVolumeAttached = attached
             hardwareVolume = attached
+            dacHasHardwareVolume = attached
             if (attached) {
                 // The DAC's own level, before the app touched it: the
                 // listener's knob, and the base the phone's slider offsets
