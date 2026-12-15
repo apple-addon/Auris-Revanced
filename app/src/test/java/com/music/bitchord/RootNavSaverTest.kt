@@ -74,12 +74,10 @@ class RootNavSaverTest {
             itunesPodcastId = "1234"
             settingsCategory = "playback"
             settingsSubScreen = "equalizer"
-            audioHubScroll = 420
         }
         val restored = roundTrip(nav)
         assertEquals(3, restored.selectedTab)
         assertEquals(2, restored.lastSearchTab)
-        assertEquals(420, restored.audioHubScroll)
         assertEquals(ReplayStoryPage.ARTISTS, restored.replayLandingPage)
         assertEquals(ReplayStoryPage.SONGS, restored.replayStory)
         assertEquals(ReplayStoryPage.SUMMARY, restored.replaySharePage)
@@ -105,7 +103,7 @@ class RootNavSaverTest {
             itunesPodcastId = "x"
         }
         val saved = with(RootNav.Saver) { scope.save(nav) } as List<*>
-        assertEquals(21, saved.size)
+        assertEquals(20, saved.size)
         saved.forEach { value ->
             assertTrue(
                 "unexpected ${value?.javaClass}",

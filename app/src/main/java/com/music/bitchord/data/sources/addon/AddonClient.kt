@@ -90,7 +90,7 @@ class AddonClient(rawBaseUrl: String) {
         // a moment ago is what the refresh would almost certainly return, so
         // it answers now and the refresh happens behind it. Bounded: after
         // [MANIFEST_STALE_MAX_MS] the caller waits for a real answer again.
-        val last = lastGoodManifest
+        val last = lastGoodManifest ?: heldElsewhere()?.also { lastGoodManifest = it }
         if (last != null) {
             val age = System.currentTimeMillis() - last.first
             if (age >= MANIFEST_TTL_MS && age < MANIFEST_STALE_MAX_MS) {
@@ -102,6 +102,27 @@ class AddonClient(rawBaseUrl: String) {
     }
 
     @Volatile private var lastGoodManifest: Pair<Long, AddonManifest>? = null
+
+    /**
+     * A good manifest another client of the same addon read, or the copy saved
+     * on the phone — so the first song after the app starts does not wait on
+     * a manifest round trip (measured 180-260 ms of a cold start). Either is
+     * answered as stale, so [manifest] refreshes it behind the caller.
+     */
+    private fun heldElsewhere(): Pair<Long, AddonManifest>? {
+        sharedManifests[baseUrl]?.let { return it }
+        val text = savedFile()?.takeIf { it.isFile }
+            ?.let { runCatching { it.readText() }.getOrNull() }
+            ?: return null
+        val manifest = runCatching { json.decodeFromString<AddonManifest>(text) }.getOrNull()
+            ?.takeIf { it.id.isNotBlank() && it.isPlayable }
+            ?: return null
+        if (manifestBodyCache == null) manifestBodyCache = text
+        return (System.currentTimeMillis() - MANIFEST_TTL_MS) to manifest
+    }
+
+    private fun savedFile(): java.io.File? =
+        storeDir?.let { java.io.File(it, "m-" + Integer.toHexString(baseUrl.hashCode()) + ".json") }
 
     private suspend fun fetchManifest(): Result<AddonManifest> = manifests.get(
         key = baseUrl,
@@ -127,7 +148,9 @@ class AddonClient(rawBaseUrl: String) {
         val held = lastGoodManifest
         // A shared answer comes back to every waiter; only a newer read moves the clock.
         if (held == null || held.second !== manifest) {
-            lastGoodManifest = System.currentTimeMillis() to manifest
+            val fresh = System.currentTimeMillis() to manifest
+            lastGoodManifest = fresh
+            sharedManifests[baseUrl] = fresh
         }
     }
 
@@ -167,6 +190,14 @@ class AddonClient(rawBaseUrl: String) {
                             ?: throw AddonException("Empty response")
                         manifestEtag = response.header("ETag")
                         manifestBodyCache = text
+                        savedFile()?.let { file ->
+                            runCatching {
+                                file.parentFile?.mkdirs()
+                                val temp = java.io.File(file.path + ".tmp")
+                                temp.writeText(text)
+                                temp.renameTo(file)
+                            }
+                        }
                         text
                     }
                 }
@@ -642,6 +673,14 @@ class AddonClient(rawBaseUrl: String) {
          * run of tracks.
          */
         const val MANIFEST_TTL_MS = 30 * 60 * 1000L
+
+        /** Every client's last good manifest, by addon: a new client starts with it. */
+        private val sharedManifests =
+            java.util.concurrent.ConcurrentHashMap<String, Pair<Long, AddonManifest>>()
+
+        /** Where manifests are saved between runs; set by the application at start. */
+        @Volatile
+        var storeDir: java.io.File? = null
 
         /** How old a manifest may be and still answer while a refresh runs behind it. */
         const val MANIFEST_STALE_MAX_MS = 24 * 60 * 60 * 1000L

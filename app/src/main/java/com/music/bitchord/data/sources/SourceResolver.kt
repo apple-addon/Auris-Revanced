@@ -1515,6 +1515,11 @@ object SourceResolver {
                 durationSec = TrackMatcher.secondsOf(match.durationText),
                 sourceConfigId = source.configId,
             )
+            // Remembered for Apple's lyrics of a song that played from the
+            // Apple addon under another catalogue's row.
+            if (com.music.bitchord.data.apple.AppleManifestLocator.isAppleConfigCached(source.configId) == true) {
+                com.music.bitchord.data.apple.ServedAppleCopies.remember(target.title, target.artist, match.videoId)
+            }
             val served = stream.format
             if (!wantsLossless || served.isLossless == true || served.isDolbyAtmos || served.statesNothingLossy) {
                 TrackLog.d(

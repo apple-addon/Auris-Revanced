@@ -133,7 +133,9 @@ internal fun rememberLivePalette(
     frames: Flow<ImageBitmap?>,
     source: LiveColorSource,
 ): MutableState<LivePalette?> {
-    val live = remember(source) { mutableStateOf<LivePalette?>(null) }
+    // Per clip ([frames] is the clip's own holder), so a held reading is
+    // never carried into the next song's clip.
+    val live = remember(frames, source) { mutableStateOf<LivePalette?>(null) }
     // Live blur on: the ink follows the picture while it moves, which is what
     // the old live blur did and what the switch now promises. Off: the ink is
     // allowed to be a little behind, because the picture itself is only read
@@ -144,6 +146,12 @@ internal fun rememberLivePalette(
         val gapMs = if (liveBlur) PALETTE_MIN_GAP_LIVE_MS else PALETTE_MIN_GAP_MS
         frames.collect { current ->
             if (current == null) return@collect
+            // A motion cover over a sleeve is read once and held: followed
+            // frame by frame, a light clip sitting near the light/dark line
+            // (Taylor Swift's "Lover") flipped the ink between white and
+            // grey as its petals and title came and went (2026-12-13).
+            // Spotify's Canvas owns the screen and keeps following it.
+            if (source != LiveColorSource.CANVAS && live.value != null) return@collect
             // The first frame is taken at once, so the ink belongs to the
             // picture from the player's first drawn frame rather than a fifth
             // of a second into it.

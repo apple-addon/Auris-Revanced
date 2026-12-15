@@ -85,7 +85,7 @@ class SongActionsMenuInteractionTest {
     private val undoDislike get() = label(R.string.undo_dislike)
     // The account's playlists row names its service, so it never reads the
     // same as the device's own Add to Playlist; this menu is a YouTube one.
-    private val addToPlaylist get() = label(R.string.add_to_youtube_music_playlist)
+    private val addToPlaylist get() = label(R.string.add_to_folder)
     private val download get() = label(R.string.download)
     private val openAlbum get() = label(R.string.open_album)
     private val openArtist get() = label(R.string.open_artist)
@@ -173,7 +173,9 @@ class SongActionsMenuInteractionTest {
                         onDownload = { ran.download++ },
                         onToggleLike = { ran.like++ },
                         onToggleDislike = { ran.dislike++ },
-                        onAddToPlaylist = { ran.addToPlaylist++ },
+                        onAddToPlaylist = {},
+                        // The one "Add to Playlist" row; it opens the choice of where.
+                        onAddToFolder = { ran.addToPlaylist++ },
                         onOpenAlbum = { ran.albumId = it },
                         onOpenArtist = { ran.artistId = it },
                     )
@@ -278,8 +280,8 @@ class SongActionsMenuInteractionTest {
     }
 
     /**
-     * A file on the device has no YouTube identity behind it to rate, save,
-     * queue into a playlist or share a link for — so those rows are gone rather
+     * A file on the device has no YouTube identity behind it to rate, save
+     * or share a link for — so those rows are gone rather
      * than present and inert. "Gone" is the part that matters: a row that is
      * still drawn and does nothing is the dead-control failure again, wearing a
      * different hat.
@@ -293,7 +295,8 @@ class SongActionsMenuInteractionTest {
         compose.onNodeWithText(removeFromLiked).assertDoesNotExist()
         compose.onNodeWithText(dislike).assertDoesNotExist()
         compose.onNodeWithText(undoDislike).assertDoesNotExist()
-        compose.onNodeWithText(addToPlaylist).assertDoesNotExist()
+        // The phone's own playlists need no account.
+        compose.onNodeWithText(addToPlaylist).assertIsDisplayed()
         compose.onNodeWithText(share).assertDoesNotExist()
         compose.onNodeWithText(download).assertDoesNotExist()
         // Saving the cover is *not* one of them: the artwork is a local file
@@ -316,7 +319,8 @@ class SongActionsMenuInteractionTest {
 
         compose.onNodeWithText(like).assertDoesNotExist()
         compose.onNodeWithText(dislike).assertDoesNotExist()
-        compose.onNodeWithText(addToPlaylist).assertDoesNotExist()
+        // The phone's own playlists need no account.
+        compose.onNodeWithText(addToPlaylist).assertIsDisplayed()
 
         compose.onNodeWithText(playNext).performClick()
         compose.waitForIdle()

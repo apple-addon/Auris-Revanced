@@ -36,7 +36,7 @@ import java.io.File
 /**
  * Debug-only audio lab, for measuring every output setting on a real device.
  *
- *   am broadcast -a com.music.bitchord.AUDIO_LAB -p com.android.appix --es cmd <cmd> ...
+ *   am broadcast -a com.music.bitchord.AUDIO_LAB -p app.appix.music --es cmd <cmd> ...
  *
  * cmd=set    --es json '{"usb.syncHardwareVolume":false,"engine":"PURE_BIT_PERFECT",...}'
  *            Settings go through the same reducer/AppSettings setters as the UI.

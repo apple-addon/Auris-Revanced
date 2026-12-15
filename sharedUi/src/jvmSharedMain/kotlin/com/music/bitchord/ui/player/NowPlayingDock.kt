@@ -87,11 +87,22 @@ internal fun Modifier.playerDockHost(
                     // moves, with the same answer each time. Measuring it
                     // each time also walked the artwork back and forth by a
                     // pixel, the sheet rounding its offset its own way.
-                    if (dockFrame.anchor != null && dockFrame.anchorFor == coordinates.size) {
+                    //
+                    // Except once more with the player up and still. Taken on
+                    // the open's first frames, it is read while the panel is
+                    // still narrow and climbing, and came out a few pixels off
+                    // (left and up): every close then parked the cover that
+                    // much above the bar's own for as long as the panel stood
+                    // on it, and the cover jumped down as the bar took over.
+                    val offset = dock.offset() ?: return@onGloballyPositioned
+                    val atRest = offset == 0f && dock.openFraction() >= 1f
+                    if (dockFrame.anchor != null && dockFrame.anchorFor == coordinates.size &&
+                        (dockFrame.anchorAtRest || !atRest)
+                    ) {
                         return@onGloballyPositioned
                     }
-                    val offset = dock.offset() ?: return@onGloballyPositioned
                     dockFrame.anchorFor = coordinates.size
+                    dockFrame.anchorAtRest = atRest
                     dockFrame.anchor = coordinates.positionOnScreen() - Offset(0f, offset.toInt().toFloat())
                     if (!dock.attached) dock.attached = true
                 }
@@ -191,6 +202,8 @@ internal class DockFrame {
     var anchor: Offset? by mutableStateOf(null)
     /** The player's size [anchor] was measured at. */
     var anchorFor = IntSize.Zero
+    /** Whether [anchor] was measured with the player fully up and still. */
+    var anchorAtRest = false
     /** The mini player's cover, in the sleeve's box. */
     var miniInBox: Rect? = null
     /** The sheet's offset this frame, in the whole pixels it is placed at. */
@@ -259,8 +272,22 @@ internal fun Modifier.skipSwipeGesture(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     motion: TrackChangeMotion,
-): Modifier = pointerInput(pipelineOpen, castOpen, panelScrolling, controlsLocked) {
+    /**
+     * The system's back-gesture zones at either side, in px. A drag that
+     * starts in one is the back gesture, never a skip: the portrait player
+     * hangs this on the whole screen, and a swipe in from the left edge to go
+     * back used to restart the song or jump to the previous one as well.
+     */
+    edgeLeftPx: Float = 0f,
+    edgeRightPx: Float = 0f,
+): Modifier = pointerInput(pipelineOpen, castOpen, panelScrolling, controlsLocked, edgeLeftPx, edgeRightPx) {
         if (pipelineOpen || castOpen || panelScrolling) return@pointerInput
+        // The drag start lands a touch slop past the finger's first point, so
+        // the zones are widened by it.
+        val slop = viewConfiguration.touchSlop
+        // True for a drag that began in a back-gesture zone: it is followed no
+        // further, so nothing moves and nothing skips.
+        var ignored = false
         var total = 0f
         // One per gesture block, fed the changes the detector already hands
         // over: the release's speed is what lets a quick flick skip.
@@ -277,17 +304,22 @@ internal fun Modifier.skipSwipeGesture(
         var lastMoveNanos = 0L
         try {
             detectHorizontalDragGestures(
-                onDragStart = {
+                onDragStart = { start ->
+                    ignored = (edgeLeftPx > 0f && start.x < edgeLeftPx + slop) ||
+                        (edgeRightPx > 0f && start.x > size.width - edgeRightPx - slop)
+                    if (ignored) return@detectHorizontalDragGestures
                     total = 0f
                     velocity.resetTracking()
                     holding = true
                     motion.dragStart()
                 },
                 onDragCancel = {
+                    if (ignored) return@detectHorizontalDragGestures
                     holding = false
                     motion.springBack()
                 },
                 onDragEnd = {
+                    if (ignored) return@detectHorizontalDragGestures
                     holding = false
                     val direction = trackSwipeDirection(
                         total = total,
@@ -326,6 +358,7 @@ internal fun Modifier.skipSwipeGesture(
                     }
                 },
                 onHorizontalDrag = { change, delta ->
+                    if (ignored) return@detectHorizontalDragGestures
                     total += delta
                     velocity.addPointerInputChange(change)
                     lastMoveNanos = System.nanoTime()

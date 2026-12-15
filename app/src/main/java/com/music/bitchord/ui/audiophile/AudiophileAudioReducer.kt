@@ -8,11 +8,6 @@ import com.music.bitchord.playback.audio.drivers.OutputDriver
  * the engine may bypass them while leaving the user's choices intact for when it is disabled.
  */
 object AudiophileAudioReducer {
-    fun setQualityOptions(
-        state: AudiophileAudioState,
-        enabled: Boolean,
-    ): AudiophileAudioState = state.copy(qualityOptionsEnabled = enabled)
-
     fun updateCrossfadeFadeGapless(
         state: AudiophileAudioState,
         update: (CrossfadeFadeGaplessState) -> CrossfadeFadeGaplessState,

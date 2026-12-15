@@ -197,7 +197,7 @@ case "$SCENARIO" in
         # Downloads can't be queued from outside the app on purpose
         # (DownloadService isn't exported), so this one needs a hand.
         screen_on
-        sh_ monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+        sh_ am start -n "$PKG/com.music.bitchord.MainActivity" >/dev/null 2>&1
         if [[ "${PERF_DOWNLOAD_STARTED:-}" != 1 ]]; then
             [[ -t 0 ]] || die "downloading needs a download started in the app; do that, then rerun with PERF_DOWNLOAD_STARTED=1"
             echo "Start downloading a playlist/album of at least ~20 tracks in the app, then press Enter." >&2

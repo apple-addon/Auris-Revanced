@@ -36,6 +36,18 @@ data class ArtistRef(
  */
 enum class GenAiDisclosure { NONE, PARTLY, FULLY, UNKNOWN }
 
+/** @see Song.radioKind */
+const val RADIO_KIND_LIVE = "live"
+
+/** @see Song.radioKind */
+const val RADIO_KIND_EPISODE = "episode"
+
+/** A live Apple station: see [Song.radioKind]. */
+val Song.isLiveRadio: Boolean get() = radioKind == RADIO_KIND_LIVE
+
+/** An Apple radio episode or interview: see [Song.radioKind]. */
+val Song.isRadioEpisode: Boolean get() = radioKind == RADIO_KIND_EPISODE
+
 data class Song(    val videoId: String,
     val title: String,
     val artist: String,
@@ -177,6 +189,13 @@ data class Song(    val videoId: String,
      * license. Null on every row that is not a live stream.
      */
     val liveLicenseUrl: String? = null,
+    /**
+     * What kind of Apple radio row this is: [RADIO_KIND_LIVE] for a live
+     * station (no length, no seeking, the playing song named by the stream),
+     * [RADIO_KIND_EPISODE] for a show episode or interview (a recording with
+     * a length, skipped through in seconds). Null on every ordinary track.
+     */
+    val radioKind: String? = null,
     /**
      * The recording's ISRC, where the row's catalogue states one.
      *
@@ -352,6 +371,14 @@ private val APPLE_SQUARE_SIZE = Regex("""/(\d+)x(\d+)([a-z]{0,3}\.(?:jpg|jpeg|pn
  * row height, so they share a cache entry instead of each fetching its own.
  */
 const val ROW_ART_PX = 160
+
+/**
+ * The mini player's cover. Three times the 160 a list row asks for: the
+ * player's own sharp cover lands on it at every close, and a 160 px JPEG in
+ * its place read as the picture dropping to low resolution as the bar took
+ * over.
+ */
+const val MINI_ART_PX = 480
 
 /** Artwork for a shelf card: 166dp wide, so a little under 450px at 3x. */
 const val CARD_ART_PX = 480
@@ -834,6 +861,12 @@ data class DetailPage(
     val curatorLogoColor: String? = null,
     /** Albums / singles carousels, populated for artist and editorial pages. */
     val sections: List<HomeShelf> = emptyList(),
+    /**
+     * The 2x2 cover grid the card that opened this page drew, for a playlist
+     * whose own art is Apple's generated placeholder. The header draws it
+     * from the first frame instead of the placeholder until the tracks land.
+     */
+    val mosaicArtworkUrls: List<String> = emptyList(),
     /** Apple's feature cards above an editorial page's shelves. */
     val editorialHeroes: List<EditorialHero> = emptyList(),
     /**
@@ -1031,6 +1064,8 @@ data class RadioStation(
     val artworkUrl: String? = null,
     /** Whether this is a continuous live stream rather than a song queue. */
     val isLive: Boolean = false,
+    /** Apple marks the episode or station explicit; the player shows its E. */
+    val explicit: Boolean = false,
     /**
      * Where a live station is opened.
      *

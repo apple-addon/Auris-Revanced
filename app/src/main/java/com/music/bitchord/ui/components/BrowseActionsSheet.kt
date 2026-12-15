@@ -262,7 +262,7 @@ fun BrowseActionsSheet(
     val playlist = target.playlist
     // The sheet wears the release's own colours, as the track sheet does —
     // read off the cover it shows (the first of a mosaic's four).
-    val applePagePalette by AppSettings.applePagePalette.collectAsStateWithLifecycle()
+    val applePagePalette by AppSettings.applePagePaletteInEffect.collectAsStateWithLifecycle()
     val coverUrl = target.mosaicArtworkUrls.firstOrNull() ?: target.thumbnailUrl
     if (!menu) {
         // Raised from the page's own ⋯: exactly the page's colour, flat, as

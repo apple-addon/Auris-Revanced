@@ -1,5 +1,7 @@
 package com.music.bitchord
 
+import com.music.bitchord.ui.screens.tvCatalogueShelves
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.IntOffset
 import android.Manifest
@@ -18,6 +20,7 @@ import android.os.SystemClock
 import android.view.View
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -53,6 +56,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -487,6 +491,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Opening the app anew (not a rotation or theme change) counts as a
+        // fresh start: every tab is re-read from Apple when first shown, even
+        // if the process lived on in the background playing music.
+        if (savedInstanceState == null) LiveReads.reset()
         enableEdgeToEdge()
         // Before the composition, so a cold launch from a widget's artwork has
         // the request already standing by the time BitChordApp first reads it.
@@ -710,6 +718,14 @@ class MainActivity : AppCompatActivity() {
      * running a second tap on the widget does not rebuild anything — it arrives
      * here, and [onCreate] never runs again.
      */
+    override fun onDestroy() {
+        // Swiped away: the video goes with its screen. Its player lives in the
+        // process (which the music service may keep alive), so without this
+        // it went on playing with nothing on screen.
+        if (isFinishing) com.music.bitchord.ui.components.VideoSession.close()
+        super.onDestroy()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Replaces what getIntent() returns, so the extra this consumes is the
@@ -949,6 +965,16 @@ private fun BitChordApp(
     // doesn't bring it back — only a fresh launch does.
     var updateDialogShown by rememberSaveable { mutableStateOf(false) }
     val updateAvailable by viewModel.updateAvailable.collectAsStateWithLifecycle()
+    // Every time the app comes to the front, on phones that cannot update
+    // themselves silently (see [AutoUpdater.silentSupported]): look for a
+    // release, and let the pop-up show again for this start.
+    val updateScope = rememberCoroutineScope()
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
+        if (!com.music.bitchord.data.AutoUpdater.silentSupported(context)) {
+            updateDialogShown = false
+            updateScope.launch { AppUpdateChecker.check(context) }
+        }
+    }
 
     /**
      * The single gate both surfaces read, so the icon can't announce the update
@@ -966,7 +992,9 @@ private fun BitChordApp(
     // slower check lands while a notice is on screen, the update waits its
     // turn instead of stacking a second scrim on top of the first.
     LaunchedEffect(updateNotice, sheets.showAnnouncementDialog) {
-        if (updateNotice != null && !updateDialogShown && !sheets.showAnnouncementDialog) {
+        if (updateNotice != null && !updateDialogShown && !sheets.showAnnouncementDialog &&
+            !AppUpdateChecker.isPopupSkipped(context, updateNotice)
+        ) {
             updateDialogShown = true
             sheets.showUpdateDialog = true
         }
@@ -1013,6 +1041,68 @@ private fun BitChordApp(
         if (providerAxes.ui == com.music.bitchord.data.settings.MusicProvider.APPLE) {
             kotlinx.coroutines.delay(2_000)
             viewModel.ensureAppleGenresLoaded()
+        }
+    }
+    // Home, New and Radio are re-read straight from Apple once per app start
+    // (the first time each is shown) and then every LIVE_TAB_REFRESH_MS
+    // (3 h), only while the app is in front; a changed page is published,
+    // an unchanged one is not (see MainViewModel.refreshAppleBrowseLive).
+    // The clock is per tab and per process, so switching tabs doesn't read
+    // again (user, 2026-12-13: "3 hour or at the fresh start of the app").
+    val liveLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(nav.selectedTab, providerAxes.ui) {
+        if (providerAxes.ui != com.music.bitchord.data.settings.MusicProvider.APPLE) return@LaunchedEffect
+        val tab = nav.selectedTab
+        if (tab != TAB_APPLE_NEW && tab != TAB_RADIO && tab != TAB_HOME) return@LaunchedEffect
+        liveLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            // Home's re-read needs the page it compares against.
+            if (tab == TAB_HOME) viewModel.home.first { it is UiState.Success }
+            while (true) {
+                val wait = LiveReads.dueIn(tab)
+                if (wait > 0) kotlinx.coroutines.delay(wait)
+                // An open page above the tab is what is on screen: it is
+                // the one kept live (refreshOpenApplePageLive), not the tab.
+                // A shelf's "see all" grid over the tab is the tab's data
+                // too (MainViewModel.syncOpenShelfPages), so it keeps going.
+                val over = viewModel.detailStack.value
+                if (over.isEmpty() ||
+                    over.size == 1 && over[0].browseId.startsWith(com.music.bitchord.data.model.SHELF_PAGE_PREFIX)
+                ) {
+                    when (tab) {
+                        TAB_APPLE_NEW -> viewModel.refreshAppleBrowseLive()
+                        TAB_RADIO -> viewModel.refreshAppleRadioLive()
+                        else -> viewModel.refreshAppleHomeLive()
+                    }
+                    LiveReads.done(tab)
+                } else {
+                    // A page is open over the tab: look again shortly
+                    // (no request), so the tab is read once it is back.
+                    kotlinx.coroutines.delay(LIVE_RECHECK_MS)
+                }
+            }
+        }
+    }
+    // Search results follow Apple too while shown (MainViewModel.refreshAppleSearchLive).
+    LaunchedEffect(nav.selectedTab) {
+        if (nav.selectedTab != TAB_SEARCH) return@LaunchedEffect
+        liveLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                kotlinx.coroutines.delay(LIVE_TAB_REFRESH_MS)
+                if (viewModel.detailStack.value.isEmpty()) viewModel.refreshAppleSearchLive()
+            }
+        }
+    }
+    // The open page, re-read every LIVE_TAB_REFRESH_MS while it stays open
+    // (it was just read when it opened).
+    val livePageId = viewModel.detailStack.collectAsStateWithLifecycle().value.lastOrNull()?.browseId
+    // Apple's pages open from Apple's Library and search in Spotify + Apple too.
+    LaunchedEffect(livePageId, providerAxes.source) {
+        if (livePageId == null || providerAxes.source != com.music.bitchord.data.settings.MusicProvider.APPLE) return@LaunchedEffect
+        liveLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            while (true) {
+                kotlinx.coroutines.delay(LIVE_TAB_REFRESH_MS)
+                viewModel.refreshOpenApplePageLive()
+            }
         }
     }
     LaunchedEffect(nav.selectedTab) {
@@ -1151,6 +1241,8 @@ private fun BitChordApp(
     val detailStackState = viewModel.detailStack.collectAsStateWithLifecycle()
     val detailStack by detailStackState
     val detail = detailStack.lastOrNull()
+    val pageBack = remember { PageBackGesture() }
+    val pageBackScope = rememberCoroutineScope()
     val likeStatusesState = viewModel.likeStatuses.collectAsStateWithLifecycle()
     val likeStatuses by likeStatusesState
 
@@ -1264,6 +1356,19 @@ private fun BitChordApp(
     }
     val controller = rememberMediaController()
     val player = rememberPlayerReads(controller)
+    // One player, as in Apple Music: a video takes over from the music
+    // queue rather than pausing beside it, so the music bar (and, after a
+    // restart, the saved queue) doesn't come back once the video is gone.
+    // Music started later ends the video the same way (see the bars below).
+    val startedVideoKey = com.music.bitchord.ui.components.VideoSession.active
+        .collectAsStateWithLifecycle().value?.key
+    LaunchedEffect(startedVideoKey, controller) {
+        val c = controller ?: return@LaunchedEffect
+        if (startedVideoKey != null && c.mediaItemCount > 0) {
+            c.stop()
+            c.clearMediaItems()
+        }
+    }
     // A resume in a party is performed on the instant the server schedules, not
     // when it was pressed, and nothing about the player moves in between — so
     // the transport spends that round trip drawn as though the tap never landed.
@@ -1374,6 +1479,7 @@ private fun BitChordApp(
                     durationMs.takeIf { ms -> ms > 0L } ?: it.durationMillis(),
                     it.albumName,
                     it.localUri,
+                    live = it.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE,
                 )
             }
         }
@@ -2742,6 +2848,42 @@ private fun BitChordApp(
     }
     val searchImeController = LocalSoftwareKeyboardController.current
     val searchFocusManager = LocalFocusManager.current
+    // Search tapped again on Search's own page: one step back each tap.
+    // A results tab -> All; All -> the search page, query cleared; that
+    // page -> typing; typing -> the genres; the genres -> typing.
+    val searchTabStep: () -> Unit = {
+        val hasQuery = viewModel.query.value.isNotEmpty()
+        when {
+            hasQuery && viewModel.filter.value != com.music.bitchord.data.model.SearchFilter.ALL -> {
+                viewModel.onFilterChange(com.music.bitchord.data.model.SearchFilter.ALL)
+                searchKeyboardActive = false
+                searchImeController?.hide()
+                searchFocusManager.clearFocus()
+            }
+            hasQuery -> {
+                viewModel.onQueryChange("")
+                nav.searchPageActive = true
+                searchKeyboardActive = false
+                searchImeController?.hide()
+                searchFocusManager.clearFocus()
+            }
+            nav.searchPageActive && !searchKeyboardActive -> {
+                searchKeyboardActive = true
+                searchFocusRequested = true
+            }
+            nav.searchPageActive -> {
+                nav.searchPageActive = false
+                searchKeyboardActive = false
+                searchImeController?.hide()
+                searchFocusManager.clearFocus()
+            }
+            else -> {
+                nav.searchPageActive = true
+                searchKeyboardActive = true
+                searchFocusRequested = true
+            }
+        }
+    }
     val onSearchExit: () -> Unit = {
         when (com.music.bitchord.ui.components.searchBackStep(
             keyboardActive = searchKeyboardActive,
@@ -2758,6 +2900,10 @@ private fun BitChordApp(
             }
             com.music.bitchord.ui.components.SearchBackStep.SHOW_GENRES -> {
                 nav.searchPageActive = false
+                // The field's own focus also holds the search page open.
+                searchKeyboardActive = false
+                searchImeController?.hide()
+                searchFocusManager.clearFocus()
             }
             com.music.bitchord.ui.components.SearchBackStep.EXIT_SEARCH -> {
                 searchVisualActive = false
@@ -2796,11 +2942,25 @@ private fun BitChordApp(
                 onSearchSourceChange(SearchSource.next(searchSource))
             },
             onTapSearchIcon = {
-                if (nav.selectedTab == TAB_SEARCH) {
-                    // Already on Search: the page field takes focus.
-                    nav.searchPageActive = true
-                    searchKeyboardActive = true
-                    searchFocusRequested = true
+                if (nav.selectedTab == TAB_SEARCH && overlayOverTabs(nav, sheets)) {
+                    // Settings or another page was over Search: this tap
+                    // only closes it. Stepping the search instead focused
+                    // the hidden field and raised the keyboard over Settings
+                    // (2026-12-15, user's recording).
+                    closeOverlaysOverTabs(nav, sheets)
+                    searchKeyboardActive = false
+                    searchImeController?.hide()
+                    searchFocusManager.clearFocus(force = true)
+                } else if (nav.selectedTab == TAB_SEARCH && viewModel.detailStack.value.isNotEmpty()) {
+                    // Inside a genre, a result or anything else opened from
+                    // Search: the tab takes you back to Search's own page,
+                    // as Apple's does. The next tap there opens the field.
+                    viewModel.clearDetail()
+                    viewModel.closeMoodGenre()
+                    nav.searchPageActive = false
+                    searchKeyboardActive = false
+                } else if (nav.selectedTab == TAB_SEARCH) {
+                    searchTabStep()
                 } else {
                     nav.lastSearchTab = nav.selectedTab
                     viewModel.clearDetail()
@@ -3077,7 +3237,7 @@ private fun BitChordApp(
         detail?.takeIf { it.type == BrowseType.ARTIST }
             ?.let { AppleArtistArtRepository.cached(it.title) }
     }
-    val applePagePalette by AppSettings.applePagePalette.collectAsStateWithLifecycle()
+    val applePagePalette by AppSettings.applePagePaletteInEffect.collectAsStateWithLifecycle()
     val detailBasePalette = rememberArtworkPalette(
         imageUrl = (detailApple?.heroUrl ?: detail?.thumbnailUrl)
             .takeIf { applePagePalette },
@@ -3150,6 +3310,7 @@ private fun BitChordApp(
             it.videoId == YtMusicRepository.cachedAudioVersion(song.videoId)?.videoId ||
             it.videoId == YtMusicRepository.cachedVideoVersion(song.videoId)?.videoId
         } ?: song
+        val savedRadio by AppSettings.appleSavedRadio.collectAsStateWithLifecycle()
         val displayedSong = activeRadioSeed
             ?.takeIf { (videoId, _) -> effectiveSong.radioName == null && videoId == effectiveSong.videoId }
             ?.let { (videoId, name) ->
@@ -3291,9 +3452,34 @@ private fun BitChordApp(
             // the addon, YouTube's with an account, and otherwise the
             // device's own Favourite Songs — so it is always shown.
             signedIn = true,
-            likeStatus = likeStatuses[song.videoId]
-                ?: if (localPlaylists.hasFavourite(song.videoId)) LikeStatus.LIKE else LikeStatus.INDIFFERENT,
-            onToggleLike = { viewModel.toggleLike(song) },
+            // A station, episode or interview is starred into Library's
+            // Radio page rather than liked as a song.
+            likeStatus = if (song.radioKind != null) {
+                if (savedRadio.any { it.stationId == radioStationId(song) }) LikeStatus.LIKE else LikeStatus.INDIFFERENT
+            } else {
+                likeStatuses[song.videoId]
+                    ?: if (localPlaylists.hasFavourite(song.videoId)) LikeStatus.LIKE else LikeStatus.INDIFFERENT
+            },
+            onToggleLike = {
+                if (song.radioKind != null) {
+                    // The row as queued, not as shown: a live station's
+                    // screen carries the playing song's title and cover.
+                    val row = controller?.currentMediaItem
+                        ?.takeIf { it.mediaId == song.videoId }
+                        ?.toSong() ?: song
+                    val item = radioShelfItem(row)
+                    if (item != null) {
+                        val saved = AppSettings.toggleAppleSavedRadio(item)
+                        Toast.makeText(
+                            context,
+                            if (saved) "Added to Radio in your Library" else "Removed from Radio",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                } else {
+                    viewModel.toggleLike(song)
+                }
+            },
             // The service owns both the queue and the Shuffle state. Keeping
             // the toggle on that side prevents the UI from changing the icon
             // before its asynchronous reorder command has actually landed.
@@ -3622,10 +3808,38 @@ private fun BitChordApp(
                 nav.showReplay = false
             }
         }
-        BackHandler(
+        // The back gesture follows the finger: the pushed page shrinks and
+        // leans away from the edge being swiped, the way Android's own
+        // back preview does, and lifting the finger lets it slide off with
+        // the ordinary pop. A gesture let go of early springs back.
+        androidx.activity.compose.PredictiveBackHandler(
             enabled = detail != null && !nav.showSettings && !nav.showAccountScrobbling && !nav.showSources && !nav.showListenTogether &&
                 !nav.showEqualizer && !nav.showReplay,
-        ) { viewModel.closeDetail() }
+        ) { events ->
+            val gestureKey = viewModel.detailStack.value.lastOrNull()?.browseId
+            pageBack.key = gestureKey
+            try {
+                events.collect { event ->
+                    pageBack.fromLeft = event.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT
+                    pageBack.progress.snapTo(event.progress)
+                }
+                viewModel.closeDetail()
+                // Kept on the leaving page through its slide, then cleared.
+                pageBackScope.launch {
+                    delay(PAGE_BACK_SETTLE_MS)
+                    if (pageBack.key == gestureKey) {
+                        pageBack.progress.snapTo(0f)
+                        pageBack.key = null
+                    }
+                }
+            } catch (cancelled: kotlin.coroutines.cancellation.CancellationException) {
+                pageBackScope.launch {
+                    pageBack.progress.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 600f))
+                    if (pageBack.key == gestureKey) pageBack.key = null
+                }
+                throw cancelled
+            }
+        }
         BackHandler(enabled = selectedMoodGenreState.value != null && detail == null && !nav.showSettings && !nav.showReplay) {
             viewModel.closeMoodGenre()
         }
@@ -3721,6 +3935,25 @@ private fun BitChordApp(
         // straight to Library. See [onLibraryItemClick].
         BackHandler(enabled = sheets.libraryShowAll != null && detail == null) { sheets.libraryShowAll = null }
         BackHandler(enabled = sheets.detailActiveShelf != null) { sheets.detailActiveShelf = null }
+        // Registered last, so it goes first: with the keyboard up, Back puts
+        // the keyboard away and does nothing else. The field's own tap opens
+        // it without telling [searchKeyboardActive], and Back then walked
+        // the pages behind it (album, results, recent searches, genres) with
+        // the keyboard still standing over each of them.
+        ImeBackHandler {
+            searchKeyboardActive = false
+            searchImeController?.hide()
+            searchFocusManager.clearFocus()
+        }
+        // A page opened from the search — an album, an artist, a genre — is
+        // read, not typed into: the keyboard goes as it opens.
+        LaunchedEffect(detail) {
+            if (detail != null) {
+                searchKeyboardActive = false
+                searchImeController?.hide()
+                searchFocusManager.clearFocus()
+            }
+        }
 
         // The Classipod shell replaces tabs, bars and player sheets wholesale:
         // same viewModel, same controller, same stores — only the chrome
@@ -4003,7 +4236,7 @@ private fun BitChordApp(
                 // when there is no account to have a playlist on.
                 onAddToFolder = {
                     sheets.songMenu.song = null
-                    sheets.folderTarget = song
+                    sheets.addDestinations = listOf(song)
                 },
                 onRemoveFromFolder = openFolder?.let { folder ->
                     {
@@ -4443,7 +4676,7 @@ private fun BitChordApp(
                 // Which page is on screen, as one name. The transition runs
                 // on the difference between two of these.
                 val pageKey = rootPageKey(nav, sheets, podcastUi.showContinueListening, detail)
-                val rootPageMotion = remember { RootPageMotion() }
+                val rootPageMotion = remember { RootPageMotion(isRoot = { it.startsWith(TAB_KEY) }) }
                 val pageDirection = remember(pageKey) { rootPageMotion.advance(pageKey) }
                 // A page change moves the content the glass samples. The
                 // clock tells every glass surface to hold its capture for the
@@ -4482,7 +4715,14 @@ private fun BitChordApp(
                         // the screen and the last of them sat under the
                         // keyboard, where the floating bars had already
                         // reserved the space they needed to cover them.
-                        .imePadding()
+                        //
+                        // Only while the keyboard is coming or staying: from the
+                        // moment it starts to leave, the page has the whole
+                        // screen again (what it uncovers is under the keyboard
+                        // still). Following it down made a page opened from
+                        // the results, keyboard up, lay out in the short space
+                        // and then rise ~170 px as the keyboard went (12-13).
+                        .imePaddingWhileShown()
                         .then(
                             if (glassActive) {
                                 Modifier
@@ -4535,7 +4775,13 @@ private fun BitChordApp(
                     // the dip through a dim frame shows up on every hold of a
                     // card there. A card opened *from* the grid is a real page
                     // and keeps the fade, same as one opened from the row.
-                    transitionSpec = {
+                    //
+                    // Through [latestTransitionSpec]: AnimatedContent keeps the
+                    // spec a page arrived with and runs that page's exit from
+                    // it, so Back from Settings ran the push's exit (drift left,
+                    // dim to a quarter, then cut) with the push direction it
+                    // was opened under, instead of sliding off to the right.
+                    transitionSpec = latestTransitionSpec<String>(animateSize = false) {
                         val tabSwap = initialState.startsWith(TAB_KEY) && targetState.startsWith(TAB_KEY)
                         val libraryTabKey = if (nav.selectedTab == TAB_LIBRARY) TABS_HOST_KEY else "$TAB_KEY$TAB_LIBRARY"
                         val libraryShowAllSwap = (initialState == "library_show_all" && targetState == libraryTabKey) ||
@@ -4678,6 +4924,19 @@ private fun BitChordApp(
                         Box(
                             Modifier
                                 .fillMaxSize()
+                                .graphicsLayer {
+                                    // The back gesture's preview; see [PageBackGesture].
+                                    val p = if (!reducePlayerMotion && key == pageBack.key) pageBack.progress.value else 0f
+                                    if (p > 0f) {
+                                        val scale = 1f - PAGE_BACK_SHRINK * p
+                                        scaleX = scale
+                                        scaleY = scale
+                                        val lean = (size.width / 20f - 8.dp.toPx()).coerceAtLeast(0f) * p
+                                        translationX = if (pageBack.fromLeft) lean else -lean
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape((32f * p).dp)
+                                        clip = true
+                                    }
+                                }
                                 .drawBehind {
                                     if (pageTransition.isRunning ||
                                         pageTransition.currentState != pageTransition.targetState
@@ -5127,6 +5386,9 @@ private fun BitChordApp(
                                 },
                                 onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
                                 onSettings = { nav.showSettings = true },
+                                // The four provider combinations as a sheet, the
+                                // one the account sheet's Music catalogue opened.
+                                onProviders = { sheets.pickingMusicCatalogue = true },
                             )
                         }
                     },
@@ -5164,6 +5426,13 @@ private fun BitChordApp(
                 // second tab is not always the second tab.
                 val onTabSelected: (Int) -> Unit = { index ->
                     val tab = visibleTabDefs.getOrNull(index)?.first ?: TAB_HOME
+                    // A page was open over the tab: this tap only takes it back to the tab's own page.
+                    val poppedPage = viewModel.detailStack.value.isNotEmpty() ||
+                        overlayOverTabs(nav, sheets)
+                    // A tab tap never leaves the keyboard up: the field it
+                    // belonged to is under whatever the tap opens.
+                    searchImeController?.hide()
+                    searchFocusManager.clearFocus(force = true)
                     viewModel.clearDetail()
                     viewModel.closeMoodGenre()
                     nav.showSettings = false
@@ -5191,12 +5460,12 @@ private fun BitChordApp(
                             searchVisualActive = true
                             searchKeyboardActive = false
                             nav.searchPageActive = false
+                        } else if (poppedPage) {
+                            // Back to Search's own page; the field waits for the next tap.
+                            nav.searchPageActive = false
+                            searchKeyboardActive = false
                         } else {
-                            // The second Search tap opens Apple's dedicated
-                            // recent-search page; only that page needs the IME.
-                            nav.searchPageActive = true
-                            searchKeyboardActive = true
-                            searchFocusRequested = true
+                            searchTabStep()
                         }
                     } else {
                         searchVisualActive = false
@@ -5233,6 +5502,22 @@ private fun BitChordApp(
                         // and the pair folds together on scroll. See [GlassNavBar].
                         IsolatedScope {
                             val query by viewModel.query.collectAsStateWithLifecycle()
+                            // A video folded down from its player takes the
+                            // bar here too, as it does above the plain tab bar.
+                            val videoSession by com.music.bitchord.ui.components.VideoSession.active.collectAsStateWithLifecycle()
+                            val videoStage by com.music.bitchord.ui.components.VideoSession.stage.collectAsStateWithLifecycle()
+                            val miniVideo = videoSession.takeIf {
+                                videoStage == com.music.bitchord.ui.components.VideoSession.Stage.MINI
+                            }
+                            val musicRunning = player.transportActive
+                            LaunchedEffect(musicRunning) {
+                                if (musicRunning && com.music.bitchord.ui.components.VideoSession.active.value != null) {
+                                    com.music.bitchord.ui.components.VideoSession.close()
+                                }
+                            }
+                            val videoBar = miniVideo?.let {
+                                com.music.bitchord.ui.components.rememberVideoBarState(it)
+                            }
                             AppGlassNav(
                                 useFoldingNav = useFoldingNav,
                                 tabs = tabs,
@@ -5247,21 +5532,27 @@ private fun BitChordApp(
                                         SharedRes.string.search_hint
                                     },
                                 ),
-                                song = player.song,
-                                isPlaying = player.transportActive,
-                                isLoading = playPauseBusy,
-                                onPlayPause = { togglePlayPause() },
-                                onNext = { controller?.seekToNextMediaItem() },
-                                onPrevious = { controller?.seekToPrevious() },
-                                onExpand = if (reducePlayerMotion) {
-                                    { showNowPlaying = true }
-                                } else {
-                                    playerSheetMotion::open
+                                song = videoBar?.song ?: player.song,
+                                isPlaying = videoBar?.playing ?: player.transportActive,
+                                isLoading = if (videoBar != null) false else playPauseBusy,
+                                onPlayPause = videoBar?.onPlayPause ?: { togglePlayPause() },
+                                onNext = videoBar?.onNext ?: { controller?.seekToNextMediaItem(); Unit },
+                                onPrevious = videoBar?.onPrevious ?: { controller?.seekToPrevious(); Unit },
+                                onExpand = when {
+                                    videoBar != null -> com.music.bitchord.ui.components.VideoSession::toPlayer
+                                    reducePlayerMotion -> { { showNowPlaying = true } }
+                                    else -> playerSheetMotion::open
                                 },
-                                controlsLocked = controlsLocked,
+                                controlsLocked = controlsLocked && videoBar == null,
                                 onBlockedControl = showHostOnlyNotice,
-                                dock = activeDock,
-                                pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                                // The music player's panel does not open out of
+                                // a video's bar: the video has its own player.
+                                dock = if (videoBar != null) null else activeDock,
+                                pull = if (videoBar != null) {
+                                    com.music.bitchord.ui.components.rememberVideoBarPull()
+                                } else {
+                                    playerSheetMotion.takeIf { !reducePlayerMotion }
+                                },
                             )
                         }
                     }
@@ -5658,6 +5949,7 @@ private fun RootPage(
                             subtitle = item.subtitle,
                             artworkUrl = item.thumbnailUrl,
                             isLive = item.isLive,
+                            explicit = item.explicit,
                         )
                         val song = viewModel.appleLiveStationSong(station)
                         if (song != null) {
@@ -5732,6 +6024,7 @@ private fun RootPage(
                 title = item.title,
                 subtitle = item.subtitle,
                 thumbnailUrl = item.thumbnailUrl,
+                shelfItem = item,
             )
         }
     }
@@ -6142,13 +6435,44 @@ private fun RootPage(
                 }
             },
             audioHubOpen = nav.audioHubOpen,
-            audioHubScroll = nav.audioHubScroll,
             onAudioHubOpenChange = { nav.audioHubOpen = it },
-            onAudioHubScrollChange = { nav.audioHubScroll = it },
             editorOverlay = {
                 val sub = nav.settingsSubScreen
-                if (sub?.startsWith("audiophile:") == true) {
-                    val page = sub.substringAfter("audiophile:", "").takeIf { it.isNotBlank() }
+                // The hub stays mounted under an editor opened from it. It and
+                // the editor are two dialog windows: dropping the hub's the
+                // moment the editor's arrived let the Settings page show
+                // through for a few frames each way, which read as the
+                // Equalizer and Sound Character stuttering open and shut.
+                val hubSub = when {
+                    sub?.startsWith("audiophile:") == true -> sub
+                    else -> referenceEditorReturn(sub)
+                }
+                // The hub slides in over Settings and back off it, as every
+                // page does. It is a window of its own, so it used to appear
+                // and vanish in one frame both ways. Leaving, it stays up for
+                // the length of its slide on the page it was showing.
+                val hubShown = remember { mutableStateOf<String?>(null) }
+                if (hubSub != null) hubShown.value = hubSub
+                val hubSlide = remember { androidx.compose.animation.core.Animatable(1f) }
+                val hubMotion by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
+                LaunchedEffect(hubSub != null) {
+                    val spec = com.music.bitchord.ui.motion.MotionSpec.spring<Float>(
+                        hubMotion,
+                        com.music.bitchord.ui.motion.MotionSpec.PageStiffness,
+                        com.music.bitchord.ui.motion.MotionSpec.PageDamping,
+                        0.001f,
+                    )
+                    if (hubSub != null) {
+                        if (hubMotion == MotionMode.OFF) hubSlide.snapTo(0f) else hubSlide.animateTo(0f, spec)
+                    } else {
+                        if (hubMotion != MotionMode.OFF && hubShown.value != null) hubSlide.animateTo(1f, spec)
+                        hubSlide.snapTo(1f)
+                        hubShown.value = null
+                    }
+                }
+                val shownHubSub = hubSub ?: hubShown.value
+                if (shownHubSub != null) {
+                    val page = shownHubSub.substringAfter("audiophile:", "").takeIf { it.isNotBlank() }
                         ?.let { name ->
                             runCatching {
                                 com.music.bitchord.ui.audiophile.AudiophileAudioPage.valueOf(name)
@@ -6165,8 +6489,26 @@ private fun RootPage(
                             decorFitsSystemWindows = false,
                         ),
                     ) {
+                        // The window's own dim is off: it would drop over
+                        // Settings at full strength in one frame. The shade
+                        // here follows the slide instead.
+                        val dialogWindow = (androidx.compose.ui.platform.LocalView.current.parent as?
+                            androidx.compose.ui.window.DialogWindowProvider)?.window
+                        androidx.compose.runtime.SideEffect {
+                            dialogWindow?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                            dialogWindow?.setWindowAnimations(0)
+                        }
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .drawBehind {
+                                    drawRect(Color.Black.copy(alpha = 0.45f * (1f - hubSlide.value).coerceIn(0f, 1f)))
+                                },
+                        )
                         Surface(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { translationX = hubSlide.value * size.width },
                             color = MaterialTheme.colorScheme.background,
                         ) {
                             AudiophileAudioScreen(
@@ -6196,7 +6538,8 @@ private fun RootPage(
                             )
                         }
                     }
-                } else if (sub?.startsWith("reference:") == true) {
+                }
+                if (sub?.startsWith("reference:") == true) {
                     val parts = sub.removePrefix("reference:").removeSuffix(REFERENCE_FROM_HUB)
                         .split(":", limit = 2)
                     val editor = runCatching {
@@ -6237,7 +6580,6 @@ private fun RootPage(
                 nav.settingsCategory = null
                 viewModel.openApplePeople()
             },
-            onSpotifyCanvasAuth = { sheets.showSpotifyCanvasAuth = true },
             onAppLanguage = { sheets.showAppLanguage = true },
             // Bringing a Spotify playlist in is a setting of the
             // account, not a tile in the Library: it is done
@@ -6429,6 +6771,47 @@ private fun RootPage(
                     pageActions.onBrowseLongPress(card)
                 },
             )
+        } else if (providerSignInNeeded(page, viewModel)) {
+            ProviderSignInPage(page, viewModel, sheets, listPadding)
+        } else if (page.browseId == com.music.bitchord.ui.OTHER_PROVIDERS_LIBRARY_ID) {
+            com.music.bitchord.ui.screens.AppleLibrarySubcategoryScreen(
+                title = "Other Providers",
+                rows = listOf(
+                    com.music.bitchord.ui.screens.AppleLibrarySubcategory("apple_tv_plus", "Apple TV+"),
+                    com.music.bitchord.ui.screens.AppleLibrarySubcategory("spotify_playlists", "Spotify", playlists = true),
+                    com.music.bitchord.ui.screens.AppleLibrarySubcategory("youtube_playlists", "YouTube Music", playlists = true),
+                ),
+                onCategoryClick = viewModel::openAppleLibrary,
+                listState = pageDetailListState,
+                contentPadding = listPadding,
+            )
+        } else if (page.browseId == "apple:library:apple_tv_plus") {
+            // Library > Apple TV+: the way into Apple's film and TV
+            // catalogue. Saved titles are under Movies and videos.
+            AppleTvLibraryPage(
+                viewModel = viewModel,
+                onOpenMovie = { sheets.appleMovie = it },
+                listState = pageDetailListState,
+                contentPadding = listPadding,
+            )
+        } else if (page.browseId == com.music.bitchord.ui.SAVED_VIDEOS_HOME_ID) {
+            // Library > Movies and videos: one row per kind, with how many
+            // of each are saved; each opens its own page.
+            val saved by AppSettings.appleSavedVideos.collectAsStateWithLifecycle()
+            val counts = saved.groupingBy { com.music.bitchord.ui.savedVideoKind(it) }.eachCount()
+            com.music.bitchord.ui.screens.AppleLibrarySubcategoryScreen(
+                title = "Movies and videos",
+                rows = com.music.bitchord.ui.SavedVideoKind.entries.map { kind ->
+                    com.music.bitchord.ui.screens.AppleLibrarySubcategory(
+                        id = "saved_videos:${kind.key}",
+                        label = kind.label,
+                        trailing = counts[kind]?.toString(),
+                    )
+                },
+                onCategoryClick = viewModel::openAppleLibrary,
+                listState = pageDetailListState,
+                contentPadding = listPadding,
+            )
         } else if (page.browseId == "apple:people") {
             ApplePeopleScreen(
                 profile = appleSocialProfileState,
@@ -6498,6 +6881,9 @@ private fun RootPage(
                                 id.startsWith("local:") -> BrowseType.OTHER
                                 else -> BrowseType.ALBUM
                             },
+                            // The card as drawn: its 2x2 cover grid opens
+                            // with the page instead of after the tracks.
+                            shelfItem = item,
                         )
                     }
                 }
@@ -6557,7 +6943,9 @@ private fun RootPage(
                     thumbnailUrl = page.thumbnailUrl,
                     // The 2×2 of its own songs the page header shows when
                     // Apple only has a generated placeholder for it.
-                    mosaicArtworkUrls = com.music.bitchord.ui.screens.placeholderMosaic(page.thumbnailUrl, songs),
+                    mosaicArtworkUrls = page.mosaicArtworkUrls.ifEmpty {
+                        com.music.bitchord.ui.screens.placeholderMosaic(page.thumbnailUrl, songs)
+                    },
                     type = page.type,
                     songs = songs.map(withAlbum),
                     fromCard = false,
@@ -6653,8 +7041,14 @@ private fun RootPage(
             // Spotify's home opens with a grid of tiles and has no Quick Picks
             // row, so Replay and Flow join the grid as tiles of their own.
             leadingCardsAsTiles = homeProvider == HomeProvider.SPOTIFY,
-            signedIn = signedIn,
-            onSignIn = { sheets.webSession = WebSessionMode.SIGN_IN },
+            // Spotify's look asks for a Spotify sign-in, YouTube's for
+            // YouTube Music's (2026-12-15, user).
+            signedIn = homeSignedIn(homeProvider, signedIn),
+            onSignIn = {
+                if (homeProvider == HomeProvider.SPOTIFY) sheets.showSpotifyLogin = true
+                else sheets.webSession = WebSessionMode.SIGN_IN
+            },
+            signInServiceName = if (homeProvider == HomeProvider.SPOTIFY) stringResource(R.string.spotify) else null,
             signInBannerDismissed = signInBannerDismissed,
             onDismissSignInBanner = { signInBannerDismissed = true },
             onItemClick = onHomeItemClick,
@@ -6897,7 +7291,19 @@ private fun RootPage(
                 // Only for the query on screen and Apple's own All page.
                 if (searchSource == SearchSource.APPLE && top.query == viewModel.query.value) top.rows else emptyList()
             },
+            sectionOrder = viewModel.searchTop.collectAsStateWithLifecycle().value.let { top ->
+                if (searchSource == SearchSource.APPLE && top.query == viewModel.query.value) top.order else emptyList()
+            },
+            correctedQuery = viewModel.searchTop.collectAsStateWithLifecycle().value.let { top ->
+                if (searchSource == SearchSource.APPLE && top.query == viewModel.query.value) top.corrected else null
+            },
+            // In quotes the server answers exactly what was typed, unmended.
+            onSearchInstead = { typed -> viewModel.searchFor("\"$typed\"") },
             searchActive = nav.searchPageActive,
+            // A tap straight on the field opens the search as the second tab
+            // tap does, so Back closes it back to the genres instead of
+            // taking the field for the wall and leaving the tab.
+            onFieldFocused = { nav.searchPageActive = true },
             // Apple's genre wall and recently-played rows belong to Apple's
             // look; with any other UI provider the page is what it was.
             genres = if (appleUi) {
@@ -6910,43 +7316,11 @@ private fun RootPage(
                         url = it.url,
                     )
                 }
-                // App-only catalogue tiles, after Apple's own wall. They
-                // open the corresponding shelf inside Library's TV & Movies
-                // section. Deduped by name: if Apple later publishes the same
-                // tile, Apple's own row and artwork win.
-                val localTiles = listOf(
-                    com.music.bitchord.ui.screens.GenreTile(
-                        name = "Documentaries",
-                        id = "documentaries",
-                        kind = "library",
-                    ),
-                    com.music.bitchord.ui.screens.GenreTile(
-                        name = "Movies",
-                        id = "movies",
-                        kind = "library",
-                    ),
-                    com.music.bitchord.ui.screens.GenreTile(
-                        name = "TV Shows",
-                        id = "tv-shows",
-                        kind = "library",
-                    ),
-                    com.music.bitchord.ui.screens.GenreTile(
-                        name = "Apple TV+",
-                        id = "tvplus",
-                        kind = "library",
-                    ),
-                )
-                // Only once Apple's wall has settled: drawn earlier, these
-                // four were the whole page for a moment and then got pushed
-                // down by Apple's genres.
+                // Documentaries, Movies, TV Shows and Apple TV+ live in
+                // Library > Apple TV+ now, not after Apple's genres.
+                // Only once Apple's wall has settled, as before.
                 val wallSettled = viewModel.appleGenresSettled.collectAsStateWithLifecycle().value
-                if (!wallSettled && appleWall.isEmpty()) {
-                    emptyList()
-                } else {
-                    appleWall + localTiles.filter { tile ->
-                        appleWall.none { it.name.equals(tile.name, ignoreCase = true) }
-                    }
-                }
+                if (!wallSettled && appleWall.isEmpty()) emptyList() else appleWall
             } else {
                 emptyList()
             },
@@ -7006,7 +7380,14 @@ private fun RootPage(
                 // Apple has music videos and radio stations of its own.
                 // Musicify's result tab order: Top Results, Artists, Albums,
                 // Songs, Playlists, then the Apple-only catalogue sections.
-                searchSource == SearchSource.APPLE -> listOf(
+                // Only the tabs whose kind the last "All" answer had
+                // something for, as Apple's own app does, and always the
+                // tab already chosen so there is a way back out of it.
+                searchSource == SearchSource.APPLE -> run {
+                    val typed = viewModel.query.collectAsStateWithLifecycle().value.trim()
+                    val genres = viewModel.appleGenres.collectAsStateWithLifecycle().value
+                    val appleGenreMatch = typed.isBlank() || genres.any { it.name.contains(typed, ignoreCase = true) }
+                    listOf(
                     com.music.bitchord.data.model.SearchFilter.ALL,
                     com.music.bitchord.data.model.SearchFilter.SONGS,
                     com.music.bitchord.data.model.SearchFilter.ALBUMS,
@@ -7018,7 +7399,17 @@ private fun RootPage(
                     com.music.bitchord.data.model.SearchFilter.CATEGORIES,
                     com.music.bitchord.data.model.SearchFilter.VIDEO_EXTRAS,
                     com.music.bitchord.data.model.SearchFilter.GENRES,
-                )
+                ).let { tabs ->
+                    val kinds = viewModel.appleSearchKinds.collectAsStateWithLifecycle().value
+                    tabs.filter { tab -> kinds == null || tab == filter ||
+                        tab == com.music.bitchord.data.model.SearchFilter.ALL ||
+                        // Genres: only when one of Apple's genre names holds
+                        // what was typed; otherwise the tab only said "No results".
+                        (tab == com.music.bitchord.data.model.SearchFilter.GENRES && appleGenreMatch) ||
+                        tab in kinds
+                    }
+                }
+                }
                 podcastsEnabled -> com.music.bitchord.data.model.SearchFilter.entries.filter {
                     it != com.music.bitchord.data.model.SearchFilter.MUSIC_VIDEOS &&
                         it != com.music.bitchord.data.model.SearchFilter.STATIONS &&
@@ -7080,14 +7471,7 @@ private fun RootPage(
                     artworkUrl = song.thumbnailUrl,
                     entityType = EntityType.TRACK,
                 ))
-                if (providerAxes.source == com.music.bitchord.data.settings.MusicProvider.APPLE) {
-                    viewModel.loadApplePlaylists()
-                } else {
-                    viewModel.loadPlaylists()
-                }
-                sheets.playlistPick.songs = listOf(song)
-                sheets.playlistPick.title = null
-                sheets.playlistPick.artwork = null
+                sheets.addDestinations = listOf(song)
             },
             onBrowseClick = { item ->
                 val external = item.externalUrl
@@ -7099,6 +7483,43 @@ private fun RootPage(
                     val collectionId = item.browseId.removePrefix("itunes:")
                     nav.itunesPodcastId = collectionId
                     viewModel.openItunesPodcast(collectionId)
+                    return@SearchScreen
+                }
+                if (item.browseId.startsWith(com.music.bitchord.data.apple.AppleSources.STATION_PREFIX)) {
+                    // A station plays, as it does from Home and Radio: Apple's
+                    // own play their song queue, a broadcaster's tunes its live
+                    // stream. Opening it as a page showed a playlist of two
+                    // songs, or none for a live one.
+                    val stationId = item.browseId.removePrefix(
+                        com.music.bitchord.data.apple.AppleSources.STATION_PREFIX,
+                    )
+                    val source = QueueSource(item.title, PlaybackSourceType.RADIO)
+                    pageScope.launch {
+                        val live = item.subtitle.startsWith("Live")
+                        val station = com.music.bitchord.data.model.RadioStation(
+                            id = stationId,
+                            name = item.title,
+                            subtitle = item.subtitle,
+                            artworkUrl = item.thumbnailUrl,
+                            isLive = true,
+                        )
+                        val liveSong = if (live) viewModel.appleLiveStationSong(station) else null
+                        if (liveSong != null) {
+                            pageActions.playFrom(listOf(liveSong), 0, source)
+                            return@launch
+                        }
+                        val songs = viewModel.appleStationSongs(stationId)
+                        if (!songs.isNullOrEmpty()) {
+                            pageActions.playFrom(songs, 0, source)
+                            return@launch
+                        }
+                        val fallback = if (!live) viewModel.appleLiveStationSong(station) else null
+                        if (fallback != null) {
+                            pageActions.playFrom(listOf(fallback), 0, source)
+                        } else {
+                            Toast.makeText(context, R.string.apple_radio_unplayable, Toast.LENGTH_SHORT).show()
+                        }
+                    }
                     return@SearchScreen
                 }
                 viewModel.recordEntity(SearchHistoryEntity(
@@ -7151,6 +7572,8 @@ private fun RootPage(
                     viewModel.searchFor(entity.title)
                     return@SearchScreen
                 }
+                // Used again: back to the top of the list, as a new search is.
+                viewModel.recordEntity(entity)
                 when (entity.entityType) {
                     EntityType.TRACK -> {
                         // Play the track by its video id
@@ -7222,7 +7645,10 @@ private fun RootPage(
                 )
             },
         ) }
-        else -> if (appleUi) {
+        // Apple's Library whenever Apple is part of the provider combination
+        // (Spotify + Apple, Apple Music), not only under Apple's look
+        // (2026-12-15, user).
+        else -> if (providerAxes.source == com.music.bitchord.data.settings.MusicProvider.APPLE) {
             // Apple's categories and mixed Recently Added grid, with no rows
             // borrowed from another provider's library.
             val applePins by AppSettings.applePins.collectAsStateWithLifecycle()
@@ -7703,7 +8129,43 @@ private fun RootOverlays(
     }
     sheets.appleMovie?.let { movie ->
         val appleSavedVideos by AppSettings.appleSavedVideos.collectAsStateWithLifecycle()
+        // An Apple TV film (a `umc.` id) has a page of its own on Apple's
+        // side: about, info, cast and crew, related titles. Music films
+        // keep what their row carried.
+        val tvMovieId = movie.browseId
+            ?.removePrefix(com.music.bitchord.data.apple.AppleSources.TV_MOVIE_PREFIX)
+            ?.takeIf { it.startsWith("umc.") }
+        val movieDetail by androidx.compose.runtime.produceState<com.music.bitchord.data.apple.AppleTvMovieDetail?>(
+            null,
+            tvMovieId,
+        ) {
+            val id = tvMovieId ?: return@produceState
+            val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@produceState
+            value = com.music.bitchord.data.apple.AppleCatalogue.tvMovie(handle.baseUrl, id).getOrNull()
+        }
         AppleMovieSheet(
+            detail = movieDetail,
+            onOpenRelated = { related ->
+                when (related.kind) {
+                    "show" -> {
+                        sheets.appleMovie = null
+                        viewModel.openDetail(
+                            browseId = com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX + related.id,
+                            title = related.title,
+                            subtitle = related.subtitle,
+                            thumbnailUrl = related.artworkURL,
+                        )
+                    }
+                    "movie" -> sheets.appleMovie = ShelfItem(
+                        title = related.title,
+                        subtitle = related.subtitle,
+                        thumbnailUrl = related.wideArtworkURL ?: related.artworkURL,
+                        videoId = null,
+                        browseId = com.music.bitchord.data.apple.AppleSources.TV_MOVIE_PREFIX + related.id,
+                        description = related.description,
+                    )
+                }
+            },
             item = movie,
             isSaved = appleSavedVideos.any { it.browseId == movie.browseId },
             onToggleSaved = { AppSettings.toggleAppleSavedVideo(movie) },
@@ -7712,7 +8174,8 @@ private fun RootOverlays(
                 val contentId = movie.browseId
                     ?.removePrefix(com.music.bitchord.data.apple.AppleSources.TV_MOVIE_PREFIX)
                     .orEmpty()
-                sheets.appleMovie = null
+                // The film's page stays under its video: folding the video
+                // down comes back here, with the video in the bar.
                 if (contentId.isNotBlank()) {
                     viewModel.loadAppleTvPlayback(kind = "movie", contentId = contentId)
                 }
@@ -7753,7 +8216,65 @@ private fun RootOverlays(
         )
     }
     viewModel.appleTvShow.collectAsStateWithLifecycle().value?.let { showState ->
+        // The series' own page beside its episodes: info, cast and crew,
+        // related titles (tv/show/<id>/about).
+        val shown = (showState as? UiState.Success)?.data
+        val showId = shown?.id?.takeIf { it.startsWith("umc.") }
+        val showAbout by androidx.compose.runtime.produceState<com.music.bitchord.data.apple.AppleTvMovieDetail?>(
+            null,
+            showId,
+        ) {
+            value = null
+            val id = showId ?: return@produceState
+            val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@produceState
+            value = com.music.bitchord.data.apple.AppleCatalogue.tvShowAbout(handle.baseUrl, id).getOrNull()
+        }
+        val savedVideos by AppSettings.appleSavedVideos.collectAsStateWithLifecycle()
+        val showBrowseId = showId?.let { com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX + it }
         AppleTvShowDialog(
+            about = showAbout,
+            isSaved = showBrowseId != null && savedVideos.any { it.browseId == showBrowseId },
+            onToggleSaved = if (shown != null && showBrowseId != null) {
+                {
+                    AppSettings.toggleAppleSavedVideo(
+                        ShelfItem(
+                            title = shown.title.ifBlank { showAbout?.title.orEmpty() },
+                            subtitle = listOfNotNull(
+                                showAbout?.genres?.firstOrNull(),
+                                showAbout?.year?.takeIf { it.isNotBlank() },
+                            ).joinToString(" · "),
+                            thumbnailUrl = shown.artworkURL ?: showAbout?.artworkURL,
+                            videoId = null,
+                            browseId = showBrowseId,
+                            description = shown.description,
+                        ),
+                    )
+                }
+            } else {
+                null
+            },
+            onOpenRelated = { related ->
+                when (related.kind) {
+                    "show" -> viewModel.openDetail(
+                        browseId = com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX + related.id,
+                        title = related.title,
+                        subtitle = related.subtitle,
+                        thumbnailUrl = related.artworkURL,
+                    )
+                    "movie" -> {
+                        // The film's page is drawn under this one: close the series first.
+                        viewModel.dismissAppleTvShow()
+                        sheets.appleMovie = ShelfItem(
+                            title = related.title,
+                            subtitle = related.subtitle,
+                            thumbnailUrl = related.wideArtworkURL ?: related.artworkURL,
+                            videoId = null,
+                            browseId = com.music.bitchord.data.apple.AppleSources.TV_MOVIE_PREFIX + related.id,
+                            description = related.description,
+                        )
+                    }
+                }
+            },
             state = showState,
             onDismiss = viewModel::dismissAppleTvShow,
             onPlayEpisode = { episode ->
@@ -7791,6 +8312,8 @@ private fun RootOverlays(
         }
     }
 
+    AddToPlaylistSheets(sheets = sheets, viewModel = viewModel, showQueueNotice = showQueueNotice)
+
     // ---- Add to playlist / new playlist ----
     // One sheet for both, because they are one decision: the list of
     // playlists with a way to make another. `creatingPlaylist` opens it
@@ -7801,13 +8324,16 @@ private fun RootOverlays(
             sheets.playlistPick.songs = null
             sheets.playlistPick.title = null
             sheets.playlistPick.artwork = null
+            sheets.playlistPick.provider = null
             sheets.creatingPlaylist = false
         }
         // Under the Apple source axis the picker lists the listener's own
         // Apple Music playlists and files the rows there. A playlist of
         // another service would be a dead end for an Apple row: it holds
         // that service's ids, and the row has none.
-        val applePicker = providerAxes.source == com.music.bitchord.data.settings.MusicProvider.APPLE
+        val applePicker = sheets.playlistPick.provider?.let {
+            it == com.music.bitchord.data.settings.MusicProvider.APPLE
+        } ?: (providerAxes.source == com.music.bitchord.data.settings.MusicProvider.APPLE)
         ModalBottomSheet(
             onDismissRequest = dismiss,
             containerColor = MaterialTheme.colorScheme.background,
@@ -7831,10 +8357,14 @@ private fun RootOverlays(
                                 },
                             )
                         }
-                    } else {
-                    when (target.size) {
+                    } else viewModel.songsForYouTube(target) { ytRows, missingOnYouTube ->
+                    if (missingOnYouTube > 0) {
+                        showQueueNotice("$missingOnYouTube not found on YouTube Music")
+                    }
+                    when (ytRows.size) {
+                        0 -> Unit
                         // One track: the ordinary row.
-                        1 -> viewModel.addToPlaylists(picked, target.first()) { added, alreadyThere, failed ->
+                        1 -> viewModel.addToPlaylists(picked, ytRows.first()) { added, alreadyThere, failed ->
                             // One line for the whole batch, saying the
                             // outcome that matters most: what went in, else
                             // that it was all there already, else that it
@@ -7852,7 +8382,7 @@ private fun RootOverlays(
                             )
                         }
                         // A whole release: every track of it, filed.
-                        else -> viewModel.addSongsToPlaylists(picked, target) { added, tracks, _, failed ->
+                        else -> viewModel.addSongsToPlaylists(picked, ytRows) { added, tracks, _, failed ->
                             showQueueNotice(
                                 when {
                                     added > 0 && tracks > 0 -> context.resources.getQuantityString(
@@ -8032,6 +8562,7 @@ private fun RootOverlays(
         val target = sheets.folderTarget
         val dismiss = {
             sheets.folderTarget = null
+            sheets.folderBatch = emptyList()
             sheets.creatingFolder = false
         }
         ModalBottomSheet(
@@ -8047,8 +8578,13 @@ private fun RootOverlays(
                         var added = 0
                         var alreadyThere = 0
                         var firstName = ""
+                        val batch = sheets.folderBatch.ifEmpty { listOf(song) }
                         picked.forEach { folder ->
-                            if (com.music.bitchord.data.spotify.LocalPlaylistStore.addToFolder(folder.id, song)) {
+                            var tookAny = false
+                            batch.forEach { one ->
+                                if (com.music.bitchord.data.spotify.LocalPlaylistStore.addToFolder(folder.id, one)) tookAny = true
+                            }
+                            if (tookAny) {
                                 added++
                                 if (firstName.isEmpty()) firstName = folder.title
                             } else {
@@ -8151,9 +8687,13 @@ private fun RootOverlays(
         val applePins by AppSettings.applePins.collectAsStateWithLifecycle()
         val appleSavedVideos by AppSettings.appleSavedVideos.collectAsStateWithLifecycle()
         // A film or a show can be kept in Library's TV & Movies.
+        // Films, shows, music videos and video extras can be kept in
+        // Library's Movies and videos (or Apple TV+) page.
         val savedVideoId = target.browseId?.takeIf {
             it.startsWith(com.music.bitchord.data.apple.AppleSources.TV_MOVIE_PREFIX) ||
-                it.startsWith(com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX)
+                it.startsWith(com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX) ||
+                it.startsWith(com.music.bitchord.data.apple.AppleSources.MUSIC_VIDEO_PREFIX) ||
+                it.startsWith(com.music.bitchord.data.apple.AppleSources.VIDEO_EXTRA_PREFIX)
         }
         // Apple lets an album, artist or playlist be pinned; the old shell
         // only pinned playlists, which left three quarters of the menu dead.
@@ -8237,13 +8777,11 @@ private fun RootOverlays(
             // the long-press menu and on the release page's own three-dot
             // menu, which is the same sheet either way.
             onAddToPlaylist = act { songs ->
-                viewModel.loadPlaylists()
-                sheets.playlistPick.songs = songs
                 sheets.playlistPick.title = target.title
                 sheets.playlistPick.artwork = target.thumbnailUrl
+                sheets.addDestinations = songs
             }.takeIf {
-                signedIn() && remote &&
-                    (target.type == BrowseType.ALBUM || target.type == BrowseType.PLAYLIST)
+                target.type == BrowseType.ALBUM || target.type == BrowseType.PLAYLIST
             },
             onOpen = target.browseId
                 ?.takeIf { target.fromCard }
@@ -8305,7 +8843,11 @@ private fun RootOverlays(
                         sheets.browseMenu.target = null
                     }
                 },
-            musicActions = savedVideoId == null,
+            // Films and shows have no music actions; music videos and
+            // extras keep theirs.
+            musicActions = savedVideoId == null ||
+                savedVideoId.startsWith(com.music.bitchord.data.apple.AppleSources.MUSIC_VIDEO_PREFIX) ||
+                savedVideoId.startsWith(com.music.bitchord.data.apple.AppleSources.VIDEO_EXTRA_PREFIX),
             isSavedVideo = savedVideoId != null && appleSavedVideos.any { it.browseId == savedVideoId },
             onToggleSavedVideo = savedVideoId?.let { id ->
                 {
@@ -8320,7 +8862,7 @@ private fun RootOverlays(
                     )
                     Toast.makeText(
                         context,
-                        if (saved) "Added to TV & Movies" else "Removed from TV & Movies",
+                        if (saved) "Added to Movies and videos" else "Removed from Movies and videos",
                         Toast.LENGTH_SHORT,
                     ).show()
                     sheets.browseMenu.target = null
@@ -8488,14 +9030,22 @@ private fun RootOverlays(
     // ---- Update available (once per launch) ----
     if (sheets.showUpdateDialog) {
         updateNotice?.let { update ->
+            var skipThisUpdate by remember(update.releaseKey) {
+                mutableStateOf(AppUpdateChecker.isPopupSkipped(context, update))
+            }
             UpdateAvailableDialog(
                 version = update.version,
                 notes = update.notes,
                 hazeState = hazeState,
+                skipThisUpdate = skipThisUpdate,
+                onSkipThisUpdateChange = { skipThisUpdate = it },
                 // A download in progress keeps running behind the closed
                 // sheet — only the sheet itself goes away. The top bar's
                 // update icon reopens it onto whatever state it reached.
-                onDismiss = { sheets.showUpdateDialog = false },
+                onDismiss = {
+                    if (skipThisUpdate) AppUpdateChecker.skipPopup(context, update)
+                    sheets.showUpdateDialog = false
+                },
                 onDownload = {
                     if (update.apkUrl != null) {
                         scope.launch { AppUpdateChecker.downloadApk(context) }
@@ -9154,8 +9704,6 @@ internal class RootNav {
     var settingsCategory by mutableStateOf<String?>(null)
     /** The Audio hub overlay, kept open while one of its editors is on top. */
     var audioHubOpen by mutableStateOf(false)
-    /** Its scroll offset, so returning from an editor lands on the same row. */
-    var audioHubScroll by mutableIntStateOf(0)
     /** Which story card the share sheet is for, or null for the whole Replay. */
     var replaySharePage by mutableStateOf<ReplayStoryPage?>(null)
     // The player's member drawer, reachable from the track menu as well once
@@ -9186,7 +9734,6 @@ internal class RootNav {
                     it.showListenTogetherMembers,
                     it.searchPageActive,
                     it.audioHubOpen,
-                    it.audioHubScroll,
                 )
             },
             restore = { values ->
@@ -9211,7 +9758,6 @@ internal class RootNav {
                     showListenTogetherMembers = values[17] as Boolean
                     searchPageActive = values.getOrNull(18) as Boolean? ?: false
                     audioHubOpen = values.getOrNull(19) as Boolean? ?: false
-                    audioHubScroll = values.getOrNull(20) as Int? ?: 0
                 }
             },
         )
@@ -9337,6 +9883,12 @@ internal class RootSheets {
     // shut. Separate from [SongMenu.song] for the same reason as [PlaylistPick.songs]:
     // the menu closes behind it rather than two sheets stacking.
     var folderTarget by mutableStateOf<Song?>(null)
+    /** Every track a Local "Add to Playlist" files ([folderTarget] is the first). */
+    var folderBatch by mutableStateOf<List<Song>>(emptyList())
+    /** Add to Playlist's first step: where to (Apple Music, Spotify, YouTube, Local). */
+    var addDestinations by mutableStateOf<List<Song>?>(null)
+    /** Add to Playlist > Spotify: the tracks being filed. */
+    var spotifyPick by mutableStateOf<List<Song>?>(null)
     // The picker opened from the Library's "+" tile, where there is no track
     // and making the folder is the whole errand.
     var creatingFolder by mutableStateOf(false)
@@ -9395,6 +9947,8 @@ internal class RootSheets {
         var songs by mutableStateOf<List<Song>?>(null)
         var title by mutableStateOf<String?>(null)
         var artwork by mutableStateOf<String?>(null)
+        /** Whose playlists the picker lists; null = the Source's. */
+        var provider by mutableStateOf<com.music.bitchord.data.settings.MusicProvider?>(null)
     }
 
     /**
@@ -9870,6 +10424,32 @@ private fun SheetSlideDownOnBack(
     }
 }
 
+/**
+ * A transition spec that always answers with the composition's latest
+ * values. AnimatedContent asks a leaving page's spec for its exit, and that
+ * is the lambda from when the page arrived, holding the direction and mode
+ * of that moment rather than of the change now running.
+ */
+@Composable
+internal fun <S> latestTransitionSpec(
+    /**
+     * False for a stack whose pages all fill it: there is no size to animate
+     * between them, and the only change the default spring ever saw was the
+     * stack itself growing as the keyboard left, which carried a page opened
+     * from the search results up the screen behind it (2026-12-13).
+     */
+    animateSize: Boolean = true,
+    spec: androidx.compose.animation.AnimatedContentTransitionScope<S>.() -> androidx.compose.animation.ContentTransform,
+): androidx.compose.animation.AnimatedContentTransitionScope<S>.() -> androidx.compose.animation.ContentTransform {
+    val latest = androidx.compose.runtime.rememberUpdatedState(spec)
+    return remember(animateSize) {
+        {
+            val transform = latest.value(this)
+            if (animateSize) transform else transform using null
+        }
+    }
+}
+
 /** The page-stack key every tab shares, so switching tabs never rebuilds a page. */
 private const val TABS_HOST_KEY = "tabs-host"
 
@@ -10054,3 +10634,381 @@ private const val REFERENCE_FROM_HUB = "@hub"
 /** Where Back from an audio editor lands: the hub it came from, or Settings. */
 private fun referenceEditorReturn(sub: String?): String? =
     if (sub?.startsWith("reference:") == true && sub.endsWith(REFERENCE_FROM_HUB)) "audiophile:HOME" else null
+
+
+/** How far a page shrinks at the end of a back swipe, as Android's back preview does. */
+private const val PAGE_BACK_SHRINK = 0.1f
+
+/** Long enough for the pop slide to finish before the leaving page's preview is reset. */
+private const val PAGE_BACK_SETTLE_MS = 600L
+
+/** The back swipe in progress over a pushed page: which page, how far, from which edge. */
+@androidx.compose.runtime.Stable
+internal class PageBackGesture {
+    var key: String? by mutableStateOf(null)
+    var fromLeft: Boolean by mutableStateOf(true)
+    val progress = androidx.compose.animation.core.Animatable(0f)
+}
+
+/**
+ * Back while the keyboard is up only puts the keyboard away. Its own
+ * composable so the keyboard's slide, read here every frame, recomposes this
+ * and not the screen it sits in.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ImeBackHandler(onHide: () -> Unit) {
+    val visible = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    BackHandler(enabled = visible, onBack = onHide)
+}
+
+/** [imePadding] while the keyboard is showing or arriving; none once it is leaving. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun Modifier.imePaddingWhileShown(): Modifier {
+    val leaving = androidx.compose.foundation.layout.WindowInsets.imeAnimationTarget
+        .getBottom(LocalDensity.current) == 0
+    return if (leaving) this else this.imePadding()
+}
+
+/** How often a shown New or Radio tab is read again from Apple. */
+/** How often shown Apple pages are re-read live: 3 h (was 30 s until 2026-12-13). */
+private const val LIVE_TAB_REFRESH_MS = 3 * 60 * 60 * 1000L
+private const val LIVE_RECHECK_MS = 60_000L
+
+/** When each tab was last re-read live, in this process: see the tab loop in MainScreen. */
+private object LiveReads {
+    private val at = HashMap<Int, Long>()
+    fun dueIn(tab: Int): Long {
+        val last = at[tab] ?: return 0L
+        return last + LIVE_TAB_REFRESH_MS - android.os.SystemClock.elapsedRealtime()
+    }
+    fun done(tab: Int) {
+        at[tab] = android.os.SystemClock.elapsedRealtime()
+    }
+    fun reset() = at.clear()
+}
+
+/** The Apple station id behind a radio row's media id. */
+internal fun radioStationId(song: Song): String? =
+    com.music.bitchord.data.sources.SourceRegistry.parseTrackKey(song.videoId)?.second
+
+/** A radio row as Library's Radio page keeps it: enough to play it again. */
+internal fun radioShelfItem(song: Song): ShelfItem? {
+    val stationId = radioStationId(song) ?: return null
+    return ShelfItem(
+        title = song.radioName ?: song.title,
+        subtitle = song.artist,
+        thumbnailUrl = song.thumbnailUrl,
+        videoId = null,
+        browseId = null,
+        stationId = stationId,
+        isLive = song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE,
+        isEpisode = song.radioKind == com.music.bitchord.data.model.RADIO_KIND_EPISODE,
+        explicit = song.isExplicit == true,
+    )
+}
+
+
+/**
+ * Library > Apple TV+: its four ways into the catalogue, and a search that
+ * finds any film, series or documentary (Apple TV+ and Apple Music's own
+ * films) on one page. Its own function: RootPage is near the JVM's size limit.
+ */
+@Composable
+private fun AppleTvLibraryPage(
+    viewModel: MainViewModel,
+    onOpenMovie: (ShelfItem) -> Unit,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues,
+) {
+    val tvCatalogueQuery by viewModel.tvCatalogueQuery.collectAsStateWithLifecycle()
+    val tvCatalogueResults by viewModel.tvCatalogueResults.collectAsStateWithLifecycle()
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    val openTvTitle: (com.music.bitchord.data.apple.AppleTvPlusItem) -> Unit = { item ->
+        when (item.kind) {
+            "show" -> viewModel.openDetail(
+                browseId = com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX + item.id,
+                title = item.title,
+                subtitle = item.subtitle,
+                thumbnailUrl = item.artworkURL,
+            )
+            else -> onOpenMovie(
+                ShelfItem(
+                    title = item.title,
+                    subtitle = item.subtitle,
+                    thumbnailUrl = item.wideArtworkURL ?: item.artworkURL,
+                    videoId = null,
+                    browseId = com.music.bitchord.data.apple.AppleSources.TV_MOVIE_PREFIX + item.id,
+                    description = item.description,
+                ),
+            )
+        }
+    }
+    com.music.bitchord.ui.screens.AppleLibrarySubcategoryScreen(
+        title = "Apple TV+",
+        rows = listOf(
+            com.music.bitchord.ui.screens.AppleLibrarySubcategory("documentaries", "Documentaries"),
+            com.music.bitchord.ui.screens.AppleLibrarySubcategory("movies", "Movies"),
+            com.music.bitchord.ui.screens.AppleLibrarySubcategory("tv-shows", "TV Shows"),
+            com.music.bitchord.ui.screens.AppleLibrarySubcategory("tvplus", "Apple TV+"),
+        ),
+        onCategoryClick = viewModel::openAppleLibrary,
+        listState = listState,
+        contentPadding = contentPadding,
+        searchBar = {
+            com.music.bitchord.ui.screens.TvCatalogueSearchField(
+                query = tvCatalogueQuery,
+                onQueryChange = viewModel::setTvCatalogueQuery,
+            )
+        },
+        results = if (tvCatalogueQuery.isBlank()) null else {
+            {
+                tvCatalogueShelves(
+                    state = tvCatalogueResults,
+                    query = tvCatalogueQuery,
+                    onItemClick = { item ->
+                        // Not playable here (buy/rent, other regions):
+                        // Apple's own page, as on Apple TV+.
+                        if (item.playable) openTvTitle(item)
+                        else item.url?.let { runCatching { uriHandler.openUri(it) } }
+                    },
+                    onItemLongPress = null,
+                    onRetry = viewModel::retryTvCatalogueSearch,
+                )
+            }
+        },
+    )
+}
+
+
+/**
+ * Add to Playlist's first step (where to: Apple Music, Spotify, YouTube Music,
+ * or the device's own playlists) and the Spotify picker. Their own function:
+ * the root composables are near the JVM's method-size limit.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddToPlaylistSheets(
+    sheets: RootSheets,
+    viewModel: MainViewModel,
+    showQueueNotice: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    sheets.addDestinations?.let { songs ->
+        val close = { sheets.addDestinations = null }
+        val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
+        ModalBottomSheet(
+            onDismissRequest = {
+                close()
+                sheets.playlistPick.title = null
+                sheets.playlistPick.artwork = null
+            },
+            containerColor = MaterialTheme.colorScheme.background,
+        ) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                Text(
+                    text = stringResource(R.string.add_to_folder),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                )
+                AddDestinationRow("Apple Music") {
+                    close()
+                    viewModel.loadApplePlaylists()
+                    sheets.playlistPick.provider = com.music.bitchord.data.settings.MusicProvider.APPLE
+                    sheets.playlistPick.songs = songs
+                }
+                AddDestinationRow("Spotify") {
+                    close()
+                    viewModel.loadSpotifyPlaylists()
+                    sheets.spotifyPick = songs
+                }
+                AddDestinationRow("YouTube Music") {
+                    close()
+                    if (!signedIn) {
+                        showQueueNotice("Sign in to YouTube Music in Settings to add to its playlists")
+                    } else {
+                        viewModel.loadPlaylists()
+                        sheets.playlistPick.provider = com.music.bitchord.data.settings.MusicProvider.YOUTUBE
+                        sheets.playlistPick.songs = songs
+                    }
+                }
+                AddDestinationRow("Local") {
+                    close()
+                    sheets.playlistPick.title = null
+                    sheets.playlistPick.artwork = null
+                    sheets.folderBatch = songs
+                    sheets.folderTarget = songs.firstOrNull()
+                }
+            }
+        }
+    }
+    sheets.spotifyPick?.let { songs ->
+        val close = {
+            sheets.spotifyPick = null
+            sheets.playlistPick.title = null
+            sheets.playlistPick.artwork = null
+        }
+        val state by viewModel.spotifyPlaylists.collectAsStateWithLifecycle()
+        ModalBottomSheet(onDismissRequest = close, containerColor = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                Text(
+                    text = "Spotify",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                )
+                when (val s = state) {
+                    is UiState.Loading -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.CircularProgressIndicator()
+                    }
+                    is UiState.Error -> Text(
+                        s.message,
+                        modifier = Modifier.padding(24.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    is UiState.Success -> androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 520.dp)) {
+                        items(s.data.size) { index ->
+                            val playlist = s.data[index]
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        close()
+                                        viewModel.addToSpotifyPlaylist(playlist.id, songs) { added, missing, ok ->
+                                            showQueueNotice(
+                                                when {
+                                                    ok && missing == 0 -> context.getString(R.string.song_added_to_playlist)
+                                                    ok -> "Added $added · $missing not on Spotify"
+                                                    missing == songs.size -> "Not found on Spotify"
+                                                    else -> context.getString(R.string.failed)
+                                                },
+                                            )
+                                        }
+                                    }
+                                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                coil3.compose.AsyncImage(
+                                    model = playlist.imageUrl,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                )
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(playlist.name, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    playlist.owner?.let {
+                                        Text(
+                                            it,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddDestinationRow(label: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
+        Spacer(Modifier.width(18.dp))
+        Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+    }
+}
+
+
+/** Library > Other Providers > Spotify / YouTube Music, while signed out of that service. */
+private fun providerSignInNeeded(page: DetailPage, viewModel: MainViewModel): Boolean = when (page.browseId) {
+    "apple:library:spotify_playlists" -> AppSettings.spotifySpdcToken.value.isBlank()
+    "apple:library:youtube_playlists" -> !viewModel.signedIn.value
+    else -> false
+}
+
+/**
+ * The signed-out face of a provider's playlist page: what is missing and a
+ * button that signs in there; once signed in the page reads the playlists.
+ */
+@Composable
+private fun ProviderSignInPage(
+    page: DetailPage,
+    viewModel: MainViewModel,
+    sheets: RootSheets,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues,
+) {
+    val spotify = page.browseId == "apple:library:spotify_playlists"
+    val name = if (spotify) "Spotify" else "YouTube Music"
+    val youtubeSignedIn by viewModel.signedIn.collectAsStateWithLifecycle()
+    val spotifyToken by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
+    val signedIn = if (spotify) spotifyToken.isNotBlank() else youtubeSignedIn
+    LaunchedEffect(signedIn) {
+        if (signedIn) viewModel.reloadProviderPlaylists(page.browseId.removePrefix("apple:library:"))
+    }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(contentPadding)
+            .padding(horizontal = 24.dp),
+    ) {
+        Text(name, style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(vertical = 16.dp))
+        Text(
+            "Sign in to $name to see your playlists here and add songs to them.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(24.dp))
+        androidx.compose.material3.Button(
+            onClick = {
+                if (spotify) sheets.showSpotify = true else sheets.webSession = WebSessionMode.SIGN_IN
+            },
+        ) { Text("Sign in to $name") }
+    }
+}
+
+/** Whether Settings or another full page is drawn over the tabs. */
+private fun overlayOverTabs(nav: RootNav, sheets: RootSheets): Boolean =
+    nav.showSettings || nav.showAccountScrobbling || nav.showSources ||
+        nav.showListenTogether || nav.showEqualizer || nav.showReplay ||
+        nav.showAudiobooks || nav.itunesPodcastId != null || nav.showGenres ||
+        sheets.showHistory || sheets.showFlow || sheets.libraryShowAll != null
+
+/** Closes every page [overlayOverTabs] looks for. */
+private fun closeOverlaysOverTabs(nav: RootNav, sheets: RootSheets) {
+    nav.showSettings = false
+    nav.showAccountScrobbling = false
+    nav.showSources = false
+    nav.showListenTogether = false
+    nav.showEqualizer = false
+    nav.showReplay = false
+    nav.settingsCategory = null
+    nav.settingsSubScreen = null
+    nav.showAudiobooks = false
+    nav.itunesPodcastId = null
+    nav.showGenres = false
+    sheets.showHistory = false
+    sheets.showFlow = false
+    sheets.libraryShowAll = null
+}
+
+/** Whether Home's sign-in banner is answered: Spotify's sign-in for Spotify's Home, YouTube Music's otherwise. */
+@Composable
+private fun homeSignedIn(homeProvider: HomeProvider, youtubeSignedIn: Boolean): Boolean {
+    val spotifyToken by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
+    return if (homeProvider == HomeProvider.SPOTIFY) spotifyToken.isNotBlank() else youtubeSignedIn
+}

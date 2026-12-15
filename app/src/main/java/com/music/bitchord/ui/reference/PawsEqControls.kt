@@ -6,7 +6,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -103,8 +106,8 @@ internal object PawsColors {
     )
 }
 
-internal val PawsLabel = TextStyle(color = PawsColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-internal val PawsValue = TextStyle(color = PawsColors.TextDim, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+internal val PawsLabel = TextStyle(color = PawsColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+internal val PawsValue = TextStyle(color = PawsColors.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
 
 /** Value-coloured knob arc: green at the start of travel, yellow, then red at the end. */
 internal fun pawsArcColour(fraction: Float): Color = pawsSpectrum(fraction)
@@ -198,11 +201,15 @@ internal fun PawsKnob(
     ) {
         val pad = 8.dp.toPx()
         val radius = (size.minDimension - pad * 2) / 2f
+        // Squeezed to nothing by its slot: a gradient of no size is a crash.
+        if (radius <= 1f) return@Canvas
         val centre = Offset(size.width / 2f, size.height / 2f)
         // Arc just outside the body.
-        val arcInset = pad - 3.dp.toPx()
-        val arcSize = Size(size.width - arcInset * 2, size.height - arcInset * 2)
-        val arcTopLeft = Offset(arcInset, arcInset)
+        // A circle about the knob's centre: sized from the slot, it came out
+        // oval wherever the slot is wider than the knob.
+        val arcRadius = radius + 3.dp.toPx()
+        val arcSize = Size(arcRadius * 2, arcRadius * 2)
+        val arcTopLeft = Offset(centre.x - arcRadius, centre.y - arcRadius)
         val startAngle = 135f
         val (from, sweep) = if (bipolar) {
             val mid = 270f
@@ -309,30 +316,32 @@ internal fun PawsFader(
                 )
             }
             .pointerInput(range) {
-                // Only the thumb drags, relative to where it was grabbed; a drag
-                // elsewhere on the track is left alone, as in Poweramp.
-                var startFraction = 0f
-                var startY = 0f
-                var grabbed = false
-                detectVerticalDragGestures(
-                    onDragStart = { pos ->
-                        val g = PawsFaderGeometry(size.height.toFloat(), this, fractionOf(latestValue))
-                        val reach = maxOf(g.thumbH, PAWS_THUMB_MIN_TOUCH.toPx()) / 2f
-                        grabbed = latestEnabled && kotlin.math.abs(pos.y - g.thumbCentre) <= reach
-                        startFraction = fractionOf(latestValue)
-                        startY = pos.y
-                        pressed = grabbed
-                    },
-                    onDragEnd = { pressed = false; grabbed = false },
-                    onDragCancel = { pressed = false; grabbed = false },
-                ) { change, _ ->
-                    if (!grabbed) return@detectVerticalDragGestures
-                    change.consume()
+                // Dragged up or down from anywhere on the track, relative to where
+                // the finger landed, so the value never jumps. Grabbing used to be
+                // judged where the finger was after the touch slop: a quick drag
+                // had already left the thumb and was ignored.
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (!latestEnabled) return@awaitEachGesture
+                    var startY = 0f
+                    val first = awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop ->
+                        change.consume()
+                        startY = change.position.y - overSlop
+                    } ?: return@awaitEachGesture
+                    val startFraction = fractionOf(latestValue)
                     val g = PawsFaderGeometry(size.height.toFloat(), this, startFraction)
-                    val travel = g.full - g.thumbH
-                    if (travel <= 0f) return@detectVerticalDragGestures
-                    val f = startFraction + (startY - change.position.y) / travel
-                    latestChange(valueOf(f))
+                    val travel = (g.full - g.thumbH).coerceAtLeast(1f)
+                    fun follow(y: Float) = latestChange(valueOf(startFraction + (startY - y) / travel))
+                    pressed = true
+                    try {
+                        follow(first.position.y)
+                        verticalDrag(first.id) { change ->
+                            change.consume()
+                            follow(change.position.y)
+                        }
+                    } finally {
+                        pressed = false
+                    }
                 }
             },
     ) {
@@ -341,20 +350,17 @@ internal fun PawsFader(
         val cx = size.width / 2f
         // Dashed marks: the thumb's top limit, the middle and its bottom limit.
         val stroke = 1.dp.toPx()
-        listOf(
-            g.pad + g.thumbH / 2f to PawsFaderColours.Lines13,
-            g.pad + g.full / 2f to PawsFaderColours.Lines2,
-            g.pad + g.full - g.thumbH / 2f to PawsFaderColours.Lines13,
-        ).forEach { (y, colour) ->
-            listOf(-12f, 9f).forEach { from ->
-                val x0 = cx + from.dp.toPx()
-                drawLine(colour, Offset(x0, y), Offset(x0 + 3.dp.toPx(), y), strokeWidth = stroke)
-            }
+        // One quiet tick at 0 dB either side; the old top and bottom dashes
+        // were noise on a row of nine faders (2026-12-15 redesign).
+        val zeroY = g.pad + g.full / 2f
+        listOf(-11f, 7f).forEach { from ->
+            val x0 = cx + from.dp.toPx()
+            drawLine(PawsFaderColours.Lines13, Offset(x0, zeroY), Offset(x0 + 4.dp.toPx(), zeroY), strokeWidth = stroke)
         }
         // The hole (track).
-        val holeW = 3.dp.toPx()
-        val holeTop = g.pad + 20.dp.toPx()
-        val holeBottom = g.pad + g.full - 20.dp.toPx()
+        val holeW = 2.dp.toPx()
+        val holeTop = g.pad + g.thumbH / 2f
+        val holeBottom = g.pad + g.full - g.thumbH / 2f
         val holeColour = when {
             !enabled -> PawsFaderColours.HoleDisabled
             pressed -> PawsFaderColours.HolePressed
@@ -370,8 +376,9 @@ internal fun PawsFader(
         // same colour as a soft glow behind it.
         if (fill != null && enabled) {
             val colour = if (fill == Color.Unspecified) pawsHiliteColour(fraction, pressed) else fill
-            val barW = 2.5.dp.toPx()
-            val from = g.pad + (1f - fraction) * g.full
+            val barW = 2.dp.toPx()
+            // From the thumb's centre, which is where the value is read.
+            val from = g.thumbCentre
             val to = holeBottom - fillStart * (holeBottom - holeTop)
             val top = minOf(from, to)
             val bottom = maxOf(from, to)
@@ -389,16 +396,16 @@ internal fun PawsFader(
                 }
             }
         }
-        // The thumb: 24 x 48 dp, rounded, with a short indicator bar.
+        // The thumb: a 20 x 34 dp capsule with a short indicator bar.
         val thumbLeft = cx - g.thumbW / 2f
-        val radius = minOf(16.dp.toPx(), g.thumbW / 2f)
+        val radius = g.thumbW / 2f
         drawRoundRect(
             PawsFaderColours.ThumbBg,
             topLeft = Offset(thumbLeft, g.thumbTop),
             size = Size(g.thumbW, g.thumbH),
             cornerRadius = CornerRadius(radius),
         )
-        val edgeW = if (pressed) 3.5.dp.toPx() else 2.dp.toPx()
+        val edgeW = if (pressed) 2.5.dp.toPx() else 1.5.dp.toPx()
         val edge = when {
             !enabled -> PawsFaderColours.ThumbDisabled
             pressed -> PawsFaderColours.ThumbPressed
@@ -418,28 +425,28 @@ internal fun PawsFader(
         }
         drawRoundRect(
             indicator,
-            topLeft = Offset(thumbLeft + 7.5.dp.toPx(), g.thumbTop + 23.dp.toPx()),
-            size = Size(g.thumbW - 15.dp.toPx(), g.thumbH - 46.dp.toPx()),
-            cornerRadius = CornerRadius(2.dp.toPx()),
+            topLeft = Offset(thumbLeft + 6.dp.toPx(), g.thumbCentre - 1.dp.toPx()),
+            size = Size(g.thumbW - 12.dp.toPx(), 2.dp.toPx()),
+            cornerRadius = CornerRadius(1.dp.toPx()),
         )
     }
 }
 
-/** LinearKnob's layout: 2 dp padding, a 24 x 48 dp thumb travelling the rest. */
+/** 2 dp padding, a 20 x 34 dp thumb travelling the rest. */
 private class PawsFaderGeometry(height: Float, density: androidx.compose.ui.unit.Density, fraction: Float) {
     val pad = with(density) { 2.dp.toPx() }
     val full = (height - pad * 2f).coerceAtLeast(1f)
-    val thumbW = with(density) { 24.dp.toPx() }
-    val thumbH = with(density) { 48.dp.toPx() }.coerceAtMost(full)
+    val thumbW = with(density) { 20.dp.toPx() }
+    val thumbH = with(density) { 34.dp.toPx() }.coerceAtMost(full)
     val thumbTop = pad + (1f - fraction) * (full - thumbH)
     val thumbCentre = thumbTop + thumbH / 2f
 }
 
 /** Poweramp's Black theme colours for the EQ faders (styles.xml, ActivityTheme_Black). */
 private object PawsFaderColours {
-    val Lines13 = Color(0xFFAAAAAA)
+    val Lines13 = Color(0xFF5A5A5A)
     val Lines2 = Color(0xFF333333)
-    val Hole = Color(0xFF555555)
+    val Hole = Color(0xFF3A3A3A)
     val HolePressed = Color(0xFFCCCCCC)
     val HoleDisabled = Color(0x77444444)
     val ThumbBg = Color(0xFF222222)
@@ -451,8 +458,7 @@ private object PawsFaderColours {
     val IndicatorDisabled = Color(0xFF333333)
 }
 
-private val PAWS_HOLE_GLOW = 6.dp
-private val PAWS_THUMB_MIN_TOUCH = 48.dp
+private val PAWS_HOLE_GLOW = 3.dp
 
 /**
  * Poweramp's "colourful" highlight (EqKnobsHiliteColorful): the colour is a
@@ -479,19 +485,20 @@ internal fun PawsTogglePill(
     Box(
         modifier = modifier
             .width(width)
-            .height(36.dp)
+            .height(34.dp)
             .clip(CircleShape)
-            .background(if (on) PawsColors.PillOn else PawsColors.PillOff)
-            .then(if (on) Modifier else Modifier.border(1.dp, Color(0xFF2E2E2E), CircleShape))
+            .background(if (on) PawsColors.Green.copy(alpha = 0.16f) else PawsColors.PillOff)
+            .border(1.dp, if (on) PawsColors.Green.copy(alpha = 0.55f) else Color(0xFF2A2A2A), CircleShape)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
             style = PawsLabel.copy(
-                fontSize = 16.sp,
-                color = if (on) PawsColors.Text else PawsColors.TextOff,
+                fontSize = 14.sp,
+                color = if (on) Color(0xFFC8FFC8) else PawsColors.TextOff,
             ),
+            maxLines = 1,
         )
     }
 }
@@ -507,9 +514,10 @@ internal fun PawsOutlinePill(
 ) {
     Box(
         modifier = modifier
-            .height(36.dp)
+            .height(34.dp)
             .clip(CircleShape)
-            .border(1.5.dp, if (enabled) PawsColors.Outline else PawsColors.TextOff, CircleShape)
+            .background(Color(0xFF161616))
+            .border(1.dp, if (enabled) Color(0x55FFFFFF) else Color(0x22FFFFFF), CircleShape)
             .pointerInput(enabled, onLongClick) {
                 detectTapGestures(
                     onTap = { if (enabled) onClick() },
@@ -521,8 +529,9 @@ internal fun PawsOutlinePill(
     ) {
         Text(
             label,
-            style = PawsLabel.copy(fontSize = 16.sp, color = if (enabled) PawsColors.Text else PawsColors.TextOff),
+            style = PawsLabel.copy(fontSize = 14.sp, color = if (enabled) PawsColors.Text else PawsColors.TextOff),
             maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
     }
@@ -535,6 +544,8 @@ internal fun PawsCaption(
     value: String,
     modifier: Modifier = Modifier,
     align: Alignment.Horizontal = Alignment.CenterHorizontally,
+    /** Ten bands side by side: one size down, never wrapped. */
+    compact: Boolean = false,
     onLongPress: (() -> Unit)? = null,
 ) {
     Column(
@@ -545,8 +556,8 @@ internal fun PawsCaption(
         horizontalAlignment = align,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Text(label, style = PawsLabel)
-        Text(value, style = PawsValue)
+        Text(label, style = if (compact) PawsLabel.copy(fontSize = 12.sp) else PawsLabel, maxLines = 1, softWrap = false)
+        Text(value, style = if (compact) PawsValue.copy(fontSize = 11.sp) else PawsValue, maxLines = 1, softWrap = false)
     }
 }
 
@@ -610,9 +621,15 @@ internal fun PawsValueDialog(
 
 /** Icons of the three page tabs, drawn as on the reference rather than taken from a set. */
 @Composable
-internal fun PawsTabIcon(page: PowerampEqPage, selected: Boolean, modifier: Modifier = Modifier) {
-    val colour = if (selected) Color.White else Color(0xFF9A9A9A)
-    Canvas(modifier.size(30.dp)) {
+internal fun PawsTabIcon(
+    page: PowerampEqPage,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 30.dp,
+    cutout: Color = Color(0xFF1B1B1B),
+) {
+    val colour = if (selected) Color.White else Color(0xFF8A8A8A)
+    Canvas(modifier.size(iconSize)) {
         val w = size.width
         val h = size.height
         when (page) {
@@ -644,7 +661,7 @@ internal fun PawsTabIcon(page: PowerampEqPage, selected: Boolean, modifier: Modi
                 val a = Math.toRadians(-50.0)
                 val c = Offset(w / 2f, h / 2f)
                 drawLine(
-                    Color(0xFF1B1B1B),
+                    cutout,
                     Offset(c.x + (cos(a) * w * 0.14f).toFloat(), c.y + (sin(a) * w * 0.14f).toFloat()),
                     Offset(c.x + (cos(a) * w * 0.32f).toFloat(), c.y + (sin(a) * w * 0.32f).toFloat()),
                     strokeWidth = 3.dp.toPx(),
@@ -654,7 +671,7 @@ internal fun PawsTabIcon(page: PowerampEqPage, selected: Boolean, modifier: Modi
             PowerampEqPage.REVERB -> {
                 drawRoundRect(colour, topLeft = Offset(0f, h * 0.12f), size = Size(w, h * 0.76f), cornerRadius = CornerRadius(5.dp.toPx()))
                 val c = Offset(w / 2f, h / 2f)
-                val bg = Color(0xFF1B1B1B)
+                val bg = cutout
                 drawCircle(bg, radius = w * 0.11f, center = c, style = Stroke(2.4.dp.toPx()))
                 listOf(0.22f, 0.33f).forEach { r ->
                     drawArc(bg, 140f, 80f, false, Offset(c.x - w * r, c.y - w * r), Size(w * r * 2, w * r * 2), style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))

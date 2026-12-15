@@ -16,6 +16,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
  * Spotify's public Web API, read by whichever identity the caller can offer.
@@ -114,6 +116,54 @@ internal object SpotifyWebApi {
     }
 
     // -- about the listener ------------------------------------------------
+
+    /**
+     * Adds tracks to one of the listener's playlists, 100 per request (the
+     * Web API's limit). True when every batch was taken.
+     */
+    suspend fun addToPlaylist(playlistId: String, trackIds: List<String>): Boolean = withContext(Dispatchers.IO) {
+        if (trackIds.isEmpty()) return@withContext true
+        trackIds.chunked(100).all { batch ->
+            val body = buildString {
+                append("{\"uris\":[")
+                batch.forEachIndexed { i, id -> if (i > 0) append(','); append("\"spotify:track:").append(id).append('"') }
+                append("]}")
+            }
+            sendJson("POST", "playlists/$playlistId/tracks", body)
+        }
+    }
+
+    /** One write as the listener; one retry on a stale token, as [get] does. */
+    private suspend fun sendJson(method: String, path: String, body: String): Boolean = withContext(Dispatchers.IO) {
+        repeat(2) { attempt ->
+            val token = SpotifyToken.accessToken() ?: run {
+                record("$path: no token could be minted (USER)")
+                return@withContext false
+            }
+            val request = Request.Builder()
+                .url("$BASE/$path")
+                .method(method, body.toRequestBody("application/json".toMediaType()))
+                .header("Authorization", "Bearer $token")
+                .header("Accept", "application/json")
+                .header("app-platform", "WebPlayer")
+                .header("Origin", "https://open.spotify.com")
+                .header("Referer", "https://open.spotify.com/")
+                .header("User-Agent", CANVAS_UA)
+                .apply { SpotifyToken.clientToken()?.let { header("Client-Token", it) } }
+                .build()
+            val response = runCatching { Http.client.newCall(request).execute() }.getOrNull()
+                ?: return@withContext false
+            response.use { answered ->
+                if (answered.isSuccessful) return@withContext true
+                if (answered.code != 401 || attempt == 1) {
+                    record("$path: HTTP ${answered.code}${bodyHint(answered)}")
+                    return@withContext false
+                }
+                SpotifyToken.invalidate()
+            }
+        }
+        false
+    }
 
     /** The listener's own playlists. Null when nobody is signed in. */
     suspend fun myPlaylists(limit: Int = 20): List<SpotifyCollection>? =

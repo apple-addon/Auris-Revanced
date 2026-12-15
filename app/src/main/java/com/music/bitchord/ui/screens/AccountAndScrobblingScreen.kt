@@ -71,7 +71,12 @@ fun AccountAndScrobblingScreen(
         // One card: who is signed in, which profile is listening, and the way
         // out, with the explanation of profiles underneath.
         SettingsGroup(
-            footer = if (signedIn) stringResource(R.string.account_profiles_help) else null,
+            header = "YouTube Music",
+            footer = if (signedIn) {
+                stringResource(R.string.account_profiles_help)
+            } else {
+                "Sign in with your Google account to use your YouTube Music library, playlists and likes."
+            },
             topSpacing = 0.dp,
         ) {
             AccountCard(

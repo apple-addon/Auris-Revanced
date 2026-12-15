@@ -1,6 +1,9 @@
 package com.music.bitchord.ui.audiophile
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.drawBehind
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -133,6 +136,7 @@ fun AudiophileAudioSettingsScreen(
     var searchOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     val pageStates = rememberSaveableStateHolder()
+    val pageTrail = remember { mutableListOf<String>() }
     // Hardware back follows the same stack as the top-bar arrow: close the
     // search first, then child -> launch root -> Settings.
     BackHandler {
@@ -172,7 +176,6 @@ fun AudiophileAudioSettingsScreen(
     if (uiState.page == AudiophileAudioPage.AUDIO_INFO) {
         AudioInfoDialog(
             info = audioInfo,
-            qualityOptionsEnabled = settings.qualityOptionsEnabled,
             onDismiss = callbacks.navigation.onBack,
         )
         return
@@ -230,8 +233,64 @@ fun AudiophileAudioSettingsScreen(
                     -> "${uiState.page.name}:${route?.id?.name.orEmpty()}:${profile?.id.orEmpty()}"
                     else -> uiState.page.name
                 }
-                pageStates.SaveableStateProvider(pageKey) {
-                when (uiState.page) {
+                // Back finds the place it left; going *into* a page starts it
+                // at its top (2026-12-12). The holder kept every page's state,
+                // so a page opened a second time came back mid-list. Back is
+                // a return to the page before the current one; anything else
+                // is a move forward, and forgets what that page had saved.
+                val forward = remember(pageKey) {
+                    val back = pageTrail.size > 1 && pageTrail[pageTrail.size - 2] == pageKey
+                    if (back) {
+                        pageTrail.removeAt(pageTrail.size - 1)
+                    } else if (pageTrail.lastOrNull() != pageKey) {
+                        pageTrail.add(pageKey)
+                    }
+                    !back
+                }
+                if (forward) {
+                    // Before the provider below composes it: nothing of an
+                    // earlier visit is restored.
+                    remember(pageKey) { pageStates.removeState(pageKey) }
+                }
+                // Each page slides in over the one before and back off it,
+                // as Settings' categories and every other page of the app
+                // move. It used to swap in a single frame both ways.
+                val motionMode by com.music.bitchord.data.settings.AppSettings.effectiveMotionMode
+                    .collectAsStateWithLifecycle()
+                val pageForward = remember { booleanArrayOf(true) }
+                pageForward[0] = forward
+                val pageFill = MaterialTheme.colorScheme.background
+                androidx.compose.animation.AnimatedContent(
+                    targetState = pageKey,
+                    transitionSpec = com.music.bitchord.latestTransitionSpec {
+                        if (motionMode == com.music.bitchord.data.settings.MotionMode.OFF) {
+                            androidx.compose.animation.EnterTransition.None togetherWith
+                                androidx.compose.animation.ExitTransition.None
+                        } else {
+                            com.music.bitchord.ui.motion.pagePush(motionMode, back = !pageForward[0])
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    label = "audiophilePage",
+                ) { shownKey ->
+                val shownPage = runCatching { AudiophileAudioPage.valueOf(shownKey.substringBefore(':')) }
+                    .getOrDefault(uiState.page)
+                val slideTransition = transition
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        // Opaque while it moves, or the page under it shows
+                        // through its gutters; at rest the scaffold fills.
+                        .drawBehind {
+                            if (slideTransition.isRunning ||
+                                slideTransition.currentState != slideTransition.targetState
+                            ) {
+                                drawRect(pageFill)
+                            }
+                        },
+                ) {
+                pageStates.SaveableStateProvider(shownKey) {
+                when (shownPage) {
                     AudiophileAudioPage.HOME -> AudiophileHomePage(
                         navigation = callbacks.navigation,
                         onOpenPowerampEq = onOpenPowerampEq,
@@ -314,13 +373,14 @@ fun AudiophileAudioSettingsScreen(
                     AudiophileAudioPage.BIT_PERFECT -> BitPerfectSettingsPage(
                         settings = settings.bitPerfect,
                         info = audioInfo,
-                        showMore = uiState.bitPerfectShowMore,
                         callbacks = callbacks.bitPerfect,
                     )
                     AudiophileAudioPage.ADVANCED_TWEAKS -> AdvancedTweaksSettingsPage(
                         settings = settings.advancedTweaks,
                         callbacks = callbacks.advancedTweaks,
                     )
+                }
+                }
                 }
                 }
             }
@@ -364,7 +424,6 @@ private fun AudioSettingsSearchResults(
 @Composable
 private fun AudioInfoDialog(
     info: AudioInfoState,
-    qualityOptionsEnabled: Boolean,
     onDismiss: () -> Unit,
 ) {
     Dialog(
@@ -405,7 +464,6 @@ private fun AudioInfoDialog(
                 }
                 AudioInfoPage(
                     info = info,
-                    qualityOptionsEnabled = qualityOptionsEnabled,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
@@ -513,16 +571,11 @@ internal fun AudiophileHomePage(
 @Composable
 fun AudioInfoPage(
     info: AudioInfoState,
-    qualityOptionsEnabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
         item {
             AudiophileSection(title = info.trackTitle) {
-                AudiophileValueRow(
-                    label = "Quality Options",
-                    value = if (qualityOptionsEnabled) "Enabled" else "Disabled",
-                )
                 if (info.badges.isNotEmpty()) AudiophileBadges(info.badges)
             }
         }

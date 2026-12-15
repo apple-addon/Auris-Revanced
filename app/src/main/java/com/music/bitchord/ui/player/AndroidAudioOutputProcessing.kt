@@ -100,6 +100,23 @@ fun AndroidAudioOutputProcessing(
     editorOnly: Boolean = false,
     onEditorDismiss: (() -> Unit)? = null,
 ) {
+    // Every way into the hub and Sound Character passes here.
+    val member by com.music.bitchord.data.apple.AppleManifestLocator.membership.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { com.music.bitchord.data.apple.AppleManifestLocator.recheck() }
+    if (member == com.music.bitchord.data.apple.AppleManifestLocator.Access.NONE) {
+        if (editorOnly) com.music.bitchord.ui.reference.PawsLockedScreen(onClose = { onEditorDismiss?.invoke() })
+    } else {
+        AudioOutputProcessingContent(initialEditor, initialPowerampPage, editorOnly, onEditorDismiss)
+    }
+}
+
+@Composable
+private fun AudioOutputProcessingContent(
+    initialEditor: ReferenceAudioEditor?,
+    initialPowerampPage: PowerampEqPage,
+    editorOnly: Boolean,
+    onEditorDismiss: (() -> Unit)?,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val poweramp by AppSettings.powerampEqState.collectAsStateWithLifecycle()
@@ -107,7 +124,6 @@ fun AndroidAudioOutputProcessing(
     val mseb by AppSettings.hibyMsebState.collectAsStateWithLifecycle()
     val engineMode by AppSettings.audioEngineMode.collectAsStateWithLifecycle()
     val bitPerfectMode = engineMode == com.music.bitchord.data.settings.AudioEngineMode.PURE_BIT_PERFECT
-    val qualityOptions by AppSettings.qualityOptions.collectAsStateWithLifecycle()
     val providerAxes by AppSettings.providerAxes.collectAsStateWithLifecycle()
     val engineStatus by ReferenceEngineLoader.status.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
@@ -475,6 +491,17 @@ fun AndroidAudioOutputProcessing(
                             }
                         },
                         onMsebChange = AppSettings::setHibyMsebState,
+                        onRestore = { snapshot ->
+                            AppSettings.setPowerampEqState(snapshot.eq.copy(volume = poweramp.volume), snapshot.presetName)
+                            AppSettings.setHibyMsebState(snapshot.mseb)
+                            powerampPresetId = snapshot.presetId ?: "user"
+                            // Auto Save follows an undo as it follows an edit.
+                            if (AppSettings.audiophileAudioState.value.equalizer.autoSave &&
+                                snapshot.presetName in userPresetNames
+                            ) {
+                                PawsEqStore.saveUserPreset(context, snapshot.presetName, AppSettings.powerampEqState.value)
+                            }
+                        },
                         onPresetSelected = ::applyPawsPreset,
                         onPresetAction = { action, preset ->
                             when (action) {

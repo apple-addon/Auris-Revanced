@@ -153,7 +153,6 @@
     <string name="medium_quality">Medium Quality</string>
     <string name="mono">मोनो</string>
     <string name="more">और</string>
-    <string name="next_from">अगला यहाँ से: %1$s</string>
     <string name="next_in_queue">कतार में अगला</string>
     <string name="no_lyrics_for_track">इस ट्रैक के लिए कोई लिरिक्स नहीं हैं</string>
     <string name="no_lyrics_found">कोई लिरिक्स नहीं मिले</string>
@@ -312,4 +311,5 @@
     <string name="apple_stations_by_genre">Stations by Genre</string>
     <string name="live">LIVE</string>
     <string name="more_to_explore">More to Explore</string>
+    <string name="sign_in_to_service">%1$s में साइन इन करें</string>
 </resources>

@@ -1682,4 +1682,18 @@
     <string name="local_folders_added">נוספו %1$d תיקיות</string>
     <string name="local_folder_empty">אין כרגע שירים בתיקייה הזו.</string>
     <string name="local_rescan">סריקה מחדש</string>
+    <string name="motion_prefetch_cellular">הכנת עטיפות מונפשות ברשת סלולרית</string>
+    <string name="motion_prefetch_cellular_subtitle">טוען מראש את העטיפות המונפשות של השירים הבאים גם בנתונים סלולריים, כדי שיתחילו מיד אחרי דילוג. משתמש בכמה מ״ב לשיר</string>
+    <string name="update_skip_this_one">אל תציג שוב עבור עדכון זה</string>
+    <string name="notes_more">עוד</string>
+    <string name="provider_combinations">שילובי ספקים</string>
+    <string name="provider_apple_addon_needed">כדי להשתמש באפשרות זו, תוסף Apple צריך להיות מותקן ומופעל. יש ללחוץ כאן כדי לקבל את תוסף Apple אם כבר יש לך מינוי פעיל ל-Apple Music.</string>
+    <string name="eq_apple_addon_needed">האקולייזר ואופי הצליל מיועדים למשתמשי התוסף של Apple. יש להוסיף את התוסף כדי להשתמש בהם; הוא יכול להישאר כבוי. יש ללחוץ כאן כדי לקבל את התוסף של Apple.</string>
+    <string name="provider_apple_addon_needed_link">יש ללחוץ כאן</string>
+    <string name="provider_more_header">עוד</string>
+    <string name="provider_combo_youtube_subtitle">דף הבית, הדפים, הרדיו והחיפוש של YouTube Music והספרייה של האפליקציה. ללא קטלוג Apple Music; עם תוסף Apple Music, שירים עדיין יכולים להתנגן ממנו עם המילים שלו.</string>
+    <string name="provider_combo_spotify_subtitle">דף הבית, הדפים, הרדיו והחיפוש של Spotify והספרייה של האפליקציה. ללא קטלוג Apple Music; עם תוסף Apple Music, שירים עדיין יכולים להתנגן ממנו עם המילים שלו.</string>
+    <string name="provider_combo_spotify_apple_subtitle">דף הבית, הדפים והרדיו של Spotify, עם חיפוש Apple Music תחילה וספריית Apple Music.</string>
+    <string name="provider_combo_apple_subtitle">Apple Music בכל מקום: דף הבית, דפים, רדיו, חיפוש וספרייה. מנגן רק שירים מ-Apple Music, מלבד מה שנבחר מתוצאות החיפוש של Spotify או YouTube.</string>
+    <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
 </resources>

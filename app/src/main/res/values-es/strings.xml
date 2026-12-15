@@ -1649,4 +1649,18 @@
     <string name="local_folders_added">%1$d carpetas añadidas</string>
     <string name="local_folder_empty">No hay canciones en esta carpeta ahora.</string>
     <string name="local_rescan">Volver a buscar</string>
+    <string name="motion_prefetch_cellular">Preparar portadas animadas con datos móviles</string>
+    <string name="motion_prefetch_cellular_subtitle">Carga por adelantado las portadas animadas de las siguientes canciones también con datos móviles, para que empiecen al instante al saltar. Usa unos MB por canción</string>
+    <string name="update_skip_this_one">No volver a mostrar para esta actualización</string>
+    <string name="notes_more">MÁS</string>
+    <string name="provider_combinations">Combinaciones de proveedores</string>
+    <string name="provider_apple_addon_needed">Para usar esta opción necesitas tener el complemento de Apple añadido y activado. Haz clic aquí para obtener el complemento de Apple si ya tienes una suscripción activa a Apple Music.</string>
+    <string name="eq_apple_addon_needed">El ecualizador y el carácter del sonido son para quienes tienen el complemento de Apple. Añade tu complemento para usarlos; puede seguir desactivado. Haz clic aquí para obtener el complemento de Apple.</string>
+    <string name="provider_apple_addon_needed_link">Haz clic aquí</string>
+    <string name="provider_more_header">Más</string>
+    <string name="provider_combo_youtube_subtitle">La página de inicio, las páginas, la radio y la búsqueda de YouTube Music, y la biblioteca de la app. Sin catálogo de Apple Music; con un complemento de Apple Music, las canciones pueden seguir sonando desde él con sus letras.</string>
+    <string name="provider_combo_spotify_subtitle">La página de inicio, las páginas, la radio y la búsqueda de Spotify, y la biblioteca de la app. Sin catálogo de Apple Music; con un complemento de Apple Music, las canciones pueden seguir sonando desde él con sus letras.</string>
+    <string name="provider_combo_spotify_apple_subtitle">La página de inicio, las páginas y la radio de Spotify, con la búsqueda de Apple Music primero y la biblioteca de Apple Music.</string>
+    <string name="provider_combo_apple_subtitle">Apple Music en todo: inicio, páginas, radio, búsqueda y biblioteca. Solo reproduce canciones de Apple Music, salvo lo que elijas en los resultados de Spotify o YouTube.</string>
+    <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
 </resources>

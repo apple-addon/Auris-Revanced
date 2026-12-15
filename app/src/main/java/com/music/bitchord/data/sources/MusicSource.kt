@@ -231,4 +231,11 @@ interface MusicSource {
      *   [SourceResolver] move to the next source without logging a failure.
      */
     suspend fun stream(trackId: String, request: StreamRequest): SourceStream?
+
+    /**
+     * Runs the one-time work of a first [stream] call — the manifest read,
+     * class and serializer setup — ahead of it, so the first song after the
+     * app starts does not pay it. Asks no source for a track.
+     */
+    suspend fun prepare() {}
 }

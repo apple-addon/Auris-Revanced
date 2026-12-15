@@ -136,6 +136,9 @@ object AudioCache {
      */
     private const val LOCK_PROBE_BYTES = 64L * 1024
 
+    /** Bytes into a player open at which its arrival time is logged. */
+    private val OPEN_MILESTONES = longArrayOf(64L * 1024, 256L * 1024)
+
     /**
      * How far into a rendition [cachedPrefixBytes] looks when its real length
      * isn't known yet. Only an upper bound on the answer, so it costs nothing
@@ -238,7 +241,7 @@ object AudioCache {
      * the track plays, at the rate the player needs it, with nothing else
      * asking for the same bytes.
      */
-    private const val MAX_SOURCE_PREFETCH_BYTES = 8L * 1024 * 1024
+    private const val MAX_SOURCE_PREFETCH_BYTES = 2L * 1024 * 1024
 
     /**
      * How long [renditionKeysFor]'s answer is reused. Short enough that a
@@ -301,6 +304,17 @@ object AudioCache {
 
     /** How many upcoming tracks are worth gathering for [prefetchQueue] — the caller doesn't need to know why. */
     const val QUEUE_DEPTH = QUEUE_LOOKAHEAD + 1
+
+    /** How many songs past the next one get an opening — a run of up to eight skips. */
+    const val QUEUE_OPENINGS = 7
+
+    /**
+     * The same opening the next song gets ([PRELOAD_BYTES]): 256 kB was a
+     * quarter second of hi-res, and the player then waited on the network.
+     * Not extra data in normal listening — a song gets this opening once,
+     * and it is the opening it would get anyway on becoming the next song.
+     */
+    private const val QUEUE_OPENING_BYTES = PRELOAD_BYTES
 
     private lateinit var cache: SimpleCache
 
@@ -1111,6 +1125,8 @@ object AudioCache {
                 firstReadLogged = about == null || activeDs !== cacheDs
                 openAbout = about
                 openPosition = dataSpec.position
+                openRead = 0L
+                milestone = if (firstReadLogged) Int.MAX_VALUE else 0
                 val length = activeDs.open(dataSpec)
                 if (!firstReadLogged) {
                     TrackLog.d(
@@ -1127,9 +1143,26 @@ object AudioCache {
             private var firstReadLogged = true
             private var openAbout: String? = null
             private var openPosition = 0L
+            private var openRead = 0L
+            private var milestone = Int.MAX_VALUE
 
             override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
                 val n = activeDs.read(buffer, offset, length)
+                // How fast the opening arrives, not only when it starts: a
+                // slow start with a fast first byte is the network or the
+                // server's later bytes, not the open.
+                if (n > 0 && milestone < OPEN_MILESTONES.size) {
+                    openRead += n
+                    while (milestone < OPEN_MILESTONES.size && openRead >= OPEN_MILESTONES[milestone]) {
+                        TrackLog.d(
+                            TAG,
+                            "net open pos=$openPosition ${OPEN_MILESTONES[milestone] / 1024}kB in " +
+                                "${SystemClock.elapsedRealtime() - openedAt}ms",
+                            about = openAbout,
+                        )
+                        milestone++
+                    }
+                }
                 if (!firstReadLogged && n > 0) {
                     firstReadLogged = true
                     TrackLog.d(
@@ -1737,6 +1770,40 @@ object AudioCache {
      * that ride in the same URI. Null when the caller has no item to read one
      * from, in which case only the YouTube path is warmed.
      */
+    private var openingsJob: Job? = null
+    private var pendingOpenings: List<String> = emptyList()
+
+    /**
+     * The first [QUEUE_OPENING_BYTES] of the songs past the next one, so a
+     * skip of several lands on a song that starts from disk. The next song
+     * gets far more from [prefetchQueue]; these get just enough to start,
+     * the rest streams as they play. Source-backed songs with their URI only,
+     * after the current song is heard, one at a time.
+     */
+    fun prefetchOpenings(upcoming: List<Upcoming>) {
+        val ids = upcoming.map { it.mediaId }
+        if (ids == pendingOpenings) return
+        pendingOpenings = ids
+        openingsJob?.cancel()
+        val wanted = upcoming.filter {
+            it.uri != null &&
+                it.mediaId !in Downloads.saved.value &&
+                SourceRegistry.parseTrackKey(it.mediaId) != null
+        }
+        if (wanted.isEmpty()) return
+        openingsJob = scope.launch {
+            awaitLandedTrack()
+            val context = appContext
+            if (context != null && !PlaybackNetworkPolicy.allowHeavyBackgroundWork(context)) return@launch
+            for (song in wanted) {
+                val uri = song.uri ?: continue
+                val key = cacheKeyOf(uri)
+                if (cache.getCachedBytes(key, 0, QUEUE_OPENING_BYTES) >= QUEUE_OPENING_BYTES) continue
+                fetch(key, uri, 0, QUEUE_OPENING_BYTES, pinKey = true)
+            }
+        }
+    }
+
     data class Upcoming(
         val mediaId: String,
         val target: TrackMatcher.Target,

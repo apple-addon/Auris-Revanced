@@ -1717,4 +1717,18 @@
     <string name="local_folders_added">Dodano folderów: %1$d</string>
     <string name="local_folder_empty">Brak utworów w tym folderze.</string>
     <string name="local_rescan">Skanuj ponownie</string>
+    <string name="motion_prefetch_cellular">Przygotuj ruchome okładki na danych komórkowych</string>
+    <string name="motion_prefetch_cellular_subtitle">Wczytuje z wyprzedzeniem ruchome okładki kolejnych utworów także na danych komórkowych, aby startowały od razu po przeskoczeniu. Zużywa kilka MB na utwór</string>
+    <string name="update_skip_this_one">Nie pokazuj ponownie dla tej aktualizacji</string>
+    <string name="notes_more">WIĘCEJ</string>
+    <string name="provider_combinations">Kombinacje dostawców</string>
+    <string name="provider_apple_addon_needed">Aby użyć tej opcji, dodaj i włącz dodatek Apple. Kliknij tutaj, aby uzyskać dodatek Apple, jeśli masz już aktywną subskrypcję Apple Music.</string>
+    <string name="eq_apple_addon_needed">Equalizer i charakter dźwięku są dla użytkowników dodatku Apple. Dodaj swój dodatek Apple, aby z nich korzystać; może pozostać wyłączony. Kliknij tutaj, aby uzyskać dodatek Apple.</string>
+    <string name="provider_apple_addon_needed_link">Kliknij tutaj</string>
+    <string name="provider_more_header">Więcej</string>
+    <string name="provider_combo_youtube_subtitle">Strona główna, strony, radio i wyszukiwanie YouTube Music oraz biblioteka aplikacji. Bez katalogu Apple Music; z dodatkiem Apple Music utwory nadal mogą być z niego odtwarzane wraz z tekstami.</string>
+    <string name="provider_combo_spotify_subtitle">Strona główna, strony, radio i wyszukiwanie Spotify oraz biblioteka aplikacji. Bez katalogu Apple Music; z dodatkiem Apple Music utwory nadal mogą być z niego odtwarzane wraz z tekstami.</string>
+    <string name="provider_combo_spotify_apple_subtitle">Strona główna, strony i radio Spotify, najpierw wyszukiwanie Apple Music oraz biblioteka Apple Music.</string>
+    <string name="provider_combo_apple_subtitle">Wszędzie Apple Music: strona główna, strony, radio, wyszukiwanie i biblioteka. Odtwarza tylko utwory z Apple Music, poza wybranymi z wyników Spotify lub YouTube.</string>
+    <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
 </resources>

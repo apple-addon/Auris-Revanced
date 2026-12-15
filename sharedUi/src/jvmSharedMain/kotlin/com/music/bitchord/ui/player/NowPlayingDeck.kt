@@ -42,12 +42,6 @@ import kotlinx.coroutines.delay
 internal fun PlayerActionsFooter(
     showOutputLine: Boolean,
     panels: PlayerPanelState,
-    shuffleEnabled: Boolean,
-    repeatMode: Int,
-    autoplayEnabled: Boolean,
-    onToggleShuffle: () -> Unit,
-    onCycleRepeat: () -> Unit,
-    onToggleAutoplay: () -> Unit,
     onOpenOutput: () -> Unit,
     outputActive: Boolean,
     accountName: String?,
@@ -57,14 +51,8 @@ internal fun PlayerActionsFooter(
     PlayerActionRow(
         lyricsOpen = panels.lyricsOpen,
         queueOpen = panels.queueOpen,
-        shuffleEnabled = shuffleEnabled,
-        repeatMode = repeatMode,
-        autoplayEnabled = autoplayEnabled,
         onToggleLyrics = panels.toggleLyrics,
         onToggleQueue = panels.toggleQueue,
-        onToggleShuffle = onToggleShuffle,
-        onCycleRepeat = onCycleRepeat,
-        onToggleAutoplay = onToggleAutoplay,
         onOpenOutput = onOpenOutput,
         outputActive = outputActive,
         onOpenEqHub = onOpenEqHub,
@@ -124,6 +112,8 @@ internal fun PortraitControlDeck(
     audioVersionSwitching: Boolean,
     previousEnabled: Boolean,
     nextEnabled: Boolean,
+    transportKind: TransportKind = TransportKind.TRACK,
+    skipSeconds: Int = 10,
     onPrevious: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
@@ -188,7 +178,7 @@ internal fun PortraitControlDeck(
                 )
             }
             val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
-            PlayerScrubber(
+            if (transportKind == TransportKind.LIVE) LiveStreamBar() else PlayerScrubber(
                 shown = shown,
                 durationMs = durationMs,
                 loading = versionSwitching,
@@ -226,7 +216,14 @@ internal fun PortraitControlDeck(
             // line and the scrubber go down by that much, and the transport
             // stays where it is. See [SCRUBBER_DROP]. It also gives up the
             // badge slot's extra height. See [scrubberToTransportGap].
-            Spacer(Modifier.height(scrubberToTransportGap(controlSpread)))
+            // The transport halfway between the quality badge and the volume
+            // bar, as the eye measures it: the badge's bottom to the buttons,
+            // and the buttons to the volume bar's drawn track. The space the
+            // two gaps share is what they always had together (plus what the
+            // label slot gave back), so the deck is the height it was and the
+            // cover above it does not move.
+            val transportGaps = transportGaps(controlSpread, hideVolumeBar)
+            Spacer(Modifier.height(transportGaps.first))
 
             TransportRow(
                 isPlaying = isPlaying,
@@ -237,9 +234,11 @@ internal fun PortraitControlDeck(
                 onPlayPause = onPlayPause,
                 onNext = onNext,
                 smoothness = transportSmoothness,
+                kind = transportKind,
+                skipSeconds = skipSeconds,
             )
 
-            Spacer(Modifier.height(12.dp - DECK_ROWS_LIFT + controlSpread / 2))
+            Spacer(Modifier.height(transportGaps.second))
 
             // Hidden means gone: no placeholder slot. The deck is anchored to
             // the foot of the player, so the rows above it close down into the
@@ -331,4 +330,16 @@ internal fun SpotifyCanvasDeckEffects(
     LaunchedEffect(presentation, mixing) {
         if (presentation && mixing) clipState.spotifyControlsOpen = true
     }
+}
+
+/**
+ * The gaps above and below the transport — see [PortraitControlDeck]. Their
+ * sum is the deck's old pair plus [SCRUBBER_SLOT_SAVED]; the split puts the
+ * buttons midway between the badge's bottom and the volume bar's track.
+ */
+internal fun transportGaps(spread: Dp, hideVolumeBar: Boolean): Pair<Dp, Dp> {
+    val pool = scrubberToTransportGap(spread) + (12.dp - DECK_ROWS_LIFT + spread / 2) + SCRUBBER_SLOT_SAVED
+    val belowInset = if (hideVolumeBar) 0.dp else VOLUME_TRACK_INSET
+    val above = ((pool + belowInset - QUALITY_BADGE_PAD_BELOW) / 2).coerceIn(0.dp, pool)
+    return above to (pool - above)
 }

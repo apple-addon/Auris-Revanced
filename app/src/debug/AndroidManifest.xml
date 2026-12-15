@@ -16,5 +16,14 @@
                 <action android:name="com.music.bitchord.AUDIO_LAB" />
             </intent-filter>
         </receiver>
+        <!-- Debug only: export/import user-added addons for a clean reinstall. -->
+        <receiver
+            android:name="com.music.bitchord.debugtools.SourcesTransferReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.music.bitchord.SOURCES_EXPORT" />
+                <action android:name="com.music.bitchord.SOURCES_IMPORT" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

@@ -3,6 +3,8 @@ package com.music.bitchord.ui.screens
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -57,6 +60,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -123,9 +127,7 @@ fun SettingsScreen(
     onAccountScrobbling: () -> Unit,
     onAudioEditor: (com.music.bitchord.ui.audio.AudioEditorTarget) -> Unit,
     audioHubOpen: Boolean = false,
-    audioHubScroll: Int = 0,
     onAudioHubOpenChange: (Boolean) -> Unit = {},
-    onAudioHubScrollChange: (Int) -> Unit = {},
     /** Full-screen audio editor rendered over Settings without unmounting it. */
     editorOverlay: @Composable () -> Unit = {},
     onOpenReplay: () -> Unit,
@@ -134,7 +136,6 @@ fun SettingsScreen(
     onSources: () -> Unit,
     onListenTogether: () -> Unit,
     onOpenPeople: () -> Unit,
-    onSpotifyCanvasAuth: () -> Unit,
     onAppLanguage: () -> Unit,
     homeShelfTitles: List<String> = emptyList(),
     contentPadding: PaddingValues,
@@ -146,6 +147,19 @@ fun SettingsScreen(
     /** Brings a Spotify playlist into the account's own playlists. */
     onImportSpotifyPlaylist: () -> Unit = {},
 ) {
+    // Opened over a page whose search box had the keyboard up (Search's ⋮
+    // menu): that box took focus back as the menu closed and the keyboard
+    // rose over Settings (2026-12-15, user). Settings starts with nothing
+    // focused; cleared again after the menu's exit, which hands focus back late.
+    val settingsFocus = androidx.compose.ui.platform.LocalFocusManager.current
+    val settingsKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        repeat(3) {
+            settingsFocus.clearFocus(force = true)
+            settingsKeyboard?.hide()
+            kotlinx.coroutines.delay(150)
+        }
+    }
     val context = LocalContext.current
 
     val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
@@ -232,16 +246,61 @@ fun SettingsScreen(
         }
     }
 
-    // Made fresh on every pass rather than remembered: it tallies the rows
-    // that answered to the query, and that tally has to start from zero each
-    // time the query changes.
-    val search = SettingsSearch(searchQuery)
-
     // The category this page is showing, or null for the index. On the index
     // with a query, the rows of every category are asked — that is what makes
     // the search reach across all of them.
-    val openPage = SettingsPage.forCategoryId(category)
+    val currentPage = SettingsPage.forCategoryId(category)
     val searchActive = searchQuery.isNotBlank()
+    // The hub belongs to the Audio category; leaving the category closes it.
+    LaunchedEffect(currentPage) {
+        if (currentPage != SettingsPage.GENERAL) onAudioHubOpenChange(false)
+    }
+
+    // Shared by every page, so a page entered while another slides away
+    // still knows where it came from.
+    val openedOn = remember { SettingsPage.forCategoryId(category)?.id ?: SETTINGS_INDEX_PAGE }
+    val visited = remember { mutableSetOf<String>() }
+    val shownPage = remember { arrayOfNulls<String>(1) }
+    val motionMode by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
+
+    // A category slides in over the index and back out of it, as Apple's
+    // Settings does and as every other page of the app moves. It used to
+    // swap in one frame: Back from a category put the whole index on screen
+    // at once, which read as a jerk rather than a return (2026-12-12).
+    androidx.compose.animation.AnimatedContent(
+        targetState = category,
+        transitionSpec = {
+            if (motionMode == com.music.bitchord.data.settings.MotionMode.OFF) {
+                androidx.compose.animation.EnterTransition.None togetherWith
+                    androidx.compose.animation.ExitTransition.None
+            } else {
+                val slide = com.music.bitchord.ui.motion.MotionSpec.page(motionMode)
+                val dim = com.music.bitchord.ui.motion.AppMotion.tween<Float>(motionMode, fullMs = SETTINGS_PUSH_MS)
+                val back = targetState == null
+                if (!back) {
+                    androidx.compose.animation.slideInHorizontally(slide) { it } togetherWith (
+                        androidx.compose.animation.slideOutHorizontally(slide) { -it / 3 } +
+                            androidx.compose.animation.fadeOut(dim, targetAlpha = SETTINGS_UNDER_ALPHA)
+                        )
+                } else {
+                    (
+                        androidx.compose.animation.slideInHorizontally(slide) { -it / 3 } +
+                            androidx.compose.animation.fadeIn(dim, initialAlpha = SETTINGS_UNDER_ALPHA)
+                        ) togetherWith androidx.compose.animation.slideOutHorizontally(slide) { it }
+                }.apply { targetContentZIndex = if (back) -1f else 1f }
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+        label = "settingsPage",
+    ) { pageCategory ->
+    val pageTransition = transition
+    val pageFill = MaterialTheme.colorScheme.background
+    val openPage = SettingsPage.forCategoryId(pageCategory)
+    // Made fresh on every pass rather than remembered: it tallies the rows
+    // that answered to the query, and that tally has to start from zero each
+    // time the query changes. One per page, so the page sliding away does not
+    // count toward the one arriving.
+    val search = SettingsSearch(searchQuery)
     // A category's rows are composed on its own page, and on the index while a
     // search is reaching into every category.
     fun shows(category: SettingsCategory) =
@@ -257,22 +316,32 @@ fun SettingsScreen(
     // the status bar and the back button over the search field on every
     // open. Coming back to a page from inside Settings still finds the place
     // it was left.
-    val openedOn = remember { scrollPage }
-    val visited = remember { mutableSetOf<String>() }
     val firstVisit = remember(scrollPage) { visited.add(scrollPage) }
+    // Going *into* a category from the index starts it at its top; only
+    // coming back *out* to a page finds the place it was left (2026-12-12).
+    // Subpages open over the category, which stays mounted, so returning from
+    // one keeps its place without needing this.
+    val enteredDeeper = remember(scrollPage) {
+        val from = shownPage[0]
+        from != null && from != scrollPage && scrollPage != SETTINGS_INDEX_PAGE
+    }
+    SideEffect { shownPage[0] = scrollPage }
     val scrollState = rememberSettingsScroll(
         scrollPage,
         searchQuery,
-        fromTop = firstVisit && scrollPage == openedOn,
+        fromTop = enteredDeeper || (firstVisit && scrollPage == openedOn),
     )
-    // The hub belongs to the Audio category; leaving the category closes it.
-    LaunchedEffect(openPage) {
-        if (openPage != SettingsPage.GENERAL) onAudioHubOpenChange(false)
-    }
-
     Column(
-        modifier = modifier
-            .fillMaxWidth()
+        modifier = Modifier
+            .fillMaxSize()
+            // Opaque while it slides, or the page under it shows through
+            // the gutters. Only then: at rest the root's own fill is the
+            // floor, and a second one is overdraw on every frame.
+            .drawBehind {
+                if (pageTransition.isRunning || pageTransition.currentState != pageTransition.targetState) {
+                    drawRect(pageFill)
+                }
+            }
             .verticalScroll(scrollState)
             .padding(contentPadding),
     ) {
@@ -309,6 +378,9 @@ fun SettingsScreen(
                 },
             )
         }
+        // The category pages show each row's title alone; the line under it
+        // is for the pages one level down (2026-12-14, user: too much text).
+        androidx.compose.runtime.CompositionLocalProvider(LocalShowRowSubtitles provides false) {
         if (shows(SettingsCategory.AUDIO)) {
             AudioSettings(
                 search = search,
@@ -364,7 +436,6 @@ fun SettingsScreen(
                 search = search,
                 sheets = sheets,
                 windowWidth = windowWidth,
-                onSpotifyCanvasAuth = onSpotifyCanvasAuth,
                 onLyricsSources = onLyricsSources,
                 onTranslationLanguage = onTranslationLanguage,
             )
@@ -374,6 +445,7 @@ fun SettingsScreen(
                 search = search,
                 sheets = sheets,
                 onImportSpotifyPlaylist = onImportSpotifyPlaylist,
+                onOpenReplay = onOpenReplay,
             )
         }
         if (shows(SettingsCategory.PODCASTS)) {
@@ -402,7 +474,6 @@ fun SettingsScreen(
             DataSettings(
                 search = search,
                 sheets = sheets,
-                onOpenReplay = onOpenReplay,
                 exportPicker = exportPicker,
                 exportStatus = exportStatus,
                 importStatus = importStatus,
@@ -412,6 +483,7 @@ fun SettingsScreen(
             AdvancedSettings(
                 search = search,
             )
+        }
         }
         // Only for a search that found nothing. Without a query nothing has
         // been searched for, so nothing has missed — even on a page such as
@@ -429,6 +501,7 @@ fun SettingsScreen(
             SettingsColophon()
         }
     }
+    }
 
     SettingsDialogs(
         sheets = sheets,
@@ -441,6 +514,12 @@ fun SettingsScreen(
     editorOverlay()
 }
 
+
+/** The length of the dim under a sliding Settings page, as the app's own push. */
+private const val SETTINGS_PUSH_MS = 300
+
+/** How far the page under a pushed Settings page dims, as the app's own push. */
+private const val SETTINGS_UNDER_ALPHA = 0.25f
 
 /**
  * The scroll state of one settings page, kept per page and restored where
@@ -932,7 +1011,12 @@ internal fun SettingsRow(
             .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.45f)
             .heightIn(min = 52.dp)
-            .padding(horizontal = ROW_INSET, vertical = 12.dp),
+            // Tighter where the description line is hidden: a lone title in
+            // the full-height row read as gaps (2026-12-14, user).
+            .padding(
+                horizontal = ROW_INSET,
+                vertical = if (LocalShowRowSubtitles.current) 12.dp else 4.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (iconPainter != null) {
@@ -965,9 +1049,10 @@ internal fun SettingsRow(
                     Badge(badge)
                 }
             }
-            if (subtitleContent != null) {
+            val showSubtitle = LocalShowRowSubtitles.current
+            if (showSubtitle && subtitleContent != null) {
                 subtitleContent()
-            } else if (subtitle != null) {
+            } else if (showSubtitle && subtitle != null) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
@@ -1028,7 +1113,7 @@ internal fun SettingsSubRow(
                     Badge(badge)
                 }
             }
-            if (subtitle != null) {
+            if (subtitle != null && LocalShowRowSubtitles.current) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
@@ -1117,7 +1202,7 @@ internal fun SliderRow(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
-                if (subtitle != null) {
+                if (subtitle != null && LocalShowRowSubtitles.current) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodyMedium,
@@ -1236,3 +1321,6 @@ internal fun SegmentedControl(
         }
     }
 }
+
+/** Whether [SettingsRow] and [SliderRow] draw their subtitle line. */
+internal val LocalShowRowSubtitles = androidx.compose.runtime.staticCompositionLocalOf { true }

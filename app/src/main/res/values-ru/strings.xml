@@ -1709,4 +1709,18 @@
     <string name="local_folders_added">Добавлено папок: %1$d</string>
     <string name="local_folder_empty">Сейчас в этой папке нет песен.</string>
     <string name="local_rescan">Пересканировать</string>
+    <string name="motion_prefetch_cellular">Готовить анимированные обложки по мобильной сети</string>
+    <string name="motion_prefetch_cellular_subtitle">Заранее загружает анимированные обложки следующих песен и по мобильной сети, чтобы они запускались сразу после перехода. Расходует несколько МБ на песню</string>
+    <string name="update_skip_this_one">Больше не показывать для этого обновления</string>
+    <string name="notes_more">ЕЩЁ</string>
+    <string name="provider_combinations">Сочетания сервисов</string>
+    <string name="provider_apple_addon_needed">Чтобы использовать этот вариант, нужно добавить и включить дополнение Apple. Нажмите здесь, чтобы получить дополнение Apple, если у вас уже есть активная подписка Apple Music.</string>
+    <string name="eq_apple_addon_needed">Эквалайзер и характер звука доступны пользователям дополнения Apple. Добавьте своё дополнение Apple, чтобы пользоваться ими; оно может быть выключено. Нажмите здесь, чтобы получить дополнение Apple.</string>
+    <string name="provider_apple_addon_needed_link">Нажмите здесь</string>
+    <string name="provider_more_header">Ещё</string>
+    <string name="provider_combo_youtube_subtitle">Главная, страницы, радио и поиск YouTube Music и собственная медиатека приложения. Без каталога Apple Music; с дополнением Apple Music песни могут воспроизводиться из него вместе с текстами.</string>
+    <string name="provider_combo_spotify_subtitle">Главная, страницы, радио и поиск Spotify и собственная медиатека приложения. Без каталога Apple Music; с дополнением Apple Music песни могут воспроизводиться из него вместе с текстами.</string>
+    <string name="provider_combo_spotify_apple_subtitle">Главная, страницы и радио Spotify, поиск сначала в Apple Music и медиатека Apple Music.</string>
+    <string name="provider_combo_apple_subtitle">Везде Apple Music: главная, страницы, радио, поиск и медиатека. Воспроизводит только треки Apple Music, кроме выбранных вами в результатах поиска Spotify или YouTube.</string>
+    <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
 </resources>

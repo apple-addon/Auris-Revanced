@@ -43,13 +43,7 @@ internal fun StorageSettings(
     val filterNonMusicAudio by AppSettings.filterNonMusicAudio.collectAsStateWithLifecycle()
     val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
     val clearScope = rememberCoroutineScope()
-    SearchableSettingsGroup(search, SettingsCategory.STORAGE) {
-        val cacheUnlimited = cacheLimitBytes == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES
-        // The slider's last stop, one step past the largest fixed size, is
-        // "Unlimited" — see [AppSettings.setAudioCacheLimitBytes].
-        val cacheLimitMb = if (cacheUnlimited) CACHE_UNLIMITED_STOP_MB else (cacheLimitBytes / (1024 * 1024)).toInt()
-        val unlimitedLabel = stringResource(R.string.song_cache_unlimited)
-        val cacheLimitLabel = if (cacheUnlimited) unlimitedLabel else formatCacheSize(cacheLimitMb)
+    SearchableSettingsGroup(search, SettingsCategory.STORAGE, header = "Music on this phone") {
         val localMusicFolderTitle = stringResource(R.string.local_music_folder)
         row(localMusicFolderTitle, "folder", "offline", "files") {
             SettingsRow(
@@ -87,6 +81,14 @@ internal fun StorageSettings(
                 onClick = { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
             )
         }
+    }
+    SearchableSettingsGroup(search, SettingsCategory.STORAGE, header = "Cache") {
+        val cacheUnlimited = cacheLimitBytes == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES
+        // The slider's last stop, one step past the largest fixed size, is
+        // "Unlimited" — see [AppSettings.setAudioCacheLimitBytes].
+        val cacheLimitMb = if (cacheUnlimited) CACHE_UNLIMITED_STOP_MB else (cacheLimitBytes / (1024 * 1024)).toInt()
+        val unlimitedLabel = stringResource(R.string.song_cache_unlimited)
+        val cacheLimitLabel = if (cacheUnlimited) unlimitedLabel else formatCacheSize(cacheLimitMb)
         val songCacheLimitTitle = stringResource(R.string.song_cache_limit)
         row(songCacheLimitTitle, "cache", "space", "unlimited") {
             SliderRow(

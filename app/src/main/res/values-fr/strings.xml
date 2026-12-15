@@ -1678,4 +1678,18 @@
     <string name="local_folders_added">%1$d dossiers ajoutés</string>
     <string name="local_folder_empty">Aucun morceau dans ce dossier pour le moment.</string>
     <string name="local_rescan">Analyser à nouveau</string>
+    <string name="motion_prefetch_cellular">Préparer les pochettes animées en données mobiles</string>
+    <string name="motion_prefetch_cellular_subtitle">Charge à l\'avance les pochettes animées des titres suivants aussi en données mobiles, pour qu\'elles démarrent aussitôt après un saut. Utilise quelques Mo par titre</string>
+    <string name="update_skip_this_one">Ne plus afficher pour cette mise à jour</string>
+    <string name="notes_more">PLUS</string>
+    <string name="provider_combinations">Combinaisons de fournisseurs</string>
+    <string name="provider_apple_addon_needed">Pour utiliser cette option, le module Apple doit être ajouté et activé. Cliquez ici pour obtenir le module Apple si vous avez déjà un abonnement Apple Music actif.</string>
+    <string name="eq_apple_addon_needed">L\'égaliseur et le caractère sonore sont réservés aux utilisateurs du module Apple. Ajoutez votre module Apple pour les utiliser ; il peut rester désactivé. Cliquez ici pour obtenir le module Apple.</string>
+    <string name="provider_apple_addon_needed_link">Cliquez ici</string>
+    <string name="provider_more_header">Plus</string>
+    <string name="provider_combo_youtube_subtitle">L’accueil, les pages, la radio et la recherche de YouTube Music, et la bibliothèque de l’app. Pas de catalogue Apple Music ; avec un module Apple Music, les titres peuvent tout de même être lus depuis celui-ci avec ses paroles.</string>
+    <string name="provider_combo_spotify_subtitle">L’accueil, les pages, la radio et la recherche de Spotify, et la bibliothèque de l’app. Pas de catalogue Apple Music ; avec un module Apple Music, les titres peuvent tout de même être lus depuis celui-ci avec ses paroles.</string>
+    <string name="provider_combo_spotify_apple_subtitle">L’accueil, les pages et la radio de Spotify, avec la recherche Apple Music en premier et la bibliothèque Apple Music.</string>
+    <string name="provider_combo_apple_subtitle">Apple Music partout : accueil, pages, radio, recherche et bibliothèque. Ne lit que des titres Apple Music, sauf ceux que vous choisissez dans les résultats de Spotify ou YouTube.</string>
+    <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
 </resources>

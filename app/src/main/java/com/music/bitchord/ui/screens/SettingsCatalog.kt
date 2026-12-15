@@ -125,10 +125,8 @@ object SettingsCatalog {
             "audio.equalizer",
         ),
         SettingsCategory.PROVIDER to listOf(
-            "provider.source",
-            "provider.ui",
+            "provider.combination",
             "provider.recommendation",
-            "provider.apple_master",
             "provider.apple_player_theme",
             "provider.apple_page_palette",
         ),

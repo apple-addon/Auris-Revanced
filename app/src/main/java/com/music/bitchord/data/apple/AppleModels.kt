@@ -178,6 +178,8 @@ data class AppleStation(
     @SerialName("url") val url: String? = null,
     /** Who broadcasts it: "Apple Music" for Apple's own, the broadcaster's own name otherwise. */
     @SerialName("provider") val provider: String? = null,
+    /** Search rows name the station here instead of [name]. */
+    @SerialName("title") val title: String? = null,
 )
 
 /** A list of Apple stations. */

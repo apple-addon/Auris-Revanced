@@ -6,6 +6,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.ViewList
@@ -26,7 +27,9 @@ internal fun HomeLibrarySettings(
     search: SettingsSearch,
     sheets: SettingsSheets,
     onImportSpotifyPlaylist: () -> Unit,
+    onOpenReplay: () -> Unit,
 ) {
+    val replayGenres by AppSettings.replayGenres.collectAsStateWithLifecycle()
     val homeFlowVisible by AppSettings.homeFlowVisible.collectAsStateWithLifecycle()
     val homeReplayVisible by AppSettings.homeReplayVisible.collectAsStateWithLifecycle()
     val blockedArtists by AppSettings.blockedArtists.collectAsStateWithLifecycle()
@@ -58,21 +61,6 @@ internal fun HomeLibrarySettings(
                 onClick = { AppSettings.setHomeFlowVisible(!homeFlowVisible) },
             )
         }
-        val homeReplayVisibleTitle = stringResource(R.string.show_replay_on_home)
-        row(homeReplayVisibleTitle, "replay", "home", "hide", "card") {
-            SettingsRow(
-                icon = Icons.Rounded.Replay,
-                title = homeReplayVisibleTitle,
-                subtitle = stringResource(R.string.show_replay_on_home_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = homeReplayVisible,
-                        onCheckedChange = AppSettings::setHomeReplayVisible,
-                    )
-                },
-                onClick = { AppSettings.setHomeReplayVisible(!homeReplayVisible) },
-            )
-        }
     }
     SearchableSettingsGroup(search, SettingsCategory.HOME_LIBRARY, header = "Library") {
         val librarySortTitle = stringResource(R.string.custom_library_sort)
@@ -87,6 +75,41 @@ internal fun HomeLibrarySettings(
                 selectedIndex = LibrarySort.entries.indexOf(librarySort),
                 onSelect = { AppSettings.setLibrarySort(LibrarySort.entries[it]) },
                 modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+            )
+        }
+        val importSpotifyTitle = stringResource(R.string.import_spotify)
+        row(importSpotifyTitle, "spotify", "import", "playlist") {
+            SettingsRow(
+                icon = Icons.Rounded.Download,
+                title = importSpotifyTitle,
+                subtitle = stringResource(R.string.import_spotify_subtitle),
+                onClick = onImportSpotifyPlaylist,
+            )
+        }
+    }
+    SearchableSettingsGroup(search, SettingsCategory.HOME_LIBRARY, header = "Replay") {
+        val replayTitle = stringResource(R.string.replay)
+        row(replayTitle, "stats", "history", "wrapped") {
+            SettingsRow(
+                icon = Icons.Rounded.BarChart,
+                title = replayTitle,
+                subtitle = stringResource(R.string.replay_subtitle),
+                onClick = onOpenReplay,
+            )
+        }
+        val homeReplayVisibleTitle = stringResource(R.string.show_replay_on_home)
+        row(homeReplayVisibleTitle, "replay", "home", "hide", "card") {
+            SettingsRow(
+                icon = Icons.Rounded.Replay,
+                title = homeReplayVisibleTitle,
+                subtitle = stringResource(R.string.show_replay_on_home_subtitle),
+                trailing = {
+                    SettingsSwitch(
+                        checked = homeReplayVisible,
+                        onCheckedChange = AppSettings::setHomeReplayVisible,
+                    )
+                },
+                onClick = { AppSettings.setHomeReplayVisible(!homeReplayVisible) },
             )
         }
         val showReplayTitle = stringResource(R.string.custom_show_replay)
@@ -104,17 +127,27 @@ internal fun HomeLibrarySettings(
                 onClick = { AppSettings.setLibraryReplayVisible(!libraryReplayVisible) },
             )
         }
-        val importSpotifyTitle = stringResource(R.string.import_spotify)
-        row(importSpotifyTitle, "spotify", "import", "playlist") {
+        val workOutGenresTitle = stringResource(R.string.work_out_genres)
+        row(workOutGenresTitle, "genre", "replay") {
             SettingsRow(
-                icon = Icons.Rounded.Download,
-                title = importSpotifyTitle,
-                subtitle = stringResource(R.string.import_spotify_subtitle),
-                onClick = onImportSpotifyPlaylist,
+                icon = Icons.Rounded.LocalOffer,
+                title = workOutGenresTitle,
+                subtitle = if (replayGenres) {
+                    stringResource(R.string.replay_genres_enabled_subtitle)
+                } else {
+                    stringResource(R.string.replay_genres_disabled_subtitle)
+                },
+                trailing = {
+                    SettingsSwitch(
+                        checked = replayGenres,
+                        onCheckedChange = AppSettings::setReplayGenres,
+                    )
+                },
+                onClick = { AppSettings.setReplayGenres(!replayGenres) },
             )
         }
     }
-    SearchableSettingsGroup(search, SettingsCategory.HOME_LIBRARY, header = "Filters") {
+    SearchableSettingsGroup(search, SettingsCategory.HOME_LIBRARY, header = "Hide music") {
         val blockedArtistsTitle = stringResource(R.string.blocked_artists)
         row(blockedArtistsTitle, "block", "hide", "artist") {
             SettingsRow(

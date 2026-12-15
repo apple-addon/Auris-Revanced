@@ -103,6 +103,47 @@ class ExactEqDspChainTest {
         assertFalse("reverb-only exact DSP must not be skipped as bypassed", chain.isBypassed())
     }
 
+    @Test
+    fun compareDropsTheEffectsButKeepsTheChainActive() {
+        AppSettings.powerampEqState.value = PowerampEqState(
+            equEnabled = true,
+            toneEnabled = true,
+            bassGain = 0.5f,
+            preampDb = -6f,
+            bands = List(10) { PowerampEqBand(frequencyHz = 1_000f, gainDb = 6f) },
+        )
+        val saved = AppSettings.powerampEqState.value
+        val chain = DspChain(isolateLegacy = true)
+        chain.configure(SAMPLE_RATE, 2)
+        fun lastPeak(): Float {
+            val block = AudioBlock(2, 960)
+            var peak = 0f
+            repeat(60) { round ->
+                block.setFrameCount(960)
+                for (i in 0 until 960) {
+                    val v = (0.1 * sin(2.0 * PI * 1_000.0 * i / SAMPLE_RATE)).toFloat()
+                    block.samples[i * 2] = v
+                    block.samples[i * 2 + 1] = v
+                }
+                chain.process(block)
+                if (round == 59) for (i in 0 until 1920) peak = maxOf(peak, kotlin.math.abs(block.samples[i]))
+            }
+            return peak
+        }
+        val shaped = lastPeak()
+        try {
+            EffectsCompare.bypassed.value = true
+            assertEquals(0.1f, lastPeak(), 0.001f)
+            // A hold must not make the sink switch to its passthrough format.
+            assertFalse(chain.isBypassed())
+            assertEquals(saved, AppSettings.powerampEqState.value)
+        } finally {
+            EffectsCompare.bypassed.value = false
+        }
+        assertEquals(shaped, lastPeak(), 0.001f)
+        org.junit.Assert.assertTrue(kotlin.math.abs(shaped - 0.1f) > 0.01f)
+    }
+
     private companion object {
         const val SAMPLE_RATE = 48_000
     }

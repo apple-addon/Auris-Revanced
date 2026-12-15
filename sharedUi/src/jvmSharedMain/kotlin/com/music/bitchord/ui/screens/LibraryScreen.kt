@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.ExplicitTitleText
+
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -759,8 +761,9 @@ private fun PlaylistListRow(
                     )
                     Spacer(Modifier.width(4.dp))
                 }
-                Text(
+                ExplicitTitleText(
                     text = item.title,
+                    explicit = item.explicit,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,

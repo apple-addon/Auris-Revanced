@@ -29,50 +29,78 @@ import android.os.SystemClock
  */
 object AppRelaunch {
 
-    /** Roughly how long the restart waits, so the kill lands first. */
-    private const val RESTART_DELAY_MS = 250L
+    /** The restart helper's process: `<package>:relaunch` (see the manifest). */
+    const val PROCESS_SUFFIX = ":relaunch"
+
+    internal const val EXTRA_PID = "relaunch.pid"
 
     /**
-     * Kills this process and starts [context]'s app again.
+     * Restarts the app.
      *
-     * Does nothing, and leaves the process running, when the package has no
-     * launch intent — there is nothing to come back to, and exiting would leave
-     * the listener with a dead app and no way back.
+     * Android 14 and later refuse an activity start from an app that is no
+     * longer on screen, and that included the alarm this used to hand the
+     * launch to after killing the process: the app closed and never came
+     * back (seen 2026-12-15, "BAL_BLOCK" in the log). So the order is
+     * turned round: while the app is still in front, it opens
+     * [RelaunchActivity] in a process of its own; that one, itself in front,
+     * ends this process and opens the app fresh.
+     *
+     * Does nothing when the package has no launch intent: there would be
+     * nothing to come back to.
      */
     fun relaunch(context: Context) {
         val application = context.applicationContext
+        application.packageManager.getLaunchIntentForPackage(application.packageName) ?: return
+        val helper = Intent(application, RelaunchActivity::class.java)
+            .putExtra(EXTRA_PID, android.os.Process.myPid())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { (context as? android.app.Activity ?: application).startActivity(helper) }
+            .onFailure { legacyRelaunch(application); return }
+    }
+
+    /** The old way, kept for when the helper cannot be opened. */
+    private fun legacyRelaunch(application: Context) {
         val launch = application.packageManager.getLaunchIntentForPackage(application.packageName)
             ?: return
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-
         val alarm = application.getSystemService(AlarmManager::class.java) ?: return
         val pending = PendingIntent.getActivity(
             application,
-            // A fixed request code, so a second switch before the first restart
-            // has happened replaces that launch rather than queueing another.
             REQUEST_CODE,
             launch,
             PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         alarm.set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + RESTART_DELAY_MS, pending)
-
-        // Killed from a thread of its own, and by pid rather than by
-        // [Runtime.exit].
-        //
-        // The straightforward version — `Runtime.getRuntime().exit(0)` on the
-        // caller's thread — runs the JVM's shutdown sequence from inside a
-        // Compose click handler, on the main thread, in the middle of a frame.
-        // That is what crashed the app on the provider switch: the process died
-        // badly enough to take the activity with it and the alarm's launch
-        // arrived at a dying process. This is what a restart utility does
-        // instead: leave the UI thread alone, wait past the next frame, and kill
-        // the pid outright, so nothing is unwound and nothing can fail while it
-        // is.
         Thread {
             runCatching { Thread.sleep(RESTART_DELAY_MS) }
             android.os.Process.killProcess(android.os.Process.myPid())
         }.start()
     }
 
+    /** Roughly how long the old restart waits, so the kill lands first. */
+    private const val RESTART_DELAY_MS = 250L
+
     private const val REQUEST_CODE = 1
+}
+
+/**
+ * The restart helper: runs in its own process, ends the app's main process,
+ * and opens the app again from its normal start. Shows nothing.
+ */
+class RelaunchActivity : android.app.Activity() {
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        val pid = intent.getIntExtra(AppRelaunch.EXTRA_PID, -1)
+        if (pid > 0 && pid != android.os.Process.myPid()) android.os.Process.killProcess(pid)
+        // Give the old process a moment to be gone, so the new launch starts
+        // a fresh one rather than landing in the dying one.
+        window.decorView.postDelayed({
+            packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                startActivity(launch)
+            }
+            finish()
+            window.decorView.postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 300)
+        }, 300)
+    }
 }

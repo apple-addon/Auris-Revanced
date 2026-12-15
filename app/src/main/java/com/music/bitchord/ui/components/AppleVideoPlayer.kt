@@ -74,6 +74,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -140,7 +143,8 @@ private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 /** Starting bandwidth guess for video: enough for Apple's 4K rungs. */
 private const val INITIAL_BITRATE_ESTIMATE = 30_000_000L
 private const val KEY_LANDSCAPE_BRIGHTNESS = "landscape_brightness"
-private const val SEEK_STEP_MS = 10_000L
+/** The skip step, from Settings > Playback > Skip buttons (10 s by default). */
+private val SEEK_STEP_MS: Long get() = com.music.bitchord.data.settings.AppSettings.seekStepSeconds.value * 1000L
 private const val CONTROLS_HIDE_MS = 3_500L
 private const val MIN_WINDOW_BRIGHTNESS = 0.02f
 
@@ -196,13 +200,16 @@ fun AppleHlsVideoPlayer(
                     .setInitialBitrateEstimate(INITIAL_BITRATE_ESTIMATE)
                     .build(),
             )
-            // Start once 1 s is buffered rather than Media3's 2.5 s.
+            // Start once half a second is buffered rather than Media3's
+            // 2.5 s: the picture is the same rung either way, it only stops
+            // waiting on more of it. A stall still waits for 2 s before it
+            // carries on.
             .setLoadControl(
                 androidx.media3.exoplayer.DefaultLoadControl.Builder()
                     .setBufferDurationsMs(
                         androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
                         androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
-                        1_000,
+                        500,
                         2_000,
                     )
                     .build(),
@@ -277,6 +284,9 @@ fun AppleHlsVideoPlayer(
             override fun onVideoSizeChanged(size: VideoSize) { videoSize = size }
             override fun onTracksChanged(value: Tracks) { tracks = value }
             override fun onCues(cueGroup: CueGroup) { subtitleView.setCues(cueGroup.cues) }
+            override fun onRenderedFirstFrame() {
+                com.music.bitchord.data.TrackLog.d("BitChord", "TIMING video first frame")
+            }
         }
         player.addListener(listener)
         onDispose {
@@ -315,17 +325,21 @@ fun AppleHlsVideoPlayer(
             controller?.show(WindowInsetsCompat.Type.systemBars())
         }
     }
-    val originalOrientation = remember { activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    // Back to the phone's own setting, whatever the rotate button left: the
+    // app never holds an orientation of its own (see the manifest).
     DisposableEffect(activity) {
-        onDispose { activity?.requestedOrientation = originalOrientation }
+        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     }
     // No turn on its own: the screen stays as the phone holds it until the
-    // rotate button asks for the other one.
+    // rotate button asks for the other one. A fixed orientation, not a
+    // SENSOR_ one: those follow the sensor even with the phone's rotation
+    // locked, which looked like the app switching auto-rotate on. The
+    // phone's own setting is back the moment the player closes (above).
     fun rotate() {
         activity?.requestedOrientation = if (landscape) {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         } else {
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         }
     }
 
@@ -1011,12 +1025,27 @@ internal fun SeekTenButton(
             tint = Color.White,
             modifier = icon.graphicsLayer { rotationZ = turn.value },
         )
-        Icon(
-            androidx.compose.ui.res.painterResource(com.music.bitchord.R.drawable.apple_video_seek_10_text),
-            contentDescription = if (forward) "Forward 10 seconds" else "Back 10 seconds",
-            tint = Color.White,
-            modifier = icon,
-        )
+        val seconds by com.music.bitchord.data.settings.AppSettings.seekStepSeconds.collectAsState()
+        if (seconds == 10) {
+            // Apple's own "10", drawn to sit inside its arrow.
+            Icon(
+                androidx.compose.ui.res.painterResource(com.music.bitchord.R.drawable.apple_video_seek_10_text),
+                contentDescription = if (forward) "Forward 10 seconds" else "Back 10 seconds",
+                tint = Color.White,
+                modifier = icon,
+            )
+        } else {
+            Text(
+                text = seconds.toString(),
+                color = Color.White,
+                fontSize = (size * iconFraction * if (seconds >= 100) 0.27f else 0.33f).sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                maxLines = 1,
+                modifier = Modifier.semantics {
+                    contentDescription = if (forward) "Forward $seconds seconds" else "Back $seconds seconds"
+                },
+            )
+        }
     }
 }
 

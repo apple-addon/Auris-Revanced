@@ -31,6 +31,14 @@ internal class TransportFades(
     private val main = Handler(Looper.getMainLooper())
     private var generation = 0
 
+    /**
+     * The pause or stop waiting at the end of a fade-out, until it runs.
+     * Anything else that cancels the fade decides what becomes of it: a play
+     * drops it, a skip runs it first, so the wrapper's "paused" is never left
+     * standing over a player that kept going.
+     */
+    private var pendingStop: (() -> Unit)? = null
+
     private fun settings() = AppSettings.audiophileAudioState.value.crossfadeFadeGapless
     private fun pure() = AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT
 
@@ -67,16 +75,20 @@ internal class TransportFades(
             cancel()
             return false
         }
-        ramp(player, player.volume, 0f, s.playPauseStopFadeLengthMs) {
+        val stop = {
+            pendingStop = null
             action()
             // Ready for the next play at the listener's level.
             player.volume = level()
         }
+        ramp(player, player.volume, 0f, s.playPauseStopFadeLengthMs, stop)
+        pendingStop = stop
         return true
     }
 
     /** Called just before play(): starts silent so the play fades in. */
     fun beforePlay(player: Player) {
+        pendingStop = null
         val s = settings()
         if (pure() || !s.fadeOnPlayPauseStop || player.isPlaying) {
             cancel()
@@ -96,6 +108,12 @@ internal class TransportFades(
 
     /** Runs a listener's track change through Manual Track Change Fading. */
     fun manualChange(player: Player, change: () -> Unit) {
+        // Skipping during a pause fade: the pause lands now, and the new
+        // track waits paused, as it would have after the fade.
+        pendingStop?.let { stop ->
+            cancel()
+            stop()
+        }
         val s = settings()
         val total = when (s.manualTrackChangeFading) {
             ManualTrackChangeFading.NO_FADING -> 0
@@ -108,9 +126,29 @@ internal class TransportFades(
             return
         }
         val half = (total / 2).coerceAtLeast(1)
-        ramp(player, player.volume, 0f, half) {
+        // The change itself waits only for a click-free cut, not half the
+        // crossfade: waiting 200 ms on every press made a run of skips feel
+        // sticky. The new song still fades in over the full half. A press
+        // during that short cut changes track at once.
+        if (fadingOutForChange) {
+            cancel()
+            fadingOutForChange = false
+            change()
+            ramp(player, 0f, level(), half)
+            return
+        }
+        fadingOutForChange = true
+        ramp(player, player.volume, 0f, minOf(half, SKIP_CUT_MS)) {
+            fadingOutForChange = false
             change()
             ramp(player, 0f, level(), half)
         }
+    }
+
+    private var fadingOutForChange = false
+
+    private companion object {
+        /** Long enough that cutting the old song does not click. */
+        const val SKIP_CUT_MS = 30
     }
 }

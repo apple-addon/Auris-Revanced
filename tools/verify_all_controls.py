@@ -36,7 +36,7 @@ import time
 
 import numpy as np
 
-PACKAGE = "com.android.appix"
+PACKAGE = "app.appix.music"
 ACTION = "com.music.bitchord.AUDIO_LAB"
 REMOTE_IN = f"/sdcard/Android/data/{PACKAGE}/files/lab_in"
 ADB = os.environ.get("ADB", "/root/android-sdk/platform-tools/adb")

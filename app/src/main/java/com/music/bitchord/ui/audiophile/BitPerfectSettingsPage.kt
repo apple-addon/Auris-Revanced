@@ -8,13 +8,6 @@ import com.music.bitchord.ui.audio.components.AudioLeftBarCallout
 import com.music.bitchord.ui.audio.components.AudioRotaryKnobRow
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -24,7 +17,6 @@ import androidx.compose.ui.Modifier
 fun BitPerfectSettingsPage(
     settings: BitPerfectSettingsState,
     info: AudioInfoState,
-    showMore: Boolean,
     callbacks: BitPerfectSettingsCallbacks,
     modifier: Modifier = Modifier,
 ) {
@@ -41,8 +33,6 @@ fun BitPerfectSettingsPage(
                 ),
             )
         }
-        item { EngineSection() }
-        item { BitPerfectStatusSection(effectiveSettings, info, showMore, callbacks.onShowMoreChange) }
         item {
             AudiophileSection(title = "Bit Perfect Modes") {
                 BitPerfectControls(
@@ -69,18 +59,10 @@ fun BitPerfectSettingsPage(
                 )
             }
         }
+        // The live signal reads after the switches that shape it, always
+        // open: it is the page's answer to "what is the DAC getting now".
+        item { BitPerfectStatusSection(effectiveSettings, info) }
         item { AudiophileRestoreButton(callbacks.onRestoreDefaults) }
-    }
-}
-
-@Composable
-private fun EngineSection() {
-    AudiophileSection(title = "Engine") {
-        AudiophileValueRow(
-            label = "Audio Engine",
-            value = "Hybrid",
-            subtitle = "One engine for everything. Perfect Bit Perfect is the only bypass.",
-        )
     }
 }
 
@@ -88,8 +70,6 @@ private fun EngineSection() {
 private fun BitPerfectStatusSection(
     settings: BitPerfectSettingsState,
     info: AudioInfoState,
-    showMore: Boolean,
-    onShowMoreChange: (Boolean) -> Unit,
 ) {
     val badges = bitPerfectBadges(settings, info)
     AudiophileSection(title = "Current signal") {
@@ -97,19 +77,7 @@ private fun BitPerfectStatusSection(
         if (info.trackTitle != "No active track") {
             AudiophileValueRow(label = "Track", value = info.trackTitle)
         }
-        TextButton(
-            onClick = { onShowMoreChange(!showMore) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(if (showMore) "Show less" else "Show more")
-            Icon(
-                imageVector = if (showMore) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                contentDescription = null,
-            )
-        }
-        if (showMore) {
-            BitPerfectTechnicalDetails(settings, info)
-        }
+        BitPerfectTechnicalDetails(settings, info)
     }
 }
 

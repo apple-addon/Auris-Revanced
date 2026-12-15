@@ -73,6 +73,14 @@ object CanvasCache {
     /** Highest bitrate a list clip may pick; the player applies the same cap. */
     const val LIST_CLIP_MAX_BITRATE = 4_500_000
 
+    /**
+     * Passed as `maxVideoPx` for the full player's clip, which takes the
+     * highest H.264 rendition with no size or bitrate cap
+     * (see AndroidCanvasArtworkPlayer), so its opening can be fetched ahead
+     * of a skip the same way a list card's is.
+     */
+    const val PLAYER_CLIP_PX = 0
+
     private val prefetchScope = kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
     )
@@ -189,7 +197,10 @@ object CanvasCache {
             val res = Regex("RESOLUTION=(\\d+)x(\\d+)").find(line)
             val w = res?.groupValues?.get(1)?.toIntOrNull() ?: continue
             val h = res.groupValues[2].toIntOrNull() ?: continue
-            if (w > maxVideoPx || h > maxVideoPx || bandwidth > LIST_CLIP_MAX_BITRATE) continue
+            // [PLAYER_CLIP_PX]: the full player's rule, the best H.264 there is.
+            if (maxVideoPx != PLAYER_CLIP_PX &&
+                (w > maxVideoPx || h > maxVideoPx || bandwidth > LIST_CLIP_MAX_BITRATE)
+            ) continue
             if (best == null || bandwidth > best.first) best = bandwidth to next
         }
         return best?.second

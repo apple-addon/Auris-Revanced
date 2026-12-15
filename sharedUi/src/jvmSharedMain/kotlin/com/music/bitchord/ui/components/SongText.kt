@@ -1,6 +1,12 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,14 +67,7 @@ fun ExplicitSongTitle(
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         if (song.isExplicit == true) {
-            Text(
-                text = "E",
-                style = MaterialTheme.typography.labelSmall,
-                color = color,
-                modifier = Modifier
-                    .border(1.dp, color.copy(alpha = 0.72f), RoundedCornerShape(2.dp))
-                    .padding(horizontal = 3.dp),
-            )
+            ExplicitMark(color)
             Spacer(Modifier.width(6.dp))
         }
         Text(
@@ -80,5 +79,77 @@ fun ExplicitSongTitle(
             textAlign = if (isRtlText(song.title)) TextAlign.End else TextAlign.Start,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+/**
+ * Apple's explicit mark: a small grey rounded square with the E cut out of it
+ * in the page's own colour, beside a song, album, playlist, episode or video.
+ */
+@Composable
+fun ExplicitMark(color: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(14.dp)
+            .background(color.copy(alpha = 0.55f), RoundedCornerShape(3.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "E",
+            color = MaterialTheme.colorScheme.background,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 10.sp,
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * A card or row title with [ExplicitMark] after it when [explicit]: the same
+ * parameters as the Text it replaces, so every list draws Apple's E the same
+ * way. Not explicit, it is exactly that Text.
+ */
+@Composable
+fun ExplicitTitleText(
+    text: String,
+    explicit: Boolean,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = TextUnit.Unspecified,
+    fontWeight: FontWeight? = null,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
+) {
+    if (!explicit) {
+        Text(
+            text = text,
+            style = style,
+            color = color,
+            fontSize = fontSize,
+            fontWeight = fontWeight,
+            lineHeight = lineHeight,
+            maxLines = maxLines,
+            overflow = overflow,
+            modifier = modifier,
+        )
+        return
+    }
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = text,
+            style = style,
+            color = color,
+            fontSize = fontSize,
+            fontWeight = fontWeight,
+            lineHeight = lineHeight,
+            maxLines = maxLines,
+            overflow = overflow,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Spacer(Modifier.width(5.dp))
+        ExplicitMark(color.copy(alpha = 1f).takeIf { color.alpha > 0.7f } ?: color)
     }
 }

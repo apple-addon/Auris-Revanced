@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.ExplicitTitleText
+
+import androidx.compose.ui.layout.layout
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
@@ -87,7 +91,7 @@ private fun AppleNewEditorialElementBody(
         "391", "405" -> AppleEditorialLinks(element.title, element.links, onLinkClick)
         "327" -> Column(Modifier.fillMaxWidth()) {
             AppleEditorialHeader(element, onShelfHeaderClick)
-            AppleEditorialTrackPages(element.items, element.title, onItemClick)
+            AppleEditorialTrackPages(element.items, element.title, onItemClick, onItemLongPress)
         }
         else -> Column(Modifier.fillMaxWidth()) {
             AppleEditorialHeader(element, onShelfHeaderClick)
@@ -362,24 +366,6 @@ private fun AppleEditorialHeroes(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    // A card Apple designed wide art for (heroKind, e.g. 317:
-                    // Bollywood Hits' 1600x1100 with the title along its top)
-                    // shows that art, still, as Apple's does. The square clip
-                    // over it put the  music mark above the title and cut
-                    // the face. Only a card without designed art plays the
-                    // square cut, pinned to the top, and then drops the
-                    // small cover in the corner.
-                    val showcaseClip = item.motionArtworkUrl.takeIf {
-                        item.heroKind.isBlank() || item.heroArtworkUrl == null
-                    }
-                    AppleMotionArtwork(
-                        url = showcaseClip,
-                        previewUrl = item.motionPreviewUrl,
-                        modifier = Modifier.matchParentSize(),
-                        appleAnimates = item.motionInLists,
-                        prominent = true,
-                        videoAspect = 1f,
-                    )
                     if (item.isLive) {
                         AppleLiveBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
                     }
@@ -418,13 +404,21 @@ private fun AppleEditorialHeroes(
     }
 }
 
-/** Apple's track swoosh: four rows in each horizontal page. */
+/**
+ * Apple's track swoosh: four rows in each horizontal page.
+ *
+ * Musicify V2's swiping_chart_item_a2: a 48dp cover with 4dp above and below,
+ * the text 16dp after it, a hairline between rows that starts where the text
+ * does, and the song menu (ic_actionitem_more) at the end.
+ */
 @Composable
 private fun AppleEditorialTrackPages(
     items: List<ShelfItem>,
     shelfTitle: String,
     onItemClick: (ShelfItem, String) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)? = null,
 ) {
+    val divider = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
     LazyRow(
         modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
         contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
@@ -432,12 +426,15 @@ private fun AppleEditorialTrackPages(
     ) {
         itemsIndexed(items.chunked(4), key = { index, _ -> "track-page:$index" }) { _, page ->
             Column(Modifier.width(AppleTokens.FeatureCardWidth)) {
-                page.forEach { item ->
+                page.forEachIndexed { row, item ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = item.hasDestination) { onItemClick(item, shelfTitle) }
-                            .padding(vertical = 6.dp),
+                            .longPressMenuClickable(
+                                onClick = { onItemClick(item, shelfTitle) },
+                                onLongClick = onItemLongPress?.let { { it(item) } },
+                                enabled = item.hasDestination,
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AsyncImage(
@@ -445,26 +442,54 @@ private fun AppleEditorialTrackPages(
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(52.dp)
+                                .padding(vertical = 4.dp)
+                                .size(48.dp)
                                 .clip(RoundedCornerShape(AppleTokens.CornerSmall))
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                         )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = item.title,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (item.subtitle.isNotBlank()) {
-                                Text(
-                                    text = item.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                        Spacer(Modifier.width(16.dp))
+                        Box(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                                    ExplicitTitleText(
+                                        text = item.title,
+                                        explicit = item.explicit,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (item.subtitle.isNotBlank()) {
+                                        Text(
+                                            text = item.subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                if (onItemLongPress != null) {
+                                    androidx.compose.material3.IconButton(
+                                        onClick = { onItemLongPress(item) },
+                                        modifier = Modifier.size(36.dp),
+                                    ) {
+                                        androidx.compose.material3.Icon(
+                                            imageVector = androidx.compose.material.icons.Icons.Rounded.MoreVert,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            if (row > 0) {
+                                Box(
+                                    Modifier
+                                        .align(Alignment.TopStart)
+                                        .fillMaxWidth()
+                                        .height(0.5.dp)
+                                        .background(divider),
                                 )
                             }
                         }
@@ -678,8 +703,9 @@ private fun AppleEditorialCard(
 
 @Composable
 private fun AppleCardText(item: ShelfItem) {
-    Text(
+    ExplicitTitleText(
         text = item.title,
+        explicit = item.explicit,
         style = MaterialTheme.typography.bodyMedium.copy(
             fontSize = AppleTokens.SubheadSize,
         ),
@@ -815,8 +841,9 @@ private fun AppleRadioOnAir(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Text(
+                        ExplicitTitleText(
                             text = item.title,
+                            explicit = item.explicit,
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontSize = 17.sp,
                                 lineHeight = 21.sp,

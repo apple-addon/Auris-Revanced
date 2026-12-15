@@ -1,6 +1,9 @@
 package com.music.bitchord.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -90,6 +93,8 @@ fun UpdateAvailableDialog(
     onInstall: () -> Unit,
     onOpenReleasePage: () -> Unit,
     modifier: Modifier = Modifier,
+    skipThisUpdate: Boolean = false,
+    onSkipThisUpdateChange: ((Boolean) -> Unit)? = null,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val state by AppUpdateChecker.download.collectAsStateWithLifecycle()
@@ -239,6 +244,11 @@ fun UpdateAvailableDialog(
                 }
             }
 
+            // "Don't show again for this update": only this release stops
+            // popping up at start; the next one asks with its own box.
+            if (onSkipThisUpdateChange != null) {
+                SkipThisUpdateRow(checked = skipThisUpdate, onCheckedChange = onSkipThisUpdateChange)
+            }
             AlertRule()
             when (state) {
                 is AppUpdateChecker.DownloadState.Downloading -> {
@@ -247,7 +257,7 @@ fun UpdateAvailableDialog(
                 is AppUpdateChecker.DownloadState.Ready -> {
                     AlertAction(label = stringResource(R.string.install_now), emphasised = true, onClick = onInstall)
                     AlertRule()
-                    AlertAction(label = stringResource(R.string.later), emphasised = false, onClick = onDismiss)
+                    AlertAction(label = stringResource(R.string.cancel), emphasised = false, onClick = onDismiss)
                 }
                 is AppUpdateChecker.DownloadState.Failed -> {
                     AlertAction(label = stringResource(R.string.try_again), emphasised = true, onClick = onDownload)
@@ -257,7 +267,7 @@ fun UpdateAvailableDialog(
                 else -> {
                     AlertAction(label = stringResource(R.string.download_now), emphasised = true, onClick = onDownload)
                     AlertRule()
-                    AlertAction(label = stringResource(R.string.remind_me_later), emphasised = false, onClick = onDismiss)
+                    AlertAction(label = stringResource(R.string.cancel), emphasised = false, onClick = onDismiss)
                 }
             }
         }
@@ -321,4 +331,54 @@ internal fun AlertRule(modifier: Modifier = Modifier) {
             .height(0.5.dp)
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)),
     )
+}
+
+
+/** A small round tick box and its label, centred under the alert's text. */
+@Composable
+private fun SkipThisUpdateRow(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    androidx.compose.foundation.layout.Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = androidx.compose.ui.semantics.Role.Checkbox,
+            ) { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val accent = MaterialTheme.colorScheme.primary
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .background(
+                    if (checked) accent else Color.Transparent,
+                    androidx.compose.foundation.shape.CircleShape,
+                )
+                .border(
+                    1.5.dp,
+                    if (checked) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    androidx.compose.foundation.shape.CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) {
+                androidx.compose.material3.Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+        androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+        Text(
+            text = stringResource(R.string.update_skip_this_one),
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+        )
+    }
 }

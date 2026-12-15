@@ -1655,4 +1655,18 @@
     <string name="local_folders_added">%1$d 個のフォルダを追加しました</string>
     <string name="local_folder_empty">このフォルダには今、曲がありません。</string>
     <string name="local_rescan">再スキャン</string>
+    <string name="motion_prefetch_cellular">モバイルデータでもモーションアートを準備</string>
+    <string name="motion_prefetch_cellular_subtitle">次の曲の動くジャケットをモバイルデータでも先読みし、スキップ後すぐに再生します。1曲あたり数MBを使用します</string>
+    <string name="update_skip_this_one">このアップデートでは今後表示しない</string>
+    <string name="notes_more">さらに表示</string>
+    <string name="provider_combinations">プロバイダーの組み合わせ</string>
+    <string name="provider_apple_addon_needed">このオプションを使うには、Appleアドオンを追加して有効にする必要があります。有効なApple Musicのサブスクリプションをすでにお持ちの場合は、ここをクリックしてAppleアドオンを入手してください。</string>
+    <string name="eq_apple_addon_needed">イコライザーとサウンドキャラクターは、Appleアドオンをお持ちの方向けの機能です。使うにはAppleアドオンを追加してください。オフのままでもかまいません。ここをクリックしてAppleアドオンを入手できます。</string>
+    <string name="provider_apple_addon_needed_link">ここをクリック</string>
+    <string name="provider_more_header">その他</string>
+    <string name="provider_combo_youtube_subtitle">YouTube Musicのホーム、ページ、ラジオ、検索と、アプリのライブラリ。Apple Musicのカタログはありませんが、Apple Musicアドオンがあれば、そこから歌詞付きで再生できます。</string>
+    <string name="provider_combo_spotify_subtitle">Spotifyのホーム、ページ、ラジオ、検索と、アプリのライブラリ。Apple Musicのカタログはありませんが、Apple Musicアドオンがあれば、そこから歌詞付きで再生できます。</string>
+    <string name="provider_combo_spotify_apple_subtitle">Spotifyのホーム、ページ、ラジオに、Apple Musicを優先した検索とApple Musicのライブラリ。</string>
+    <string name="provider_combo_apple_subtitle">すべてApple Music：ホーム、ページ、ラジオ、検索、ライブラリ。SpotifyやYouTubeの検索結果から選んだ曲を除き、Apple Musicの曲だけを再生します。</string>
+    <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
 </resources>

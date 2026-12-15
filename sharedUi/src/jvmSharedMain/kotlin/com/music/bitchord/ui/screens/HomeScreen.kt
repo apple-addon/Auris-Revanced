@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.ExplicitTitleText
+
 import com.music.bitchord.ui.components.contextClick
 import com.music.bitchord.ui.AppUi
 import com.music.bitchord.sharedui.resources.*
@@ -116,8 +118,12 @@ import com.music.bitchord.ui.motion.AppMotion
 import com.music.bitchord.ui.motion.rememberMotionMode
 import com.music.bitchord.data.settings.MotionMode
 
-/** How far the Listen now heading and feed sit above the shared top inset. */
-private val HOME_TITLE_LIFT = 28.dp
+/**
+ * How far the heading and feed sit above the shared top inset. None: the
+ * heading sits where Apple Music's Home puts its own (2026-12-15, user: the
+ * lifted heading crowded the status bar and ran under the profile button).
+ */
+private val HOME_TITLE_LIFT = 0.dp
 
 private const val RECENTS_TITLE = "Recents"
 private const val RECENT_TRACKS_PER_COLUMN = 4
@@ -184,6 +190,8 @@ fun HomeScreen(
     onSignIn: (() -> Unit)? = null,
     /** When true, the sign-in banner is hidden (the user dismissed it). */
     signInBannerDismissed: Boolean = false,
+    /** The service the sign-in banner names; YouTube Music when null. */
+    signInServiceName: String? = null,
     onDismissSignInBanner: (() -> Unit)? = null,
     /**
      * Holding a card rather than tapping it. Every card on the feed answers,
@@ -267,6 +275,7 @@ fun HomeScreen(
                 item(key = "home:sign-in", contentType = LazyContent.MESSAGE) {
                     SignInBanner(
                         onSignIn = onSignIn,
+                        serviceName = signInServiceName,
                         onDismiss = onDismissSignInBanner,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
@@ -1464,8 +1473,9 @@ private fun HeroCard(
                 )
                 .padding(start = 16.dp, end = 16.dp, top = 34.dp, bottom = 14.dp),
         ) {
-            Text(
+            ExplicitTitleText(
                 text = item.title,
+                explicit = item.explicit,
                 style = MaterialTheme.typography.titleLarge,
                 color = if (isCurrent) PlayingAccent else Color.White,
                 maxLines = 1,
@@ -1848,8 +1858,9 @@ internal fun ShelfCard(
                 )
                 Spacer(Modifier.width(4.dp))
             }
-            Text(
+            ExplicitTitleText(
                 text = item.title,
+                explicit = item.explicit,
                 style = MaterialTheme.typography.titleMedium,
                 color = if (isCurrent) PlayingAccent else MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,

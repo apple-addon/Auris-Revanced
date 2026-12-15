@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.draw.alpha
 import kotlin.math.abs
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -32,9 +33,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,6 +61,7 @@ import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -69,6 +74,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -144,20 +150,22 @@ private fun LazyItemScope.queueMotion(motionMode: MotionMode): Modifier =
  * fade ending above it — room for controls floated over the list. Read in the
  * draw phase, so animating it redraws this layer and nothing else.
  */
-internal fun Modifier.fadingEdges(bottomClear: () -> Dp = { 0.dp }): Modifier = this
+internal fun Modifier.fadingEdges(bottomClear: () -> Dp = { 0.dp }, top: Boolean = true): Modifier = this
     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
     .drawWithContent {
         drawContent()
         val fade = 28.dp.toPx()
         val clear = bottomClear().toPx().coerceIn(0f, size.height)
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(Color.Transparent, Color.Black),
-                startY = 0f,
-                endY = fade,
-            ),
-            blendMode = BlendMode.DstIn,
-        )
+        if (top) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, Color.Black),
+                    startY = 0f,
+                    endY = fade,
+                ),
+                blendMode = BlendMode.DstIn,
+            )
+        }
         // Clamped past its end, so the gradient's transparent tail is what
         // clears the strip below it — one draw either way.
         drawRect(
@@ -169,6 +177,16 @@ internal fun Modifier.fadingEdges(bottomClear: () -> Dp = { 0.dp }): Modifier = 
             blendMode = BlendMode.DstIn,
         )
     }
+
+/** Shuffle, repeat and autoplay, for the pills at the head of [InlineQueue]. */
+@androidx.compose.runtime.Immutable
+internal class QueueModes(
+    val shuffleEnabled: Boolean,
+    val repeatMode: Int,
+    val onToggleShuffle: () -> Unit,
+    val onCycleRepeat: () -> Unit,
+    val onToggleAutoplay: () -> Unit,
+)
 
 /** One track in [InlineQueue], and where it sits in the player's timeline. */
 private data class QueueTrack(val timelineIndex: Int, val song: Song, val key: String)
@@ -223,6 +241,7 @@ private fun splitQueue(queue: List<Song>, currentIndex: Int): QueueTracks {
 }
 
 /** The live queue, in the player itself. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun InlineQueue(
     queue: List<Song>,
@@ -250,6 +269,16 @@ internal fun InlineQueue(
      * able to offer a screen that answers nothing.
      */
     onOpenSearch: (() -> Unit)? = null,
+    /** Null leaves the pills out: a player with no shuffle of its own. */
+    modes: QueueModes? = null,
+    /** The playing row's bars dance while this is true and hold still while paused. */
+    isPlaying: Boolean = true,
+    /**
+     * Whether the queue is on screen. Each time it comes up it opens on what
+     * plays next, as Apple's does, wherever it was left (the pane stays
+     * composed while hidden, and so did its scroll; 2026-12-15, user).
+     */
+    shown: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val motionMode = rememberMotionMode()
@@ -258,7 +287,9 @@ internal fun InlineQueue(
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }.collect(onScrollingChange)
     }
-    val keepScroll = remember(listState) { keepScrollInList(listState) }
+    val bounceScope = androidx.compose.runtime.rememberCoroutineScope()
+    val edges = remember(listState) { QueueEdgeBounce(listState, bounceScope) }
+    edges.enabled = motionMode != MotionMode.OFF
     val controlsOnScroll = rememberPlayerControlsOnScroll(
         enabled = collapsePlayerOnScroll,
         onReveal = onRevealPlayer,
@@ -273,37 +304,83 @@ internal fun InlineQueue(
         ?: nowPlaying?.song?.playbackSource?.takeIf { it.isNotBlank() }
         ?: nowPlaying?.song?.albumName?.takeIf { it.isNotBlank() }
 
-    // Back to the top on a track change — snapped the first time, animated
-    // after — but never mid-drag, which would pull the list from under the finger.
+    // History, as Apple's queue keeps it: what played before this track,
+    // oldest first, so the last thing heard sits right above the current row.
+    // Clear hides what is there now from the queue only; the app-wide
+    // Recently Played list it comes from is the listener's, not the queue's.
+    val currentId = queue.getOrNull(currentIndex)?.videoId
+    LaunchedEffect(currentId) {
+        // Playing a song again is a new play: it may come back into history.
+        if (currentId != null) QueueHistoryCleared.ids.remove(currentId)
+    }
+    val previousPlays = remember(history, currentId, QueueHistoryCleared.ids.size) {
+        history
+            .filterNot { it.videoId == currentId || it.videoId in QueueHistoryCleared.ids }
+            .take(QUEUE_HISTORY_ROWS)
+            .reversed()
+    }
+    // Where the current row is in the list: after the History heading and
+    // its rows.
+    val currentItemIndex = if (previousPlays.isEmpty()) 0 else previousPlays.size + 1
+    // Apple's queue opens on what plays next — "Continue Playing" (or "Next
+    // in Queue") at the top, the playing song and history above it, a pull
+    // away. The playing song is already in the panel's header (2026-12-15,
+    // user: ours opened on the playing row and the songs to come were below
+    // the fold).
+    // Anything below the playing row counts, the AutoPlay heading included:
+    // with AutoPlay on and its songs still loading, the queue opens on that
+    // heading, not on the playing row (2026-12-15, user).
+    val hasUpcoming = tracks.user.isNotEmpty() || tracks.context.isNotEmpty() ||
+        tracks.autoplay.isNotEmpty() || autoplayEnabled
+    val openAt = if (nowPlaying != null && hasUpcoming) currentItemIndex + 1 else currentItemIndex
+
+    // There on a track change, and when the songs to come first arrive (an
+    // Autoplay list loads a moment after the track starts) — snapped the
+    // first time, animated after — but never mid-drag, which would pull the
+    // list from under the finger.
+    // No room is added under the list, as in Apple Music (its list is only
+    // padded by the controls' height): the scroll to [openAt] stops at the
+    // list's end, so a short list shows the playing row above what is next
+    // and the list can never be scrolled off into empty space (2026-12-15).
     var hasScrolledOnce by remember { mutableStateOf(false) }
-    LaunchedEffect(currentIndex, motionMode) {
-        val scrolledAway = listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0
-        if (drag.held == null && nowPlaying != null && scrolledAway) {
+    // Also when the songs to come are replaced (AutoPlay's provider changed,
+    // its first suggestions arrived): the list must not be left showing the
+    // playing row and history.
+    val upcomingHead = tracks.user.firstOrNull()?.key ?: tracks.context.firstOrNull()?.key
+        ?: tracks.autoplay.firstOrNull()?.key
+    LaunchedEffect(shown) {
+        edges.reset()
+        if (shown && drag.held == null && nowPlaying != null) {
+            listState.scrollToItem(openAt)
+        }
+    }
+    LaunchedEffect(currentIndex, openAt, hasUpcoming, upcomingHead, motionMode) {
+        val away = listState.firstVisibleItemIndex != openAt || listState.firstVisibleItemScrollOffset != 0
+        if (drag.held == null && nowPlaying != null && away) {
             if (hasScrolledOnce && motionMode != MotionMode.OFF) {
-                listState.animateScrollToItem(0)
+                listState.animateScrollToItem(openAt)
             } else {
-                listState.scrollToItem(0)
+                listState.scrollToItem(openAt)
                 hasScrolledOnce = true
             }
         }
     }
 
     Column(modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(Res.string.queue),
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-                modifier = Modifier.weight(1f),
+        // Apple's head of the queue: shuffle, repeat and autoplay as three
+        // pills. The title row it replaced said "Queue" over a queue.
+        if (modes != null) {
+            QueueModePills(
+                shuffleEnabled = modes.shuffleEnabled,
+                repeatMode = modes.repeatMode,
+                autoplayEnabled = autoplayEnabled,
+                onToggleShuffle = modes.onToggleShuffle,
+                onCycleRepeat = modes.onCycleRepeat,
+                onToggleAutoplay = modes.onToggleAutoplay,
+                locked = controlsLocked,
+                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
             )
-            if (tracks.user.isNotEmpty()) {
-                QueueClearButton(MaterialTheme.typography.titleMedium, controlsLocked, onClear)
-            }
         }
-        Spacer(Modifier.height(4.dp))
         // The way into the search, at the head of the queue where the queue
         // begins: the listener is looking at what plays next, and this is how
         // they change it. Hidden while a party's host owns the order — there
@@ -311,93 +388,120 @@ internal fun InlineQueue(
         if (onOpenSearch != null && !controlsLocked) {
             QueueSearchBar(
                 onClick = onOpenSearch,
-                modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
+                modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
             )
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .bleedHorizontally(PLAYER_GUTTER)
-                .fadingEdges(),
+                // No fades: Apple's queue cuts its rows cleanly, under the
+                // pinned heading at the top (see [queueWall]) and at the foot;
+                // the blurred edges looked wrong there (2026-12-15, user).
+                .clipToBounds(),
         ) {
             LazyColumn(
                 state = listState,
+                // [edges] is the bounce here, the same at both ends.
+                overscrollEffect = null,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .graphicsLayer { translationY = edges.offset }
                     // Without this the sheet treats the list's leftover scroll as a
                     // drag on itself and slides the whole player away.
-                    .nestedScroll(keepScroll)
+                    .nestedScroll(edges)
                     .then(if (collapsePlayerOnScroll) Modifier.nestedScroll(controlsOnScroll) else Modifier),
                 contentPadding = PaddingValues(horizontal = PLAYER_GUTTER),
             ) {
-                if (nowPlaying != null) {
-                    item(key = "header-now-playing") {
-                        QueueHeading(
-                            title = stringResource(Res.string.now_playing),
-                            modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
-                        )
-                    }
-                    item(key = nowPlaying.key) {
-                        InlineQueueRow(
-                            song = nowPlaying.song,
-                            isCurrent = true,
-                            onClick = { onJumpTo(nowPlaying.timelineIndex) },
-                            onRemove = { onRemove(nowPlaying.timelineIndex) },
-                            locked = controlsLocked,
-                            modifier = queueMotion(motionMode),
-                        )
-                    }
-                }
-                if (tracks.user.isNotEmpty()) {
-                    item(key = "header-user-queue") {
-                        QueueHeading(
-                            title = stringResource(Res.string.next_in_queue),
-                            modifier = Modifier.padding(top = 16.dp, bottom = 6.dp).then(queueMotion(motionMode)),
-                        ) {
-                            QueueClearButton(MaterialTheme.typography.labelLarge, controlsLocked, onClear)
-                        }
-                    }
-                    queueSection(tracks.user, QueueSection.USER, drag, controlsLocked, onJumpTo, onRemove, motionMode)
-                }
-                if (tracks.context.isNotEmpty()) {
-                    item(key = "header-context") {
-                        QueueHeading(
-                            title = if (contextTitle != null) {
-                                stringResource(Res.string.next_from, contextTitle)
-                            } else {
-                                stringResource(Res.string.queue)
-                            },
-                            modifier = Modifier.padding(top = 16.dp, bottom = 6.dp).then(queueMotion(motionMode)),
-                        )
-                    }
-                    queueSection(tracks.context, QueueSection.CONTEXT, drag, controlsLocked, onJumpTo, onRemove, motionMode)
-                }
-                if (autoplayEnabled || tracks.autoplay.isNotEmpty()) {
-                    item(key = "autoplay-heading") {
-                        AutoplayHeading(hasTracks = tracks.autoplay.isNotEmpty(), modifier = queueMotion(motionMode))
-                    }
-                    queueSection(tracks.autoplay, QueueSection.AUTOPLAY, drag, controlsLocked, onJumpTo, onRemove, motionMode)
-                }
-                val previousPlays = history.filterNot {
-                    it.videoId == queue.getOrNull(currentIndex)?.videoId
-                }
                 if (previousPlays.isNotEmpty()) {
-                    item(key = "history-heading") {
+                    // Pinned without a ground of its own: [queueWall] clips the
+                    // rows at its foot, so none scrolls through its text.
+                    stickyHeader(key = "history-heading") {
                         QueueHeading(
                             title = stringResource(Res.string.queue_history),
-                            modifier = Modifier.padding(top = 16.dp, bottom = 6.dp),
-                        )
+                            modifier = Modifier.queuePin(listState, edges, "history-heading").padding(top = 8.dp, bottom = 6.dp),
+                        ) {
+                            QueueClearButton(MaterialTheme.typography.labelLarge, locked = false) {
+                                QueueHistoryCleared.ids.addAll(previousPlays.map { it.videoId })
+                            }
+                        }
                     }
-                    items(previousPlays.take(20), key = { song -> "history:${song.videoId}" }) { song ->
+                    items(previousPlays, key = { song -> "history:${song.videoId}" }) { song ->
                         InlineQueueRow(
                             song = song,
                             isCurrent = false,
                             onClick = {},
                             onRemove = {},
                             locked = true,
-                            modifier = queueMotion(motionMode),
+                            modifier = queueMotion(motionMode).queueWall(listState, edges, "history:${song.videoId}"),
                         )
                     }
+                }
+                if (nowPlaying != null) {
+                    // The current track, lit, between what has played and
+                    // what will: Apple's queue has no "Now Playing" heading.
+                    item(key = nowPlaying.key) {
+                        // Apple's playing row: a full-width darker band from
+                        // edge to edge of the player, not a rounded card
+                        // inside the gutters. The row's contents stay on the
+                        // same lines as the rows around it.
+                        InlineQueueRow(
+                            song = nowPlaying.song,
+                            isCurrent = true,
+                            isPlaying = isPlaying,
+                            onClick = { onJumpTo(nowPlaying.timelineIndex) },
+                            onRemove = { onRemove(nowPlaying.timelineIndex) },
+                            locked = controlsLocked,
+                            modifier = queueMotion(motionMode)
+                                .queueWall(listState, edges, nowPlaying.key)
+                                .bleedHorizontally(PLAYER_GUTTER)
+                                .background(Color.Black.copy(alpha = QUEUE_CURRENT_ALPHA))
+                                .padding(horizontal = PLAYER_GUTTER),
+                        )
+                    }
+                }
+                if (tracks.user.isNotEmpty()) {
+                    stickyHeader(key = "header-user-queue") {
+                        QueueHeading(
+                            title = stringResource(Res.string.next_in_queue),
+                            modifier = Modifier.queuePin(listState, edges, "header-user-queue").padding(top = 16.dp, bottom = 6.dp).then(queueMotion(motionMode)),
+                        ) {
+                            QueueClearButton(MaterialTheme.typography.labelLarge, controlsLocked, onClear)
+                        }
+                    }
+                    queueSection(tracks.user, QueueSection.USER, drag, controlsLocked, onJumpTo, onRemove, motionMode, listState, edges)
+                }
+                // "Continue Playing", from the collection the track came
+                // from; with none (a song from search), the similar music
+                // autoplay brings is what continues, under the same heading.
+                val autoplayContinues = tracks.context.isEmpty() && tracks.autoplay.isNotEmpty()
+                if (tracks.context.isNotEmpty() || autoplayContinues) {
+                    stickyHeader(key = "header-context") {
+                        QueueHeading(
+                            title = stringResource(Res.string.queue_continue_playing),
+                            subtitle = when {
+                                autoplayContinues -> stringResource(Res.string.queue_autoplaying_similar)
+                                contextTitle != null -> stringResource(Res.string.queue_from, contextTitle)
+                                else -> null
+                            },
+                            modifier = Modifier.queuePin(listState, edges, "header-context").padding(top = 16.dp, bottom = 6.dp).then(queueMotion(motionMode)),
+                        ) {
+                            if (autoplayContinues) SuggestionProviderMenu(locked = controlsLocked)
+                        }
+                    }
+                }
+                if (tracks.context.isNotEmpty()) {
+                    queueSection(tracks.context, QueueSection.CONTEXT, drag, controlsLocked, onJumpTo, onRemove, motionMode, listState, edges)
+                }
+                if (autoplayContinues) {
+                    queueSection(tracks.autoplay, QueueSection.AUTOPLAY, drag, controlsLocked, onJumpTo, onRemove, motionMode, listState, edges)
+                } else if (autoplayEnabled || tracks.autoplay.isNotEmpty()) {
+                    stickyHeader(key = "autoplay-heading") {
+                        AutoplayHeading(hasTracks = tracks.autoplay.isNotEmpty(), modifier = Modifier.queuePin(listState, edges, "autoplay-heading").then(queueMotion(motionMode))) {
+                            SuggestionProviderMenu(locked = controlsLocked)
+                        }
+                    }
+                    queueSection(tracks.autoplay, QueueSection.AUTOPLAY, drag, controlsLocked, onJumpTo, onRemove, motionMode, listState, edges)
                 }
             }
             // The held row, drawn over the list where the finger is. Positioned
@@ -449,6 +553,8 @@ private fun LazyListScope.queueSection(
     onJumpTo: (Int) -> Unit,
     onRemove: (Int) -> Unit,
     motionMode: MotionMode,
+    listState: LazyListState,
+    edges: QueueEdgeBounce,
 ) {
     items(rows, key = { it.key }) { track ->
         val held = drag.held?.key == track.key
@@ -467,8 +573,43 @@ private fun LazyListScope.queueSection(
             onDragStart = { drag.start(track.key, section) },
             onDrag = drag::drag,
             onDragEnd = { drag.end(track.key) },
-            modifier = if (held) Modifier.alpha(0f) else queueMotion(motionMode),
+            modifier = if (held) Modifier.alpha(0f) else queueMotion(motionMode).queueWall(listState, edges, track.key),
         )
+    }
+}
+
+private val QUEUE_HEADER_KEYS = setOf("history-heading", "header-user-queue", "header-context", "autoplay-heading")
+
+/** Keeps a pinned heading still while the rows bounce at the foot. Read in draw. */
+private fun Modifier.queuePin(listState: LazyListState, edges: QueueEdgeBounce, key: Any): Modifier = graphicsLayer {
+    val info = listState.layoutInfo
+    val header = info.visibleItemsInfo.firstOrNull { it.key == key }
+    translationY = if (header == null) 0f else edges.pinShift(info, header, QUEUE_HEADER_KEYS)
+}
+
+/**
+ * Apple's queue "wall": a row scrolling up ends at the bottom of the heading
+ * pinned above it instead of passing under it, drawn cut along that line
+ * (2026-12-15, user). Read in draw: scrolling redraws, it does not recompose.
+ */
+private fun Modifier.queueWall(listState: LazyListState, edges: QueueEdgeBounce, key: Any): Modifier = drawWithContent {
+    val info = listState.layoutInfo
+    val row = info.visibleItemsInfo.firstOrNull { it.key == key }
+    if (row == null) {
+        drawContent()
+        return@drawWithContent
+    }
+    var wall = Float.NEGATIVE_INFINITY
+    for (item in info.visibleItemsInfo) {
+        if (item.index < row.index && item.key in QUEUE_HEADER_KEYS) {
+            wall = maxOf(wall, item.offset + item.size + edges.pinShift(info, item, QUEUE_HEADER_KEYS))
+        }
+    }
+    val cut = wall - row.offset
+    when {
+        cut <= 0f -> drawContent()
+        cut < size.height -> clipRect(top = cut) { this@drawWithContent.drawContent() }
+        else -> Unit
     }
 }
 
@@ -476,18 +617,43 @@ private fun LazyListScope.queueSection(
 private fun QueueHeading(
     title: String,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = Color.White.copy(alpha = 0.75f),
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.55f),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+        }
         trailing()
     }
 }
+
+/**
+ * Songs taken out of the queue's History by its Clear, for as long as the app
+ * runs. A song leaves this set the moment it plays again.
+ */
+internal object QueueHistoryCleared {
+    val ids = androidx.compose.runtime.mutableStateListOf<String>()
+}
+
+/** How many past plays the queue lists above the current row. */
+private const val QUEUE_HISTORY_ROWS = 20
+
+/** The current row's highlight: a faint tile, as Apple's queue lights it. */
+private const val QUEUE_CURRENT_ALPHA = 0.16f
 
 @Composable
 private fun QueueClearButton(style: TextStyle, locked: Boolean, onClear: () -> Unit) {
@@ -503,7 +669,11 @@ private fun QueueClearButton(style: TextStyle, locked: Boolean, onClear: () -> U
 }
 
 @Composable
-private fun AutoplayHeading(hasTracks: Boolean, modifier: Modifier = Modifier) {
+private fun AutoplayHeading(
+    hasTracks: Boolean,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {},
+) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -517,7 +687,7 @@ private fun AutoplayHeading(hasTracks: Boolean, modifier: Modifier = Modifier) {
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(8.dp))
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(
                 text = stringResource(Res.string.autoplay),
                 style = MaterialTheme.typography.titleMedium,
@@ -531,6 +701,7 @@ private fun AutoplayHeading(hasTracks: Boolean, modifier: Modifier = Modifier) {
                 color = Color.White.copy(alpha = 0.55f),
             )
         }
+        trailing()
     }
 }
 
@@ -786,6 +957,11 @@ private class QueueDrag(private val listState: LazyListState) {
     }
 }
 
+
+/** Apple's queue cover: 48 points beside a two-line title (2026-12-15, user). */
+private val QUEUE_ART = 48.dp
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun InlineQueueRow(
     song: Song,
@@ -793,6 +969,7 @@ private fun InlineQueueRow(
     onClick: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    isPlaying: Boolean = true,
     /** @see InlineQueue */
     locked: Boolean = false,
     /** Shows the handle; drags on it go to the callbacks below. */
@@ -802,6 +979,78 @@ private fun InlineQueueRow(
     onDragStart: () -> Unit = {},
     onDrag: (Float) -> Unit = {},
     onDragEnd: () -> Unit = {},
+) {
+    // Apple's queue has no remove button on its rows: a row is swiped left to
+    // remove it, which leaves the right edge to the reorder handle.
+    if (locked || lifted) {
+        InlineQueueRowContent(
+            song, isCurrent, onClick, modifier, isPlaying, locked, draggable, lifted,
+            onDragStart, onDrag, onDragEnd,
+        )
+        return
+    }
+    val currentOnRemove by androidx.compose.runtime.rememberUpdatedState(onRemove)
+    val swipe = androidx.compose.material3.rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            if (value == androidx.compose.material3.SwipeToDismissBoxValue.EndToStart) {
+                currentOnRemove()
+                true
+            } else {
+                false
+            }
+        },
+        positionalThreshold = { distance -> distance * 0.4f },
+    )
+    androidx.compose.material3.SwipeToDismissBox(
+        state = swipe,
+        modifier = modifier,
+        enableDismissFromStartToEnd = false,
+        backgroundContent = {
+            // Only what the row has uncovered: at rest nothing shows behind it.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithContent {
+                        val offset = runCatching { swipe.requireOffset() }.getOrDefault(0f)
+                        if (offset < 0f) {
+                            clipRect(left = size.width + offset, top = 0f, right = size.width, bottom = size.height) {
+                                this@drawWithContent.drawContent()
+                            }
+                        }
+                    }
+                    .background(Color(0xFFE5484D))
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Icon(
+                    Icons.Rounded.Delete,
+                    contentDescription = stringResource(Res.string.remove_from_queue),
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        },
+    ) {
+        InlineQueueRowContent(
+            song, isCurrent, onClick, Modifier, isPlaying, locked, draggable, lifted,
+            onDragStart, onDrag, onDragEnd,
+        )
+    }
+}
+
+@Composable
+private fun InlineQueueRowContent(
+    song: Song,
+    isCurrent: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    isPlaying: Boolean,
+    locked: Boolean,
+    draggable: Boolean,
+    lifted: Boolean,
+    onDragStart: () -> Unit,
+    onDrag: (Float) -> Unit,
+    onDragEnd: () -> Unit,
 ) {
     Row(
         modifier = modifier
@@ -814,41 +1063,17 @@ private fun InlineQueueRow(
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (draggable) {
-            Icon(
-                Icons.Rounded.DragHandle,
-                contentDescription = stringResource(Res.string.drag_to_reorder),
-                tint = Color.White.copy(alpha = 0.4f),
-                modifier = Modifier
-                    .size(20.dp)
-                    // The glyph sits well inset in its own box; this pulls it
-                    // back to the row's edge.
-                    .offset(x = (-4).dp)
-                    .pointerInput(Unit) {
-                        detectDragGestures(
-                            onDragStart = { onDragStart() },
-                            onDragEnd = { onDragEnd() },
-                            onDragCancel = { onDragEnd() },
-                            onDrag = { change, amount ->
-                                change.consume()
-                                onDrag(amount.y)
-                            },
-                        )
-                    },
-            )
-            Spacer(Modifier.width(4.dp))
-        }
         AsyncImage(
             model = rememberRemoteArtworkUrl(song),
             contentDescription = null,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             modifier = Modifier
-                .size(44.dp)
+                .size(QUEUE_ART)
                 .clip(RoundedCornerShape(6.dp))
                 .thumbnailBorder(RoundedCornerShape(6.dp))
                 .background(Color.White.copy(alpha = 0.08f)),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             ExplicitSongTitle(
                 song = song,
@@ -864,29 +1089,111 @@ private fun InlineQueueRow(
             )
         }
         if (isCurrent) {
-            Icon(
-                Icons.Rounded.GraphicEq,
-                contentDescription = stringResource(Res.string.now_playing),
-                tint = Color.White,
-                modifier = Modifier.size(18.dp),
+            // The playlists' dancing bars: moving while it plays, held
+            // where they stopped while paused.
+            com.music.bitchord.ui.components.AppleDancingBars(
+                color = Color.White,
+                playing = isPlaying,
+                modifier = Modifier.semantics { contentDescription = "Now playing" },
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
         }
-        if (!locked) {
+        if (draggable) {
+            // Apple's reorder handle: at the row's right edge.
+            Spacer(Modifier.width(8.dp))
             Box(
                 modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onRemove),
-                contentAlignment = Alignment.Center,
+                    .size(36.dp)
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = { onDragStart() },
+                            onDragEnd = { onDragEnd() },
+                            onDragCancel = { onDragEnd() },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                onDrag(amount.y)
+                            },
+                        )
+                    },
+                contentAlignment = Alignment.CenterEnd,
             ) {
                 Icon(
-                    Icons.Rounded.Close,
-                    contentDescription = stringResource(Res.string.remove_from_queue),
-                    tint = Color.White.copy(alpha = 0.55f),
-                    modifier = Modifier.size(18.dp),
+                    Icons.Rounded.DragHandle,
+                    contentDescription = stringResource(Res.string.drag_to_reorder),
+                    tint = Color.White.copy(alpha = 0.45f),
+                    modifier = Modifier.size(24.dp),
                 )
             }
         }
     }
 }
+
+
+/**
+ * Beside "Continue Playing" while AutoPlay is what continues: who suggests the
+ * songs — YouTube Music, Spotify or Apple Music. A pick replaces the songs
+ * waiting there at once (2026-12-15, user).
+ */
+@Composable
+private fun SuggestionProviderMenu(locked: Boolean) {
+    val host = PlayerPlatform.host
+    val flow = host.suggestionProvider ?: return
+    val current by flow.collectAsStateWithLifecycle()
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.12f))
+                .clickable(enabled = !locked) { open = true }
+                .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                suggestionProviderLabel(current),
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White,
+                maxLines = 1,
+            )
+            Icon(
+                Icons.Rounded.ArrowDropDown,
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.8f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        androidx.compose.material3.DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = RoundedCornerShape(20.dp),
+            containerColor = Color(0xFF2C2C2E),
+        ) {
+            com.music.bitchord.data.settings.MusicProvider.entries.forEach { provider ->
+                val allowed = host.suggestionProviderAllowed(provider)
+                androidx.compose.material3.DropdownMenuItem(
+                    text = {
+                        Text(
+                            suggestionProviderLabel(provider),
+                            color = Color.White.copy(alpha = if (allowed) 1f else 0.38f),
+                        )
+                    },
+                    trailingIcon = if (provider == current) {
+                        { Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White) }
+                    } else null,
+                    enabled = allowed,
+                    onClick = {
+                        open = false
+                        if (provider != current) host.setSuggestionProvider(provider)
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun suggestionProviderLabel(provider: com.music.bitchord.data.settings.MusicProvider): String =
+    when (provider) {
+        com.music.bitchord.data.settings.MusicProvider.YOUTUBE -> "YouTube Music"
+        com.music.bitchord.data.settings.MusicProvider.SPOTIFY -> "Spotify"
+        com.music.bitchord.data.settings.MusicProvider.APPLE -> "Apple Music"
+    }

@@ -25,7 +25,6 @@ data class AudiophileAudioUiState(
     val page: AudiophileAudioPage = AudiophileAudioPage.HOME,
     val selectedRouteId: AudioOutputRouteId? = null,
     val selectedProfileId: String? = null,
-    val bitPerfectShowMore: Boolean = false,
     val namedDeviceName: String = "",
     /**
      * The page a device profile was opened from: the Outputs list opens a
@@ -93,7 +92,7 @@ data class CrossfadeFadeGaplessState(
     val crossfadeLengthMs: Int = 5_000,
     val shortManualCrossfadeLengthMs: Int = 400,
     val fadeOnPlayPauseStop: Boolean = true,
-    val playPauseStopFadeLengthMs: Int = 400,
+    val playPauseStopFadeLengthMs: Int = 150,
     val fadeOnSeek: Boolean = true,
     val seekFadeLengthMs: Int = 100,
     val gaplessEnabled: Boolean = true,

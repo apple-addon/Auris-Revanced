@@ -243,6 +243,19 @@ void Engine::rbj(const BandConfig &band, double sampleRate, Biquad &out) {
             a1 = -2.0 * cosW;
             a2 = 1.0 - alpha;
             break;
+        case kToneBass:
+        case kToneTreble: {
+            const bool bass = band.shape == kToneBass;
+            const double add = dbToLinear(gain) - 1.0;
+            const double side = add * (bass ? 1.0 - cosW : 1.0 + cosW) / 2.0;
+            a0 = 1.0 + alpha;
+            a1 = -2.0 * cosW;
+            a2 = 1.0 - alpha;
+            b0 = a0 + side;
+            b1 = a1 + (bass ? 2.0 : -2.0) * side;
+            b2 = a2 + side;
+            break;
+        }
         case kNotch:
             b0 = 1.0;
             b1 = -2.0 * cosW;

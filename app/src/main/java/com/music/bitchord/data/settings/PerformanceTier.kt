@@ -53,7 +53,7 @@ enum class PerformanceTier {
                 reduceDynamicBlur = false,
                 liveBlur = false,
                 lyricsBlur = true,
-                textGlow = true,
+                textGlow = false, // off in every tier (user, 2026-12-13)
                 highRefresh = true,
                 motion = MotionMode.FULL,
             )
@@ -64,7 +64,7 @@ enum class PerformanceTier {
                 reduceDynamicBlur = false,
                 liveBlur = true,
                 lyricsBlur = true,
-                textGlow = true,
+                textGlow = false, // off in every tier (user, 2026-12-13)
                 highRefresh = true,
                 motion = MotionMode.FULL,
             )

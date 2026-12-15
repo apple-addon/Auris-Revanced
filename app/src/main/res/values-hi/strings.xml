@@ -1677,4 +1677,18 @@
     <string name="local_folders_added">%1$d फ़ोल्डर जोड़े गए</string>
     <string name="local_folder_empty">इस फ़ोल्डर में अभी कोई गाना नहीं है।</string>
     <string name="local_rescan">फिर से स्कैन करें</string>
+    <string name="motion_prefetch_cellular">मोबाइल डेटा पर मोशन आर्ट तैयार रखें</string>
+    <string name="motion_prefetch_cellular_subtitle">अगले गानों के चलते कवर मोबाइल डेटा पर भी पहले से लोड करता है, ताकि स्किप करते ही तुरंत शुरू हों। हर गाने पर कुछ MB लगते हैं</string>
+    <string name="update_skip_this_one">इस अपडेट के लिए दोबारा न दिखाएँ</string>
+    <string name="notes_more">और</string>
+    <string name="provider_combinations">प्रोवाइडर संयोजन</string>
+    <string name="provider_apple_addon_needed">इस विकल्प का उपयोग करने के लिए Apple ऐडऑन जोड़ा और चालू होना चाहिए। अगर आपके पास पहले से सक्रिय Apple Music सदस्यता है, तो Apple ऐडऑन पाने के लिए यहाँ क्लिक करें।</string>
+    <string name="eq_apple_addon_needed">इक्वलाइज़र और साउंड कैरेक्टर Apple ऐडऑन वाले यूज़र के लिए हैं। इन्हें इस्तेमाल करने के लिए अपना Apple ऐडऑन जोड़ें; वह बंद भी रह सकता है। Apple ऐडऑन पाने के लिए यहाँ क्लिक करें।</string>
+    <string name="provider_apple_addon_needed_link">यहाँ क्लिक करें</string>
+    <string name="provider_more_header">और</string>
+    <string name="provider_combo_youtube_subtitle">YouTube Music का होम, पेज, रेडियो और खोज, और ऐप की अपनी लाइब्रेरी। Apple Music कैटलॉग नहीं; Apple Music ऐडऑन के साथ गाने उससे उसके बोल सहित चल सकते हैं।</string>
+    <string name="provider_combo_spotify_subtitle">Spotify का होम, पेज, रेडियो और खोज, और ऐप की अपनी लाइब्रेरी। Apple Music कैटलॉग नहीं; Apple Music ऐडऑन के साथ गाने उससे उसके बोल सहित चल सकते हैं।</string>
+    <string name="provider_combo_spotify_apple_subtitle">Spotify का होम, पेज और रेडियो, साथ में पहले Apple Music खोज और Apple Music लाइब्रेरी।</string>
+    <string name="provider_combo_apple_subtitle">हर जगह Apple Music: होम, पेज, रेडियो, खोज और लाइब्रेरी। केवल Apple Music के गाने चलाता है, सिवाय उनके जिन्हें आप Spotify या YouTube के खोज परिणामों से चुनते हैं।</string>
+    <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
 </resources>

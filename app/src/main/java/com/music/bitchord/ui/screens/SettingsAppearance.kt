@@ -39,6 +39,7 @@ internal fun AppearanceSettings(
     val motionMode by AppSettings.motionMode.collectAsStateWithLifecycle()
     val effectiveMotionMode by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val motionPrefetchOverCellular by AppSettings.motionPrefetchOverCellular.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val liquidGlassIntensity by AppSettings.liquidGlassIntensity.collectAsStateWithLifecycle()
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
@@ -231,6 +232,21 @@ internal fun AppearanceSettings(
                     )
                 },
                 onClick = { AppSettings.setHideStatusBarInPlayer(!hideStatusBarInPlayer) },
+            )
+        }
+        val motionPrefetchTitle = stringResource(R.string.motion_prefetch_cellular)
+        row(motionPrefetchTitle, "motion", "animated", "artwork", "canvas", "mobile data", "cellular", "prefetch") {
+            SettingsRow(
+                icon = Icons.Rounded.MotionPhotosOff,
+                title = motionPrefetchTitle,
+                subtitle = stringResource(R.string.motion_prefetch_cellular_subtitle),
+                trailing = {
+                    SettingsSwitch(
+                        checked = motionPrefetchOverCellular,
+                        onCheckedChange = AppSettings::setMotionPrefetchOverCellular,
+                    )
+                },
+                onClick = { AppSettings.setMotionPrefetchOverCellular(!motionPrefetchOverCellular) },
             )
         }
     }

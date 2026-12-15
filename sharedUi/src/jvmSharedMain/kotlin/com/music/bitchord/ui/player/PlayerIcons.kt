@@ -5,7 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -110,22 +110,6 @@ object PlayerIcons {
     val Queue = PlayerIcon.Vector(BitChordIcons.PlayerQueue)
 
     /**
-     * The queue with repeat arrows in its badge.
-     *
-     * The bottom row has three glyphs and one of them is the queue; the mode
-     * toggles live in the queue itself, so the button that opens it also says
-     * which mode is on. See [QueueWithRepeatOne], [QueueWithShuffle] and
-     * [QueueWithAutoplay].
-     */
-    val QueueWithRepeat = PlayerIcon.Vector(BitChordIcons.PlayerQueueRepeat)
-
-    /** The queue with a pair of crossing arrows: shuffle is on. */
-    val QueueWithShuffle = PlayerIcon.Vector(BitChordIcons.PlayerQueueShuffle)
-
-    /** The queue with the lemniscate: autoplay is on. */
-    val QueueWithAutoplay = PlayerIcon.Vector(BitChordIcons.PlayerQueueAutoplay)
-
-    /**
      * The dismiss chevron at the top of the player.
      *
      * Its own role rather than a Material icon: the player's chrome is drawn at
@@ -140,11 +124,10 @@ object PlayerIcons {
     /**
      * The three-dot menu, in the credits row.
      *
-     * Material's horizontal ellipsis — the same mark BitChord draws. Three
-     * dots on one line at one weight, rather than a hand-built set that reads
-     * a fraction heavier against the artwork than the mark it replaced.
+     * Vertical, as Apple's player draws it on its disc: three dots stacked
+     * in a column (2026-12-12; it was Material's horizontal ellipsis).
      */
-    val More = PlayerIcon.Vector(Icons.Rounded.MoreHoriz)
+    val More = PlayerIcon.Vector(Icons.Rounded.MoreVert)
 
     // ---- Like ------------------------------------------------------------
 
@@ -189,13 +172,16 @@ object PlayerIcons {
     // ---- Playback modes --------------------------------------------------
 
     /** Shuffle, in the three-up capsule. */
-    val Shuffle = PlayerIcon.Vector(BitChordIcons.PlayerShuffle)
+    val Shuffle = PlayerIcon.Vector(BitChordIcons.AppleShuffle)
 
     /** Repeat all / off, in the three-up capsule. */
-    val Repeat = PlayerIcon.Vector(BitChordIcons.PlayerRepeat)
+    val Repeat = PlayerIcon.Vector(BitChordIcons.AppleRepeat)
+
+    /** Repeat one: Apple's loop with its small 1. */
+    val RepeatOne = PlayerIcon.Vector(BitChordIcons.AppleRepeatOne)
 
     /** Autoplay's lemniscate, in the three-up capsule. */
-    val Autoplay = PlayerIcon.Vector(BitChordIcons.PlayerAutoplay)
+    val Autoplay = PlayerIcon.Vector(BitChordIcons.AppleAutoplay)
 
     /**
      * A neutral audio-output glyph, for the quality label's fallback.

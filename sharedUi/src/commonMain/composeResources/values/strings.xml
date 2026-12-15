@@ -66,7 +66,7 @@
     <string name="autoplay_empty_description">Similar music will keep playing</string>
     <string name="autoplay_off">AutoPlay off</string>
     <string name="autoplay_on">AutoPlay on</string>
-    <string name="autoplay_queue_description">Similar music, selected to play next</string>
+    <string name="autoplay_queue_description">Similar music will keep playing</string>
     <string name="bit_depth">%1$d-bit</string>
     <string name="cancel">Cancel</string>
     <string name="dismiss">Dismiss</string>
@@ -156,7 +156,6 @@
     <string name="medium_quality">Medium Quality</string>
     <string name="mono">Mono</string>
     <string name="more">More</string>
-    <string name="next_from">Next from: %1$s</string>
     <string name="next_in_queue">Next in queue</string>
     <string name="no_lyrics_for_track">No lyrics for this track</string>
     <string name="no_lyrics_found">No lyrics found</string>
@@ -211,6 +210,7 @@
     <string name="new_folder">New folder</string>
     <string name="folders">Folders</string>
     <string name="on_device">On Device</string>
+    <string name="sign_in_to_service">Sign in to %1$s</string>
     <string name="personalized_recommendations">Get personalized recommendations for you</string>
     <string name="pinned">Pinned</string>
     <string name="play_next">Play next</string>
@@ -234,16 +234,21 @@
     <string name="search">Search</string>
     <string name="see_all">See All</string>
     <string name="queue_history">History</string>
+    <string name="queue_continue_playing">Continue Playing</string>
+    <string name="queue_from">From %1$s</string>
+    <string name="queue_autoplaying_similar">Autoplaying similar music</string>
     <string name="search_podcasts">Search podcasts</string>
     <string name="search_results">Results</string>
     <string name="podcast_episodes_loading">Loading episodes…</string>
     <string name="podcast_episodes_empty">No episodes in this feed.</string>
     <string name="resume">Resume</string>
     <string name="listened">Listened</string>
-    <string name="search_empty">Search millions of songs on YouTube Music.</string>
+    <string name="search_empty">Search millions of songs, albums and artists.</string>
     <string name="search_hint">Artists, Songs, Lyrics and more</string>
     <string name="search_library_empty">Search the songs in your Local Music folder.</string>
     <string name="search_library_hint">Songs, Artists and Albums</string>
+    <string name="search_showing_results_for">Showing results for </string>
+    <string name="search_instead_for">Search instead for “%1$s”</string>
     <string name="search_library_no_results">Nothing in Local Music matches “%1$s”.</string>
     <string name="selected">Selected</string>
     <string name="share">Share</string>

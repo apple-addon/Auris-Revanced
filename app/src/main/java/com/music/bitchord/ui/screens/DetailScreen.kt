@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.music.bitchord.ui.theme.AppleCollectionScheme
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.nativeCanvas
@@ -509,7 +511,7 @@ fun DetailScreen(
             spotifyStats = SpotifyArtistStatsProvider.load(page.title)
         }
     }
-    val applePagePalette by AppSettings.applePagePalette.collectAsStateWithLifecycle()
+    val applePagePalette by AppSettings.applePagePaletteInEffect.collectAsStateWithLifecycle()
     val mosaic = remember(page.thumbnailUrl, songs) { placeholderMosaic(page.thumbnailUrl, songs) }
     val paletteImage = mosaic.firstOrNull() ?: appleArt?.heroUrl
         ?: page.heroArtworkUrl?.takeIf {
@@ -1936,12 +1938,13 @@ private fun AppleLibraryPosterCard(
     onClick: () -> Unit,
     onLongPress: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    aspect: Float = 2f / 3f,
 ) {
     Column(modifier) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(2f / 3f)
+                .aspectRatio(aspect)
                 .clip(RoundedCornerShape(8.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress),
@@ -2021,6 +2024,12 @@ private fun AppleLibraryShelfCategory(
         "movies", "documentaries", "concerts",
         "tv-shows", "tv-and-movies", "tv_and_movies",
     )
+    // Apple TV+ series only come as Apple's 16:9 cards (title lockup on
+    // them; its tall art has none), so they go two across at their own
+    // shape instead of being cut into posters.
+    val wideCards = posterGrid && rawItems.firstOrNull()?.browseId
+        ?.startsWith(com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX) == true
+    val perRow = if (wideCards) 2 else 3
     LazyColumn(
         state = listState,
         modifier = modifier
@@ -2073,7 +2082,7 @@ private fun AppleLibraryShelfCategory(
                     }
                 } else if (posterGrid) {
                     itemsIndexed(
-                        items = items.chunked(3),
+                        items = items.chunked(perRow),
                         key = { index, row ->
                             "apple-library-category:grid:$index:${row.first().browseId ?: row.first().title}"
                         },
@@ -2090,9 +2099,10 @@ private fun AppleLibraryShelfCategory(
                                     onClick = { onItemClick(item) },
                                     onLongPress = onItemLongPress?.let { { it(item) } },
                                     modifier = Modifier.weight(1f),
+                                    aspect = if (wideCards) 16f / 9f else 2f / 3f,
                                 )
                             }
-                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                            repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 } else {
@@ -2275,8 +2285,12 @@ private fun AppleReleaseHeader(
                             // the artwork didn't fill.
                             .background(palette.elevated),
                     ) {
-                        val mosaic = remember(page.thumbnailUrl, songs) {
-                            placeholderMosaic(page.thumbnailUrl, songs)
+                        // The card's own grid first, so the header is the
+                        // picture the listener just tapped from the first
+                        // frame; the tracks' covers only for a page opened
+                        // without one (a link, a search row).
+                        val mosaic = remember(page.thumbnailUrl, page.mosaicArtworkUrls, songs) {
+                            page.mosaicArtworkUrls.ifEmpty { placeholderMosaic(page.thumbnailUrl, songs) }
                         }
                         // A playlist with Apple's placeholder art shows the
                         // covers of its first releases, 2x2, as in the library.
@@ -2456,19 +2470,95 @@ private fun AppleReleaseHeader(
             }
 
             if (!description.isNullOrBlank()) {
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = 15.sp,
-                        lineHeight = 20.sp,
-                    ),
-                    color = Color.White.copy(alpha = 0.82f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                AppleNotesPreview(title = page.title, text = description)
+            }
+        }
+    }
+}
+
+/**
+ * Apple's two-line notes under the buttons. Cut short, they end in MORE,
+ * which opens the whole text under the title (Musicify's `ellipsize_more`
+ * and `collection_notes_dialog`).
+ */
+@Composable
+private fun AppleNotesPreview(title: String, text: String) {
+    var cut by remember(text) { mutableStateOf(false) }
+    var open by remember(text) { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = cut) { open = true }
+            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
+            color = Color.White.copy(alpha = 0.82f),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { cut = it.hasVisualOverflow },
+            modifier = Modifier.weight(1f),
+        )
+        if (cut) {
+            Text(
+                text = stringResource(R.string.notes_more),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = Color.White,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    }
+    if (open) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { open = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Box(
+                contentAlignment = Alignment.BottomCenter,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                    ) { open = false },
+            ) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                )
+                        .fillMaxHeight(0.78f)
+                        .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                        .background(Color.Black)
+                        .clickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null,
+                        ) {}
+                        .padding(horizontal = 20.dp),
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp),
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 20.dp, bottom = 16.dp),
+                    )
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 24.sp),
+                        color = Color.White,
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 24.dp),
+                    )
+                }
             }
         }
     }
@@ -3190,7 +3280,7 @@ private fun UberReleaseBackdrop(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.10f),
+                                0f to Color.Transparent,
                                 0.32f to Color.Transparent,
                                 0.68f to palette.wash.copy(alpha = 0.22f),
                                 1f to palette.wash,
@@ -3211,20 +3301,9 @@ private fun UberReleaseBackdrop(
                         .aspectRatio(3f / 4f),
                 )
             }
-            // collection_header_uber_toolbar_gradient: 120dp of shade so the
-            // status bar and title stay legible over a bright editorial frame.
-            Box(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(120.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.38f),
-                            1f to Color.Transparent,
-                        ),
-                    ),
-            )
+            // No toolbar shade: Apple's page shows the editorial frame at full
+            // brightness to the top edge (2026-12-13, user, Viral Pop side by
+            // side); the buttons carry their own glass.
             // extend_color_gradient: 250dp, the artwork's colour carried into
             // the track list instead of a hard edge. It ends on the page's
             // own colour so the join is invisible.

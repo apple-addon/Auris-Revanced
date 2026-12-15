@@ -47,6 +47,7 @@ import com.music.bitchord.download.Downloads
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Dispatchers
@@ -62,10 +63,15 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
     @kotlin.OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        // The restart helper's own short-lived process ([AppRelaunch]) needs
+        // none of the app: it only reopens it.
+        if (android.app.Application.getProcessName().endsWith(com.music.bitchord.util.AppRelaunch.PROCESS_SUFFIX)) return
         // First, so anything that fails below is recorded rather than lost. A
         // crash report with a stack in it is the difference between a bug that
         // can be fixed and one that can only be guessed at; see [CrashLog].
         CrashLog.install(this)
+        // New releases download and install themselves while the app is idle.
+        com.music.bitchord.data.AutoUpdater.start(this)
         // Where Radio's and New's last pages are kept for the next launch's
         // first frame; see [AppleCatalogue.keepDir].
         com.music.bitchord.data.apple.AppleCatalogue.keepDir = java.io.File(cacheDir, "apple_pages")
@@ -111,7 +117,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         FallbackArtwork.install(this)
         // The player is drawn by the shared UI module; this is what it reads
         // underneath — settings, the Canvas decoder, outputs, the party.
-        AndroidStreamHooks.installEarly()
+        AndroidStreamHooks.installEarly(this)
+        com.music.bitchord.data.sources.addon.AddonClient.storeDir = java.io.File(filesDir, "addon-manifests")
         PlayerPlatform.install(AndroidPlayerHost(this))
         com.music.bitchord.ui.AppUi.install(com.music.bitchord.ui.AndroidAppUiHost)
         // The shared data layer (lyrics, the YouTube Music client) logs to
@@ -167,7 +174,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         LyricsTranslation.cacheDir = cacheDir
         // The only lyrics source that uses the listener's own Apple account.
         // The addon holds the token; the shared repository gets a fetcher.
-        LyricsRepository.appleProvider = { videoId -> AppleLyricsProvider.lyrics(videoId) }
+        LyricsRepository.appleProvider = { videoId, title, artist -> AppleLyricsProvider.lyrics(videoId, title, artist) }
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
         authStore = try {
@@ -268,6 +275,28 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             AppSettings.providerAxes.collect { axes ->
                 com.music.bitchord.ui.components.AppleChrome.active =
                     axes.ui == com.music.bitchord.data.settings.MusicProvider.APPLE
+            }
+        }
+        // The Apple combinations last only as long as the Auris Apple addon:
+        // the moment it is removed or switched off, the app leaves them and
+        // restarts on the nearest one without Apple (2026-12-15, user). Read
+        // from the phone's own list, so it needs no network and is instant.
+        kotlinx.coroutines.MainScope().launch {
+            SourceRegistry.ready.first { it }
+            val locator = com.music.bitchord.data.apple.AppleManifestLocator
+            locator.init(this@BitChordApplication)
+            SourceRegistry.configs.collect { configs ->
+                val gone = AppSettings.providerCombination.usesApple && (
+                    !locator.ownAddonInstalled(configs) ||
+                        (locator.verifiedBaseUrl != null && !locator.verifiedStillInstalled(configs))
+                    )
+                // After the check above, which compares with the last list.
+                locator.onSourcesChanged(configs)
+                if (!gone) return@collect
+                locator.forgetRemoved()
+                if (AppSettings.leaveAppleCombination()) {
+                    com.music.bitchord.util.AppRelaunch.relaunch(this@BitChordApplication)
+                }
             }
         }
         // The song cache's database open and key scans are the slowest step

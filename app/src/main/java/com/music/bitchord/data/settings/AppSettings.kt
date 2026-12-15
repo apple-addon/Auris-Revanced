@@ -376,7 +376,9 @@ object AppSettings {
      * upgrade needs the network, so offline mode turns this off whatever it
      * says here.
      */
-    val autoUpgradeLocalStorage = MutableStateFlow(true)
+    // Off unless the listener turns it on: a song already on the phone
+    // plays from its file, never swapped for a streamed copy unasked.
+    val autoUpgradeLocalStorage = MutableStateFlow(false)
 
     /** The CPU budget used by Beat This! and vocal analysis for Automix. */
     val automixPerformanceMode = MutableStateFlow(AutomixPerformanceMode.BALANCED)
@@ -431,62 +433,86 @@ object AppSettings {
             ProviderAxis.SOURCE -> providerAxes.value.source
         }
 
+    /** The provider combination the app is set to (Settings > Providers). */
+    val providerCombination: ProviderCombination
+        get() = ProviderCombination.of(providerAxes.value)
+
     /**
-     * Points one axis at a provider.
+     * Points Recommendations (Autoplay's suggestions) at a provider.
      *
-     * Only that axis changes. The other two are left exactly as they were,
-     * which is the whole point of having three.
-     *
-     * Apple is the one exception: it is read through an installed Apple
-     * Music manifest, and without one there is nothing to read. An axis is
-     * therefore never pointed at Apple when the app already knows there is no
-     * manifest — a switch that promises Apple's catalogue and cannot deliver
-     * it is worse than one that refuses.
+     * The look and the catalogue are not chosen here any more: they come as a
+     * pair from [setProviderCombination]. Apple is refused when the app knows
+     * there is no Apple Music manifest, and while the combination keeps
+     * Apple's catalogue out (YouTube, Spotify).
      */
-    fun setProviderOn(axis: ProviderAxis, provider: MusicProvider) {
+    fun setRecommendationProvider(provider: MusicProvider) {
         if (!appleAllowed(provider)) return
+        if (provider == MusicProvider.APPLE && !providerCombination.usesApple) return
         val current = providerAxes.value
-        val updated = when (axis) {
-            ProviderAxis.UI -> current.copy(ui = provider)
-            ProviderAxis.RECOMMENDATION -> current.copy(recommendation = provider)
-            ProviderAxis.SOURCE -> current.copy(source = provider)
-        }
+        val updated = current.copy(recommendation = provider)
         if (updated == current) return
         providerAxes.value = updated
         persistProviderAxes(updated)
-        // The recommendation axis names the catalogue Home is drawn from, and
-        // the older single setting is what the rest of the app still reads.
-        // The two are kept in step, so a page cannot be YouTube's while the
-        // axes say Spotify's.
-        if (axis == ProviderAxis.RECOMMENDATION) {
-            mirrorCatalogue(provider)
-        }
     }
 
     /**
-     * Points the catalogue at a service, in the two axes that name one.
+     * Sets the provider combination: the look and the catalogue together.
      *
-     * Upstream's catalogue card chooses the service that Home and Search come
-     * from. In this app that is two axes — recommendations and source — so
-     * both are pointed at it, and the older single setting follows.
+     * Also, in one write so a restart straight after cannot lose half of it:
+     *  - Recommendations leaves Apple when the combination keeps Apple out,
+     *    for that combination's own service;
+     *  - the older single Home setting follows the look;
+     *  - "only Apple Music tracks" is on exactly for [ProviderCombination.APPLE].
+     *
+     * The caller restarts the app afterwards: Home, the tabs, Library and
+     * Search are all built from these at start.
      */
-    fun setCatalogue(provider: MusicProvider) {
-        if (!appleAllowed(provider)) return
+    fun setProviderCombination(combination: ProviderCombination) {
+        // The Apple combinations (Spotify + Apple, Apple Music) are only for
+        // listeners whose Auris Apple addon the server has just confirmed
+        // (AppleManifestLocator.verifyWithServer; 2026-12-15, user).
+        if (combination.usesApple &&
+            !com.music.bitchord.data.apple.AppleManifestLocator.verifiedStillInstalled()
+        ) return
         val current = providerAxes.value
-        val updated = current.copy(recommendation = provider, source = provider)
-        if (updated != current) {
-            providerAxes.value = updated
-            persistProviderAxes(updated)
+        val recommendation = if (
+            current.recommendation == MusicProvider.APPLE && !combination.usesApple
+        ) combination.ui else current.recommendation
+        val updated = ProviderAxes(
+            ui = combination.ui,
+            recommendation = recommendation,
+            source = combination.source,
+        )
+        providerAxes.value = updated
+        persistProviderAxes(updated)
+        mirrorCatalogue(combination.ui)
+        val appleOnly = combination == ProviderCombination.APPLE
+        if (appleOnlyCatalogue.value != appleOnly) {
+            appleOnlyCatalogue.value = appleOnly
+            prefs.edit().putBoolean(KEY_APPLE_ONLY_CATALOGUE, appleOnly).commit()
         }
-        mirrorCatalogue(provider)
     }
 
     /**
-     * Keeps the older single-catalogue setting in step with an axis.
+     * Leaves an Apple combination once its addon is gone: Spotify + Apple
+     * becomes Spotify, Apple Music becomes YouTube Music (no sign-in needed).
+     * Returns whether anything changed; the caller restarts the app.
+     */
+    fun leaveAppleCombination(): Boolean {
+        val fallback = when (providerCombination) {
+            ProviderCombination.SPOTIFY_APPLE -> ProviderCombination.SPOTIFY
+            ProviderCombination.APPLE -> ProviderCombination.YOUTUBE
+            else -> return false
+        }
+        setProviderCombination(fallback)
+        return true
+    }
+
+    /**
+     * Keeps the older single-catalogue setting in step with the look, which
+     * is what Home is drawn from.
      *
-     * Apple is left alone: Flow and Autoplay are YouTube Music's whichever
-     * catalogue is chosen, and that training belongs to the last service the
-     * listener actually used.
+     * Apple is left alone: Apple's Home is read through the axes themselves.
      */
     private fun mirrorCatalogue(provider: MusicProvider) {
         when (provider) {
@@ -501,26 +527,7 @@ object AppSettings {
     }
 
     /**
-     * Points every axis at Apple Music — the master switch.
-     *
-     * One write, three axes: the listener asked for the whole app to be
-     * Apple's, and the app does not decide that only some of it may be.
-     */
-    fun setAllProviders(provider: MusicProvider) {
-        if (!appleAllowed(provider)) return
-        val updated = ProviderAxes(
-            ui = provider,
-            recommendation = provider,
-            source = provider,
-        )
-        if (updated == providerAxes.value) return
-        providerAxes.value = updated
-        persistProviderAxes(updated)
-        mirrorCatalogue(provider)
-    }
-
-    /**
-     * Whether an axis may be pointed at this provider.
+     * Whether a choice may point at this provider.
      *
      * Apple is read through an installed Apple Music manifest, so it is only
      * offered when there is one. An unknown answer — the app has not looked
@@ -533,26 +540,18 @@ object AppSettings {
         return com.music.bitchord.data.apple.AppleManifestLocator.isInstalledKnown() != false
     }
 
-    /**
-     * Whether every axis points at Apple Music.
-     *
-     * This is what the master switch shows, and what the Apple screens are
-     * drawn for.
-     */
-    val appleMasterOn: Boolean
-        get() = providerAxes.value.ui == MusicProvider.APPLE &&
-            providerAxes.value.recommendation == MusicProvider.APPLE &&
-            providerAxes.value.source == MusicProvider.APPLE
-
-    /** Whether the screens wear Apple's look. */
+    /** Whether the screens wear Apple's look (the Apple Music combination). */
     val appleUiSelected: Boolean
         get() = providerAxes.value.ui == MusicProvider.APPLE
 
-    /** Whether discovery comes from Apple's algorithm. */
+    /** Whether Autoplay's suggestions come from Apple. */
     val appleRecommendationSelected: Boolean
         get() = providerAxes.value.recommendation == MusicProvider.APPLE
 
-    /** Whether songs, metadata, lyrics and artwork come from Apple. */
+    /**
+     * Whether Apple's catalogue is part of the combination: Apple search,
+     * Apple's Library, likes and playlists (Spotify + Apple, Apple Music).
+     */
     val appleSourceSelected: Boolean
         get() = providerAxes.value.source == MusicProvider.APPLE
 
@@ -579,19 +578,6 @@ object AppSettings {
         else -> null
     }
 
-    /**
-     * Keeps the app to Apple's own catalogue, or lets it be as wide as it was.
-     *
-     * Written straight to disk: the switch changes what may be played, and a
-     * value that had not reached the disk when the process died would be a
-     * rule that came back off.
-     */
-    fun setAppleOnlyCatalogue(only: Boolean) {
-        if (appleOnlyCatalogue.value == only) return
-        appleOnlyCatalogue.value = only
-        prefs.edit().putBoolean(KEY_APPLE_ONLY_CATALOGUE, only).commit()
-    }
-
     private fun persistProviderAxes(axes: ProviderAxes) {
         prefs.edit()
             .putString(KEY_PROVIDER_UI, axes.ui.id)
@@ -610,6 +596,12 @@ object AppSettings {
      */
     val automixEngine = MutableStateFlow(AutomixEngine.V2)
     val skipSilence = MutableStateFlow(false)
+
+    /**
+     * How far the skip buttons move an episode, interview or video, in
+     * seconds: 5, 10, 20, 30, 60 or the listener's own number (1-600).
+     */
+    val seekStepSeconds = MutableStateFlow(DEFAULT_SEEK_STEP_SECONDS)
 
     /** Requested PCM representation at the Android AudioTrack boundary. */
     // 32-bit float only (2026-12-12): the 16-bit choice was removed. The engine
@@ -970,7 +962,7 @@ object AppSettings {
     val hideVolumeBar = MutableStateFlow(false)
 
     /** Hides the "Playing from" / "Played by" caption at the top of the main player. */
-    val hideSongStatus = MutableStateFlow(false)
+    val hideSongStatus = MutableStateFlow(true)
 
     /** Swiping a song row plays it next instead of adding it to the end of the queue. */
     val swipeToPlayNext = MutableStateFlow(false)
@@ -1040,7 +1032,7 @@ object AppSettings {
      * so this is what the app reads.
      */
     val appleCatalogueOnly: Boolean
-        get() = appleOnlyCatalogue.value && appleMasterOn
+        get() = providerCombination == ProviderCombination.APPLE
 
     /**
      * How strong the [liquidGlass] material is,
@@ -1089,8 +1081,8 @@ object AppSettings {
      */
     val perfMonitor = MutableStateFlow(false)
 
-    /** Draws the bloom behind lyrics and the shadow behind player text. */
-    val textGlow = MutableStateFlow(true)
+    /** Draws the bloom behind lyrics and the shadow behind player text. Off by default (user, 2026-12-13). */
+    val textGlow = MutableStateFlow(false)
 
     /** Shows the current lyric line above the player's controls. */
     val showNowPlayingLyrics = MutableStateFlow(true)
@@ -1165,6 +1157,20 @@ object AppSettings {
      * stays up regardless.
      */
     val canvasOverCellular = MutableStateFlow(true)
+
+    /**
+     * The motion cover in the mini player's thumbnail too (2026-12-13). Off
+     * gives the bar back its still cover; the full player is unaffected.
+     */
+    val miniPlayerMotion = MutableStateFlow(true)
+
+    /**
+     * Readies the next songs' motion art (the clip's opening) on mobile data
+     * too, not only on Wi-Fi. A skip then starts the next clip from the
+     * phone instead of the network. Off by default: a full-size clip's first
+     * segment is a few megabytes per song.
+     */
+    val motionPrefetchOverCellular = MutableStateFlow(false)
 
     /** Automatically collapses the lower controls after Spotify Canvas settles. */
     val spotifyCanvasAutoHide = MutableStateFlow(true)
@@ -1241,6 +1247,18 @@ object AppSettings {
     val applePlayerTheme = MutableStateFlow(true)
 
     /**
+     * [applePlayerTheme] as it applies: off while the app knows there is no
+     * Apple Music addon (the switch is greyed out then; 2026-12-15, user).
+     */
+    val applePlayerThemeInEffect: kotlinx.coroutines.flow.StateFlow<Boolean> by lazy {
+        kotlinx.coroutines.flow.combine(
+            applePlayerTheme,
+            com.music.bitchord.data.apple.AppleManifestLocator.membership,
+        ) { on, member -> on && member != com.music.bitchord.data.apple.AppleManifestLocator.Access.NONE }
+            .stateIn(kotlinx.coroutines.MainScope(), kotlinx.coroutines.flow.SharingStarted.Eagerly, applePlayerTheme.value)
+    }
+
+    /**
      * Whether the app's pages wear Apple's artwork-tinted palettes and meshes.
      *
      * The player has its own switch ([applePlayerTheme]); this one covers
@@ -1248,6 +1266,15 @@ object AppSettings {
      * returns those surfaces to the app's native theme colours.
      */
     val applePagePalette = MutableStateFlow(true)
+
+    /** [applePagePalette] as it applies: off while the app knows there is no Apple Music addon. */
+    val applePagePaletteInEffect: kotlinx.coroutines.flow.StateFlow<Boolean> by lazy {
+        kotlinx.coroutines.flow.combine(
+            applePagePalette,
+            com.music.bitchord.data.apple.AppleManifestLocator.membership,
+        ) { on, member -> on && member != com.music.bitchord.data.apple.AppleManifestLocator.Access.NONE }
+            .stateIn(kotlinx.coroutines.MainScope(), kotlinx.coroutines.flow.SharingStarted.Eagerly, applePagePalette.value)
+    }
 
     /** Restores the expanded player to the surface the listener left open. */
     val lastPlayerScreen = MutableStateFlow(LastPlayerScreen.MAIN)
@@ -1585,6 +1612,13 @@ object AppSettings {
      * music videos), so the list lives on the device, like [applePins].
      */
     val appleSavedVideos = MutableStateFlow<List<ShelfItem>>(emptyList())
+
+    /**
+     * Live stations, radio episodes and interviews the listener starred in
+     * the player, newest first: Library's Radio page. Apple's library API
+     * has no type for them, so the list lives on the device.
+     */
+    val appleSavedRadio = MutableStateFlow<List<ShelfItem>>(emptyList())
 
     const val MAX_APPLE_PINS = 6
 
@@ -1932,7 +1966,7 @@ object AppSettings {
         crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 0)
         smartFadeEnabled.value = prefs.getBoolean(KEY_SMART_FADE, false)
         seamlessQualityUpgrade.value = prefs.getBoolean(KEY_SEAMLESS_QUALITY_UPGRADE, false)
-        autoUpgradeLocalStorage.value = prefs.getBoolean(KEY_AUTO_UPGRADE_LOCAL_STORAGE, true)
+        autoUpgradeLocalStorage.value = prefs.getBoolean(KEY_AUTO_UPGRADE_LOCAL_STORAGE, false)
         automixPerformanceMode.value = runCatching {
             AutomixPerformanceMode.valueOf(
                 prefs.getString(KEY_AUTOMIX_PERFORMANCE_MODE, null) ?: AutomixPerformanceMode.BALANCED.name,
@@ -1960,6 +1994,45 @@ object AppSettings {
                     ?: MusicProvider.APPLE.id,
             ),
         )
+        // The look and the catalogue are chosen together now, as one of four
+        // provider combinations (2026-12-15, user). A pair the old separate
+        // choices allowed is put on the nearest combination once; the older
+        // Home setting follows the look, Recommendations leaves Apple when
+        // Apple is not part of the combination, and "only Apple Music tracks"
+        // is on exactly for Apple Music.
+        run {
+            val loaded = providerAxes.value
+            val combination = ProviderCombination.of(loaded)
+            val normalized = ProviderAxes(
+                ui = combination.ui,
+                recommendation = if (
+                    loaded.recommendation == MusicProvider.APPLE && !combination.usesApple
+                ) combination.ui else loaded.recommendation,
+                source = combination.source,
+            )
+            if (normalized != loaded) {
+                providerAxes.value = normalized
+                prefs.edit()
+                    .putString(KEY_PROVIDER_UI, normalized.ui.id)
+                    .putString(KEY_PROVIDER_RECOMMENDATION, normalized.recommendation.id)
+                    .putString(KEY_PROVIDER_SOURCE, normalized.source.id)
+                    .apply()
+            }
+            val wantedHome = when (combination.ui) {
+                MusicProvider.YOUTUBE -> HomeProvider.YOUTUBE
+                MusicProvider.SPOTIFY -> HomeProvider.SPOTIFY
+                MusicProvider.APPLE -> null
+            }
+            if (wantedHome != null && homeProvider.value != wantedHome) {
+                homeProvider.value = wantedHome
+                prefs.edit().putString(KEY_HOME_PROVIDER, wantedHome.name).apply()
+            }
+            val appleOnly = combination == ProviderCombination.APPLE
+            if (appleOnlyCatalogue.value != appleOnly) {
+                appleOnlyCatalogue.value = appleOnly
+                prefs.edit().putBoolean(KEY_APPLE_ONLY_CATALOGUE, appleOnly).apply()
+            }
+        }
         // An install that still has the removed engine's name in its
         // preferences fails the lookup and lands on the one engine there is.
         automixEngine.value = runCatching {
@@ -1968,6 +2041,8 @@ object AppSettings {
             )
         }.getOrDefault(AutomixEngine.V2)
         skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
+        seekStepSeconds.value = prefs.getInt(KEY_SEEK_STEP_SECONDS, DEFAULT_SEEK_STEP_SECONDS)
+            .coerceIn(MIN_SEEK_STEP_SECONDS, MAX_SEEK_STEP_SECONDS)
         // 32-bit float is the only precision now; a stored 16-bit choice is
         // rewritten rather than honoured.
         outputPcmMode.value = OutputPcmMode.FLOAT_32
@@ -2012,6 +2087,25 @@ object AppSettings {
                 prefs.edit()
                     .putString(KEY_AUDIOPHILE_AUDIO_STATE, encodeAudiophileSnapshot(migrated))
                     .putBoolean(KEY_FADE_DEFAULTS_V2, true)
+                    .apply()
+                migrated
+            }
+        }.let { stored ->
+            // 2026-12-12: the play/pause fade defaults to 150 ms, Apple Music's
+            // feel; 400 ms made a pause sound late. Only the untouched old
+            // default moves, once; a length the listener chose stands.
+            if (prefs.getBoolean(KEY_PAUSE_FADE_V3, false)) {
+                stored
+            } else {
+                val fade = stored.crossfadeFadeGapless
+                val migrated = if (fade.playPauseStopFadeLengthMs == 400) {
+                    stored.copy(crossfadeFadeGapless = fade.copy(playPauseStopFadeLengthMs = 150))
+                } else {
+                    stored
+                }
+                prefs.edit()
+                    .putString(KEY_AUDIOPHILE_AUDIO_STATE, encodeAudiophileSnapshot(migrated))
+                    .putBoolean(KEY_PAUSE_FADE_V3, true)
                     .apply()
                 migrated
             }
@@ -2158,7 +2252,15 @@ object AppSettings {
         )
         stopOnTaskRemoved.value = prefs.getBoolean(KEY_STOP_ON_TASK_REMOVED, true)
         hideVolumeBar.value = prefs.getBoolean(KEY_HIDE_VOLUME_BAR, false)
-        hideSongStatus.value = prefs.getBoolean(KEY_HIDE_SONG_STATUS, false)
+        // The switch did nothing while the caption was gone, so a stored
+        // "show" is not a choice anyone made: once, start hidden (2026-12-14).
+        if (!prefs.getBoolean(KEY_SONG_STATUS_RESET_V1, false)) {
+            prefs.edit()
+                .putBoolean(KEY_HIDE_SONG_STATUS, true)
+                .putBoolean(KEY_SONG_STATUS_RESET_V1, true)
+                .apply()
+        }
+        hideSongStatus.value = prefs.getBoolean(KEY_HIDE_SONG_STATUS, true)
         swipeToPlayNext.value = prefs.getBoolean(KEY_SWIPE_TO_PLAY_NEXT, false)
         dontRepeatSuggestions.value = prefs.getBoolean(KEY_DONT_REPEAT_SUGGESTIONS, false)
         preferMusicOnly.value = prefs.getBoolean(KEY_PREFER_MUSIC_ONLY, false)
@@ -2167,14 +2269,27 @@ object AppSettings {
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
         foldingNavBar.value = prefs.getBoolean(KEY_FOLDING_NAV_BAR, true)
         podcastsEnabled.value = prefs.getBoolean(KEY_PODCASTS_ENABLED, false)
-        appleOnlyCatalogue.value = prefs.getBoolean(KEY_APPLE_ONLY_CATALOGUE, true)
+        // "Only Apple Music tracks" has no switch of its own any more: it is
+        // what the Apple Music combination means (2026-12-15, user).
+        appleOnlyCatalogue.value = providerCombination == ProviderCombination.APPLE
         liquidGlassIntensity.value = prefs.getFloat(KEY_LIQUID_GLASS_INTENSITY, 1f)
             .coerceIn(MIN_LIQUID_GLASS_INTENSITY, MAX_LIQUID_GLASS_INTENSITY)
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, !lowEndDevice)
         liveBlur.value = prefs.getBoolean(KEY_LIVE_BLUR, false)
         perfMonitor.value = prefs.getBoolean(KEY_PERF_MONITOR, false)
-        textGlow.value = prefs.getBoolean(KEY_TEXT_GLOW, !lowEndDevice)
+        // Text glow and Skip Silence start off (user, 2026-12-13). Installs
+        // from before then are switched off once; turning either back on in
+        // Settings sticks after that.
+        if (!prefs.getBoolean(KEY_GLOW_SILENCE_OFF_ONCE, false)) {
+            prefs.edit()
+                .putBoolean(KEY_TEXT_GLOW, false)
+                .putBoolean(KEY_SKIP_SILENCE, false)
+                .putBoolean(KEY_GLOW_SILENCE_OFF_ONCE, true)
+                .apply()
+            skipSilence.value = false
+        }
+        textGlow.value = prefs.getBoolean(KEY_TEXT_GLOW, false)
         showNowPlayingLyrics.value = prefs.getBoolean(KEY_SHOW_NOW_PLAYING_LYRICS, true)
         showNextTrackStatus.value = prefs.getBoolean(KEY_SHOW_NEXT_TRACK_STATUS, true)
         showUpgradeBadge.value = prefs.getBoolean(KEY_SHOW_UPGRADE_BADGE, true)
@@ -2200,6 +2315,8 @@ object AppSettings {
         animatedCanvas.value = animatedArtwork.value != com.music.bitchord.ui.player.AnimatedArtwork.OFF
         reducePlayerMotion.value = prefs.getBoolean(KEY_REDUCE_PLAYER_MOTION, false)
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, true)
+        miniPlayerMotion.value = prefs.getBoolean(KEY_MINI_PLAYER_MOTION, true)
+        motionPrefetchOverCellular.value = prefs.getBoolean(KEY_MOTION_PREFETCH_OVER_CELLULAR, false)
         spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
         prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
         spotifyCanvasEnabled.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_ENABLED, true)
@@ -2295,6 +2412,7 @@ object AppSettings {
         pinnedPlaylists.value = readPinnedPlaylists()
         applePins.value = readApplePins()
         appleSavedVideos.value = readAppleSavedVideos()
+        appleSavedRadio.value = readAppleSavedRadio()
         discordToken.value = authStore.discordToken.orEmpty()
         discordUsername.value = prefs.getString(KEY_DISCORD_USERNAME, "").orEmpty()
         discordName.value = prefs.getString(KEY_DISCORD_NAME, "").orEmpty()
@@ -2791,6 +2909,12 @@ object AppSettings {
     fun setAutomixEngine(value: AutomixEngine) {
         automixEngine.value = value
         prefs.edit().putString(KEY_AUTOMIX_ENGINE, value.name).apply()
+    }
+
+    fun setSeekStepSeconds(value: Int) {
+        val seconds = value.coerceIn(MIN_SEEK_STEP_SECONDS, MAX_SEEK_STEP_SECONDS)
+        seekStepSeconds.value = seconds
+        prefs.edit().putInt(KEY_SEEK_STEP_SECONDS, seconds).apply()
     }
 
     fun setSkipSilence(value: Boolean) {
@@ -3347,6 +3471,16 @@ object AppSettings {
     fun setCanvasOverCellular(value: Boolean) {
         canvasOverCellular.value = value
         prefs.edit().putBoolean(KEY_CANVAS_OVER_CELLULAR, value).apply()
+    }
+
+    fun setMiniPlayerMotion(value: Boolean) {
+        miniPlayerMotion.value = value
+        prefs.edit().putBoolean(KEY_MINI_PLAYER_MOTION, value).apply()
+    }
+
+    fun setMotionPrefetchOverCellular(value: Boolean) {
+        motionPrefetchOverCellular.value = value
+        prefs.edit().putBoolean(KEY_MOTION_PREFETCH_OVER_CELLULAR, value).apply()
     }
 
     fun setSpotifyCanvasAutoHide(value: Boolean) {
@@ -4243,6 +4377,33 @@ object AppSettings {
         return updated.any { it.applePinKey() == key }
     }
 
+    /** Stars or unstars one station, episode or interview, returning whether it is now saved. */
+    fun toggleAppleSavedRadio(item: ShelfItem): Boolean {
+        val key = item.stationId?.takeIf { it.isNotBlank() } ?: return false
+        val current = appleSavedRadio.value
+        val updated = if (current.any { it.stationId == key }) {
+            current.filterNot { it.stationId == key }
+        } else {
+            listOf(item) + current
+        }
+        appleSavedRadio.value = updated
+        runCatching {
+            prefs.edit()
+                .putString(KEY_APPLE_SAVED_RADIO, applePinJson.encodeToString(applePinSerializer, updated))
+                .apply()
+        }
+        return updated.any { it.stationId == key }
+    }
+
+    fun isAppleSavedRadio(stationId: String?): Boolean =
+        stationId != null && appleSavedRadio.value.any { it.stationId == stationId }
+
+    private fun readAppleSavedRadio(): List<ShelfItem> {
+        val raw = prefs.getString(KEY_APPLE_SAVED_RADIO, null) ?: return emptyList()
+        return runCatching { applePinJson.decodeFromString(applePinSerializer, raw) }
+            .getOrDefault(emptyList())
+    }
+
     fun isAppleSavedVideo(browseId: String?): Boolean =
         browseId != null && appleSavedVideos.value.any { it.applePinKey() == browseId }
 
@@ -4421,6 +4582,12 @@ object AppSettings {
     private const val KEY_PROVIDER_SOURCE = "provider_source"
     private const val KEY_AUTOMIX_ENGINE = "automix_engine"
     private const val KEY_SKIP_SILENCE = "skip_silence"
+    private const val KEY_SEEK_STEP_SECONDS = "seek_step_seconds"
+    const val DEFAULT_SEEK_STEP_SECONDS = 10
+    const val MIN_SEEK_STEP_SECONDS = 1
+    const val MAX_SEEK_STEP_SECONDS = 600
+    val SEEK_STEP_CHOICES = listOf(5, 10, 20, 30, 60)
+    private const val KEY_GLOW_SILENCE_OFF_ONCE = "glow_silence_off_2026_12_13"
     private const val KEY_OUTPUT_PCM_MODE = "output_pcm_mode"
     private const val KEY_BIT_PERFECT = "bit_perfect"
     private const val KEY_QUALITY_OPTIONS = "quality_options"
@@ -4437,6 +4604,7 @@ object AppSettings {
     private const val KEY_HIBY_MSEB_STATE = "hiby_mseb_state_v1"
     private const val KEY_AUDIOPHILE_AUDIO_STATE = "audiophile_audio_state_v1"
     private const val KEY_FOCUS_SETTINGS_WIRED = "audio_focus_settings_wired_v1"
+    private const val KEY_PAUSE_FADE_V3 = "pause_fade_150_v3"
     private const val KEY_FADE_DEFAULTS_V2 = "fade_defaults_paws_v2"
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
     private const val KEY_PLAYER_VOLUME = "player_volume"
@@ -4508,6 +4676,7 @@ object AppSettings {
     private const val KEY_PERFORMANCE_TIER_APPLIED = "performance_tier_applied_v3"
     private const val KEY_STOP_ON_TASK_REMOVED = "stop_on_task_removed"
     private const val KEY_HIDE_VOLUME_BAR = "hide_volume_bar"
+    private const val KEY_SONG_STATUS_RESET_V1 = "song_status_reset_v1"
     private const val KEY_HIDE_SONG_STATUS = "hide_song_status"
     private const val KEY_SWIPE_TO_PLAY_NEXT = "swipe_to_play_next"
     private const val KEY_DONT_REPEAT_SUGGESTIONS = "dont_repeat_suggestions"
@@ -4534,10 +4703,13 @@ object AppSettings {
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_APPLE_PINS = "apple_pins"
     private const val KEY_APPLE_SAVED_VIDEOS = "apple_saved_videos"
+    private const val KEY_APPLE_SAVED_RADIO = "apple_saved_radio"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
     private const val KEY_ANIMATED_ARTWORK = "animated_artwork_mode"
     private const val KEY_REDUCE_PLAYER_MOTION = "reduce_player_motion"
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"
+    private const val KEY_MINI_PLAYER_MOTION = "mini_player_motion"
+    private const val KEY_MOTION_PREFETCH_OVER_CELLULAR = "motion_prefetch_over_cellular"
     private const val KEY_SPOTIFY_CANVAS_AUTO_HIDE = "spotify_canvas_auto_hide"
     private const val KEY_PRIORITIZE_SPOTIFY_CANVAS = "prioritize_spotify_canvas"
     private const val KEY_SPOTIFY_CANVAS_ENABLED = "spotify_canvas_enabled"

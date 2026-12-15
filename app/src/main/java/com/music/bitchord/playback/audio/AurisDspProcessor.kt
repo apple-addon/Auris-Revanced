@@ -135,6 +135,18 @@ class AurisDspProcessor {
             )
         }
 
+        if (eq.toneEnabled) {
+            // First in the list and kept at 0 dB too, so an EQ band coming or
+            // going never moves them to another slot and turning a knob up
+            // from zero glides.
+            // PAWS's tone (libpowerampcore, equ5): the signal plus a low-pass
+            // (90 Hz, Q 0.80) or high-pass (10 kHz, Q 0.60) of itself. A full
+            // turn is +22.5 dB of bass and +15 dB of treble.
+            // Frequency and Q come from Settings › Equalizer › Tone.
+            val tone = AppSettings.audiophileAudioState.value.equalizer
+            band(tone.toneBassHz.toDouble(), (eq.bassGain.coerceIn(0f, 1f) * TONE_BASS_MAX_DB).toDouble(), tone.toneBassQ.toDouble(), SHAPE_TONE_BASS)
+            band(tone.toneTrebleHz.toDouble(), (eq.trebleGain.coerceIn(0f, 1f) * TONE_TREBLE_MAX_DB).toDouble(), tone.toneTrebleQ.toDouble(), SHAPE_TONE_TREBLE)
+        }
         if (eq.equEnabled) {
             val left = eq.leftBands ?: eq.bands
             val right = eq.rightBands ?: eq.bands
@@ -144,18 +156,6 @@ class AurisDspProcessor {
             right.forEach { b ->
                 if (b.enabled) band(b.frequencyHz.toDouble(), b.gainDb.toDouble(), b.q.toDouble(), b.shape.engineShape(), 2)
             }
-        }
-        if (eq.toneEnabled) {
-            // Tone is stereo. Channel 1/2 would put bass only in the left ear
-            // and treble only in the right, which is exactly the imbalance
-            // that made the two dials feel broken.
-            // Poweramp's tone defaults (Settings › Equalizer › Tone): bass
-            // shelf at 90 Hz, Q 0.80; treble shelf at 10 kHz, Q 0.60; full
-            // travel is the PAWS host's 12.5 dB.
-            // Frequency and Q come from Settings › Equalizer › Tone.
-            val tone = AppSettings.audiophileAudioState.value.equalizer
-            band(tone.toneBassHz.toDouble(), (eq.bassGain.coerceIn(0f, 1f) * TONE_MAX_DB).toDouble(), tone.toneBassQ.toDouble(), 1, 0)
-            band(tone.toneTrebleHz.toDouble(), (eq.trebleGain.coerceIn(0f, 1f) * TONE_MAX_DB).toDouble(), tone.toneTrebleQ.toDouble(), 2, 0)
         }
         if (mseb.enabled) {
             fun v(index: Int): Double {
@@ -243,7 +243,12 @@ class AurisDspProcessor {
     }
 
     private companion object {
-        const val TONE_MAX_DB = 12.5f
+        const val TONE_BASS_MAX_DB = 22.5f
+        const val TONE_TREBLE_MAX_DB = 15f
+
+        // kToneBass and kToneTreble in aurisdsp_core.h.
+        const val SHAPE_TONE_BASS = 7
+        const val SHAPE_TONE_TREBLE = 8
     }
 
     private fun PowerampFilterShape.engineShape(): Int = when (this) {

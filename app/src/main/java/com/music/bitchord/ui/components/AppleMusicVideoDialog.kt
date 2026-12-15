@@ -54,6 +54,7 @@ import com.music.bitchord.data.apple.AppleMusicVideo
 import com.music.bitchord.data.apple.AppleSources
 import com.music.bitchord.data.apple.AppleTvPlayback
 import com.music.bitchord.data.model.UiState
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -147,7 +148,10 @@ private fun MusicVideoPlayback(
             descriptor = UiState.Error("The Apple Music addon is not signed in.")
             return@LaunchedEffect
         }
-        val result = AppleCatalogue.musicVideoPlayback(handle.baseUrl, video.id)
+        com.music.bitchord.data.TrackLog.d("BitChord", "TIMING video requested ${video.id}")
+        val result = MusicVideoStreamAhead.take(video.id)
+            ?: AppleCatalogue.musicVideoPlayback(handle.baseUrl, video.id)
+        com.music.bitchord.data.TrackLog.d("BitChord", "TIMING video descriptor ${result.isSuccess}")
         val playback = result.getOrNull()
         when {
             playback != null && playback.manifestURL.isNotBlank() &&
@@ -426,5 +430,41 @@ private fun formatVideoTime(ms: Long): String {
         "%d:%02d:%02d".format(hours, minutes, seconds)
     } else {
         "%d:%02d".format(minutes, seconds)
+    }
+}
+
+/**
+ * The full stream of the music video being opened, asked for at the same time
+ * as its details instead of after them: the two don't depend on each other,
+ * and one after the other the video waited for both. Taken once, and only
+ * while fresh, so a minted stream is never reused long after it was made.
+ */
+object MusicVideoStreamAhead {
+    private const val FRESH_MS = 60_000L
+    private val scope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
+    )
+    private val pending = java.util.concurrent.ConcurrentHashMap<
+        String,
+        Pair<Long, kotlinx.coroutines.Deferred<Result<com.music.bitchord.data.apple.AppleTvPlayback>>>,
+        >()
+
+    fun start(
+        videoId: String,
+        fetch: suspend () -> Result<com.music.bitchord.data.apple.AppleTvPlayback>,
+    ) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        pending.entries.removeIf { now - it.value.first > FRESH_MS }
+        pending[videoId] = now to scope.async { fetch() }
+    }
+
+    /** The stream started for [videoId], or null if there is none still fresh. */
+    suspend fun take(videoId: String): Result<com.music.bitchord.data.apple.AppleTvPlayback>? {
+        val (at, deferred) = pending.remove(videoId) ?: return null
+        if (android.os.SystemClock.elapsedRealtime() - at > FRESH_MS) {
+            deferred.cancel()
+            return null
+        }
+        return deferred.await()
     }
 }

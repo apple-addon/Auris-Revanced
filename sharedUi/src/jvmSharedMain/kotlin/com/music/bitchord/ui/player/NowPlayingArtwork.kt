@@ -1,5 +1,12 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -21,6 +28,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -301,6 +309,7 @@ internal fun BoxScope.PortraitSleeve(
     spotifyChromeAlpha: () -> Float,
     onDismissBandTop: (Float) -> Unit,
 ) {
+    val canvasNow = androidx.compose.runtime.rememberUpdatedState(canvas)
     // The cover on its way out until it has gone, then the playing track's —
     // see [TrackChangeMotion.shownKey]. Read here rather than by the screen,
     // so the swap recomposes the sleeve and nothing around it.
@@ -481,7 +490,13 @@ internal fun BoxScope.PortraitSleeve(
                     shape = TileShape
                     clip = share > 0f
                 }
-                .background(Color.Black.copy(alpha = 0.18f)),
+                // The empty state's own fill, only while there is no
+                // picture: under a cover it kept the card's size while the
+                // picture flew smaller, and showed round it as a dark ghost
+                // square on every open and close (2026-12-13).
+                .drawBehind {
+                    if (!art.loaded && !canvasRendered.value) drawRect(Color.Black.copy(alpha = 0.18f))
+                },
             contentAlignment = Alignment.Center,
         ) {
             if (!art.loaded && !canvasRendered.value) {
@@ -498,6 +513,109 @@ internal fun BoxScope.PortraitSleeve(
                         },
                 )
             }
+        }
+        // The picture's zoom and crop, shared by the still and the motion
+        // cover playing over it: the clip is the same picture at the same
+        // size in the card and in the full-screen banner alike, so the two
+        // never show as a doubled cover and the banner keeps its full size
+        // with a clip playing (2026-12-13).
+        val pictureLayer: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
+                // The stage is taller by [HERO_ART_ZOOM],
+                // so in portrait Crop already supplies the
+                // scale the removed layer did. Where the
+                // stage is still width-bound — the banner
+                // shorter than the player is wide — Crop
+                // cannot, and the zoom is put back.
+                val oldBottom = size.height / HERO_ART_ZOOM
+                val zoom = maxOf(size.width, oldBottom) * HERO_ART_ZOOM /
+                    maxOf(size.width, size.height)
+                // Uncrop: lyrics ask for the whole image,
+                // and docking onto the mini player blends
+                // into it as the sheet closes. Shrinking
+                // the cropped draw to the fit ratio within
+                // the same box is exactly "the same
+                // picture, zoomed out": the stage shows
+                // around it and nothing is re-laid out.
+                val dockUncrop = dock?.let { d ->
+                    if (d.attached && d.offset() != null) {
+                        (1f - d.openFraction()).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                } ?: 0f
+                val uncrop = maxOf(headerUncrop(), dockUncrop)
+                val fit = artworkFitScale(size.width, size.height, art.aspect)
+                val bannerScale = zoom + (fit - zoom) * uncrop
+                // How far the picture is on its way to being a
+                // banner: zero is the card's own crop, one is
+                // the banner's.
+                val banner = heroT()
+                // The picture a little smaller inside its card,
+                // when the listener asks for that — and only in
+                // the card: a banner is the picture, edge to
+                // edge, and there is nothing to sit inside.
+                // Nor in the header's thumbnail, which is the
+                // cover itself and has no edge of its own.
+                //
+                // The card's own share of the picture: one while
+                // the sleeve is a card, and back to none as it
+                // collapses into the mini player, where the
+                // picture is the cover again and shrinking it
+                // would only take it out of sight.
+                //
+                // [dockT] is one while the player is open and
+                // falls to zero as it rides down onto the mini
+                // player, so it is read as it is: one means the
+                // card is there to be looked at.
+                val cardShare = ((1f - p()) * dockT())
+                    .coerceIn(0f, 1f)
+                val cardZoom = if (zoomOutAlbumArt()) {
+                    lerpFloat(1f, ALBUM_ART_ZOOM_OUT, cardShare)
+                } else {
+                    1f
+                }
+                // A track change in the banner moves the picture inside
+                // its frame rather than the frame — see [bannerZoomFor] —
+                // and only as far as the banner is open.
+                val shift = trackMotion.offset() * geometry.bannerShare() * (1f - p()) * dockT()
+                val scale = lerpFloat(1f, bannerScale, banner) *
+                    lerpFloat(cardZoom, 1f, banner) *
+                    bannerZoomFor(shift, size.width)
+                scaleX = scale
+                scaleY = scale
+                translationX = shift
+                // The card's own corners on the picture, so a
+                // zoomed-out picture keeps the card's shape
+                // instead of showing square corners inside it.
+                //
+                // The radius is divided by the picture's scale,
+                // so it comes out the same size as the card's
+                // own corner however far the picture is
+                // shrunk, and it is the card's radius — zero in
+                // the banner, where the picture is edge to edge
+                // and there are no corners to keep.
+                //
+                // A scale of zero would divide into nothing and
+                // leave the radius infinite, which is not a
+                // shape anything can draw.
+                val radius = geometry.sleeveCorner()
+                if (cardZoom < 0.999f && radius > 0.dp && scale > 0.01f) {
+                    shape = RoundedCornerShape(radius / scale)
+                    clip = true
+                }
+                // Cropped, the crop grows at the bottom rather
+                // than lifting the art off the status bar; once
+                // uncropped the whole picture should sit in the
+                // middle of the stage, so the anchor slides from
+                // the top edge to the centre with it.
+                //
+                // No translation here: the banner's box is already
+                // pinned to the screen's own top edge, and a
+                // downward nudge on top of that showed a band of
+                // the mesh backdrop above the artwork — the gap
+                // reported as the safe area cutting the image.
+                // The zoom alone grows it downwards.
+                transformOrigin = TransformOrigin(0.5f, 0.5f * uncrop)
         }
         AsyncImage(
             // Decode at the sleeve's *expanded* size, always.
@@ -516,10 +634,13 @@ internal fun BoxScope.PortraitSleeve(
             // with nothing to upscale between them.
             model = art.request,
             contentDescription = null,
+            placeholder = art.smallRequest?.let { coil3.compose.rememberAsyncImagePainter(it) },
             // Video thumbnails are 16:9; letterboxing them inside
             // the square sleeve looks like a broken frame.
             contentScale = ContentScale.Crop,
-            onState = art::onState,
+            onLoading = art::onState,
+            onSuccess = art::onState,
+            onError = art::onState,
             // TextureView-backed canvas frames can arrive
             // before Coil has decoded the sleeve. Alpha alone
             // doesn't hide this layer for that window: a
@@ -551,105 +672,22 @@ internal fun BoxScope.PortraitSleeve(
                 // out of it instead of jumping into it and out of
                 // it. A layer with no scale on it costs a transform
                 // and nothing else.
-                .graphicsLayer {
-                    // The stage is taller by [HERO_ART_ZOOM],
-                    // so in portrait Crop already supplies the
-                    // scale the removed layer did. Where the
-                    // stage is still width-bound — the banner
-                    // shorter than the player is wide — Crop
-                    // cannot, and the zoom is put back.
-                    val oldBottom = size.height / HERO_ART_ZOOM
-                    val zoom = maxOf(size.width, oldBottom) * HERO_ART_ZOOM /
-                        maxOf(size.width, size.height)
-                    // Uncrop: lyrics ask for the whole image,
-                    // and docking onto the mini player blends
-                    // into it as the sheet closes. Shrinking
-                    // the cropped draw to the fit ratio within
-                    // the same box is exactly "the same
-                    // picture, zoomed out": the stage shows
-                    // around it and nothing is re-laid out.
-                    val dockUncrop = dock?.let { d ->
-                        if (d.attached && d.offset() != null) {
-                            (1f - d.openFraction()).coerceIn(0f, 1f)
-                        } else {
-                            0f
-                        }
-                    } ?: 0f
-                    val uncrop = maxOf(headerUncrop(), dockUncrop)
-                    val fit = artworkFitScale(size.width, size.height, art.aspect)
-                    val bannerScale = zoom + (fit - zoom) * uncrop
-                    // How far the picture is on its way to being a
-                    // banner: zero is the card's own crop, one is
-                    // the banner's.
-                    val banner = heroT()
-                    // The picture a little smaller inside its card,
-                    // when the listener asks for that — and only in
-                    // the card: a banner is the picture, edge to
-                    // edge, and there is nothing to sit inside.
-                    // Nor in the header's thumbnail, which is the
-                    // cover itself and has no edge of its own.
-                    //
-                    // The card's own share of the picture: one while
-                    // the sleeve is a card, and back to none as it
-                    // collapses into the mini player, where the
-                    // picture is the cover again and shrinking it
-                    // would only take it out of sight.
-                    //
-                    // [dockT] is one while the player is open and
-                    // falls to zero as it rides down onto the mini
-                    // player, so it is read as it is: one means the
-                    // card is there to be looked at.
-                    val cardShare = ((1f - p()) * dockT())
-                        .coerceIn(0f, 1f)
-                    val cardZoom = if (zoomOutAlbumArt()) {
-                        lerpFloat(1f, ALBUM_ART_ZOOM_OUT, cardShare)
-                    } else {
-                        1f
-                    }
-                    // A track change in the banner moves the picture inside
-                    // its frame rather than the frame — see [bannerZoomFor] —
-                    // and only as far as the banner is open.
-                    val shift = trackMotion.offset() * geometry.bannerShare() * (1f - p()) * dockT()
-                    val scale = lerpFloat(1f, bannerScale, banner) *
-                        lerpFloat(cardZoom, 1f, banner) *
-                        bannerZoomFor(shift, size.width)
-                    scaleX = scale
-                    scaleY = scale
-                    translationX = shift
-                    // The card's own corners on the picture, so a
-                    // zoomed-out picture keeps the card's shape
-                    // instead of showing square corners inside it.
-                    //
-                    // The radius is divided by the picture's scale,
-                    // so it comes out the same size as the card's
-                    // own corner however far the picture is
-                    // shrunk, and it is the card's radius — zero in
-                    // the banner, where the picture is edge to edge
-                    // and there are no corners to keep.
-                    //
-                    // A scale of zero would divide into nothing and
-                    // leave the radius infinite, which is not a
-                    // shape anything can draw.
-                    val radius = geometry.sleeveCorner()
-                    if (cardZoom < 0.999f && radius > 0.dp && scale > 0.01f) {
-                        shape = RoundedCornerShape(radius / scale)
-                        clip = true
-                    }
-                    // Cropped, the crop grows at the bottom rather
-                    // than lifting the art off the status bar; once
-                    // uncropped the whole picture should sit in the
-                    // middle of the stage, so the anchor slides from
-                    // the top edge to the centre with it.
-                    //
-                    // No translation here: the banner's box is already
-                    // pinned to the screen's own top edge, and a
-                    // downward nudge on top of that showed a band of
-                    // the mesh backdrop above the artwork — the gap
-                    // reported as the safe area cutting the image.
-                    // The zoom alone grows it downwards.
-                    transformOrigin = TransformOrigin(0.5f, 0.5f * uncrop)
+                .graphicsLayer(pictureLayer)
+                .drawWithContent {
+                    if (art.loaded || !canvasRendered.value) drawContent()
+                    // The clip's latest held frame over the still, always:
+                    // see [CoverHandoff]. Under the video it is never seen;
+                    // while the cover flies to or from the bar it is the only
+                    // picture there is (the video view isn't in the flying
+                    // copy), and before the player's own clip has a frame it
+                    // is the bar's. Drawing it only until the clip rendered
+                    // put the still back for the rest of every open and close
+                    // (2026-12-13, user's recordings). Cropped as the still
+                    // is, in the same layer, so it sits exactly where the
+                    // clip does.
+                    (CoverHandoff.frameFor(canvas) ?: CoverHandoff.frameForSong(song.videoId))
+                        ?.let { frame -> drawCenterCrop(frame) }
                 }
-                .drawWithContent { if (art.loaded || !canvasRendered.value) drawContent() }
                 // Tapping the picture switches between the card and
                 // the full-bleed banner.
                 //
@@ -690,9 +728,16 @@ internal fun BoxScope.PortraitSleeve(
                                         playerFillsWindow(windowWidth)
                                     ) {
                                         haptics.play(Haptic.Tap)
-                                        PlayerSettings.setFullBleedArtwork(
-                                            !fullBleedArtNow.value,
-                                        )
+                                        if (canvasNow.value?.source ==
+                                            com.music.bitchord.data.canvas.CanvasSource.SPOTIFY
+                                        ) {
+                                            SpotifyCoverShape.square.value =
+                                                !SpotifyCoverShape.square.value
+                                        } else {
+                                            PlayerSettings.setFullBleedArtwork(
+                                                !fullBleedArtNow.value,
+                                            )
+                                        }
                                     }
                                 }
                                 break
@@ -707,37 +752,60 @@ internal fun BoxScope.PortraitSleeve(
                 },
         )
 
-        // Where the clip plays when it can't have the banner:
-        // inside the same clip as the still art, taking the
-        // sleeve's corners, shadow and paused shrink for free.
-        if (!heroMode && canvas != null) {
-            WhileShown({ !collapsePastHalf() }) {
-                CanvasArtworkPlayer(
-                    canvas = canvas,
-                    isPlaying = isPlaying,
-                    // The panels first: a collapse the tap asked
-                    // for is paused from the tap, and then never
-                    // asks after its first frame of movement.
-                    // And the sheet's travel, for the reason the
-                    // banner's clip gives above.
-                    pausedForTransition = panels.lyricsOpen || panels.queueOpen || panels.queueDragging ||
-                        collapseStarted() || dockMoving() || !sheetSettled,
-                    // On the view itself: a Compose layer's alpha over a
-                    // TextureView isn't reliably composited.
-                    presentationAlpha = { trackMotion.alpha() },
-                    onRenderedChanged = { canvasRendered.value = it },
-                    onFrameCaptured = {
-                        if (!tabletArtworkBackdrop && !panels.lyricsOpen && !panels.queueOpen) {
-                            canvasFrameHolder.offer(it)
-                        }
-                    },
-                    refreshFrameEveryMs = if (
-                        tabletArtworkBackdrop || panels.lyricsOpen || panels.queueOpen || dockMoving() ||
-                        !sheetSettled
-                    ) null else liveRefreshMs,
-                    modifier = Modifier.fillMaxSize(),
-                )
+        // Where the clip plays, card or banner: inside the same clip as
+        // the still art, taking the sleeve's corners, shadow, paused shrink,
+        // banner dissolve and the picture's own zoom for free. Only
+        // Spotify's 9:16 Canvas plays outside it, as the screen.
+        if (canvas != null) {
+            // Apple's square cut: the tall one is framed for the banner and
+            // reads as a zoomed cover in a square card (2026-12-13, "Lover").
+            val cardClip = remember(canvas) { canvas.forSquare() }
+            // Its first frame comes in over the still cover when nothing was
+            // moving before it: cut in, the card visibly switched from still
+            // to moving in ~100 ms (2026-12-13).
+            val cardClipReveal = remember(canvas) { Animatable(0f) }
+            LaunchedEffect(canvas, canvasRendered.value) {
+                if (canvasRendered.value && CoverHandoff.frameFor(cardClip) != null) {
+                    // The bar's frames were already on screen, moving and on
+                    // the same frame: cut straight over. A fade showed the
+                    // still through the clip for a moment (2026-12-13).
+                    cardClipReveal.snapTo(1f)
+                } else if (canvasRendered.value) {
+                    cardClipReveal.animateTo(1f, tween(CARD_CLIP_REVEAL_MS, easing = LinearOutSlowInEasing))
+                } else {
+                    cardClipReveal.snapTo(0f)
+                }
             }
+            // One video, everywhere the cover is: it stays mounted as the
+            // sleeve shrinks into the lyrics/queue header, grows into the
+            // banner and flies to and from the mini player. Dropped past the
+            // collapse's half, it showed as a still cover in the lyrics and
+            // queue and on each open and close (2026-12-13, user).
+            CanvasArtworkPlayer(
+                canvas = cardClip,
+                isPlaying = isPlaying,
+                // Held on its frame for every move: lyrics, queue, and the
+                // slide to and from the mini player. Still mounted, so the
+                // frame stays on screen (never the still cover), and it plays
+                // on from exactly that frame when the move ends (2026-12-13,
+                // user). The bar's copy is put on the same frame.
+                pausedForTransition = panels.lyricsOpen || panels.queueOpen || panels.queueDragging ||
+                    collapseStarted() || dockMoving() || !sheetSettled,
+                // On the view itself: a Compose layer's alpha over a
+                // TextureView isn't reliably composited.
+                presentationAlpha = { trackMotion.alpha() * cardClipReveal.value },
+                onRenderedChanged = { canvasRendered.value = it },
+                onFrameCaptured = {
+                    if (!tabletArtworkBackdrop && !panels.lyricsOpen && !panels.queueOpen) {
+                        canvasFrameHolder.offer(it)
+                    }
+                },
+                refreshFrameEveryMs = if (
+                    tabletArtworkBackdrop || panels.lyricsOpen || panels.queueOpen || dockMoving() ||
+                    !sheetSettled
+                ) null else liveRefreshMs,
+                modifier = Modifier.fillMaxSize().graphicsLayer(pictureLayer),
+            )
         }
     }
 
@@ -953,3 +1021,21 @@ internal fun bannerDissolveRamp(startY: Float, endY: Float): Brush {
     }
     return Brush.verticalGradient(colorStops = colorStops, startY = startY, endY = endY)
 }
+
+/** How long a card's clip takes to come in over the still cover. */
+private const val CARD_CLIP_REVEAL_MS = 350
+
+/** [frame] filling this scope, cut to its shape about the centre, as ContentScale.Crop does. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCenterCrop(frame: androidx.compose.ui.graphics.ImageBitmap) {
+    if (size.width <= 0f || size.height <= 0f || frame.width <= 0 || frame.height <= 0) return
+    val scale = maxOf(size.width / frame.width, size.height / frame.height)
+    val srcW = (size.width / scale).toInt().coerceIn(1, frame.width)
+    val srcH = (size.height / scale).toInt().coerceIn(1, frame.height)
+    drawImage(
+        image = frame,
+        srcOffset = androidx.compose.ui.unit.IntOffset((frame.width - srcW) / 2, (frame.height - srcH) / 2),
+        srcSize = androidx.compose.ui.unit.IntSize(srcW, srcH),
+        dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
+    )
+}
+

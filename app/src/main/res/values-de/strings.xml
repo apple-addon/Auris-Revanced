@@ -1677,4 +1677,18 @@
     <string name="local_folders_added">%1$d Ordner hinzugefügt</string>
     <string name="local_folder_empty">Gerade keine Songs in diesem Ordner.</string>
     <string name="local_rescan">Erneut scannen</string>
+    <string name="motion_prefetch_cellular">Bewegte Cover über Mobilfunk vorladen</string>
+    <string name="motion_prefetch_cellular_subtitle">Lädt die bewegten Cover der nächsten Songs auch über mobile Daten vor, damit sie nach einem Sprung sofort starten. Verbraucht einige MB pro Song</string>
+    <string name="update_skip_this_one">Für dieses Update nicht mehr anzeigen</string>
+    <string name="notes_more">MEHR</string>
+    <string name="provider_combinations">Anbieter-Kombinationen</string>
+    <string name="provider_apple_addon_needed">Für diese Option muss das Apple-Add-on hinzugefügt und aktiviert sein. Hier klicken, um das Apple-Add-on zu erhalten, wenn du bereits ein aktives Apple-Music-Abo hast.</string>
+    <string name="eq_apple_addon_needed">Equalizer und Klangcharakter sind für Nutzer des Apple-Addons. Füge dein Apple-Addon hinzu, um sie zu verwenden; es darf ausgeschaltet bleiben. Hier klicken, um das Apple-Addon zu erhalten.</string>
+    <string name="provider_apple_addon_needed_link">Hier klicken</string>
+    <string name="provider_more_header">Mehr</string>
+    <string name="provider_combo_youtube_subtitle">Startseite, Seiten, Radio und Suche von YouTube Music und die Mediathek der App. Kein Apple-Music-Katalog; mit einem Apple-Music-Add-on können Titel trotzdem darüber mit Songtexten abgespielt werden.</string>
+    <string name="provider_combo_spotify_subtitle">Startseite, Seiten, Radio und Suche von Spotify und die Mediathek der App. Kein Apple-Music-Katalog; mit einem Apple-Music-Add-on können Titel trotzdem darüber mit Songtexten abgespielt werden.</string>
+    <string name="provider_combo_spotify_apple_subtitle">Startseite, Seiten und Radio von Spotify, mit der Apple-Music-Suche zuerst und der Apple-Music-Mediathek.</string>
+    <string name="provider_combo_apple_subtitle">Überall Apple Music: Startseite, Seiten, Radio, Suche und Mediathek. Spielt nur Apple-Music-Titel ab, außer was du aus Spotify- oder YouTube-Suchergebnissen auswählst.</string>
+    <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
 </resources>

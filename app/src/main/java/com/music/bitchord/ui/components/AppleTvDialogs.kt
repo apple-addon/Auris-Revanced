@@ -72,17 +72,23 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 /**
- * An Apple TV show's episode list.
+ * An Apple TV series' page, laid out as a film's ([AppleMovieSheet]): the
+ * picture, title and info line, Play and Library, the description, cast and
+ * crew, then the seasons and their episodes, then related titles.
  *
- * Episode rows start a playback session; unlike a [AppleMusicVideoDialog]
- * preview, these are the account's full episodes, protected by Widevine and
- * decrypted by the phone's own CDM.
+ * Episode rows start a playback session; these are the account's full
+ * episodes, protected by Widevine and decrypted by the phone's own CDM.
  */
 @Composable
 fun AppleTvShowDialog(
     state: UiState<AppleTvShow>,
     onDismiss: () -> Unit,
     onPlayEpisode: (AppleTvEpisode) -> Unit,
+    /** The series' own page (info, cast, related); null until it loads. */
+    about: com.music.bitchord.data.apple.AppleTvMovieDetail? = null,
+    isSaved: Boolean = false,
+    onToggleSaved: (() -> Unit)? = null,
+    onOpenRelated: ((com.music.bitchord.data.apple.AppleTvPlusItem) -> Unit)? = null,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -92,40 +98,58 @@ fun AppleTvShowDialog(
         ),
     ) {
         BackHandler(onBack = onDismiss)
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color(0xFF0B0B0C)),
-        ) {
-            when (state) {
-                is UiState.Loading -> Box(
-                    Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = Color.White)
-                }
+        when (state) {
+            is UiState.Loading -> Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF0B0B0C)),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(color = Color.White)
+            }
 
-                is UiState.Error -> TvDialogMessage(
+            is UiState.Error -> Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF0B0B0C)),
+            ) {
+                TvDialogMessage(
                     title = "Apple TV",
                     message = state.message,
                     onDismiss = onDismiss,
                 )
+            }
 
-                is UiState.Success -> TvEpisodeList(
-                    show = state.data,
-                    onDismiss = onDismiss,
-                    onPlayEpisode = onPlayEpisode,
-                )
+            is UiState.Success -> {
+                val show = state.data
+                val art = show.artworkURL ?: about?.artworkURL
+                TitleBackdrop(artworkUrl = art, key = show.id, onDismiss = onDismiss) {
+                    TvShowPage(
+                        show = show,
+                        about = about,
+                        artworkUrl = art,
+                        onDismiss = onDismiss,
+                        onPlayEpisode = onPlayEpisode,
+                        isSaved = isSaved,
+                        onToggleSaved = onToggleSaved,
+                        onOpenRelated = onOpenRelated,
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun TvEpisodeList(
+private fun TvShowPage(
     show: AppleTvShow,
+    about: com.music.bitchord.data.apple.AppleTvMovieDetail?,
+    artworkUrl: String?,
     onDismiss: () -> Unit,
     onPlayEpisode: (AppleTvEpisode) -> Unit,
+    isSaved: Boolean,
+    onToggleSaved: (() -> Unit)?,
+    onOpenRelated: ((com.music.bitchord.data.apple.AppleTvPlusItem) -> Unit)?,
 ) {
     val seasons = remember(show.id, show.episodes) {
         show.episodes.mapNotNull { it.seasonNumber }.distinct().sorted()
@@ -135,49 +159,48 @@ private fun TvEpisodeList(
         selectedSeason?.let { season -> show.episodes.filter { it.seasonNumber == season } }
             ?: show.episodes
     }
+    val title = show.title.ifBlank { about?.title.orEmpty() }.ifBlank { "Apple TV" }
+    val count = show.episodes.size
+    val episodeCount = when {
+        seasons.size > 1 -> "${seasons.size} seasons"
+        count == 1 -> "1 episode"
+        count > 1 -> "$count episodes"
+        else -> ""
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 96.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(bottom = 32.dp),
     ) {
-        item(key = "tv-show:header") {
-            Column(Modifier.padding(bottom = 14.dp)) {
-                show.artworkURL?.takeIf { it.isNotBlank() }?.let { artwork ->
-                    AsyncImage(
-                        model = artwork,
-                        contentDescription = show.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(190.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.06f)),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                }
-                if (show.description.isNotBlank()) {
-                    Text(
-                        text = show.description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.74f),
-                        maxLines = 5,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                show.episodes.firstOrNull()?.let { first ->
-                    Spacer(Modifier.height(14.dp))
-                    Button(onClick = { onPlayEpisode(first) }) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Play")
-                    }
-                }
-            }
+        item(key = "tv-show:hero") {
+            TitleHero(artworkUrl = artworkUrl, title = title, onDismiss = onDismiss)
+        }
+        item(key = "tv-show:heading") {
+            TitleHeading(
+                title = title,
+                info = about?.let { titleInfoLine(it, extra = episodeCount) } ?: episodeCount,
+            )
+        }
+        item(key = "tv-show:actions") {
+            TitleActions(
+                onPlay = show.episodes.firstOrNull()?.let { first -> { onPlayEpisode(first) } },
+                isSaved = isSaved,
+                onToggleSaved = onToggleSaved,
+            )
+        }
+        item(key = "tv-show:about") {
+            TitleAbout(show.description.ifBlank { about?.description.orEmpty() })
+        }
+        item(key = "tv-show:cast") {
+            TitleCastRow(about?.people.orEmpty())
+        }
+        item(key = "tv-show:episodes-title") {
+            TitleSectionTitle("Episodes")
         }
         if (seasons.size > 1) {
             item(key = "tv-show:seasons") {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 8.dp),
+                    contentPadding = PaddingValues(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 8.dp),
                 ) {
                     items(seasons, key = { season -> "tv-season:$season" }) { season ->
                         val selected = season == selectedSeason
@@ -188,7 +211,7 @@ private fun TvEpisodeList(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(
-                                    if (selected) Color.White else Color.White.copy(alpha = 0.14f),
+                                    if (selected) Color.White else Color.White.copy(alpha = 0.18f),
                                 )
                                 .clickable { selectedSeason = season }
                                 .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -197,57 +220,23 @@ private fun TvEpisodeList(
                 }
             }
         }
-        itemsIndexed(episodes, key = { _, episode -> episode.id }) { index, episode ->
-            val previous = episodes.getOrNull(index - 1)
-            if (previous == null || previous.seasonNumber != episode.seasonNumber) {
-                val season = episode.seasonNumber
-                Text(
-                    text = if (season != null) "Season $season" else "Episodes",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = if (index == 0) 0.dp else 22.dp, bottom = 10.dp),
-                )
+        items(episodes, key = { episode -> episode.id }) { episode ->
+            Box(Modifier.padding(horizontal = PAGE_GUTTER)) {
+                TvEpisodeRow(episode = episode, onClick = { onPlayEpisode(episode) })
             }
-            TvEpisodeRow(episode = episode, onClick = { onPlayEpisode(episode) })
         }
         if (show.episodes.isEmpty()) {
-            item {
+            item(key = "tv-show:no-episodes") {
                 Text(
                     text = "No episodes are available for this account.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.7f),
-                    modifier = Modifier.padding(top = 24.dp),
+                    modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 12.dp),
                 )
             }
         }
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color.Black.copy(alpha = 0.72f))
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = show.title.ifBlank { "Apple TV" },
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val count = show.episodes.size
-            Text(
-                text = if (count == 1) "1 episode" else "$count episodes",
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.66f),
-            )
-        }
-        IconButton(onClick = onDismiss) {
-            Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
+        item(key = "tv-show:related") {
+            TitleRelatedRow(about?.related.orEmpty(), onOpenRelated)
         }
     }
 }

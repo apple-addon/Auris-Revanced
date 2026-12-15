@@ -1634,4 +1634,18 @@
     <string name="local_folders_added">%1$d klasör eklendi</string>
     <string name="local_folder_empty">Bu klasörde şu anda şarkı yok.</string>
     <string name="local_rescan">Yeniden Tara</string>
+    <string name="motion_prefetch_cellular">Hareketli kapakları mobil veride hazırla</string>
+    <string name="motion_prefetch_cellular_subtitle">Sonraki şarkıların hareketli kapaklarını mobil veride de önceden yükler; atladığınızda hemen başlarlar. Şarkı başına birkaç MB kullanır</string>
+    <string name="update_skip_this_one">Bu güncelleme için bir daha gösterme</string>
+    <string name="notes_more">DAHA FAZLA</string>
+    <string name="provider_combinations">Sağlayıcı kombinasyonları</string>
+    <string name="provider_apple_addon_needed">Bu seçeneği kullanmak için Apple eklentisinin eklenmiş ve etkinleştirilmiş olması gerekir. Zaten etkin bir Apple Music aboneliğiniz varsa Apple eklentisini almak için buraya tıklayın.</string>
+    <string name="eq_apple_addon_needed">Ekolayzır ve ses karakteri, Apple eklentisi olan kullanıcılar içindir. Kullanmak için Apple eklentinizi ekleyin; kapalı kalabilir. Apple eklentisini almak için buraya tıklayın.</string>
+    <string name="provider_apple_addon_needed_link">buraya tıklayın</string>
+    <string name="provider_more_header">Daha fazla</string>
+    <string name="provider_combo_youtube_subtitle">YouTube Music ana sayfası, sayfaları, radyosu ve araması ile uygulamanın kendi arşivi. Apple Music kataloğu yok; bir Apple Music eklentisiyle şarkılar yine de oradan sözleriyle çalınabilir.</string>
+    <string name="provider_combo_spotify_subtitle">Spotify ana sayfası, sayfaları, radyosu ve araması ile uygulamanın kendi arşivi. Apple Music kataloğu yok; bir Apple Music eklentisiyle şarkılar yine de oradan sözleriyle çalınabilir.</string>
+    <string name="provider_combo_spotify_apple_subtitle">Spotify ana sayfası, sayfaları ve radyosu; önce Apple Music araması ve Apple Music arşivi.</string>
+    <string name="provider_combo_apple_subtitle">Her yerde Apple Music: ana sayfa, sayfalar, radyo, arama ve arşiv. Spotify veya YouTube arama sonuçlarından seçtikleriniz dışında yalnızca Apple Music parçalarını çalar.</string>
+    <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
 </resources>

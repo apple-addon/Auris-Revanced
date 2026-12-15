@@ -41,7 +41,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.lyrics.translationLanguageName
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.player.fullBleedArtworkAvailable
 import java.io.IOException
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -55,7 +54,6 @@ internal fun NowPlayingSettings(
     search: SettingsSearch,
     sheets: SettingsSheets,
     windowWidth: Dp,
-    onSpotifyCanvasAuth: () -> Unit,
     onLyricsSources: () -> Unit,
     onTranslationLanguage: () -> Unit,
 ) {
@@ -65,9 +63,7 @@ internal fun NowPlayingSettings(
     val animatedArtwork by AppSettings.animatedArtwork.collectAsStateWithLifecycle()
     val reducePlayerMotion by AppSettings.reducePlayerMotion.collectAsStateWithLifecycle()
     val canvasOverCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
-    val fullBleedArtwork by AppSettings.fullBleedArtwork.collectAsStateWithLifecycle()
-    val zoomOutAlbumArt by AppSettings.zoomOutAlbumArt.collectAsStateWithLifecycle()
-    val legacyMeshGradient by AppSettings.legacyMeshGradient.collectAsStateWithLifecycle()
+    val miniPlayerMotion by AppSettings.miniPlayerMotion.collectAsStateWithLifecycle()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsStateWithLifecycle()
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
@@ -75,12 +71,9 @@ internal fun NowPlayingSettings(
     val hideSongStatus by AppSettings.hideSongStatus.collectAsStateWithLifecycle()
     val textGlow by AppSettings.textGlow.collectAsStateWithLifecycle()
     val liveBlur by AppSettings.liveBlur.collectAsStateWithLifecycle()
-    val perfMonitor by AppSettings.perfMonitor.collectAsStateWithLifecycle()
+    val spotifyCanvasOn by AppSettings.spotifyCanvasEnabled.collectAsStateWithLifecycle()
+    val prioritizeSpotify by AppSettings.prioritizeSpotifyCanvas.collectAsStateWithLifecycle()
     val showNowPlayingLyrics by AppSettings.showNowPlayingLyrics.collectAsStateWithLifecycle()
-    val showNextTrackStatus by AppSettings.showNextTrackStatus.collectAsStateWithLifecycle()
-    val showUpgradeBadge by AppSettings.showUpgradeBadge.collectAsStateWithLifecycle()
-    val showLosslessBadge by AppSettings.showLosslessBadge.collectAsStateWithLifecycle()
-    val showHiResBadge by AppSettings.showHiResBadge.collectAsStateWithLifecycle()
     val transportSmoothness by AppSettings.transportSmoothness.collectAsStateWithLifecycle()
     val saveScope = rememberCoroutineScope()
     // Grouped and ordered by use: lyrics and cover art are what people come
@@ -170,28 +163,7 @@ internal fun NowPlayingSettings(
             )
         }
     }
-    SearchableSettingsGroup(search, SettingsCategory.NOW_PLAYING, header = "Cover art & background") {
-        // Left out where the player won't honour it: a window too wide for
-        // the player to fill and too narrow to stand a page beside it keeps
-        // the sleeve either way. A docked pane is a phone's width, so it does
-        // honour it — see [fullBleedArtworkAvailable].
-        if (fullBleedArtworkAvailable(windowWidth)) {
-            val fullScreenCoverArtTitle = stringResource(R.string.full_screen_cover_art)
-            row(fullScreenCoverArtTitle, "artwork", "player") {
-                SettingsRow(
-                    icon = Icons.Rounded.Fullscreen,
-                    title = fullScreenCoverArtTitle,
-                    subtitle = stringResource(R.string.full_screen_cover_art_subtitle),
-                    trailing = {
-                        SettingsSwitch(
-                            checked = fullBleedArtwork,
-                            onCheckedChange = AppSettings::setFullBleedArtwork,
-                        )
-                    },
-                    onClick = { AppSettings.setFullBleedArtwork(!fullBleedArtwork) },
-                )
-            }
-        }
+    SearchableSettingsGroup(search, SettingsCategory.NOW_PLAYING, header = "Cover art") {
         val animatedCoverArtTitle = stringResource(R.string.animated_cover_art)
         // Carries the keywords of the rows that only appear once it is on,
         // so searching "spotify" with animated covers switched off turns up
@@ -215,80 +187,49 @@ internal fun NowPlayingSettings(
         // plays, so on cellular this is not a one-time video cost but
         // that cost repeated on every loop — see AppSettings.canvasOverCellular.
         if (animatedCanvas) {
-            row("Reduce Now Playing Motion", "canvas", "motion", divided = false) {
-                SettingsSubRow(
+            row("Reduce Now Playing Motion", "canvas", "motion") {
+                SettingsRow(
                     title = "Reduce Now Playing Motion",
-                    checked = reducePlayerMotion,
-                    onCheckedChange = AppSettings::setReducePlayerMotion,
+                    trailing = { SettingsSwitch(checked = reducePlayerMotion, onCheckedChange = AppSettings::setReducePlayerMotion) },
+                    onClick = { AppSettings.setReducePlayerMotion(!reducePlayerMotion) },
+                )
+            }
+            row("Animated Cover in Mini Player", "canvas", "mini") {
+                SettingsRow(
+                    title = "Animated Cover in Mini Player",
+                    trailing = { SettingsSwitch(checked = miniPlayerMotion, onCheckedChange = AppSettings::setMiniPlayerMotion) },
+                    onClick = { AppSettings.setMiniPlayerMotion(!miniPlayerMotion) },
                 )
             }
             val coverCellularTitle = stringResource(R.string.animated_cover_cellular)
-            row(coverCellularTitle, "canvas", "cellular", divided = false) {
-                SettingsSubRow(
+            row(coverCellularTitle, "canvas", "cellular") {
+                SettingsRow(
                     title = coverCellularTitle,
-                    checked = canvasOverCellular,
-                    onCheckedChange = AppSettings::setCanvasOverCellular,
+                    trailing = { SettingsSwitch(checked = canvasOverCellular, onCheckedChange = AppSettings::setCanvasOverCellular) },
+                    onClick = { AppSettings.setCanvasOverCellular(!canvasOverCellular) },
                 )
             }
-            val spotifyCanvasTitle = stringResource(R.string.integrate_spotify_canvas)
-            row(spotifyCanvasTitle, "spotify", "canvas", divided = false) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onSpotifyCanvasAuth)
-                        .padding(start = ROW_INSET, end = ROW_INSET, top = 4.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = spotifyCanvasTitle,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Chevron()
-                }
+            val spotifyCanvasTitle = stringResource(R.string.spotify_canvas_enabled)
+            row(spotifyCanvasTitle, "spotify", "canvas") {
+                SettingsRow(
+                    title = spotifyCanvasTitle,
+                    trailing = { SettingsSwitch(checked = spotifyCanvasOn, onCheckedChange = AppSettings::setSpotifyCanvasEnabled) },
+                    onClick = { AppSettings.setSpotifyCanvasEnabled(!spotifyCanvasOn) },
+                )
+            }
+            if (spotifyCanvasOn) {
+                val prioritizeTitle = stringResource(R.string.prioritize_spotify_canvas)
+                row(prioritizeTitle, "spotify", "canvas", "priority") {
+                SettingsRow(
+                    title = prioritizeTitle,
+                    trailing = { SettingsSwitch(checked = prioritizeSpotify, onCheckedChange = AppSettings::setPrioritizeSpotifyCanvas) },
+                    onClick = { AppSettings.setPrioritizeSpotifyCanvas(!prioritizeSpotify) },
+                )
+            }
             }
         }
-        // The picture inside the card, rather than the card itself: the
-        // other way of looking at a cover that is cropped too tightly. A row
-        // of its own, because it is a choice about the picture and not about
-        // the treatment the picture sits in, and outside the full-bleed gate
-        // for the same reason: the player zooms the card's picture at every
-        // width, including the ones where full bleed is not offered.
-        val zoomOutAlbumArtTitle = stringResource(R.string.zoom_out_album_art)
-        row(zoomOutAlbumArtTitle, "artwork", "player", "zoom") {
-            SettingsRow(
-                icon = Icons.Rounded.ZoomOut,
-                title = zoomOutAlbumArtTitle,
-                subtitle = stringResource(R.string.zoom_out_album_art_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = zoomOutAlbumArt,
-                        onCheckedChange = AppSettings::setZoomOutAlbumArt,
-                    )
-                },
-                onClick = { AppSettings.setZoomOutAlbumArt(!zoomOutAlbumArt) },
-            )
-        }
-        val legacyMeshGradientTitle = stringResource(R.string.legacy_mesh_gradient)
-        row(legacyMeshGradientTitle, "background", "player") {
-            SettingsRow(
-                icon = Icons.Rounded.Gradient,
-                title = legacyMeshGradientTitle,
-                subtitle = stringResource(R.string.legacy_mesh_gradient_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = legacyMeshGradient,
-                        onCheckedChange = AppSettings::setLegacyMeshGradient,
-                    )
-                },
-                onClick = { AppSettings.setLegacyMeshGradient(!legacyMeshGradient) },
-            )
-        }
     }
-    SearchableSettingsGroup(search, SettingsCategory.NOW_PLAYING, header = "Look") {
+    SearchableSettingsGroup(search, SettingsCategory.NOW_PLAYING, header = "Player look") {
         val nowPlayingColorsTitle = stringResource(R.string.custom_now_playing)
         row(nowPlayingColorsTitle, "colour", "color", "buttons", "seekbar", "text", "lyrics", "artwork") {
             SettingsRow(
@@ -296,34 +237,6 @@ internal fun NowPlayingSettings(
                 title = nowPlayingColorsTitle,
                 subtitle = stringResource(R.string.custom_now_playing_help),
                 onClick = { sheets.showPlayerColors = true },
-            )
-        }
-        val textGlowTitle = stringResource(R.string.custom_text_glow)
-        row(textGlowTitle, "glow", "shadow", "text") {
-            SettingsRow(
-                icon = Icons.Rounded.AutoAwesome,
-                title = textGlowTitle,
-                subtitle = stringResource(R.string.custom_text_glow_help),
-                trailing = {
-                    SettingsSwitch(
-                        checked = textGlow,
-                        onCheckedChange = AppSettings::setTextGlow,
-                    )
-                },
-                onClick = { AppSettings.setTextGlow(!textGlow) },
-            )
-        }
-        val transportSmoothnessTitle = stringResource(R.string.custom_transport_smoothness)
-        row(transportSmoothnessTitle, "smoothness", "animation", "controls") {
-            SliderRow(
-                icon = Icons.Rounded.Tune,
-                title = transportSmoothnessTitle,
-                subtitle = stringResource(R.string.custom_transport_smoothness_help),
-                value = "${(transportSmoothness * 100).roundToInt()}%",
-                sliderValue = transportSmoothness,
-                onSliderValue = { AppSettings.setTransportSmoothness(it) },
-                valueRange = 0f..1f,
-                steps = 0,
             )
         }
         val hideVolumeBarTitle = stringResource(R.string.hide_volume_bar)
@@ -356,70 +269,34 @@ internal fun NowPlayingSettings(
                 onClick = { AppSettings.setHideSongStatus(!hideSongStatus) },
             )
         }
-    }
-    SearchableSettingsGroup(search, SettingsCategory.NOW_PLAYING, header = "Badges & status") {
-        val nextTrackStatusTitle = stringResource(R.string.custom_next_track_status)
-        row(nextTrackStatusTitle, "next track", "indicator", "status") {
-            SettingsRow(
-                icon = Icons.Rounded.PlayArrow,
-                title = nextTrackStatusTitle,
-                subtitle = stringResource(R.string.custom_next_track_status_help),
-                trailing = {
-                    SettingsSwitch(
-                        checked = showNextTrackStatus,
-                        onCheckedChange = AppSettings::setShowNextTrackStatus,
-                    )
-                },
-                onClick = { AppSettings.setShowNextTrackStatus(!showNextTrackStatus) },
-            )
-        }
-        val losslessBadgeTitle = stringResource(R.string.custom_lossless_badge)
-        row(losslessBadgeTitle, "lossless", "badge", "indicator") {
-            SettingsRow(
-                icon = Icons.Rounded.GraphicEq,
-                title = losslessBadgeTitle,
-                subtitle = stringResource(R.string.custom_lossless_badge_help),
-                trailing = {
-                    SettingsSwitch(
-                        checked = showLosslessBadge,
-                        onCheckedChange = AppSettings::setShowLosslessBadge,
-                    )
-                },
-                onClick = { AppSettings.setShowLosslessBadge(!showLosslessBadge) },
-            )
-        }
-        val hiresBadgeTitle = stringResource(R.string.custom_hires_badge)
-        row(hiresBadgeTitle, "hires", "hi-res", "badge", "indicator") {
-            SettingsRow(
-                icon = Icons.Rounded.GraphicEq,
-                title = hiresBadgeTitle,
-                subtitle = stringResource(R.string.custom_hires_badge_help),
-                trailing = {
-                    SettingsSwitch(
-                        checked = showHiResBadge,
-                        onCheckedChange = AppSettings::setShowHiResBadge,
-                    )
-                },
-                onClick = { AppSettings.setShowHiResBadge(!showHiResBadge) },
-            )
-        }
-        val upgradeBadgeTitle = stringResource(R.string.custom_upgrade_badge)
-        row(upgradeBadgeTitle, "upgrade", "badge", "indicator") {
+        val textGlowTitle = stringResource(R.string.custom_text_glow)
+        row(textGlowTitle, "glow", "shadow", "text") {
             SettingsRow(
                 icon = Icons.Rounded.AutoAwesome,
-                title = upgradeBadgeTitle,
-                subtitle = stringResource(R.string.custom_upgrade_badge_help),
+                title = textGlowTitle,
+                subtitle = stringResource(R.string.custom_text_glow_help),
                 trailing = {
                     SettingsSwitch(
-                        checked = showUpgradeBadge,
-                        onCheckedChange = AppSettings::setShowUpgradeBadge,
+                        checked = textGlow,
+                        onCheckedChange = AppSettings::setTextGlow,
                     )
                 },
-                onClick = { AppSettings.setShowUpgradeBadge(!showUpgradeBadge) },
+                onClick = { AppSettings.setTextGlow(!textGlow) },
             )
         }
-    }
-    SearchableSettingsGroup(search, SettingsCategory.NOW_PLAYING, header = "Performance") {
+        val transportSmoothnessTitle = stringResource(R.string.custom_transport_smoothness)
+        row(transportSmoothnessTitle, "smoothness", "animation", "controls") {
+            SliderRow(
+                icon = Icons.Rounded.Tune,
+                title = transportSmoothnessTitle,
+                subtitle = stringResource(R.string.custom_transport_smoothness_help),
+                value = "${(transportSmoothness * 100).roundToInt()}%",
+                sliderValue = transportSmoothness,
+                onSliderValue = { AppSettings.setTransportSmoothness(it) },
+                valueRange = 0f..1f,
+                steps = 0,
+            )
+        }
         val liveBlurTitle = stringResource(R.string.custom_live_blur)
         row(liveBlurTitle, "blur", "artwork", "player", "battery") {
             SettingsRow(
@@ -434,67 +311,6 @@ internal fun NowPlayingSettings(
                 },
                 onClick = { AppSettings.setLiveBlur(!liveBlur) },
             )
-        }
-        val perfMonitorTitle = stringResource(R.string.perf_monitor)
-        row(perfMonitorTitle, "performance", "cpu", "debug", "log") {
-            SettingsRow(
-                icon = Icons.Rounded.Speed,
-                title = perfMonitorTitle,
-                subtitle = stringResource(R.string.perf_monitor_help),
-                trailing = {
-                    SettingsSwitch(
-                        checked = perfMonitor,
-                        onCheckedChange = AppSettings::setPerfMonitor,
-                    )
-                },
-                onClick = { AppSettings.setPerfMonitor(!perfMonitor) },
-            )
-        }
-        if (perfMonitor) {
-            // Collected only while the monitor is on: with it off the reading
-            // is a constant zero and the row it feeds is not shown.
-            val perfCpu by com.music.bitchord.perf.PerfMonitor.cpuPercent.collectAsStateWithLifecycle()
-            row(
-                stringResource(R.string.perf_save_log),
-                "performance",
-                "log",
-                "save",
-            ) {
-                SettingsRow(
-                    icon = Icons.Rounded.FileDownload,
-                    title = stringResource(R.string.perf_save_log),
-                    subtitle = stringResource(
-                        R.string.perf_save_log_help,
-                        perfCpu.roundToInt(),
-                    ),
-                    onClick = {
-                        // Writing the report is file I/O, so not on the main
-                        // thread; the toast with its path waits for it.
-                        //
-                        // A failed write (a full disk, storage that went away)
-                        // is said in the toast rather than thrown out of the
-                        // coroutine. Only IOException is caught: anything else
-                        // is a bug, and is still thrown.
-                        saveScope.launch {
-                            val message = try {
-                                withContext(Dispatchers.IO) {
-                                    com.music.bitchord.perf.PerfMonitor.save(context)
-                                }.absolutePath
-                            } catch (e: IOException) {
-                                context.getString(
-                                    R.string.perf_save_log_failed,
-                                    e.message ?: context.getString(R.string.unknown_error),
-                                )
-                            }
-                            android.widget.Toast.makeText(
-                                context,
-                                message,
-                                android.widget.Toast.LENGTH_LONG,
-                            ).show()
-                        }
-                    },
-                )
-            }
         }
     }
 }

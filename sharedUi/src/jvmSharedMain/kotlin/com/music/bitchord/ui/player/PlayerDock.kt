@@ -205,6 +205,7 @@ class PlayerDock {
 
     /** The panel is gone; the next open captures the pill where it then is. */
     fun endPanelTravel() {
+        panelFade = 1f
         lockedPill = null
         lockedTravel = null
     }
@@ -239,12 +240,32 @@ class PlayerDock {
         windowOrigin = origin
         originW = coordinates.size.width
         originH = coordinates.size.height
+        if (!panelShown) movedSinceShown = false
         panelShown = true
     }
+
+    /**
+     * Whether the sheet has left the bar since the panel came up. Until it
+     * has, nothing of the player's is drawn over the bar yet, so the bar's
+     * own cover stays: hiding it the moment the panel was placed left the
+     * thumbnail blank for ~0.3 s on every tap, before the sheet had moved
+     * (2026-12-13, user's recordings). Set by [trackMovement].
+     */
+    private var movedSinceShown by mutableStateOf(false)
+
+    /** Watches for the sheet's first movement; run once, where the panel is hosted. */
+    suspend fun trackMovement() {
+        androidx.compose.runtime.snapshotFlow { panelShown && openFraction() > 0f }
+            .collect { if (it) movedSinceShown = true }
+    }
+
+    /** The panel's own opacity: 1, until a landed close fades it off the bar. */
+    var panelFade by mutableFloatStateOf(1f)
 
     /** The pill comes back. Called as the panel goes, not after it has. */
     fun releasePanel() {
         panelShown = false
+        movedSinceShown = false
     }
 
     private fun panelProgress(pill: Rect): Float =
@@ -343,7 +364,9 @@ class PlayerDock {
     // row shows a cover of its own, and at the end of a close — the player at
     // the bottom but not yet gone — it was a second cover beside the one
     // flying in.
-    private val coversMiniArtState = derivedStateOf { attached && (openFraction() > 0f || panelShown) }
+    private val coversMiniArtState = derivedStateOf {
+        attached && (openFraction() > 0f || (panelShown && movedSinceShown))
+    }
 }
 
 /** How long one measurement of the mini pill stands, in nanoseconds: under a frame. */

@@ -237,7 +237,7 @@ object LyricsRepository {
         get: suspend (String) -> String?,
     ): List<LyricLine>? {
         val found = when (source) {
-            LyricsSource.APPLE_MUSIC -> appleProvider?.invoke(videoId)
+            LyricsSource.APPLE_MUSIC -> appleProvider?.invoke(videoId, title, artist)
             LyricsSource.LRC_RED -> LrcRed.lyrics(title, artist, durationMs, isrc, get)
             LyricsSource.BETTER_LYRICS -> BetterLyrics.lyrics(title, artist, durationMs, album)
             LyricsSource.BETTER_LYRICS_PORTATO -> BetterLyrics.portato(title, artist, durationMs, album)
@@ -298,7 +298,11 @@ object LyricsRepository {
      * and the repository asks it like any other source.  The hook keeps the
      * shared lyrics engine free of an app/addon dependency.
      */
-    var appleProvider: (suspend (String) -> List<LyricLine>?)? = null
+    /**
+     * Apple's lyrics for a song: by its own Apple id, or by the Apple copy
+     * that played a song from another catalogue (videoId, title, artist).
+     */
+    var appleProvider: (suspend (String, String, String) -> List<LyricLine>?)? = null
 
     var extensionProvider: ExtensionProvider? = null
 

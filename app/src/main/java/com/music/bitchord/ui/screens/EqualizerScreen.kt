@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -92,6 +93,20 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EqualizerScreen(
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
+    val member by com.music.bitchord.data.apple.AppleManifestLocator.membership.collectAsStateWithLifecycle()
+    if (member == com.music.bitchord.data.apple.AppleManifestLocator.Access.NONE) {
+        com.music.bitchord.ui.reference.PawsLockedContent(modifier.fillMaxSize().padding(contentPadding))
+    } else {
+        EqualizerContent(contentPadding, modifier)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EqualizerContent(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {

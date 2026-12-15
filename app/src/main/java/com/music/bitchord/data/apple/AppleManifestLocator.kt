@@ -5,6 +5,8 @@ import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.sources.addon.AddonClient
 import com.music.bitchord.data.sources.addon.AddonManifest
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
@@ -66,6 +68,7 @@ object AppleManifestLocator {
         // that way, and answering "not installed" left Home without Apple's
         // shelves until the app was restarted. Unknown, not no.
         lastInstalled = if (found == null && unreachable) null else found != null
+        installed.value = lastInstalled
         found
     }
 
@@ -101,6 +104,12 @@ object AppleManifestLocator {
     fun isInstalledKnown(): Boolean? = lastInstalled
 
     /**
+     * [isInstalledKnown], observable: null until the first lookup, or while
+     * the addons cannot be reached. The Apple look switches follow it.
+     */
+    val installed = kotlinx.coroutines.flow.MutableStateFlow<Boolean?>(null)
+
+    /**
      * Whether [configId] is the installed Apple Music manifest's own id.
      *
      * The answer is what tells the resolver that a track's id is an Apple
@@ -121,6 +130,228 @@ object AppleManifestLocator {
         val base = baseUrl() ?: return null
         val manifest = client(base).manifest().getOrNull() ?: return null
         return base to manifest
+    }
+
+    /**
+     * The servers the Apple combinations trust: the Auris addon's own. Its
+     * gate returns the manifest only for a known, paid account (401 for an
+     * unknown token, 402 without a paid slot), so a fresh 200 from it is the
+     * server's own word that this listener's addon is real (2026-12-15, user).
+     */
+    private val OWN_HOSTS = setOf(
+        "music.csproject.org",
+        "apple-addon.duckdns.org",
+        "addon-utility.csproject.org",
+        "addon-utility.duckdns.org",
+    )
+
+    /** Whether [baseUrl] is on one of the Auris addon's own servers. */
+    fun isOwnHost(baseUrl: String): Boolean =
+        runCatching { java.net.URI(baseUrl.trim()).host?.lowercase() }.getOrNull() in OWN_HOSTS
+
+    /**
+     * Whether an Auris addon is in the phone's list and switched on — no
+     * network, so it answers the moment one is removed.
+     */
+    fun ownAddonInstalled(configs: List<com.music.bitchord.data.sources.SourceConfig> = SourceRegistry.configs.value): Boolean =
+        configs.any { it.kind == SourceKind.ADDON && it.enabled && isOwnHost(it.baseUrl) }
+
+    /** What the Apple choices may show. */
+    enum class Access {
+        /** No Auris addon switched on, or its server said no. Locked. */
+        NONE,
+
+        /** One is there and its server has never answered yet. Shown as usual; a tap waits for the answer. */
+        CHECKING,
+
+        /** The server confirmed this very addon, now or on an earlier run. */
+        READY,
+    }
+
+    internal enum class Verdict { CONFIRMED, REFUSED, UNREACHABLE }
+
+    /**
+     * Whether the Apple combinations and looks are usable, known before any
+     * screen asks. The server's last yes is remembered across launches and
+     * asked for again in the background, so the Providers page and sheet open
+     * in their final state. They used to open locked and unlock when the
+     * server answered, every time (2026-12-15, user).
+     */
+    val access = kotlinx.coroutines.flow.MutableStateFlow(Access.CHECKING)
+
+    /**
+     * Whether this listener has the Auris Apple addon at all, switched on or
+     * off. It unlocks what is made for them but does not need the catalogue:
+     * the EQ hub, Sound Character and the Apple looks (2026-12-15, user).
+     */
+    val membership = kotlinx.coroutines.flow.MutableStateFlow(Access.CHECKING)
+
+    /** False only when it is known: no Auris addon, or its server refused it. */
+    val memberFeatures: Boolean get() = membership.value != Access.NONE
+
+    private const val RECHECK_MS = 6 * 60 * 60_000L
+
+    @Volatile
+    private var lastAskedAt = 0L
+
+    private const val KEY_CONFIRMED = "confirmed"
+    private var prefs: android.content.SharedPreferences? = null
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private val verifying = kotlinx.coroutines.sync.Mutex()
+
+    /** Fingerprints, never addresses: an address carries the listener's token. */
+    @Volatile
+    private var confirmed: Set<String> = emptySet()
+
+    @Volatile
+    private var refused: Set<String> = emptySet()
+
+    @Volatile
+    private var asked: Set<String>? = null
+
+    /** The Apple addon address the server last confirmed, or null. */
+    @Volatile
+    var verifiedBaseUrl: String? = null
+        private set
+
+    fun init(context: android.content.Context) {
+        val stored = context.getSharedPreferences("apple_addon_access", android.content.Context.MODE_PRIVATE)
+        prefs = stored
+        confirmed = stored.getStringSet(KEY_CONFIRMED, null)?.toSet().orEmpty()
+    }
+
+    internal fun ownAddons(
+        configs: List<com.music.bitchord.data.sources.SourceConfig>,
+        evenOff: Boolean = false,
+    ): List<String> = configs
+        .filter { it.kind == SourceKind.ADDON && (it.enabled || evenOff) && isOwnHost(it.baseUrl) }
+        .map { it.baseUrl }
+
+    internal fun fingerprint(baseUrl: String): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest(baseUrl.trim().trimEnd('/').toByteArray())
+            .joinToString("") { "%02x".format(it) }
+
+    internal fun accessFor(addons: List<String>, confirmed: Set<String>, refused: Set<String>): Access {
+        val prints = addons.map(::fingerprint)
+        return when {
+            prints.any { it in confirmed } -> Access.READY
+            prints.all { it in refused } -> Access.NONE
+            else -> Access.CHECKING
+        }
+    }
+
+    /**
+     * What an answer means. Only the server itself can refuse: no network, a
+     * busy or a broken server says nothing about the addon.
+     */
+    internal fun verdictFor(code: Int, isApple: Boolean): Verdict = when (code) {
+        200 -> if (isApple) Verdict.CONFIRMED else Verdict.REFUSED
+        401, 402, 403, 404, 410 -> Verdict.REFUSED
+        else -> Verdict.UNREACHABLE
+    }
+
+    private fun publish(configs: List<com.music.bitchord.data.sources.SourceConfig>) {
+        val addons = ownAddons(configs)
+        verifiedBaseUrl = addons.firstOrNull { fingerprint(it) in confirmed }
+        access.value = accessFor(addons, confirmed, refused)
+        membership.value = accessFor(ownAddons(configs, evenOff = true), confirmed, refused)
+    }
+
+    /**
+     * The addon list was read or changed. Settles [access] from what is known,
+     * at once, and asks the server in the background when the Auris addons are
+     * not the ones it was last asked about (so once per launch, too).
+     */
+    fun onSourcesChanged(configs: List<com.music.bitchord.data.sources.SourceConfig>) {
+        publish(configs)
+        val addons = ownAddons(configs, evenOff = true).toSet()
+        if (addons == asked) return
+        asked = addons
+        if (addons.isNotEmpty()) scope.launch { verifyWithServer() }
+    }
+
+    /**
+     * Asks again in the background if the server has not been reached yet, or
+     * last answered a while ago: music can keep one launch alive for days.
+     */
+    fun recheck() {
+        val member = membership.value
+        val stale = member == Access.READY && System.currentTimeMillis() - lastAskedAt > RECHECK_MS
+        if (member == Access.CHECKING || stale) scope.launch { verifyWithServer() }
+    }
+
+    /**
+     * Asks the server, bypassing every saved copy, whether the installed Apple
+     * addon is a real Auris one: an addon on one of [OWN_HOSTS] whose manifest
+     * answers 200 and is Apple's. A switched-off one is asked about too, for
+     * [membership]; the Spotify + Apple and Apple Music combinations still
+     * need it on. Returns whether those are unlocked.
+     */
+    suspend fun verifyWithServer(): Boolean = withContext(Dispatchers.IO) {
+        verifying.withLock {
+            val json = kotlinx.serialization.json.Json {
+                isLenient = true
+                ignoreUnknownKeys = true
+                explicitNulls = false
+                coerceInputValues = true
+            }
+            val client = com.music.bitchord.data.Http.client.newBuilder()
+                .callTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+            lastAskedAt = System.currentTimeMillis()
+            for (base in ownAddons(SourceRegistry.configs.value, evenOff = true)) {
+                val verdict = runCatching {
+                    val request = okhttp3.Request.Builder()
+                        .url(AddonClient.manifestUrl(base))
+                        .header("Accept", "application/json")
+                        .header("Cache-Control", "no-cache")
+                        .build()
+                    client.newCall(request).execute().use { response ->
+                        val body = if (response.code == 200) response.body?.string().orEmpty() else ""
+                        verdictFor(
+                            response.code,
+                            response.code == 200 &&
+                                AppleManifest.detect(json.decodeFromString(AddonManifest.serializer(), body)),
+                        )
+                    }
+                }.getOrDefault(Verdict.UNREACHABLE)
+                val print = fingerprint(base)
+                when (verdict) {
+                    Verdict.CONFIRMED -> {
+                        confirmed = confirmed + print
+                        refused = refused - print
+                    }
+                    Verdict.REFUSED -> {
+                        confirmed = confirmed - print
+                        refused = refused + print
+                    }
+                    Verdict.UNREACHABLE -> Unit
+                }
+            }
+            prefs?.edit()?.putStringSet(KEY_CONFIRMED, confirmed)?.apply()
+            publish(SourceRegistry.configs.value)
+            access.value == Access.READY
+        }
+    }
+
+    /**
+     * Whether the addon the server confirmed is still installed and switched
+     * on — answered from the phone's own list, with no network, so a removal
+     * is seen the moment it happens.
+     */
+    fun verifiedStillInstalled(configs: List<com.music.bitchord.data.sources.SourceConfig> = SourceRegistry.configs.value): Boolean {
+        val base = verifiedBaseUrl ?: return false
+        return configs.any { it.kind == SourceKind.ADDON && it.enabled && it.baseUrl == base }
+    }
+
+    /** Called when the confirmed addon is removed or switched off. */
+    fun forgetRemoved() {
+        verifiedBaseUrl = null
+        cachedBaseUrl = null
+        cachedAt = 0L
+        lastInstalled = false
+        installed.value = false
     }
 
     /** Forgets the cached answer, so the next question asks the addons again. */

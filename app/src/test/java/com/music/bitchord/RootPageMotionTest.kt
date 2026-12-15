@@ -33,4 +33,22 @@ class RootPageMotionTest {
         // Only the most recent pair is needed to choose the next direction.
         assertEquals(-1, motion.advance("page-99"))
     }
+
+    @Test
+    fun backPastAnInterveningPageStillPops() {
+        val motion = RootPageMotion(isRoot = { it.startsWith("tab:") })
+        motion.advance("tab:0")
+        motion.advance("menu")
+        assertEquals(1, motion.advance("settings"))
+        assertEquals(-1, motion.advance("tab:0"))
+    }
+
+    @Test
+    fun arrivingOnATabFromAPushedPageIsAReturn() {
+        val motion = RootPageMotion(isRoot = { it.startsWith("tab:") })
+        motion.advance("settings")
+        assertEquals(-1, motion.advance("tab:0"))
+        // A tab to another tab is not a return.
+        assertEquals(1, motion.advance("tab:1"))
+    }
 }

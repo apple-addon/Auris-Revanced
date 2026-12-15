@@ -7,6 +7,7 @@ import com.music.bitchord.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import android.os.SystemClock.uptimeMillis
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -29,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -69,7 +71,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.offset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import com.music.bitchord.data.model.ROW_ART_PX
+import com.music.bitchord.data.model.MINI_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.AppSettings
@@ -300,6 +302,10 @@ interface MiniPlayerPull {
  * Track swipes wait until the finger lifts, so one long gesture never skips
  * more than one item.
  */
+/** A pull shorter and quicker than these is a tap that moved: it opens the player. */
+private val TAP_LIKE_PULL = 32.dp
+private const val TAP_LIKE_PULL_MS = 300L
+
 @Composable
 internal fun Modifier.miniPlayerGestures(
     pull: MiniPlayerPull?,
@@ -325,6 +331,7 @@ internal fun Modifier.miniPlayerGestures(
     return pointerInput(Unit) {
         val trackThreshold = TRACK_SWIPE_THRESHOLD.toPx()
         val liftEase = PULL_LIFT_EASE.toPx()
+        val tapPull = TAP_LIKE_PULL.toPx()
         val maxVelocity = viewConfiguration.maximumFlingVelocity
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
@@ -386,8 +393,18 @@ internal fun Modifier.miniPlayerGestures(
                 target.drag(delta)
                 lift.floatValue = pullLift(pulled, liftEase)
             }
+            // A tap whose finger drifted up past the slop is still a tap: a
+            // short, quick "pull" fell short on release and the player sank
+            // back, so the bar looked as if it had refused to open. Anything
+            // that brief and that small opens, as the tap it was meant to be.
+            val tapLike = finished && pulled < tapPull &&
+                (uptimeMillis() - down.uptimeMillis) < TAP_LIKE_PULL_MS
             target.release(
-                if (finished) tracker.calculateVelocity().y.coerceIn(-maxVelocity, maxVelocity) else 0f,
+                when {
+                    tapLike -> -maxVelocity
+                    finished -> tracker.calculateVelocity().y.coerceIn(-maxVelocity, maxVelocity)
+                    else -> 0f
+                },
             )
             // Let go, the bar springs home: under the player on its way up, or
             // in full view if the pull fell short and the player went back.
@@ -510,6 +527,7 @@ fun MiniPlayer(
     // Apple: 32dp buttons (mini_player_button_size), 8dp apart.
     val glyphSlot = if (apple) 32.dp else GLYPH_SLOT
     val glyphSize = if (apple) 28.dp else GLYPH_SIZE
+    val liveRadio = song.radioKind == "live"
     Box(
         modifier = modifier
             .padding(horizontal = BAR_GUTTER)
@@ -551,17 +569,22 @@ fun MiniPlayer(
                 .miniArtPadding(art),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AsyncImage(
-                model = rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX),
-                contentDescription = null,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier
+            androidx.compose.foundation.layout.Box(
+                Modifier
                     .size(art.size)
                     .playerDockArt(dock, art.corner)
                     .clip(art.shape)
                     .thumbnailBorder(art.shape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
-            )
+            ) {
+                AsyncImage(
+                    model = rememberRemoteArtworkUrl(song)?.artworkAt(MINI_ART_PX),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+                MiniArtClip(song, isPlaying, Modifier.matchParentSize()) { dock?.coversMiniArt == true }
+            }
             Spacer(Modifier.width(art.gap))
             // The bar's title, reported for the handover: the player's own
             // title flies here when the sheet closes, and lands on these words
@@ -621,6 +644,7 @@ fun MiniPlayer(
                         isPlaying = isPlaying,
                         tint = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(glyphSize).pressFeedback(playPress),
+                        live = liveRadio,
                     )
                 }
             }
@@ -633,14 +657,15 @@ fun MiniPlayer(
                     haptics.play(Haptic.SkipNext)
                     onNext()
                 },
-                enabled = !controlsLocked,
+                // Nothing to skip to on a live station: faded, as Apple's.
+                enabled = !controlsLocked && !liveRadio,
                 modifier = Modifier.size(glyphSlot),
                 interactionSource = nextPress,
             ) {
                 Box(Modifier.pressFeedback(nextPress)) {
                     MiniPlayerNextGlyph(
                         tint = MaterialTheme.colorScheme.onBackground
-                            .copy(alpha = if (controlsLocked) 0.3f else 1f),
+                            .copy(alpha = if (controlsLocked || liveRadio) 0.3f else 1f),
                     )
                 }
             }
@@ -670,7 +695,25 @@ internal fun MiniPlayerNextGlyph(tint: Color) {
 
 /** Shared play/pause morph for every mini-player presentation. */
 @Composable
-internal fun MiniPlayPauseGlyph(isPlaying: Boolean, tint: Color, modifier: Modifier = Modifier) {
+internal fun MiniPlayPauseGlyph(
+    isPlaying: Boolean,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    /**
+     * A live station stops rather than pauses, as in the full player: there
+     * is no "where it was" to resume.
+     */
+    live: Boolean = false,
+) {
+    if (live && isPlaying) {
+        Icon(
+            imageVector = Icons.Rounded.Stop,
+            contentDescription = stringResource(R.string.pause),
+            tint = tint,
+            modifier = modifier,
+        )
+        return
+    }
     val motionMode by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
     val pause by animateFloatAsState(
         targetValue = if (isPlaying) 1f else 0f,

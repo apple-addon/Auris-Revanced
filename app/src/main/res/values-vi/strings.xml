@@ -1593,4 +1593,18 @@
     <string name="local_folders_added">Đã thêm %1$d thư mục</string>
     <string name="local_folder_empty">Hiện không có bài hát nào trong thư mục này.</string>
     <string name="local_rescan">Quét lại</string>
+    <string name="motion_prefetch_cellular">Chuẩn bị ảnh bìa động khi dùng dữ liệu di động</string>
+    <string name="motion_prefetch_cellular_subtitle">Tải trước ảnh bìa động của các bài tiếp theo cả khi dùng dữ liệu di động, để chúng phát ngay khi chuyển bài. Dùng vài MB mỗi bài</string>
+    <string name="update_skip_this_one">Không hiển thị lại cho bản cập nhật này</string>
+    <string name="notes_more">THÊM</string>
+    <string name="provider_combinations">Kết hợp nhà cung cấp</string>
+    <string name="provider_apple_addon_needed">Bạn cần thêm và bật tiện ích bổ sung Apple để dùng tùy chọn này. Nhấn vào đây để nhận tiện ích bổ sung Apple nếu bạn đã có gói đăng ký Apple Music đang hoạt động.</string>
+    <string name="eq_apple_addon_needed">Bộ chỉnh âm và đặc tính âm thanh dành cho người dùng tiện ích Apple. Hãy thêm tiện ích Apple của bạn để sử dụng; tiện ích có thể vẫn tắt. Nhấn vào đây để nhận tiện ích Apple.</string>
+    <string name="provider_apple_addon_needed_link">Nhấn vào đây</string>
+    <string name="provider_more_header">Thêm</string>
+    <string name="provider_combo_youtube_subtitle">Trang chủ, các trang, radio và tìm kiếm của YouTube Music cùng thư viện riêng của ứng dụng. Không có danh mục Apple Music; với tiện ích bổ sung Apple Music, bài hát vẫn có thể phát từ đó kèm lời.</string>
+    <string name="provider_combo_spotify_subtitle">Trang chủ, các trang, radio và tìm kiếm của Spotify cùng thư viện riêng của ứng dụng. Không có danh mục Apple Music; với tiện ích bổ sung Apple Music, bài hát vẫn có thể phát từ đó kèm lời.</string>
+    <string name="provider_combo_spotify_apple_subtitle">Trang chủ, các trang và radio của Spotify, ưu tiên tìm kiếm Apple Music và thư viện Apple Music.</string>
+    <string name="provider_combo_apple_subtitle">Apple Music ở mọi nơi: trang chủ, các trang, radio, tìm kiếm và thư viện. Chỉ phát bài hát của Apple Music, trừ những bài bạn chọn từ kết quả tìm kiếm Spotify hoặc YouTube.</string>
+    <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
 </resources>

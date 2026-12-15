@@ -92,7 +92,7 @@
     <string name="artists">Artists</string>
     <string name="albums">Albums</string>
     <string name="no_album_metadata">None of these tracks say what album they are from.</string>
-    <string name="search_empty">Search millions of songs on YouTube Music.</string>
+    <string name="search_empty">Search millions of songs, albums and artists.</string>
     <string name="recent_searches">Recent searches</string>
     <string name="clear">Clear</string>
     <string name="search_hint">Artists, Songs, Lyrics and more</string>
@@ -153,13 +153,23 @@
     <string name="home_provider_youtube_subtitle">YouTube Music\'s own home and catalogue, and its feed for Flow.</string>
     <string name="home_provider_restart">Appix will restart to apply this.</string>
     <string name="settings_category_provider">Providers</string>
-    <string name="provider_footer">The three axes are independent: any mix of them works. Apple is read through an installed Apple Music manifest, never from inside the app.</string>
+    <string name="provider_footer">Each choice sets the look, Home, search and library together. Changing it restarts the app. The Apple choices need your Apple Music addon.</string>
+    <string name="provider_combinations">Provider combinations</string>
+    <string name="provider_apple_addon_needed">You need the Apple addon added and enabled to use this option. Click here to get the Apple addon if you already have an active Apple Music subscription.</string>
+    <string name="eq_apple_addon_needed">The equalizer and sound character are for Apple addon users. Add your Apple addon to use them; it can stay switched off. Click here to get the Apple addon.</string>
+    <string name="provider_apple_addon_needed_link">Click here</string>
+    <string name="provider_more_header">More</string>
+    <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
+    <string name="provider_combo_youtube_subtitle">YouTube Music\'s Home, pages, radio, search and the app\'s own library. No Apple Music catalogue; with an Apple Music addon, songs can still play from it with its lyrics.</string>
+    <string name="provider_combo_spotify_subtitle">Spotify\'s Home, pages, radio, search and the app\'s own library. No Apple Music catalogue; with an Apple Music addon, songs can still play from it with its lyrics.</string>
+    <string name="provider_combo_spotify_apple_subtitle">Spotify\'s Home, pages and radio, with Apple Music search first and the Apple Music library.</string>
+    <string name="provider_combo_apple_subtitle">Apple Music everywhere: Home, pages, radio, search and library. Plays only Apple Music tracks, apart from what you pick from Spotify or YouTube search results.</string>
     <string name="provider_apple_master">Apple Music everywhere</string>
     <string name="provider_apple_master_subtitle">Points the look, the recommendations and the catalogue at Apple Music in one tap.</string>
     <string name="provider_axis_ui">Appearance</string>
-    <string name="provider_axis_ui_subtitle">Which catalogue\'s design the screens wear. The outer look only.</string>
+    <string name="provider_axis_ui_subtitle">Which service\'s design the screens wear, and whose Home, New and Radio pages they show.</string>
     <string name="provider_axis_recommendation">Recommendations</string>
-    <string name="provider_axis_recommendation_subtitle">Which algorithm builds Home, Flow and Autoplay. What is suggested, not where it comes from.</string>
+    <string name="provider_axis_recommendation_subtitle">Which service picks the songs Autoplay adds after your queue. Nothing else changes.</string>
     <string name="provider_axis_source">Source</string>
     <string name="provider_axis_source_subtitle">Where songs, metadata, lyrics and artwork come from — and which catalogue id a track is known by.</string>
     <string name="provider_apple">Apple Music</string>
@@ -1508,6 +1518,8 @@
     <string name="liquid_glass_haptics">Liquid glass haptics</string>
     <string name="liquid_glass_haptics_subtitle">Haptic buzz on glass nav, toggles, sliders and menus</string>
     <string name="hide_status_bar_in_player">Hide status bar in player</string>
+    <string name="motion_prefetch_cellular">Ready motion art on mobile data</string>
+    <string name="motion_prefetch_cellular_subtitle">Loads the next songs\' moving covers ahead on mobile data too, so they start at once after a skip. Uses a few MB per song</string>
     <string name="hide_status_bar_in_player_subtitle">Hides the clock, battery and notification icons while the main player is open</string>
     <string name="upgrade_quality_started">Looking for a better copy…</string>
     <string name="upgrade_quality_offline">Offline mode is on — upgrades need the network</string>
@@ -1529,4 +1541,6 @@
     <string name="auris_pass_since">MEMBER SINCE</string>
     <string name="auris_pass_device">THIS DEVICE</string>
     <string name="auris_pass_unnamed">Appix listener</string>
+    <string name="update_skip_this_one">Don’t show again for this update</string>
+    <string name="notes_more">MORE</string>
 </resources>

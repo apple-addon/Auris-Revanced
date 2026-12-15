@@ -1,11 +1,15 @@
 package com.music.bitchord.data.canvas
 
+import com.music.bitchord.data.apple.AppleSongMotion
+
 import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /**
@@ -56,11 +60,101 @@ object CanvasRepository {
             size > CACHE_SIZE
     }
 
-    // Skipping through a queue fires a lookup per track. Serialising them
-    // keeps three providers' worth of requests off the wire at once, and means
-    // a track that was already resolved by the time its turn comes up is
-    // answered from the cache instead of fetched again.
-    private val lock = Mutex()
+    // One lookup per track at a time, so a track asked for twice (the
+    // player and the read-ahead) is fetched once and the second is answered
+    // from the cache. It used to be one lock for every track: a run of skips
+    // queued each skipped track's whole provider chain ahead of the one
+    // landed on (5.5 s to its clip), and the next song's read-ahead held up
+    // the song on screen. A small cap still keeps a burst off the wire.
+    private val keyLocks = HashMap<String, Mutex>()
+    private val inFlight = kotlinx.coroutines.sync.Semaphore(LOOKUPS_AT_ONCE)
+    private const val LOOKUPS_AT_ONCE = 3
+
+    private fun lockFor(key: String): Mutex = synchronized(keyLocks) {
+        if (keyLocks.size > 256) keyLocks.entries.removeAll { !it.value.isLocked }
+        keyLocks.getOrPut(key) { Mutex() }
+    }
+
+    /** The Apple catalogue id of [song], when it plays from the installed Apple manifest. */
+    private suspend fun appleSongId(song: Song): String? {
+        val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return null
+        appleConfigId = handle.configId
+        return idUnder(song, handle.configId)
+    }
+
+    /** The Apple source's config, as last seen; for the quick, non-suspending check. */
+    @Volatile
+    private var appleConfigId: String? = null
+
+    private fun idUnder(song: Song, configId: String): String? {
+        val (config, trackId) = com.music.bitchord.data.sources.SourceRegistry
+            .parseTrackKey(song.videoId) ?: return null
+        return trackId.takeIf { config == configId && it.isNotEmpty() && it.all(Char::isDigit) }
+    }
+
+    private fun AppleSongMotion.artwork(song: Song): CanvasArtwork? {
+        // The player is portrait: the 3:4 cut first, the square as the retry.
+        val primary = tall?.takeIf { it.isNotBlank() } ?: square?.takeIf { it.isNotBlank() } ?: return null
+        return CanvasArtwork(
+            url = primary,
+            fallbackUrl = square?.takeIf { it.isNotBlank() && it != primary },
+            squareUrl = square?.takeIf { it.isNotBlank() },
+            title = song.title,
+            artist = song.artist,
+            album = song.albumName,
+        )
+    }
+
+    /**
+     * Album motion for Apple catalogue songs, asked by id in one call for
+     * the lot. A hit is seeded straight into the cache, so the player finds
+     * the clip without a search. Songs without a clip are left to the
+     * ordinary lookup, which also asks the other providers.
+     */
+    suspend fun prefetchAppleSongs(songs: List<Song>) {
+        val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return
+        val byId = songs.mapNotNull { song -> appleSongId(song)?.let { it to song } }
+            .filter { (_, song) -> cachedFor(song) == null }
+            .toMap()
+        if (byId.isEmpty()) return
+        val answer = com.music.bitchord.data.apple.AppleCatalogue
+            .songMotion(handle.baseUrl, byId.keys.toList())
+            .getOrNull() ?: return
+        answer.forEach { (id, motion) ->
+            val song = byId[id] ?: return@forEach
+            val artwork = motion?.artwork(song) ?: return@forEach
+            rememberSongMotion(song, artwork.url, artwork.fallbackUrl, artwork.squareUrl)
+        }
+    }
+
+    /** Learns the Apple source's config, so [answersById] can answer from the first song. */
+    suspend fun primeApple() {
+        runCatching { com.music.bitchord.data.apple.AppleSources.handle() }
+            .getOrNull()?.let { appleConfigId = it.configId }
+    }
+
+    /** Whether [song] is an Apple catalogue song, whose motion is asked for by id. */
+    fun answersById(song: Song): Boolean = appleConfigId?.let { idUnder(song, it) } != null
+
+    /** One song's album motion by id, or null when unknown or not an Apple song. */
+    private suspend fun appleById(song: Song): CanvasArtwork? {
+        val id = appleSongId(song) ?: return null
+        val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return null
+        val motion = com.music.bitchord.data.apple.AppleCatalogue
+            .songMotion(handle.baseUrl, listOf(id))
+            .getOrNull()?.get(id) ?: return null
+        return motion.artwork(song)
+    }
+
+    /** What is already settled for [song], without a request. */
+    private fun cachedFor(song: Song): CanvasArtwork? {
+        val key = cacheKey(
+            "song|${song.videoId}",
+            AppSettings.prioritizeSpotifyCanvas.value,
+            AppSettings.spotifyCanvasEnabled.value,
+        )
+        return synchronized(cache) { cache[key]?.artwork }
+    }
 
     /**
      * The canvas for [song], or null when there isn't one. Never throws.
@@ -90,6 +184,10 @@ object CanvasRepository {
         val key = cacheKey("song|${song.videoId}", spotifyFirst, spotify)
 
         return resolve(key, album != null) {
+            // An Apple catalogue song names its album motion by id: one
+            // cached read on the addon, no title search, and no need to wait
+            // for the album name to make a search land.
+            appleById(song)?.let { return@resolve it }
             // A song search can miss while its album still carries the
             // motion — a feature credit, a renamed deluxe edition, or a
             // playlist row whose album lookup scores just under the bar.
@@ -110,19 +208,26 @@ object CanvasRepository {
                     { SpotifyCanvas.search(title, artist, album) },
                     { AppleMusicCanvas.search(title, artist, album) },
                     albumMotion,
-                    { TidalCanvas.search(title, artist, album) },
-                    { CommunityCanvas.search(title, artist, album) },
                 ) { it.matches(title, artist, album) }
             } else {
-                firstHit(
-                    { AppleMusicCanvas.search(title, artist, album) },
-                    albumMotion,
-                    { TidalCanvas.search(title, artist, album) },
-                    { CommunityCanvas.search(title, artist, album) },
-                    {
-                        if (spotify) SpotifyCanvas.search(title, artist, album) else null
-                    },
-                ) { it.matches(title, artist, album) }
+                // Apple still wins, but Spotify is asked at the same time
+                // rather than after both Apple searches have missed: a song
+                // only Spotify animates used to wait for two empty Apple
+                // round trips first (2026-12-14, user).
+                kotlinx.coroutines.coroutineScope {
+                    val spotifyEarly = if (spotify) {
+                        async { runCatching { SpotifyCanvas.search(title, artist, album) }.getOrNull() }
+                    } else {
+                        null
+                    }
+                    val hit = firstHit(
+                        { AppleMusicCanvas.search(title, artist, album) },
+                        albumMotion,
+                        { spotifyEarly?.await() },
+                    ) { it.matches(title, artist, album) }
+                    spotifyEarly?.cancel()
+                    hit
+                }
             }
         }
     }
@@ -136,7 +241,7 @@ object CanvasRepository {
      * played with a still cover even though the album page had the clip in
      * hand. Seeding costs nothing and removes the network from the path.
      */
-    fun rememberSongMotion(song: Song, url: String?, fallbackUrl: String? = null) {
+    fun rememberSongMotion(song: Song, url: String?, fallbackUrl: String? = null, squareUrl: String? = null) {
         if (url.isNullOrBlank()) return
         val key = cacheKey(
             base = "song|${song.videoId}",
@@ -146,6 +251,7 @@ object CanvasRepository {
         val artwork = CanvasArtwork(
             url = url,
             fallbackUrl = fallbackUrl?.takeIf { it.isNotBlank() && it != url },
+            squareUrl = squareUrl?.takeIf { it.isNotBlank() && it != url },
         )
         synchronized(cache) { cache[key] = Entry(artwork, withAlbum = true) }
     }
@@ -160,7 +266,7 @@ object CanvasRepository {
             ?: squareUrl?.takeIf { it.isNotBlank() }
             ?: return
         val fallback = squareUrl?.takeIf { it.isNotBlank() && it != primary }
-        songs.forEach { rememberSongMotion(it, primary, fallback) }
+        songs.forEach { rememberSongMotion(it, primary, fallback, squareUrl) }
     }
 
     /**
@@ -199,14 +305,10 @@ object CanvasRepository {
                 firstHit(
                     { SpotifyCanvas.searchAlbum(name, credit) },
                     { AppleMusicCanvas.searchAlbum(name, credit) },
-                    { TidalCanvas.searchAlbum(name, credit) },
-                    { CommunityCanvas.searchAlbum(name, credit) },
                 ) { it.matches(name, credit, name) }
             } else {
                 firstHit(
                     { AppleMusicCanvas.searchAlbum(name, credit) },
-                    { TidalCanvas.searchAlbum(name, credit) },
-                    { CommunityCanvas.searchAlbum(name, credit) },
                     {
                         if (spotify) SpotifyCanvas.searchAlbum(name, credit) else null
                     },
@@ -226,11 +328,11 @@ object CanvasRepository {
         key: String,
         withAlbum: Boolean,
         lookUp: suspend () -> CanvasArtwork?,
-    ): CanvasArtwork? = lock.withLock {
+    ): CanvasArtwork? = lockFor(key).withLock {
         synchronized(cache) {
             cache[key]?.let { if (it.reusable(withAlbum)) return@withLock it.artwork }
         }
-        val found = withContext(Dispatchers.IO) { lookUp() }
+        val found = inFlight.withPermit { withContext(Dispatchers.IO) { lookUp() } }
         synchronized(cache) { cache[key] = Entry(found, withAlbum) }
         found
     }

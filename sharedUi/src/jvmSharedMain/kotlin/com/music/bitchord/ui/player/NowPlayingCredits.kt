@@ -214,38 +214,25 @@ internal fun PortraitCredits(
         // screen that already has a row of them.
         if (signedIn) {
             val liked = likeStatus == LikeStatus.LIKE
-            CircleGlyph(
+            // Apple's star: a faint disc with the outline on it, and once
+            // the song is a favourite a solid disc with the star cut out.
+            AppleCircleButton(
                 icon = if (liked) PlayerIcons.Liked else PlayerIcons.LikedOff,
                 contentDescription = stringResource(
                     if (liked) Res.string.remove_from_liked else Res.string.like,
                 ),
                 onClick = onToggleLike,
+                filled = liked,
                 haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
-                glyphSize = 24.dp,
-                touchSize = 40.dp,
-                disc = false,
-                // A liked song says so: the filled star is written
-                // at full strength, an empty one quietly.
-                glyphAlpha = if (liked) {
-                    LocalPlayerAlphas.current.primary
-                } else {
-                    LocalPlayerAlphas.current.tertiary
-                },
                 modifier = Modifier.favoritePop(liked),
             )
-            Spacer(Modifier.width(2.dp))
+            // 16dp between the two discs, as in Apple's player.
+            Spacer(Modifier.width(APPLE_CIRCLE_GAP))
         }
-        CircleGlyph(
+        AppleCircleButton(
             icon = if (showRevertCue) PlayerIcons.Revert else PlayerIcons.More,
             contentDescription = stringResource(Res.string.more),
             onClick = onOpenMenu,
-            glyphSize = 22.dp,
-            touchSize = 40.dp,
-            disc = false,
-            // Beside the title, and quiet: the reference player
-            // writes it at half strength, where this one was the
-            // brightest mark on the screen.
-            glyphAlpha = LocalPlayerAlphas.current.tertiary,
             modifier = Modifier.reportMenuAnchor(onMenuAnchor),
         )
     }

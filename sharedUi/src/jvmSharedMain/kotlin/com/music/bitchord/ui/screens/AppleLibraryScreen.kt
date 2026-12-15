@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.ExplicitTitleText
+
 import com.music.bitchord.ui.components.verticalShelfPassThrough
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,10 +37,12 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +65,9 @@ import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.sharedui.resources.Res
+import com.music.bitchord.sharedui.resources.radio
+import com.music.bitchord.sharedui.resources.apple_library_radio
+import com.music.bitchord.sharedui.resources.apple_library_music_videos
 import com.music.bitchord.sharedui.resources.apple_library_pins
 import com.music.bitchord.sharedui.resources.apple_library_playlists
 import com.music.bitchord.sharedui.resources.apple_library_artists
@@ -260,8 +267,9 @@ private fun ApplePinCard(
             )
         }
         Spacer(Modifier.height(5.dp))
-        Text(
+        ExplicitTitleText(
             text = item.title,
+            explicit = item.explicit,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
@@ -285,7 +293,14 @@ private fun rememberLibraryCategories(
     out += AppleLibraryCategory("artists", stringResource(Res.string.artists), Icons.Rounded.Person, Res.drawable.apple_library_artists)
     out += AppleLibraryCategory("albums", stringResource(Res.string.apple_albums), Icons.Rounded.Album, Res.drawable.apple_library_album)
     out += AppleLibraryCategory("songs", stringResource(Res.string.apple_songs), Icons.Rounded.LibraryMusic, Res.drawable.apple_library_songs)
-    out += AppleLibraryCategory("tv_and_movies", "TV & Movies", Icons.Rounded.Tv, Res.drawable.apple_library_tv_movies)
+    // Stations, episodes and interviews starred in the player.
+    out += AppleLibraryCategory("radio", stringResource(Res.string.radio), Icons.Rounded.Radio, Res.drawable.apple_library_radio)
+    // Every film, documentary, show, Apple TV+ title, music video and
+    // video extra the listener saved, each kind in its own section.
+    out += AppleLibraryCategory("tv_and_movies", "Movies and videos", Icons.Rounded.Tv, Res.drawable.apple_library_music_videos)
+    // Other Providers: Apple TV+'s film and TV catalogue, and the
+    // listener's Spotify and YouTube Music playlists.
+    out += AppleLibraryCategory("other_providers", "Other Providers", Icons.Rounded.Apps, null)
     // Everything on this phone: All Songs, Downloaded, the listener's own
     // playlists, and folders added as playlists.
     out += AppleLibraryCategory("local", "Local", Icons.Rounded.Folder, Res.drawable.apple_library_local)
@@ -337,8 +352,9 @@ private fun AppleTileRow(
                     )
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(
+                ExplicitTitleText(
                     text = item.title,
+                    explicit = item.explicit,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = AppleTokens.SubheadSize,
                     ),
@@ -361,6 +377,62 @@ private fun AppleTileRow(
         }
         repeat((2 - items.size).coerceAtLeast(0)) {
             Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+/** One row of a Library sub-page: what it opens, its label, and an optional count. */
+data class AppleLibrarySubcategory(
+    val id: String,
+    val label: String,
+    val trailing: String? = null,
+    /** The row's glyph: the TV glyph unless the row says otherwise. */
+    val playlists: Boolean = false,
+)
+
+/**
+ * A Library group's own list of rows, styled as Library's: Apple TV+'s
+ * four ways into the catalogue, Movies and videos' kinds of saved title.
+ */
+@Composable
+fun AppleLibrarySubcategoryScreen(
+    title: String,
+    rows: List<AppleLibrarySubcategory>,
+    onCategoryClick: (String) -> Unit,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    /** A search field under the title (Apple TV+: every film and series). */
+    searchBar: (@Composable () -> Unit)? = null,
+    /** While searching: the results, in place of the rows. */
+    results: (androidx.compose.foundation.lazy.LazyListScope.() -> Unit)? = null,
+) {
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+    ) {
+        item(key = "apple-library-sub:title") {
+            AppleLargeTitle(title = title, topPadding = 0.dp)
+        }
+        if (searchBar != null) {
+            item(key = "apple-library-sub:search") { searchBar() }
+        }
+        if (results != null) {
+            results()
+            return@LazyColumn
+        }
+        item(key = "apple-library-sub:rows") {
+            Column {
+                rows.forEach { row ->
+                    AppleLibraryCategoryRow(
+                        label = row.label,
+                        icon = if (row.playlists) Icons.Rounded.PlaylistPlay else Icons.Rounded.Tv,
+                        glyph = if (row.playlists) Res.drawable.apple_library_playlists else Res.drawable.apple_library_tv_movies,
+                        trailing = row.trailing,
+                        onClick = { onCategoryClick(row.id) },
+                    )
+                }
+            }
         }
     }
 }

@@ -3,6 +3,8 @@ package com.music.bitchord.ui.player
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -30,6 +32,31 @@ private const val SLIDE_STIFFNESS = 195f
 
 /** Close enough to stop, in pixels — rather than a spring's whole long tail. */
 private const val SLIDE_SETTLED_PX = 0.5f
+
+/**
+ * Where a close counts as landed. The spring's last half pixel took most of
+ * a second more, with the panel standing on the bar all the while, and the
+ * bar then changed under the listener's eyes long after the motion had ended.
+ */
+private const val CLOSE_SETTLED_PX = 1f
+
+/**
+ * Where a close is on the bar as far as anyone can see: from here the panel is
+ * set down and handed over at once. A pull thrown hard at the bar carried the
+ * spring past it, and with the panel held at the bar the spring then spent
+ * half a second coming back to it out of sight, so the hand-over — the bar's
+ * own rim and cover taking over — came long after the panel had visibly
+ * stopped (2026-12-13).
+ */
+private const val CLOSE_LANDED_PX = 3f
+
+/** Thrown from a slide's frame to end it where it stands. */
+private object Landed : kotlinx.coroutines.CancellationException("landed") {
+    private fun readResolve(): Any = Landed
+}
+
+/** How long the panel takes to fade off the bar once a close has landed. */
+private const val HANDOVER_FADE_MS = 180
 
 /** How long a panel waits to be laid out before an open starts regardless. */
 private const val LAYOUT_WAIT_MS = 300L
@@ -173,8 +200,8 @@ class PlayerSheetMotion(
         // The slide stamps per frame; this covers the handoff into it.
         GlassMotion.sheet.moved()
         settle = scope.launch {
-            slide(from = from, to = travel())
-            dismissQuietly()
+            slide(from = from, to = travel(), settledPx = CLOSE_SETTLED_PX, landPx = CLOSE_LANDED_PX)
+            handOver()
         }
     }
     override fun drag(delta: Float) {
@@ -223,14 +250,20 @@ class PlayerSheetMotion(
             // The finger's own speed goes into the spring, so the player
             // carries on as it was moving and then settles — a flick fast,
             // a slow pull gently.
-            slide(from = from, to = if (open) 0f else travel, velocity = speed)
+            slide(
+                from = from,
+                to = if (open) 0f else travel,
+                velocity = speed,
+                settledPx = if (open) SLIDE_SETTLED_PX else CLOSE_SETTLED_PX,
+                landPx = if (open) 0f else CLOSE_LANDED_PX,
+            )
             if (open) {
                 held = Float.NaN
                 // Released open, and still — the glass may capture live
                 // again.
                 GlassMotion.sheet.settled()
             } else {
-                dismissQuietly()
+                handOver()
             }
         }
     }
@@ -285,16 +318,28 @@ class PlayerSheetMotion(
         GlassMotion.sheet.settled()
     }
 
-    private suspend fun slide(from: Float, to: Float, velocity: Float = 0f) {
+    private suspend fun slide(
+        from: Float,
+        to: Float,
+        velocity: Float = 0f,
+        settledPx: Float = SLIDE_SETTLED_PX,
+        /** Within this of [to], set the panel down and stop; 0 runs the spring out. */
+        landPx: Float = 0f,
+    ) {
         val travel = travel()
-        animate(
+        if (landPx > 0f && abs(to - from) <= landPx) {
+            held = to
+            return
+        }
+        try {
+            animate(
             initialValue = from,
             targetValue = to,
             initialVelocity = velocity,
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioNoBouncy,
                 stiffness = SLIDE_STIFFNESS,
-                visibilityThreshold = SLIDE_SETTLED_PX,
+                visibilityThreshold = settledPx,
             ),
         ) { value, _ ->
             // Critically damped never bounces from rest, but thrown hard
@@ -305,7 +350,40 @@ class PlayerSheetMotion(
             // glass freeze lasts exactly as long as the animation runs —
             // however long a hard flick makes it.
             GlassMotion.sheet.moved()
+            if (landPx > 0f && abs(to - held) <= landPx) {
+                held = to
+                throw Landed
+            }
         }
+        } catch (landed: Landed) {
+            // Set down: the caller hands over.
+        }
+    }
+
+    /**
+     * A close that reached the bar: the panel standing on it gives way to the
+     * bar itself by fading, not in one frame.
+     *
+     * Cut in one frame, the swap showed: the panel's held glass and the
+     * player's sharp cover became the bar's live glass, its brighter rim and
+     * its own cover, all at once. The bar's glass goes live first, under the
+     * panel, and the panel then fades off it.
+     */
+    private suspend fun handOver() {
+        GlassMotion.sheet.settled()
+        dock.releasePanel()
+        try {
+            animate(
+                initialValue = 1f,
+                targetValue = 0f,
+                animationSpec = tween(HANDOVER_FADE_MS, easing = LinearEasing),
+            ) { value, _ -> dock.panelFade = value }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            // Caught on its way out — the bar tapped again: the player stays.
+            dock.panelFade = 1f
+            throw cancelled
+        }
+        dismissQuietly()
     }
 
     /** Gone. */

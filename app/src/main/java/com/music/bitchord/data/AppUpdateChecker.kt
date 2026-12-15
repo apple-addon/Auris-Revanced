@@ -46,12 +46,14 @@ object AppUpdateChecker {
         val apkUrl: String?,
         /** The release's own Markdown body, shown as this update's "what's new". */
         val notes: String?,
+        /** This exact release: its tag and when it was published, so a republish is a new update. */
+        val releaseKey: String = version,
     )
 
     private const val CACHE_SUBDIR = "updates"
 
     private const val LATEST_RELEASE_URL =
-        "https://api.github.com/repos/apple-addon/Auris-Revanced/releases/latest"
+        "https://api.github.com/repos/Ekanshe110/Appix-releases/releases/latest"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -90,10 +92,14 @@ object AppUpdateChecker {
                 ?.contentOrNull
                 ?.let(::parseTimestamp)
             val installedAt = installedAt(context)
+            if (isRejected(context, tag, release["published_at"]?.jsonPrimitive?.contentOrNull)) return@runCatching
             if (isNewer(latest, BuildConfig.VERSION_NAME) ||
                 isRebuiltArtifact(latest, BuildConfig.VERSION_NAME, publishedAt, installedAt)
             ) {
-                _available.value = UpdateInfo(latest, url, apkUrl, notes)
+                _available.value = UpdateInfo(
+                    latest, url, apkUrl, notes,
+                    releaseKey = "$tag@${release["published_at"]?.jsonPrimitive?.contentOrNull.orEmpty()}",
+                )
             }
         }
     }
@@ -112,6 +118,32 @@ object AppUpdateChecker {
     ): Boolean = compareVersions(latest, current) == 0 &&
         releasedAtMs != null && installedAtMs != null && installedAtMs > 0 &&
         releasedAtMs > installedAtMs
+
+    private const val PREFS = "app_update"
+    private const val KEY_REJECTED = "rejected_release"
+    private const val KEY_SKIPPED = "skipped_popup_release"
+
+    /** "Don't show again for this update": no start-up pop-up for this one release. A later release asks again. */
+    fun skipPopup(context: Context, info: UpdateInfo) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_SKIPPED, info.releaseKey).apply()
+    }
+
+    fun isPopupSkipped(context: Context, info: UpdateInfo): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SKIPPED, null) == info.releaseKey
+    @Volatile private var lastPublishedAt: String? = null
+
+    /** A release whose APK turned out not to be this app is not offered again. */
+    private fun rememberRejected(context: Context, info: UpdateInfo) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_REJECTED, "v${info.version}@${lastPublishedAt.orEmpty()}")
+            .apply()
+    }
+
+    private fun isRejected(context: Context, tag: String, publishedAt: String?): Boolean {
+        lastPublishedAt = publishedAt
+        val key = "v${tag.removePrefix("v")}@${publishedAt.orEmpty()}"
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_REJECTED, null) == key
+    }
 
     private fun installedAt(context: Context): Long? = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
@@ -200,6 +232,16 @@ object AppUpdateChecker {
                         }
                     }
                 }
+            }
+            // Only ever hand over this app: same package, a build at least as
+            // new, the same signing key. Anything else (a renamed or re-keyed
+            // build of Appix, say) would install as a second app beside this
+            // one, and this one would go on offering it for ever.
+            if (!AutoUpdater.verify(context, target)) {
+                target.delete()
+                rememberRejected(context, info)
+                _available.value = null
+                error("This download is not an update for this app")
             }
             _download.value = DownloadState.Ready(target)
         }.onFailure { error ->

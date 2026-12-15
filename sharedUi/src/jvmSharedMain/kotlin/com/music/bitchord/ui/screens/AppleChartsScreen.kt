@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.ExplicitTitleText
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -257,8 +259,9 @@ private fun ChartCard(item: ShelfItem, onClick: () -> Unit) {
             )
         }
         Spacer(Modifier.height(6.dp))
-        Text(
+        ExplicitTitleText(
             text = item.title,
+            explicit = item.explicit,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,

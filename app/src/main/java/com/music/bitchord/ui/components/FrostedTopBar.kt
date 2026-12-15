@@ -486,9 +486,13 @@ fun TopBarAccountButton(
      * of the photo, opening its two-item menu, Settings and Account.
      */
     onSettings: (() -> Unit)? = null,
+    /** The menu's second item, Providers: Settings at the provider page. */
+    onProviders: (() -> Unit)? = null,
 ) {
-    if (onSettings != null && AppleChrome.active) {
-        AppleMoreOptionsButton(onSettings = onSettings, onAccount = onClick, modifier = modifier)
+    // Every look gets the ⋮ menu now, not only Apple's: the photo button sat
+    // on the sign-in tile and opened a sheet of account rows (2026-12-15, user).
+    if (onSettings != null) {
+        AppleMoreOptionsButton(onSettings = onSettings, onProviders = onProviders ?: onClick, modifier = modifier)
         return
     }
     val translation = remember { Animatable(0f) }
@@ -548,7 +552,7 @@ fun TopBarAccountButton(
 @Composable
 private fun AppleMoreOptionsButton(
     onSettings: () -> Unit,
-    onAccount: () -> Unit,
+    onProviders: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -566,7 +570,10 @@ private fun AppleMoreOptionsButton(
             shape = RoundedCornerShape(24.dp),
             containerColor = Color(0xFF2C2C2E),
         ) {
-            listOf("Settings" to onSettings, "Account" to onAccount).forEach { (label, action) ->
+            listOf(
+                stringResource(R.string.settings) to onSettings,
+                stringResource(R.string.settings_category_provider) to onProviders,
+            ).forEach { (label, action) ->
                 androidx.compose.material3.DropdownMenuItem(
                     text = {
                         Text(

@@ -66,11 +66,29 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     override val queueHistory = com.music.bitchord.playback.RecentlyPlayed.recentFlow
 
+    override val suggestionProvider: kotlinx.coroutines.flow.StateFlow<com.music.bitchord.data.settings.MusicProvider> =
+        AppSettings.providerAxes
+            .map { it.recommendation }
+            .stateIn(
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate),
+                kotlinx.coroutines.flow.SharingStarted.Eagerly,
+                AppSettings.providerAxes.value.recommendation,
+            )
+
+    override fun suggestionProviderAllowed(provider: com.music.bitchord.data.settings.MusicProvider): Boolean =
+        provider != com.music.bitchord.data.settings.MusicProvider.APPLE ||
+            (AppSettings.providerCombination.usesApple &&
+                com.music.bitchord.data.apple.AppleManifestLocator.installed.value != false)
+
+    // PlaybackService watches this setting and swaps AutoPlay's songs at once.
+    override fun setSuggestionProvider(provider: com.music.bitchord.data.settings.MusicProvider) =
+        AppSettings.setRecommendationProvider(provider)
+
     override val settings: PlayerSettingsSource = object : PlayerSettingsSource {
         override val animatedCanvas get() = AppSettings.animatedCanvas
         override val animatedArtwork get() = AppSettings.animatedArtwork
         override val reducePlayerMotion get() = AppSettings.reducePlayerMotion
-        override val applePlayerTheme get() = AppSettings.applePlayerTheme
+        override val applePlayerTheme get() = AppSettings.applePlayerThemeInEffect
         override val audioQualityCellular get() = AppSettings.audioQualityCellular
         override val audioQualityWifi get() = AppSettings.audioQualityWifi
         override val canvasOverCellular get() = AppSettings.canvasOverCellular
@@ -79,8 +97,11 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val hideSongStatus get() = AppSettings.hideSongStatus
         override val hideStatusBar get() = AppSettings.hideStatusBarInPlayer
         override val hideVolumeBar get() = AppSettings.hideVolumeBar
+        override val seekStepSeconds get() = AppSettings.seekStepSeconds
         override val lastPlayerScreen get() = AppSettings.lastPlayerScreen
-        override val legacyMeshGradient get() = AppSettings.legacyMeshGradient
+        // The legacy mesh backdrop was removed from the app (2026-12-14, user);
+        // a stored "on" from before must not keep it alive with no switch.
+        override val legacyMeshGradient = kotlinx.coroutines.flow.MutableStateFlow(false)
         override val lyricsBlur get() = AppSettings.lyricsBlur
         override val liveBlur get() = AppSettings.liveBlur
         override val textGlow get() = AppSettings.textGlow
@@ -139,6 +160,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override fun cachedCanvas(song: Song): CanvasArtwork? = CanvasRepository.cached(song)
 
     override suspend fun canvasFor(song: Song): CanvasArtwork? = CanvasRepository.canvasFor(song)
+
+    override fun canvasById(song: Song): Boolean = CanvasRepository.answersById(song)
 
     @Composable
     override fun CanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) = AndroidCanvasVideo(spec, modifier)
@@ -246,7 +269,18 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         // The catalogue. A refused search is not a search that found nothing,
         // and the screen says which of the two happened: on a train the first
         // is the answer, with the downloaded songs underneath it.
-        val online = runCatching { YtMusicRepository.search(term, SearchFilter.SONGS) }.getOrNull()
+        // Apple's catalogue, the same search the Search tab uses, whenever
+        // Apple is the Source; YouTube Music's otherwise (2026-12-15, user).
+        val appleHandle = if (
+            com.music.bitchord.data.settings.AppSettings.appleSourceSelected
+        ) com.music.bitchord.data.apple.AppleSources.handle() else null
+        val online = runCatching {
+            if (appleHandle != null) {
+                com.music.bitchord.data.apple.AppleSources.search(appleHandle, term, types = "songs", limit = 25)
+            } else {
+                YtMusicRepository.search(term, SearchFilter.SONGS)
+            }
+        }.getOrNull()
         val songs = online?.getOrNull().orEmpty().mapNotNull { row ->
             when (row) {
                 is SearchResult.TopTrack -> row.song

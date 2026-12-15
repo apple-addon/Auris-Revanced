@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -191,6 +192,7 @@ internal fun BoxScope.PortraitLyricsPane(
         reduceMotion = lyricsTranslation.reduceMotion,
         modifier = Modifier
             .fillMaxSize()
+            .extendBelow(PANEL_HEADER_LIFT)
             .padding(top = HEADER_HEIGHT)
             // Keep the prepared list measured but completely
             // outside hit-testing/drawing until it is needed.
@@ -339,10 +341,13 @@ internal fun PortraitQueuePane(
     onClearQueue: () -> Unit,
     onQueueDragActiveChange: (Boolean) -> Unit,
     onOpenSearch: (() -> Unit)?,
+    modes: QueueModes?,
+    isPlaying: Boolean = true,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .extendBelow(PANEL_HEADER_LIFT)
             .padding(top = HEADER_HEIGHT)
             .offset {
                 if (visible) IntOffset.Zero else IntOffset(100_000, 0)
@@ -360,7 +365,14 @@ internal fun PortraitQueuePane(
                 } else {
                     0f
                 }
-            },
+            }
+            // The fade above draws on a layer as wide as the pane, and the
+            // playing row's band reaches past the pane to the screen edges:
+            // inset, the layer cut the band at the margins until the fade
+            // ended, so it arrived as a card and then widened. The pane's
+            // layer spans the full width; its contents keep their margins.
+            .bleedHorizontally(PLAYER_GUTTER)
+            .padding(horizontal = PLAYER_GUTTER),
     ) {
         InlineQueue(
             queue = queue,
@@ -377,7 +389,10 @@ internal fun PortraitQueuePane(
             onRevealPlayer = { panels.queueControlsOpen = true },
             onHidePlayer = { panels.queueControlsOpen = false },
             onOpenSearch = onOpenSearch,
+            modes = modes,
             modifier = Modifier.weight(1f),
+            isPlaying = isPlaying,
+            shown = visible,
         )
     }
 }
@@ -403,3 +418,17 @@ internal fun LyricsControlsIdleEffect(
         }
     }
 }
+
+/**
+ * Lays the panel out [extra] taller than its slot, overhanging the foot: the
+ * player lifts the header and the panels by [PANEL_HEADER_LIFT] while one is
+ * up, and this gives that height back at the bottom. A constant, so the
+ * panel is not remeasured while it slides.
+ */
+private fun Modifier.extendBelow(extra: androidx.compose.ui.unit.Dp): Modifier =
+    this.layout { measurable, constraints ->
+        val add = extra.roundToPx()
+        val tall = if (constraints.hasBoundedHeight) constraints.maxHeight + add else constraints.maxHeight
+        val placeable = measurable.measure(constraints.copy(minHeight = tall, maxHeight = tall))
+        layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
+    }

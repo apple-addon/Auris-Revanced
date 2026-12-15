@@ -29,13 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.Dp
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -164,45 +158,5 @@ private fun DrawScope.drawSpeaker(level: Float) {
                 )
             }
         }
-    }
-}
-
-/**
- * A vertical swipe that starts within [edge] of the left or right side sets a
- * level: up is more, and 60 % of the height goes from end to end.
- *
- * Read on the Initial pass and consumed only once it is plainly a vertical
- * swipe, so taps, horizontal drags and swipes that start elsewhere reach the
- * content below exactly as before.
- */
-fun Modifier.edgeLevelSwipe(
-    edge: Dp,
-    enabled: () -> Boolean = { true },
-    start: () -> Float,
-    onLevel: (Float) -> Unit,
-    onEnd: () -> Unit,
-): Modifier = pointerInput(Unit) {
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        if (!enabled()) return@awaitEachGesture
-        val edgePx = edge.toPx()
-        if (down.position.x > edgePx && down.position.x < size.width - edgePx) return@awaitEachGesture
-        val slop = viewConfiguration.touchSlop
-        val startLevel = start()
-        var active = false
-        while (true) {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-            if (!change.pressed) break
-            val dx = change.position.x - down.position.x
-            val dy = change.position.y - down.position.y
-            if (!active) {
-                if (abs(dx) > slop && abs(dx) >= abs(dy)) break
-                if (abs(dy) > slop && abs(dy) > abs(dx) * 1.2f) active = true else continue
-            }
-            change.consume()
-            onLevel((startLevel - dy / (size.height * 0.6f)).coerceIn(0f, 1f))
-        }
-        if (active) onEnd()
     }
 }

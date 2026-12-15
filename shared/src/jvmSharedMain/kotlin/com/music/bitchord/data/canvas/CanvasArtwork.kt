@@ -30,7 +30,28 @@ data class CanvasArtwork(
     val artist: String? = null,
     val album: String? = null,
     val source: CanvasSource = CanvasSource.OTHER,
+    /**
+     * Apple's square cut of the same clip, when [url] is its tall 3:4 cut.
+     * Apple frames the tall cut for a tall surface, the cover enlarged about
+     * 1.33x to fill the height, so a square card playing it shows a zoomed
+     * picture that doesn't line up with the still cover. Square surfaces
+     * play this one.
+     */
+    val squareUrl: String? = null,
 ) {
+    /**
+     * The clip itself, whichever cut of it this is: Apple's square and tall
+     * cuts share one timeline, so copies of either are kept in step and hand
+     * frames to each other under this key.
+     */
+    val syncKey: String get() = squareUrl ?: url
+
+    /** The rendition for a square surface: the square cut, the tall one as its retry. */
+    fun forSquare(): CanvasArtwork =
+        squareUrl?.takeIf { it.isNotBlank() && it != url }
+            ?.let { copy(url = it, fallbackUrl = url, squareUrl = null) }
+            ?: this
+
     /**
      * Whether this clip really belongs to the track we asked about.
      *

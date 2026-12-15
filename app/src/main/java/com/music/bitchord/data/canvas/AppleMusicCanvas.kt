@@ -94,7 +94,10 @@ object AppleMusicCanvas {
             attributes["editorialVideo"]?.jsonObject?.let { video ->
                 motionUrls(video, preferTall = true)?.let { (primary, alternate) ->
                     Log.d(TAG, "inline motion artwork for '$songName'")
-                    return CanvasArtwork(primary, alternate, songName, songArtist, albumName)
+                    return CanvasArtwork(
+                        primary, alternate, songName, songArtist, albumName,
+                        squareUrl = squareCut(video),
+                    )
                 }
             }
 
@@ -150,6 +153,7 @@ object AppleMusicCanvas {
             return CanvasArtwork(
                 url = primary,
                 fallbackUrl = alternate,
+                squareUrl = squareCut(video),
                 title = name,
                 artist = attributes["artistName"]?.jsonPrimitive?.contentOrNull,
                 album = name,
@@ -293,6 +297,7 @@ object AppleMusicCanvas {
         return CanvasArtwork(
             url = primary,
             fallbackUrl = alternate,
+            squareUrl = squareCut(video),
             title = songTitle,
             artist = songArtist ?: attributes["artistName"]?.jsonPrimitive?.contentOrNull,
             album = albumName,
@@ -308,13 +313,19 @@ object AppleMusicCanvas {
      * other rendition is handed over as the one retry if the first won't
      * decode.
      */
+    private fun motionLink(video: JsonObject, key: String): String? = video[key]?.jsonObject?.let { asset ->
+        asset["video"]?.jsonPrimitive?.contentOrNull
+            ?: asset["videoUrl"]?.jsonPrimitive?.contentOrNull
+            ?: asset["hlsUrl"]?.jsonPrimitive?.contentOrNull
+            ?: asset["url"]?.jsonPrimitive?.contentOrNull
+    }?.takeIf { it.isNotBlank() }
+
+    /** Apple's square cut, for square surfaces: see [CanvasArtwork.squareUrl]. */
+    private fun squareCut(video: JsonObject): String? =
+        motionLink(video, "motionDetailSquare") ?: motionLink(video, "motionSquareVideo1x1")
+
     private fun motionUrls(video: JsonObject, preferTall: Boolean): Pair<String, String?>? {
-        fun link(key: String): String? = video[key]?.jsonObject?.let { asset ->
-            asset["video"]?.jsonPrimitive?.contentOrNull
-                ?: asset["videoUrl"]?.jsonPrimitive?.contentOrNull
-                ?: asset["hlsUrl"]?.jsonPrimitive?.contentOrNull
-                ?: asset["url"]?.jsonPrimitive?.contentOrNull
-        }?.takeIf { it.isNotBlank() }
+        fun link(key: String): String? = motionLink(video, key)
 
         val square = link("motionDetailSquare") ?: link("motionSquareVideo1x1")
         val raw = link("motionDetailRaw")

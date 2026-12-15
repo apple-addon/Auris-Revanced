@@ -3,6 +3,8 @@ package com.music.bitchord.ui.player
 // Internal Appix player panel module. a sibling fork of
 // BitChord: the mini player's pill and the full player as one panel.
 
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,9 +66,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.music.bitchord.R
-import com.music.bitchord.data.model.ROW_ART_PX
+import com.music.bitchord.data.model.MINI_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.ui.components.ExplicitSongTitle
@@ -101,6 +104,18 @@ private const val MINI_ROW_UNTIL = 0.2f
 private const val MINI_ROW_UNTIL_LIGHT = 0.1f
 private const val PANEL_FILL_UNTIL_LIGHT = 0.1f
 private const val PANEL_FILL_UNTIL_DARK = 0.2f
+
+/**
+ * Where the pill's row starts to come in on the way down, and where it is
+ * whole. It used to wait for [MINI_ROW_UNTIL], by which point the player had
+ * faded out (its content is gone by 0.15 open), so for a stretch of every
+ * close the panel was an empty dark box with only the flying cover in it,
+ * and the title and buttons then popped in: the "refresh" (2026-12-12). Now
+ * the row crosses with the player instead.
+ */
+private const val MINI_ROW_IN_START = 0.45f
+private const val MINI_ROW_IN_START_LIGHT = 0.3f
+private const val MINI_ROW_IN_FULL = 0.12f
 
 /** The rounding the panel's top corners keep on the way up, as a sheet's do. */
 private const val PANEL_SHEET_CORNER_DP = 22f
@@ -180,8 +195,9 @@ internal fun PlayerPanel(
     }
     val rowUntil = if (lightTheme) MINI_ROW_UNTIL_LIGHT else MINI_ROW_UNTIL
     val fillUntil = if (lightTheme) PANEL_FILL_UNTIL_LIGHT else PANEL_FILL_UNTIL_DARK
-    val miniVisible by remember(dock, rowUntil) {
-        derivedStateOf { dock != null && dock.openFraction() < rowUntil }
+    val rowInStart = if (lightTheme) MINI_ROW_IN_START_LIGHT else MINI_ROW_IN_START
+    val miniVisible by remember(dock, rowInStart) {
+        derivedStateOf { dock != null && dock.openFraction() < rowInStart }
     }
     val materialNeeded by remember(dock, fillUntil) {
         derivedStateOf { dock != null && dock.panelFill(fillUntil) < 1f }
@@ -199,9 +215,13 @@ internal fun PlayerPanel(
             .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
     }
 
+    // The bar keeps its cover until the sheet has actually moved: see
+    // [PlayerDock.trackMovement].
+    androidx.compose.runtime.LaunchedEffect(dock) { dock?.trackMovement() }
     Box(
         modifier
             .fillMaxSize()
+            .graphicsLayer { alpha = dock?.panelFade ?: 1f }
             .onSizeChanged {
                 full.value = it
                 onLaidOut(it)
@@ -277,10 +297,35 @@ internal fun PlayerPanel(
                         motion = motion,
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .fillMaxWidth()
+                            // Where the pill itself is, not the top of the
+                            // shrinking panel: the cover flies to the pill's
+                            // art, and the row's title and buttons wait for
+                            // it there rather than riding the panel's edge.
+                            .offset {
+                                val at = dock.miniPillInWindow()
+                                val panel = dock.panelBounds(
+                                    Size(full.value.width.toFloat(), full.value.height.toFloat()),
+                                )
+                                if (at == null) {
+                                    IntOffset.Zero
+                                } else {
+                                    IntOffset(
+                                        (at.left - panel.left).roundToInt().coerceAtLeast(0),
+                                        (at.top - panel.top).roundToInt().coerceAtLeast(0),
+                                    )
+                                }
+                            }
+                            .then(
+                                if (pill != null) {
+                                    Modifier.width(with(density) { pill.width.toDp() })
+                                } else {
+                                    Modifier.fillMaxWidth()
+                                },
+                            )
                             .height(rowHeight)
                             .graphicsLayer {
-                                alpha = (1f - dock.openFraction() / rowUntil).coerceIn(0f, 1f)
+                                alpha = ((rowInStart - dock.openFraction()) / (rowInStart - MINI_ROW_IN_FULL))
+                                    .coerceIn(0f, 1f)
                             },
                     )
                 }
@@ -298,7 +343,16 @@ private fun Modifier.panelBounds(dock: PlayerDock): Modifier = layout { measurab
     val height = rect.height.roundToInt().coerceAtLeast(1)
     val placeable = measurable.measure(Constraints.fixed(width, height))
     layout(constraints.maxWidth, constraints.maxHeight) {
-        placeable.place(rect.left.roundToInt(), rect.top.roundToInt())
+        // Exactly where the pill is, fraction and all: snapped to whole
+        // pixels the panel's rim was drawn up to half a pixel off the bar's,
+        // and the bar's rim looked brighter the moment it took over
+        // (2026-12-13).
+        val x = kotlin.math.floor(rect.left)
+        val y = kotlin.math.floor(rect.top)
+        placeable.placeWithLayer(x.toInt(), y.toInt()) {
+            translationX = rect.left - x
+            translationY = rect.top - y
+        }
     }
 }
 
@@ -314,7 +368,9 @@ private fun Modifier.windowSized(dock: PlayerDock, full: () -> IntSize): Modifie
         val placeable = measurable.measure(Constraints.fixed(size.width, size.height))
         layout(constraints.maxWidth, constraints.maxHeight) {
             val rect = dock.panelBounds(Size(size.width.toFloat(), size.height.toFloat()))
-            placeable.place(-rect.left.roundToInt(), 0)
+            // Undoes [panelBounds]'s placement exactly, its fraction too.
+            val x = kotlin.math.floor(rect.left)
+            placeable.placeWithLayer(-x.toInt(), 0) { translationX = -(rect.left - x) }
         }
     }
 
@@ -346,10 +402,16 @@ private fun PanelMiniRow(
     // The pill's own figures, not a copy of them: the player's cover lands on
     // the pill's art, and this row stands in for the pill while it does.
     val art = MiniArt.of(inline)
-    val glyphSlot: Dp = if (inline || art == MiniArt.Apple) 32.dp else 40.dp
+    // The figures of whichever bar is underneath, exactly: the glass bar's
+    // docked player keeps 40dp buttons with 32dp glyphs under every artwork
+    // style, and only the frosted MiniPlayer takes Apple's 32/28. Read off
+    // the artwork style for both, the row closed with smaller buttons nearer
+    // the title and they jumped to the bar's on the frame it took over.
+    val appleBar = !glass && art == MiniArt.Apple
+    val glyphSlot: Dp = if (inline || appleBar) 32.dp else 40.dp
     val glyphSize: Dp = when {
         inline -> 24.dp
-        art == MiniArt.Apple -> 28.dp
+        appleBar -> 28.dp
         else -> 32.dp
     }
     Box(
@@ -383,11 +445,8 @@ private fun PanelMiniRow(
                 .fillMaxWidth()
                 .miniArtPadding(art),
         ) {
-            AsyncImage(
-                model = rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX),
-                contentDescription = null,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier
+            androidx.compose.foundation.layout.Box(
+                Modifier
                     .size(art.size)
                     // The player's own cover is the one that flies; this one
                     // stands aside while it does.
@@ -395,7 +454,19 @@ private fun PanelMiniRow(
                     .clip(art.shape)
                     .then(if (glass) Modifier else Modifier.thumbnailBorder(art.shape))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
-            )
+            ) {
+                AsyncImage(
+                    model = rememberRemoteArtworkUrl(song)?.artworkAt(MINI_ART_PX),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+                com.music.bitchord.ui.components.MiniArtClip(
+                    song,
+                    isPlaying,
+                    Modifier.matchParentSize(),
+                ) { dock.coversMiniArt }
+            }
             Spacer(Modifier.width(art.gap))
             if (inline) {
                 Text(
@@ -410,12 +481,24 @@ private fun PanelMiniRow(
                 Column(Modifier.weight(1f)) {
                     ExplicitSongTitle(
                         song = song,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = if (appleBar) {
+                            MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                            )
+                        } else {
+                            MaterialTheme.typography.titleMedium
+                        },
                         color = contentColor,
                     )
                     Text(
                         text = song.artist,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = if (appleBar) {
+                            MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 16.sp)
+                        } else {
+                            MaterialTheme.typography.bodyMedium
+                        },
                         color = secondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -442,6 +525,7 @@ private fun PanelMiniRow(
                         isPlaying = isPlaying,
                         tint = contentColor,
                         modifier = Modifier.size(glyphSize),
+                        live = song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE,
                     )
                 }
             }
@@ -452,10 +536,12 @@ private fun PanelMiniRow(
                         haptics.play(Haptic.SkipNext)
                         onNext()
                     },
-                    enabled = !controlsLocked,
+                    // Nothing to skip to on a live station.
+                    enabled = !controlsLocked && song.radioKind != com.music.bitchord.data.model.RADIO_KIND_LIVE,
                     modifier = Modifier.size(glyphSlot),
                 ) {
-                    MiniPlayerNextGlyph(tint = contentColor.copy(alpha = if (controlsLocked) 0.3f else 1f))
+                    val faded = controlsLocked || song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE
+                    MiniPlayerNextGlyph(tint = contentColor.copy(alpha = if (faded) 0.3f else 1f))
                 }
             }
         }

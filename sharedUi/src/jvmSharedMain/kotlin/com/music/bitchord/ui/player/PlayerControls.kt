@@ -1,5 +1,10 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -125,6 +130,8 @@ import com.music.bitchord.data.settings.SmartTrackFacts
 import com.music.bitchord.data.settings.TrackAnalysisState
 import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.isLiveRadio
+import com.music.bitchord.data.model.isRadioEpisode
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
@@ -192,6 +199,34 @@ internal fun PlaybackOriginCaption(
         modifier = modifier
             .clickable(onClick = onClick)
             .padding(contentPadding),
+    )
+}
+
+/**
+ * "PLAYING FROM / <source>" at the top of the portrait player: back since
+ * 2026-12-14 (user), shown only when Settings > Now Playing > Hide Song
+ * Status is off. The labels are the ones the removed strip used.
+ */
+@Composable
+internal fun PlayerOriginCaption(
+    song: Song,
+    playedBy: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    PlaybackOriginCaptionStacked(
+        label = if (playedBy != null) {
+            stringResource(Res.string.played_by_label)
+        } else {
+            stringResource(Res.string.playing_from_label)
+        },
+        title = playedBy
+            ?: song.radioName
+            ?: song.playbackSource
+            ?: song.albumName
+            ?: stringResource(Res.string.queue),
+        onClick = onClick,
+        modifier = modifier,
     )
 }
 
@@ -345,12 +380,15 @@ internal fun PlayerScrubber(
                 // height, so a large font scale grows it instead of clipping.
                 .heightIn(min = SCRUBBER_LABEL_SLOT),
         ) {
+            // Centred in the slot, on the same line as the badge between
+            // them, as Apple's player sets the times and its quality pill.
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().align(Alignment.CenterStart),
                 horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 val timeStyle = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     shadow = Shadow(LocalPlayerInkGlow.current.value, blurRadius = 9f),
                 )
@@ -384,6 +422,59 @@ internal fun PlayerScrubber(
     }
 }
 
+/**
+ * A live station's bar in the scrubber's place, as Apple's live radio draws
+ * it: the track fading in from both ends to the word LIVE. Nothing to seek,
+ * no times and no quality line; the same height as [PlayerScrubber], so the
+ * controls under it stay where they are.
+ */
+@Composable
+internal fun LiveStreamBar(modifier: Modifier = Modifier) {
+    val ink = LocalPlayerSeekbar.current ?: LocalPlayerAccent.current ?: LocalPlayerInk.current.value
+    val alphas = LocalPlayerAlphas.current
+    val track = ink.copy(alpha = alphas.track)
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(SEEK_ACTIVE_HEIGHT + SEEK_TOUCH_PADDING),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(LIVE_BAR_HEIGHT)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(track, track.copy(alpha = 0f))),
+                        RoundedCornerShape(LIVE_BAR_HEIGHT / 2),
+                    ),
+            )
+            Text(
+                text = "LIVE",
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp,
+                ),
+                color = ink.copy(alpha = alphas.secondary),
+                modifier = Modifier.padding(horizontal = 14.dp),
+            )
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(LIVE_BAR_HEIGHT)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(track.copy(alpha = 0f), track)),
+                        RoundedCornerShape(LIVE_BAR_HEIGHT / 2),
+                    ),
+            )
+        }
+        Spacer(Modifier.padding(top = SCRUBBER_LABEL_GAP).height(SCRUBBER_LABEL_SLOT))
+    }
+}
+
+private val LIVE_BAR_HEIGHT = 6.dp
+
 /** The seek bar's invisible reach above and below its drawn bar. See [ThinSlider]'s `touchPadding`. */
 internal val SEEK_TOUCH_PADDING = 16.dp
 
@@ -391,7 +482,7 @@ internal val SEEK_TOUCH_PADDING = 16.dp
 internal val SEEK_ACTIVE_HEIGHT = 12.dp
 
 /** The space between the seek bar's touch box and the labels under it. */
-internal val SCRUBBER_LABEL_GAP = 2.dp
+internal val SCRUBBER_LABEL_GAP = 0.dp
 
 /**
  * How tall the slot under the seek bar is, and so how tall the quality badge's
@@ -402,7 +493,7 @@ internal val SCRUBBER_LABEL_GAP = 2.dp
  * started a scrub, and the scrub starts on the finger going down. 28dp gives
  * the badge a target as tall as the seek box above it.
  */
-internal val SCRUBBER_LABEL_SLOT = 28.dp
+internal val SCRUBBER_LABEL_SLOT = 22.dp
 
 /**
  * How much taller the scrubber is for [SCRUBBER_LABEL_SLOT] than it was when
@@ -410,6 +501,19 @@ internal val SCRUBBER_LABEL_SLOT = 28.dp
  * back out of the gap above the transport, so the buttons stay put.
  */
 internal val SCRUBBER_SLOT_GROWTH = 11.dp
+
+/**
+ * What the times and badge gave back on 2026-12-12 to sit closer to the bar
+ * (gap 2 -> 0 and slot 28 -> 22dp). The deck keeps its height: this goes to
+ * the gaps round the transport, so the cover and credits do not move.
+ */
+internal val SCRUBBER_SLOT_SAVED = 8.dp
+
+/** The quality badge's room under itself in its slot: (22 - ~16dp line) / 2. */
+internal val QUALITY_BADGE_PAD_BELOW = 3.dp
+
+/** The volume bar's drawn track below the top of its touch box: (3 + 22 - 2) / 2. */
+internal val VOLUME_TRACK_INSET = 11.5.dp
 
 /** Space either side of the quality badge's word, inside its tap target. */
 internal val QUALITY_BADGE_TAP_PADDING = 16.dp
@@ -919,6 +1023,14 @@ internal fun TransportRow(
      * so the caller widens it there.
      */
     spacing: Dp = TRANSPORT_SPACING,
+    /**
+     * What the row drives: a track (previous/next), a live station (one
+     * stop/play button, as Apple's live radio has) or an episode/interview
+     * (skip back and forward by [skipSeconds]; [onPrevious] and [onNext] are
+     * those skips).
+     */
+    kind: TransportKind = TransportKind.TRACK,
+    skipSeconds: Int = 10,
     modifier: Modifier = Modifier,
 ) {
     // The play glyph is back at the size it had before the transport was
@@ -949,7 +1061,43 @@ internal fun TransportRow(
         horizontalArrangement = Arrangement.spacedBy(spacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TransportGlyph(
+        if (kind == TransportKind.LIVE) {
+            // A live station has nothing before or after it: one button,
+            // stop while it plays and play while it is stopped.
+            if (isLoading) {
+                Box(Modifier.size(playTouch), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = ink, strokeWidth = 3.dp, modifier = Modifier.size(playSize))
+                }
+            } else if (isPlaying) {
+                StopGlyph(
+                    size = playSize,
+                    touchSize = playTouch,
+                    contentDescription = stringResource(Res.string.pause),
+                    onClick = onPlayPause,
+                )
+            } else {
+                TransportGlyph(
+                    shape = TransportShape.PLAY,
+                    contentDescription = stringResource(Res.string.play),
+                    size = playSize,
+                    touchSize = playTouch,
+                    smoothness = smoothness,
+                    onClick = onPlayPause,
+                    haptic = Haptic.Resume,
+                )
+            }
+            return@Row
+        }
+        if (kind == TransportKind.EPISODE) {
+            SkipSecondsGlyph(
+                forward = false,
+                seconds = skipSeconds,
+                size = skipSize,
+                touchSize = PLAYER_SKIP_TOUCH_SIZE,
+                onClick = onPrevious,
+                enabled = previousEnabled,
+            )
+        } else TransportGlyph(
             shape = TransportShape.PREVIOUS,
             contentDescription = stringResource(Res.string.widget_previous),
             size = skipSize,
@@ -981,7 +1129,16 @@ internal fun TransportRow(
                 haptic = if (isPlaying) Haptic.Pause else Haptic.Resume,
             )
         }
-        TransportGlyph(
+        if (kind == TransportKind.EPISODE) {
+            SkipSecondsGlyph(
+                forward = true,
+                seconds = skipSeconds,
+                size = skipSize,
+                touchSize = PLAYER_SKIP_TOUCH_SIZE,
+                onClick = onNext,
+                enabled = nextEnabled,
+            )
+        } else TransportGlyph(
             shape = TransportShape.NEXT,
             contentDescription = stringResource(Res.string.widget_next),
             size = skipSize,
@@ -993,6 +1150,146 @@ internal fun TransportRow(
             haptic = Haptic.SkipNext,
         )
     }
+}
+
+/** What [TransportRow] drives. */
+enum class TransportKind { TRACK, LIVE, EPISODE }
+
+/** Which [TransportKind] a row in the player is. */
+internal fun Song.transportKind(): TransportKind = when {
+    isLiveRadio -> TransportKind.LIVE
+    isRadioEpisode -> TransportKind.EPISODE
+    else -> TransportKind.TRACK
+}
+
+/** Apple's live-radio stop: a rounded square in the play button's place. */
+@Composable
+private fun StopGlyph(
+    size: Dp,
+    touchSize: Dp,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    val haptics = rememberHaptics()
+    val ink = LocalPlayerAccent.current ?: LocalPlayerInk.current.value
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(touchSize)
+            .clickable(interactionSource = interaction, indication = null) {
+                haptics.play(Haptic.Pause)
+                onClick()
+            }
+            .clearAndSetSemantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(size)
+                .pressFeedback(interaction)
+                .drawBehind {
+                    val side = this.size.minDimension * 0.92f
+                    drawRoundRect(
+                        color = ink,
+                        topLeft = androidx.compose.ui.geometry.Offset(
+                            (this.size.width - side) / 2f,
+                            (this.size.height - side) / 2f,
+                        ),
+                        size = androidx.compose.ui.geometry.Size(side, side),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(side * 0.16f),
+                    )
+                },
+        )
+    }
+}
+
+/**
+ * Skip back or forward by [seconds]: a circular arrow with the number in it,
+ * the way Apple's episode player draws its 30-second skips.
+ */
+@Composable
+internal fun SkipSecondsGlyph(
+    forward: Boolean,
+    seconds: Int,
+    size: Dp,
+    touchSize: Dp,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    tint: Color? = null,
+) {
+    val haptics = rememberHaptics()
+    val ink = tint ?: LocalPlayerAccent.current ?: LocalPlayerInk.current.value
+    val alpha by animateFloatAsState(if (enabled) 1f else 0.3f, label = "skipAlpha")
+    val interaction = remember { MutableInteractionSource() }
+    val label = if (forward) "Forward $seconds seconds" else "Back $seconds seconds"
+    Box(
+        modifier = Modifier
+            .size(touchSize)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled) {
+                haptics.play(if (forward) Haptic.SkipNext else Haptic.SkipPrevious)
+                onClick()
+            }
+            .clearAndSetSemantics { this.contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        val glyphSize = size * 0.86f
+        Box(
+            Modifier
+                .size(glyphSize)
+                .pressFeedback(interaction)
+                .drawBehind { drawSkipArrow(ink.copy(alpha = alpha), forward) },
+            contentAlignment = Alignment.Center,
+        ) {
+            val density = LocalDensity.current
+            Text(
+                text = seconds.toString(),
+                color = ink.copy(alpha = alpha),
+                fontWeight = FontWeight.SemiBold,
+                fontSize = with(density) { (glyphSize * if (seconds >= 100) 0.27f else 0.34f).toSp() },
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.offset(y = glyphSize * 0.02f),
+            )
+        }
+    }
+}
+
+/**
+ * The circle of [SkipSecondsGlyph]: 300 degrees of arc, open at the top on
+ * the side the arrow points to, the arrowhead at the top.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSkipArrow(color: Color, forward: Boolean) {
+    val stroke = size.minDimension * 0.085f
+    val radius = size.minDimension / 2f - stroke
+    val cx = size.width / 2f
+    val cy = size.height / 2f
+    val top = androidx.compose.ui.geometry.Offset(cx - radius, cy - radius)
+    val box = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f)
+    // Clockwise from one o'clock round to twelve for forward; the mirror of
+    // that for back.
+    drawArc(
+        color = color,
+        startAngle = if (forward) -30f else -150f,
+        sweepAngle = if (forward) 300f else -300f,
+        useCenter = false,
+        topLeft = top,
+        size = box,
+        style = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = stroke,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        ),
+    )
+    val head = stroke * 2.1f
+    val dir = if (forward) 1f else -1f
+    val tipX = cx + dir * head * 0.9f
+    val tipY = cy - radius
+    val path = androidx.compose.ui.graphics.Path().apply {
+        moveTo(tipX, tipY)
+        lineTo(cx - dir * head * 0.2f, tipY - head * 0.85f)
+        lineTo(cx - dir * head * 0.2f, tipY + head * 0.85f)
+        close()
+    }
+    drawPath(path, color)
 }
 
 /** The volume bar between its two speaker glyphs. */
@@ -1084,14 +1381,8 @@ internal val CAST_CONNECTED_GREEN = Color(0xFF32D74B)
 internal fun PlayerActionRow(
     lyricsOpen: Boolean,
     queueOpen: Boolean,
-    shuffleEnabled: Boolean,
-    repeatMode: Int,
-    autoplayEnabled: Boolean,
     onToggleLyrics: () -> Unit,
     onToggleQueue: () -> Unit,
-    onToggleShuffle: () -> Unit,
-    onCycleRepeat: () -> Unit,
-    onToggleAutoplay: () -> Unit,
     onOpenOutput: () -> Unit,
     /** The sound is on a receiver rather than this device — see [CAST_CONNECTED_GREEN]. */
     outputActive: Boolean = false,
@@ -1102,21 +1393,12 @@ internal fun PlayerActionRow(
     onOpenEqHub: (() -> Unit)? = null,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Sized for the wider centre control — the three-up capsule — in both
-        // states. Computed for whichever was on screen it would change as they
-        // swap, and the lyrics and queue glyphs would slide with it.
-        val widestRow = BOTTOM_ACTION_SIZE * 2 + pillWidth(3)
-        val edgeInset = ((maxWidth - widestRow) / 4).coerceAtLeast(0.dp)
-        // One badge at a time, and the strongest of them wins: repeat is a
-        // loop the listener asked to be held to, shuffle a reordering of what
-        // comes next, autoplay a guess at what comes after the queue. A row of
-        // badges in a 26dp glyph would be three marks too small to tell apart.
-        val queueIcon = when {
-            repeatMode != RepeatModes.OFF -> PlayerIcons.QueueWithRepeat
-            shuffleEnabled -> PlayerIcons.QueueWithShuffle
-            autoplayEnabled -> PlayerIcons.QueueWithAutoplay
-            else -> PlayerIcons.Queue
-        }
+        // Apple's spacing: the outer glyphs' centres sit 27 % of the screen's
+        // width either side of its centre (249 / 540 / 830 px of 1080,
+        // measured 2026-12-12), which on the player's row is
+        // [BOTTOM_ACTION_HALF_SPAN] of its width. Ours sat at 200 / 878.
+        val halfSpan = maxWidth * BOTTOM_ACTION_HALF_SPAN
+        val edgeInset = (maxWidth / 2 - halfSpan - BOTTOM_ACTION_SIZE / 2).coerceAtLeast(0.dp)
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = edgeInset),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1130,84 +1412,25 @@ internal fun PlayerActionRow(
                 onClick = onToggleLyrics,
                 highlighted = lyricsOpen,
             )
-            AnimatedContent(
-                targetState = queueOpen,
-                transitionSpec = {
-                    (fadeIn(tween(180, delayMillis = 140)) togetherWith fadeOut(tween(140)))
-                        // Unclipped: the capsule's own rounded ends are what
-                        // the eye follows through the width change, and the
-                        // default clip cuts them square while it happens.
-                        .using(SizeTransform(clip = false) { _, _ -> tween(220) })
-                },
-                label = "playerBottomPill",
-            ) { showQueueModes ->
-                if (showQueueModes) {
-                    Pill {
-                        PillSegment(
-                            icon = PlayerIcons.Shuffle,
-                            contentDescription = stringResource(
-                                if (shuffleEnabled) Res.string.shuffle_on else Res.string.shuffle_off,
-                            ),
-                            onClick = onToggleShuffle,
-                            highlighted = shuffleEnabled,
-                            haptic = if (shuffleEnabled) Haptic.ToggleOff else Haptic.ToggleOn,
-                            tapWindowMs = SHUFFLE_TAP_WINDOW_MS,
-                            width = PILL_SEGMENT_WIDTH_TRIPLE,
-                        )
-                        PillDivider()
-                        PillSegment(
-                            icon = if (repeatMode == RepeatModes.ONE) null else PlayerIcons.Repeat,
-                            label = if (repeatMode == RepeatModes.ONE) "1" else null,
-                            contentDescription = when (repeatMode) {
-                                RepeatModes.ONE -> stringResource(Res.string.repeat_one)
-                                RepeatModes.ALL -> stringResource(Res.string.repeat_all)
-                                else -> stringResource(Res.string.repeat_off)
-                            },
-                            onClick = onCycleRepeat,
-                            highlighted = repeatMode != RepeatModes.OFF,
-                            // Three states, so the buzz tracks the edges of the
-                            // cycle: leaving off rises, returning to off falls,
-                            // and the step between the two repeat modes is just
-                            // a selection.
-                            haptic = when (repeatMode) {
-                                RepeatModes.OFF -> Haptic.ToggleOn
-                                RepeatModes.ONE -> Haptic.ToggleOff
-                                else -> Haptic.Select
-                            },
-                            width = PILL_SEGMENT_WIDTH_TRIPLE,
-                        )
-                        PillDivider()
-                        PillSegment(
-                            icon = PlayerIcons.Autoplay,
-                            contentDescription = stringResource(
-                                if (autoplayEnabled) Res.string.autoplay_on else Res.string.autoplay_off,
-                            ),
-                            onClick = onToggleAutoplay,
-                            highlighted = autoplayEnabled,
-                            haptic = if (autoplayEnabled) Haptic.ToggleOff else Haptic.ToggleOn,
-                            tapWindowMs = AUTOPLAY_TAP_WINDOW_MS,
-                            width = PILL_SEGMENT_WIDTH_TRIPLE,
-                        )
-                    }
-                } else {
-                    if (onOpenEqHub != null) BottomGlyph(
-                        icon = PlayerIcons.EqHub,
-                        contentDescription = "Equalizer",
-                        onClick = onOpenEqHub,
-                        onLongClick = onOpenOutput,
-                        tint = if (outputActive) CAST_CONNECTED_GREEN else null,
-                    ) else BottomGlyph(
-                        icon = PlayerIcons.AirPlay,
-                        contentDescription = stringResource(Res.string.audio_output),
-                        onClick = onOpenOutput,
-                        // Green is a route, not a menu: while the sound is on
-                        // this device the mark stays in the row's own ink.
-                        tint = if (outputActive) CAST_CONNECTED_GREEN else null,
-                    )
-                }
-            }
+            // The centre stays itself with the queue open, as Apple's AirPlay
+            // does: shuffle, repeat and autoplay are the queue's own pills,
+            // at the head of the queue (see [QueueModePills]).
+            if (onOpenEqHub != null) BottomGlyph(
+                icon = PlayerIcons.EqHub,
+                contentDescription = "Equalizer",
+                onClick = onOpenEqHub,
+                onLongClick = onOpenOutput,
+                tint = if (outputActive) CAST_CONNECTED_GREEN else null,
+            ) else BottomGlyph(
+                icon = PlayerIcons.AirPlay,
+                contentDescription = stringResource(Res.string.audio_output),
+                onClick = onOpenOutput,
+                // Green is a route, not a menu: while the sound is on
+                // this device the mark stays in the row's own ink.
+                tint = if (outputActive) CAST_CONNECTED_GREEN else null,
+            )
             BottomGlyph(
-                icon = queueIcon,
+                icon = PlayerIcons.Queue,
                 contentDescription = stringResource(Res.string.up_next),
                 onClick = onToggleQueue,
                 highlighted = queueOpen,
@@ -1216,6 +1439,135 @@ internal fun PlayerActionRow(
         }
     }
 }
+
+/** See [PlayerActionRow]: the outer glyphs' distance from the centre, per row width. */
+private const val BOTTOM_ACTION_HALF_SPAN = 0.319f
+
+/**
+ * Shuffle, repeat and autoplay, as the three equal pills Apple puts at the
+ * head of its queue. Lit is a light fill with a dark glyph; off is a
+ * translucent pill with a white one.
+ */
+@Composable
+internal fun QueueModePills(
+    shuffleEnabled: Boolean,
+    repeatMode: Int,
+    autoplayEnabled: Boolean,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onToggleAutoplay: () -> Unit,
+    locked: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QUEUE_PILL_GAP)) {
+        QueueModePill(
+            icon = PlayerIcons.Shuffle,
+            label = null,
+            contentDescription = stringResource(if (shuffleEnabled) Res.string.shuffle_on else Res.string.shuffle_off),
+            on = shuffleEnabled,
+            enabled = !locked,
+            haptic = if (shuffleEnabled) Haptic.ToggleOff else Haptic.ToggleOn,
+            onClick = onToggleShuffle,
+            tapWindowMs = SHUFFLE_TAP_WINDOW_MS,
+            modifier = Modifier.weight(1f),
+        )
+        QueueModePill(
+            icon = if (repeatMode == RepeatModes.ONE) PlayerIcons.RepeatOne else PlayerIcons.Repeat,
+            label = null,
+            contentDescription = when (repeatMode) {
+                RepeatModes.ONE -> stringResource(Res.string.repeat_one)
+                RepeatModes.ALL -> stringResource(Res.string.repeat_all)
+                else -> stringResource(Res.string.repeat_off)
+            },
+            on = repeatMode != RepeatModes.OFF,
+            enabled = !locked,
+            // Three states: leaving off rises, returning to off falls, and
+            // the step between the two repeat modes is a selection.
+            haptic = when (repeatMode) {
+                RepeatModes.OFF -> Haptic.ToggleOn
+                RepeatModes.ONE -> Haptic.ToggleOff
+                else -> Haptic.Select
+            },
+            onClick = onCycleRepeat,
+            modifier = Modifier.weight(1f),
+        )
+        QueueModePill(
+            icon = PlayerIcons.Autoplay,
+            label = null,
+            contentDescription = stringResource(if (autoplayEnabled) Res.string.autoplay_on else Res.string.autoplay_off),
+            on = autoplayEnabled,
+            enabled = !locked,
+            haptic = if (autoplayEnabled) Haptic.ToggleOff else Haptic.ToggleOn,
+            onClick = onToggleAutoplay,
+            tapWindowMs = AUTOPLAY_TAP_WINDOW_MS,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun QueueModePill(
+    icon: PlayerIcon,
+    label: String?,
+    contentDescription: String,
+    on: Boolean,
+    enabled: Boolean,
+    haptic: Haptic,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Shortest gap between taps that both count; see [BottomGlyph]'s. */
+    tapWindowMs: Long = 0L,
+) {
+    val lastTap = remember { mutableLongStateOf(-tapWindowMs) }
+    val fill by animateColorAsState(
+        if (on) Color.White.copy(alpha = 0.9f) else Color.White.copy(alpha = QUEUE_PILL_OFF_ALPHA),
+        label = "queuePillFill",
+    )
+    val ink by animateColorAsState(
+        if (on) Color.Black.copy(alpha = 0.85f) else Color.White,
+        label = "queuePillInk",
+    )
+    val haptics = rememberHaptics()
+    Box(
+        modifier = modifier
+            .height(QUEUE_PILL_HEIGHT)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(fill)
+            .semantics { this.contentDescription = contentDescription }
+            .clickable(enabled = enabled) {
+                val now = uptimeMillis()
+                if (now - lastTap.longValue >= tapWindowMs) {
+                    lastTap.longValue = now
+                    haptics.play(haptic)
+                    onClick()
+                }
+            }
+            .alpha(if (enabled) 1f else 0.4f),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = icon.painter(),
+            contentDescription = null,
+            tint = ink,
+            modifier = Modifier.size(QUEUE_PILL_ICON),
+        )
+        if (label != null) {
+            Text(
+                text = label,
+                color = ink,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.Center).offset(x = 0.5.dp, y = 0.5.dp),
+            )
+        }
+    }
+}
+
+private val QUEUE_PILL_HEIGHT = 34.dp
+private val QUEUE_PILL_GAP = 8.dp
+// Apple's glyphs sit inset in a 28-unit box: 30dp draws them about 19dp wide.
+private val QUEUE_PILL_ICON = 30.dp
+private const val QUEUE_PILL_OFF_ALPHA = 0.14f
 
 /** Finite like-state pop; no work on first composition or unrelated updates. */
 @Composable
@@ -1250,59 +1602,39 @@ internal fun Modifier.favoritePop(liked: Boolean): Modifier {
 }
 
 /**
- * A player glyph, on a translucent disc or on nothing at all.
+ * The star and the menu beside the title, as Apple's player draws them: a
+ * small disc behind each glyph.
  *
- * The disc is the credits row's older treatment; the bare mark is the player's
- * current one — a star and an ellipsis drawn straight over the artwork, with no
- * button behind them. Both stay here because the landscape player and the
- * portrait one are the same screen at two shapes, and a role that changes shape
- * should change in one place.
- *
- * The disc stays at one translucency whatever the state, because the palette's
- * icon contrast is measured against that fill. A liked track is drawn with a
- * filled star instead — see [PlayerIcons.Liked].
+ * Off, the disc is a faint wash of the ink and the glyph is drawn on it in
+ * full. On ([filled] — a favourite), the disc is solid ink and the glyph is
+ * punched out of it, so the backdrop shows through the star. Measured off
+ * Apple's player: 28dp discs, 16dp apart, the glyph a little over half the disc.
  */
 @Composable
-internal fun CircleGlyph(
+internal fun AppleCircleButton(
     icon: PlayerIcon,
     contentDescription: String,
     onClick: () -> Unit,
-    haptic: Haptic = Haptic.Tap,
-    /** Optical size override for glyphs that sit small or large in their box. */
-    glyphSize: Dp = 19.dp,
-    /** What the glyph's touch box measures when there is no disc to pad it. */
-    touchSize: Dp = 38.dp,
-    /** Whether the button is drawn on its translucent disc. */
-    disc: Boolean = true,
-    /**
-     * How strongly the glyph itself is written, when it is not full strength.
-     *
-     * The reference player writes the star and the menu beside the title at
-     * half strength — they are there, and they are not the loudest thing on
-     * the screen. Drawn at full strength they were the brightest marks on the
-     * player, brighter than the transport and nearly as bright as the title.
-     */
-    glyphAlpha: Float? = null,
     modifier: Modifier = Modifier,
+    filled: Boolean = false,
+    haptic: Haptic = Haptic.Tap,
+    discSize: Dp = APPLE_CIRCLE_SIZE,
+    glyphSize: Dp = APPLE_CIRCLE_GLYPH,
+    touchSize: Dp = 40.dp,
 ) {
     val haptics = rememberHaptics()
     val ink = LocalPlayerAccent.current ?: LocalPlayerInk.current.value
-    val alphas = LocalPlayerAlphas.current
-    // The shape carries "on" (a filled star), so the disc stays at the table's
-    // 20% rather than brightening and changing the icon's contrast with it.
-    val discAlpha = alphas.buttonFill
+    val fill by animateColorAsState(
+        targetValue = if (filled) ink else ink.copy(alpha = APPLE_CIRCLE_ALPHA),
+        animationSpec = tween(durationMillis = 180),
+        label = "appleCircleFill",
+    )
+    val painter = icon.painter()
+    val cutout = remember { androidx.compose.ui.graphics.Paint().apply { blendMode = BlendMode.DstOut } }
     Box(
         modifier = modifier
-            .size(if (disc) 34.dp else touchSize)
-            .then(
-                if (disc) {
-                    Modifier
-                        .clip(CircleShape)
-                        .background(ink.copy(alpha = discAlpha))
-                } else {
-                    Modifier
-                },
-            )
+            .size(touchSize)
+            .semantics { this.contentDescription = contentDescription }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -1312,21 +1644,38 @@ internal fun CircleGlyph(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Crossfade(
-            targetState = icon,
-            animationSpec = tween(durationMillis = 180),
-            label = "playerMenuGlyph",
-        ) { glyph ->
-            Icon(
-                painter = glyph.painter(),
-                contentDescription = contentDescription,
-                tint = glyphAlpha?.let { ink.copy(alpha = it) } ?: ink,
-                modifier = Modifier
-                    .size(glyphSize),
-            )
-        }
+        Box(
+            Modifier
+                .size(discSize)
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawBehind {
+                    drawCircle(fill)
+                    val g = glyphSize.toPx()
+                    val origin = Offset((size.width - g) / 2f, (size.height - g) / 2f)
+                    if (filled) {
+                        // The star is cut out of the disc, not painted on it.
+                        drawContext.canvas.saveLayer(Rect(Offset.Zero, size), cutout)
+                        translate(origin.x, origin.y) {
+                            with(painter) { draw(Size(g, g), colorFilter = ColorFilter.tint(Color.Black)) }
+                        }
+                        drawContext.canvas.restore()
+                    } else {
+                        translate(origin.x, origin.y) {
+                            with(painter) { draw(Size(g, g), colorFilter = ColorFilter.tint(ink)) }
+                        }
+                    }
+                },
+        )
     }
 }
+
+/** Apple's star and menu discs, measured off its player at 450 dpi. */
+internal val APPLE_CIRCLE_SIZE = 28.dp
+internal val APPLE_CIRCLE_GLYPH = 17.dp
+internal const val APPLE_CIRCLE_ALPHA = 0.24f
+
+/** The space between the star's disc and the menu's: 16dp, less the touch boxes' overlap. */
+internal val APPLE_CIRCLE_GAP = 4.dp
 
 /**
  * Reports where the button it is on sits, in window coordinates.
@@ -1514,146 +1863,6 @@ private val BOTTOM_ICON_SIZE = 29.dp
 private val BOTTOM_ACTIVE_TILE_SIZE = 35.dp
 private val BOTTOM_ACTIVE_TILE_CORNER = 7.dp
 private const val BOTTOM_ACTIVE_TILE_ALPHA = 0.62f
-
-/**
- * Segment width for the Shuffle/Repeat/Autoplay capsule, which is always
- * three icons: the spacing leaves each glyph room without letting the capsule
- * read as three separate circles.
- */
-private val PILL_SEGMENT_WIDTH_TRIPLE = 52.dp
-
-/** What a segment's glyph is drawn at when it has no optical quirk to correct. */
-private val PILL_ICON_SIZE = 24.dp
-
-/** How wide a capsule of [segments] comes out, dividers included. */
-private fun pillWidth(segments: Int): Dp =
-    PILL_SEGMENT_WIDTH_TRIPLE * segments + 1.dp * (segments - 1)
-
-/**
- * A row of controls joined into one capsule.
- *
- * The join is a hairline rather than a gap, which is what makes several
- * controls read as a single object — the shape the player uses for a set of
- * choices that all answer the same question: how the queue is played.
- */
-@Composable
-private fun Pill(
-    modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit,
-) {
-    val ink = LocalPlayerAccent.current ?: LocalPlayerInk.current.value
-    Row(
-        modifier = modifier
-            .height(BOTTOM_ACTION_SIZE)
-            .clip(CircleShape)
-            .background(ink.copy(alpha = 0.12f))
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = 0.82f,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
-}
-
-@Composable
-private fun PillDivider() {
-    val ink = LocalPlayerAccent.current ?: LocalPlayerInk.current.value
-    Box(
-        Modifier
-            .width(1.dp)
-            .fillMaxHeight()
-            .background(ink.copy(alpha = 0.20f)),
-    )
-}
-
-/**
- * One control inside a [Pill] — [BottomGlyph]'s twin, squared off.
- *
- * Same behaviour down to the tap window, and deliberately not the same
- * composable: a glyph's highlight is a circle sized to itself, and a segment's
- * has to fill its share of the capsule edge to edge or the join stops reading
- * as one.
- */
-@Composable
-private fun PillSegment(
-    contentDescription: String,
-    onClick: () -> Unit,
-    icon: PlayerIcon? = null,
-    iconSize: Dp = PILL_ICON_SIZE,
-    label: String? = null,
-    highlighted: Boolean = false,
-    haptic: Haptic = Haptic.Tap,
-    loading: Boolean = false,
-    /** See [BottomGlyph], where the same window means the same thing. */
-    tapWindowMs: Long = 0L,
-    width: Dp = PILL_SEGMENT_WIDTH_TRIPLE,
-) {
-    val haptics = rememberHaptics()
-    val ink = LocalPlayerAccent.current ?: LocalPlayerInk.current.value
-    val alphas = LocalPlayerAlphas.current
-    val lastTap = remember { mutableLongStateOf(-tapWindowMs) }
-    Box(
-        modifier = Modifier
-            .width(width)
-            .height(BOTTOM_ACTION_SIZE)
-            .background(if (highlighted) ink.copy(alpha = alphas.buttonFill) else Color.Transparent)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                enabled = !loading,
-            ) {
-                val now = uptimeMillis()
-                if (now - lastTap.longValue >= tapWindowMs) {
-                    lastTap.longValue = now
-                    haptics.play(haptic)
-                    onClick()
-                }
-            }
-            .semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center,
-    ) {
-        val tint = ink.copy(alpha = if (highlighted) alphas.primary else alphas.tertiary)
-        Crossfade(
-            targetState = loading,
-            animationSpec = tween(durationMillis = 200),
-            label = "pillSegmentLoading",
-        ) { isLoading ->
-            if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(17.dp),
-                    color = ink,
-                    strokeWidth = 2.dp,
-                )
-            } else if (icon != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Crossfade(
-                        targetState = icon,
-                        animationSpec = tween(durationMillis = 200),
-                        label = "pillSegmentIcon",
-                    ) { currentIcon ->
-                        Icon(
-                            painter = currentIcon.painter(),
-                            contentDescription = null,
-                            tint = tint,
-                            modifier = Modifier
-                                .size(iconSize),
-                        )
-                    }
-                }
-            } else if (label != null) {
-                Text(
-                    text = label,
-                    color = tint,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-    }
-}
 
 /**
  * The line under the transport: normally the output, and the party's name
@@ -2203,14 +2412,10 @@ private fun CreditLine(
 /** The small "E" pill for explicit tracks, kept outside the scrolling text. */
 @Composable
 internal fun ExplicitBadge(color: Color) {
-    Text(
-        text = "E",
-        style = MaterialTheme.typography.labelSmall,
-        color = color,
-        modifier = Modifier
-            .border(1.dp, color.copy(alpha = 0.72f), RoundedCornerShape(2.dp))
-            .padding(horizontal = 3.dp),
-    )
+    // Apple's player draws the same filled grey E as its lists.
+    // 16dp: the height the outlined E it replaced took, so the title row
+    // keeps its size.
+    com.music.bitchord.ui.components.ExplicitMark(color, Modifier.size(16.dp))
 }
 
 /**
@@ -2290,7 +2495,7 @@ private fun LosslessOrStats(
                 kind = com.music.bitchord.ui.components.AppleAudioBadgeKind.DOLBY_ATMOS,
                 color = ink.copy(alpha = LocalPlayerAlphas.current.secondary * QUALITY_BADGE_ALPHA),
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + 2).sp,
+                    fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + 1).sp,
                 ),
                 modifier = modifier,
             )
@@ -2406,7 +2611,7 @@ private fun LosslessLabel(
                 contentDescription = null,
                 tint = tint,
                 modifier = Modifier
-                    .size(width = 15.dp, height = 11.dp),
+                    .size(width = 13.5.dp, height = 10.dp),
             )
         } else if (icon != null) {
             Icon(
@@ -2414,7 +2619,7 @@ private fun LosslessLabel(
                 contentDescription = null,
                 tint = tint,
                 modifier = Modifier
-                    .size(14.dp),
+                    .size(12.5.dp),
             )
         }
         Spacer(Modifier.width(4.dp))
@@ -2424,7 +2629,7 @@ private fun LosslessLabel(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + 2).sp,
+                    fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + 1).sp,
                 ),
                 color = ink.copy(alpha = alphas.secondary * QUALITY_BADGE_ALPHA),
                 maxLines = 1,
@@ -2456,7 +2661,7 @@ private fun ShimmerText(
         // quality badge's own look, and the plain labels beside it are asked
         // for the same +2. They drifted apart when only one of the two was
         // raised, which left "Lossless" the small one.
-        fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + 2).sp,
+        fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + 1).sp,
     ),
     baseAlpha: Float = LocalPlayerAlphas.current.secondary,
 ) {

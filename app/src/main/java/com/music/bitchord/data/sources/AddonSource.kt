@@ -6,6 +6,7 @@ import com.music.bitchord.data.sources.addon.AddonClient
 import com.music.bitchord.data.sources.addon.AddonException
 import com.music.bitchord.data.sources.addon.AddonManifest
 import com.music.bitchord.data.sources.addon.AddonNotFound
+import com.music.bitchord.data.sources.addon.AddonUnavailable
 import com.music.bitchord.data.sources.addon.AddonStream
 import com.music.bitchord.data.sources.addon.AddonTrack
 import com.music.bitchord.playback.StreamContainer
@@ -105,26 +106,25 @@ class AddonSource(
      * rather than after it. The manifest is the client's shared, cached copy,
      * which the request was about to read for its settings anyway.
      */
+    override suspend fun prepare() {
+        withContext(Dispatchers.IO) {
+            if (!admitted("preparing")) return@withContext
+            tierPlan(SourceResolver.requestForNow())
+        }
+    }
+
     private suspend fun admitted(what: String): Boolean {
         if (shutOut(what)) return false
-        if (appleWithheld(what)) return false
         client.manifest().getOrNull()?.let(::recordPolicy)
         return !shutOut(what)
     }
 
-    /**
-     * The Apple Music manifest answers searches and streams only while the
-     * Providers section points the Source axis at Apple. With another source
-     * chosen, nothing in the app (search tab, cross-source matching, the
-     * lossless second look) asks Apple; an Apple row is found on the chosen
-     * source by name instead, like any track whose own source cannot serve.
-     */
-    private suspend fun appleWithheld(what: String): Boolean {
-        if (com.music.bitchord.data.settings.AppSettings.appleSourceSelected) return false
-        if (!com.music.bitchord.data.apple.AppleManifestLocator.isAppleConfig(config.id)) return false
-        TrackLog.d(TAG, "${config.displayName}: Source is not Apple in Providers; not asking it for $what")
-        return true
-    }
+    // The Apple Music manifest is a playback source in every provider
+    // combination: with it installed, YouTube and Spotify songs may play from
+    // Apple Music and show its lyrics (2026-12-15, user). What stays Apple's
+    // alone is its catalogue: the search list leaves its rows out unless
+    // Apple is part of the combination (MainViewModel.sourceResults), and
+    // Apple's search tab, pages and Library follow the combination.
 
     private fun recordPolicy(manifest: AddonManifest) =
         SourceRegistry.updatePolicy(config.id, manifest.downloadsAllowed, manifest.requiresLosslessOutput)
@@ -235,6 +235,11 @@ class AddonSource(
             val wantsAtmos = request != null && atmosWanted(request)
             val tracks = client.search(query, tier, wantsAtmos).getOrElse { failure ->
                 TrackLog.w(TAG, "${config.displayName}: search failed — ${failure.message}")
+                // Busy or down is not "no such song". Answered as an empty list,
+                // a resolve went straight on to its next wording, and the one
+                // after: six refused searches for one song, each of them
+                // holding the addon's limit up a little longer.
+                if (request != null && failure is AddonUnavailable) throw failure
                 return@withContext emptyList()
             }
             tracks.asSequence()

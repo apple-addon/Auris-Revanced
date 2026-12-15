@@ -167,6 +167,13 @@ object HomeFeedCache {
                     .put("isLive", item.isLive)
                     .put("editorialType", item.editorialType)
                     .put("heroKind", item.heroKind)
+                    // Motion too: a card restored from here without it stood
+                    // still until the network copy replaced it.
+                    .putOpt("motionArtworkUrl", item.motionArtworkUrl)
+                    .putOpt("motionTallUrl", item.motionTallUrl)
+                    .putOpt("motionPreviewUrl", item.motionPreviewUrl)
+                    .putOpt("motionTallPreviewUrl", item.motionTallPreviewUrl)
+                    .put("motionInLists", item.motionInLists)
                     .put("designTag", item.designTag)
                     .put("footerTitle", item.footerTitle)
                     .putOpt("footerArtworkUrl", item.footerArtworkUrl)
@@ -196,6 +203,11 @@ object HomeFeedCache {
             isLive = item.optBoolean("isLive"),
             editorialType = item.optString("editorialType"),
             heroKind = item.optString("heroKind"),
+            motionArtworkUrl = item.optStringOrNull("motionArtworkUrl"),
+            motionTallUrl = item.optStringOrNull("motionTallUrl"),
+            motionPreviewUrl = item.optStringOrNull("motionPreviewUrl"),
+            motionTallPreviewUrl = item.optStringOrNull("motionTallPreviewUrl"),
+            motionInLists = item.optBoolean("motionInLists"),
             designTag = item.optString("designTag"),
             footerTitle = item.optString("footerTitle"),
             footerArtworkUrl = item.optStringOrNull("footerArtworkUrl"),

@@ -21,8 +21,29 @@ import com.music.bitchord.data.sources.SourceResolver
 object AndroidStreamHooks {
 
     /** Before anything logs or resolves. */
-    fun installEarly() {
+    fun installEarly(context: android.content.Context) {
         MonotonicClock.nowMs = SystemClock::elapsedRealtime
+        // A release build can echo too, for timing on a phone at release
+        // speed: `adb shell settings put global auris_tracklog 1`, then
+        // restart the app. Log.println, because R8 strips every direct Log call.
+        val forced = runCatching {
+            android.provider.Settings.Global.getString(
+                context.contentResolver,
+                "auris_tracklog",
+            )
+        }.getOrNull() == "1"
+        val logPrintln = if (forced) {
+            runCatching {
+                Log::class.java.getMethod(
+                    "println",
+                    Int::class.javaPrimitiveType,
+                    String::class.java,
+                    String::class.java,
+                )
+            }.getOrNull()
+        } else {
+            null
+        }
         TrackLog.echo = { level, tag, message, error ->
             if (BuildConfig.DEBUG) {
                 when (level) {
@@ -30,6 +51,22 @@ object AndroidStreamHooks {
                     'I' -> Log.i(tag, message, error)
                     'W' -> Log.w(tag, message, error)
                     else -> Log.e(tag, message, error)
+                }
+            } else if (forced) {
+                val priority = when (level) {
+                    'D' -> Log.DEBUG
+                    'I' -> Log.INFO
+                    'W' -> Log.WARN
+                    else -> Log.ERROR
+                }
+                // Through reflection: R8 strips direct Log calls, println too.
+                runCatching {
+                    logPrintln?.invoke(
+                        null,
+                        priority,
+                        tag,
+                        if (error == null) message else "$message\n${Log.getStackTraceString(error)}",
+                    )
                 }
             }
         }

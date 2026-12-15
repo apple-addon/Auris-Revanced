@@ -15,11 +15,6 @@ fun audiophileReducerCallbacks(
     onResetReverbPresets: () -> Unit,
 ): AudiophileAudioCallbacks = AudiophileAudioCallbacks(
     navigation = navigationCallbacks(uiState, launchRoot, onUiStateChange, onExit),
-    qualityOptions = QualityOptionsCallbacks(
-        onQualityOptionsEnabledChange = {
-            onSettingsChange(AudiophileAudioReducer.setQualityOptions(settings, it))
-        },
-    ),
     crossfadeFadeGapless = crossfadeCallbacks(settings, onSettingsChange),
     replayGain = replayGainCallbacks(settings, onSettingsChange),
     audioFocus = audioFocusCallbacks(settings, onSettingsChange),
@@ -318,7 +313,6 @@ private fun bitPerfectCallbacks(
         onPerfectBitPerfectEnabledChange = { value ->
             update { it.copy(perfectBitPerfectEnabled = value) }
         },
-        onShowMoreChange = { value -> onUiStateChange(uiState.copy(bitPerfectShowMore = value)) },
         onRestoreDefaults = {
             onChange(AudiophileAudioReducer.resetSection(state, AudiophileSettingsSection.BIT_PERFECT))
         },

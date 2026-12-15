@@ -1654,4 +1654,18 @@
     <string name="local_folders_added">已添加 %1$d 个文件夹</string>
     <string name="local_folder_empty">此文件夹中暂时没有歌曲。</string>
     <string name="local_rescan">重新扫描</string>
+    <string name="motion_prefetch_cellular">使用移动数据预备动态封面</string>
+    <string name="motion_prefetch_cellular_subtitle">在移动数据下也预先加载接下来歌曲的动态封面，跳过后立即播放。每首歌会使用几 MB</string>
+    <string name="update_skip_this_one">此更新不再显示</string>
+    <string name="notes_more">更多</string>
+    <string name="provider_combinations">服务组合</string>
+    <string name="provider_apple_addon_needed">要使用此选项，需要添加并启用 Apple 插件。如果您已有有效的 Apple Music 订阅，请点击此处获取 Apple 插件。</string>
+    <string name="eq_apple_addon_needed">均衡器和声音特性仅供 Apple 插件用户使用。添加您的 Apple 插件即可使用，插件可以保持关闭。点击此处获取 Apple 插件。</string>
+    <string name="provider_apple_addon_needed_link">点击此处</string>
+    <string name="provider_more_header">更多</string>
+    <string name="provider_combo_youtube_subtitle">YouTube Music 的主页、页面、电台和搜索，以及应用自己的资料库。不含 Apple Music 目录；如有 Apple Music 插件，歌曲仍可通过它播放并显示歌词。</string>
+    <string name="provider_combo_spotify_subtitle">Spotify 的主页、页面、电台和搜索，以及应用自己的资料库。不含 Apple Music 目录；如有 Apple Music 插件，歌曲仍可通过它播放并显示歌词。</string>
+    <string name="provider_combo_spotify_apple_subtitle">Spotify 的主页、页面和电台，优先使用 Apple Music 搜索，并使用 Apple Music 资料库。</string>
+    <string name="provider_combo_apple_subtitle">全部使用 Apple Music：主页、页面、电台、搜索和资料库。仅播放 Apple Music 歌曲，您从 Spotify 或 YouTube 搜索结果中选择的除外。</string>
+    <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
 </resources>

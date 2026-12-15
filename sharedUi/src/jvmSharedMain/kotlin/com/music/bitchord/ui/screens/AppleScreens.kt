@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.ExplicitTitleText
+
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -416,8 +418,9 @@ private fun AppleSongRow(
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(
+            ExplicitTitleText(
                 text = item.title,
+                explicit = item.explicit,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
@@ -498,8 +501,9 @@ private fun AppleShelfCarousel(
                         }
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text(
+                    ExplicitTitleText(
                         text = item.title,
+                        explicit = item.explicit,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontSize = AppleTokens.SubheadSize,
                         ),
@@ -665,8 +669,9 @@ private fun AppleHeroCarousel(
                                 modifier = Modifier.padding(bottom = 1.dp),
                             )
                         }
-                        Text(
+                        ExplicitTitleText(
                             text = item.title,
+                            explicit = item.explicit,
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontSize = 15.sp,
                                 fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
@@ -736,8 +741,9 @@ private fun AppleConcertShelf(
                                 .weight(1f)
                                 .padding(start = 11.dp, end = 24.dp),
                         ) {
-                            Text(
+                            ExplicitTitleText(
                                 text = item.title,
+                                explicit = item.explicit,
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     fontSize = 17.sp,
                                     fontWeight = FontWeight.Medium,
@@ -936,8 +942,9 @@ private fun AppleExploreRow(
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(
+            ExplicitTitleText(
                 text = item.title,
+                explicit = item.explicit,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,

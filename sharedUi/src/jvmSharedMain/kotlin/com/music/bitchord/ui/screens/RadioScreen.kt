@@ -241,7 +241,9 @@ private fun RadioFeatureCard(item: ShelfItem?, onClick: () -> Unit) {
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.08f),
+                        // Clear at the top, as Apple's is: only the foot
+                        // shades, under the text (2026-12-13).
+                        0f to Color.Transparent,
                         0.45f to Color.Transparent,
                         1f to Color.Black.copy(alpha = 0.78f),
                     ),

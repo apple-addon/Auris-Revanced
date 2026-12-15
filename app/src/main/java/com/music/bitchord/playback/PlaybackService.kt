@@ -983,6 +983,9 @@ class PlaybackService : MediaLibraryService() {
     /** When the current track was chosen, for the time-to-first-audio log. */
     private var trackSelectedAt: Long? = null
 
+    /** When the listener last seeked, until the player plays again; see onPositionDiscontinuity. */
+    private var seekAt: Long? = null
+
     /**
      * The last track that actually made a sound, which is how [recoverFrom]
      * tells "this never started" from "this died in the middle".
@@ -1191,6 +1194,18 @@ class PlaybackService : MediaLibraryService() {
             // the legs that were measured were the ones running in the
             // background for tracks nobody was waiting on.
             if (isPlaying) {
+                seekAt?.let {
+                    val waited = SystemClock.elapsedRealtime() - it
+                    // An older one was a seek that never stopped playback.
+                    if (waited < 30_000) {
+                        TrackLog.d(
+                            "BitChord",
+                            "TIMING seek audio: ${waited}ms since the seek",
+                            about = exoPlayer.currentMediaItem?.mediaId,
+                        )
+                    }
+                    seekAt = null
+                }
                 AudioCache.noteTrackAudible()
                 trackSelectedAt?.let {
                     TrackLog.d(
@@ -1281,6 +1296,7 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
             if (playWhenReady) pausedByVolume = false
+            releaseLiveAfterPause(playWhenReady)
             // usbdevfs has no AudioTrack to pause; the writer's own gate has
             // to follow the listener's transport state in UNIFIED_MASTER too,
             // not only PURE_BIT_PERFECT. Track it even before a DAC exists:
@@ -1346,12 +1362,30 @@ class PlaybackService : MediaLibraryService() {
         ) {
             val exoPlayer = player ?: return
             if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                // Same measure as "first audio", for a seek: until it plays
+                // again. A seek inside what is buffered never stops playing,
+                // so it logs nothing — that one cost no wait.
+                seekAt = SystemClock.elapsedRealtime()
                 if (exoPlayer.isPlaying) pushDiscordPresence(exoPlayer)
                 updateLyricSubtitle()
             }
         }
 
+        override fun onMetadata(metadata: androidx.media3.common.Metadata) {
+            // A live station names the song it is playing in the stream
+            // itself (timed ID3, see LiveRadioNowPlaying). Read only for a
+            // live station: an ordinary file's tags are its own business.
+            val item = player?.currentMediaItem ?: return
+            if (item.mediaMetadata.extras?.getString(EXTRA_RADIO_KIND) !=
+                com.music.bitchord.data.model.RADIO_KIND_LIVE
+            ) return
+            liveTrackOf(item.mediaId, metadata)?.let {
+                com.music.bitchord.playback.LiveRadioNowPlaying.publish(it)
+            }
+        }
+
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            com.music.bitchord.playback.LiveRadioNowPlaying.clearUnless(mediaItem?.mediaId)
             // Everything below is the app's own work, and it all runs inside
             // Media3's event dispatch — see [guardPlaybackStep] for why a
             // throw in here used to cost the listener the whole app at the
@@ -1750,6 +1784,9 @@ class PlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         outputTweaks.start()
+        // So the player knows from the first song that an Apple song's
+        // moving cover is asked for by id, without waiting for anything.
+        scope.launch(Dispatchers.IO) { com.music.bitchord.data.canvas.CanvasRepository.primeApple() }
         runCatching {
             androidx.core.content.ContextCompat.registerReceiver(
                 this,
@@ -1762,6 +1799,13 @@ class PlaybackService : MediaLibraryService() {
         // The order of these steps is load-bearing: each one assumes the ones
         // above it have run. Keep it when moving anything.
         startFresh()
+        // The first stream lookup's one-time work, done before anyone taps:
+        // it was 180-260 ms of a cold start. See [MusicSource.prepare].
+        scope.launch(Dispatchers.IO) {
+            SourceRegistry.activeForPlayback().forEach { source ->
+                runCatching { source.prepare() }
+            }
+        }
         installNotificationProvider()
         observeCustomLayoutInputs()
         startOutputTracking()
@@ -1943,13 +1987,8 @@ class PlaybackService : MediaLibraryService() {
         // well would not override that — OkHttpDataSource *appends* the
         // factory's agent after the request's, and the fetch would go out
         // carrying two contradictory User-Agent headers.
-        val resolvingFactory = ResolvingDataSource.Factory(
-            // Innermost, so it chunks the real googlevideo URL the resolver
-            // above has already substituted in — see [ChunkedDataSource] for
-            // why an open-ended read of one is worth avoiding.
-            ChunkedDataSource.Factory(OkHttpDataSource.Factory(Http.client), STREAM_CHUNK_BYTES),
-        ) { dataSpec ->
-            // Wrapped rather than folded into the resolver above so the record
+        val resolveStream = ResolvingDataSource.Resolver { dataSpec ->
+            // Wrapped rather than folded into the resolver so the record
             // is made in one place for every branch of it, and made from what
             // the resolver *returned* rather than from what each branch meant
             // to return. Nothing above this line knows what is really on the
@@ -1967,6 +2006,24 @@ class PlaybackService : MediaLibraryService() {
                 AudioCache.recordServed(dataSpec, resolved.uri.toString())
             }
         }
+        val resolvingFactory = ResolvingDataSource.Factory(
+            // Innermost, so it chunks the real googlevideo URL the resolver
+            // above has already substituted in — see [ChunkedDataSource] for
+            // why an open-ended read of one is worth avoiding.
+            ChunkedDataSource.Factory(OkHttpDataSource.Factory(Http.client), STREAM_CHUNK_BYTES),
+            resolveStream,
+        )
+        // Read-ahead gets the same chain on its own connections. Sharing the
+        // player's one HTTP/2 connection, a seek's answer queued behind the
+        // megabytes read-ahead had in flight: measured 0.9 s for a seek the
+        // server answered in 60 ms.
+        val readAheadClient = Http.client.newBuilder()
+            .connectionPool(okhttp3.ConnectionPool(4, 5, java.util.concurrent.TimeUnit.MINUTES))
+            .build()
+        val readAheadResolvingFactory = ResolvingDataSource.Factory(
+            ChunkedDataSource.Factory(OkHttpDataSource.Factory(readAheadClient), STREAM_CHUNK_BYTES),
+            resolveStream,
+        )
         // Read-ahead resolves streams through the same chain the player does.
         // smb:// tracks read straight off the share below the cache (so they
         // cache and seek like HTTP); everything else flows as before, and the
@@ -1974,7 +2031,9 @@ class PlaybackService : MediaLibraryService() {
         val defaultDataSourceFactory = SmbDataSource.RoutingFactory(
             DefaultDataSource.Factory(this, resolvingFactory),
         )
-        AudioCache.setUpstream(defaultDataSourceFactory)
+        AudioCache.setUpstream(
+            SmbDataSource.RoutingFactory(DefaultDataSource.Factory(this, readAheadResolvingFactory)),
+        )
         // DsdExtractorsFactory: the stock extractors plus DSF/DFF, which Media3
         // cannot open at all. A DSD file leaves the extractor as float PCM.
         //
@@ -2108,6 +2167,40 @@ class PlaybackService : MediaLibraryService() {
 
     private var silenceGapJob: Job? = null
     private var usbReleaseJob: Job? = null
+
+    /** Lets a live station go once it has been paused for a while (see [releaseLiveAfterPause]). */
+    private var liveReleaseJob: Job? = null
+
+    private fun isLiveStation(player: ExoPlayer): Boolean =
+        LiveRadio.isLiveStream(player.currentMediaItem?.localConfiguration?.uri)
+
+    /**
+     * A paused live station holds its DRM session, and the phone renews that
+     * session's key every 30 s for as long as it does. Left paused overnight
+     * it asked Apple, through the addon, for a key that had long been replaced.
+     * So after [LIVE_RELEASE_AFTER_PAUSE_MS] the stream is let go; the row stays
+     * where it is, and play opens the station again at what is on air.
+     */
+    private fun releaseLiveAfterPause(playWhenReady: Boolean) {
+        liveReleaseJob?.cancel()
+        liveReleaseJob = null
+        val live = player ?: return
+        if (!isLiveStation(live)) return
+        if (playWhenReady) {
+            if (live.playbackState == Player.STATE_IDLE) {
+                live.seekToDefaultPosition()
+                live.prepare()
+            }
+            return
+        }
+        liveReleaseJob = scope.launch(Dispatchers.Main) {
+            delay(LIVE_RELEASE_AFTER_PAUSE_MS)
+            if (player === live && !live.playWhenReady && isLiveStation(live)) {
+                TrackLog.d("BitChord", "live station paused for long; letting its stream go")
+                live.stop()
+            }
+        }
+    }
 
     /** Set when Pause/Resume on Volume paused playback, so only that pause is undone. */
     private var pausedByVolume = false
@@ -3871,6 +3964,9 @@ class PlaybackService : MediaLibraryService() {
             return
         }
         val current = exoPlayer.currentMediaItem?.toSong() ?: return
+        // A live station never ends, so nothing is ever due after it (and it
+        // is no seed: the addon refused each one asked with a station's id).
+        if (current.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE) return
         if (AppSettings.dontRepeatSuggestions.value) sessionSongHistory += current
         // Offline: the suggestions come from the device, not from YouTube.
         // There is no radio to ask — the request needs the network the app
@@ -4868,6 +4964,18 @@ class PlaybackService : MediaLibraryService() {
             error,
             about = mediaId,
         )
+        // The addon's 402: Apple says the account itself cannot play (lapsed
+        // subscription, signed out). Every song would fail the same way, so
+        // the queue stays where it is, paused, with Apple's reason, instead
+        // of skipping through it. Play again once the account is fixed.
+        accountBlockedReason(error)?.let { reason ->
+            TrackLog.w("BitChord", "$mediaId: account cannot play: $reason", about = mediaId)
+            recoveries.remove(mediaId)
+            player.playWhenReady = false
+            player.prepare()
+            announce(reason)
+            return
+        }
         if (activeTrackIsDolbyAtmos) {
             // A failure here is the other end of the [ATMOS] line in
             // [formatListener]: the stream was recognised and handed to a
@@ -5133,7 +5241,13 @@ class PlaybackService : MediaLibraryService() {
                 // recognised as this retry rather than read as a fresh start and
                 // handed a fresh attempt budget.
                 retryingMediaId = mediaId
-                player.seekTo(player.currentMediaItemIndex, position)
+                if (isLiveStation(player)) {
+                    // The place a broadcast broke off at has left its window;
+                    // only what is on air now can be opened.
+                    player.seekToDefaultPosition()
+                } else {
+                    player.seekTo(player.currentMediaItemIndex, position)
+                }
                 player.prepare()
             }
         }
@@ -5557,6 +5671,25 @@ class PlaybackService : MediaLibraryService() {
      * outermost of those three.
      */
     private val UNPLAYABLE_HEADER = "X-Auris-Unplayable"
+
+    private fun accountBlockedReason(error: Throwable?): String? {
+        var cause = error
+        var depth = 0
+        while (cause != null && depth++ < PERMANENT_CAUSE_DEPTH) {
+            if (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException &&
+                cause.responseCode == 402
+            ) {
+                val text = runCatching {
+                    org.json.JSONObject(String(cause.responseBody, Charsets.UTF_8))
+                        .takeIf { it.optBoolean("account") }
+                        ?.optString("error")
+                }.getOrNull()
+                if (!text.isNullOrBlank()) return text
+            }
+            cause = cause.cause?.takeIf { it !== cause }
+        }
+        return null
+    }
 
     private fun permanentReason(error: Throwable?): String? {
         var cause = error
@@ -7857,10 +7990,22 @@ class PlaybackService : MediaLibraryService() {
         val exoPlayer = player ?: return@buildSet
         exoPlayer.currentMediaItem?.mediaId?.let(::add)
         val current = exoPlayer.currentMediaItemIndex
-        if (current != C.INDEX_UNSET) {
-            val window = (current - 1)..(current + FOREIGN_CACHE_KEEP_AHEAD)
-            for (index in window) {
+        val timeline = exoPlayer.currentTimeline
+        if (current != C.INDEX_UNSET && !timeline.isEmpty && current < timeline.windowCount) {
+            // In play order, which is not index order with shuffle on, and as
+            // far ahead as read-ahead fetched openings: purging those undid
+            // the work that makes a run of skips land on bytes already here.
+            val shuffle = exoPlayer.shuffleModeEnabled
+            fun addAt(index: Int) {
                 if (index in 0 until exoPlayer.mediaItemCount) add(exoPlayer.getMediaItemAt(index).mediaId)
+            }
+            addAt(timeline.getPreviousWindowIndex(current, Player.REPEAT_MODE_OFF, shuffle))
+            var index = timeline.getNextWindowIndex(current, Player.REPEAT_MODE_OFF, shuffle)
+            var ahead = 0
+            while (index != C.INDEX_UNSET && ahead < FOREIGN_CACHE_KEEP_AHEAD) {
+                addAt(index)
+                ahead++
+                index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, shuffle)
             }
         }
         spare?.currentMediaItem?.mediaId?.let(::add)
@@ -7965,29 +8110,127 @@ class PlaybackService : MediaLibraryService() {
      * catalogue lookup: the item may have been rewritten in the meantime, and
      * the bytes worth warming are the ones the rewritten item will ask for.
      */
+    private var upcomingArtJob: Job? = null
+
+    /**
+     * The covers, and the motion artwork lookups, of the next songs in play
+     * order, fetched while this one plays: a skip then lands on a cover that
+     * is already on disk at the size the player draws, and on a clip whose
+     * catalogue search is already answered, instead of starting both after
+     * the new song's first audio. Waits a moment so a run of skips doesn't
+     * fetch for every song it passes; covers are small and always fetched,
+     * motion lookups only when the listener has them on and the network
+     * allows background work.
+     */
+    private fun warmUpcomingArt(songs: List<Song>) {
+        upcomingArtJob?.cancel()
+        if (songs.isEmpty()) return
+        upcomingArtJob = scope.launch(Dispatchers.IO) {
+            // Motion first and beside the covers rather than after them: its
+            // lookup and the clip's opening are the slow half, and the first
+            // skip after a song started used to land before they were done.
+            val motion = launch { warmUpcomingMotion(songs) }
+            delay(UPCOMING_ART_DELAY_MS)
+            val metrics = resources.displayMetrics
+            val density = metrics.density.takeIf { it > 0f } ?: 1f
+            val px = com.music.bitchord.data.model.playerArtPx(
+                minOf(metrics.widthPixels, metrics.heightPixels) / density,
+                density,
+            )
+            val loader = coil3.SingletonImageLoader.get(this@PlaybackService)
+            songs.forEach { song ->
+                val url = song.thumbnailUrl?.takeIf { it.startsWith("http") }
+                    ?.artworkAt(px)
+                    ?: return@forEach
+                val result = loader.execute(
+                    coil3.request.ImageRequest.Builder(this@PlaybackService)
+                        .data(url)
+                        .size(px)
+                        .precision(coil3.size.Precision.INEXACT)
+                        // What the player's Crop asks for: a copy decoded for
+                        // another scale is not reused for it from memory.
+                        .scale(coil3.size.Scale.FILL)
+                        .build(),
+                )
+                TrackLog.d(
+                    "BitChord",
+                    "TIMING cover prefetched ${(result as? coil3.request.SuccessResult)?.dataSource ?: "failed"}",
+                )
+            }
+            motion.join()
+        }
+    }
+
+    /**
+     * The upcoming songs' motion art: which clip each has (one call by id
+     * for Apple songs, the whole run at once), and the opening of the next
+     * ones' player clips, so a skip starts the clip from the phone.
+     *
+     * On mobile data only when the listener has asked for it in Motion &
+     * display: a full-size clip's opening is a few megabytes per song.
+     */
+    private suspend fun warmUpcomingMotion(songs: List<Song>) {
+        if (!AppSettings.animatedCanvas.value) return
+        val metered = AppSettings.meteredConnection.value ?: return
+        if (metered && !(AppSettings.motionPrefetchOverCellular.value && AppSettings.canvasOverCellular.value)) return
+        // The song just started is still fetching its first audio; the clip
+        // lookups are small, the openings are not.
+        delay(UPCOMING_MOTION_DELAY_MS)
+        runCatching {
+            com.music.bitchord.data.canvas.CanvasRepository.prefetchAppleSongs(songs.take(AppleQueueWarm.DEPTH))
+        }
+        val clips = if (metered) 1 else UPCOMING_MOTION_SONGS
+        songs.take(UPCOMING_MOTION_SONGS).forEachIndexed { index, song ->
+            val canvas = runCatching {
+                com.music.bitchord.data.canvas.CanvasRepository.canvasFor(song)
+            }.getOrNull()
+            if (index < clips && canvas != null) {
+                com.music.bitchord.data.canvas.CanvasCache.prefetchOpening(
+                    canvas.url,
+                    com.music.bitchord.data.canvas.CanvasCache.PLAYER_CLIP_PX,
+                )
+            }
+        }
+    }
+
     private fun warmUpcoming(player: ExoPlayer, nextIndex: Int) {
         if (nextIndex == C.INDEX_UNSET) return
-        val end = (nextIndex + AudioCache.QUEUE_DEPTH - 1).coerceAtMost(player.mediaItemCount - 1)
-        if (nextIndex !in 0..end) return
-        val items = (nextIndex..end).map { player.getMediaItemAt(it) }
-        val songs = items.map { it.toSong() }
-        AudioCache.noteSongs(songs)
-        AudioCache.prefetchQueue(
-            items.map { item ->
-                // The title, artist and runtime the item was built with —
-                // see [Song.toMediaItem]. Read from the queued item because
-                // read-ahead has no other way to reach this metadata.
-                AudioCache.Upcoming(
-                    mediaId = item.mediaId,
-                    target = TrackMatcher.targetOf(item.toSong()),
-                    uri = item.localConfiguration?.uri,
-                    // The runtime, from the timeline window when the player has
-                    // one and from the item's own claim otherwise — the same
-                    // pair [claimedDurationMs] reads. Read-ahead sizes a
-                    // source-backed track's analysis opening from it.
-                    durationMs = item.claimedDurationMs(),
-                )
-            },
+        // In play order, which is not index order with shuffle on.
+        val timeline = player.currentTimeline
+        val order = ArrayList<Int>(AppleQueueWarm.DEPTH)
+        var index = nextIndex
+        val want = maxOf(AppleQueueWarm.DEPTH, AudioCache.QUEUE_DEPTH + AudioCache.QUEUE_OPENINGS)
+        while (index != C.INDEX_UNSET && index < player.mediaItemCount && order.size < want) {
+            order += index
+            index = if (timeline.isEmpty) {
+                C.INDEX_UNSET
+            } else {
+                timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
+            }
+        }
+        if (order.isEmpty()) return
+        val items = order.map { player.getMediaItemAt(it) }
+        AppleQueueWarm.send(items.take(AppleQueueWarm.DEPTH).map { it.mediaId })
+        fun upcomingOf(item: MediaItem) =
+            // The title, artist and runtime the item was built with —
+            // see [Song.toMediaItem]. Read from the queued item because
+            // read-ahead has no other way to reach this metadata.
+            AudioCache.Upcoming(
+                mediaId = item.mediaId,
+                target = TrackMatcher.targetOf(item.toSong()),
+                uri = item.localConfiguration?.uri,
+                // The runtime, from the timeline window when the player has
+                // one and from the item's own claim otherwise — the same
+                // pair [claimedDurationMs] reads. Read-ahead sizes a
+                // source-backed track's analysis opening from it.
+                durationMs = item.claimedDurationMs(),
+            )
+        val near = items.take(AudioCache.QUEUE_DEPTH)
+        warmUpcomingArt(items.take(UPCOMING_ART_SONGS).map { it.toSong() })
+        AudioCache.noteSongs(near.map { it.toSong() })
+        AudioCache.prefetchQueue(near.map(::upcomingOf))
+        AudioCache.prefetchOpenings(
+            items.drop(AudioCache.QUEUE_DEPTH).take(AudioCache.QUEUE_OPENINGS).map(::upcomingOf),
         )
     }
 
@@ -8170,8 +8413,8 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun farBufferingLoadControl() = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
-            DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
-            /* maxBufferMs = */ FAR_BUFFER_MS,
+            /* minBufferMs = */ NEAR_BUFFER_MIN_MS,
+            /* maxBufferMs = */ NEAR_BUFFER_MAX_MS,
             /* bufferForPlaybackMs = */ START_PLAYBACK_MS,
             /* bufferForPlaybackAfterRebufferMs = */ RESUME_PLAYBACK_MS,
         )
@@ -9317,6 +9560,21 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         scope.launch {
+            // A new Recommendations provider takes over AutoPlay at once: the
+            // suggestions it left waiting are taken out and the new provider
+            // fills the queue after the playing song (2026-12-15, user).
+            AppSettings.providerAxes.map { it.recommendation }.distinctUntilChanged().drop(1).collect {
+                if (ListenTogether.state.value.inParty) return@collect
+                autoplayLoadJob?.cancel()
+                autoplayLoadJob = null
+                autoplaySeed = null
+                dropAutoplayTracksFromQueue()
+                repeatAllStash = emptyList()
+                repeatAllStashSeed = null
+                loadAutoplayForCurrentTrack()
+            }
+        }
+        scope.launch {
             AppSettings.preferUsbDac.drop(1).collect { requestOutputReconfiguration() }
         }
         scope.launch {
@@ -9794,6 +10052,60 @@ class PlaybackService : MediaLibraryService() {
                 albumPlayback = isContinuousAlbumPlayback(id),
             )
         }
+    }
+
+    /**
+     * The song in one batch of a live station's timed ID3: TIT2 title, TPE1
+     * artist, TALB album, the largest `artworkURL_<n>x` WXXX link and the
+     * `com.apple.radio.adamid` PRIV id. Null when the batch names no song
+     * (Apple's pings and jingles carry only PRIVs).
+     */
+    private fun liveTrackOf(
+        mediaId: String,
+        metadata: androidx.media3.common.Metadata,
+    ): com.music.bitchord.playback.LiveRadioNowPlaying.Track? {
+        var title: String? = null
+        var artist: String? = null
+        var album: String? = null
+        var artwork: String? = null
+        var artworkSize = -1
+        var adamId: String? = null
+        repeat(metadata.length()) { index ->
+            when (val entry = metadata[index]) {
+                is TextInformationFrame -> when (entry.id) {
+                    "TIT2" -> title = entry.values.firstOrNull()
+                    "TPE1" -> artist = entry.values.firstOrNull()
+                    "TALB" -> album = entry.values.firstOrNull()
+                }
+                is androidx.media3.extractor.metadata.id3.UrlLinkFrame -> {
+                    val size = entry.description
+                        ?.takeIf { it.startsWith("artworkURL_") }
+                        ?.removePrefix("artworkURL_")
+                        ?.takeWhile { it.isDigit() }
+                        ?.toIntOrNull()
+                    if (size != null && size > artworkSize && !entry.url.isNullOrBlank()) {
+                        artworkSize = size
+                        artwork = entry.url
+                    }
+                }
+                is androidx.media3.extractor.metadata.id3.PrivFrame -> if (entry.owner == "com.apple.radio.adamid") {
+                    // "2,<storefront>:<id>,…": the first id that is not 0.
+                    adamId = String(entry.privateData, Charsets.UTF_8)
+                        .split(',')
+                        .mapNotNull { it.substringAfter(':', "").trim().takeIf { id -> id.isNotEmpty() && id != "0" } }
+                        .firstOrNull()
+                }
+            }
+        }
+        val name = title?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return com.music.bitchord.playback.LiveRadioNowPlaying.Track(
+            stationMediaId = mediaId,
+            title = name,
+            artist = artist?.trim().orEmpty(),
+            album = album?.trim()?.takeIf { it.isNotEmpty() },
+            artworkUrl = artwork,
+            adamId = adamId,
+        )
     }
 
     private fun Format.replayGainTags(): ReplayGainTags {
@@ -10451,8 +10763,57 @@ class PlaybackService : MediaLibraryService() {
         private var reportedPlaybackState = Player.STATE_IDLE
         private var reportedIsPlaying = false
 
+        /**
+         * True from a pause tap until its fade-out has run.
+         *
+         * A pause fades the music out before the player stops, and for those
+         * few hundred milliseconds the player itself still says "playing".
+         * Reported as it was, the app's button stayed on pause, snapped back
+         * after the tap, and a second tap began the fade again: a pause that
+         * looked as if it had not registered. The listener's intent is what
+         * every surface shows; the fade is only how the sound gets there.
+         */
+        private var fadingToPause = false
+
         init {
             cast.sink = this
+        }
+
+        /** Tells every surface the play intent changed, when the player itself has not (yet). */
+        private fun announceIntent(playWhenReady: Boolean) {
+            val flags = FlagSet.Builder().add(Player.EVENT_PLAY_WHEN_READY_CHANGED)
+            listeners.forEach {
+                it.onPlayWhenReadyChanged(playWhenReady, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            }
+            val playing = isPlaying()
+            listeners.forEach { it.onIsPlayingChanged(playing) }
+            flags.add(Player.EVENT_IS_PLAYING_CHANGED)
+            val events = Player.Events(flags.build())
+            listeners.forEach { it.onEvents(this, events) }
+        }
+
+        /** Runs [action] after the pause fade, reporting the pause at once; false when there is no fade. */
+        private fun pauseThroughFade(action: () -> Unit): Boolean {
+            val fading = fades.fadeOutThen(wrappedPlayer) {
+                fadingToPause = false
+                action()
+            }
+            if (!fading) {
+                fadingToPause = false
+                return false
+            }
+            if (!fadingToPause) {
+                fadingToPause = true
+                announceIntent(false)
+            }
+            return true
+        }
+
+        /** A play that lands inside a pause fade cancels it; say so, since the player never stopped. */
+        private fun resumeFromFade() {
+            if (!fadingToPause) return
+            fadingToPause = false
+            announceIntent(true)
         }
 
         private companion object {
@@ -10479,9 +10840,17 @@ class PlaybackService : MediaLibraryService() {
         // clock is stale, so everything that describes playback is the
         // receiver's. The queue, the metadata and the commands stay the
         // phone's.
-        override fun getPlayWhenReady() = if (cast.active) cast.playWhenReady else super.getPlayWhenReady()
+        override fun getPlayWhenReady() = when {
+            cast.active -> cast.playWhenReady
+            fadingToPause -> false
+            else -> super.getPlayWhenReady()
+        }
 
-        override fun isPlaying() = if (cast.active) cast.isPlaying else super.isPlaying()
+        override fun isPlaying() = when {
+            cast.active -> cast.isPlaying
+            fadingToPause -> false
+            else -> super.isPlaying()
+        }
 
         override fun getPlaybackState() = if (cast.active) cast.playbackState else super.getPlaybackState()
 
@@ -10649,6 +11018,7 @@ class PlaybackService : MediaLibraryService() {
             fades.beforePlay(wrappedPlayer)
             super.play()
             fades.afterPlay(wrappedPlayer)
+            resumeFromFade()
         }
 
         override fun pause() {
@@ -10658,7 +11028,7 @@ class PlaybackService : MediaLibraryService() {
                 cast.pause()
                 return
             }
-            if (fades.fadeOutThen(wrappedPlayer) { wrappedPlayer.pause() }) return
+            if (pauseThroughFade { wrappedPlayer.pause() }) return
             super.pause()
         }
 
@@ -10668,7 +11038,7 @@ class PlaybackService : MediaLibraryService() {
         override fun stop() {
             if (locked()) { super.stop(); return }
             onUserIntent()
-            if (fades.fadeOutThen(wrappedPlayer) { wrappedPlayer.stop() }) return
+            if (pauseThroughFade { wrappedPlayer.stop() }) return
             super.stop()
         }
 
@@ -10681,13 +11051,14 @@ class PlaybackService : MediaLibraryService() {
                 return
             }
             if (!playWhenReady) {
-                if (fades.fadeOutThen(wrappedPlayer) { wrappedPlayer.playWhenReady = false }) return
+                if (pauseThroughFade { wrappedPlayer.playWhenReady = false }) return
                 super.setPlayWhenReady(false)
                 return
             }
             fades.beforePlay(wrappedPlayer)
             super.setPlayWhenReady(true)
             fades.afterPlay(wrappedPlayer)
+            resumeFromFade()
         }
 
         // The playhead belongs to the party while locked: it goes where the
@@ -10730,7 +11101,24 @@ class PlaybackService : MediaLibraryService() {
                 castPrevious()
                 return
             }
+            if (stepEpisode(-1)) return
             super.seekToPrevious()
+        }
+
+        /**
+         * An episode or interview has no neighbour to skip to from the
+         * notification, the lock screen or a headset: previous and next move
+         * it by the listener's skip step instead (Settings > Playback).
+         */
+        private fun stepEpisode(direction: Int): Boolean {
+            val item = wrappedPlayer.currentMediaItem ?: return false
+            if (item.mediaMetadata.extras?.getString(EXTRA_RADIO_KIND) !=
+                com.music.bitchord.data.model.RADIO_KIND_EPISODE
+            ) return false
+            val step = AppSettings.seekStepSeconds.value * 1000L
+            val end = wrappedPlayer.duration.takeIf { it > 0L }?.minus(1_000L)?.coerceAtLeast(0L) ?: Long.MAX_VALUE
+            wrappedPlayer.seekTo((wrappedPlayer.currentPosition + direction * step).coerceIn(0L, end))
+            return true
         }
 
         override fun seekToDefaultPosition() {
@@ -10907,6 +11295,7 @@ class PlaybackService : MediaLibraryService() {
         override fun seekToNext() {
             if (locked()) return
             onUserIntent()
+            if (!cast.active && stepEpisode(1)) return
             crossfade.onSkipRequested()
             fades.manualChange(wrappedPlayer) { wrappedPlayer.seekToNext() }
         }
@@ -11844,6 +12233,7 @@ class PlaybackService : MediaLibraryService() {
             song = song,
             url = motionTallUrl ?: motionArtworkUrl,
             fallbackUrl = motionArtworkUrl,
+            squareUrl = motionArtworkUrl,
         )
         return song
     }
@@ -11901,7 +12291,19 @@ class PlaybackService : MediaLibraryService() {
         /** See [scheduleForeignCachePurge]: comfortably past the longest crossfade. */
         const val FOREIGN_CACHE_PURGE_DELAY_MS = 30_000L
         /** How many upcoming tracks [scheduleForeignCachePurge] leaves alone for read-ahead and Automix. */
-        const val FOREIGN_CACHE_KEEP_AHEAD = 3
+        const val FOREIGN_CACHE_KEEP_AHEAD = AudioCache.QUEUE_DEPTH + AudioCache.QUEUE_OPENINGS
+
+        /** Songs ahead whose player covers are fetched; see [warmUpcomingArt]. */
+        const val UPCOMING_ART_SONGS = 5
+
+        /** Songs ahead whose motion artwork is looked up; see [warmUpcomingArt]. */
+        const val UPCOMING_MOTION_SONGS = 2
+
+        /** How long a song has to stay current before its followers' art is fetched. */
+        const val UPCOMING_ART_DELAY_MS = 1_200L
+
+        /** Before the upcoming clips are looked up and opened: past the new song's first audio. */
+        const val UPCOMING_MOTION_DELAY_MS = 500L
         const val MEDIA_DOWNLOADS_ID = "downloads"
         const val MEDIA_LOCAL_MUSIC_ID = "local_music"
         const val MAX_AUTO_PAGE_SIZE = 50
@@ -11988,8 +12390,20 @@ class PlaybackService : MediaLibraryService() {
 
         /** Past any song, so the byte ceiling is what stops loading. */
         const val FAR_BUFFER_MS = 15 * 60 * 1000
+
+        /**
+         * The song streams as it plays: up to 30 s ahead, topped up when under
+         * 15 s. Filling to the 12 MB ceiling at once took the whole link for
+         * seconds on every song change (a lossless song is 12-20 MB), and the
+         * covers, playlists and search waiting behind it all crawled. A seek
+         * past the buffer is a fresh ranged read either way.
+         */
+        const val NEAR_BUFFER_MIN_MS = 15_000
+        const val NEAR_BUFFER_MAX_MS = 30_000
         /** How long a pause lasts before "Release USB DAC while paused" acts. */
         const val USB_RELEASE_AFTER_PAUSE_MS = 1_500L
+        /** How long a live station may stay paused before its stream and key are let go. */
+        const val LIVE_RELEASE_AFTER_PAUSE_MS = 10 * 60_000L
 
         /** ~6 minutes at 160kbps: a whole track, for all but the longest. */
         const val FAR_BUFFER_BYTES = 12 * 1024 * 1024

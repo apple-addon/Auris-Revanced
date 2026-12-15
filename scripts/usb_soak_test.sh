@@ -20,7 +20,7 @@
 set -euo pipefail
 
 CYCLES="${1:-50}"
-PKG="${PKG:-com.android.appix}"
+PKG="${PKG:-app.appix.music}"
 OUT_DIR="${OUT_DIR:-/tmp/opencode/usb-soak}"
 LOG="$OUT_DIR/soak.logcat"
 TONES_DIR="$OUT_DIR/tones"
@@ -35,7 +35,7 @@ info() { echo "usb_soak_test: $*"; }
 adb get-state >/dev/null 2>&1 || fail "no adb device connected"
 
 pid=$(sh_ "pidof $PKG" || true)
-[[ -n "$pid" ]] || { sh_ "monkey -p $PKG -c android.intent.category.LAUNCHER 1" >/dev/null 2>&1 || true; sleep 3; pid=$(sh_ "pidof $PKG" || true); }
+[[ -n "$pid" ]] || { sh_ "am start -n $PKG/com.music.bitchord.MainActivity" >/dev/null 2>&1 || true; sleep 3; pid=$(sh_ "pidof $PKG" || true); }
 [[ -n "$pid" ]] || fail "$PKG is not running"
 info "app pid=$pid"
 

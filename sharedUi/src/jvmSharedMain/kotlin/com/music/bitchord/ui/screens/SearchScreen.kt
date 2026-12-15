@@ -1,5 +1,11 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import com.music.bitchord.ui.components.ExplicitTitleText
+
 import com.music.bitchord.ui.components.AppleLargeTitle
 import com.music.bitchord.ui.components.contextClick
 import androidx.compose.ui.unit.Dp
@@ -62,6 +68,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -112,6 +122,12 @@ fun SearchScreen(
     onQueryChange: (String) -> Unit,
     /** The source's own Top Results for [query]; empty when it has none. */
     topResults: List<SearchResult> = emptyList(),
+    /** Apple's order of the All page's sections for this query ("stations", "songs", …). */
+    sectionOrder: List<String> = emptyList(),
+    /** The mended query the page answers, when what was typed was misspelt. */
+    correctedQuery: String? = null,
+    /** Searches exactly what was typed, unmended. */
+    onSearchInstead: (String) -> Unit = {},
     filter: SearchFilter,
     currentSong: Song?,
     isPlaying: Boolean,
@@ -133,6 +149,8 @@ fun SearchScreen(
     onFocusHandled: () -> Unit,
     /** Explicit dedicated-search state, independent of keyboard focus. */
     searchActive: Boolean = false,
+    /** The field was tapped: the page is now the search, not the wall, and Back has to know it. */
+    onFieldFocused: () -> Unit = {},
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
     onSongSwipe: (Song) -> Unit,
@@ -212,6 +230,7 @@ fun SearchScreen(
     // search being started, and a wall that suddenly replaced the history
     // under the cursor would be the wrong page.
     var fieldActive by remember { mutableStateOf(false) }
+    var fieldTouched by remember { mutableStateOf(false) }
     val searching = searchActive || fieldActive || query.isNotEmpty()
     // Tapping the search tab from the nav bar sets focusRequested;
     // respond by focusing the field and opening the keyboard.
@@ -238,6 +257,13 @@ fun SearchScreen(
     // appear as a dropdown beneath the text completions rather than floating
     // after the search has committed.
     val showTypeahead = typeaheadResults.isNotEmpty() && !searchingLibrary
+    // "Showing results for ..." arrives as a new first row above Top Results,
+    // and the list keeps its old first row in place, hiding the line above
+    // the top. At the top of the list, show it.
+    LaunchedEffect(correctedQuery) {
+        if (correctedQuery != null && listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
+    }
+
     LaunchedEffect(listState, results, loadingMore, searchingLibrary) {
         if (results !is UiState.Success || searchingLibrary) return@LaunchedEffect
         snapshotFlow {
@@ -250,8 +276,8 @@ fun SearchScreen(
     // Playback order, the promoted hit and section membership belong to the
     // response/filter snapshot, not to each lazy item's composition.
     val resultRows = (results as? UiState.Success)?.data.orEmpty()
-    val presentation = remember(resultRows, filter, query, topResults) {
-        searchPresentation(resultRows, filter, query, topResults)
+    val presentation = remember(resultRows, filter, query, topResults, sectionOrder) {
+        searchPresentation(resultRows, filter, query, topResults, sectionOrder)
     }
     Column(modifier = modifier.fillMaxSize()) {
         // Search field and filter tabs stay fixed at the top, outside the
@@ -266,12 +292,35 @@ fun SearchScreen(
             }
             if (showField) {
                 Box(
-                    Modifier.onFocusChanged { state ->
-                        // hasFocus covers the field's own children (the clear
-                        // button, the cursor) so the page does not flip back
-                        // to the wall while one of them is held.
-                        fieldActive = state.isFocused || state.hasFocus
-                    },
+                    Modifier
+                        // A finger on the field, seen before the focus it
+                        // causes: only a tap (or the tab's own second tap,
+                        // focusRequested) opens the search.
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                fieldTouched = true
+                            }
+                        }
+                        .onFocusChanged { state ->
+                            // hasFocus covers the field's own children (the clear
+                            // button, the cursor) so the page does not flip back
+                            // to the wall while one of them is held.
+                            val nowActive = state.isFocused || state.hasFocus
+                            if (nowActive && !fieldActive) {
+                                if (!fieldTouched && !focusRequested && !searchActive) {
+                                    // Focus nobody asked for — handed back to the
+                                    // field as the tab came back. It opened the
+                                    // recent searches over the genres, and Back,
+                                    // not knowing a search was open, left the tab.
+                                    focusManager.clearFocus()
+                                    return@onFocusChanged
+                                }
+                                onFieldFocused()
+                            }
+                            if (!nowActive) fieldTouched = false
+                            fieldActive = nowActive
+                        },
                 ) {
                     SearchField(
                         query = query,
@@ -392,6 +441,38 @@ fun SearchScreen(
                 results is UiState.Success -> {
                     val tracks = presentation.tracks
                     val topResult = presentation.topResult
+                    if (correctedQuery != null) {
+                        item(key = "search:corrected:$correctedQuery") {
+                            Column(
+                                modifier = Modifier.padding(
+                                    start = PAGE_GUTTER,
+                                    end = PAGE_GUTTER,
+                                    top = 8.dp,
+                                    bottom = 4.dp,
+                                ),
+                            ) {
+                                val showingResultsFor = stringResource(Res.string.search_showing_results_for)
+                                Text(
+                                    text = buildAnnotatedString {
+                                        append(showingResultsFor)
+                                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Color.White)) {
+                                            append(correctedQuery)
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                                    color = Color.White.copy(alpha = 0.6f),
+                                )
+                                Text(
+                                    text = stringResource(Res.string.search_instead_for, query.trim()),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                                    color = PlayingAccent,
+                                    modifier = Modifier
+                                        .padding(top = 2.dp)
+                                        .clickable { onSearchInstead(query.trim()) },
+                                )
+                            }
+                        }
+                    }
                     if (filter == SearchFilter.ALL && topResult != null) {
                         item(key = "search:top-result:${topResult.song.videoId}") {
                             TopResultCard(
@@ -528,6 +609,7 @@ internal fun searchPresentation(
     query: String = "",
     /** The source's own Top Results for this query, best first, of any kind. */
     topResults: List<SearchResult> = emptyList(),
+    sectionOrder: List<String> = emptyList(),
 ): SearchPresentation {
     val tracks = mutableListOf<Song>()
     var topResult: SearchResult.TopTrack? = null
@@ -584,6 +666,20 @@ internal fun searchPresentation(
             SearchSection("Video Extras", videoExtras),
             SearchSection("More", more),
         ).filter { it.rows.isNotEmpty() }
+            .let { fixed ->
+                // Apple orders the sections per query ("pip station": Stations
+                // before Songs). Sections it names come in its order; the rest
+                // keep theirs after them.
+                if (sectionOrder.isEmpty()) return@let fixed
+                val keyOf = mapOf(
+                    "Songs" to "songs", "Albums" to "albums", "Artists" to "artists",
+                    "Playlists" to "playlists", "Music Videos" to "music-videos",
+                    "Stations" to "stations", "Curators" to "curators",
+                )
+                fixed.sortedBy { section ->
+                    sectionOrder.indexOf(keyOf[section.title]).let { if (it < 0) Int.MAX_VALUE else it }
+                }
+            }
             .let { catalogue ->
             // Apple leads the All page with what you typed: a playlist, album,
             // artist or station named exactly that comes first, whatever its
@@ -1472,8 +1568,9 @@ private fun CatalogueCard(
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(
+        ExplicitTitleText(
             text = item.title,
+            explicit = item.explicit,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,

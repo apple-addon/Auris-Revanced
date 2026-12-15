@@ -1670,4 +1670,18 @@
     <string name="local_folders_added">เพิ่มแล้ว %1$d โฟลเดอร์</string>
     <string name="local_folder_empty">ตอนนี้ไม่มีเพลงในโฟลเดอร์นี้</string>
     <string name="local_rescan">สแกนอีกครั้ง</string>
+    <string name="motion_prefetch_cellular">เตรียมปกเคลื่อนไหวผ่านเน็ตมือถือ</string>
+    <string name="motion_prefetch_cellular_subtitle">โหลดปกเคลื่อนไหวของเพลงถัดไปล่วงหน้าแม้ใช้เน็ตมือถือ เพื่อให้เริ่มทันทีหลังข้ามเพลง ใช้ไม่กี่ MB ต่อเพลง</string>
+    <string name="update_skip_this_one">ไม่ต้องแสดงอีกสำหรับอัปเดตนี้</string>
+    <string name="notes_more">เพิ่มเติม</string>
+    <string name="provider_combinations">ชุดผู้ให้บริการ</string>
+    <string name="provider_apple_addon_needed">ต้องเพิ่มและเปิดใช้ส่วนเสริม Apple จึงจะใช้ตัวเลือกนี้ได้ คลิกที่นี่เพื่อรับส่วนเสริม Apple หากคุณมีการสมัครสมาชิก Apple Music ที่ใช้งานอยู่แล้ว</string>
+    <string name="eq_apple_addon_needed">อีควอไลเซอร์และลักษณะเสียงมีไว้สำหรับผู้ใช้ส่วนเสริม Apple เพิ่มส่วนเสริม Apple ของคุณเพื่อใช้งาน โดยจะปิดไว้ก็ได้ คลิกที่นี่เพื่อรับส่วนเสริม Apple</string>
+    <string name="provider_apple_addon_needed_link">คลิกที่นี่</string>
+    <string name="provider_more_header">เพิ่มเติม</string>
+    <string name="provider_combo_youtube_subtitle">หน้าแรก หน้าต่างๆ วิทยุ และการค้นหาของ YouTube Music พร้อมคลังของแอปเอง ไม่มีแคตตาล็อก Apple Music แต่หากมีส่วนเสริม Apple Music เพลงยังเล่นจากที่นั่นพร้อมเนื้อเพลงได้</string>
+    <string name="provider_combo_spotify_subtitle">หน้าแรก หน้าต่างๆ วิทยุ และการค้นหาของ Spotify พร้อมคลังของแอปเอง ไม่มีแคตตาล็อก Apple Music แต่หากมีส่วนเสริม Apple Music เพลงยังเล่นจากที่นั่นพร้อมเนื้อเพลงได้</string>
+    <string name="provider_combo_spotify_apple_subtitle">หน้าแรก หน้าต่างๆ และวิทยุของ Spotify โดยค้นหาใน Apple Music ก่อน พร้อมคลัง Apple Music</string>
+    <string name="provider_combo_apple_subtitle">Apple Music ทุกที่: หน้าแรก หน้าต่างๆ วิทยุ การค้นหา และคลัง เล่นเฉพาะเพลงจาก Apple Music ยกเว้นเพลงที่คุณเลือกจากผลการค้นหาของ Spotify หรือ YouTube</string>
+    <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
 </resources>

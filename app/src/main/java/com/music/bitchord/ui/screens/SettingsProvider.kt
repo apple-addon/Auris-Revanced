@@ -29,102 +29,95 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.music.bitchord.R
 import com.music.bitchord.data.apple.AppleManifestLocator
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.MusicProvider
 import com.music.bitchord.data.settings.ProviderAxis
+import com.music.bitchord.data.settings.ProviderCombination
 
 /**
- * What somebody might type looking for the catalogue switch.
+ * What somebody might type looking for the provider combinations.
  *
  * The service names first, because that is what people look for: they want
- * "Spotify" or "YouTube" and do not know the app calls the choice a source.
+ * "Spotify" or "YouTube" and do not know the app calls the choice a
+ * combination.
  */
 internal val PROVIDER_SOURCE_KEYWORDS = arrayOf(
-    "source", "catalogue", "metadata", "lyrics", "artwork",
+    "combination", "provider", "catalogue", "source", "appearance", "look", "library", "search",
     "spotify", "youtube", "youtube music", "apple", "apple music",
 )
 
 /**
- * The Provider category: the three axes, and the master switch over them.
+ * The Providers category.
  *
- * The axes are separate because they answer separate questions:
+ * One choice of four decides the look and the catalogue together — see
+ * [ProviderCombination] (2026-12-15, user: it replaces the separate Source
+ * and Appearance choices, the "Apple Music everywhere" switch and the "Only
+ * Apple Music tracks" switch). A change restarts the app, because Home, the
+ * tabs, Library and Search are all built from it at start.
  *
- *  - **UI** — what the app looks like. Apple's layout, Spotify's, or the
- *    default.
- *  - **Recommendation** — what the app suggests. Home, Flow and Autoplay.
- *  - **Source** — where songs, metadata, lyrics and artwork come from.
- *
- * The master switch at the top points all three at Apple Music in one tap,
- * because "make this app Apple Music" is one request. The three rows below
- * are for the mixed cases — Apple's look over Spotify's catalogue, Apple's
- * recommendations over YouTube's songs — which are legal and which the
- * master switch cannot express.
- *
- * Apple needs an installed Apple Music manifest: the app reads Apple's
- * catalogue through an addon, not from inside itself. The row says so when
- * there is none, rather than offering a switch that cannot do anything.
+ * Recommendations stays its own choice: it decides Autoplay only. The two
+ * Apple look switches are usable only while an Apple Music addon is
+ * installed.
  */
 @Composable
 internal fun ProviderSettings(
     search: SettingsSearch,
     sheets: SettingsSheets,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val axes by AppSettings.providerAxes.collectAsStateWithLifecycle()
-    val appleOnlyCatalogue by AppSettings.appleOnlyCatalogue.collectAsStateWithLifecycle()
+    val combination = ProviderCombination.of(axes)
     val applePlayerTheme by AppSettings.applePlayerTheme.collectAsStateWithLifecycle()
     val applePagePalette by AppSettings.applePagePalette.collectAsStateWithLifecycle()
 
-    // Whether an Apple Music manifest is installed. Asked once per visit to
-    // the page: the answer decides whether the Apple rows can promise
-    // anything, and it is a network question.
-    var appleInstalled by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(Unit) {
-        appleInstalled = AppleManifestLocator.isInstalled()
+    // Whether the listener's Auris Apple addon is installed and confirmed by
+    // its server. Only then are the Apple combinations and the Apple look
+    // switches usable (2026-12-15, user). Already known when this opens, so
+    // nothing here changes under the listener's eyes.
+    val appleAccess by AppleManifestLocator.access.collectAsStateWithLifecycle()
+    val appleReady = appleAccess != AppleManifestLocator.Access.NONE
+    // The looks only need the listener to have the addon; it may be off.
+    val member by AppleManifestLocator.membership.collectAsStateWithLifecycle()
+    val looksReady = member != AppleManifestLocator.Access.NONE
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    SearchableSettingsGroup(
+        search = search,
+        category = SettingsCategory.PROVIDER,
+        header = stringResource(R.string.provider_combinations),
+        footer = stringResource(R.string.provider_footer),
+    ) {
+        ProviderCombination.entries.forEach { option ->
+            val title = option.localizedLabel()
+            row(title, *PROVIDER_SOURCE_KEYWORDS) {
+                ProviderCombinationRow(
+                    option = option,
+                    selected = option == combination,
+                    enabled = !option.usesApple || appleReady,
+                    onClick = {
+                        if (option != combination) scope.launch { applyProviderCombination(context, option) }
+                    },
+                )
+            }
+        }
     }
 
     SearchableSettingsGroup(
         search = search,
         category = SettingsCategory.PROVIDER,
-        footer = stringResource(R.string.provider_footer),
+        header = stringResource(R.string.provider_more_header),
     ) {
-        // The three choices first; the switches that refine them after.
-        val sourceTitle = stringResource(R.string.provider_axis_source)
-        // Apple, Spotify and YouTube are named in the keywords because the
-        // catalogue switch used to sit on the settings index, where searching
-        // "Spotify" found it. It lives here now, and typing a service name
-        // should still bring its answer to the top.
-        row(sourceTitle, *PROVIDER_SOURCE_KEYWORDS) {
-            ProviderAxisRow(
-                axis = ProviderAxis.SOURCE,
-                icon = Icons.Rounded.LibraryMusic,
-                title = sourceTitle,
-                subtitle = stringResource(R.string.provider_axis_source_subtitle),
-                current = axes.source,
-                onPick = { sheets.pickingProviderAxis = ProviderAxis.SOURCE },
-            )
-        }
-
-        val uiTitle = stringResource(R.string.provider_axis_ui)
-        row(uiTitle, "ui", "look", "layout", "skin", "theme", "design") {
-            ProviderAxisRow(
-                axis = ProviderAxis.UI,
-                icon = Icons.Rounded.Palette,
-                title = uiTitle,
-                subtitle = stringResource(R.string.provider_axis_ui_subtitle),
-                current = axes.ui,
-                onPick = { sheets.pickingProviderAxis = ProviderAxis.UI },
-            )
-        }
-
         val recTitle = stringResource(R.string.provider_axis_recommendation)
-        row(recTitle, "recommendation", "algorithm", "suggest", "home", "flow", "autoplay") {
+        row(recTitle, "recommendation", "algorithm", "suggest", "autoplay") {
             ProviderAxisRow(
                 axis = ProviderAxis.RECOMMENDATION,
                 icon = Icons.Rounded.AutoAwesome,
@@ -135,123 +128,291 @@ internal fun ProviderSettings(
             )
         }
 
-        val masterTitle = stringResource(R.string.provider_apple_master)
-        // The master switch is Apple's alone, and it only works with an
-        // Apple Music manifest installed: without one there is no Apple
-        // catalogue to read, so the switch is off and says so.
-        val appleReady = appleInstalled != false
-        row(masterTitle, "apple", "master", "provider", "everything") {
-            SettingsRow(
-                icon = Icons.Rounded.MusicNote,
-                title = masterTitle,
-                subtitle = stringResource(R.string.provider_apple_master_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = axes.allApple,
-                        enabled = appleReady,
-                        onCheckedChange = { wanted ->
-                            AppSettings.setAllProviders(
-                                if (wanted) MusicProvider.APPLE else MusicProvider.YOUTUBE,
-                            )
-                        },
-                    )
-                },
-                onClick = {
-                    if (!appleReady) return@SettingsRow
-                    AppSettings.setAllProviders(
-                        if (axes.allApple) MusicProvider.YOUTUBE else MusicProvider.APPLE,
-                    )
-                },
-            )
-        }
-
-        // Only when there is no Apple Music manifest installed. The Apple
-        // axes are still selectable — the listener may install one next —
-        // but the page says plainly that nothing will answer until they do.
-        if (appleInstalled == false) {
-            val noteTitle = stringResource(R.string.provider_apple_manifest_missing_title)
-            row(noteTitle, "apple", "manifest", "install", "addon", "missing") {
-                SettingsRow(
-                    icon = Icons.Rounded.MusicNote,
-                    title = noteTitle,
-                    subtitle = stringResource(R.string.provider_apple_manifest_missing_subtitle),
-                )
-            }
-        }
-        // Only Apple's own catalogue, when the app is Apple's.
-        //
-        // The switch is under the master toggle because it is a rule about
-        // the whole app, not about one axis: a track that is not in Apple's
-        // catalogue is not played and not offered, whatever else could have
-        // played it.
-        if (axes.allApple) {
-            val onlyTitle = stringResource(R.string.provider_apple_only_catalogue)
-            row(onlyTitle, "apple", "catalogue", "only", "apple music", "exclusive") {
-                SettingsRow(
-                    icon = Icons.Rounded.LibraryMusic,
-                    title = onlyTitle,
-                    subtitle = stringResource(R.string.provider_apple_only_catalogue_subtitle),
-                    trailing = {
-                        SettingsSwitch(
-                            checked = appleOnlyCatalogue,
-                            onCheckedChange = { wanted ->
-                                AppSettings.setAppleOnlyCatalogue(wanted)
-                            },
-                        )
-                    },
-                    onClick = {
-                        AppSettings.setAppleOnlyCatalogue(!appleOnlyCatalogue)
-                    },
-                )
-            }
-        }
-
         // The player is a screen of its own: it can wear Apple's artwork-
         // tinted theme while the rest of the app keeps another provider's
-        // look, or the other way round.
+        // look. Usable only with an Apple Music addon installed.
         val playerThemeTitle = stringResource(R.string.provider_apple_player_theme)
         row(playerThemeTitle, "player", "theme", "apple", "auris", "colours", "background") {
             SettingsRow(
                 icon = Icons.Rounded.Palette,
                 title = playerThemeTitle,
                 subtitle = stringResource(R.string.provider_apple_player_theme_subtitle),
+                enabled = looksReady,
                 trailing = {
                     SettingsSwitch(
-                        checked = applePlayerTheme,
+                        checked = applePlayerTheme && looksReady,
+                        enabled = looksReady,
                         onCheckedChange = { wanted ->
                             AppSettings.setApplePlayerTheme(wanted)
                         },
                     )
                 },
                 onClick = {
-                    AppSettings.setApplePlayerTheme(!applePlayerTheme)
+                    if (looksReady) AppSettings.setApplePlayerTheme(!applePlayerTheme)
                 },
             )
         }
 
-        // The pages have their own palette switch. The player's theme is
-        // deliberately separate: a listener can keep Auris's controls over a
-        // cover while the catalogue pages follow Apple's artwork.
+        // The pages have their own palette switch, kept apart from the
+        // player's. Usable only with the Auris Apple addon.
         val pagePaletteTitle = stringResource(R.string.provider_apple_page_palette)
         row(pagePaletteTitle, "page", "palette", "colours", "mesh", "apple", "auris") {
             SettingsRow(
                 icon = Icons.Rounded.Palette,
                 title = pagePaletteTitle,
                 subtitle = stringResource(R.string.provider_apple_page_palette_subtitle),
+                enabled = looksReady,
                 trailing = {
                     SettingsSwitch(
-                        checked = applePagePalette,
+                        checked = applePagePalette && looksReady,
+                        enabled = looksReady,
                         onCheckedChange = { wanted ->
                             AppSettings.setApplePagePalette(wanted)
                         },
                     )
                 },
                 onClick = {
-                    AppSettings.setApplePagePalette(!applePagePalette)
+                    if (looksReady) AppSettings.setApplePagePalette(!applePagePalette)
                 },
             )
         }
+    }
+}
 
+/**
+ * Switches to [option] and restarts the app. Restarted only when it took: an
+ * Apple combination the server has not confirmed is refused, and one it has
+ * not been asked about yet is asked about first.
+ */
+internal suspend fun applyProviderCombination(context: android.content.Context, option: ProviderCombination) {
+    if (option.usesApple && AppleManifestLocator.access.value != AppleManifestLocator.Access.READY) {
+        AppleManifestLocator.verifyWithServer()
+    }
+    AppSettings.setProviderCombination(option)
+    if (AppSettings.providerCombination == option) com.music.bitchord.util.AppRelaunch.relaunch(context)
+}
+
+/** Where the Apple Music addon is got: the Auris website. */
+internal const val APPLE_ADDON_WEBSITE = com.music.bitchord.data.sources.module.AurisModuleIdentity.WEBSITE
+
+/** Opens the Auris website, for the Apple Music addon. */
+internal fun openAppleAddonWebsite(context: android.content.Context) {
+    runCatching {
+        context.startActivity(
+            android.content.Intent(
+                android.content.Intent.ACTION_VIEW,
+                android.net.Uri.parse(APPLE_ADDON_WEBSITE),
+            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+}
+
+/**
+ * The note under a locked Apple combination, with "click here" as a link.
+ * Shown at full strength even though the row above it is greyed out, and
+ * even when descriptions are hidden: it is the only way to unlock the row.
+ */
+@Composable
+internal fun AppleAddonNeededNote(
+    modifier: Modifier = Modifier,
+    text: String = stringResource(R.string.provider_apple_addon_needed),
+) {
+    val link = stringResource(R.string.provider_apple_addon_needed_link)
+    val linkColor = MaterialTheme.colorScheme.primary
+    val styled = androidx.compose.runtime.remember(text, link, linkColor) {
+        androidx.compose.ui.text.buildAnnotatedString {
+            val at = text.indexOf(link)
+            if (at < 0) {
+                append(text)
+            } else {
+                append(text.substring(0, at))
+                pushStyle(
+                    androidx.compose.ui.text.SpanStyle(
+                        color = linkColor,
+                        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                    ),
+                )
+                append(link)
+                pop()
+                append(text.substring(at + link.length))
+            }
+        }
+    }
+    Text(
+        text = styled,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
+}
+
+/**
+ * One provider combination: its name, what it means, and a check when chosen.
+ *
+ * An Apple combination without the listener's Apple addon is never hidden:
+ * it is greyed out with a note, and a tap anywhere on it opens the website
+ * where the addon is got (2026-12-15, user).
+ */
+@Composable
+private fun ProviderCombinationRow(
+    option: ProviderCombination,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val locked = !enabled && option.usesApple
+    Column(
+        if (locked) {
+            Modifier.fillMaxWidth().clickable { openAppleAddonWebsite(context) }
+        } else {
+            Modifier.fillMaxWidth()
+        },
+    ) {
+        SettingsRow(
+            icon = when (option) {
+                ProviderCombination.YOUTUBE -> Icons.Rounded.MusicNote
+                ProviderCombination.SPOTIFY -> Icons.Rounded.MusicNote
+                ProviderCombination.SPOTIFY_APPLE -> Icons.Rounded.LibraryMusic
+                ProviderCombination.APPLE -> Icons.Rounded.LibraryMusic
+            },
+            title = option.localizedLabel(),
+            subtitle = option.localizedDescription(),
+            enabled = enabled,
+            trailing = if (selected) {
+                {
+                    Icon(
+                        Icons.Rounded.Check,
+                        contentDescription = stringResource(R.string.selected),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            } else {
+                null
+            },
+            onClick = if (enabled) onClick else null,
+        )
+        if (locked) {
+            AppleAddonNeededNote(
+                Modifier.padding(
+                    start = ROW_INSET + ICON_SIZE + ICON_GAP,
+                    end = ROW_INSET,
+                    bottom = 12.dp,
+                ),
+            )
+        }
+    }
+}
+
+/** The combination's name, as its row shows it. */
+@Composable
+internal fun ProviderCombination.localizedLabel(): String = stringResource(
+    when (this) {
+        ProviderCombination.YOUTUBE -> R.string.home_provider_youtube
+        ProviderCombination.SPOTIFY -> R.string.spotify
+        ProviderCombination.SPOTIFY_APPLE -> R.string.provider_combo_spotify_apple
+        ProviderCombination.APPLE -> R.string.provider_apple
+    },
+)
+
+/** What the combination gives, in one line. */
+@Composable
+internal fun ProviderCombination.localizedDescription(): String = stringResource(
+    when (this) {
+        ProviderCombination.YOUTUBE -> R.string.provider_combo_youtube_subtitle
+        ProviderCombination.SPOTIFY -> R.string.provider_combo_spotify_subtitle
+        ProviderCombination.SPOTIFY_APPLE -> R.string.provider_combo_spotify_apple_subtitle
+        ProviderCombination.APPLE -> R.string.provider_combo_apple_subtitle
+    },
+)
+
+/**
+ * The four combinations as a sheet: the account sheet's "Music catalogue"
+ * opens this. A change restarts the app, as on the Providers page.
+ */
+@Composable
+internal fun ProviderCombinationSheet(
+    selected: ProviderCombination,
+    appleAvailable: Boolean,
+    onSelect: (ProviderCombination) -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+        Row(
+            Modifier.padding(horizontal = 22.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Rounded.Tune,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(
+                    text = stringResource(R.string.provider_combinations),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = stringResource(R.string.provider_footer),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            ProviderCombination.entries.forEach { option ->
+                val available = !option.usesApple || appleAvailable
+                val context = androidx.compose.ui.platform.LocalContext.current
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            // A locked Apple combination opens the website
+                            // where the addon is got.
+                            if (available) onSelect(option) else openAppleAddonWebsite(context)
+                        }
+                        .padding(horizontal = 22.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = option.localizedLabel(),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (available) {
+                                MaterialTheme.colorScheme.onBackground
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                        Text(
+                            text = option.localizedDescription(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = if (available) Modifier else Modifier.alpha(0.45f),
+                        )
+                        if (!available) AppleAddonNeededNote(Modifier.padding(top = 4.dp))
+                    }
+                    if (option == selected) {
+                        Spacer(Modifier.width(12.dp))
+                        Icon(
+                            Icons.Rounded.Check,
+                            contentDescription = stringResource(R.string.selected),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

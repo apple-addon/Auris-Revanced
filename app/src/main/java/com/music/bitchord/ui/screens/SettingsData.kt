@@ -18,61 +18,16 @@ import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.stats.Backup
 
-/** The Data category: Replay, and the backup's export and import. */
+/** The Data category: the backup's export and import. */
 @Composable
 internal fun DataSettings(
     search: SettingsSearch,
     sheets: SettingsSheets,
-    onOpenReplay: () -> Unit,
     exportPicker: ActivityResultLauncher<String>,
     exportStatus: String?,
     importStatus: String?,
 ) {
-    val replayGenres by AppSettings.replayGenres.collectAsStateWithLifecycle()
-    SearchableSettingsGroup(search, SettingsCategory.DATA) {
-        val replayTitle = stringResource(R.string.replay)
-        row(replayTitle, "stats", "history", "wrapped") {
-            SettingsRow(
-                icon = Icons.Rounded.BarChart,
-                title = replayTitle,
-                subtitle = stringResource(R.string.replay_subtitle),
-                onClick = onOpenReplay,
-            )
-        }
-        val workOutGenresTitle = stringResource(R.string.work_out_genres)
-        row(workOutGenresTitle, "genre", "replay") {
-            SettingsRow(
-                icon = Icons.Rounded.LocalOffer,
-                title = workOutGenresTitle,
-                subtitle = if (replayGenres) {
-                    stringResource(R.string.replay_genres_enabled_subtitle)
-                } else {
-                    stringResource(R.string.replay_genres_disabled_subtitle)
-                },
-                trailing = {
-                    SettingsSwitch(
-                        checked = replayGenres,
-                        onCheckedChange = AppSettings::setReplayGenres,
-                    )
-                },
-                onClick = { AppSettings.setReplayGenres(!replayGenres) },
-            )
-        }
-        // The report a listener can send when something is wrong: the app's
-        // own log, what it cost, and the system's own account of it.
-        val systemLogTitle = stringResource(R.string.system_log_title)
-        var showSystemLog by remember { mutableStateOf(false) }
-        row(systemLogTitle, "log", "diagnostics", "bug", "report", "crash") {
-            SettingsRow(
-                icon = Icons.Rounded.BugReport,
-                title = systemLogTitle,
-                subtitle = stringResource(R.string.system_log_subtitle),
-                onClick = { showSystemLog = true },
-            )
-        }
-        if (showSystemLog) {
-            SystemLogSheet(onDismiss = { showSystemLog = false })
-        }
+    SearchableSettingsGroup(search, SettingsCategory.DATA, header = "Backup & restore") {
         val exportDataTitle = stringResource(R.string.export_data)
         row(exportDataTitle, "backup") {
             SettingsRow(

@@ -25,10 +25,16 @@ import kotlin.random.Random
  * number (or the plain artwork) back.
  */
 @Composable
-fun AppleDancingBars(color: Color, modifier: Modifier = Modifier) {
+fun AppleDancingBars(
+    color: Color,
+    modifier: Modifier = Modifier,
+    /** False holds every bar where it is, the way Apple's freeze on pause. */
+    playing: Boolean = true,
+) {
     val bars = remember { List(4) { Animatable(0.1f) } }
     bars.forEach { bar ->
-        LaunchedEffect(bar) {
+        LaunchedEffect(bar, playing) {
+            if (!playing) return@LaunchedEffect
             while (true) {
                 // m16121b / onAnimationRepeat: from the floor to floor + rest * rand.
                 val peak = 0.1f + 0.9f * Random.nextFloat()

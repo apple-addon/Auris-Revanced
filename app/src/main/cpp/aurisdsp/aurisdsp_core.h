@@ -18,6 +18,11 @@ enum FilterShape : int {
     kHighPass = 4,
     kBandPass = 5,
     kNotch = 6,
+    // PAWS tone knobs: the dry signal plus (10^(G/20) - 1) times a low-pass
+    // (bass) or high-pass (treble) of it. Not a shelf: the added part is in
+    // phase at the far end only, which gives the tighter PAWS bass.
+    kToneBass = 7,
+    kToneTreble = 8,
 };
 
 struct BandConfig {

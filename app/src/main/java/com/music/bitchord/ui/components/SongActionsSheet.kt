@@ -286,7 +286,7 @@ fun SongActionsSheet(
     // its ink has to be the artwork's ink — the same white-or-near-black the
     // player draws its own chrome in, or a label would vanish into a bright
     // sleeve.
-    val applePagePalette by AppSettings.applePagePalette.collectAsStateWithLifecycle()
+    val applePagePalette by AppSettings.applePagePaletteInEffect.collectAsStateWithLifecycle()
     val palette = if (menu) {
         neutralMenuPalette()
     } else {
@@ -371,26 +371,14 @@ fun SongActionsSheet(
                 onClick = onToggleDislike,
             )
         }
-        // The listener's own playlists, on this device: no account needed,
-        // so this is the Add to Playlist everyone gets.
+        // Add to Playlist: one row, opening the choice of where (Apple Music,
+        // Spotify, YouTube Music or the device's own playlists).
         onAddToFolder?.let {
             ActionRow(
                 icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
                 label = stringResource(R.string.add_to_folder),
                 accent = palette.accent,
                 onClick = it,
-            )
-        }
-        // The account's playlists, named for the service that holds them so
-        // the two rows never read the same. Apple's need only the addon.
-        if ((accountWrites || appleAccount) && !isOffline) {
-            ActionRow(
-                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                label = stringResource(
-                    if (appleAccount) R.string.add_to_apple_music_playlist else R.string.add_to_youtube_music_playlist,
-                ),
-                accent = palette.accent,
-                onClick = onAddToPlaylist,
             )
         }
         onRemoveFromFolder?.let {

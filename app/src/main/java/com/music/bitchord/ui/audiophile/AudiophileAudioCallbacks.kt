@@ -9,7 +9,6 @@ import com.music.bitchord.playback.usb.UsbRateSwitchSequence
 /** Explicit control callbacks, grouped to keep constructors and Compose capture sets small. */
 data class AudiophileAudioCallbacks(
     val navigation: AudiophileNavigationCallbacks,
-    val qualityOptions: QualityOptionsCallbacks,
     val crossfadeFadeGapless: CrossfadeFadeGaplessCallbacks,
     val replayGain: ReplayGainCallbacks,
     val audioFocus: AudioFocusCallbacks,
@@ -38,10 +37,6 @@ data class AudiophileNavigationCallbacks(
     val onOpenOutputsAdvanced: () -> Unit,
     val onOpenBitPerfect: () -> Unit,
     val onOpenAdvancedTweaks: () -> Unit,
-)
-
-data class QualityOptionsCallbacks(
-    val onQualityOptionsEnabledChange: (Boolean) -> Unit,
 )
 
 data class CrossfadeFadeGaplessCallbacks(
@@ -129,7 +124,6 @@ data class BitPerfectSettingsCallbacks(
     val onDsdRemaster48kFamilyEnabledChange: (Boolean) -> Unit,
     val onDsdRemasterGainDbChange: (Float) -> Unit,
     val onPerfectBitPerfectEnabledChange: (Boolean) -> Unit,
-    val onShowMoreChange: (Boolean) -> Unit,
     val onRestoreDefaults: () -> Unit,
 )
 

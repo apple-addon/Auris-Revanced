@@ -42,6 +42,13 @@ interface PlayerHost {
     /** Looks a Canvas up for [song]; null is the normal answer. */
     suspend fun canvasFor(song: Song): CanvasArtwork?
 
+    /**
+     * Whether [canvasFor] can answer [song] by its catalogue id, without a
+     * title search: no album name to wait for, and only a few hundred bytes
+     * on the wire, so it need not wait for the song's own audio either.
+     */
+    fun canvasById(song: Song): Boolean = false
+
     /** The looping clip over the cover, decoded however this platform decodes video. */
     @Composable
     fun CanvasVideo(spec: CanvasVideoSpec, modifier: Modifier)
@@ -92,6 +99,18 @@ interface PlayerHost {
      * out rather than showing an empty heading.
      */
     val queueHistory: StateFlow<List<Song>> get() = NoQueueHistory
+
+    /**
+     * Who suggests AutoPlay's songs (the Recommendations provider), for the
+     * menu beside the queue's "Continue Playing". Null leaves the menu out.
+     */
+    val suggestionProvider: StateFlow<com.music.bitchord.data.settings.MusicProvider>? get() = null
+
+    /** Whether [provider] can be picked now (Apple Music needs the Apple addon). */
+    fun suggestionProviderAllowed(provider: com.music.bitchord.data.settings.MusicProvider): Boolean = true
+
+    /** Picks who suggests AutoPlay's songs; the queue's suggestions are replaced at once. */
+    fun setSuggestionProvider(provider: com.music.bitchord.data.settings.MusicProvider) {}
 
     /** The Listen Together party this device is in, as the player draws it. */
     val party: StateFlow<PartyUi>
@@ -284,6 +303,11 @@ interface PlayerSettingsSource {
     /** Hide the device status bar while the player is up. Always false where there is none. */
     val hideStatusBar: StateFlow<Boolean>
     val hideVolumeBar: StateFlow<Boolean>
+    /**
+     * How far the skip-back and skip-forward buttons move an episode,
+     * interview or video, in seconds (Settings > Playback; 10 by default).
+     */
+    val seekStepSeconds: StateFlow<Int> get() = DEFAULT_SEEK_STEP
     val lastPlayerScreen: StateFlow<LastPlayerScreen>
     val legacyMeshGradient: StateFlow<Boolean>
     val lyricsBlur: StateFlow<Boolean>
@@ -498,6 +522,12 @@ class CanvasVideoSpec(
      * decoding the near-4K cut for it was most of the cost of scrolling Home.
      */
     val maxVideoPx: Int? = null,
+    /**
+     * Drawn in the app's own layers even at a list rendition: a clip under
+     * glass, or one that has to fade, can't be a SurfaceView punched through
+     * the window (the mini player's thumbnail).
+     */
+    val inLayers: Boolean = false,
 )
 
 /**
@@ -523,6 +553,7 @@ fun CanvasArtworkPlayer(
     bottomFadeEndPx: Float? = null,
     pausedForTransition: Boolean = false,
     maxVideoPx: Int? = null,
+    inLayers: Boolean = false,
 ) {
     val reduceMotion by PlayerPlatform.host.settings.reducePlayerMotion.collectAsStateWithLifecycle()
     PlayerPlatform.host.CanvasVideo(
@@ -543,6 +574,7 @@ fun CanvasArtworkPlayer(
             bottomFadeEndPx = bottomFadeEndPx,
             pausedForTransition = pausedForTransition,
             maxVideoPx = maxVideoPx,
+            inLayers = inLayers,
         ),
         modifier,
     )
@@ -583,3 +615,6 @@ internal fun rememberFlowVideo(square: Boolean): CanvasArtwork? =
 @Composable
 internal fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit) =
     PlayerPlatform.host.AudioPipelineDialog(hazeState, isPlaying, onDismiss)
+
+/** The skip step where a platform has no setting for it. */
+private val DEFAULT_SEEK_STEP: StateFlow<Int> = kotlinx.coroutines.flow.MutableStateFlow(10)

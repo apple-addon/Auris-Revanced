@@ -602,13 +602,13 @@ class SourcesTest {
     }
 
     @Test
-    fun `JioSaavn is off by default on a fresh install`() {
+    fun `JioSaavn and YouTube Music are off by default on a fresh install`() {
         assertFalse(SourceConfig(kind = SourceKind.JIOSAAVN).enabled)
         val sources = SourceRegistry.sourcesForInit(emptyList(), forceJioSaavnOff = true)
 
         assertFalse(sources.single { it.kind == SourceKind.JIOSAAVN }.enabled)
-        // The stock source is YouTube again; no Apple addon is baked in.
-        assertTrue(sources.single { it.kind == SourceKind.YOUTUBE }.enabled)
+        // YouTube Music is seeded but off; no Apple addon is baked in.
+        assertFalse(sources.single { it.kind == SourceKind.YOUTUBE }.enabled)
         assertFalse(
             sources.any {
                 it.kind == SourceKind.ADDON &&
@@ -636,6 +636,18 @@ class SourcesTest {
             forceJioSaavnOff = false,
         )
         assertTrue(nextLaunch.single { it.kind == SourceKind.JIOSAAVN }.enabled)
+    }
+
+    @Test
+    fun `a YouTube switched on by the user stays on across launches`() {
+        val seeded = SourceRegistry.sourcesForInit(emptyList(), forceJioSaavnOff = true)
+        val switchedOn = seeded.map {
+            if (it.kind == SourceKind.YOUTUBE) it.copy(enabled = true) else it
+        }
+
+        val nextLaunch = SourceRegistry.sourcesForInit(switchedOn, forceJioSaavnOff = false)
+
+        assertTrue(nextLaunch.single { it.kind == SourceKind.YOUTUBE }.enabled)
     }
 
     @Test

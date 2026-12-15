@@ -20,7 +20,7 @@ import time
 import numpy as np
 
 ADB = os.environ.get("ADB", "/tmp/opencode/adbdev")
-PACKAGE = os.environ.get("AURIS_PACKAGE", "com.android.appix")
+PACKAGE = os.environ.get("AURIS_PACKAGE", "app.appix.music")
 REMOTE = f"/sdcard/Android/data/{PACKAGE}/files/paws_selftest"
 LOCAL = os.environ.get("AURIS_PROBE_DIR", "/tmp/opencode/stage1_probe")
 SCENARIOS = (

@@ -55,8 +55,8 @@ class PawsEqPresetsTest {
     @Test
     fun statusLineSaysWhatIsRunning() {
         val state = PowerampEqState(equEnabled = true, toneEnabled = true, limiterEnabled = true)
-        assertEquals("EQ 10 TON LMT", pawsStatusLine(state, PowerampProcessingState.LIVE, locked = false))
-        assertTrue(pawsStatusLine(state, PowerampProcessingState.SAVED_ONLY, false).contains("BYPASSED"))
-        assertEquals("DSP OFF", pawsStatusLine(PowerampEqState(equEnabled = false, toneEnabled = false), PowerampProcessingState.LIVE, false))
+        assertEquals("10-band EQ · Tone · Limiter", pawsStatusLine(state, PowerampProcessingState.LIVE, locked = false))
+        assertTrue(pawsStatusLine(state, PowerampProcessingState.SAVED_ONLY, false).contains("bypassed"))
+        assertEquals("Effects off", pawsStatusLine(PowerampEqState(equEnabled = false, toneEnabled = false), PowerampProcessingState.LIVE, false))
     }
 }

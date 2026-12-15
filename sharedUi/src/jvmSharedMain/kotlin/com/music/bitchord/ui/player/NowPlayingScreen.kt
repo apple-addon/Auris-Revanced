@@ -52,6 +52,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBars
@@ -491,6 +492,7 @@ internal const val HERO_ART_ZOOM = 1.234f
  * square reported as 1.003 still counts.
  */
 const val PORTRAIT_FIT_MAX_ASPECT = 1.02f
+
 /**
  * How far the mesh's dissolve seam sits below the banner's bottom edge. The
  * wash reading as starting at the artwork's own boundary made the blurred
@@ -538,6 +540,14 @@ private const val QUEUE_FLICK_VELOCITY = 450f
  * rather than just its topmost 32dp. See the dismiss band in `NowPlayingScreen`.
  */
 private val DISMISS_STRIP_HEIGHT = 64.dp
+
+/**
+ * How far the header (cover, title, star, menu) rises while the queue or the
+ * lyrics are up: the whole drag strip, whose only content — the "Playing from"
+ * caption — is hidden then. Apple's queue starts at the very top, so more
+ * songs fit (2026-12-15, user). The panels grow by the same at their foot.
+ */
+internal val PANEL_HEADER_LIFT = DISMISS_STRIP_HEIGHT
 /** The breathing room above the sleeve, needed twice: once to apply, once to measure past. */
 private val ART_BOX_TOP_PAD = 8.dp
 /**
@@ -570,9 +580,6 @@ private const val HERO_FADE_FRACTION = 0.42f
  * this tall the crease is the only thing the eye caught.
  */
 internal const val ART_FADE_END_FRACTION = 1.0f
-/** Black at the very top of the player, fading out over [TOP_SCRIM_FRACTION]. */
-internal const val TOP_SCRIM_ALPHA = 0.40f
-internal const val TOP_SCRIM_FRACTION = 0.14f
 
 /**
  * The player's ink, as a state.
@@ -945,6 +952,9 @@ private var lastHeroSettled = false
  * the way still to go.
  */
 private const val DOCK_FADE_LEAD = 0.15f
+
+/** How long a motion cover takes to come in over the still one once it starts. */
+private const val CLIP_REVEAL_MS = 350
 
 /** The placeholder tile's corners — one shape, not a new one every frame it moves. */
 internal val TileShape = RoundedCornerShape(8.dp)
@@ -1669,25 +1679,9 @@ fun NowPlayingScreen(
     )
 
     val volume = rememberPlayerVolume()
-    // Volume is a swipe up or down along either edge of the player, shown in
-    // a pill at the top while the finger is down.
-    var volumeSteps by remember { mutableStateOf(0) }
-    var swipeVolume by remember { mutableStateOf<Float?>(null) }
-    val volumeSwipe = Modifier.edgeLevelSwipe(
-        edge = 44.dp,
-        start = {
-            // Read at each swipe: the step count is a setting that can change.
-            volumeSteps = PlayerPlatform.host.volume.steps
-            volume.level.value
-        },
-        onLevel = { raw ->
-            // On the configured steps, so the number, the icon and the
-            // level all move together, one step at a time.
-            val level = if (volumeSteps > 0) (raw * volumeSteps).roundToInt() / volumeSteps.toFloat() else raw
-            if (level != swipeVolume) { swipeVolume = level; volume.drag(level) }
-        },
-        onEnd = { volume.release(); swipeVolume = null },
-    )
+    // No edge swipe for volume on the audio player (2026-12-12): the
+    // hardware keys and the slider set it, as in Apple Music. The video
+    // player keeps its own swipe.
     // Present when you arrive, out of the way once you are actually reading.
     //
     // The panel opens with the player under it so the scrubber and transport
@@ -1756,7 +1750,6 @@ fun NowPlayingScreen(
     val fullBleedArt by PlayerSettings.fullBleedArtwork.collectAsStateWithLifecycle()
     // Whether the picture is drawn a little smaller inside its card — the
     // listener's own answer to a cover that is cropped too tightly.
-    val zoomOutAlbumArt by PlayerSettings.zoomOutAlbumArt.collectAsStateWithLifecycle()
     // The tap reads the switch when the finger is lifted, not when the gesture
     // started: the picture's own tap changes the switch, and a gesture that
     // read the value it was started with would set the same answer twice.
@@ -1774,13 +1767,21 @@ fun NowPlayingScreen(
     // ignored [fullBleedArt] entirely, so turning the setting off still left a
     // clip running the full screen. CanvasArtworkPlayer masks itself on every
     // API level now, and both layers answer to this.
-    val spotifyCanvasOnPhone = canvas?.source == CanvasSource.SPOTIFY &&
+    // Motion covers always play in the cover, as Apple Music does: the
+    // full-screen clip mode was removed (2026-12-14, user).
+    val fullScreenCanvas = false
+    val spotifyCanvasOnPhone = canvas != null && fullScreenCanvas &&
         playerFillsWindow(windowWidth)
     // Spotify Canvas is the player background on a phone, independent of the
     // still-art full-bleed preference. Other providers and static artwork keep
     // answering to that preference exactly as before.
-    val heroMode = spotifyCanvasOnPhone ||
-        (fullBleedArt && playerFillsWindow(windowWidth))
+    // A Spotify Canvas is a tall clip, so it opens as the full-screen cover
+    // (the banner a tap gives, not edge to edge) and a tap shrinks it back to
+    // the square; Apple's covers keep the square unless tapped (2026-12-14, user).
+    val spotifyClip = canvas?.source == CanvasSource.SPOTIFY
+    val spotifySquare by SpotifyCoverShape.square
+    val heroMode = spotifyCanvasOnPhone || playerFillsWindow(windowWidth) &&
+        (if (spotifyClip) !spotifySquare else fullBleedArt)
 
     // Whether there's a still image to blow out — a placeholder tile is a card
     // or it is nothing, and going full-bleed with one would just tint the top
@@ -1824,9 +1825,18 @@ fun NowPlayingScreen(
     // its opacity on exactly what is mounted here: both are decided in the same
     // composition pass, so the still art is whole again in the very frame the
     // clip goes, rather than a frame later with no artwork anywhere.
-    val heroClip = canvas?.takeIf { heroMode && !collapse.pastHalf }
-    val spotifyCanvasFullscreen = spotifyCanvasOnPhone &&
-        heroClip?.source == CanvasSource.SPOTIFY
+    // Apple's square cut in the banner, framed exactly as the still sleeve is
+    // (Crop into the same rect), so the still and the clip are one picture
+    // through the open, the close, the card/banner morph and the clip's
+    // fade-in. The tall cut is the cover enlarged ~1.33x into 3:4 and drawn
+    // on a different frame: every hand-over between the two showed a doubled,
+    // jumping cover (2026-12-13). Spotify's 9:16 Canvas keeps its own cut.
+    // Only Spotify's Canvas plays as the banner's own layer now: every other
+    // clip plays inside the sleeve, with the still's own zoom and crop (see
+    // NowPlayingArtwork), so the banner keeps its full size (2026-12-13).
+    val bannerCanvas = remember(canvas, fullScreenCanvas) { canvas?.takeIf { fullScreenCanvas } }
+    val heroClip = bannerCanvas?.takeIf { heroMode && !collapse.pastHalf }
+    val spotifyCanvasFullscreen = spotifyCanvasOnPhone && heroClip != null
     val spotifyCanvasPresentation = spotifyCanvasFullscreen && clipState.rendered
     val canvasFirstPortrait = !spotifyCanvasFullscreen &&
         heroClip != null && canvasAspect > 0f && canvasAspect <= PORTRAIT_FIT_MAX_ASPECT
@@ -1844,11 +1854,10 @@ fun NowPlayingScreen(
     // [heroClip], which has gone by the time it is still lingering: re-read
     // off that, its last few frames would resize the view and rebuild its
     // fade for a picture nobody can see.
-    val heroClipMounted = canvas?.takeIf {
+    val heroClipMounted = bannerCanvas?.takeIf {
         heroMode && (!(panels.lyricsOpen || panels.queueOpen) || !collapse.done)
     }
-    val clipFullscreen = spotifyCanvasOnPhone &&
-        heroClipMounted?.source == CanvasSource.SPOTIFY
+    val clipFullscreen = spotifyCanvasOnPhone && heroClipMounted != null
     val clipPortrait = !clipFullscreen &&
         heroClipMounted != null && canvasAspect > 0f && canvasAspect <= PORTRAIT_FIT_MAX_ASPECT
 
@@ -1871,7 +1880,7 @@ fun NowPlayingScreen(
     // two different rules: the Canvas takes over the whole screen and owns
     // everything on it, while another provider's motion cover sits over the
     // sleeve and only the backdrop follows it.
-    val canvasSource = if (heroClipMounted?.source == CanvasSource.SPOTIFY) {
+    val canvasSource = if (heroClipMounted != null) {
         LiveColorSource.CANVAS
     } else {
         LiveColorSource.LIVE_ART
@@ -1916,7 +1925,11 @@ fun NowPlayingScreen(
         targetValue = if (
             // Latched first, so a clip coming and going isn't listened for
             // once the banner has settled — see [heroSettled].
-            heroMode && (heroSettled || art.loaded || clipState.rendered)
+            // Or as soon as there is a cover to load: waiting on its decode
+            // made the first open after a launch fly up as a card and grow
+            // into the banner only after it had landed (2026-12-13). The
+            // bar's thumbnail stands in until the full cover is decoded.
+            heroMode && (heroSettled || art.loaded || clipState.rendered || remoteArt != null)
         ) 1f else 0f,
         animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
         label = "heroCanvas",
@@ -2027,7 +2040,12 @@ fun NowPlayingScreen(
     // screen, the landscape one on the sleeve alone — the right column there is
     // full of horizontal sliders and a lyric list that should not be one stray
     // sideways drag away from changing the song.
+    val gestureInsets = WindowInsets.systemGestures
+    val gestureDensity = LocalDensity.current
+    val gestureDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
     val skipSwipeGesture = Modifier.skipSwipeGesture(
+        edgeLeftPx = gestureInsets.getLeft(gestureDensity, gestureDirection).toFloat(),
+        edgeRightPx = gestureInsets.getRight(gestureDensity, gestureDirection).toFloat(),
         pipelineOpen = overlays.audioPipeline,
         castOpen = overlays.cast,
         panelScrolling = panelScrolling,
@@ -2053,17 +2071,16 @@ fun NowPlayingScreen(
     val onVolumeChange: (Float) -> Unit = volume::drag
     val onVolumeChangeFinished: () -> Unit = volume::release
 
+    // The queue's own pills, in both shapes of the player — see [QueueModePills].
+    val queueModes = remember(shuffleEnabled, repeatMode, onToggleShuffle, onCycleRepeat, onToggleAutoplay) {
+        QueueModes(shuffleEnabled, repeatMode, onToggleShuffle, onCycleRepeat, onToggleAutoplay)
+    }
+
     // The row both shapes of the player end on — see [PlayerActionsFooter].
     val playerActions: @Composable (showOutputLine: Boolean) -> Unit = { showOutputLine ->
         PlayerActionsFooter(
             showOutputLine = showOutputLine,
             panels = panels,
-            shuffleEnabled = shuffleEnabled,
-            repeatMode = repeatMode,
-            autoplayEnabled = autoplayEnabled,
-            onToggleShuffle = onToggleShuffle,
-            onCycleRepeat = onCycleRepeat,
-            onToggleAutoplay = onToggleAutoplay,
             onOpenOutput = openAudioOutput,
             outputActive = castConnected,
             onOpenEqHub = if (PlayerPlatform.host.hasEqHub) ({ overlays.eqHub = true }) else null,
@@ -2076,11 +2093,6 @@ fun NowPlayingScreen(
     // whichever layout is on screen — they are overlays over the player, not
     // part of either shape of it.
     val playerOverlays: @Composable () -> Unit = {
-        swipeVolume?.let { level ->
-            Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 12.dp), contentAlignment = Alignment.TopCenter) {
-                SwipeLevelIndicator(SwipeLevelKind.VOLUME, level, steps = volumeSteps)
-            }
-        }
         PlayerOverlays(
             overlays = overlays,
             hazeState = playerHaze,
@@ -2348,16 +2360,32 @@ fun NowPlayingScreen(
     LaunchedEffect(song.videoId, queueIndex) { trackMotion.onTrackChanged(song.videoId, queueIndex) }
     // The transport's skips say which way they went, so the change they cause
     // slides that way even when the queue position can't tell.
-    val onNextTransport: () -> Unit = remember(onNext) {
-        {
-            trackMotion.expect(1)
-            onNext()
+    // An episode or interview skips through itself in seconds rather than
+    // stepping to another track (Settings > Playback > Skip buttons).
+    val transportKind = song.transportKind()
+    val skipStepSeconds by PlayerSettings.seekStepSeconds.collectAsStateWithLifecycle()
+    val latestDuration by rememberUpdatedState(durationMs)
+    val onNextTransport: () -> Unit = remember(onNext, transportKind, skipStepSeconds, onSeek) {
+        if (transportKind == TransportKind.EPISODE) {
+            {
+                val end = latestDuration.takeIf { it > 0L } ?: Long.MAX_VALUE
+                onSeek((position.positionMs + skipStepSeconds * 1000L).coerceAtMost((end - 1000L).coerceAtLeast(0L)))
+            }
+        } else {
+            {
+                trackMotion.expect(1)
+                onNext()
+            }
         }
     }
-    val onPreviousTransport: () -> Unit = remember(onPrevious) {
-        {
-            trackMotion.expect(-1)
-            onPrevious()
+    val onPreviousTransport: () -> Unit = remember(onPrevious, transportKind, skipStepSeconds, onSeek) {
+        if (transportKind == TransportKind.EPISODE) {
+            { onSeek((position.positionMs - skipStepSeconds * 1000L).coerceAtLeast(0L)) }
+        } else {
+            {
+                trackMotion.expect(-1)
+                onPrevious()
+            }
         }
     }
     // The rest of the player gets out of the way a little ahead of the artwork,
@@ -2443,7 +2471,7 @@ fun NowPlayingScreen(
                 playerHaze = playerHaze,
                 overlays = overlays,
                 controlsLocked = controlsLocked,
-                showLyricStrip = { syncedLyricsEnabled && lyricLineEnabled },
+                showLyricStrip = { syncedLyricsEnabled && lyricLineEnabled && song.radioKind == null },
                 lyricsPlayhead = lyricsPlayhead,
                 seekToLyric = seekToLyric,
                 hideVolumeBar = { hideVolumeBar },
@@ -2457,6 +2485,7 @@ fun NowPlayingScreen(
                 panels = panels,
                 dock = dock,
                 openQueueSearch = openQueueSearch,
+                queueModes = queueModes,
                 lyricsLoadingText = lyricsLoadingText,
                 lyricsTranslation = lyricsTranslation,
                 lyricsShareEnabled = lyricsShareEnabled,
@@ -2481,7 +2510,7 @@ fun NowPlayingScreen(
                 dockFade = dockFade,
                 sleeveLayer = sleeveLayer,
                 dockHost = dockHost,
-                modifier = modifier.then(volumeSwipe),
+                modifier = modifier,
             )
         }
         return
@@ -2490,7 +2519,6 @@ fun NowPlayingScreen(
 
     Box(
         modifier = modifier
-            .then(volumeSwipe)
             .fillMaxSize()
             .onSizeChanged { measures.playerBounds = it }
             .then(dockHost)
@@ -2545,6 +2573,18 @@ fun NowPlayingScreen(
 
         // Mount once, behind the controls. A known portrait aspect changes the
         // invisible view to full-player bounds before its first frame is shown.
+        // The clip starts only once the player has settled (see
+        // pausedForTransition below), and its first frame used to land on
+        // the still cover in one frame: the picture visibly switched from
+        // still to moving. It comes in over the still instead.
+        val clipReveal = remember { Animatable(0f) }
+        LaunchedEffect(clipState.rendered) {
+            if (clipState.rendered) {
+                clipReveal.animateTo(1f, tween(CLIP_REVEAL_MS, easing = LinearOutSlowInEasing))
+            } else {
+                clipReveal.snapTo(0f)
+            }
+        }
         if (heroMode && measures.heroHeight > 0.dp) {
             heroClipMounted?.let { clip ->
                 CanvasArtworkPlayer(
@@ -2590,7 +2630,8 @@ fun NowPlayingScreen(
                     // And with the art as the track changes: the clip leaves
                     // with its cover and the next one fades in over the new.
                     presentationAlpha = {
-                        (1f - 2f * collapse.p()).coerceIn(0f, 1f) * dockFade() * trackMotion.alpha()
+                        (1f - 2f * collapse.p()).coerceIn(0f, 1f) * dockFade() * trackMotion.alpha() *
+                            clipReveal.value
                     },
                     onRenderedChanged = { clipState.rendered = it },
                     onFrameCaptured = { frame ->
@@ -2695,6 +2736,18 @@ fun NowPlayingScreen(
                 height = topStrip,
                 statusBarTop = statusBarTop,
                 playerHeight = { measures.playerBounds.height },
+                caption = if (hideSongStatus) null else {
+                    {
+                        WhileShown({ !(panels.lyricsOpen || panels.queueOpen) }) {
+                            PlayerOriginCaption(
+                                song = song,
+                                playedBy = playedBy,
+                                onClick = openPlaybackOrigin,
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                            )
+                        }
+                    }
+                },
             )
 
             Column(
@@ -2745,7 +2798,7 @@ fun NowPlayingScreen(
                             val bandTop: Float
                             val bandBottom: Float
                             if (panelUp) {
-                                bandTop = space?.positionInRoot()?.y ?: 0f
+                                bandTop = (space?.positionInRoot()?.y ?: 0f) - PANEL_HEADER_LIFT.toPx()
                                 bandBottom = bandTop +
                                     (ART_BOX_TOP_PAD + HEADER_HEIGHT).toPx()
                             } else {
@@ -2813,7 +2866,9 @@ fun NowPlayingScreen(
                     .weight(1f)
                     .widthIn(max = PLAYER_MAX_WIDTH)
                     .fillMaxWidth()
-                    .padding(top = ART_BOX_TOP_PAD, bottom = 18.dp),
+                    .padding(top = ART_BOX_TOP_PAD, bottom = 18.dp)
+                    // Read in draw: no remeasure while the panel slides.
+                    .graphicsLayer { translationY = -PANEL_HEADER_LIFT.toPx() * collapse.p() },
             ) {
                 if (spotifyCanvasPresentation && playerDeckSettledOpen &&
                     maxHeight != clipState.spotifyExpandedTopHeight
@@ -3155,7 +3210,8 @@ fun NowPlayingScreen(
                     canvasRendered = clipState.renderedState,
                     headerUncrop = { headerUncrop },
                     heroT = { heroT.value },
-                    zoomOutAlbumArt = { zoomOutAlbumArt },
+                    // "Zoom out album art" was removed (2026-12-14, user): it did nothing visible.
+                    zoomOutAlbumArt = { false },
                     heroMode = heroMode,
                     canvas = canvas,
                     isPlaying = isPlaying,
@@ -3343,6 +3399,8 @@ fun NowPlayingScreen(
                         onClearQueue = onClearQueue,
                         onQueueDragActiveChange = onQueueDragActiveChange,
                         onOpenSearch = openQueueSearch,
+                        modes = queueModes,
+                        isPlaying = isPlaying,
                     )
                 }
             }
@@ -3376,7 +3434,9 @@ fun NowPlayingScreen(
                         clipState.spotifyDeckHeight = measuredHeight
                     }
                 },
-                showLyricLine = syncedLyricsEnabled && lyricLineEnabled,
+                // Radio has no lyric sheet: the strip would only ever say it
+                // was still looking for one.
+                showLyricLine = syncedLyricsEnabled && lyricLineEnabled && song.radioKind == null,
                 lyricsTranslation = lyricsTranslation,
                 song = song,
                 lyricsPlayhead = lyricsPlayhead,
@@ -3398,8 +3458,10 @@ fun NowPlayingScreen(
                 controlSpread = controlSpread,
                 audioVersionSwitching = audioVersionSwitching,
                 previousEnabled = !controlsLocked &&
-                    (hasPrevious || pastRestartPoint),
-                nextEnabled = !controlsLocked && hasNext,
+                    (transportKind == TransportKind.EPISODE || hasPrevious || pastRestartPoint),
+                nextEnabled = !controlsLocked && (transportKind == TransportKind.EPISODE || hasNext),
+                transportKind = transportKind,
+                skipSeconds = skipStepSeconds,
                 onPrevious = onPreviousTransport,
                 onPlayPause = onPlayPause,
                 onNext = onNextTransport,
@@ -3484,4 +3546,13 @@ private suspend fun AwaitPointerEventScope.dragQueueIn(
     }
     onHold(false)
     onSettle(open)
+}
+
+/**
+ * Whether the listener tapped a Spotify Canvas down to the square card.
+ * Spotify's tall clips open full-screen; this holds the tap until the app
+ * closes, apart from Apple's full-bleed preference.
+ */
+internal object SpotifyCoverShape {
+    val square = androidx.compose.runtime.mutableStateOf(false)
 }

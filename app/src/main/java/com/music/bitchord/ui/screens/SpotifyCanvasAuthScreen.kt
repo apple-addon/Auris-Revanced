@@ -72,29 +72,6 @@ fun SpotifyCanvasAuthScreen(
                 modifier = Modifier.padding(bottom = 16.dp)
             )
 
-            SpotifyCanvasSettingToggle(
-                title = stringResource(R.string.spotify_canvas_enabled),
-                subtitle = stringResource(R.string.spotify_canvas_enabled_subtitle),
-                checked = spotifyEnabled,
-                onCheckedChange = AppSettings::setSpotifyCanvasEnabled,
-            )
-
-            if (spotifyEnabled) {
-                SpotifyCanvasSettingToggle(
-                    title = stringResource(R.string.spotify_canvas_auto_hide),
-                    subtitle = stringResource(R.string.spotify_canvas_auto_hide_subtitle),
-                    checked = autoHidePlayer,
-                    onCheckedChange = AppSettings::setSpotifyCanvasAutoHide,
-                )
-
-                SpotifyCanvasSettingToggle(
-                    title = stringResource(R.string.prioritize_spotify_canvas),
-                    subtitle = stringResource(R.string.prioritize_spotify_canvas_subtitle),
-                    checked = prioritizeSpotify,
-                    onCheckedChange = AppSettings::setPrioritizeSpotifyCanvas,
-                )
-            }
-            
             Text(
                 text = stringResource(R.string.spotify_canvas_setup_steps),
                 style = MaterialTheme.typography.bodyMedium,

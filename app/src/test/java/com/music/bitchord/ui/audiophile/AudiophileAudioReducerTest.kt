@@ -16,7 +16,7 @@ class AudiophileAudioReducerTest {
         assertEquals(5_000, state.crossfadeLengthMs)
         assertEquals(400, state.shortManualCrossfadeLengthMs)
         assertTrue(state.fadeOnPlayPauseStop)
-        assertEquals(400, state.playPauseStopFadeLengthMs)
+        assertEquals(150, state.playPauseStopFadeLengthMs)
         assertTrue(state.fadeOnSeek) // fade.xml: fade_seek defaultValue="true"
         assertEquals(0, state.silenceBetweenTracksMs)
         assertEquals(100, state.seekFadeLengthMs)

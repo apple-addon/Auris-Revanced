@@ -139,8 +139,8 @@ internal object AppleSources {
      * Apple's own order is kept. It is the order Apple's app draws, and the
      * order it draws it in is a large part of what it looks like.
      */
-    suspend fun home(handle: Handle): Result<List<HomeShelf>> =
-        AppleCatalogue.home(handle.baseUrl).map { home ->
+    suspend fun home(handle: Handle, refresh: Boolean = false): Result<List<HomeShelf>> =
+        AppleCatalogue.home(handle.baseUrl, refresh = refresh).map { home ->
             home.shelves.mapNotNull { shelf ->
                 val items = shelf.items.mapNotNull { item -> item.shelfItem(handle.configId) }
                 if (items.isEmpty()) null
@@ -204,8 +204,9 @@ internal object AppleSources {
         handle: Handle,
         kind: String,
         id: String,
+        refresh: Boolean = false,
     ): Result<com.music.bitchord.data.apple.AppleRecommendationResponse> =
-        AppleCatalogue.catalogDetail(handle.baseUrl, kind, id)
+        AppleCatalogue.catalogDetail(handle.baseUrl, kind, id, refresh)
 
     /** Apple's charts, as the rows the Top Charts page draws. */
     suspend fun charts(
@@ -213,8 +214,9 @@ internal object AppleSources {
         genre: String = "",
         types: String = "songs,albums,playlists",
         limit: Int = 25,
+        refresh: Boolean = false,
     ): Result<AppleChartsResponse> =
-        AppleCatalogue.charts(handle.baseUrl, types, genre, limit = limit)
+        AppleCatalogue.charts(handle.baseUrl, types, genre, limit = limit, refresh = refresh)
 
     /** Apple's role-by-role credits for one recording. */
     suspend fun credits(handle: Handle, songId: String): Result<AppleCreditsResponse> =
@@ -274,6 +276,10 @@ internal object AppleSources {
     suspend fun tvPlusHome(handle: Handle): Result<AppleTvPlusPage> =
         AppleCatalogue.tvPlusBrowse(handle.baseUrl).takeIf { it.isSuccess }
             ?: AppleCatalogue.tvPlusHome(handle.baseUrl)
+
+    /** Every film, series and documentary: Apple TV+ and Apple Music's films. */
+    suspend fun tvCatalogueSearch(handle: Handle, query: String): Result<AppleTvPlusPage> =
+        AppleCatalogue.tvCatalogueSearch(handle.baseUrl, query)
 
     /** Apple TV+ search, in Apple's own shelf order. */
     suspend fun tvPlusSearch(handle: Handle, query: String): Result<AppleTvPlusPage> =
@@ -361,7 +367,20 @@ internal object AppleSources {
     ): Result<List<SearchResult>> = searchPage(handle, query, types, limit, offset).map { it.rows }
 
     /** One search: its rows in Apple's ranking, and Apple's mixed Top Results. */
-    class SearchPage(val rows: List<SearchResult>, val top: List<SearchResult>)
+    class SearchPage(
+        val rows: List<SearchResult>,
+        val top: List<SearchResult>,
+        /**
+         * The result kinds that came back with something in them. Apple's
+         * own app offers a tab only for these; a tab that can only answer
+         * "nothing" is not offered.
+         */
+        val kinds: Set<com.music.bitchord.data.model.SearchFilter> = emptySet(),
+        /** Apple's order of the sections for this query ("stations", "songs", …). */
+        val order: List<String> = emptyList(),
+        /** The mended query these rows answer, when the typed one was misspelt. */
+        val corrected: String? = null,
+    )
 
     suspend fun searchPage(
         handle: Handle,
@@ -369,8 +388,10 @@ internal object AppleSources {
         types: String = "songs,albums,playlists,artists",
         limit: Int = 25,
         offset: Int = 0,
+        refresh: Boolean = false,
+        mend: Boolean = false,
     ): Result<SearchPage> =
-        AppleCatalogue.search(handle.baseUrl, query, types, limit, offset).map { response ->
+        AppleCatalogue.search(handle.baseUrl, query, types, limit, offset, refresh, mend).map { response ->
             val requested = types.split(',')
                 .map { it.trim().lowercase() }
                 .filter { it.isNotBlank() }
@@ -403,8 +424,18 @@ internal object AppleSources {
                         SearchResult.Browse(
                             BrowseItem(
                                 browseId = AppleSources.STATION_PREFIX + station.id,
-                                title = station.name,
-                                subtitle = station.provider ?: station.subtitle.orEmpty(),
+                                title = station.name.ifBlank { station.title.orEmpty() },
+                                // Apple's own rows say "Station"; a broadcaster's
+                                // live one says who airs it.
+                                subtitle = when {
+                                    station.isLive == true -> listOfNotNull(
+                                        "Live",
+                                        station.provider?.takeIf {
+                                            it.isNotBlank() && !it.equals(station.title, true)
+                                        },
+                                    ).joinToString(" · ")
+                                    else -> "Station"
+                                },
                                 thumbnailUrl = station.artworkURL,
                                 type = BrowseType.OTHER,
                             ),
@@ -434,17 +465,49 @@ internal object AppleSources {
                     else response.categories.map { item -> SearchResult.Browse(item.browseItem()) }
                 },
             )
-            val rows = buildList { buckets.values.forEach { kind -> addAll(kind()) } }
+            val kindOf = mapOf(
+                "tracks" to com.music.bitchord.data.model.SearchFilter.SONGS,
+                "albums" to com.music.bitchord.data.model.SearchFilter.ALBUMS,
+                "playlists" to com.music.bitchord.data.model.SearchFilter.PLAYLISTS,
+                "artists" to com.music.bitchord.data.model.SearchFilter.ARTISTS,
+                "musicVideos" to com.music.bitchord.data.model.SearchFilter.MUSIC_VIDEOS,
+                "stations" to com.music.bitchord.data.model.SearchFilter.STATIONS,
+                "curators" to com.music.bitchord.data.model.SearchFilter.CURATORS,
+                "videoExtras" to com.music.bitchord.data.model.SearchFilter.VIDEO_EXTRAS,
+                "categories" to com.music.bitchord.data.model.SearchFilter.CATEGORIES,
+            )
+            val kinds = mutableSetOf<com.music.bitchord.data.model.SearchFilter>()
+            val rows = buildList {
+                buckets.forEach { (bucket, kind) ->
+                    val found = kind()
+                    if (found.isNotEmpty()) kindOf[bucket]?.let(kinds::add)
+                    addAll(found)
+                }
+            }
             // A Top Results row is a song (no type, or "song") or a
             // page-opening row; stations need their own prefix.
-            val top = response.topResults.mapNotNull { item ->
+            val top = response.topResults.mapNotNull { item -> topRow(item, handle) }
+            SearchPage(rows, top, kinds, response.sectionOrder, response.correctedQuery?.takeIf { it.isNotBlank() })
+        }
+
+    /**
+     * Apple's Top Results for what has been typed so far, from its typing
+     * suggestions: on screen in about 0.3 s while the full search follows.
+     */
+    suspend fun typingTop(handle: Handle, query: String): Result<List<SearchResult>> =
+        AppleCatalogue.suggest(handle.baseUrl, query).map { response ->
+            response.topResults.mapNotNull { item -> topRow(item, handle) }
+        }
+
+    /** One Top Results row: a song plays; anything else opens its page. */
+    private fun topRow(item: AppleItem, handle: Handle): SearchResult? =
                 when (item.type) {
                     "song", "" -> SearchResult.Track(item.song(handle.configId))
                     "station" -> SearchResult.Browse(
                         BrowseItem(
                             browseId = AppleSources.STATION_PREFIX + item.id,
                             title = item.title,
-                            subtitle = item.artist,
+                            subtitle = "Station",
                             thumbnailUrl = item.artworkURL,
                             type = BrowseType.OTHER,
                         ),
@@ -460,9 +523,6 @@ internal object AppleSources {
                     )
                     else -> SearchResult.Browse(item.browseItem())
                 }
-            }
-            SearchPage(rows, top)
-        }
 
     /**
      * Apple's stations: the listener's own, and the ones Apple builds.
@@ -575,12 +635,12 @@ internal object AppleSources {
      * the page, so the addon resolves one from the other. The rows are the
      * vendor's own: its playlists, its new releases, its essential albums.
      */
-    suspend fun genrePage(handle: Handle, curatorId: String): Result<AppleEditorialDetails> =
-        AppleCatalogue.genrePage(handle.baseUrl, curatorId).map { it.toDetails(handle) }
+    suspend fun genrePage(handle: Handle, curatorId: String, refresh: Boolean = false): Result<AppleEditorialDetails> =
+        AppleCatalogue.genrePage(handle.baseUrl, curatorId, refresh).map { it.toDetails(handle) }
 
     /** An ordinary curator's page — every playlist Apple publishes for it. */
-    suspend fun curatorPage(handle: Handle, curatorId: String): Result<AppleEditorialDetails> =
-        AppleCatalogue.curatorPage(handle.baseUrl, curatorId).map { it.toDetails(handle) }
+    suspend fun curatorPage(handle: Handle, curatorId: String, refresh: Boolean = false): Result<AppleEditorialDetails> =
+        AppleCatalogue.curatorPage(handle.baseUrl, curatorId, refresh).map { it.toDetails(handle) }
 
     private fun AppleEditorialPage.toDetails(handle: Handle): AppleEditorialDetails =
         AppleEditorialDetails(
@@ -615,8 +675,9 @@ internal object AppleSources {
     suspend fun editorialDestination(
         handle: Handle,
         destination: com.music.bitchord.data.model.AppleEditorialDestination,
+        refresh: Boolean = false,
     ): Result<AppleDestinationContent> =
-        AppleCatalogue.editorialDestination(handle.baseUrl, destination).map { page ->
+        AppleCatalogue.editorialDestination(handle.baseUrl, destination, refresh).map { page ->
             AppleDestinationContent(
                 title = page.title,
                 elements = page.orderedElements(handle),
@@ -736,6 +797,18 @@ internal object AppleSources {
         )
     }
 
+    /**
+     * The Library tab's two first pages as last read, for its first frame:
+     * a cold start waited 2-3 s on the network with grey cards showing.
+     * Null when either was never read.
+     */
+    suspend fun keptLibraryFirstPages(handle: Handle, limit: Int): Pair<List<ShelfItem>, List<ShelfItem>>? {
+        val playlists = AppleCatalogue.keptLibrary(handle.baseUrl, "playlists", limit) ?: return null
+        val albums = AppleCatalogue.keptLibrary(handle.baseUrl, "albums", limit) ?: return null
+        return playlists.tracks.mapNotNull { it.libraryPlaylistRow() } to
+            albums.tracks.mapNotNull { it.libraryAlbumRow() }
+    }
+
     private suspend fun libraryShelfPage(
         handle: Handle,
         collection: String,
@@ -845,6 +918,7 @@ internal fun AppleItem.song(configId: String): Song {
         song = song,
         url = motionTallURL ?: motionArtworkURL,
         fallbackUrl = motionArtworkURL,
+        squareUrl = motionArtworkURL,
     )
     return song
 }
@@ -1117,6 +1191,8 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
         motionTallPreviewUrl = motionTallPreviewURL,
         motionInLists = motionInLists,
         pageBackgroundColor = item.pageBackgroundColor ?: pageBackgroundColor,
+        explicit = item.explicit || explicit == true ||
+            contentRating?.equals("explicit", ignoreCase = true) == true,
     )
 }
 
@@ -1352,6 +1428,12 @@ private fun AppleLiveStream.song(
     // addon publishes the right one.
     liveStreamUrl = playlistUrl(handle.baseUrl, station.id),
     liveLicenseUrl = licenseUrl(handle.baseUrl, station.id, key),
+    radioKind = if (station.isLive) {
+        com.music.bitchord.data.model.RADIO_KIND_LIVE
+    } else {
+        com.music.bitchord.data.model.RADIO_KIND_EPISODE
+    },
+    isExplicit = station.explicit.takeIf { it },
 )
 
 /** Where the device asks the addon for a live station's playlist. */

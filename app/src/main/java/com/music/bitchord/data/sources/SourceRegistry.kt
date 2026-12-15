@@ -130,8 +130,9 @@ data class SourceConfig(
  * be switched off — it is the one source whose catalogue the app's own browsing
  * is built on, so a "remove" would take away something the user could not then
  * restore by typing anything in. Addons are entirely optional: with none
- * configured, YouTube is the only active source on a fresh install. JioSaavn
- * is present but off until the user accepts its catalogue-matching risk.
+ * configured, a fresh install has no active stream source: YouTube Music is
+ * seeded off and serves only the catalogue until switched on. JioSaavn is
+ * present but off until the user accepts its catalogue-matching risk.
  *
  * Switching YouTube off is honoured for playback, not just for the row:
  * everything enabled then ranks above it in the ordinary sense, and a track no
@@ -148,6 +149,9 @@ object SourceRegistry {
 
     /** Every configured source, enabled or not. */
     val configs = MutableStateFlow<List<SourceConfig>>(emptyList())
+
+    /** True once [init] has published the stored list (before that, [configs] is empty). */
+    val ready = MutableStateFlow(false)
 
     /**
      * Built instances, keyed by config id, rebuilt whenever [configs] changes.
@@ -176,6 +180,7 @@ object SourceRegistry {
         // disabled source, the next launch would otherwise believe the forced
         // opt-out had already happened and silently restore the old on state.
         publish(after, persist = false)
+        ready.value = true
         if (after != stored || !jioOptInMigrationDone || !bundledAppleRetired) {
             prefs.edit()
                 .putString(KEY_SOURCES, json.encodeToString(ListSerializer(SourceConfig.serializer()), after))
@@ -200,15 +205,18 @@ object SourceRegistry {
     ): List<SourceConfig> {
         // Seeded rather than persisted-on-first-write, so a build adding a new
         // built-in kind picks it up for existing installs too. SourceConfig's
-        // default is the policy: JioSaavn off, everything else on.
+        // default is not the policy here: both built-ins start off.
         val seeded = stored + BUILT_IN_KINDS
             .filter { kind -> stored.none { it.kind == kind } }
             .map { kind ->
                 SourceConfig(
                     kind = kind,
-                    // JioSaavn is opt-in; YouTube Music is the stock source,
-                    // as it was before the bundled Apple addon.
-                    enabled = kind != SourceKind.JIOSAAVN,
+                    // Both built-ins are opt-in: JioSaavn for its
+                    // catalogue-matching risk, YouTube Music because the
+                    // listener's own addons are the intended source. The
+                    // row is still seeded, so search, home and radio work
+                    // and one switch turns its streams on.
+                    enabled = false,
                     stock = true,
                 )
             }

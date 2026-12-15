@@ -346,7 +346,8 @@ internal fun LandscapeArtwork(
             )
             canvas?.let { clip ->
                 CanvasArtworkPlayer(
-                    canvas = clip,
+                    // A square sleeve: Apple's square cut (see CanvasArtwork.squareUrl).
+                    canvas = remember(clip) { clip.forSquare() },
                     isPlaying = isPlaying,
                     pausedForTransition = pausedForTransition,
                     onRenderedChanged = onCanvasRenderedChange,
@@ -498,27 +499,25 @@ internal fun LandscapeCredits(
         // two layouts are the same player at two shapes.
         if (signedIn) {
             val liked = likeStatus == LikeStatus.LIKE
-            CircleGlyph(
+            // Apple's star: a faint disc with the outline on it, and once
+            // the song is a favourite a solid disc with the star cut out.
+            AppleCircleButton(
                 icon = if (liked) PlayerIcons.Liked else PlayerIcons.LikedOff,
                 contentDescription = stringResource(
                     if (liked) Res.string.remove_from_liked else Res.string.like,
                 ),
                 onClick = onToggleLike,
+                filled = liked,
                 haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
-                glyphSize = 24.dp,
-                touchSize = 40.dp,
-                disc = false,
                 modifier = Modifier.favoritePop(liked),
             )
-            Spacer(Modifier.width(2.dp))
+            // 16dp between the two discs, as in Apple's player.
+            Spacer(Modifier.width(APPLE_CIRCLE_GAP))
         }
-        CircleGlyph(
+        AppleCircleButton(
             icon = if (showRevertCue) PlayerIcons.Revert else PlayerIcons.More,
             contentDescription = stringResource(Res.string.more),
             onClick = onOpenMenu,
-            glyphSize = 22.dp,
-            touchSize = 40.dp,
-            disc = false,
             modifier = Modifier.reportMenuAnchor(onMenuAnchor),
         )
     }

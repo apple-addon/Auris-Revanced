@@ -44,6 +44,8 @@ import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.isLiveRadio
+import com.music.bitchord.data.model.isRadioEpisode
 import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.sharedui.resources.*
 import dev.chrisbanes.haze.HazeState
@@ -116,6 +118,7 @@ internal fun LandscapeNowPlaying(
     panels: PlayerPanelState,
     dock: PlayerDock?,
     openQueueSearch: (() -> Unit)?,
+    queueModes: QueueModes?,
     lyricsLoadingText: String,
     lyricsTranslation: LyricsTranslationUi,
     lyricsShareEnabled: Boolean,
@@ -303,9 +306,8 @@ internal fun LandscapeNowPlaying(
             mainPane = { compact ->
                 LandscapeMainPane(
                     compact = compact,
-                    // The player no longer carries a "Playing from…" caption;
-                    // the source remains available from the queue and menu.
-                    caption = null,
+                    // "Playing from…", unless Settings hides it (2026-12-14).
+                    caption = if (hideSongStatus()) null else playbackOriginText(song, playedBy),
                     onOpenCaption = openPlaybackOrigin,
                     credits = {
                         LandscapeCredits(
@@ -337,7 +339,7 @@ internal fun LandscapeNowPlaying(
                         null
                     },
                     scrubber = {
-                        PlayerScrubber(
+                        if (song.isLiveRadio) LiveStreamBar() else PlayerScrubber(
                             shown = shown,
                             durationMs = durationMs,
                             loading = versionAligning || audioVersionSwitching,
@@ -366,14 +368,16 @@ internal fun LandscapeNowPlaying(
                             isPlaying = isPlaying,
                             isLoading = isLoading || audioVersionSwitching,
                             previousEnabled = !controlsLocked &&
-                                (hasPrevious || pastRestartPoint()),
-                            nextEnabled = !controlsLocked && hasNext,
+                                (song.isRadioEpisode || hasPrevious || pastRestartPoint()),
+                            nextEnabled = !controlsLocked && (song.isRadioEpisode || hasNext),
                             onPrevious = onPrevious,
                             onPlayPause = onPlayPause,
                             onNext = onNext,
                             compact = compact,
                             smoothness = transportSmoothness,
                             spacing = spacing,
+                            kind = song.transportKind(),
+                            skipSeconds = PlayerSettings.seekStepSeconds.collectAsStateWithLifecycle().value,
                         )
                     },
                     volume = if (hideVolumeBar()) {
@@ -470,7 +474,9 @@ internal fun LandscapeNowPlaying(
                     onClear = onClearQueue,
                     onDragActiveChange = onQueueDragActiveChange,
                     onOpenSearch = openQueueSearch,
+                    modes = queueModes,
                     modifier = Modifier.fillMaxSize(),
+                    isPlaying = isPlaying,
                 )
             },
         )

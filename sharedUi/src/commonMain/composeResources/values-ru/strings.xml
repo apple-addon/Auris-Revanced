@@ -153,7 +153,6 @@
     <string name="medium_quality">Medium Quality</string>
     <string name="mono">Моно</string>
     <string name="more">Ещё</string>
-    <string name="next_from">Далее из: %1$s</string>
     <string name="next_in_queue">Следующая в очереди</string>
     <string name="no_lyrics_for_track">Для этого трека нет текста</string>
     <string name="no_lyrics_found">Текст не найден</string>
@@ -312,4 +311,5 @@
     <string name="apple_stations_by_genre">Stations by Genre</string>
     <string name="live">LIVE</string>
     <string name="more_to_explore">More to Explore</string>
+    <string name="sign_in_to_service">Войти в %1$s</string>
 </resources>

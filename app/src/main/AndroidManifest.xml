@@ -39,6 +39,8 @@
       only lets the request reach the installer.
     -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- Reading local audio files across the device -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
@@ -171,6 +173,15 @@
                 android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
                 android:resource="@xml/usb_audio_device_filter" />
         </activity>
+
+        <!-- Reopens the app after a setting that needs a restart (AppRelaunch). -->
+        <activity
+            android:name="com.music.bitchord.util.RelaunchActivity"
+            android:process=":relaunch"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
             android:name=".MainActivity"
@@ -409,6 +420,13 @@
         <meta-data
             android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
             android:value="com.auris.audioplayer.cast.CastOptionsProvider" />
+        <receiver
+            android:name="com.music.bitchord.data.AutoUpdateStatusReceiver"
+            android:exported="false" />
+        <service
+            android:name="com.music.bitchord.data.AutoUpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 
 </manifest>

@@ -309,7 +309,7 @@ private fun CuratorHeader(
                                 ),
                         )
                         Text(
-                            text = "MORE",
+                            text = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.notes_more),
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 15.sp,

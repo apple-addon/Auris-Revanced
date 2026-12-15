@@ -28,12 +28,15 @@ import coil3.request.ImageRequest
 import coil3.size.Precision
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.MINI_ART_PX
 import com.music.bitchord.data.model.artworkAt
+import coil3.request.crossfade
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -47,7 +50,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * null — a miss is the normal answer.
  */
 @Composable
-internal fun rememberCanvasArtwork(song: Song, isPlaying: Boolean = true): CanvasArtwork? {
+fun rememberCanvasArtwork(song: Song, isPlaying: Boolean = true): CanvasArtwork? {
     val playing = androidx.compose.runtime.rememberUpdatedState(isPlaying)
     val canvasEnabled by PlayerSettings.animatedCanvas.collectAsStateWithLifecycle()
     val canvasOverCellular by PlayerSettings.canvasOverCellular.collectAsStateWithLifecycle()
@@ -65,7 +68,13 @@ internal fun rememberCanvasArtwork(song: Song, isPlaying: Boolean = true): Canva
     // which is the flicker. A different song keys differently and starts
     // clean; the same-titled-impostor case is guarded where the clip is
     // adopted, by [CanvasArtwork.matches].
-    var canvas by remember(song.title, song.artist) { mutableStateOf<CanvasArtwork?>(null) }
+    // Seeded from the cache on the first frame, not one frame later in the
+    // effect: the player opening from the bar was built without its clip for
+    // that frame (and longer on a slow phone), so it could not take the
+    // bar's paused frame and showed the still cover first (2026-12-13, user).
+    var canvas by remember(song.title, song.artist) {
+        mutableStateOf(if (canvasAllowedNow) PlayerPlatform.host.cachedCanvas(song) else null)
+    }
     LaunchedEffect(song.videoId, song.albumName, canvasAllowedNow, prioritizeSpotifyCanvas, spotifyCanvasEnabled) {
         if (!canvasAllowedNow) {
             canvas = null
@@ -88,7 +97,14 @@ internal fun rememberCanvasArtwork(song: Song, isPlaying: Boolean = true): Canva
         // all that was spent waiting is the wait. If it never does — a track
         // with no album, or a lookup that failed — the search still goes out,
         // just a beat later, which is imperceptible for decoration.
-        if (canvas == null && song.albumName == null) delay(ALBUM_SETTLE_MS)
+        // A song whose clip is asked for by its catalogue id needs neither:
+        // the id is all the question, and the answer is a few hundred bytes.
+        // It goes out alongside the song's own audio, and the clip is in
+        // hand by the time the sound starts (it waited 0.7 s for the album
+        // and then for the sound before asking, ~4 s on a first song).
+        val byId = canvas == null && PlayerPlatform.host.canvasById(song)
+        val early = if (byId) async { PlayerPlatform.host.canvasFor(song) } else null
+        if (canvas == null && !byId && song.albumName == null) delay(ALBUM_SETTLE_MS)
         // A new clip is a catalogue search and then a video download, and a
         // track that has just been tapped or skipped to is still fetching its
         // own first audio over the same link. Decoration waits for the sound
@@ -100,7 +116,7 @@ internal fun rememberCanvasArtwork(song: Song, isPlaying: Boolean = true): Canva
         }
         // Keep what an earlier pass found if this one comes back empty, rather
         // than pulling a playing clip out from under itself.
-        canvas = PlayerPlatform.host.canvasFor(song) ?: canvas
+        canvas = (early?.await() ?: PlayerPlatform.host.canvasFor(song)) ?: canvas
     }
 
     return canvas
@@ -126,7 +142,25 @@ internal class PlayerArtwork(
      * it is that bitmap — not the picture — that costs the frame.
      */
     private val artPx: Int,
+    /** The same cover at the mini player's size — see [smallRequest]. */
+    private val smallUrl: String? = null,
 ) {
+    /**
+     * The mini player's copy of this cover, shown under the sharp one until
+     * that has loaded. The player opens out of the bar with the bar's cover
+     * in hand: without it the sleeve opened empty and the sharp cover popped
+     * in partway up, and with it the sharp one fades in over the same picture.
+     */
+    val smallRequest: ImageRequest? by derivedStateOf {
+        smallUrl?.let {
+            ImageRequest.Builder(context)
+                .data(it)
+                .size(MINI_ART_PX)
+                .precision(Precision.INEXACT)
+                .build()
+        }
+    }
+
     /**
      * Whether the cover is on screen. Keyed on the artwork rather than on the
      * track, because that is what it actually describes and because only Coil
@@ -192,17 +226,31 @@ internal class PlayerArtwork(
             // same thing by default; said here so the request means it on its
             // own.
             .precision(Precision.INEXACT)
+            // Said here rather than left to the sleeve's ContentScale.Crop, so
+            // the copy the playback service decodes ahead for the next songs
+            // (PlaybackService.warmUpcomingArt) asks for the same thing and is
+            // taken from memory instead of decoded again on the skip.
+            .scale(coil3.size.Scale.FILL)
             // What makes a retry a new request as far as Coil's model comparison
             // is concerned. Only from the second go onwards, so the ordinary
             // request stays byte-identical to the one the mesh and the palette
             // make of the same cover and goes on sharing their memory-cache
             // entry. The disk key is unaffected either way.
             .apply { if (attempt > 0) memoryCacheKeyExtra("attempt", attempt.toString()) }
+            // Over the small copy, not in one frame. A cover already in memory
+            // is drawn at once, with no fade.
+            .crossfade(ART_SHARPEN_MS)
             .build()
     }
 
     /** Fed from each painter drawing [request]. */
     fun onState(state: AsyncImagePainter.State) {
+        if (state is AsyncImagePainter.State.Success && !loaded) {
+            com.music.bitchord.data.TrackLog.d(
+                "BitChord",
+                "TIMING cover shown from ${state.result.dataSource} ${url?.takeLast(28)}",
+            )
+        }
         loaded = state is AsyncImagePainter.State.Success
         if (state is AsyncImagePainter.State.Success) {
             val image = state.result.image
@@ -231,7 +279,10 @@ internal fun rememberPlayerArtwork(remoteArt: String?, artPx: Int): PlayerArtwor
     // Keyed on the size as well as the cover: a source without a size hint in
     // its URL keeps the same address at every size, and the copy to decode
     // still changes with the window.
-    val art = remember(artUrl, artPx) { PlayerArtwork(artUrl, context, artPx) }
+    val art = remember(artUrl, artPx) {
+        com.music.bitchord.data.TrackLog.d("BitChord", "TIMING cover requested ${artUrl?.takeLast(28)}")
+        PlayerArtwork(artUrl, context, artPx, remoteArt?.artworkAt(MINI_ART_PX))
+    }
     LaunchedEffect(artUrl, art.failed) {
         // A track with no artwork at all fails immediately and would fail
         // identically three more times: there is no request to make, so there is
@@ -453,3 +504,6 @@ internal fun rememberPlayerVolume(): PlayerVolume {
 
 /** Longest a new canvas search waits for the landed track to be audible. */
 private const val CANVAS_AFTER_AUDIO_MAX_MS = 8_000L
+
+/** How long the sharp cover takes to fade in over the mini player's copy. */
+private const val ART_SHARPEN_MS = 250

@@ -155,10 +155,11 @@ internal fun SettingsDialogs(
         val axes by AppSettings.providerAxes.collectAsStateWithLifecycle()
         // Apple is offered only when there is an Apple Music manifest to read
         // it through.
-        var appleAvailable by remember { mutableStateOf(true) }
-        LaunchedEffect(axis) {
-            appleAvailable = AppleManifestLocator.isInstalled()
-        }
+        // ...and, for Recommendations, only in a combination that has Apple
+        // in it (Spotify + Apple, Apple Music).
+        val appleAccess by AppleManifestLocator.access.collectAsStateWithLifecycle()
+        val appleAvailable = axes.source == com.music.bitchord.data.settings.MusicProvider.APPLE &&
+            appleAccess != AppleManifestLocator.Access.NONE
         ModalBottomSheet(
             onDismissRequest = { sheets.pickingProviderAxis = null },
             containerColor = MaterialTheme.colorScheme.background,
@@ -168,10 +169,9 @@ internal fun SettingsDialogs(
                 selected = axes.on(axis),
                 appleAvailable = appleAvailable,
                 onSelect = { provider ->
-                    // Only the axis being edited changes. The other two are
-                    // left exactly as they were: a mixed app is a legal app,
-                    // and the master switch is the way to make it uniform.
-                    AppSettings.setProviderOn(axis, provider)
+                    // Only Recommendations is chosen here; the look and the
+                    // catalogue come from the provider combination.
+                    AppSettings.setRecommendationProvider(provider)
                     sheets.pickingProviderAxis = null
                 },
             )

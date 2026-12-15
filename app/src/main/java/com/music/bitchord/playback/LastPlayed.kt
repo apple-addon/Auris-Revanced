@@ -210,6 +210,7 @@ object LastPlayed {
          */
         val liveStream: String? = null,
         val liveLicense: String? = null,
+        val radioKind: String? = null,
     ) {
         fun toSong(): Song {
             val resolvedTier = when (tier) {
@@ -239,6 +240,7 @@ object LastPlayed {
                 localPath = path,
                 liveStreamUrl = liveStream,
                 liveLicenseUrl = liveLicense,
+                radioKind = radioKind,
             )
         }
 
@@ -263,6 +265,7 @@ object LastPlayed {
                 sourceId = song.playbackSourceId,
                 liveStream = song.liveStreamUrl,
                 liveLicense = song.liveLicenseUrl,
+                radioKind = song.radioKind,
             )
         }
     }

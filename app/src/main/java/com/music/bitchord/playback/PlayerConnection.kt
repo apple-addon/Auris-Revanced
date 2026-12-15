@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -425,7 +426,18 @@ fun rememberPlayerReads(controller: MediaController?): PlayerReads {
     val position = remember { PlaybackPosition() }
     val stateHolder = remember { mutableStateOf(PlayerState(position = position)) }
     var state by stateHolder
-    val reads = remember { PlayerReads(stateHolder, position) }
+    // A live station's playing song, laid over the row for every screen that
+    // reads it (see withLiveNowPlaying).
+    val liveTrack = LiveRadioNowPlaying.track.collectAsState()
+    val shownState = remember {
+        derivedStateOf {
+            val current = stateHolder.value
+            val song = current.song
+            val shown = song?.withLiveNowPlaying(liveTrack.value)
+            if (shown === song) current else current.copy(song = shown)
+        }
+    }
+    val reads = remember { PlayerReads(shownState, position) }
 
     DisposableEffect(controller) {
         val player = controller ?: return@DisposableEffect onDispose {}
@@ -661,6 +673,7 @@ fun MediaItem.toSong() = Song(
     hiResAvailable = mediaMetadata.extras?.getBoolean(EXTRA_HIRES_AVAILABLE) == true,
     liveStreamUrl = mediaMetadata.extras?.getString(EXTRA_LIVE_STREAM_URL),
     liveLicenseUrl = mediaMetadata.extras?.getString(EXTRA_LIVE_LICENSE_URL),
+    radioKind = mediaMetadata.extras?.getString(EXTRA_RADIO_KIND),
 )
 
 /** @see Song.fromAutoplay */
@@ -776,6 +789,9 @@ internal const val EXTRA_LIVE_STREAM_URL = "bitchord.liveStreamUrl"
 
 /** @see Song.liveLicenseUrl */
 internal const val EXTRA_LIVE_LICENSE_URL = "bitchord.liveLicenseUrl"
+
+/** @see Song.radioKind */
+internal const val EXTRA_RADIO_KIND = "bitchord.radioKind"
 
 /**
  * The DRM scheme Apple's live radio is protected with.
@@ -1101,7 +1117,7 @@ fun Song.toMediaItem(parentBrowseId: String? = null, playLocalFile: Boolean = tr
                     isExplicit != null || isVideo || isVideoOrigin || radioName != null ||
                     playbackSource != null || playbackSourceType != null || playbackSourceId != null ||
                     atmosAvailable || hiResAvailable ||
-                    liveStreamUrl != null || liveLicenseUrl != null ||
+                    liveStreamUrl != null || liveLicenseUrl != null || radioKind != null ||
                     parentBrowseId != null
                 ) {
                     setExtras(
@@ -1139,6 +1155,7 @@ fun Song.toMediaItem(parentBrowseId: String? = null, playLocalFile: Boolean = tr
                             // nothing to play.
                             EXTRA_LIVE_STREAM_URL to liveStreamUrl,
                             EXTRA_LIVE_LICENSE_URL to liveLicenseUrl,
+                            EXTRA_RADIO_KIND to radioKind,
                         ),
                     )
                 }

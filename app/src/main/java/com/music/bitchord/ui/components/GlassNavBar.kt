@@ -52,7 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.music.bitchord.R
-import com.music.bitchord.data.model.ROW_ART_PX
+import com.music.bitchord.data.model.MINI_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.ui.components.floatingtabbar.FloatingTabBar
@@ -357,17 +357,22 @@ internal fun GlassNowPlaying(
                 .fillMaxWidth()
                 .miniArtPadding(art),
         ) {
-            AsyncImage(
-                model = rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX),
-                contentDescription = null,
-                modifier = Modifier
+            androidx.compose.foundation.layout.Box(
+                Modifier
                     .size(art.size)
                     // Whichever of the two densities is on screen is the one
                     // the player flies to: only one is composed at rest.
                     .playerDockArt(dock, art.corner)
                     .clip(art.shape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
-            )
+            ) {
+                AsyncImage(
+                    model = rememberRemoteArtworkUrl(song)?.artworkAt(MINI_ART_PX),
+                    contentDescription = null,
+                    modifier = Modifier.matchParentSize(),
+                )
+                MiniArtClip(song, isPlaying, Modifier.matchParentSize()) { dock?.coversMiniArt == true }
+            }
             Spacer(Modifier.width(art.gap))
             if (isInline) {
                 Text(
@@ -427,6 +432,7 @@ internal fun GlassNowPlaying(
                         isPlaying = isPlaying,
                         tint = contentColor,
                         modifier = Modifier.size(glyphSize),
+                        live = song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE,
                     )
                 }
             }
@@ -440,11 +446,13 @@ internal fun GlassNowPlaying(
                         haptics.play(Haptic.SkipNext)
                         onNext()
                     },
-                    enabled = !controlsLocked,
+                    // Nothing to skip to on a live station.
+                    enabled = !controlsLocked && song.radioKind != com.music.bitchord.data.model.RADIO_KIND_LIVE,
                     modifier = Modifier.size(glyphSlot),
                 ) {
+                    val faded = controlsLocked || song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE
                     MiniPlayerNextGlyph(
-                        tint = contentColor.copy(alpha = if (controlsLocked) 0.3f else 1f),
+                        tint = contentColor.copy(alpha = if (faded) 0.3f else 1f),
                     )
                 }
             }

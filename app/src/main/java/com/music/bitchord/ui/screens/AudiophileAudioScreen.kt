@@ -124,9 +124,6 @@ internal fun AudiophileAudioScreen(
             engines.driverTelemetry?.detail?.let { AudioInfoEntry("Driver detail", plainEngineText(it)) },
         ),
         badges = buildList {
-            if (settings.qualityOptionsEnabled) {
-                add(AudioStatusBadge("Quality Options", AudioStatusBadgeTone.ACTIVE))
-            }
             if (settings.bitPerfect.perfectBitPerfectEnabled) {
                 add(AudioStatusBadge("Bit Perfect", AudioStatusBadgeTone.SUCCESS))
             }

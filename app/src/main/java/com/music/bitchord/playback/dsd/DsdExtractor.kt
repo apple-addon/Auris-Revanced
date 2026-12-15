@@ -48,11 +48,36 @@ class DsdExtractorsFactory(
         *delegate.createExtractors(),
     )
 
-    override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> = arrayOf(
-        sacdExtractor(),
-        dsdFileExtractor(),
-        *delegate.createExtractors(uri, responseHeaders),
-    )
+    /**
+     * The SACD image reader first only where an image can be: a local file,
+     * a share, or a name ending in `.iso`. Its sniff reads the disc's table
+     * of contents at sector 510 — a megabyte in — so first in line, every
+     * streamed song had to download 1 MB before the MP4 reader was even
+     * asked: measured 1-1.5 s of a cold start. Last, it still recognises
+     * an image nothing else claimed.
+     */
+    override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> =
+        if (mayBeSacdImage(uri)) {
+            arrayOf(
+                sacdExtractor(),
+                dsdFileExtractor(),
+                *delegate.createExtractors(uri, responseHeaders),
+            )
+        } else {
+            arrayOf(
+                dsdFileExtractor(),
+                *delegate.createExtractors(uri, responseHeaders),
+                sacdExtractor(),
+            )
+        }
+
+    private fun mayBeSacdImage(uri: Uri): Boolean {
+        when (uri.scheme?.lowercase()) {
+            null, "file", "content", "smb" -> return true
+        }
+        val path = uri.path.orEmpty().lowercase()
+        return path.endsWith(".iso")
+    }
 
     private fun dsdTransport(): SacdIsoExtractor.Transport {
         val packing = AppSettings.audiophileAudioState.value.advancedTweaks.dsdPackingMode

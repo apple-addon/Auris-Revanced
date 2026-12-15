@@ -84,6 +84,14 @@ private const val TAG = "CanvasArtworkPlayer"
 private const val REPAINT_TIMEOUT_MS = 700L
 
 /**
+ * The least size of the frame a held copy leaves for the flying cover. The
+ * capture is as big as the cover is drawn on screen when that is larger (the
+ * player's cover is ~1000 px wide), so the flight is as sharp as the live
+ * video; it is never bigger than the video itself.
+ */
+private const val HOLD_FRAME_PX = 720
+
+/**
  * How far ahead a motion cover may buffer.
  *
  * ExoPlayer's default for a video track is 50 s and 131 MB *per player*, and
@@ -134,6 +142,102 @@ private val mainHandler = Handler(Looper.getMainLooper())
  * The copy now reports to a thread of its own, so it finishes when the copy
  * finishes. One thread, alive only while a clip is on screen.
  */
+/**
+ * Keeps every copy of one motion cover on the same frame.
+ *
+ * The mini player's thumbnail and the full player each play the clip on a
+ * decoder of their own, so the cover handed between them on an open or close
+ * jumped to a different moment of the loop (2026-12-13). A copy that becomes
+ * ready or resumes takes the position of a copy already playing. Keyed on the
+ * clip rather than the rendition: Apple's square and tall cuts share one
+ * timeline. Main thread only, like the players themselves.
+ */
+private object ClipSync {
+    private val live = HashMap<String, MutableList<ExoPlayer>>()
+
+    /**
+     * Where the last copy of each clip was when it went away. The bar's copy
+     * and the player's are swapped for new ones as the player opens and
+     * closes, so the new copy often has no live copy to take a frame from:
+     * it started on the clip's first frame, which for most covers is the
+     * still itself, and held it for seconds before jumping (2026-12-13,
+     * user's recording, "Lover").
+     */
+    private val lastPosition = HashMap<String, Long>()
+
+    /**
+     * The playing clip's last frame, kept across launches: the first open
+     * after a restart started the bar and the player on the clip's first
+     * frame wherever it had been (2026-12-13). One entry, the latest clip.
+     */
+    private var saved: android.content.SharedPreferences? = null
+
+    fun attach(context: android.content.Context) {
+        if (saved == null) saved = context.applicationContext.getSharedPreferences("clip_positions", 0)
+    }
+
+    private fun keep(key: String, position: Long) {
+        lastPosition[key] = position
+        saved?.edit()?.putString("key", key)?.putLong("position", position)?.apply()
+    }
+
+    private fun savedPosition(key: String): Long? {
+        val prefs = saved ?: return null
+        return prefs.getLong("position", -1L).takeIf { it >= 0L && prefs.getString("key", null) == key }
+    }
+
+    /** The frame a new copy should open on: a live copy's, else the last one's. */
+    fun startPosition(key: String): Long? {
+        val ready = live[key]?.filter { it.playbackState == Player.STATE_READY }.orEmpty()
+        val lead = ready.firstOrNull { it.isPlaying } ?: ready.firstOrNull()
+        return lead?.currentPosition ?: lastPosition[key] ?: savedPosition(key)
+    }
+
+    fun join(key: String, player: ExoPlayer) {
+        live.getOrPut(key) { mutableListOf() }.add(player)
+    }
+
+    fun leave(key: String, player: ExoPlayer) {
+        if (player.playbackState == Player.STATE_READY) keep(key, player.currentPosition)
+        val players = live[key] ?: return
+        players.remove(player)
+        if (players.isEmpty()) live.remove(key)
+    }
+
+    fun align(key: String, player: ExoPlayer) {
+        // A playing copy first; else one held on a frame (the mini player's,
+        // while the player's cover is in flight), so a copy that opens
+        // starts on the frame the other is showing.
+        val others = live[key]?.filter { it !== player && it.playbackState == Player.STATE_READY }.orEmpty()
+        val lead = others.firstOrNull { it.isPlaying } ?: others.firstOrNull() ?: return
+        val duration = lead.duration
+        if (duration <= 0L || duration == C.TIME_UNSET) return
+        // A seek lands a few frames after it is asked for; aim where a playing
+        // lead will be by then.
+        val ahead = if (lead.isPlaying) SYNC_LEAD_MS else 0L
+        val target = (lead.currentPosition + ahead) % duration
+        if (kotlin.math.abs(player.currentPosition - target) > SYNC_TOLERANCE_MS) player.seekTo(target)
+    }
+
+    /** [player] was just held on a frame: every other held copy takes that frame. */
+    fun settle(key: String, player: ExoPlayer) {
+        if (player.playbackState != Player.STATE_READY) return
+        val position = player.currentPosition
+        keep(key, position)
+        live[key]?.forEach { other ->
+            if (other !== player && !other.isPlaying && other.playbackState == Player.STATE_READY &&
+                kotlin.math.abs(other.currentPosition - position) > SETTLE_TOLERANCE_MS
+            ) {
+                other.seekTo(position)
+            }
+        }
+    }
+
+    private const val SETTLE_TOLERANCE_MS = 15L
+    private const val SYNC_LEAD_MS = 50L
+    private const val SYNC_TOLERANCE_MS = 80L
+}
+
 private class FrameCopyThread {
     private val thread = HandlerThread("AurisFrameCopy").apply { start() }
     val handler = Handler(thread.looper)
@@ -269,6 +373,8 @@ internal fun AndroidCanvasArtworkPlayer(
 
     var url by remember(canvas) { mutableStateOf(canvas.url) }
     var rendered by remember(canvas) { mutableStateOf(false) }
+    // Whether this copy has played at all: see the held-frame capture below.
+    var everPlayed by remember(canvas) { mutableStateOf(false) }
     // Aspect of the clip itself. Zero until the decoder reports it, which is
     // also the signal that there is nothing sensible to crop to yet.
     var clipAspect by remember(canvas) { mutableFloatStateOf(0f) }
@@ -281,6 +387,9 @@ internal fun AndroidCanvasArtworkPlayer(
     // the question the repaint below has to ask: "did a frame land on *this*
     // surface", not "has one ever landed".
     var frameTick by remember(canvas) { mutableIntStateOf(0) }
+    // Bumped by every seek, so a copy held on a frame re-reads the frame it
+    // was moved to (see ClipSync.settle and the held-frame capture below).
+    var seekTick by remember(canvas) { mutableIntStateOf(0) }
     // Bumped each time the view is handed a surface to replace one that was
     // taken away — which, in practice, means each time the app comes back from
     // off screen. Not bumped for the first surface of all, which arrives with
@@ -359,14 +468,59 @@ internal fun AndroidCanvasArtworkPlayer(
         player.setPlaybackSpeed(playbackSpeed.coerceIn(0.25f, 2f))
     }
 
+    // One picture wherever the clip is: see [ClipSync].
+    val syncKey = canvas.syncKey
+    ClipSync.attach(context)
+    DisposableEffect(player, syncKey) {
+        ClipSync.join(syncKey, player)
+        onDispose { ClipSync.leave(syncKey, player) }
+    }
+
     DisposableEffect(player) {
         val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) ClipSync.align(syncKey, player)
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) seekTick++
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) everPlayed = true
+                if (isPlaying) {
+                    ClipSync.align(syncKey, player)
+                } else {
+                    // Held on a frame for a move: the other copies (held
+                    // too) take the same frame, so whichever shows it next
+                    // starts exactly there.
+                    ClipSync.settle(syncKey, player)
+                }
+            }
+
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 val width = videoSize.width * videoSize.pixelWidthHeightRatio
                 val aspect = if (width.isFinite() && width > 0f && videoSize.height > 0) {
                     width / videoSize.height
                 } else 0f
-                if (aspect != clipAspect) rendered = false
+                // Only a change of a known shape (a switch to another
+                // rendition) puts the still back until the new frame is
+                // drawn. The first size, landing just after the first frame,
+                // changes nothing on screen (the crop follows it as the view
+                // lays out; portrait-fit waits for it before showing at all).
+                // Resetting on it left a paused copy, which draws no further
+                // frame, marked "not shown" for good: the mini bar showed the
+                // still cover over its own video (2026-12-13).
+                if (clipAspect > 0f && aspect != clipAspect) {
+                    rendered = false
+                    if (!player.playWhenReady && player.playbackState != Player.STATE_IDLE) {
+                        player.seekTo(player.currentPosition)
+                    }
+                }
                 clipAspect = aspect
                 currentVideoSize = videoSize
                 reportAspect(aspect)
@@ -418,7 +572,10 @@ internal fun AndroidCanvasArtworkPlayer(
         reportAspect(0f)
         val item = MediaItem.Builder().setUri(url)
         mimeTypeOf(url)?.let { item.setMimeType(it) }
-        player.setMediaItem(item.build())
+        // Open on the frame the clip was showing elsewhere (the bar's, the
+        // player's), so the first frame drawn is that one, not frame 0.
+        val start = ClipSync.startPosition(syncKey)
+        if (start != null && start > 0L) player.setMediaItem(item.build(), start) else player.setMediaItem(item.build())
         player.prepare()
     }
 
@@ -511,6 +668,39 @@ internal fun AndroidCanvasArtworkPlayer(
         }
     }
 
+    // Held for a move (a close, the lyrics, the queue): leave the frame it is
+    // held on for the cover that flies, which can't show this view — see
+    // [CoverHandoff]. Larger than the colour reads: it is drawn at the
+    // card's size while it moves. Only for copies that read frames (the
+    // player's sleeve; the bar leaves its own from MiniArtClip).
+    // Two cases. A copy that has played and is now held (a close, the
+    // lyrics, the queue) leaves the frame it stopped on, always. A copy that
+    // opens held (the player rising from the bar, opened on the bar's frame)
+    // leaves the same frame at its own, larger size once the video's size is
+    // known — before that the read falls back to the view's on-screen size,
+    // 123-252 px mid-flight (logged 2026-12-13) — and only if it is sharper
+    // than the bar's 360 px one.
+    val sizeKnown = currentVideoSize != null
+    LaunchedEffect(pausedForTransition, rendered, sizeKnown, copyThread) {
+        if (!pausedForTransition || !rendered || copyThread == null) return@LaunchedEffect
+        val opening = !everPlayed
+        if (opening && !sizeKnown) return@LaunchedEffect
+        val view = textureView ?: return@LaunchedEffect
+        val bitmap = view.captureLiveFrame(
+            maxOf(HOLD_FRAME_PX, view.width, view.height),
+            currentVideoSize,
+            clipAspect,
+            contentMode,
+            alignPortraitTop,
+            copyThread.handler,
+        ) ?: return@LaunchedEffect
+        if (opening) {
+            CoverHandoff.offerIfSharper(syncKey, bitmap.asImageBitmap())
+        } else {
+            CoverHandoff.offer(syncKey, bitmap.asImageBitmap())
+        }
+    }
+
     // The opt-in follow-up to the capture above, for a caller that asked for
     // one — see [refreshFrameEveryMs]. A separate effect rather than a loop
     // folded into the one above: that one is keyed on [rendered] so it fires
@@ -529,12 +719,29 @@ internal fun AndroidCanvasArtworkPlayer(
         currentVideoSize,
         copyThread,
         pageAnimationActive,
+        seekTick,
     ) {
         val requested = refreshFrameEveryMs ?: return@LaunchedEffect
         val frames = copyThread ?: return@LaunchedEffect
         Log.d(TAG, "periodic frame refresh started, interval=$requested")
         // A paused clip has no new colours to follow; re-reading the same
         // frame off the GPU would only stall it.
+        if (rendered && foreground && (!isPlaying || pausedForTransition)) {
+            // After a seek, the frame it lands on has to reach the surface first.
+            if (seekTick > 0) delay(HELD_FRAME_SETTLE_MS)
+            // Held on a frame: that frame, once, so the copy that takes over
+            // (the player opening over the bar) shows exactly where this
+            // one stopped rather than a frame up to [requested] ms older.
+            textureView?.captureLiveFrame(
+                frameCapturePx,
+                currentVideoSize,
+                clipAspect,
+                contentMode,
+                alignPortraitTop,
+                frames.handler,
+            )?.let { reportFrame?.invoke(it.asImageBitmap()) }
+            return@LaunchedEffect
+        }
         if (!rendered || !foreground || !isPlaying || pausedForTransition || !pageAnimationActive) return@LaunchedEffect
         while (isActive) {
             val view = textureView
@@ -698,6 +905,12 @@ internal fun AndroidCanvasArtworkPlayer(
                                 (expected != IntSize.Zero && view?.width == expected.width &&
                                     view?.height == expected.height)
                             if ((currentContentMode == CanvasContentMode.CROP || transformed) && layoutReady) {
+                                if (!rendered) {
+                                    com.music.bitchord.data.TrackLog.d(
+                                        "BitChord",
+                                        "TIMING motion first frame ${url.takeLast(24)}",
+                                    )
+                                }
                                 rendered = true
                                 frameTick++
                                 Log.d(TAG, "first frame on surface (tick $frameTick, gen $surfaceGeneration)")
@@ -887,8 +1100,31 @@ private suspend fun TextureView.captureLiveFrame(
     }.getOrDefault(PixelCopy.ERROR_UNKNOWN)
     surface.release()
     if (result != PixelCopy.SUCCESS) {
-        Log.w(TAG, "live frame copy failed ($result), reading the view instead")
         bitmap.recycle()
+        // A paused clip often has no fresh buffer to copy. Reading the view
+        // instead gave a picture already cropped to *this* view's shape, and
+        // a square bar cropping that again framed it differently from the
+        // live clip: a held Spotify frame visibly jumped (2026-12-14, user).
+        // Read the whole video frame instead: the view's own crop is lifted
+        // for the one synchronous read, on the main thread, between frames.
+        if (contentMode != CanvasContentMode.FIT_PORTRAIT) {
+            val whole = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                runCatching {
+                    val kept = getTransform(null)
+                    setTransform(null)
+                    try {
+                        getBitmap(
+                            (videoWidth * scale).roundToInt().coerceAtLeast(1),
+                            (videoHeight * scale).roundToInt().coerceAtLeast(1),
+                        )
+                    } finally {
+                        setTransform(kept)
+                    }
+                }.getOrNull()
+            }
+            if (whole != null) return whole
+        }
+        Log.w(TAG, "live frame copy failed ($result), reading the view instead")
         return captureAtOffMain(maxPx, clipAspect, contentMode, alignPortraitTop, copyHandler)
     }
     return bitmap
@@ -1120,7 +1356,7 @@ internal fun AndroidCanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) {
     // and blur included, and four covers looping out of phase held Home at
     // the panel's full 120 Hz with a third of those frames late.
     val listMaxPx = spec.maxVideoPx
-    if (listMaxPx != null && spec.onFrameCaptured == null && spec.canvas.url.isNotBlank() &&
+    if (listMaxPx != null && !spec.inLayers && spec.onFrameCaptured == null && spec.canvas.url.isNotBlank() &&
         spec.contentMode != CanvasContentMode.CROP_TOP
     ) {
         AndroidListClip(spec.canvas.url, spec.isPlaying, listMaxPx, modifier)
@@ -1340,3 +1576,6 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
         onDispose { com.music.bitchord.ui.components.VideoHoles.set(holeKey, null) }
     }
 }
+
+/** How long a held copy waits after a seek before reading the frame it moved to. */
+private const val HELD_FRAME_SETTLE_MS = 120L

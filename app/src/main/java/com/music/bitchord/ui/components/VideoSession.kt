@@ -45,8 +45,6 @@ object VideoSession {
         loaded = id to playback
     }
 
-    /** The app's orientation before the portrait-only player took over. */
-    var savedOrientation: Int? = null
 
     /** Clears the screen state that opened the video, once it really ends. */
     private var onClosed: (() -> Unit)? = null

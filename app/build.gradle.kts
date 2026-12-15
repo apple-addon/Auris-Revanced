@@ -19,6 +19,19 @@ val signing = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
+/**
+ * The Appix release key (created 2026-12-13). Kept outside the repository, in
+ * a private folder on the build machine: `appixSigningFile` in
+ * local.properties or the APPIX_SIGNING env var can point elsewhere. Every
+ * public release must be signed with this key, or installed copies cannot
+ * update to it.
+ */
+val appixSigning = Properties().apply {
+    val path = System.getenv("APPIX_SIGNING") ?: "/root/.appix-signing/appix-signing.properties"
+    val file = File(path)
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
 val localProps = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -106,8 +119,8 @@ android {
         // The verified ARM64 native packaging contract starts at API 29.
         minSdk = 29
         targetSdk = 36
-        versionCode = 164
-        versionName = "3.1.7"
+        versionCode = 167
+        versionName = "1.0.2"
 
         buildConfigField("boolean", "AUDIO_PROBE", audioProbe.toString())
 
@@ -158,10 +171,12 @@ android {
     productFlavors {
         create("dev") {
             dimension = "env"
-            // Renamed at the owner's request on 2026-12-08 (was
-            // com.dev.bitchord.revanced). A new id is a new app to Android:
-            // it installs beside the old one and starts with fresh data.
-            applicationId = "com.android.appix"
+            // Renamed at the owner's request on 2026-12-13 (was
+            // com.android.appix, before that com.dev.bitchord.revanced): the
+            // com.android prefix belongs to the platform's own apps. A new id
+            // is a new app to Android: it installs beside the old one and
+            // starts with fresh data.
+            applicationId = "app.appix.music"
             // The dev build wears the same name as the app it is: the label
             // is what the launcher shows, and "Auris" on a build of Appix is
             // somebody else's name on our icon.
@@ -188,6 +203,15 @@ android {
                 storePassword = signing.getProperty("storePassword")
                 keyAlias = signing.getProperty("keyAlias")
                 keyPassword = signing.getProperty("keyPassword")
+            }
+        }
+        val appixStore = appixSigning.getProperty("storeFile")?.let { File(it) }
+        if (appixStore != null && appixStore.exists()) {
+            create("appix") {
+                storeFile = appixStore
+                storePassword = appixSigning.getProperty("storePassword")
+                keyAlias = appixSigning.getProperty("keyAlias")
+                keyPassword = appixSigning.getProperty("keyPassword")
             }
         }
     }
@@ -249,7 +273,9 @@ android {
          */
         create("fast") {
             initWith(getByName("release"))
-            signingConfig = signingConfigs.getByName("debug")
+            // The public Appix releases are this build: signed with the Appix
+            // key where the build machine has it, the debug key elsewhere.
+            signingConfig = signingConfigs.findByName("appix") ?: signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }
         create("benchmark") {
@@ -615,10 +641,10 @@ val verifyDevInstall = tasks.register("verifyDevInstall") {
             .drop(1)
             .mapNotNull { line -> line.split('\t').takeIf { it.size == 2 && it[1] == "device" }?.get(0) }
         serials.forEach { serial ->
-            logger.lifecycle("verifyDevInstall: compiling com.android.appix on $serial")
+            logger.lifecycle("verifyDevInstall: compiling app.appix.music on $serial")
             ProcessBuilder(
                 adbPath, "-s", serial, "shell", "cmd", "package", "compile",
-                "-m", "verify", "-f", "com.android.appix",
+                "-m", "verify", "-f", "app.appix.music",
             ).inheritIO().start().waitFor()
         }
     }

@@ -114,8 +114,18 @@ object AppleCatalogue {
     /**
      * The addon's Apple home page: Apple's own shelves, in Apple's order.
      */
-    suspend fun home(baseUrl: String, limit: Int = 40): Result<AppleHome> =
-        get(baseUrl, listOf("home"), mapOf("limit" to limit.toString()), AppleHome.serializer())
+    suspend fun home(baseUrl: String, limit: Int = 40, refresh: Boolean = false): Result<AppleHome> =
+        get(
+            baseUrl,
+            listOf("home"),
+            buildMap {
+                put("limit", limit.toString())
+                // A live read (see MainViewModel.refreshAppleHomeLive): straight
+                // from Apple, past the addon's saved copy, and never saved there.
+                if (refresh) put("refresh", "1")
+            },
+            AppleHome.serializer(),
+        )
 
     /**
      * Apple's recommendations for the listener — the rows Home and Autoplay
@@ -126,6 +136,48 @@ object AppleCatalogue {
             baseUrl,
             listOf("recommendations"),
             mapOf("limit" to limit.toString()),
+            AppleRecommendationResponse.serializer(),
+        ).map { it.tracks }
+
+    /**
+     * Asks the addon to get the next queue songs ready (playlist, index, key
+     * and opening), so a skip of several lands on a song that starts at once.
+     */
+    suspend fun warmQueue(baseUrl: String, songIds: List<String>): Result<AppleWarmResponse> =
+        get(
+            baseUrl,
+            listOf("warm"),
+            mapOf("ids" to songIds.joinToString(","), "quality" to "lossless"),
+            AppleWarmResponse.serializer(),
+        )
+
+    /**
+     * The album motion artwork of catalogue songs, by song id — one call for
+     * a whole run of upcoming songs. A song missing from the answer is
+     * unknown; a null clip means Apple has none for it.
+     */
+    suspend fun songMotion(baseUrl: String, songIds: List<String>): Result<Map<String, AppleSongMotion?>> =
+        get(
+            baseUrl,
+            listOf("motion", "songs"),
+            mapOf("ids" to songIds.joinToString(",")),
+            AppleSongMotionResponse.serializer(),
+        ).map { it.motion }
+
+    /**
+     * What Apple's AutoPlay queues after [songId]: the addon's `/autoplay`
+     * route, up to 25 rows. A song's own station can be far thinner (two
+     * rows for some), which left AutoPlay with nothing new after a few skips.
+     */
+    suspend fun seedAutoplay(
+        baseUrl: String,
+        songId: String,
+        limit: Int = 25,
+    ): Result<List<AppleItem>> =
+        get(
+            baseUrl,
+            listOf("autoplay"),
+            mapOf("seed" to songId, "limit" to limit.toString()),
             AppleRecommendationResponse.serializer(),
         ).map { it.tracks }
 
@@ -250,6 +302,26 @@ object AppleCatalogue {
         }
     }
 
+    /**
+     * Takes rows out of a library playlist's kept copy, so a page opened next
+     * does not draw a song the listener has just removed before the fresh
+     * read lands.
+     */
+    suspend fun forgetKeptLibraryTracks(
+        baseUrl: String,
+        collection: String,
+        collectionId: String,
+        drop: (AppleItem) -> Boolean,
+    ) {
+        val name = keptPageName("libtracks-$collection", collectionId) ?: return
+        val kept = kept(baseUrl, name, AppleLibraryPage.serializer(), KEPT_PAGE_MAX_AGE_MS) ?: return
+        val left = kept.tracks.filterNot(drop)
+        if (left.size == kept.tracks.size) return
+        withContext(Dispatchers.IO) {
+            keep(baseUrl, name, json.encodeToString(AppleLibraryPage.serializer(), kept.copy(tracks = left)))
+        }
+    }
+
     /** A library playlist's or album's tracks as they were last opened. */
     suspend fun keptLibraryTracks(baseUrl: String, collection: String, collectionId: String): List<AppleItem>? =
         keptPageName("libtracks-$collection", collectionId)?.let {
@@ -277,11 +349,12 @@ object AppleCatalogue {
         baseUrl: String,
         kind: String,
         id: String,
+        refresh: Boolean = false,
     ): Result<AppleRecommendationResponse> =
         get(
             baseUrl,
             listOf("catalog", kind, id),
-            emptyMap(),
+            if (refresh) mapOf("refresh" to "1") else emptyMap(),
             AppleRecommendationResponse.serializer(),
             keepAs = keptPageName("catalog-$kind", id),
         )
@@ -301,18 +374,32 @@ object AppleCatalogue {
         types: String = "songs,albums,playlists,artists",
         limit: Int = 20,
         offset: Int = 0,
+        refresh: Boolean = false,
+        mend: Boolean = false,
     ): Result<AppleSearchResponse> =
         get(
             baseUrl,
             listOf("search"),
-            mapOf(
-                "q" to query,
-                "types" to types,
-                "limit" to limit.toString(),
-                "offset" to offset.toString(),
-            ),
+            buildMap {
+                put("q", query)
+                put("types", types)
+                put("limit", limit.toString())
+                put("offset", offset.toString())
+                // The open results page's live re-read: past every kept copy.
+                if (refresh) put("refresh", "1")
+                // A submitted search may be mended for typos; a half-typed
+                // one (search as you type) never is.
+                if (mend) put("mend", "1")
+            },
             AppleSearchResponse.serializer(),
         )
+
+    /**
+     * Apple's typing suggestions: word completions and Top Results for the
+     * letters so far, in about a third of a full search's time.
+     */
+    suspend fun suggest(baseUrl: String, query: String): Result<AppleSuggestResponse> =
+        get(baseUrl, listOf("suggest"), mapOf("q" to query), AppleSuggestResponse.serializer())
 
     /** Apple's charts, by genre and chart name. */
     suspend fun charts(
@@ -321,6 +408,7 @@ object AppleCatalogue {
         genre: String = "",
         chart: String = "most-played",
         limit: Int = 25,
+        refresh: Boolean = false,
     ): Result<AppleChartsResponse> =
         get(
             baseUrl,
@@ -330,6 +418,7 @@ object AppleCatalogue {
                 put("chart", chart)
                 put("limit", limit.toString())
                 if (genre.isNotBlank()) put("genre", genre)
+                if (refresh) put("refresh", "1")
             },
             AppleChartsResponse.serializer(),
         )
@@ -431,6 +520,24 @@ object AppleCatalogue {
             AppleLyricsResponse.serializer(),
         )
 
+    /** An Apple TV film's page: about, info, cast and crew, related titles. */
+    suspend fun tvMovie(baseUrl: String, movieId: String): Result<AppleTvMovieDetail> =
+        get(
+            baseUrl,
+            listOf("tv", "movie", movieId),
+            emptyMap(),
+            AppleTvMovieDetail.serializer(),
+        )
+
+    /** An Apple TV series' page beside its episodes: info, cast and crew, related titles. */
+    suspend fun tvShowAbout(baseUrl: String, showId: String): Result<AppleTvMovieDetail> =
+        get(
+            baseUrl,
+            listOf("tv", "show", showId, "about"),
+            emptyMap(),
+            AppleTvMovieDetail.serializer(),
+        )
+
     /** One Apple TV show and the episodes the account can play. */
     suspend fun tvShow(baseUrl: String, showId: String): Result<AppleTvShow> =
         get(
@@ -473,6 +580,10 @@ object AppleCatalogue {
     /** Every Apple Original: series, then films. */
     suspend fun tvPlusAll(baseUrl: String): Result<AppleTvPlusPage> =
         get(baseUrl, listOf("tv", "tvplus", "all"), emptyMap(), AppleTvPlusPage.serializer())
+
+    /** Library > Apple TV+'s search: Apple TV+ and Apple Music's own films. */
+    suspend fun tvCatalogueSearch(baseUrl: String, query: String): Result<AppleTvPlusPage> =
+        get(baseUrl, listOf("tv", "catalogue", "search"), mapOf("q" to query), AppleTvPlusPage.serializer())
 
     /** Apple TV+ search, as the public TV web page renders it. */
     suspend fun tvPlusSearch(baseUrl: String, query: String): Result<AppleTvPlusPage> =
@@ -658,6 +769,7 @@ object AppleCatalogue {
     suspend fun editorialDestination(
         baseUrl: String,
         destination: com.music.bitchord.data.model.AppleEditorialDestination,
+        refresh: Boolean = false,
     ): Result<AppleEditorialPage> =
         get(
             baseUrl,
@@ -667,6 +779,8 @@ object AppleCatalogue {
                 if (destination.id.isNotBlank()) put("id", destination.id)
                 if (destination.popId.isNotBlank()) put("popId", destination.popId)
                 if (destination.geo.isNotBlank()) put("geo", destination.geo)
+                // A live read of an open room (MainViewModel.refreshOpenApplePageLive).
+                if (refresh) put("refresh", "1")
             },
             AppleEditorialPage.serializer(),
         )
@@ -678,20 +792,28 @@ object AppleCatalogue {
      * and republishes that page's shelves — playlists, new releases, essential
      * albums, artists — without capping any of them.
      */
-    suspend fun genrePage(baseUrl: String, curatorId: String): Result<AppleEditorialPage> =
+    suspend fun genrePage(baseUrl: String, curatorId: String, refresh: Boolean = false): Result<AppleEditorialPage> =
         get(
             baseUrl,
             listOf("browse", "genre"),
-            mapOf("id" to curatorId, "n" to System.currentTimeMillis().toString()),
+            buildMap {
+                put("id", curatorId)
+                put("n", System.currentTimeMillis().toString())
+                if (refresh) put("refresh", "1")
+            },
             AppleEditorialPage.serializer(),
         )
 
     /** An ordinary curator's complete playlist catalogue, not a search for its name. */
-    suspend fun curatorPage(baseUrl: String, curatorId: String): Result<AppleEditorialPage> =
+    suspend fun curatorPage(baseUrl: String, curatorId: String, refresh: Boolean = false): Result<AppleEditorialPage> =
         get(
             baseUrl,
             listOf("browse", "curator"),
-            mapOf("id" to curatorId, "n" to System.currentTimeMillis().toString()),
+            buildMap {
+                put("id", curatorId)
+                put("n", System.currentTimeMillis().toString())
+                if (refresh) put("refresh", "1")
+            },
             AppleEditorialPage.serializer(),
         )
 
@@ -998,6 +1120,9 @@ object AppleCatalogue {
                 val request = Request.Builder().url(url).get().build()
                 http.newCall(request).execute().use { response ->
                     val text = response.body?.string().orEmpty()
+                    if (response.code == 429) {
+                        throw AppleBusyException(response.header("Retry-After")?.trim()?.toLongOrNull() ?: 5L)
+                    }
                     if (!response.isSuccessful) {
                         throw AppleException("Apple Music request failed (${response.code})")
                     }
@@ -1183,7 +1308,29 @@ object AppleCatalogue {
 }
 
 /** A failure that came from the Apple side rather than from the app. */
-class AppleException(message: String) : Exception(message)
+open class AppleException(message: String) : Exception(message)
+
+/** Apple is taking no more searches for a moment; asking again after [retryAfterS] works. */
+class AppleBusyException(val retryAfterS: Long) :
+    AppleException("Apple Music is busy. Trying again shortly.")
+
+/** The addon's answer to [AppleCatalogue.songMotion]. */
+@kotlinx.serialization.Serializable
+data class AppleSongMotionResponse(
+    val motion: Map<String, AppleSongMotion?> = emptyMap(),
+)
+
+@Serializable
+data class AppleSongMotion(
+    val square: String? = null,
+    val tall: String? = null,
+)
+
+/** The addon's answer to [AppleCatalogue.warmQueue]. */
+@Serializable
+data class AppleWarmResponse(
+    @kotlinx.serialization.SerialName("ok") val ok: Boolean = false,
+)
 
 /** The addon's answer to a recommendations or tracks request. */
 @kotlinx.serialization.Serializable
@@ -1227,12 +1374,23 @@ data class ApplePageMeta(
     @kotlinx.serialization.SerialName("inLibrary") val inLibrary: Boolean? = null,
 )
 
+/** The addon's answer to a typing suggestion request. */
+@kotlinx.serialization.Serializable
+data class AppleSuggestResponse(
+    @kotlinx.serialization.SerialName("terms") val terms: List<String> = emptyList(),
+    @kotlinx.serialization.SerialName("topResults") val topResults: List<AppleItem> = emptyList(),
+)
+
 /** The addon's answer to a search. */
 @kotlinx.serialization.Serializable
 data class AppleSearchResponse(
     @kotlinx.serialization.SerialName("tracks") val tracks: List<AppleItem> = emptyList(),
     /** Apple's mixed Top Results for the query: songs, albums, artists, playlists… in Apple's order. */
     @kotlinx.serialization.SerialName("topResults") val topResults: List<AppleItem> = emptyList(),
+    /** Apple's order of the All page's sections for this query. */
+    @kotlinx.serialization.SerialName("sectionOrder") val sectionOrder: List<String> = emptyList(),
+    /** What the query was mended to ("dance stashun" -> "dance station"); the rows are its. */
+    @kotlinx.serialization.SerialName("correctedQuery") val correctedQuery: String? = null,
     @kotlinx.serialization.SerialName("albums") val albums: List<AppleItem> = emptyList(),
     @kotlinx.serialization.SerialName("playlists") val playlists: List<AppleItem> = emptyList(),
     @kotlinx.serialization.SerialName("artists") val artists: List<AppleItem> = emptyList(),
@@ -1602,6 +1760,9 @@ data class AppleEditorialItem(
     /** A live station's current show, from its schedule (stations/{id}/events). */
     @SerialName("showTitle") val showTitle: String = "",
     @SerialName("isEpisode") val isEpisode: Boolean = false,
+    /** Apple's content rating, `explicit` or `clean`, for the card's E. */
+    @SerialName("contentRating") val contentRating: String? = null,
+    @SerialName("explicit") val explicit: Boolean? = null,
     @SerialName("motionArtworkURL") val motionArtworkURL: String? = null,
     @SerialName("motionTallURL") val motionTallURL: String? = null,
     @SerialName("motionPreviewURL") val motionPreviewURL: String? = null,
@@ -1737,4 +1898,30 @@ data class AppleConcertTicket(
 @Serializable
 data class AppleItemList(
     @SerialName("items") val items: List<AppleItem> = emptyList(),
+)
+
+/** An Apple TV film's page, as tv.apple.com shows it under the title. */
+@kotlinx.serialization.Serializable
+data class AppleTvMovieDetail(
+    @kotlinx.serialization.SerialName("id") val id: String = "",
+    @kotlinx.serialization.SerialName("title") val title: String = "",
+    @kotlinx.serialization.SerialName("description") val description: String = "",
+    @kotlinx.serialization.SerialName("genres") val genres: List<String> = emptyList(),
+    @kotlinx.serialization.SerialName("year") val year: String = "",
+    @kotlinx.serialization.SerialName("durationMs") val durationMs: Long = 0,
+    /** The local rating's label ("A", "PG-13"…). */
+    @kotlinx.serialization.SerialName("rating") val rating: String = "",
+    @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
+    @kotlinx.serialization.SerialName("people") val people: List<AppleTvPerson> = emptyList(),
+    @kotlinx.serialization.SerialName("related") val related: List<AppleTvPlusItem> = emptyList(),
+)
+
+/** One of a film's cast and crew. */
+@kotlinx.serialization.Serializable
+data class AppleTvPerson(
+    @kotlinx.serialization.SerialName("id") val id: String = "",
+    @kotlinx.serialization.SerialName("name") val name: String = "",
+    /** The character played, or the job ("Director"). */
+    @kotlinx.serialization.SerialName("role") val role: String = "",
+    @kotlinx.serialization.SerialName("imageURL") val imageURL: String? = null,
 )

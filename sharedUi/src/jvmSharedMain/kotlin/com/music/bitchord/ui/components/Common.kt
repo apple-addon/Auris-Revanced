@@ -895,6 +895,8 @@ fun SignInBanner(
     modifier: Modifier = Modifier,
     /** When set, an X is shown; tapping it asks first (see the warning dialog). */
     onDismiss: (() -> Unit)? = null,
+    /** The service to sign in to, e.g. "Spotify"; YouTube Music when null. */
+    serviceName: String? = null,
 ) {
     var showWarning by remember { mutableStateOf(false) }
     Row(
@@ -909,7 +911,8 @@ fun SignInBanner(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                text = stringResource(Res.string.sign_in_youtube_music),
+                text = serviceName?.let { stringResource(Res.string.sign_in_to_service, it) }
+                    ?: stringResource(Res.string.sign_in_youtube_music),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )

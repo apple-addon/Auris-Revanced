@@ -1442,4 +1442,18 @@
     <string name="auris_pass_since">رکن از</string>
     <string name="auris_pass_device">یہ ڈیوائس</string>
     <string name="auris_pass_unnamed">Appix سامع</string>
+    <string name="motion_prefetch_cellular">موبائل ڈیٹا پر موشن آرٹ تیار رکھیں</string>
+    <string name="motion_prefetch_cellular_subtitle">اگلے گانوں کے متحرک کور موبائل ڈیٹا پر بھی پہلے سے لوڈ کرتا ہے تاکہ اسکپ کرتے ہی فوراً شروع ہوں۔ ہر گانے پر چند MB لگتے ہیں</string>
+    <string name="update_skip_this_one">اس اپڈیٹ کے لیے دوبارہ نہ دکھائیں</string>
+    <string name="notes_more">مزید</string>
+    <string name="provider_combinations">فراہم کنندگان کے مجموعے</string>
+    <string name="provider_apple_addon_needed">یہ اختیار استعمال کرنے کے لیے Apple ایڈ آن شامل اور فعال ہونا چاہیے۔ اگر آپ کے پاس پہلے سے Apple Music کی فعال رکنیت ہے تو Apple ایڈ آن حاصل کرنے کے لیے یہاں کلک کریں۔</string>
+    <string name="eq_apple_addon_needed">ایکولائزر اور ساؤنڈ کریکٹر Apple ایڈ آن والے صارفین کے لیے ہیں۔ انہیں استعمال کرنے کے لیے اپنا Apple ایڈ آن شامل کریں؛ وہ بند بھی رہ سکتا ہے۔ Apple ایڈ آن حاصل کرنے کے لیے یہاں کلک کریں۔</string>
+    <string name="provider_apple_addon_needed_link">یہاں کلک کریں</string>
+    <string name="provider_more_header">مزید</string>
+    <string name="provider_combo_youtube_subtitle">YouTube Music کا ہوم، صفحات، ریڈیو اور تلاش، اور ایپ کی اپنی لائبریری۔ Apple Music کیٹلاگ نہیں؛ Apple Music ایڈ آن کے ساتھ گانے اس سے بول سمیت چل سکتے ہیں۔</string>
+    <string name="provider_combo_spotify_subtitle">Spotify کا ہوم، صفحات، ریڈیو اور تلاش، اور ایپ کی اپنی لائبریری۔ Apple Music کیٹلاگ نہیں؛ Apple Music ایڈ آن کے ساتھ گانے اس سے بول سمیت چل سکتے ہیں۔</string>
+    <string name="provider_combo_spotify_apple_subtitle">Spotify کا ہوم، صفحات اور ریڈیو، پہلے Apple Music کی تلاش اور Apple Music لائبریری کے ساتھ۔</string>
+    <string name="provider_combo_apple_subtitle">ہر جگہ Apple Music: ہوم، صفحات، ریڈیو، تلاش اور لائبریری۔ صرف Apple Music کے گانے چلاتا ہے، سوائے ان کے جو آپ Spotify یا YouTube کے تلاش کے نتائج سے چنیں۔</string>
+    <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
 </resources>
