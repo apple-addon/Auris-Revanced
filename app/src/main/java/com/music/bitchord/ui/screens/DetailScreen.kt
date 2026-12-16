@@ -134,6 +134,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -186,6 +187,7 @@ import com.music.bitchord.ui.components.lightweightLiquidGlass
 import com.music.bitchord.ui.components.rememberArrivalProgress
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.components.detailSkeleton
+import com.music.bitchord.ui.components.feedSkeleton
 import com.music.bitchord.ui.components.songListSkeleton
 import com.music.bitchord.ui.components.topBarContentPadding
 import com.music.bitchord.ui.components.trackColumnWidth
@@ -399,6 +401,17 @@ fun DetailScreen(
     onPlayLibraryCollection: ((String, Boolean) -> Unit)? = null,
 ) {
     val destination = page.editorialDestination
+    if (activeShelf == null && isAppleRoomGrid(page)) {
+        AppleRoomGridPage(
+            page = page,
+            listState = listState,
+            contentPadding = contentPadding,
+            onItemClick = onSectionItemClick,
+            onItemLongPress = onSectionItemLongPress,
+            modifier = modifier,
+        )
+        return
+    }
     if (destination != null && activeShelf == null) {
         AppleEditorialDestinationDetail(
             page = page,
@@ -515,9 +528,13 @@ fun DetailScreen(
     val mosaic = remember(page.thumbnailUrl, songs) { placeholderMosaic(page.thumbnailUrl, songs) }
     val paletteImage = mosaic.firstOrNull() ?: appleArt?.heroUrl
         ?: page.heroArtworkUrl?.takeIf {
-            page.type == BrowseType.PLAYLIST && it.isNotBlank()
+            // The editorial picture only. Without one the addon names the
+            // cover again at 1200x1600, a second download of the same picture
+            // that held the colour back by a second or more (2026-12-16).
+            page.type == BrowseType.PLAYLIST && page.heroIsEditorial && it.isNotBlank()
         }
         ?: page.thumbnailUrl
+        ?: page.heroArtworkUrl
     // An Apple page whose wash is still on its way. Sampling the sleeve in
     // the meantime painted a colour of our own (brown, on a grey Apple page)
     // that then changed to Apple's as the tracks arrived. Until Apple's colour
@@ -526,6 +543,8 @@ fun DetailScreen(
     val awaitingAppleWash = applePagePalette &&
         page.appleCatalogue &&
         page.pageBackgroundColor.isNullOrBlank() &&
+        // Apple has no colour for this cover, so there is none to wait for.
+        !com.music.bitchord.data.apple.ReleaseLooks.readsOwnColour(page.browseId) &&
         page.songs is UiState.Loading ||
         // A library playlist with only Apple's generated placeholder: its
         // colour comes from the collage of its own songs, so reading the
@@ -564,7 +583,7 @@ fun DetailScreen(
     val shownBackground = if (!colourSettled && remembered != null) remembered.first else targetPalette.background
     val shownWash = if (!colourSettled && remembered != null) remembered.second else targetPalette.wash
     val colourFade = androidx.compose.animation.core.tween<androidx.compose.ui.graphics.Color>(
-        durationMillis = 520,
+        durationMillis = 300,
         easing = androidx.compose.animation.core.FastOutSlowInEasing,
     )
     val backgroundAnim = remember(page.browseId) {
@@ -1059,6 +1078,11 @@ fun DetailScreen(
             }
             if (!isArtist) aboutItem()
 
+            // A genre or mood page still on its way: the shape of its shelves,
+            // not an empty black page under the title.
+            if (isAppleEditorial && page.songs is UiState.Loading && page.sections.isEmpty()) {
+                feedSkeleton(firstIsHero = false)
+            }
             if (!isAppleEditorial || page.songs is UiState.Error) when (val state = page.songs) {
                 is UiState.Loading -> if (page.appleCatalogue && !isArtist) {
                     // The collection header already draws its transport; the
@@ -1362,7 +1386,12 @@ fun DetailScreen(
         onItemClick = onSectionItemClick,
         onItemLongPress = onSectionItemLongPress,
         contentPadding = contentPadding,
-        preserveOrder = isAppleEditorial,
+        // A row of Home, New or Radio opened whole keeps Apple's order too:
+        // by release date, The Top Songs of 2026 opened on the radio charts
+        // instead of Global and India. An artist's albums still go by date.
+        preserveOrder = isAppleEditorial ||
+            page.browseId.startsWith(com.music.bitchord.data.model.SHELF_PAGE_PREFIX) &&
+            targetShelf.items.any { it.browseId?.startsWith("apple:") == true },
     )
 }
 }
@@ -1398,16 +1427,17 @@ private fun AppleEditorialDestinationDetail(
             )
         }
         when (val state = page.songs) {
-            is UiState.Loading -> detailSkeleton(false)
+            // The shape of a page of rows, not of an album.
+            is UiState.Loading -> feedSkeleton(firstIsHero = false)
             is UiState.Error -> item(key = "apple-destination:error") {
                 MessageState(state.message)
             }
             is UiState.Success -> {
                 val elements = page.editorialElements.orEmpty()
                 if (destination.kind == "room") {
-                    // The same ordered editorial rows Apple's room page uses:
-                    // horizontal carousels with their own heading chevron, not
-                    // a two-column grid of every lockup.
+                    // A room of several rows, or of songs: carousels with their
+                    // own heading chevron. One that is a single list is drawn
+                    // as Apple's grid instead (AppleRoomGridPage).
                     itemsIndexed(
                         items = elements,
                         key = { index, element -> "apple-room:${index}:${element.id}" },
@@ -2148,6 +2178,26 @@ private fun AppleLibraryShelfCategory(
  * its place is a spacer of exactly the picture's height, which is what keeps
  * the two in step: the list reserves the room, the background fills it.
  */
+/** The cover at the sizes lists and cards use, only if the phone already holds it. */
+@Composable
+private fun CachedCover(url: String?) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    for (px in intArrayOf(ROW_ART_PX, CARD_ART_PX)) {
+        val request = remember(url, px) {
+            ImageRequest.Builder(context)
+                .data(url.artworkAt(px))
+                .networkCachePolicy(coil3.request.CachePolicy.DISABLED)
+                .build()
+        }
+        AsyncImage(
+            model = request,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
 /**
  * Apple's album and playlist header.
  *
@@ -2262,9 +2312,19 @@ private fun AppleReleaseHeader(
             if (!uber) {
                 if (page.thumbnailUrl != null) {
                     val coverShape = RoundedCornerShape(AppleTokens.CornerLarge)
+                    // Never the square first and the tall moving header after
+                    // it: until the page says which it has, its place is empty.
+                    val headerKnown = page.songs !is UiState.Loading || remember(page.browseId) {
+                        !com.music.bitchord.data.apple.ReleaseLooks.headerUnknown(page.browseId)
+                    }
+                    val coverAlpha by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (headerKnown) 1f else 0f,
+                        label = "coverKnown",
+                    )
                     Box(
                         modifier = Modifier
                             .size(coverSide)
+                            .graphicsLayer { alpha = coverAlpha }
                             .drawBehind {
                                 // C22210U1: a transparent 8dp-rounded rect
                                 // the size of the cover, casting a shadow
@@ -2292,6 +2352,9 @@ private fun AppleReleaseHeader(
                         val mosaic = remember(page.thumbnailUrl, page.mosaicArtworkUrls, songs) {
                             page.mosaicArtworkUrls.ifEmpty { placeholderMosaic(page.thumbnailUrl, songs) }
                         }
+                        // The copy the list already drew, until the sharp one
+                        // lands: no grey square while it downloads.
+                        if (mosaic.size < 4) CachedCover(mosaic.firstOrNull() ?: page.thumbnailUrl)
                         // A playlist with Apple's placeholder art shows the
                         // covers of its first releases, 2x2, as in the library.
                         com.music.bitchord.ui.components.AppleCollectionArtwork(
@@ -3253,15 +3316,32 @@ private fun UberReleaseBackdrop(
             // falls back to the cover's colours as a mesh instead of blowing
             // the square up and printing the title twice.
             if (imageUrl != null) {
+                val header = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .aspectRatio(3f / 4f)
+                // Usually on the phone already (CoversAhead.tall): it stands
+                // in, without a fade, while the full picture downloads.
+                val small = com.music.bitchord.data.apple.ReleaseLooks.smallTall(imageUrl)
+                if (small != null) {
+                    val context = LocalPlatformContext.current
+                    AsyncImage(
+                        model = remember(small) {
+                            ImageRequest.Builder(context)
+                                .data(small)
+                                .crossfade(false)
+                                .build()
+                        },
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = header,
+                    )
+                }
                 AsyncImage(
                     model = imageUrl,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .aspectRatio(3f / 4f)
-                        .background(palette.wash),
+                    modifier = header,
                 )
             } else {
                 val mesh = rememberArtworkColors(fallbackImageUrl)
@@ -3393,6 +3473,11 @@ private fun PageBackground(
     val softenFoot = canvas == null && !reduceDynamicBlur &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val art = heroUrl ?: page.thumbnailUrl.artworkAt(HEADER_ART_PX)
+    // The picture on screen. An artist's page opens on the small photo of the
+    // row it came from and Apple's wide one follows: the first stays up until
+    // the second is there to cover it. It used to go blank in between, for up
+    // to a second.
+    var settledArt by remember(page.browseId) { mutableStateOf<String?>(null) }
     // The clip only runs while the header it belongs to is on screen. Once the
     // track list has carried the artwork away the decoder is looping a picture
     // nobody can see, which is exactly the kind of always-on work that keeps a
@@ -3410,6 +3495,15 @@ private fun PageBackground(
                 .height(artHeight)
                 .offset { IntOffset(0, listState.headerTop(artHeight.toPx()).roundToInt()) },
         ) {
+            val before = settledArt?.takeIf { it != art }
+            if (before != null) {
+                AsyncImage(
+                    model = before,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize().graphicsLayer { alpha = arrival },
+                )
+            }
             AsyncImage(
                 model = art,
                 contentDescription = null,
@@ -3420,11 +3514,14 @@ private fun PageBackground(
                 // the air, where there is nothing to land; the two are never seen
                 // at once.
                 onState = {
-                    if (it is AsyncImagePainter.State.Success) artworkArrivalDrawn(page.browseId)
+                    if (it is AsyncImagePainter.State.Success) {
+                        artworkArrivalDrawn(page.browseId)
+                        settledArt = art
+                    }
                 },
                 modifier = Modifier
                     .matchParentSize()
-                    .background(palette.elevated)
+                    .then(if (before == null) Modifier.background(palette.elevated) else Modifier)
                     .artworkArrival(page.browseId, corner = 0.dp, wash = palette.wash)
                     // The arrival: a hair of overshoot that settles, and the
                     // opacity with it. Drawn rather than composed, so nothing
@@ -3455,7 +3552,7 @@ private fun PageBackground(
             // copy, so it is a memory-cache hit and lands on the same frame.
             if (softenFoot) {
                 AsyncImage(
-                    model = art,
+                    model = settledArt ?: art,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -4327,17 +4424,28 @@ private fun SectionCard(
                 enabled = item.videoId != null || item.browseId != null || item.externalUrl != null,
             ),
     ) {
-        AsyncImage(
-            model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
-            contentDescription = null,
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            modifier = Modifier
+        Box(
+            Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(10.dp))
                 .thumbnailBorder(RoundedCornerShape(10.dp))
                 .background(palette.elevated),
-        )
+        ) {
+            AsyncImage(
+                model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            // A row opened whole moves as the row itself does.
+            com.music.bitchord.ui.components.AppleMotionArtwork(
+                url = item.motionArtworkUrl,
+                previewUrl = item.motionPreviewUrl,
+                modifier = Modifier.matchParentSize(),
+                appleAnimates = item.motionInLists,
+            )
+        }
         Spacer(Modifier.height(8.dp))
         Text(
             text = item.title,

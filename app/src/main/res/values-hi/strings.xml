@@ -149,9 +149,6 @@
     <string name="download_wifi_only">केवल Wi-Fi पर डाउनलोड करें</string>
     <string name="auto_download_songs">नए गाने अपने आप डाउनलोड करें</string>
     <string name="auto_download_songs_subtitle">इस प्लेलिस्ट में जोड़े गए गाने अपने आप डाउनलोड हो जाते हैं। जिस गाने को आप खुद हटाते हैं, वह फिर कभी नहीं लाया जाता।</string>
-    <string name="spatial_audio">स्पेशियल ऑडियो</string>
-    <string name="spatial_audio_subtitle">ज़्यादा इमर्सिव अनुभव के लिए स्टीरियो ट्रैक को चौड़ा करता है</string>
-    <string name="spatial_audio_atmos_subtitle">इस ट्रैक के लिए रुका हुआ — Dolby Atmos पहले से ही स्पेशियल है</string>
     <string name="animated_cover_cellular">मोबाइल डेटा पर एनिमेटेड कवर चलाएं</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">आपके टॉप गाने, कलाकार, एल्बम और शैलियां</string>
@@ -465,9 +462,6 @@
     <string name="sources_youtube_off">YouTube Music बंद है। केवल आपके अपने स्रोत उपयोग किए जाएँगे, और जो ट्रैक किसी में भी नहीं है वह नहीं चलेगा।</string>
     <string name="sources_order_header">स्रोत, इसी क्रम में आज़माए जाते हैं</string>
     <string name="sources_quality_capped">यह कनेक्शन हाई क्वालिटी से नीचे सेट है, इसलिए स्ट्रीम को उस सीमा में फिट करने के लिए ट्रांसकोड किया जाता है। डाउनलोड पर कोई असर नहीं पड़ता।</string>
-    <string name="jiosaavn_mismatch_warning">गाने का गलत वर्शन मिल सकता है। अपने जोखिम पर चालू करें।</string>
-    <string name="enable_jiosaavn">JioSaavn चालू करें?</string>
-    <string name="enable_anyway">फिर भी चालू करें</string>
     <string name="sources_subtitle">ऑडियो कहां से आता है और किस क्रम में इस्तेमाल होता है</string>
     <string name="source_matching">स्रोत मिलान</string>
     <string name="upgrade_length_slack">ट्रैक लंबाई की छूट</string>
@@ -798,6 +792,7 @@
     <string name="add_account">खाता जोड़ें</string>
 
     <string name="add_source">Add source</string>
+    <string name="provider_add_addon">एडऑन जोड़ें</string>
     <string name="add_addon">एडऑन जोड़ें</string>
 
     <string name="add_addon_detail">Appix को किसी एडऑन सर्वर से कनेक्ट करें</string>
@@ -894,19 +889,7 @@
     <string name="playlist_action">प्लेलिस्ट</string>
 
     <string name="prefer_usb_dac">USB DAC को प्राथमिकता दें</string>
-    <string name="loudness_normalization">लाउडनेस नॉर्मलाइज़ेशन</string>
-    <string name="loudness_normalization_subtitle">हर ट्रैक को एक जैसी लाउडनेस पर लाता है</string>
-    <string name="loudness_off_on_speaker">फ़ोन स्पीकर पर बंद करें</string>
-    <string name="loudness_target">लक्ष्य लाउडनेस</string>
-    <string name="loudness_target_subtitle">कम हेडफ़ोन के लिए ठीक है; ज़्यादा कार या फ़ोन स्पीकर के लिए</string>
-    <string name="loudness_target_value">%1$s LUFS</string>
-    <string name="pipeline_loudness">लाउडनेस</string>
-    <string name="pipeline_loudness_gain">गेन</string>
-    <string name="pipeline_loudness_measured">मापा गया</string>
     <string name="pipeline_bit_exact">बिट-एग्ज़ैक्ट</string>
-    <string name="loudness_measuring">माप रहे हैं…</string>
-    <string name="loudness_gain_db">%1$s dB</string>
-    <string name="loudness_lufs">%1$s LUFS</string>
 
     <string name="profile_unavailable">इस पृष्ठ पर अभी कोई साइन-इन प्रोफ़ाइल उपलब्ध नहीं है।</string>
 
@@ -1274,10 +1257,10 @@
     <string name="lossless_output_permission">Bluetooth कोडेक जाँचें</string>
     <string name="lossless_output_permission_detail">आस-पास के डिवाइस की अनुमति दें ताकि LDAC या LHDC हेडफ़ोन लॉसलेस ऐड-ऑन खोल सकें</string>
     <string name="cached_songs">कैश किए गए गाने</string>
-    <string name="cached_songs_subtitle">सॉन्ग कैश में YouTube और JioSaavn के गाने</string>
-    <string name="cached_songs_empty">अभी कोई कैश किया गया गाना नहीं है। YouTube या JioSaavn से चलाए गए गाने यहाँ दिखेंगे।</string>
+    <string name="cached_songs_subtitle">सॉन्ग कैश में YouTube के गाने</string>
+    <string name="cached_songs_empty">अभी कोई कैश किया गया गाना नहीं है। YouTube से चलाए गए गाने यहाँ दिखेंगे।</string>
     <string name="show_cache_folder">कैश किए गए गानों का फ़ोल्डर दिखाएँ</string>
-    <string name="show_cache_folder_subtitle">लाइब्रेरी में सॉन्ग कैश में रखे YouTube और JioSaavn गानों का फ़ोल्डर जोड़ता है</string>
+    <string name="show_cache_folder_subtitle">लाइब्रेरी में सॉन्ग कैश में रखे YouTube गानों का फ़ोल्डर जोड़ता है</string>
     <string name="song_cache_unlimited">असीमित</string>
     <string name="song_cache_unlimited_subtitle">कोई सीमा नहीं। कैश ऑडियो स्टोरेज भरने तक बढ़ सकता है।</string>
     <string name="clear_song_cache_title">सॉन्ग कैश साफ़ करें?</string>
@@ -1312,14 +1295,6 @@
     <string name="spotify_library_subtitle">आपकी Spotify प्लेलिस्ट</string>
     <string name="spotify_sign_in">Spotify से साइन इन करें</string>
     <string name="spotify_track_unavailable">वह गाना YouTube Music पर नहीं मिला</string>
-    <string name="sing">Sing</string>
-    <string name="sing_title">Sing</string>
-    <string name="sing_subtitle">Turn the lead vocal down and sing over the track</string>
-    <string name="sing_level_percent">Vocals at %1$d%%</string>
-    <string name="sing_full_vocals">Full vocals</string>
-    <string name="sing_no_vocals">No vocals</string>
-    <string name="sing_duet_note">Halfway down keeps the backing vocals while the lead steps back — that middle is the duet mix.</string>
-    <string name="sing_turn_off">Turn off</string>
     <string name="on">On</string>
 
     <string name="ai_generated">AI-निर्मित</string>
@@ -1363,8 +1338,6 @@
     <string name="rename_folder">फ़ोल्डर का नाम बदलें</string>
     <string name="delete_folder">फ़ोल्डर हटाएँ</string>
     <string name="delete_folder_confirmation">„%1$s“ हटाएँ? पुष्टि के लिए फिर से टैप करें।</string>
-    <string name="simulated_dolby_atmos">Simulated Dolby Atmos</string>
-    <string name="simulated_dolby_atmos_subtitle">Widens stereo into a simulated surround field (bass stays centered).</string>
     <string name="podcast_episodes_loading">Loading episodes…</string>
     <string name="podcast_episodes_empty">No episodes in this feed.</string>
     <string name="media_listened">Listened</string>
@@ -1434,12 +1407,6 @@
     <string name="announcement_ok">OK</string>
     <string name="announcement_learn_more">Learn More</string>
     <string name="offline_mode">Offline mode</string>
-    <string name="sing_method_original">Classic</string>
-    <string name="sing_method_band">Band</string>
-    <string name="sing_method_gate">Smart</string>
-    <string name="sing_method_original_note">The plain centre cut, from the first version. Fastest and cleanest on an old recording; takes the kick and snare with the vocal on anything modern.</string>
-    <string name="sing_method_band_note">Cuts only 150 Hz to 10 kHz and lets drum hits through. Leaves a faint thinning from the crossover phase.</string>
-    <string name="sing_method_gate_note">The same band, rebuilt as a true bandpass, with a voice detector that leaves instrumentals alone and side makeup that replaces the removed energy.</string>
     <string name="offline_mode_detected">No connection</string>
     <string name="offline_mode_subtitle">Play downloaded files only. Stays on until you turn it off.</string>
     <string name="seamless_quality_upgrades">Seamless quality upgrades</string>
@@ -1691,4 +1658,5 @@
     <string name="provider_combo_spotify_apple_subtitle">Spotify का होम, पेज और रेडियो, साथ में पहले Apple Music खोज और Apple Music लाइब्रेरी।</string>
     <string name="provider_combo_apple_subtitle">हर जगह Apple Music: होम, पेज, रेडियो, खोज और लाइब्रेरी। केवल Apple Music के गाने चलाता है, सिवाय उनके जिन्हें आप Spotify या YouTube के खोज परिणामों से चुनते हैं।</string>
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
+    <string name="no_source_enabled">कोई संगीत स्रोत चालू नहीं है। सेटिंग &gt; सामान्य &gt; स्रोत पर जाएं।</string>
 </resources>

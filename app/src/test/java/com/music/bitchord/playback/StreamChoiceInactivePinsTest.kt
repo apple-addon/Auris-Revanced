@@ -25,9 +25,9 @@ class StreamChoiceInactivePinsTest {
 
     @Test
     fun findsOnlyPinsOfInactiveSourcesOutsideTheWindow() {
-        pin("inactive-off", "saavn")
+        pin("inactive-off", "other")
         pin("inactive-on", "addon")
-        pin("inactive-kept", "saavn")
+        pin("inactive-kept", "other")
         StreamChoice.remember("inactive-youtube", SourceStream("https://example.invalid/yt"), substituted = false)
 
         val stale = StreamChoice.inactivePins(enabled = setOf("addon"), youtubeEnabled = true, keep = setOf("inactive-kept"), youtubeConfigIds = emptySet())
@@ -85,11 +85,11 @@ class StreamChoiceInactivePinsTest {
 
     @Test
     fun aReleasedPinNoLongerBlocksItsReplacement() {
-        pin("inactive-off", "saavn")
+        pin("inactive-off", "other")
         // While the old pin is held it wins over any replacement.
         val replacement = SourceStream("https://example.invalid/new", sourceConfigId = "addon")
         assertEquals(false, StreamChoice.remember("inactive-off", replacement, substituted = true))
-        assertEquals("saavn", StreamChoice.of("inactive-off")?.sourceConfigId)
+        assertEquals("other", StreamChoice.of("inactive-off")?.sourceConfigId)
 
         StreamChoice.forgetAll(
             StreamChoice.inactivePins(enabled = setOf("addon"), youtubeEnabled = true, keep = emptySet(), youtubeConfigIds = emptySet()).keys,

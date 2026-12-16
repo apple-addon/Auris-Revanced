@@ -16,7 +16,6 @@ fun audiophileReducerCallbacks(
 ): AudiophileAudioCallbacks = AudiophileAudioCallbacks(
     navigation = navigationCallbacks(uiState, launchRoot, onUiStateChange, onExit),
     crossfadeFadeGapless = crossfadeCallbacks(settings, onSettingsChange),
-    replayGain = replayGainCallbacks(settings, onSettingsChange),
     audioFocus = audioFocusCallbacks(settings, onSettingsChange),
     equalizer = equalizerCallbacks(settings, onSettingsChange),
     resampler = resamplerCallbacks(settings, onSettingsChange),
@@ -94,7 +93,6 @@ internal fun navigationCallbacks(
         onOpenPage = ::open,
         onOpenAudioInfo = { open(AudiophileAudioPage.AUDIO_INFO) },
         onOpenCrossfadeFadeGapless = { open(AudiophileAudioPage.CROSSFADE_FADE_GAPLESS) },
-        onOpenReplayGain = { open(AudiophileAudioPage.REPLAY_GAIN) },
         onOpenAudioFocus = { open(AudiophileAudioPage.AUDIO_FOCUS) },
         onOpenEqualizer = { open(AudiophileAudioPage.EQUALIZER) },
         onOpenResampler = { open(AudiophileAudioPage.RESAMPLER) },
@@ -158,24 +156,6 @@ private fun crossfadeCallbacks(
                     AudiophileSettingsSection.CROSSFADE_FADE_GAPLESS,
                 ),
             )
-        },
-    )
-}
-
-private fun replayGainCallbacks(
-    state: AudiophileAudioState,
-    onChange: (AudiophileAudioState) -> Unit,
-): ReplayGainCallbacks {
-    fun update(update: (ReplayGainState) -> ReplayGainState) {
-        onChange(AudiophileAudioReducer.updateReplayGain(state, update))
-    }
-    return ReplayGainCallbacks(
-        onModeChange = { value -> update { it.copy(mode = value) } },
-        onSourceChange = { value -> update { it.copy(source = value) } },
-        onRgPreampDbChange = { value -> update { it.copy(rgPreampDb = value) } },
-        onNoRgPreampDbChange = { value -> update { it.copy(noRgPreampDb = value) } },
-        onRestoreDefaults = {
-            onChange(AudiophileAudioReducer.resetSection(state, AudiophileSettingsSection.REPLAY_GAIN))
         },
     )
 }

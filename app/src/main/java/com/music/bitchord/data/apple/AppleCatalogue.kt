@@ -5,6 +5,10 @@ import com.music.bitchord.data.sources.addon.AddonClient
 import com.music.bitchord.data.sources.addon.AddonManifest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -68,6 +72,7 @@ object AppleCatalogue {
         .readTimeout(30, TimeUnit.SECONDS)
         .callTimeout(45, TimeUnit.SECONDS)
         .build()
+        .let { com.music.bitchord.data.Rescue.over(it) }
 
     /**
      * The installed Apple Music manifest, if there is one.
@@ -212,11 +217,17 @@ object AppleCatalogue {
         collection: String,
         offset: Int = 0,
         limit: Int = 50,
+        /** A pull to refresh: Apple's answer, not the addon's kept copy. */
+        refresh: Boolean = false,
     ): Result<AppleLibraryPage> =
         get(
             baseUrl,
             listOf("library", collection),
-            mapOf("offset" to offset.toString(), "limit" to limit.toString()),
+            buildMap {
+                put("offset", offset.toString())
+                put("limit", limit.toString())
+                if (refresh) put("refresh", "1")
+            },
             AppleLibraryPage.serializer(),
             // The first page is what a library list opens on.
             keepAs = if (offset == 0) "library-$collection-$limit" else null,
@@ -239,18 +250,39 @@ object AppleCatalogue {
         collection: String,
         pageSize: Int = 100,
     ): Result<List<AppleItem>> {
-        val out = mutableListOf<AppleItem>()
-        var offset = 0
-        // Until the service says there is no more. The only stop besides that
-        // is a page that does not advance — a server bug would otherwise spin
-        // here; a real library always moves forward.
+        val first = library(baseUrl, collection, 0, pageSize)
+            .getOrElse { failure -> return Result.failure(failure) }
+        return rest(first, pageSize) { offset -> library(baseUrl, collection, offset, pageSize) }
+    }
+
+    /**
+     * [first] and every page after it: several side by side when the first
+     * says how many there are, else one by one as each names the next.
+     */
+    private suspend fun rest(
+        first: AppleLibraryPage,
+        pageSize: Int,
+        read: suspend (Int) -> Result<AppleLibraryPage>,
+    ): Result<List<AppleItem>> {
+        if (!first.hasMore || first.tracks.isEmpty()) return Result.success(first.tracks)
+        LibraryPages.offsets(first, pageSize)?.let { offsets ->
+            val pages = coroutineScope {
+                val gate = Semaphore(PAGES_SIDE_BY_SIDE)
+                offsets.map { offset -> async { gate.withPermit { read(offset).getOrNull() } } }.awaitAll()
+            }
+            // Pages that are missing or don't line up are walked below.
+            if (LibraryPages.lineUp(pages, pageSize)) {
+                return Result.success(first.tracks + pages.flatMap { it!!.tracks })
+            }
+        }
+        val out = first.tracks.toMutableList()
+        var offset = first.nextOffset ?: first.tracks.size
         while (true) {
-            val page = library(baseUrl, collection, offset, pageSize)
-                .getOrElse { failure -> return Result.failure(failure) }
+            val page = read(offset).getOrElse { failure -> return Result.failure(failure) }
             out += page.tracks
-            if (!page.hasMore || page.tracks.isEmpty()) return Result.success(out)
             val next = page.nextOffset ?: (offset + page.tracks.size)
-            if (next <= offset) return Result.success(out)
+            // A page that does not advance would otherwise spin here.
+            if (!page.hasMore || page.tracks.isEmpty() || next <= offset) return Result.success(out)
             offset = next
         }
     }
@@ -276,30 +308,47 @@ object AppleCatalogue {
             AppleLibraryPage.serializer(),
         )
 
-    /** Every track of one library playlist or album, not just the first page. */
+    /**
+     * Every track of one library playlist or album, not just the first page.
+     *
+     * [onFirst] gets the first page as soon as it lands, so a long playlist
+     * shows its songs at once. The pages after it come several side by side,
+     * or not at all when the addon's mark says the copy on the phone is the
+     * same: one after the other, 2,722 songs took 46 s.
+     */
     suspend fun libraryTracksAll(
         baseUrl: String,
         collection: String,
         collectionId: String,
         pageSize: Int = 100,
+        onFirst: (List<AppleItem>) -> Unit = {},
     ): Result<List<AppleItem>> {
-        val out = mutableListOf<AppleItem>()
-        var offset = 0
-        while (true) {
-            val page = libraryTracks(baseUrl, collection, collectionId, offset, pageSize)
-                .getOrElse { failure -> return Result.failure(failure) }
-            out += page.tracks
-            val next = page.nextOffset ?: (offset + page.tracks.size)
-            if (!page.hasMore || page.tracks.isEmpty() || next <= offset) {
-                keptPageName("libtracks-$collection", collectionId)?.let { name ->
-                    withContext(Dispatchers.IO) {
-                        keep(baseUrl, name, json.encodeToString(AppleLibraryPage.serializer(), AppleLibraryPage(tracks = out)))
-                    }
-                }
-                return Result.success(out)
+        val first = libraryTracks(baseUrl, collection, collectionId, 0, pageSize)
+            .getOrElse { failure -> return Result.failure(failure) }
+        val name = keptPageName("libtracks-$collection", collectionId)
+        if (first.hasMore && first.tracks.isNotEmpty()) {
+            val copy = first.version?.let { version ->
+                name?.let { kept(baseUrl, it, AppleLibraryPage.serializer(), KEPT_PAGE_MAX_AGE_MS) }
+                    ?.takeIf { it.version == version }
             }
-            offset = next
+            if (copy != null) return Result.success(copy.tracks)
+            onFirst(first.tracks)
         }
+        val out = rest(first, pageSize) { offset ->
+            libraryTracks(baseUrl, collection, collectionId, offset, pageSize)
+        }.getOrElse { failure -> return Result.failure(failure) }
+        if (name != null) {
+            withContext(Dispatchers.IO) {
+                keep(
+                    baseUrl, name,
+                    json.encodeToString(
+                        AppleLibraryPage.serializer(),
+                        AppleLibraryPage(tracks = out, version = first.version),
+                    ),
+                )
+            }
+        }
+        return Result.success(out)
     }
 
     /**
@@ -376,6 +425,8 @@ object AppleCatalogue {
         offset: Int = 0,
         refresh: Boolean = false,
         mend: Boolean = false,
+        /** A pause in typing: the main kinds only, in one Apple request. */
+        live: Boolean = false,
     ): Result<AppleSearchResponse> =
         get(
             baseUrl,
@@ -390,6 +441,7 @@ object AppleCatalogue {
                 // A submitted search may be mended for typos; a half-typed
                 // one (search as you type) never is.
                 if (mend) put("mend", "1")
+                if (live) put("live", "1")
             },
             AppleSearchResponse.serializer(),
         )
@@ -421,7 +473,22 @@ object AppleCatalogue {
                 if (refresh) put("refresh", "1")
             },
             AppleChartsResponse.serializer(),
+            keepAs = chartsName(types, genre, chart, limit),
         )
+
+    private fun chartsName(types: String, genre: String, chart: String, limit: Int): String? =
+        keptPageName("charts", "$types-$genre-$chart-$limit")
+
+    /** [charts] as they were last read, for a first frame. */
+    suspend fun keptCharts(
+        baseUrl: String,
+        types: String = "songs,albums,playlists",
+        genre: String = "",
+        chart: String = "most-played",
+        limit: Int = 25,
+    ): AppleChartsResponse? = chartsName(types, genre, chart, limit)?.let {
+        kept(baseUrl, it, AppleChartsResponse.serializer(), KEPT_PAGE_MAX_AGE_MS)
+    }
 
     /** Apple's music-video metadata and preview assets. */
     suspend fun musicVideo(baseUrl: String, videoId: String): Result<AppleMusicVideo> =
@@ -527,7 +594,31 @@ object AppleCatalogue {
             listOf("tv", "movie", movieId),
             emptyMap(),
             AppleTvMovieDetail.serializer(),
+            keepAs = keptPageName("tv-movie", movieId),
         )
+
+    // Apple TV pages as they were last read, for a first frame.
+
+    suspend fun keptTvMovie(baseUrl: String, movieId: String): AppleTvMovieDetail? =
+        keptPageName("tv-movie", movieId)?.let {
+            kept(baseUrl, it, AppleTvMovieDetail.serializer(), KEPT_PAGE_MAX_AGE_MS)
+        }
+
+    suspend fun keptTvShowAbout(baseUrl: String, showId: String): AppleTvMovieDetail? =
+        keptPageName("tv-about", showId)?.let {
+            kept(baseUrl, it, AppleTvMovieDetail.serializer(), KEPT_PAGE_MAX_AGE_MS)
+        }
+
+    suspend fun keptTvShow(baseUrl: String, showId: String): AppleTvShow? =
+        keptPageName("tv-show", showId)?.let {
+            kept(baseUrl, it, AppleTvShow.serializer(), KEPT_PAGE_MAX_AGE_MS)
+        }
+
+    /** [kind] is "browse", "all", "shelf", "room" or "section". */
+    suspend fun keptTvPlus(baseUrl: String, kind: String, id: String = "page"): AppleTvPlusPage? =
+        keptPageName("tvplus-$kind", id)?.let {
+            kept(baseUrl, it, AppleTvPlusPage.serializer(), KEPT_PAGE_MAX_AGE_MS)
+        }
 
     /** An Apple TV series' page beside its episodes: info, cast and crew, related titles. */
     suspend fun tvShowAbout(baseUrl: String, showId: String): Result<AppleTvMovieDetail> =
@@ -536,6 +627,7 @@ object AppleCatalogue {
             listOf("tv", "show", showId, "about"),
             emptyMap(),
             AppleTvMovieDetail.serializer(),
+            keepAs = keptPageName("tv-about", showId),
         )
 
     /** One Apple TV show and the episodes the account can play. */
@@ -545,6 +637,7 @@ object AppleCatalogue {
             listOf("tv", "show", showId),
             emptyMap(),
             AppleTvShow.serializer(),
+            keepAs = keptPageName("tv-show", showId),
         )
 
     /** Apple TV+'s own home shelves: shows and movies, in Apple's order. */
@@ -558,15 +651,24 @@ object AppleCatalogue {
 
     /** The whole Apple TV+ channel from Apple's catalogue API: shelves and rooms. */
     suspend fun tvPlusBrowse(baseUrl: String): Result<AppleTvPlusPage> =
-        get(baseUrl, listOf("tv", "tvplus", "browse"), emptyMap(), AppleTvPlusPage.serializer())
+        get(
+            baseUrl, listOf("tv", "tvplus", "browse"), emptyMap(), AppleTvPlusPage.serializer(),
+            keepAs = keptPageName("tvplus-browse", "page"),
+        )
 
     /** Every title of one TV+ shelf ("See All"). */
     suspend fun tvPlusShelf(baseUrl: String, id: String): Result<AppleTvPlusPage> =
-        get(baseUrl, listOf("tv", "tvplus", "shelf", id), emptyMap(), AppleTvPlusPage.serializer())
+        get(
+            baseUrl, listOf("tv", "tvplus", "shelf", id), emptyMap(), AppleTvPlusPage.serializer(),
+            keepAs = keptPageName("tvplus-shelf", id),
+        )
 
     /** One TV+ category room, every shelf in full. */
     suspend fun tvPlusRoom(baseUrl: String, id: String): Result<AppleTvPlusPage> =
-        get(baseUrl, listOf("tv", "tvplus", "room", id), emptyMap(), AppleTvPlusPage.serializer())
+        get(
+            baseUrl, listOf("tv", "tvplus", "room", id), emptyMap(), AppleTvPlusPage.serializer(),
+            keepAs = keptPageName("tvplus-room", id),
+        )
 
     /** One section of the full list, a page from [offset]. */
     suspend fun tvPlusSection(baseUrl: String, id: String, offset: Int): Result<AppleTvPlusPage> =
@@ -575,11 +677,15 @@ object AppleCatalogue {
             listOf("tv", "tvplus", "section", id),
             mapOf("offset" to offset.toString()),
             AppleTvPlusPage.serializer(),
+            keepAs = if (offset == 0) keptPageName("tvplus-section", id) else null,
         )
 
     /** Every Apple Original: series, then films. */
     suspend fun tvPlusAll(baseUrl: String): Result<AppleTvPlusPage> =
-        get(baseUrl, listOf("tv", "tvplus", "all"), emptyMap(), AppleTvPlusPage.serializer())
+        get(
+            baseUrl, listOf("tv", "tvplus", "all"), emptyMap(), AppleTvPlusPage.serializer(),
+            keepAs = keptPageName("tvplus-all", "page"),
+        )
 
     /** Library > Apple TV+'s search: Apple TV+ and Apple Music's own films. */
     suspend fun tvCatalogueSearch(baseUrl: String, query: String): Result<AppleTvPlusPage> =
@@ -783,7 +889,13 @@ object AppleCatalogue {
                 if (refresh) put("refresh", "1")
             },
             AppleEditorialPage.serializer(),
+            keepAs = destinationName(destination),
         )
+
+    private fun destinationName(destination: com.music.bitchord.data.model.AppleEditorialDestination): String? =
+        // Concerts are read for where the listener is now.
+        if (destination.kind == "concerts") null
+        else keptPageName(destination.kind, destination.id + destination.popId.let { if (it.isBlank()) "" else "-$it" })
 
     /**
      * A genre's own page, as the sections Apple draws on it.
@@ -802,7 +914,57 @@ object AppleCatalogue {
                 if (refresh) put("refresh", "1")
             },
             AppleEditorialPage.serializer(),
+            keepAs = keptPageName("genre", curatorId),
         )
+
+    // Section pages as they were last read, or read ahead: drawn on the tap
+    // itself, whatever the network is doing, and replaced by the fresh answer.
+
+    suspend fun keptGenrePage(baseUrl: String, curatorId: String): AppleEditorialPage? =
+        keptPageName("genre", curatorId)?.let {
+            kept(baseUrl, it, AppleEditorialPage.serializer(), KEPT_PAGE_MAX_AGE_MS)
+        }
+
+    suspend fun keptCuratorPage(baseUrl: String, curatorId: String): AppleEditorialPage? =
+        keptPageName("curator", curatorId)?.let {
+            kept(baseUrl, it, AppleEditorialPage.serializer(), KEPT_PAGE_MAX_AGE_MS)
+        }
+
+    suspend fun keptDestination(
+        baseUrl: String,
+        destination: com.music.bitchord.data.model.AppleEditorialDestination,
+    ): AppleEditorialPage? = destinationName(destination)?.let {
+        kept(baseUrl, it, AppleEditorialPage.serializer(), KEPT_PAGE_MAX_AGE_MS)
+    }
+
+    /** Whether a copy of this page was read within [AHEAD_RENEW_MS]. */
+    private fun readLately(baseUrl: String, name: String?): Boolean {
+        val file = name?.let { keptFile(baseUrl, it) } ?: return true
+        return file.isFile && System.currentTimeMillis() - file.lastModified() in 0 until AHEAD_RENEW_MS
+    }
+
+    /**
+     * Keeps a copy of the pages the tiles on screen open, before any is tapped.
+     * One at a time, and only those without a copy of the last half day: some
+     * twenty kilobytes each.
+     */
+    suspend fun readAhead(
+        baseUrl: String,
+        genres: List<String>,
+        destinations: List<com.music.bitchord.data.model.AppleEditorialDestination>,
+    ) {
+        var failures = 0
+        for (id in genres.distinct()) {
+            if (readLately(baseUrl, keptPageName("genre", id))) continue
+            if (genrePage(baseUrl, id).isFailure && ++failures > 2) return
+        }
+        for (destination in destinations.distinct()) {
+            if (readLately(baseUrl, destinationName(destination))) continue
+            if (editorialDestination(baseUrl, destination).isFailure && ++failures > 2) return
+        }
+    }
+
+    private const val AHEAD_RENEW_MS = 12 * 60 * 60 * 1000L
 
     /** An ordinary curator's complete playlist catalogue, not a search for its name. */
     suspend fun curatorPage(baseUrl: String, curatorId: String, refresh: Boolean = false): Result<AppleEditorialPage> =
@@ -815,6 +977,7 @@ object AppleCatalogue {
                 if (refresh) put("refresh", "1")
             },
             AppleEditorialPage.serializer(),
+            keepAs = keptPageName("curator", curatorId),
         )
 
     /** An Apple artist's albums, as the rows the artist page draws. */
@@ -824,7 +987,14 @@ object AppleCatalogue {
             listOf("catalog", "artists", artistId, "albums"),
             emptyMap(),
             AppleItemList.serializer(),
+            keepAs = keptPageName("artist-albums", artistId),
         ).map { it.items }
+
+    /** [artistAlbums] as they were last read, for a first frame. */
+    suspend fun keptArtistAlbums(baseUrl: String, artistId: String): List<AppleItem>? =
+        keptPageName("artist-albums", artistId)?.let {
+            kept(baseUrl, it, AppleItemList.serializer(), KEPT_PAGE_MAX_AGE_MS)?.items
+        }
 
     /** Apple's stations: the listener's own, and the ones Apple builds. */
     suspend fun stations(baseUrl: String): Result<List<AppleStation>> =
@@ -1018,9 +1188,10 @@ object AppleCatalogue {
      * still a better first frame than a skeleton.
      */
     private const val KEPT_PAGE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000L
+    private const val PAGES_SIDE_BY_SIDE = 6
 
     /** Opened pages kept per addon; the oldest go first. */
-    private const val KEPT_PAGES_MAX = 300
+    private const val KEPT_PAGES_MAX = 450
 
     /** A file-safe name for one page's copy, or null for an id that is not one. */
     private fun keptPageName(prefix: String, id: String): String? =

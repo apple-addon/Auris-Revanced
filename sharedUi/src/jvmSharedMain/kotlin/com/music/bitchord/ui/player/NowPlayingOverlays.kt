@@ -74,8 +74,6 @@ internal fun PlayerOverlays(
     isPlaying: Boolean,
     accountName: String?,
     onListenTogether: () -> Unit,
-    spatialAudioOn: Boolean,
-    onToggleSpatial: () -> Unit,
     lyricsSource: LyricsSource?,
     lyricsProviderStates: Map<LyricsSource, LyricsProviderState>,
     onSelectLyricsProvider: (LyricsSource) -> Unit,
@@ -95,8 +93,6 @@ internal fun PlayerOverlays(
             onOpenCast = { overlays.cast = true },
             onListenTogether = onListenTogether,
             onOpenListenTogetherMembers = overlays.openListenTogetherMembers,
-            spatialOn = spatialAudioOn,
-            onToggleSpatial = onToggleSpatial,
         )
     }
     if (overlays.eqHub) {

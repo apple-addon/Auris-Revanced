@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -72,6 +74,7 @@ internal val PROVIDER_SOURCE_KEYWORDS = arrayOf(
 internal fun ProviderSettings(
     search: SettingsSearch,
     sheets: SettingsSheets,
+    onSources: () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val axes by AppSettings.providerAxes.collectAsStateWithLifecycle()
@@ -103,6 +106,7 @@ internal fun ProviderSettings(
                     option = option,
                     selected = option == combination,
                     enabled = !option.usesApple || appleReady,
+                    onAddAddon = onSources,
                     onClick = {
                         if (option != combination) scope.launch { applyProviderCombination(context, option) }
                     },
@@ -208,7 +212,8 @@ internal fun openAppleAddonWebsite(context: android.content.Context) {
 }
 
 /**
- * The note under a locked Apple combination, with "click here" as a link.
+ * The note under a locked Apple combination, with "click here" as a link to
+ * the website. Only those words react to a tap (2026-12-16, user).
  * Shown at full strength even though the row above it is greyed out, and
  * even when descriptions are hidden: it is the only way to unlock the row.
  */
@@ -219,17 +224,24 @@ internal fun AppleAddonNeededNote(
 ) {
     val link = stringResource(R.string.provider_apple_addon_needed_link)
     val linkColor = MaterialTheme.colorScheme.primary
-    val styled = androidx.compose.runtime.remember(text, link, linkColor) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val styled = androidx.compose.runtime.remember(text, link, linkColor, context) {
         androidx.compose.ui.text.buildAnnotatedString {
             val at = text.indexOf(link)
             if (at < 0) {
                 append(text)
             } else {
                 append(text.substring(0, at))
-                pushStyle(
-                    androidx.compose.ui.text.SpanStyle(
-                        color = linkColor,
-                        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                pushLink(
+                    androidx.compose.ui.text.LinkAnnotation.Clickable(
+                        tag = "apple-addon",
+                        styles = androidx.compose.ui.text.TextLinkStyles(
+                            androidx.compose.ui.text.SpanStyle(
+                                color = linkColor,
+                                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                            ),
+                        ),
+                        linkInteractionListener = { openAppleAddonWebsite(context) },
                     ),
                 )
                 append(link)
@@ -246,29 +258,39 @@ internal fun AppleAddonNeededNote(
     )
 }
 
+/** Beside a locked Apple combination: opens Sources, where an addon is added. */
+@Composable
+internal fun AddAddonButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Text(
+        text = stringResource(R.string.provider_add_addon),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        modifier = modifier
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+    )
+}
+
 /**
  * One provider combination: its name, what it means, and a check when chosen.
  *
  * An Apple combination without the listener's Apple addon is never hidden:
- * it is greyed out with a note, and a tap anywhere on it opens the website
- * where the addon is got (2026-12-15, user).
+ * it is greyed out with a note and an Add addon button. Only the note's link
+ * and that button react to a tap (2026-12-16, user).
  */
 @Composable
 private fun ProviderCombinationRow(
     option: ProviderCombination,
     selected: Boolean,
     enabled: Boolean,
+    onAddAddon: () -> Unit,
     onClick: () -> Unit,
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
     val locked = !enabled && option.usesApple
-    Column(
-        if (locked) {
-            Modifier.fillMaxWidth().clickable { openAppleAddonWebsite(context) }
-        } else {
-            Modifier.fillMaxWidth()
-        },
-    ) {
+    Column(Modifier.fillMaxWidth()) {
         SettingsRow(
             icon = when (option) {
                 ProviderCombination.YOUTUBE -> Icons.Rounded.MusicNote
@@ -294,13 +316,17 @@ private fun ProviderCombinationRow(
             onClick = if (enabled) onClick else null,
         )
         if (locked) {
-            AppleAddonNeededNote(
+            // Outside the row above, which is dimmed whole.
+            Column(
                 Modifier.padding(
                     start = ROW_INSET + ICON_SIZE + ICON_GAP,
                     end = ROW_INSET,
                     bottom = 12.dp,
                 ),
-            )
+            ) {
+                AppleAddonNeededNote()
+                AddAddonButton(onAddAddon, Modifier.padding(top = 8.dp))
+            }
         }
     }
 }
@@ -370,15 +396,12 @@ internal fun ProviderCombinationSheet(
         ) {
             ProviderCombination.entries.forEach { option ->
                 val available = !option.usesApple || appleAvailable
-                val context = androidx.compose.ui.platform.LocalContext.current
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
+                        .clickable(enabled = available) {
                             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            // A locked Apple combination opens the website
-                            // where the addon is got.
-                            if (available) onSelect(option) else openAppleAddonWebsite(context)
+                            onSelect(option)
                         }
                         .padding(horizontal = 22.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,

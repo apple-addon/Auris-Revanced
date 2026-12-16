@@ -360,31 +360,47 @@ void Engine::smoothControls() {
     }
 }
 
+template <typename Real>
+void Engine::processBands(double &leftIo, double &rightIo) {
+    Real left = static_cast<Real>(leftIo);
+    Real right = static_cast<Real>(rightIo);
+    const auto run = [](Biquad &band, int channel, Real in, Real mix) -> Real {
+        // The coefficients stay double in both modes: rounded to float, a
+        // 30 Hz band on a 192 kHz song lands audibly off its frequency.
+        const double x = in;
+        const Real out = static_cast<Real>(band.b0 * x + band.z1[channel]);
+        band.z1[channel] = static_cast<Real>(band.b1 * x - band.a1 * out + band.z2[channel]);
+        band.z2[channel] = static_cast<Real>(band.b2 * x - band.a2 * out);
+        return in + (out - in) * mix;
+    };
+    for (int i = 0; i < activeBands_; ++i) {
+        auto &band = bands_[i];
+        if (!band.enabled) continue;
+        const Real mix = static_cast<Real>(bandMix_[i]);
+        if (band.channel == 0 || band.channel == 1) left = run(band, 0, left, mix);
+        if (band.channel == 0 || band.channel == 2) right = run(band, 1, right, mix);
+    }
+    leftIo = left;
+    rightIo = right;
+}
+
 void Engine::processSample(double &left, double &right) {
     const double frameGain = currentPreampLinear_;
     left *= frameGain;
     right *= frameGain;
 
-    for (int i = 0; i < activeBands_; ++i) {
-        auto &band = bands_[i];
-        if (!band.enabled) continue;
-        const double mix = bandMix_[i];
-        if (band.channel == 0 || band.channel == 1) {
-            const int channel = 0;
-            const double dry = left;
-            const double out = band.b0 * left + band.z1[channel];
-            band.z1[channel] = band.b1 * left - band.a1 * out + band.z2[channel];
-            band.z2[channel] = band.b2 * left - band.a2 * out;
-            left = dry + (out - dry) * mix;
-        }
-        if (band.channel == 0 || band.channel == 2) {
-            const int channel = 1;
-            const double dry = right;
-            const double out = band.b0 * right + band.z1[channel];
-            band.z1[channel] = band.b1 * right - band.a1 * out + band.z2[channel];
-            band.z2[channel] = band.b2 * right - band.a2 * out;
-            right = dry + (out - dry) * mix;
-        }
+    // The 32-bit mode keeps the filters' memory in float and rounds the
+    // signal to float between the stages.
+    const bool wide = config_.precision64 != 0;
+    const auto narrow = [&]() {
+        if (wide) return;
+        left = static_cast<float>(left);
+        right = static_cast<float>(right);
+    };
+    if (wide) {
+        processBands<double>(left, right);
+    } else {
+        processBands<float>(left, right);
     }
 
     if (std::abs(transientAmount_) > 1.0e-5) {
@@ -397,6 +413,7 @@ void Engine::processSample(double &left, double &right) {
         right *= gain;
     }
 
+    narrow();
     if (monoAmount_ > 1.0e-6) {
         // Mono is the plain average: a centred (L = R) signal keeps its
         // level. The old extra 0.7071 made Mono 3 dB quieter.
@@ -420,6 +437,7 @@ void Engine::processSample(double &left, double &right) {
         }
     }
 
+    narrow();
     if (targetReverbAmount_ > 0.0 || reverbAmount_ > 1.0e-5) {
         const double dryL = left;
         const double dryR = right;
@@ -427,6 +445,7 @@ void Engine::processSample(double &left, double &right) {
         left = dryL + (left - dryL) * reverbAmount_;
         right = dryR + (right - dryR) * reverbAmount_;
     }
+    narrow();
     if (targetCompAmount_ > 0.0 || compAmount_ > 1.0e-5) {
         const double dryL = left;
         const double dryR = right;
@@ -434,6 +453,7 @@ void Engine::processSample(double &left, double &right) {
         left = dryL + (left - dryL) * compAmount_;
         right = dryR + (right - dryR) * compAmount_;
     }
+    narrow();
     if (targetLimiterAmount_ > 0.0 || limiterAmount_ > 1.0e-5) {
         const double dryL = left;
         const double dryR = right;
@@ -442,6 +462,7 @@ void Engine::processSample(double &left, double &right) {
         right = dryR + (right - dryR) * limiterAmount_;
     }
 
+    narrow();
     const double peak = std::max(std::abs(left), std::abs(right));
     telemetry_.peakLeft = std::max(telemetry_.peakLeft, std::abs(left));
     telemetry_.peakRight = std::max(telemetry_.peakRight, std::abs(right));

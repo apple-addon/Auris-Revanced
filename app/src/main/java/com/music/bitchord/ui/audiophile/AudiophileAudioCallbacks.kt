@@ -10,7 +10,6 @@ import com.music.bitchord.playback.usb.UsbRateSwitchSequence
 data class AudiophileAudioCallbacks(
     val navigation: AudiophileNavigationCallbacks,
     val crossfadeFadeGapless: CrossfadeFadeGaplessCallbacks,
-    val replayGain: ReplayGainCallbacks,
     val audioFocus: AudioFocusCallbacks,
     val equalizer: EqualizerSettingsCallbacks,
     val resampler: ResamplerSettingsCallbacks,
@@ -26,7 +25,6 @@ data class AudiophileNavigationCallbacks(
     val onOpenPage: (AudiophileAudioPage) -> Unit,
     val onOpenAudioInfo: () -> Unit,
     val onOpenCrossfadeFadeGapless: () -> Unit,
-    val onOpenReplayGain: () -> Unit,
     val onOpenAudioFocus: () -> Unit,
     val onOpenEqualizer: () -> Unit,
     val onOpenResampler: () -> Unit,
@@ -52,14 +50,6 @@ data class CrossfadeFadeGaplessCallbacks(
     val onCutSilenceEnabledChange: (Boolean) -> Unit,
     val onPreloadGaplessTracksMsChange: (Int) -> Unit,
     val onSilenceBetweenTracksMsChange: (Int) -> Unit = {},
-    val onRestoreDefaults: () -> Unit,
-)
-
-data class ReplayGainCallbacks(
-    val onModeChange: (ReplayGainMode) -> Unit,
-    val onSourceChange: (ReplayGainSource) -> Unit,
-    val onRgPreampDbChange: (Float) -> Unit,
-    val onNoRgPreampDbChange: (Float) -> Unit,
     val onRestoreDefaults: () -> Unit,
 )
 

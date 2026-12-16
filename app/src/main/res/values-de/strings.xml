@@ -149,9 +149,6 @@
     <string name="download_wifi_only">Nur über WLAN herunterladen</string>
     <string name="auto_download_songs">Neue Songs automatisch herunterladen</string>
     <string name="auto_download_songs_subtitle">Songs, die zu dieser Playlist hinzugefügt werden, werden automatisch heruntergeladen. Ein Song, den du von Hand löschst, wird nie wieder geholt.</string>
-    <string name="spatial_audio">Räumliches Audio</string>
-    <string name="spatial_audio_subtitle">Verbreitert Stereo-Tracks für ein intensiveres Klangerlebnis</string>
-    <string name="spatial_audio_atmos_subtitle">Für diesen Titel pausiert – Dolby Atmos ist bereits räumlich</string>
     <string name="animated_cover_cellular">Animiertes Cover bei mobilen Daten abspielen</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">Deine meistgehörten Songs, Künstler, Alben und Genres</string>
@@ -465,9 +462,6 @@
     <string name="sources_youtube_off">YouTube Music ist deaktiviert. Es werden nur deine eigenen Quellen verwendet; ein Titel, den keine davon hat, wird nicht abgespielt.</string>
     <string name="sources_order_header">Quellen, in dieser Reihenfolge versucht</string>
     <string name="sources_quality_capped">Diese Verbindung ist unter Hohe Qualität eingestellt, daher werden Streams transkodiert, um dieses Limit einzuhalten. Downloads sind davon nicht betroffen.</string>
-    <string name="jiosaavn_mismatch_warning">Kann die falsche Version eines Songs erwischen. Aktivieren auf eigene Gefahr.</string>
-    <string name="enable_jiosaavn">JioSaavn aktivieren?</string>
-    <string name="enable_anyway">Trotzdem aktivieren</string>
     <string name="sources_subtitle">Woher Audio stammt und in welcher Reihenfolge</string>
     <string name="source_matching">Quellenabgleich</string>
     <string name="upgrade_length_slack">Toleranz der Titellänge</string>
@@ -798,6 +792,7 @@
     <string name="add_account">Konto hinzufügen</string>
 
     <string name="add_source">Add source</string>
+    <string name="provider_add_addon">Add-on hinzufügen</string>
     <string name="add_addon">Add-on hinzufügen</string>
 
     <string name="add_addon_detail">Verbinde Appix mit einem Add-on-Server</string>
@@ -894,19 +889,7 @@
     <string name="playlist_action">Playlist</string>
 
     <string name="prefer_usb_dac">USB-DAC bevorzugen</string>
-    <string name="loudness_normalization">Lautstärkenormalisierung</string>
-    <string name="loudness_normalization_subtitle">Bringt jeden Titel auf dieselbe Lautheit</string>
-    <string name="loudness_off_on_speaker">Auf dem Handylautsprecher deaktivieren</string>
-    <string name="loudness_target">Ziel-Lautheit</string>
-    <string name="loudness_target_subtitle">Leiser passt zu Kopfhörern, lauter zum Auto oder Handylautsprecher</string>
-    <string name="loudness_target_value">%1$s LUFS</string>
-    <string name="pipeline_loudness">Lautheit</string>
-    <string name="pipeline_loudness_gain">Verstärkung</string>
-    <string name="pipeline_loudness_measured">Gemessen</string>
     <string name="pipeline_bit_exact">Bit-genau</string>
-    <string name="loudness_measuring">Wird gemessen…</string>
-    <string name="loudness_gain_db">%1$s dB</string>
-    <string name="loudness_lufs">%1$s LUFS</string>
 
     <string name="profile_unavailable">Auf dieser Seite ist noch kein angemeldetes Profil verfügbar.</string>
 
@@ -1274,10 +1257,10 @@
     <string name="lossless_output_permission">Bluetooth-Codec prüfen</string>
     <string name="lossless_output_permission_detail">Geräte in der Nähe erlauben, damit LDAC- oder LHDC-Kopfhörer Lossless-Addons freischalten</string>
     <string name="cached_songs">Zwischengespeicherte Songs</string>
-    <string name="cached_songs_subtitle">Songs von YouTube und JioSaavn im Song-Cache</string>
-    <string name="cached_songs_empty">Noch keine zwischengespeicherten Songs. Songs, die du von YouTube oder JioSaavn abspielst, erscheinen hier.</string>
+    <string name="cached_songs_subtitle">Songs von YouTube im Song-Cache</string>
+    <string name="cached_songs_empty">Noch keine zwischengespeicherten Songs. Songs, die du von YouTube abspielst, erscheinen hier.</string>
     <string name="show_cache_folder">Ordner für zwischengespeicherte Songs anzeigen</string>
-    <string name="show_cache_folder_subtitle">Fügt der Mediathek einen Ordner mit den YouTube- und JioSaavn-Songs im Song-Cache hinzu</string>
+    <string name="show_cache_folder_subtitle">Fügt der Mediathek einen Ordner mit den YouTube-Songs im Song-Cache hinzu</string>
     <string name="song_cache_unlimited">Unbegrenzt</string>
     <string name="song_cache_unlimited_subtitle">Kein Limit. Zwischengespeicherte Audiodaten können wachsen, bis dein Speicher voll ist.</string>
     <string name="clear_song_cache_title">Song-Cache leeren?</string>
@@ -1312,14 +1295,6 @@
     <string name="spotify_library_subtitle">Deine Spotify-Playlists</string>
     <string name="spotify_sign_in">Bei Spotify anmelden</string>
     <string name="spotify_track_unavailable">Diesen Titel gab es nicht auf YouTube Music</string>
-    <string name="sing">Sing</string>
-    <string name="sing_title">Sing</string>
-    <string name="sing_subtitle">Turn the lead vocal down and sing over the track</string>
-    <string name="sing_level_percent">Vocals at %1$d%%</string>
-    <string name="sing_full_vocals">Full vocals</string>
-    <string name="sing_no_vocals">No vocals</string>
-    <string name="sing_duet_note">Halfway down keeps the backing vocals while the lead steps back — that middle is the duet mix.</string>
-    <string name="sing_turn_off">Turn off</string>
     <string name="on">On</string>
 
     <string name="ai_generated">KI-generiert</string>
@@ -1363,8 +1338,6 @@
     <string name="rename_folder">Ordner umbenennen</string>
     <string name="delete_folder">Ordner löschen</string>
     <string name="delete_folder_confirmation">„%1$s“ löschen? Zum Bestätigen erneut tippen.</string>
-    <string name="simulated_dolby_atmos">Simulated Dolby Atmos</string>
-    <string name="simulated_dolby_atmos_subtitle">Widens stereo into a simulated surround field (bass stays centered).</string>
     <string name="podcast_episodes_loading">Loading episodes…</string>
     <string name="podcast_episodes_empty">No episodes in this feed.</string>
     <string name="media_listened">Listened</string>
@@ -1434,12 +1407,6 @@
     <string name="announcement_ok">OK</string>
     <string name="announcement_learn_more">Learn More</string>
     <string name="offline_mode">Offline mode</string>
-    <string name="sing_method_original">Classic</string>
-    <string name="sing_method_band">Band</string>
-    <string name="sing_method_gate">Smart</string>
-    <string name="sing_method_original_note">The plain centre cut, from the first version. Fastest and cleanest on an old recording; takes the kick and snare with the vocal on anything modern.</string>
-    <string name="sing_method_band_note">Cuts only 150 Hz to 10 kHz and lets drum hits through. Leaves a faint thinning from the crossover phase.</string>
-    <string name="sing_method_gate_note">The same band, rebuilt as a true bandpass, with a voice detector that leaves instrumentals alone and side makeup that replaces the removed energy.</string>
     <string name="offline_mode_detected">No connection</string>
     <string name="offline_mode_subtitle">Play downloaded files only. Stays on until you turn it off.</string>
     <string name="seamless_quality_upgrades">Seamless quality upgrades</string>
@@ -1691,4 +1658,5 @@
     <string name="provider_combo_spotify_apple_subtitle">Startseite, Seiten und Radio von Spotify, mit der Apple-Music-Suche zuerst und der Apple-Music-Mediathek.</string>
     <string name="provider_combo_apple_subtitle">Überall Apple Music: Startseite, Seiten, Radio, Suche und Mediathek. Spielt nur Apple-Music-Titel ab, außer was du aus Spotify- oder YouTube-Suchergebnissen auswählst.</string>
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
+    <string name="no_source_enabled">Keine Musikquelle ist aktiviert. Gehe zu Einstellungen &gt; Allgemein &gt; Quellen.</string>
 </resources>

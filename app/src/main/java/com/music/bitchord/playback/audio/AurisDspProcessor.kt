@@ -4,11 +4,9 @@ import com.music.bitchord.data.settings.AppSettings
 import android.util.Log
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.ui.reference.MsebState
-import com.music.bitchord.ui.reference.PeqFilterType
 import com.music.bitchord.ui.reference.PowerampEqState
 import com.music.bitchord.ui.reference.PowerampFilterShape
 import kotlin.math.abs
-import kotlin.math.pow
 
 /**
  * Kotlin façade over libaurisdsp.so. The audio thread only calls nativeProcess;
@@ -56,6 +54,8 @@ class AurisDspProcessor {
     /** Settings › Equalizer › Tone (shelf frequencies and Q) last sent to native. */
     private var lastTone: com.music.bitchord.ui.audiophile.EqualizerSettingsState? = null
 
+    private var lastOptions: EngineOptions? = null
+
     fun process(block: AudioBlock, eq: PowerampEqState, mseb: MsebState) {
         if (!AurisDspNative.available) {
             fallback.process(block, eq, mseb)
@@ -63,8 +63,9 @@ class AurisDspProcessor {
         }
         if (handle == 0L || block.frameCount == 0) return
         val tone = AppSettings.audiophileAudioState.value.equalizer
-        if (eq !== lastEq || mseb !== lastMseb || tone !== lastTone || lastConfig == null) {
-            val config = buildConfig(eq, mseb, sampleRate, channels)
+        val options = EngineOptions.current()
+        if (eq !== lastEq || mseb !== lastMseb || tone !== lastTone || options != lastOptions || lastConfig == null) {
+            val config = buildConfig(eq, mseb, sampleRate, channels, options)
             // The native side owns a four-entry SPSC control queue. A fast
             // knob drag can fill it, and the old code still marked the
             // rejected snapshot as applied, so the final value of the drag
@@ -75,6 +76,7 @@ class AurisDspProcessor {
                 lastEq = eq
                 lastMseb = mseb
                 lastTone = tone
+                lastOptions = options
                 lastConfigAppliedAtMs = android.os.SystemClock.elapsedRealtime()
                 if (BuildConfig.DEBUG) {
                     Log.d(
@@ -112,12 +114,15 @@ class AurisDspProcessor {
         }
     }
 
-    private fun buildConfig(
+    internal fun buildConfig(
         eq: PowerampEqState,
         mseb: MsebState,
         sampleRate: Int,
         channels: Int,
+        options: EngineOptions,
     ): DoubleArray {
+        // Smooth gains: boosts only, a cut never overloads anything.
+        fun smooth(gainDb: Double) = if (gainDb > 0.0) gainDb * options.boostScale else gainDb
         val bands = ArrayList<DoubleArray>(128)
         fun band(f: Double, g: Double, q: Double, shape: Int, channel: Int = 0) {
             if (!g.isFinite()) return
@@ -144,17 +149,17 @@ class AurisDspProcessor {
             // turn is +22.5 dB of bass and +15 dB of treble.
             // Frequency and Q come from Settings › Equalizer › Tone.
             val tone = AppSettings.audiophileAudioState.value.equalizer
-            band(tone.toneBassHz.toDouble(), (eq.bassGain.coerceIn(0f, 1f) * TONE_BASS_MAX_DB).toDouble(), tone.toneBassQ.toDouble(), SHAPE_TONE_BASS)
-            band(tone.toneTrebleHz.toDouble(), (eq.trebleGain.coerceIn(0f, 1f) * TONE_TREBLE_MAX_DB).toDouble(), tone.toneTrebleQ.toDouble(), SHAPE_TONE_TREBLE)
+            band(tone.toneBassHz.toDouble(), smooth((eq.bassGain.coerceIn(0f, 1f) * TONE_BASS_MAX_DB).toDouble()), tone.toneBassQ.toDouble(), SHAPE_TONE_BASS)
+            band(tone.toneTrebleHz.toDouble(), smooth((eq.trebleGain.coerceIn(0f, 1f) * TONE_TREBLE_MAX_DB).toDouble()), tone.toneTrebleQ.toDouble(), SHAPE_TONE_TREBLE)
         }
         if (eq.equEnabled) {
             val left = eq.leftBands ?: eq.bands
             val right = eq.rightBands ?: eq.bands
             left.forEach { b ->
-                if (b.enabled) band(b.frequencyHz.toDouble(), b.gainDb.toDouble(), b.q.toDouble(), b.shape.engineShape(), 1)
+                if (b.enabled) band(b.frequencyHz.toDouble(), smooth(b.gainDb.toDouble()), b.q.toDouble(), b.shape.engineShape(), 1)
             }
             right.forEach { b ->
-                if (b.enabled) band(b.frequencyHz.toDouble(), b.gainDb.toDouble(), b.q.toDouble(), b.shape.engineShape(), 2)
+                if (b.enabled) band(b.frequencyHz.toDouble(), smooth(b.gainDb.toDouble()), b.q.toDouble(), b.shape.engineShape(), 2)
             }
         }
         if (mseb.enabled) {
@@ -178,7 +183,7 @@ class AurisDspProcessor {
             band(13_000.0, v(9) * 6.0, 0.7, 2, 0)
         }
 
-        // No static auto-headroom. Lowering the whole track by the largest
+        // No automatic headroom by default. Lowering the whole track by the largest
         // boost made every EQ/tone/PEQ move sound like a volume drop. The
         // native true-peak limiter is engaged whenever anything can boost, so
         // peaks are caught without a permanent gain cut.
@@ -202,9 +207,10 @@ class AurisDspProcessor {
             (if (mseb.enabled) mseb.preampDb.toDouble() else 0.0)
         val safetyLimiter = cumulativeBoost > 0.001 || userPreamp > 0.001 ||
             eq.reverb.enabled || eq.compressor.enabled || eq.stereoWidth > 0f
-        val headroomDb = 0.0
+        // Level made free for the boosts, where the settings ask for it.
+        val headroomDb = options.headroomDb(cumulativeBoost, userPreamp) { loudnessRiseDb(bands, sampleRate) }
 
-        val out = ArrayList<Double>(27 + bands.size * 6)
+        val out = ArrayList<Double>(28 + bands.size * 6)
         out += sampleRate.toDouble()
         out += channels.toDouble()
         out += userPreamp
@@ -237,6 +243,7 @@ class AurisDspProcessor {
         } else {
             0.0
         }
+        out += if (options.precision64) 1.0 else 0.0
         out += bands.size.toDouble()
         bands.forEach { out.addAll(it.toList()) }
         return out.toDoubleArray()

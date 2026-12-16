@@ -94,6 +94,23 @@ class AddonSource(
      *
      * Disabled addons are still refused, which is what this has to be for.
      */
+    @Volatile private var restUntil = 0L
+
+    override val resting: Boolean get() = android.os.SystemClock.elapsedRealtime() < restUntil
+
+    /**
+     * Its search said it held the song and its server did not deliver it in
+     * time. One such addon was asked for 20 s at every quality in turn, on
+     * every try: a song nobody else had sat loading for minutes (2026-12-15,
+     * user). It is asked again after [REST_MS]. Not the Auris addon: a hiccup
+     * there must not send the queue to other sources.
+     */
+    private fun rest(why: String?) {
+        if (com.music.bitchord.data.apple.AppleManifestLocator.isOwnHost(config.baseUrl)) return
+        restUntil = android.os.SystemClock.elapsedRealtime() + REST_MS
+        TrackLog.w(TAG, "${config.displayName}: not delivering ($why); left out for ${REST_MS / 60_000} min")
+    }
+
     private fun shutOut(what: String): Boolean {
         if (live.enabled) return false
         TrackLog.d(TAG, "${config.displayName}: switched off; not asking it for $what")
@@ -239,7 +256,9 @@ class AddonSource(
                 // a resolve went straight on to its next wording, and the one
                 // after: six refused searches for one song, each of them
                 // holding the addon's limit up a little longer.
-                if (request != null && failure is AddonUnavailable) throw failure
+                // Nor is a connection that dropped: the song would be given up
+                // as one nobody has.
+                if (request != null && (failure is AddonUnavailable || failure is java.io.IOException)) throw failure
                 return@withContext emptyList()
             }
             tracks.asSequence()
@@ -306,7 +325,13 @@ class AddonSource(
             val atmosAllowed = atmosWanted(request)
             val plan = tierPlan(request)
             for (tier in plan.tiers) {
-                val result = client.stream(trackId, tier)
+                val asked = android.os.SystemClock.elapsedRealtime()
+                val result = try {
+                    client.stream(trackId, tier)
+                } catch (gaveUp: kotlinx.coroutines.CancellationException) {
+                    if (android.os.SystemClock.elapsedRealtime() - asked > TOO_SLOW_MS) rest("too slow")
+                    throw gaveUp
+                }
                 val answer = result.getOrNull()
                 val stream = when {
                     answer == null -> {
@@ -317,6 +342,8 @@ class AddonSource(
                         if (failure !is AddonNotFound) {
                             TrackLog.w(TAG, "${config.displayName}: stream failed for $trackId at $tier — ${failure?.message}")
                         }
+                        // Down or timed out, which the next quality would be too.
+                        if (failure is AddonUnavailable || failure is java.io.IOException) rest(failure.message)
                         fromRow(trackId, tier, atmosAllowed)
                     }
                     answer.url.isBlank() -> {
@@ -333,7 +360,10 @@ class AddonSource(
                     }
                     else -> openable(answer.url, answer, trackId, tier, atmosAllowed)
                 }
-                if (stream == null) continue
+                if (stream == null) {
+                    if (resting) break
+                    continue
+                }
 
                 val format = stream.format
                 // A negotiated plan has already asked the question the only way
@@ -692,6 +722,12 @@ class AddonSource(
     private companion object {
         const val TAG = "BitChord"
 
+        /** See [rest]. */
+        const val REST_MS = 10 * 60_000L
+
+        /** A stream request given up on after this long counts as not delivered. */
+        const val TOO_SLOW_MS = 7_000L
+
         /** The manifest setting whose options decide whether a tier walk is negotiable. */
         const val QUALITY_SETTING_KEY = "quality"
 
@@ -716,7 +752,7 @@ class AddonSource(
          * `mp4` is in the list and is the interesting one. It names a container
          * rather than a codec, so it is not in [SELF_DESCRIBING_CONTAINERS] and
          * never overrides something better — but leaving it out entirely was
-         * wrong in a way worth spelling out. A live addon's JioSaavn backend
+         * wrong in a way worth spelling out. One live addon's backend
          * answers `{"format": "mp4", "quality": "320kbps"}` with a URL ending
          * `_320.mp4`, and with `mp4` unrecognised *nothing* named the codec: the
          * format came back with a null one, and a null codec means

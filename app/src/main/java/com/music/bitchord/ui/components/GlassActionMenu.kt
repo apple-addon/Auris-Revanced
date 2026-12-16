@@ -56,6 +56,7 @@ import com.music.bitchord.ui.utils.containSheetGestures
  * The content is the caller's; see `SongActionsSheet` with
  * [SongActionsPresentation.Glass] for the rows.
  */
+@OptIn(dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi::class)
 @Composable
 fun GlassActionMenu(
     /** The button's bounds, in the coordinate space of this composable's root. */
@@ -70,6 +71,8 @@ fun GlassActionMenu(
      * this is zero there unless the panel is still settling.
      */
     hostOffsetInWindow: IntOffset = IntOffset.Zero,
+    /** The page to blur behind the menu, as a held item's menu does. Null only dims it. */
+    blurBehind: dev.chrisbanes.haze.HazeState? = null,
     /** The rows. The panel is bounded to the room beside the button; the rows bring their own scroll. */
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -129,6 +132,23 @@ fun GlassActionMenu(
             // of the player sheet underneath.
             .containSheetGestures(),
     ) {
+        if (blurBehind != null) {
+            com.music.bitchord.ui.HoldMotionCovers()
+            if (!reduceDynamicBlur) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .optimizedHazeEffect(
+                            state = blurBehind,
+                            style = dev.chrisbanes.haze.materials.HazeMaterials.ultraThin(
+                                MaterialTheme.colorScheme.background,
+                            ),
+                        ) {
+                            alpha = progress.value.coerceIn(0f, 1f)
+                        },
+                )
+            }
+        }
         // The page, pushed back just enough to say the rest is not the menu.
         Box(
             Modifier

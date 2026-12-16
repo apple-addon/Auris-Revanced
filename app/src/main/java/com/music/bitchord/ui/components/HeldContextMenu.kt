@@ -9,7 +9,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -106,6 +105,7 @@ fun <T : Any> HeldContextMenu(
         SideEffect { last = requested }
     }
     val shown = requested ?: last ?: return
+    com.music.bitchord.ui.HoldMotionCovers()
     val (menuItem, heldItem) = shown
     val open = requested != null
 
@@ -148,7 +148,8 @@ fun <T : Any> HeldContextMenu(
 
     BackHandler(enabled = open, onBack = onDismiss)
 
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val pageColor = MaterialTheme.colorScheme.background
+    val dark = pageColor.luminance() < 0.5f
     // What the menu stands on where the app is not drawing glass. Plain white
     // or black at half strength, so the blur shows through as frost rather
     // than the surface greys reading as a flat slab over it. With no blur
@@ -267,15 +268,9 @@ fun <T : Any> HeldContextMenu(
                     // Taps between rows land on the menu, not the scrim under it.
                     .pointerInput(Unit) {}
                     .then(
-                        // The menu in the held item's own colour where it has
-                        // one (a row on its page's wash), so the two read as
-                        // one thing; glass or the plate otherwise.
-                        heldItem.tint?.takeIf { dark && it.luminance() < 0.45f }?.let { tint ->
-                            Modifier
-                                .clip(menuShapeFrame)
-                                .background(tint.copy(alpha = 0.96f), menuShapeFrame)
-                                .border(0.5.dp, hairline, menuShapeFrame)
-                        } ?: Modifier.heldMenuSurface(menuShapeFrame, plate, hairline, reduceDynamicBlur),
+                        // Glass on every page. On a coloured one it used to take the
+                        // page's colour, a solid slab over the blur (2026-12-15, user).
+                        Modifier.heldMenuSurface(menuShapeFrame, plate, hairline, reduceDynamicBlur),
                     ),
             ) {
                 actions(menuItem)

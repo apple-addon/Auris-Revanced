@@ -884,7 +884,43 @@ fun PullToRefresh(
         modifier = modifier.fillMaxSize(),
         indicator = {},
     ) {
-        content()
+        // One pull, one answer: the circle. The page has its own bounce at the
+        // top, and letting go of a pull handed it the finger's speed, so the
+        // page jumped down after the circle had already gone.
+        val bounce = androidx.compose.foundation.LocalOverscrollFactory.current
+        val factory = remember(bounce) { bounce?.let(::NoBounceAfterPull) }
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.foundation.LocalOverscrollFactory provides factory,
+        ) {
+            content()
+        }
+    }
+}
+
+/**
+ * The app's bounce, except on letting go of a pull at the very top. A page
+ * thrown back up to its top still bounces there, as it does at the bottom: that
+ * throw has scrolled some way first, where a pull's has nowhere to go.
+ */
+private data class NoBounceAfterPull(
+    private val inner: androidx.compose.foundation.OverscrollFactory,
+) : androidx.compose.foundation.OverscrollFactory {
+    override fun createOverscrollEffect(): androidx.compose.foundation.OverscrollEffect =
+        NoBounceAfterPullEffect(inner.createOverscrollEffect())
+}
+
+private class NoBounceAfterPullEffect(
+    private val inner: androidx.compose.foundation.OverscrollEffect,
+) : androidx.compose.foundation.OverscrollEffect by inner {
+    override suspend fun applyToFling(
+        velocity: androidx.compose.ui.unit.Velocity,
+        performFling: suspend (androidx.compose.ui.unit.Velocity) -> androidx.compose.ui.unit.Velocity,
+    ) = inner.applyToFling(velocity) { thrown ->
+        val used = performFling(thrown)
+        // Downward, and nothing scrolled: reported as used up, so there is no
+        // speed left over to bounce with.
+        val wentNowhere = thrown.y > 0f && kotlin.math.abs(used.y) < thrown.y * 0.02f
+        if (wentNowhere) androidx.compose.ui.unit.Velocity(used.x, thrown.y) else used
     }
 }
 

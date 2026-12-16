@@ -1,5 +1,6 @@
 package com.music.bitchord.ui
 
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
@@ -397,7 +398,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val generation = appleLibraryGeneration.incrementAndGet()
         appleLibraryJob = kotlinx.coroutines.currentCoroutineContext()[Job]
         try {
-            readAppleLibrary(generation)
+            readAppleLibrary(generation, refresh = true)
         } finally {
             if (appleLibraryGeneration.get() == generation) appleLibraryJob = null
         }
@@ -424,7 +425,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun readAppleLibrary(generation: Long) {
+    private suspend fun readAppleLibrary(generation: Long, refresh: Boolean = false) {
         // Apple queries at most 66 albums and 66 containers for Recently Added.
         // Both real lists are merged by Apple's timestamps; none is cut to an
         // arbitrary eight-card preview and no Songs request is needed here.
@@ -468,14 +469,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         val (playlistsResult, albumsResult) = coroutineScope {
             val playlists = async {
-                com.music.bitchord.data.apple.AppleSources.libraryPlaylistPage(handle, limit = 66)
+                com.music.bitchord.data.apple.AppleSources.libraryPlaylistPage(handle, limit = 66, refresh = refresh)
             }
             val albums = async {
-                com.music.bitchord.data.apple.AppleSources.libraryAlbumPage(handle, limit = 66)
+                com.music.bitchord.data.apple.AppleSources.libraryAlbumPage(handle, limit = 66, refresh = refresh)
             }
             playlists.await() to albums.await()
         }
         if (generation != appleLibraryGeneration.get()) return
+        if (playlistsResult.isSuccess) {
+            viewModelScope.launch(Dispatchers.IO) {
+                com.music.bitchord.data.apple.AppleSources.keepLibraryLists(handle)
+            }
+        }
         val playlists = playlistsResult.getOrNull()?.items.orEmpty()
         val albums = albumsResult.getOrNull()?.items.orEmpty()
         val failure = playlistsResult.exceptionOrNull() ?: albumsResult.exceptionOrNull()
@@ -684,14 +690,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _appleCharts.value = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
                 return@launch
             }
-            val charts = com.music.bitchord.data.apple.AppleSources.charts(
-                handle = handle,
-                genre = genre,
-                limit = 50,
-                refresh = live,
-            )
-            if (live && charts.isFailure) return@launch
-            charts.fold(
+            fun draw(charts: Result<com.music.bitchord.data.apple.AppleChartsResponse>) = charts.fold(
                 onSuccess = { page ->
                     val songs = page.songs.map { it.song(handle.configId) }
                     val sections = buildList {
@@ -726,6 +725,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     setApplePage(browseId = id, songs = _appleCharts.value)
                 },
             )
+            // The charts as they were last read, at once.
+            val kept = if (live) null else com.music.bitchord.data.apple.AppleSources
+                .keptCharts(handle, genre, limit = 50)?.takeIf { it.songs.isNotEmpty() }
+            if (kept != null) draw(Result.success(kept))
+            val charts = com.music.bitchord.data.apple.AppleSources.charts(
+                handle = handle,
+                genre = genre,
+                limit = 50,
+                refresh = live,
+            )
+            if ((live || kept != null) && charts.isFailure) return@launch
+            // Another genre's charts were opened meanwhile.
+            if (kept != null && _detailStack.value.lastOrNull()?.browseId != id) return@launch
+            draw(charts)
         }
     }
 
@@ -784,12 +797,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _appleTvShow.value = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
                 return@launch
             }
-            _appleTvShow.value = com.music.bitchord.data.apple.AppleSources
-                .tvShow(handle, showId)
-                .fold(
-                    onSuccess = { UiState.Success(it) },
-                    onFailure = { failure -> UiState.Error(failure.friendly()) },
-                )
+            val kept = com.music.bitchord.data.apple.AppleCatalogue.keptTvShow(handle.baseUrl, showId)
+            if (_appleTvShow.value == null) return@launch // closed meanwhile
+            if (kept != null) _appleTvShow.value = UiState.Success(kept)
+            val fresh = com.music.bitchord.data.apple.AppleSources.tvShow(handle, showId)
+            val open = _appleTvShow.value ?: return@launch
+            // Another series was opened over this one.
+            if (kept != null && (open as? UiState.Success)?.data !== kept) return@launch
+            if (kept != null && fresh.isFailure) return@launch
+            _appleTvShow.value = fresh.fold(
+                onSuccess = { UiState.Success(it) },
+                onFailure = { failure -> UiState.Error(failure.friendly()) },
+            )
         }
     }
 
@@ -849,12 +868,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
                 return@launch
             }
-            _appleTvPlusHome.value = com.music.bitchord.data.apple.AppleSources
-                .tvPlusHome(handle)
-                .fold(
-                    onSuccess = { UiState.Success(it) },
-                    onFailure = { failure -> UiState.Error(failure.friendly()) },
-                )
+            val kept = if (refresh) null else com.music.bitchord.data.apple.AppleCatalogue
+                .keptTvPlus(handle.baseUrl, "browse")?.takeIf { it.shelves.isNotEmpty() }
+            if (kept != null) _appleTvPlusHome.value = UiState.Success(kept)
+            val fresh = com.music.bitchord.data.apple.AppleSources.tvPlusHome(handle)
+            if (kept != null && fresh.isFailure) return@launch
+            _appleTvPlusHome.value = fresh.fold(
+                onSuccess = { UiState.Success(it) },
+                onFailure = { failure -> UiState.Error(failure.friendly()) },
+            )
         }
     }
 
@@ -1353,10 +1375,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * The page stays on screen while it is read; an unchanged page is equal
      * to the shown one and redraws nothing.
      */
-    fun refreshAppleBrowseLive() = loadAppleBrowse(refresh = true)
+    suspend fun refreshAppleBrowseLive(): Boolean = viewModelScope.async {
+        // The ordinary first load may be under way (New is read ahead behind
+        // Home). The live read used to be dropped then, and counted as done.
+        _appleBrowseRefreshing.first { !it }
+        _appleBrowseRefreshing.value = true
+        try {
+            fetchAppleBrowse(refresh = true)
+        } finally {
+            _appleBrowseRefreshing.value = false
+        }
+    }.await()
 
     private var appleRadioLiveRunning = false
+    private var appleRadioLiveLanded = false
     private var appleHomeLiveRunning = false
+
+    /** The Home load a live read has already answered: its own, older answer is not drawn over it. */
+    private var appleHomeLiveGeneration = -1L
     private var applePageLiveRunning = false
 
     /** An open room, grouping or chart, live: only changed rows are published. */
@@ -1422,27 +1458,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Home, read live like New and Radio; only a changed page is published. */
-    fun refreshAppleHomeLive() {
-        if (appleHomeLiveRunning || _home.value !is UiState.Success) return
+    /**
+     * Home, read live like New and Radio; only a changed page is published.
+     * True when Apple's page arrived, false when it has to be asked for again.
+     */
+    suspend fun refreshAppleHomeLive(): Boolean {
+        if (appleHomeLiveRunning || _home.value !is UiState.Success) return false
         val identity = listenerKey()
         val generation = homeLoadGeneration.get()
         appleHomeLiveRunning = true
-        viewModelScope.launch {
+        return viewModelScope.async {
             try {
-                val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@launch
+                val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@async false
                 val shelves = com.music.bitchord.data.apple.AppleSources.home(handle, refresh = true)
-                    .getOrNull() ?: return@launch
-                if (shelves.isEmpty() || shelves == _homeRaw.value) return@launch
-                if (!isCurrentHomeLoad(identity, generation)) return@launch
+                    .getOrNull() ?: return@async false
+                if (shelves.isEmpty() || !isCurrentHomeLoad(identity, generation)) return@async false
+                appleHomeLiveGeneration = generation.toLong()
+                if (shelves == _homeRaw.value) return@async true
                 _homeRaw.value = shelves
                 homeSeenTitles.clear()
                 publishHome()
                 keepHomeCache(identity, generation, homeCacheOwner(identity))
+                true
             } finally {
                 appleHomeLiveRunning = false
             }
-        }
+        }.await()
     }
 
     /**
@@ -1598,23 +1639,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun refreshAppleRadioLive() {
-        if (appleRadioLiveRunning) return
+    suspend fun refreshAppleRadioLive(): Boolean {
+        if (appleRadioLiveRunning) return false
         appleRadioLiveRunning = true
-        viewModelScope.launch {
+        return viewModelScope.async {
             try {
                 fetchAppleRadio(refresh = true)
             } finally {
                 appleRadioLiveRunning = false
             }
-        }
+        }.await()
     }
 
-    private suspend fun fetchAppleRadio(refresh: Boolean): Unit = kotlinx.coroutines.coroutineScope {
+    /** True when Apple's own page arrived. */
+    private suspend fun fetchAppleRadio(refresh: Boolean): Boolean = kotlinx.coroutines.coroutineScope {
         val handle = com.music.bitchord.data.apple.AppleSources.handle()
         if (handle == null) {
             _appleRadio.value = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
-            return@coroutineScope
+            return@coroutineScope false
         }
         val sources = com.music.bitchord.data.apple.AppleSources
         // The page as it stood last time, at once, while the fresh one is read:
@@ -1649,19 +1691,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val editorial = sources.radioElements(handle, refresh)
         editorial.onSuccess { elements ->
             if (elements.isNotEmpty()) {
+                // An ordinary read that lands after a live one is older.
+                if (refresh) appleRadioLiveLanded = true else if (appleRadioLiveLanded) return@coroutineScope true
                 _appleRadioShelves.value = UiState.Success(emptyList())
                 _appleRadio.value = UiState.Success(elements)
-                return@coroutineScope
+                return@coroutineScope true
             }
         }
         // A failed refresh leaves the page that is up (kept or earlier) in place.
-        if (_appleRadio.value is UiState.Success && editorial.isFailure) return@coroutineScope
+        if (_appleRadio.value is UiState.Success && editorial.isFailure) return@coroutineScope false
         sources.radioShelves(handle)
             .onSuccess { shelves ->
                 if (shelves.isNotEmpty()) {
                     _appleRadioShelves.value = UiState.Success(shelves)
                     _appleRadio.value = UiState.Success(emptyList())
-                    return@coroutineScope
+                    return@coroutineScope true
                 }
                 _appleRadio.value = UiState.Error(
                     editorial.exceptionOrNull()?.friendly() ?: text(R.string.apple_radio_empty),
@@ -1672,6 +1716,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _appleRadio.value = UiState.Error(failure.friendly())
                 }
             }
+        false
     }
 
     /**
@@ -1773,6 +1818,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .onSuccess {
                     _appleGenres.value = it
                     appleGenresLoadedAt = System.currentTimeMillis()
+                    val room = Regex("/multi-room/(\\d+)")
+                    readPagesAhead(
+                        handle,
+                        genres = it.filter { tile -> tile.kind == "curator" }.map { tile -> tile.id },
+                        destinations = it.mapNotNull { tile ->
+                            tile.url?.let(room::find)?.let { match ->
+                                com.music.bitchord.data.model.AppleEditorialDestination(
+                                    kind = "room",
+                                    id = match.groupValues[1],
+                                )
+                            }
+                        },
+                    )
                 }
             _appleGenresSettled.value = true
         }
@@ -1802,11 +1860,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun fetchAppleBrowse(refresh: Boolean) {
+    /** True when Apple's page arrived. */
+    private suspend fun fetchAppleBrowse(refresh: Boolean): Boolean {
         val handle = com.music.bitchord.data.apple.AppleSources.handle()
         if (handle == null) {
             _appleBrowse.value = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
-            return
+            return false
         }
         // Last time's page first, as Radio's; the fresh one replaces it.
         if (_appleBrowse.value !is UiState.Success) {
@@ -1820,8 +1879,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _appleBrowse.value = UiState.Loading
             }
         }
-        com.music.bitchord.data.apple.AppleSources.browseContent(handle, refresh)
+        return com.music.bitchord.data.apple.AppleSources.browseContent(handle, refresh)
             .onSuccess { content ->
+                readLinkedPagesAhead(handle, content.elements)
+                CoversAhead.rows(getApplication(), content.elements.map { it.items })
                 _appleBrowseElements.value = content.elements
                 _appleBrowse.value = if (content.shelves.isEmpty() && content.elements.isEmpty()) {
                     UiState.Error(text(R.string.apple_browse_empty))
@@ -1834,6 +1895,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _appleBrowse.value = UiState.Error(failure.friendly())
                 }
             }
+            .isSuccess
     }
 
     /**
@@ -2140,6 +2202,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val order: List<String> = emptyList(),
         /** The mended query the page answers ("Showing results for …"). */
         val corrected: String? = null,
+        /** From a search; false for typing suggestions, which the next ones replace. */
+        val settled: Boolean = true,
     )
     private val _searchTop = MutableStateFlow(SearchTop("", emptyList()))
     val searchTop: StateFlow<SearchTop> = _searchTop.asStateFlow()
@@ -2183,6 +2247,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private val _suggestions = MutableStateFlow<List<String>>(emptyList())
     val suggestions: StateFlow<List<String>> = _suggestions.asStateFlow()
+
+    /**
+     * Apple's predicted searches for what is being typed, above its results.
+     * Apart from [suggestions], which take the results' place.
+     */
+    private val _predictions = MutableStateFlow<List<String>>(emptyList())
+    val predictions: StateFlow<List<String>> = _predictions.asStateFlow()
 
     /**
      * Live media results shown alongside typeahead suggestions. Populated by a
@@ -4409,6 +4480,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         startTypeaheadMediaPipeline()
         startLiveCataloguePipeline()
         startAppleTypingTopPipeline()
+        startSearchCoversAhead()
         watchHomeShelfSettings()
         loadHome()
         // The podcasts page's own shelves, from the last launch, published
@@ -4599,7 +4671,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 when (feed) {
-                    Feed.HOME -> refreshHome(identity)
+                    Feed.HOME -> refreshWholeApp(identity)
                     Feed.EXPLORE -> if (AppSettings.providerAxes.value.ui == MusicProvider.APPLE) {
                         fetchAppleRadio(refresh = true)
                     } else {
@@ -4619,6 +4691,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _refreshing.value = _refreshing.value - feed
             }
         }
+    }
+
+    /**
+     * Home pulled down reloads the app, not only Home (user, 2026-12-15): New,
+     * Radio, Library, the stars and the search page are read again beside it,
+     * each replacing what it shows as it lands. The circle turns until all of
+     * them are in. A page that fails keeps what it had.
+     */
+    private suspend fun refreshWholeApp(identity: String?) = kotlinx.coroutines.supervisorScope {
+        searchCache.evictAll()
+        val apple = AppSettings.providerAxes.value.ui == MusicProvider.APPLE
+        launch { refreshHome(identity) }
+        if (apple) {
+            launch { fetchAppleBrowse(refresh = true) }
+            launch { fetchAppleRadio(refresh = true) }
+            loadAppleGenres()
+        } else if (exploreRequested) {
+            launch { fetchExplore() }
+        }
+        if (AppSettings.appleSourceSelected) {
+            launch { refreshAppleLibrary() }
+            refreshAppleFavourites(force = true)
+        } else if (_signedIn.value) {
+            launch { fetchLibrary(identity, force = true) }
+        }
+        if (podcastsRequested) launch { fetchPodcasts() }
     }
 
     fun loadExplore() {
@@ -5231,7 +5329,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Reads and atomically publishes Apple's complete Home page. */
-    private suspend fun readAppleHome(identity: String?, generation: Long, cacheOwner: String) {
+    private suspend fun readAppleHome(
+        identity: String?,
+        generation: Long,
+        cacheOwner: String,
+        refresh: Boolean = false,
+    ) {
         val handle = com.music.bitchord.data.apple.AppleSources.handle()
         if (!isCurrentHomeLoad(identity, generation)) return
         if (handle == null) {
@@ -5240,13 +5343,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             return
         }
-        com.music.bitchord.data.apple.AppleSources.home(handle)
+        com.music.bitchord.data.apple.AppleSources.home(handle, refresh = refresh)
             .onSuccess { shelves ->
                 if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
                 if (shelves.isEmpty()) {
                     if ((_home.value as? UiState.Success)?.data.isNullOrEmpty()) {
                         _home.value = UiState.Error(text(R.string.apple_home_empty))
                     }
+                    return@onSuccess
+                }
+                if (!refresh && appleHomeLiveGeneration == generation.toLong()) {
+                    _homeShowingCached.value = false
                     return@onSuccess
                 }
                 _homeHeader.value = null
@@ -5360,7 +5467,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun publishHome() {
         val raw = homeCachedRaw ?: _homeRaw.value
         if (raw.isEmpty()) return
-        _home.value = UiState.Success(orderedHomeShelves(raw))
+        val ordered = orderedHomeShelves(raw)
+        _home.value = UiState.Success(ordered)
+        CoversAhead.rows(getApplication(), ordered.map { it.items })
     }
 
     /**
@@ -5431,7 +5540,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Refreshes the core feed without blanking the current Play page first. */
     private suspend fun refreshHome(identity: String?) = coroutineScope {
         if (AppSettings.providerAxes.value.ui == MusicProvider.APPLE) {
-            readAppleHome(identity, homeLoadGeneration.get(), homeCacheOwner(identity))
+            // Pulled down by hand: read from Apple, past the addon's own copy,
+            // which may be hours old. It used to come back as it was.
+            readAppleHome(identity, homeLoadGeneration.get(), homeCacheOwner(identity), refresh = true)
             return@coroutineScope
         }
         // Spotify's rows are read rather than continued, so a refresh is the
@@ -5709,8 +5820,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val query = term.trim()
         if (query.isEmpty()) return
         _query.value = query
+        _filter.value = SearchFilter.ALL
         searchSubmitted = true
         _suggestions.value = emptyList()
+        _predictions.value = emptyList()
         _typeaheadResults.value = emptyList()
         recordQuery(query)
         runSearch()
@@ -5733,13 +5846,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clearSearchHistory() = SearchHistory.clear()
 
     fun onQueryChange(newValue: String) {
+        // The field also reports a moved caret, with the same words.
+        val edited = newValue != _query.value
         _query.value = newValue
         if (newValue.isBlank()) {
             searchSubmitted = false
+            _filter.value = SearchFilter.ALL
             newestRequestId.incrementAndGet()
             searchSession = null
             _searchLoadingMore.value = false
             _suggestions.value = emptyList()
+            _predictions.value = emptyList()
             _typeaheadResults.value = emptyList()
             _results.value = null
             // The list is about to switch from search results to recent
@@ -5749,8 +5866,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _searchScrollReset.value += 1
             return
         }
+        // Typing after a search (or a tab of it) begins a new one, and a new
+        // search starts on All.
+        if (searchSubmitted && edited) _filter.value = SearchFilter.ALL
         // Reset the submission gate so typeahead pipelines fire again.
         searchSubmitted = false
+        // The last Top Results stay up until the next letter's arrive.
+        val shown = _searchTop.value
+        if (shown.query != newValue && shown.rows.isNotEmpty() &&
+            (newValue.startsWith(shown.query, true) || shown.query.startsWith(newValue, true))
+        ) {
+            _searchTop.value = SearchTop(newValue, shown.rows, shown.order, settled = false)
+        }
         // The Library source answers from the device on every keystroke (see
         // [libraryResults]); YouTube's completions have nothing to add to it.
         if (_searchSource.value == SearchSource.LIBRARY) return
@@ -5769,6 +5896,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (q.isEmpty() || _searchSource.value == SearchSource.LIBRARY) return
         searchSubmitted = true
         _suggestions.value = emptyList()
+        _predictions.value = emptyList()
         _typeaheadResults.value = emptyList()
         recordQuery(q)
         runSearch()
@@ -5786,6 +5914,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_searchSource.value == source) return
         _searchSource.value = source
         _suggestions.value = emptyList()
+        _predictions.value = emptyList()
         _typeaheadResults.value = emptyList()
         _searchScrollReset.value += 1
         when (source) {
@@ -5841,6 +5970,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_filter.value == value) return
         _filter.value = value
         searchSubmitted = true
+        _predictions.value = emptyList()
         runSearch()
     }
 
@@ -5882,6 +6012,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .maxByOrNull { it.key.length }
             ?.value
             ?.rows
+    }
+
+    /**
+     * A tab's first rows out of the All page already answered for the same
+     * words: on screen at the tap, while Apple's full list of that kind is
+     * fetched, and kept if Apple is too busy to send it.
+     */
+    private fun appleTabFromAll(request: SearchRequest): List<SearchResult>? {
+        if (request.source != SearchSource.APPLE || request.filter == SearchFilter.ALL) return null
+        val src = com.music.bitchord.data.apple.AppleSources
+        fun browse(row: SearchResult, test: (com.music.bitchord.data.model.BrowseItem) -> Boolean) =
+            row is SearchResult.Browse && test(row.item)
+        val belongs: (SearchResult) -> Boolean = when (request.filter) {
+            SearchFilter.SONGS -> { row -> row is SearchResult.Track }
+            SearchFilter.ALBUMS -> { row -> browse(row) { it.type == com.music.bitchord.data.model.BrowseType.ALBUM } }
+            SearchFilter.ARTISTS -> { row -> browse(row) { it.type == com.music.bitchord.data.model.BrowseType.ARTIST } }
+            SearchFilter.PLAYLISTS -> { row -> browse(row) { it.type == com.music.bitchord.data.model.BrowseType.PLAYLIST } }
+            SearchFilter.MUSIC_VIDEOS -> { row -> browse(row) { it.browseId.startsWith(src.MUSIC_VIDEO_PREFIX) } }
+            SearchFilter.STATIONS -> { row -> browse(row) { it.browseId.startsWith(src.STATION_PREFIX) } }
+            SearchFilter.CURATORS -> { row -> browse(row) { it.browseId.startsWith(src.CURATOR_PREFIX) } }
+            else -> return null
+        }
+        return searchCache.get(cacheKey(request.query, SearchFilter.ALL, request.source))
+            ?.rows?.filter(belongs)?.takeIf { it.isNotEmpty() }
     }
 
     private fun runSearch(prefetch: Boolean = true) {
@@ -5938,6 +6092,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     request.source == SearchSource.APPLE && searchSubmitted && !it.mended
                 }
                 val cached = exact?.rows ?: searchCache.get(key)?.rows
+                    ?: appleTabFromAll(request)
                     ?: prefixMatch(request.query, request.filter, request.source)
                 _results.value = cached?.let { UiState.Success(it.withoutBlockedArtists()) }
                     ?: UiState.Loading
@@ -6051,6 +6206,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         types = types,
                         limit = APPLE_SEARCH_PAGE,
                         mend = mendNow,
+                        live = !mendNow && request.filter == SearchFilter.ALL,
                     )
                     var whole = ask()
                     // Apple too busy: what is on screen stays, and the search
@@ -6122,7 +6278,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     if (allPage && whole.isSuccess) {
-                        appleEditorialExtras(handle, request, key)
+                        appleEditorialExtras(handle, request, key, typing = !mendNow)
                     }
                     return@collectLatest
                 }
@@ -6174,13 +6330,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         handle: com.music.bitchord.data.apple.AppleSources.Handle,
         request: SearchRequest,
         key: String,
+        typing: Boolean,
     ) {
         appleExtrasJob?.cancel()
         appleExtrasJob = viewModelScope.launch {
+            // While typing, only once it has rested; with it the kinds a
+            // typing search leaves out.
+            if (typing) {
+                delay(LIVE_EXTRAS_REST_MS)
+                if (_query.value != request.query || searchSubmitted) return@launch
+            }
             val extras = com.music.bitchord.data.apple.AppleSources.searchPage(
                 handle = handle,
                 query = request.query,
-                types = "categories,video-extras",
+                types = if (typing) "music-videos,stations,curators,categories,video-extras"
+                else "categories,video-extras",
                 limit = APPLE_SEARCH_PAGE,
             ).getOrNull() ?: return@launch
             if (_query.value != request.query) return@launch
@@ -6552,17 +6716,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .collectLatest { input ->
                 if (input.isBlank() || !stillWanted(input)) return@collectLatest
                 val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@collectLatest
-                val top = com.music.bitchord.data.apple.AppleSources.typingTop(handle, input.trim())
+                val typing = com.music.bitchord.data.apple.AppleSources.typing(handle, input.trim())
                     .getOrNull()
-                    ?.takeIf { it.isNotEmpty() }
                     ?: return@collectLatest
                 if (!stillWanted(input)) return@collectLatest
+                // The last letter's stay up until these replace them.
+                _predictions.value = typing.predictions
+                val top = typing.top.ifEmpty { return@collectLatest }
                 // The full search's own Top Results win once they are in.
                 val current = _searchTop.value
-                if (current.query == input && current.rows.isNotEmpty()) return@collectLatest
-                _searchTop.value = SearchTop(input, top)
+                if (current.query == input && current.rows.isNotEmpty() && current.settled) return@collectLatest
+                _searchTop.value = SearchTop(input, top, settled = false)
                 if (_results.value !is UiState.Success) _results.value = UiState.Success(emptyList())
             }
+    }
+
+    /** The tall pictures of the playlists and albums a search shows first; see [CoversAhead.tall]. */
+    private fun startSearchCoversAhead() = viewModelScope.launch {
+        combine(_searchTop, _results) { top, results ->
+            val rows = (results as? UiState.Success)?.data.orEmpty()
+            (top.rows.take(SEARCH_TALL_ROWS) + rows.asSequence().filterIsInstance<SearchResult.Browse>().take(SEARCH_TALL_ROWS))
+                .mapNotNull { (it as? SearchResult.Browse)?.item?.browseId }
+                .distinct()
+        }.distinctUntilChanged().collectLatest { ids ->
+            // Between letters the list changes by itself: only one that stays.
+            if (ids.isNotEmpty()) CoversAhead.tall(getApplication(), ids, afterMs = SEARCH_TALL_AFTER_MS)
+        }
     }
 
     /** Apple and Spotify search-as-you-type; only the latest term may publish. */
@@ -6719,28 +6898,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // and never takes the YouTube path — warming either half of
                 // this for one would be work nothing asks for.
                 if (SourceRegistry.parseTrackKey(audio.videoId) != null) return@runCatching
-                // JioSaavn first, on the same reasoning as the queue's
-                // read-ahead: it is the copy that will actually be played if it
-                // has the track, so warming YouTube's URL instead warms the one
-                // that loses. Pinned through [StreamChoice] so playback opens
-                // this very stream rather than racing for it again — see
-                // [SourceResolver.prefetchSubstitute], which requires it.
-                val warmed = SourceResolver.prefetchSubstitute(
-                    TrackMatcher.Target(
-                        title = audio.title,
-                        artist = audio.artist,
-                        durationSec = TrackMatcher.secondsOf(audio.durationText),
-                        album = audio.albumName,
-                        isExplicit = audio.isExplicit,
-                        isVideo = audio.isVideo,
-                    ),
-                )
-                if (warmed != null) {
-                    StreamChoice.remember(audio.videoId, warmed, substituted = true)
-                    return@runCatching
-                }
-                // Disabled, or hasn't got it: the tap path falls back to
-                // YouTube, so that is what is worth having ready — unless
+                // The tap path falls back to YouTube, so that is what is
+                // worth having ready — unless
                 // YouTube is switched off, where the tap path fails instead and
                 // there is nothing to warm.
                 if (SourceRegistry.youtubeEnabled()) StreamResolver.resolve(audio.videoId)
@@ -6749,6 +6908,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        /** How many linked section pages one screen reads ahead; see [readPagesAhead]. */
+        private const val PAGES_AHEAD_MAX = 40
+
         /** How many tracks YouTube's edit endpoint takes in one request. */
         private const val ADD_TO_PLAYLIST_BATCH = 50
 
@@ -6802,15 +6964,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
          * The full Apple or Spotify search behind the typing: at a pause, not
          * at every letter. At 80 ms each letter was a whole search (several
          * Apple requests), which is what had Apple refusing them. Apple's
-         * typing suggestions answer the letters themselves.
+         * typing suggestions answer the letters themselves. Each is one Apple
+         * request (live=1); at 600 ms nothing came until the typing was over.
          */
         const val LIVE_CATALOGUE_DEBOUNCE_MS = 300L
+
+        /** Typing at rest this long: the rarer kinds are fetched as well. */
+        const val LIVE_EXTRAS_REST_MS = 900L
 
         /** How often a search Apple was too busy for is asked again by itself. */
         const val APPLE_BUSY_RETRIES = 4
 
         /** Apple's typing Top Results: a light request, asked almost at once. */
         const val APPLE_TYPING_TOP_DEBOUNCE_MS = 40L
+        private const val SEARCH_TALL_ROWS = 10
+        private const val SEARCH_TALL_AFTER_MS = 300L
 
         /** Apple's "All" page without the two kinds only its web page has. */
         const val APPLE_ALL_FAST_TYPES = "songs,albums,playlists,artists,music-videos,stations,curators"
@@ -6914,6 +7082,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         /** The card as it was drawn, when the caller still has it. */
         shelfItem: ShelfItem? = null,
     ) {
+        shelfItem?.let(com.music.bitchord.data.apple.ReleaseLooks::remember)
         // A fast double tap used to push two identical loading pages and launch
         // two identical browse requests. Besides wasting the connection, both
         // completions then raced to update every matching browse id in the
@@ -7726,6 +7895,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * A page of another service's playlists (Library > Other Providers):
      * opened at once with a spinner, filled when [read] answers.
      */
+    /** Spotify's and YouTube Music's playlists as last read, drawn at once on a later visit. */
+    private val providerPlaylists = mutableMapOf<String, List<ShelfItem>>()
+
     private fun openProviderPlaylists(
         collection: String,
         title: String,
@@ -7734,18 +7906,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val browseId = "apple:library:$collection"
         if (_detailStack.value.lastOrNull()?.browseId == browseId) return
         val requestId = applePageRequests.incrementAndGet()
+        val last = providerPlaylists[collection].orEmpty()
         _detailStack.value += DetailPage(
             browseId = browseId,
             title = title,
             subtitle = "",
-            thumbnailUrl = null,
-            songs = UiState.Loading,
+            thumbnailUrl = last.firstOrNull()?.thumbnailUrl,
+            songs = if (last.isEmpty()) UiState.Loading else UiState.Success(emptyList()),
             type = BrowseType.OTHER,
             requestId = requestId,
             appleCatalogue = true,
+            sections = if (last.isEmpty()) emptyList() else listOf(HomeShelf(title = title, subtitle = "", items = last)),
         )
         viewModelScope.launch {
             val answer = runCatching { withContext(Dispatchers.IO) { read() } }
+            answer.getOrNull()?.let { providerPlaylists[collection] = it }
+            if (answer.isFailure && last.isNotEmpty()) return@launch
             _detailStack.value = _detailStack.value.map { page ->
                 if (page.browseId != browseId || page.requestId != requestId) return@map page
                 answer.fold(
@@ -7801,12 +7977,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // A purchased TV/movie library often exceeds one 100-row page, and the
         // category is a complete list. Walk every page before drawing so the
         // in-page search and artist sort see the whole library, not page one.
-        val result = com.music.bitchord.data.apple.AppleSources.libraryAll(
-            handle = handle,
-            collection = collection,
-        )
-        if (!ownsApplePage(browseId, requestId)) return
-        result.fold(
+        fun draw(result: Result<List<com.music.bitchord.data.apple.AppleItem>>) = result.fold(
             onSuccess = { items ->
                 val rows = items.mapNotNull { it.shelfItem(handle.configId) }
                 setApplePage(
@@ -7836,6 +8007,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
             },
         )
+        // Its first page as it was last read, at once.
+        val kept = com.music.bitchord.data.apple.AppleCatalogue.keptLibrary(handle.baseUrl, collection, 100)
+            ?.tracks?.takeIf { it.isNotEmpty() }
+        if (!ownsApplePage(browseId, requestId)) return
+        if (kept != null) draw(Result.success(kept))
+        val fresh = com.music.bitchord.data.apple.AppleSources.libraryAll(handle = handle, collection = collection)
+        if (!ownsApplePage(browseId, requestId) || kept != null && fresh.isFailure) return
+        draw(fresh)
     }
 
     /** Library > Apple TV+ > TV Shows: every Apple TV+ series, as tiles that open the show. */
@@ -7844,9 +8023,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         browseId: String,
         requestId: Long,
     ) {
-        val result = com.music.bitchord.data.apple.AppleCatalogue.tvPlusAll(handle.baseUrl)
-        if (!ownsApplePage(browseId, requestId)) return
-        result.fold(
+        fun draw(result: Result<com.music.bitchord.data.apple.AppleTvPlusPage>) = result.fold(
             onSuccess = { page ->
                 val rows = page.shelves.asSequence()
                     .flatMap { it.items.asSequence() }
@@ -7886,6 +8063,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
             },
         )
+        val kept = com.music.bitchord.data.apple.AppleCatalogue.keptTvPlus(handle.baseUrl, "all")
+            ?.takeIf { it.shelves.isNotEmpty() }
+        if (!ownsApplePage(browseId, requestId)) return
+        if (kept != null) draw(Result.success(kept))
+        val fresh = com.music.bitchord.data.apple.AppleCatalogue.tvPlusAll(handle.baseUrl)
+        if (!ownsApplePage(browseId, requestId) || kept != null && fresh.isFailure) return
+        draw(fresh)
     }
 
     /** Songs appear on page one and grow in place as later real pages arrive. */
@@ -8113,27 +8297,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
                 return@launch
             }
+            fun draw(content: com.music.bitchord.data.apple.AppleDestinationContent) {
+                _detailStack.value = _detailStack.value.updateAppleRequest(browseId, requestId) {
+                    it.copy(
+                        title = content.title.ifBlank { title },
+                        songs = UiState.Success(emptyList()),
+                        editorialElements = content.elements,
+                        concertHub = content.concertHub,
+                    )
+                }
+                val only = content.elements.singleOrNull()
+                if (only != null) CoversAhead.grid(getApplication(), only.items)
+                else CoversAhead.rows(getApplication(), content.elements.map { it.items })
+                readLinkedPagesAhead(handle, content.elements)
+            }
+            val kept = com.music.bitchord.data.apple.AppleSources.keptDestination(handle, destination)
+            if (kept != null) draw(kept)
             com.music.bitchord.data.apple.AppleSources.editorialDestination(handle, destination)
                 .onSuccess { content ->
                     if (content.elements.isEmpty() && content.concertHub == null) {
-                        setApplePage(
+                        if (kept == null) setApplePage(
                             browseId = browseId,
                             songs = UiState.Error(text(R.string.apple_browse_empty)),
                             requestId = requestId,
                         )
-                    } else {
-                        _detailStack.value = _detailStack.value.updateAppleRequest(browseId, requestId) {
-                            it.copy(
-                                title = content.title.ifBlank { title },
-                                songs = UiState.Success(emptyList()),
-                                editorialElements = content.elements,
-                                concertHub = content.concertHub,
-                            )
-                        }
+                    } else if (content != kept) {
+                        draw(content)
                     }
                 }
                 .onFailure { failure ->
-                    setApplePage(
+                    if (kept == null) setApplePage(
                         browseId = browseId,
                         songs = UiState.Error(failure.friendly()),
                         requestId = requestId,
@@ -8166,7 +8359,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             subtitle = "",
             // The card's own cover fills the page while Apple's shelves load.
             thumbnailUrl = artworkUrl,
-            songs = UiState.Success(emptyList()),
+            // Loading until Apple's shelves are in: the page draws their shape.
+            songs = UiState.Loading,
             type = BrowseType.OTHER,
         )
         viewModelScope.launch {
@@ -8175,17 +8369,59 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 setApplePage(browseId, UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle)))
                 return@launch
             }
+            val kept = com.music.bitchord.data.apple.AppleSources.keptEditorial(handle, curatorId, ordinaryCurator)
+            if (kept != null) applyAppleEditorial(browseId, kept)
             val result = if (ordinaryCurator) {
                 com.music.bitchord.data.apple.AppleSources.curatorPage(handle, curatorId)
             } else {
                 com.music.bitchord.data.apple.AppleSources.genrePage(handle, curatorId)
             }
-            result.onSuccess { details -> applyAppleEditorial(browseId, details) }.onFailure { failure ->
+            result.onSuccess { details ->
+                val empty = details.heroes.isEmpty() && details.shelves.isEmpty()
+                if (details != kept && !(empty && kept != null)) applyAppleEditorial(browseId, details)
+            }.onFailure { failure ->
                 if (_detailStack.value.firstOrNull { it.browseId == browseId }?.sections.isNullOrEmpty()) {
                     setApplePage(browseId, UiState.Error(failure.friendly()))
                 }
             }
         }
+    }
+
+    private var pagesAheadJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Reads the section pages that what is on screen links to (the genre wall,
+     * Moods, Decades, More to Explore), so a tap draws its page at once. The
+     * newest screen wins; the listener's own taps and the song go first.
+     */
+    private fun readPagesAhead(
+        handle: com.music.bitchord.data.apple.AppleSources.Handle,
+        genres: List<String>,
+        destinations: List<com.music.bitchord.data.model.AppleEditorialDestination> = emptyList(),
+    ) {
+        if (genres.isEmpty() && destinations.isEmpty()) return
+        pagesAheadJob?.cancel()
+        pagesAheadJob = viewModelScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(1_500)
+            com.music.bitchord.data.apple.AppleSources.readAhead(
+                handle,
+                genres.take(PAGES_AHEAD_MAX),
+                destinations.take(PAGES_AHEAD_MAX),
+            )
+        }
+    }
+
+    private fun readLinkedPagesAhead(
+        handle: com.music.bitchord.data.apple.AppleSources.Handle,
+        elements: List<com.music.bitchord.data.model.AppleEditorialElement>,
+    ) {
+        val prefix = com.music.bitchord.data.apple.AppleSources.GENRE_PREFIX
+        readPagesAhead(
+            handle,
+            genres = elements.flatMap { it.items }
+                .mapNotNull { item -> item.browseId?.takeIf { it.startsWith(prefix) }?.removePrefix(prefix) },
+            destinations = elements.flatMap { it.links }.mapNotNull { it.destination },
+        )
     }
 
     /** A genre's or curator's page, as Apple answered it, onto the open page. */
@@ -8194,6 +8430,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         details: com.music.bitchord.data.apple.AppleEditorialDetails,
     ) {
                 val empty = details.heroes.isEmpty() && details.shelves.isEmpty()
+                CoversAhead.rows(getApplication(), details.shelves.map { it.items })
                 setApplePage(
                     browseId = browseId,
                     songs = if (empty) {
@@ -8234,6 +8471,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val artist = browseId.startsWith(com.music.bitchord.data.apple.AppleSources.ARTIST_PREFIX)
         val libraryAlbum =
             browseId.startsWith(com.music.bitchord.data.apple.AppleSources.LIB_ALBUM_PREFIX)
+        // As its card looked: the moving cover, the tall picture, the colour.
+        val look = if (artist) null else com.music.bitchord.data.apple.ReleaseLooks.of(browseId)
         _detailStack.value += DetailPage(
             browseId = browseId,
             title = title,
@@ -8241,6 +8480,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             thumbnailUrl = thumbnailUrl,
             songs = UiState.Loading,
             mosaicArtworkUrls = mosaicArtworkUrls,
+            heroArtworkUrl = look?.heroUrl,
+            heroIsEditorial = look?.heroIsEditorial == true,
+            pageBackgroundColor = look?.pageColour,
+            motionArtworkUrl = look?.motionUrl,
+            motionTallUrl = look?.motionTallUrl,
+            motionPreviewUrl = look?.motionPreviewUrl,
+            motionTallPreviewUrl = look?.motionTallPreviewUrl,
             type = when {
                 album -> BrowseType.ALBUM
                 artist -> BrowseType.ARTIST
@@ -8278,7 +8524,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 setApplePage(
                     browseId = browseId,
                     songs = UiState.Success(keptItems.map { it.song(handle.configId) }),
-                    sections = keptDetail?.related.orEmpty().mapNotNull { shelf ->
+                    sections = (
+                        if (artist) {
+                            src.keptArtistShelves(handle, browseId.removePrefix(src.ARTIST_PREFIX), text(R.string.albums))
+                        } else {
+                            emptyList()
+                        }
+                        ) + keptDetail?.related.orEmpty().mapNotNull { shelf ->
                         val items = shelf.items.mapNotNull { item -> item.shelfItem(handle.configId) }
                         if (items.isEmpty()) null else HomeShelf(
                             title = shelf.title,
@@ -8290,6 +8542,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     appleMeta = keptDetail?.meta,
                 )
                 true
+            }
+            // An artist's albums, asked for beside the songs: one after the
+            // other the page waited for both.
+            val artistAlbums = if (!artist) null else async {
+                com.music.bitchord.data.apple.AppleSources.artistShelves(
+                    handle = handle,
+                    artistId = browseId.removePrefix(
+                        com.music.bitchord.data.apple.AppleSources.ARTIST_PREFIX,
+                    ),
+                    albumsTitle = text(R.string.albums),
+                )
             }
             val detail = when {
                 album -> com.music.bitchord.data.apple.AppleSources.catalogDetail(
@@ -8304,6 +8567,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
                 else -> null
             }
+            // A long playlist's first songs, up while the rest come in.
+            var showedFirst = false
+            val onFirst: (List<com.music.bitchord.data.apple.AppleItem>) -> Unit = { items ->
+                if (!showedKept) {
+                    showedFirst = true
+                    setApplePage(browseId, UiState.Success(items.map { it.song(handle.configId) }))
+                }
+            }
             val rows = when {
                 detail != null -> detail.map { it.tracks }
                 // An album of the listener's own: the library's copy, asked
@@ -8312,11 +8583,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     handle = handle,
                     collection = "albums",
                     collectionId = browseId.removePrefix(com.music.bitchord.data.apple.AppleSources.LIB_ALBUM_PREFIX),
+                    onFirst = onFirst,
                 )
                 else -> com.music.bitchord.data.apple.AppleSources.libraryTracks(
                     handle = handle,
                     collection = "playlists",
                     collectionId = browseId.removePrefix(com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX),
+                    onFirst = onFirst,
                 )
             }
             val meta = detail?.getOrNull()?.meta
@@ -8333,17 +8606,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // page opens with. The heading is localised here, where the
             // resources are; the data layer only knows the rows.
             val sections = if (artist) {
-                com.music.bitchord.data.apple.AppleSources.artistShelves(
-                    handle = handle,
-                    artistId = browseId.removePrefix(
-                        com.music.bitchord.data.apple.AppleSources.ARTIST_PREFIX,
-                    ),
-                    albumsTitle = text(R.string.albums),
-                ).getOrNull().orEmpty() + related
+                artistAlbums?.await()?.getOrNull().orEmpty() + related
             } else {
                 related
             }
-            if (rows.isFailure && showedKept) return@launch
+            if (rows.isFailure && (showedKept || showedFirst)) return@launch
             setApplePage(
                 browseId = browseId,
                 songs = rows.fold(
@@ -8396,6 +8663,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // is exactly what opening this page does, so it drew empty.
             sections = listOf(shelf),
         )
+        CoversAhead.grid(getApplication(), shelf.items)
     }
 
     /**
@@ -8409,6 +8677,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val isAlbum = browseId.startsWith(com.music.bitchord.data.apple.AppleSources.ALBUM_PREFIX)
         val isPlaylist = browseId.startsWith(com.music.bitchord.data.apple.AppleSources.CPAGE_PREFIX)
         if (!isAlbum && !isPlaylist) return
+        com.music.bitchord.data.apple.ReleaseLooks.remember(item)
+        // What any card of this release has told so far: a search row carries
+        // only its title and cover.
+        val look = com.music.bitchord.data.apple.ReleaseLooks.of(browseId)
         _detailStack.value += DetailPage(
             browseId = browseId,
             title = item.title,
@@ -8420,13 +8692,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // wash. Carrying them avoids a frame of black theme colour and a
             // header that starts on the square cover, then switches.
             description = item.description.takeIf { it.isNotBlank() },
-            heroArtworkUrl = item.detailHeroArtworkUrl ?: item.heroArtworkUrl,
-            heroIsEditorial = item.heroIsEditorial || item.heroArtworkUrl != null,
-            pageBackgroundColor = item.pageBackgroundColor,
-            motionArtworkUrl = item.motionArtworkUrl,
-            motionTallUrl = item.motionTallUrl,
-            motionPreviewUrl = item.motionPreviewUrl,
-            motionTallPreviewUrl = item.motionTallPreviewUrl,
+            heroArtworkUrl = look?.heroUrl ?: item.heroArtworkUrl,
+            heroIsEditorial = look?.heroIsEditorial == true || look?.heroUrl == null && item.heroArtworkUrl != null,
+            pageBackgroundColor = look?.pageColour ?: item.pageBackgroundColor,
+            motionArtworkUrl = look?.motionUrl ?: item.motionArtworkUrl,
+            motionTallUrl = look?.motionTallUrl ?: item.motionTallUrl,
+            motionPreviewUrl = look?.motionPreviewUrl ?: item.motionPreviewUrl,
+            motionTallPreviewUrl = look?.motionTallPreviewUrl ?: item.motionTallPreviewUrl,
             appleCatalogue = true,
         )
         viewModelScope.launch {
@@ -8507,6 +8779,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         requestId: Long? = null,
         appleMeta: com.music.bitchord.data.apple.ApplePageMeta? = null,
     ) {
+        if (appleMeta != null && com.music.bitchord.data.apple.ReleaseLooks.isRelease(browseId)) {
+            com.music.bitchord.data.apple.ReleaseLooks.remember(
+                browseId,
+                com.music.bitchord.data.apple.ReleaseLooks.look(
+                    hero = appleMeta.heroArtworkURL,
+                    heroIsEditorial = appleMeta.heroIsEditorial,
+                    pageColour = appleMeta.pageBackgroundColor,
+                    motion = appleMeta.motionArtworkURL,
+                    motionTall = appleMeta.motionTallURL,
+                    motionPreview = appleMeta.motionPreviewURL,
+                    motionTallPreview = appleMeta.motionTallPreviewURL,
+                ),
+            )
+        }
         // Apple stars a loved track on every page it appears on.
         if (songs is UiState.Success && songs.data.isNotEmpty()) refreshAppleFavourites()
         _detailStack.value = _detailStack.value.map {
@@ -8919,7 +9205,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * The Cached songs folder: the YouTube and JioSaavn tracks the song cache
+     * The Cached songs folder: the YouTube tracks the song cache
      * is holding, most recently played first. See [AudioCache.cachedSongs].
      */
     private suspend fun cachedSongsState(): UiState<List<Song>> {

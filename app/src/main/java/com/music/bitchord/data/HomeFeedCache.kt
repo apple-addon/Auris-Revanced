@@ -162,6 +162,7 @@ object HomeFeedCache {
                     .putOpt("detailHeroArtworkUrl", item.detailHeroArtworkUrl)
                     .putOpt("pageBackgroundColor", item.pageBackgroundColor)
                     .put("badge", item.badge)
+                    .put("cardNote", item.cardNote)
                     .put("description", item.description)
                     .putOpt("stationId", item.stationId)
                     .put("isLive", item.isLive)
@@ -198,6 +199,7 @@ object HomeFeedCache {
             detailHeroArtworkUrl = item.optStringOrNull("detailHeroArtworkUrl"),
             pageBackgroundColor = item.optStringOrNull("pageBackgroundColor"),
             badge = item.optString("badge"),
+            cardNote = item.optString("cardNote"),
             description = item.optString("description"),
             stationId = item.optStringOrNull("stationId"),
             isLive = item.optBoolean("isLive"),

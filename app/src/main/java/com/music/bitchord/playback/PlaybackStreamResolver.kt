@@ -40,6 +40,24 @@ import kotlin.coroutines.CoroutineContext
 private const val RESOLVE_TIMEOUT_MS = 120_000L
 
 /**
+ * Cap on YouTube standing in for a Spotify row no other source holds.
+ *
+ * A song recommended by Spotify that Apple does not have sat loading for 108 s
+ * behind [RESOLVE_TIMEOUT_MS] (2026-12-15, user). Here the listener is in the
+ * middle of a queue and the next song is a better answer than a long wait.
+ */
+private const val ROW_FALLBACK_TIMEOUT_MS = 12_000L
+
+/** Cap on the sources themselves for such a row; one that needs longer is rested. */
+private const val ROW_SOURCES_TIMEOUT_MS = 10_000L
+
+/** Rows whose YouTube stand-in has already run out of time once. */
+private val slowFallbacks = java.util.concurrent.ConcurrentHashMap<String, Unit>()
+
+private fun notFoundAnywhere(title: String) =
+    StreamResolver.PermanentlyUnplayableException("'$title' is not on any of your sources")
+
+/**
  * Cap on offering a YouTube track to a higher-ranked source.
  *
  * Nothing like [RESOLVE_TIMEOUT_MS], because the two are not the same
@@ -106,7 +124,7 @@ internal class PlaybackStreamResolver(
             return serveOriginalYouTube(dataSpec, videoId, about)
         }
         // Automix owns a base-cache Opus rendition. It must bypass the
-        // playback race winner (JioSaavn, a module, or a lossless upgrade)
+        // playback race winner (an addon, a module, or a lossless upgrade)
         // and resolve directly to YouTube for this analysis-only request.
         if (AutomixAnalysisSource.requestsYouTubeOpus(
                 dataSpec.uri.getQueryParameter(AutomixAnalysisSource.OPUS_QUERY_PARAMETER),
@@ -447,7 +465,7 @@ internal class PlaybackStreamResolver(
                     NerdStats.onSourceStream(videoId, serving.format, sourceName)
                 }
                 NerdStats.recordSource(videoId, sourceName)
-                // Read-ahead can pin JioSaavn's quick 320kbps answer before
+                // Read-ahead can pin an addon's quick 320kbps answer before
                 // this track becomes current.  It is the right answer for an
                 // immediate start, but it is not the final quality verdict:
                 // returning here used to bypass [resolveWithModulePriority],
@@ -520,7 +538,7 @@ internal class PlaybackStreamResolver(
         // age-gated or removed match) instead of retrying it.
         var fallbackFailure: Throwable? = null
         val resolved = runBlocking(about) {
-            val fromSources = withTimeoutOrNull(SUBSTITUTE_TIMEOUT_MS) {
+            val fromSources = withTimeoutOrNull(ROW_SOURCES_TIMEOUT_MS) {
                 SourceResolver.substituteForYouTube(target)
             }
             if (fromSources != null) return@runBlocking fromSources
@@ -528,18 +546,23 @@ internal class PlaybackStreamResolver(
             // on: ask it by name, which is the match the search used to
             // make. A Spotify row is worth playing from YouTube when
             // YouTube is what the listener left enabled.
-            if (!SourceRegistry.youtubeEnabled()) return@runBlocking null
+            if (!SourceRegistry.youtubeEnabled()) {
+                if (SourceResolver.nobodyHolds(target)) throw notFoundAnywhere(target.title)
+                return@runBlocking null
+            }
             val query = listOf(target.title, target.artist)
                 .filter { it.isNotBlank() }
                 .joinToString(" ")
-            val rows: List<SearchResult> = try {
-                YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull().orEmpty()
+            val rows: List<SearchResult>? = try {
+                withTimeoutOrNull(ROW_FALLBACK_TIMEOUT_MS) {
+                    YtMusicRepository.search(query, SearchFilter.SONGS).getOrNull()
+                }
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (error: Exception) {
-                emptyList()
+                null
             }
-            val songs = rows.mapNotNull { row -> row.songOrNull() }
+            val songs = rows.orEmpty().mapNotNull { row -> row.songOrNull() }
             // The matcher's answer, and then — only if it has none — a
             // row by the *same* artist.
             //
@@ -553,6 +576,11 @@ internal class PlaybackStreamResolver(
             // by that artist, or a row by a different artist, does not,
             // and the row says so instead.
             val best = TrackMatcher.bestOrSameArtist(songs, target)
+            // YouTube answered too and does not have it either: asking all of
+            // them again, up to nine times, cannot change that.
+            if (best == null && !rows.isNullOrEmpty() && SourceResolver.nobodyHolds(target)) {
+                throw notFoundAnywhere(target.title)
+            }
             best?.let { song ->
                 // The recording this row was matched to, kept for the
                 // rating: a Spotify row has no YouTube id of its own,
@@ -562,9 +590,15 @@ internal class PlaybackStreamResolver(
                 RatingTarget.remember(videoId, song.videoId)
                 // Bounded like every other resolve here.
                 val streamUrl = try {
-                    withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(song.videoId) }
+                    withTimeout(ROW_FALLBACK_TIMEOUT_MS) { StreamResolver.resolve(song.videoId) }
                 } catch (e: TimeoutCancellationException) {
-                    fallbackFailure = e
+                    // Twice too slow is a no: the queue moves on instead of
+                    // sitting on this song for minutes.
+                    fallbackFailure = if (slowFallbacks.put(videoId, Unit) != null) {
+                        StreamResolver.PermanentlyUnplayableException("'${target.title}' could not be loaded")
+                    } else {
+                        e
+                    }
                     null
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -600,9 +634,7 @@ internal class PlaybackStreamResolver(
         // below has nothing to race and this direct resolve would be
         // the one thing the switch forbids.
         if (!SourceRegistry.youtubeEnabled()) {
-            throw java.io.IOException(
-                "YouTube Music is turned off and no other source is enabled",
-            )
+            throw NoSourceEnabledException()
         }
         val streamUrl = try {
             runBlocking(about) {
@@ -708,3 +740,7 @@ internal class PlaybackStreamResolver(
         return pinned
     }
 }
+
+/** Nothing is switched on that could play a song, so no song in the queue will play either. */
+internal class NoSourceEnabledException :
+    java.io.IOException("YouTube Music is turned off and no other source is enabled")

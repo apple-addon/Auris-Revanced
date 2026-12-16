@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
@@ -1496,16 +1497,60 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
     val foreground = rememberIsForeground()
     val pageAnimationActive = LocalPageAnimationActive.current
     val pageSettled = com.music.bitchord.ui.LocalPageSettled.current
-    LaunchedEffect(player, foreground, isPlaying, pageAnimationActive, pageSettled) {
-        player.playWhenReady = foreground && isPlaying && pageAnimationActive && pageSettled
+    // A glass menu over the page: the still shows, and blurs with the page.
+    val covered = com.music.bitchord.ui.MotionCovers.covered
+    LaunchedEffect(player, foreground, isPlaying, pageAnimationActive, pageSettled, covered) {
+        player.playWhenReady = foreground && isPlaying && pageAnimationActive && pageSettled && !covered
     }
     // Clear of the glass bars, top and bottom. Under one, the surface is
     // hidden and its hole closed, so the bar blurs the still art as before.
     var clear by remember { mutableStateOf(false) }
     val holeKey = remember { Any() }
+    val surface = remember { arrayOfNulls<android.view.SurfaceView>(1) }
+    val placed = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    val measure = remember {
+        {
+            placed[0]?.takeIf { it.isAttached }?.let { coordinates ->
+                val bounds = coordinates.boundsInWindow()
+                val limitTop = com.music.bitchord.ui.ChromeInsets.topPx.toFloat()
+                val limitBottom = coordinates.findRootCoordinates().size.height -
+                    com.music.bitchord.ui.ChromeInsets.bottomPx.toFloat()
+                // Most of the card clear of the bars, not all of it: a row
+                // resting half under the tab bar used to stay still until it
+                // was scrolled fully clear, and flip to moving at that instant.
+                val top = maxOf(bounds.top, limitTop)
+                val bottom = minOf(bounds.bottom, limitBottom)
+                clear = bounds.height > 0f && (bottom - top) >= bounds.height * LIST_CLIP_CLEAR_FRACTION
+                com.music.bitchord.ui.components.VideoHoles.set(holeKey, bounds)
+                // The part that does lie under a bar is cut off the video, so
+                // its still is what the bar blurs. The video used to run on
+                // beneath, and the mini player was see-through there.
+                surface[0]?.let { view ->
+                    val y = coordinates.positionInWindow().y
+                    val height = coordinates.size.height
+                    val from = (limitTop - y).toInt().coerceIn(0, height)
+                    val to = (limitBottom - y).toInt().coerceIn(from, height)
+                    val cut = if (from == 0 && to == height) {
+                        null
+                    } else {
+                        android.graphics.Rect(0, from, coordinates.size.width, to)
+                    }
+                    if (view.clipBounds != cut) view.clipBounds = cut
+                }
+            }
+            Unit
+        }
+    }
+    // The bars change size with the page at rest too (the mini player folds).
+    LaunchedEffect(measure) {
+        androidx.compose.runtime.snapshotFlow {
+            com.music.bitchord.ui.ChromeInsets.topPx to com.music.bitchord.ui.ChromeInsets.bottomPx
+        }.collect { measure() }
+    }
     AndroidView(
         factory = { viewContext ->
             android.view.SurfaceView(viewContext).also { view ->
+                surface[0] = view
                 view.alpha = 0f
                 // The surface is handed over by hand rather than with
                 // setVideoSurfaceView. ExoPlayer's own callback takes the
@@ -1556,20 +1601,13 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
             // Settings and back. At zero alpha (API 29+, this app's floor) the
             // surface, its hole and its last frame all stay, and showing it
             // again is a property change.
-            view.alpha = if (shown && clear && pageSettled && pageAnimationActive) 1f else 0f
+            view.alpha = if (shown && clear && pageSettled && pageAnimationActive && !covered) 1f else 0f
         },
         // Nothing to hand back here: see the surface callback above.
         onRelease = {},
         modifier = modifier.onGloballyPositioned { coordinates ->
-            val bounds = coordinates.boundsInWindow()
-            val windowHeight = coordinates.findRootCoordinates().size.height
-            // Most of the card clear of the bars, not all of it: a row
-            // resting half under the tab bar used to stay still until it
-            // was scrolled fully clear, and flip to moving at that instant.
-            val top = maxOf(bounds.top, com.music.bitchord.ui.ChromeInsets.topPx.toFloat())
-            val bottom = minOf(bounds.bottom, windowHeight - com.music.bitchord.ui.ChromeInsets.bottomPx.toFloat())
-            clear = bounds.height > 0f && (bottom - top) >= bounds.height * LIST_CLIP_CLEAR_FRACTION
-            com.music.bitchord.ui.components.VideoHoles.set(holeKey, bounds)
+            placed[0] = coordinates
+            measure()
         },
     )
     androidx.compose.runtime.DisposableEffect(holeKey) {

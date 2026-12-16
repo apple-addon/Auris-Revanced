@@ -59,8 +59,8 @@ class LocalFileUpgradeTest {
         assertFalse(
             SourceResolver.losslessAvailable(
                 candidates = emptyList(),
-                active = listOf(FakeSource("jiosaavn", SourceKind.JIOSAAVN)),
-                alsoConfigId = "jiosaavn",
+                active = listOf(FakeSource("lossy", SourceKind.YOUTUBE)),
+                alsoConfigId = "lossy",
             ),
         )
     }
@@ -92,8 +92,8 @@ class LocalFileUpgradeTest {
     fun `nothing available means nothing is looked for`() {
         assertFalse(
             SourceResolver.losslessAvailable(
-                candidates = listOf(FakeSource("jiosaavn", SourceKind.JIOSAAVN)),
-                active = listOf(FakeSource("jiosaavn", SourceKind.JIOSAAVN)),
+                candidates = listOf(FakeSource("lossy", SourceKind.YOUTUBE)),
+                active = listOf(FakeSource("lossy", SourceKind.YOUTUBE)),
                 alsoConfigId = null,
             ),
         )

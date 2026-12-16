@@ -48,11 +48,7 @@ object AudioFidelity {
         val dspAvailable: Boolean = true,
         /** True when the listener deliberately took every DSP stage out. */
         val dspBypassed: Boolean = false,
-        val loudnessActive: Boolean = false,
         val equalizerActive: Boolean = false,
-        val spatialActive: Boolean = false,
-        val vocalCutActive: Boolean = false,
-        val simAtmosActive: Boolean = false,
         /** DSD has no native output path here, so it is always converted to PCM. */
         val dsd: Boolean = false,
         /**
@@ -92,10 +88,7 @@ object AudioFidelity {
     private const val DSD_CONVERSION_POINTS = 6
     private const val SOFTWARE_VOLUME_POINTS = 4
 
-    private const val LOUDNESS_POINTS = 4
     private const val EQUALIZER_POINTS = 8
-    private const val SPATIAL_POINTS = 8
-    private const val VOCAL_CUT_POINTS = 8
 
     fun assess(inputs: Inputs): Assessment {
         val deductions = mutableListOf<Deduction>()
@@ -153,22 +146,8 @@ object AudioFidelity {
             emptyList()
         } else {
             buildList {
-                if (inputs.loudnessActive) {
-                    add("Loudness normalization" to LOUDNESS_POINTS)
-                }
                 if (inputs.equalizerActive) {
-                    add("Equalizer" to EQUALIZER_POINTS)
-                }
-                if (inputs.spatialActive) {
-                    add("Spatial audio" to SPATIAL_POINTS)
-                }
-                if (inputs.vocalCutActive) {
-                    add("Vocal cut" to VOCAL_CUT_POINTS)
-                }
-                // There is no native tone stage any more, so no stale switch
-                // from one can penalize a path it does not touch.
-                if (inputs.simAtmosActive) {
-                    add("Simulated Dolby Atmos" to SPATIAL_POINTS)
+                    add("Equalizer or effects" to EQUALIZER_POINTS)
                 }
             }
         }

@@ -737,6 +737,7 @@ class AddonClient(rawBaseUrl: String) {
             Http.client.newBuilder()
                 .callTimeout(20, TimeUnit.SECONDS)
                 .build()
+                .let { com.music.bitchord.data.Rescue.over(it) }
         }
     }
 }

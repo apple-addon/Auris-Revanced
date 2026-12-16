@@ -9,6 +9,7 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.CrashLog
@@ -429,6 +430,23 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
      * Naming a directory alongside it keeps that cache somewhere identifiable
      * rather than in the process's temp dir.
      */
+    /**
+     * Covers' own connection. Apple serves every cover from one host, and
+     * OkHttp's default is five requests to a host at a time: a page of shelves
+     * wants thirty, so they came in a trickle, five by five, where Apple's app
+     * fills the page at once. Over HTTP/2 they all share one connection.
+     */
+    private val coverClient by lazy {
+        okhttp3.OkHttpClient.Builder()
+            .dispatcher(
+                okhttp3.Dispatcher().apply {
+                    maxRequests = 64
+                    maxRequestsPerHost = 32
+                },
+            )
+            .build()
+    }
+
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             // Covers on the WebDAV server need the credential or every one
@@ -442,6 +460,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
                 // Covers filed on the SMB share; anything else falls
                 // through to Coil's own fetchers. See SmbCoverFetcher.
                 add(SmbCoverFetcher.Factory())
+                // Last, so the two above are asked first.
+                add(OkHttpNetworkFetcherFactory(callFactory = { coverClient }))
             }
             .memoryCache {
                 // A fifth of the heap, as before, except on a phone that calls

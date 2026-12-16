@@ -34,12 +34,6 @@ object AudioSettingsSearchIndex {
             keywords = "fade crossfade manual skip silence preload gapless",
         ),
         AudioSettingsSearchEntry(
-            "Replay Gain",
-            "Even out loudness between songs and albums",
-            page = AudiophileAudioPage.REPLAY_GAIN,
-            keywords = "replaygain album track clipping preamp",
-        ),
-        AudioSettingsSearchEntry(
             "Calls & Interruptions",
             "Pause or lower the music for calls, notifications and navigation",
             page = AudiophileAudioPage.AUDIO_FOCUS,

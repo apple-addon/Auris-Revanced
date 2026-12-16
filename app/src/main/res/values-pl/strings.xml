@@ -152,9 +152,6 @@
     <string name="download_wifi_only">Pobieraj tylko przez Wi-Fi</string>
     <string name="auto_download_songs">Automatycznie pobieraj nowe utwory</string>
     <string name="auto_download_songs_subtitle">Utwory dodane do tej playlisty są pobierane automatycznie. Pobieranie usunięte ręcznie nie wróci.</string>
-    <string name="spatial_audio">Dźwięk przestrzenny</string>
-    <string name="spatial_audio_subtitle">Większa immersja dzięki poszerzeniu utworów stereo</string>
-    <string name="spatial_audio_atmos_subtitle">Wstrzymane dla tego utworu – Dolby Atmos już jest przestrzenny</string>
     <string name="animated_cover_cellular">Odtwarzaj animowaną okładkę w sieci komórkowej</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">Twoje top utwory, artyści, albumy i gatunki</string>
@@ -427,9 +424,6 @@
     <string name="sources_youtube_off">YouTube Music jest wyłączony. Używane są tylko Twoje źródła, a utwór, którego nie ma żadne z nich, nie zostanie odtworzony.</string>
     <string name="sources_order_header">Źródła, sprawdzane w tej kolejności</string>
     <string name="sources_quality_capped">To połączenie jest ustawione poniżej Wysokiej jakości, więc strumienie są transkodowane. Pobierania pozostają nienaruszone.</string>
-    <string name="jiosaavn_mismatch_warning">Może dopasować złą wersję utworu. Włączasz na własne ryzyko.</string>
-    <string name="enable_jiosaavn">Włączyć JioSaavn?</string>
-    <string name="enable_anyway">Włącz mimo to</string>
     <string name="sources_subtitle">Skąd pochodzi dźwięk i używana kolejność</string>
     <string name="source_matching">Dopasowanie źródeł</string>
     <string name="upgrade_length_slack">Tolerancja długości utworu</string>
@@ -836,6 +830,7 @@
     <string name="add_account">Dodaj konto</string>
 
     <string name="add_source">Add source</string>
+    <string name="provider_add_addon">Dodaj wtyczkę</string>
     <string name="add_addon">Dodaj wtyczkę</string>
 
     <string name="add_addon_detail">Wskaż serwer wtyczki, który hostujesz lub do którego masz link</string>
@@ -932,19 +927,7 @@
     <string name="playlist_action">Playlista</string>
 
     <string name="prefer_usb_dac">Preferuj USB DAC</string>
-    <string name="loudness_normalization">Normalizacja głośności</string>
-    <string name="loudness_normalization_subtitle">Wyrównuje głośność wszystkich utworów</string>
-    <string name="loudness_off_on_speaker">Wyłącz na głośniku telefonu</string>
-    <string name="loudness_target">Docelowa głośność</string>
-    <string name="loudness_target_subtitle">Ciszej pasuje do słuchawek; głośniej do samochodu lub głośnika telefonu</string>
-    <string name="loudness_target_value">%1$s LUFS</string>
-    <string name="pipeline_loudness">Głośność</string>
-    <string name="pipeline_loudness_gain">Wzmocnienie</string>
-    <string name="pipeline_loudness_measured">Zmierzona</string>
     <string name="pipeline_bit_exact">Bit-perfect</string>
-    <string name="loudness_measuring">Mierzenie…</string>
-    <string name="loudness_gain_db">%1$s dB</string>
-    <string name="loudness_lufs">%1$s LUFS</string>
 
     <string name="profile_unavailable">Na tej stronie nie ma jeszcze zalogowanego profilu.</string>
 
@@ -1314,10 +1297,10 @@
     <string name="lossless_output_permission">Sprawdź kodek Bluetooth</string>
     <string name="lossless_output_permission_detail">Zezwól na Urządzenia w pobliżu, by słuchawki LDAC lub LHDC odblokowały dodatki bezstratne</string>
     <string name="cached_songs">Utwory w pamięci podręcznej</string>
-    <string name="cached_songs_subtitle">Utwory z YouTube i JioSaavn w pamięci podręcznej utworów</string>
-    <string name="cached_songs_empty">Brak utworów w pamięci podręcznej. Utwory odtwarzane z YouTube lub JioSaavn pojawią się tutaj.</string>
+    <string name="cached_songs_subtitle">Utwory z YouTube w pamięci podręcznej utworów</string>
+    <string name="cached_songs_empty">Brak utworów w pamięci podręcznej. Utwory odtwarzane z YouTube pojawią się tutaj.</string>
     <string name="show_cache_folder">Pokaż folder utworów w pamięci podręcznej</string>
-    <string name="show_cache_folder_subtitle">Dodaje do Biblioteki folder z utworami z YouTube i JioSaavn przechowywanymi w pamięci podręcznej</string>
+    <string name="show_cache_folder_subtitle">Dodaje do Biblioteki folder z utworami z YouTube przechowywanymi w pamięci podręcznej</string>
     <string name="song_cache_unlimited">Bez limitu</string>
     <string name="song_cache_unlimited_subtitle">Bez limitu. Dźwięk w pamięci podręcznej może rosnąć, aż zapełni się pamięć.</string>
     <string name="clear_song_cache_title">Wyczyścić pamięć podręczną utworów?</string>
@@ -1352,14 +1335,6 @@
     <string name="spotify_library_subtitle">Twoje playlisty Spotify</string>
     <string name="spotify_sign_in">Zaloguj się przez Spotify</string>
     <string name="spotify_track_unavailable">Nie znaleziono tego utworu w YouTube Music</string>
-    <string name="sing">Sing</string>
-    <string name="sing_title">Sing</string>
-    <string name="sing_subtitle">Turn the lead vocal down and sing over the track</string>
-    <string name="sing_level_percent">Vocals at %1$d%%</string>
-    <string name="sing_full_vocals">Full vocals</string>
-    <string name="sing_no_vocals">No vocals</string>
-    <string name="sing_duet_note">Halfway down keeps the backing vocals while the lead steps back — that middle is the duet mix.</string>
-    <string name="sing_turn_off">Turn off</string>
     <string name="on">On</string>
 
     <string name="ai_generated">Wygenerowane przez AI</string>
@@ -1403,8 +1378,6 @@
     <string name="rename_folder">Zmień nazwę folderu</string>
     <string name="delete_folder">Usuń folder</string>
     <string name="delete_folder_confirmation">Usunąć „%1$s”? Dotknij ponownie, aby potwierdzić.</string>
-    <string name="simulated_dolby_atmos">Simulated Dolby Atmos</string>
-    <string name="simulated_dolby_atmos_subtitle">Widens stereo into a simulated surround field (bass stays centered).</string>
     <string name="podcast_episodes_loading">Loading episodes…</string>
     <string name="podcast_episodes_empty">No episodes in this feed.</string>
     <string name="media_listened">Listened</string>
@@ -1474,12 +1447,6 @@
     <string name="announcement_ok">OK</string>
     <string name="announcement_learn_more">Learn More</string>
     <string name="offline_mode">Offline mode</string>
-    <string name="sing_method_original">Classic</string>
-    <string name="sing_method_band">Band</string>
-    <string name="sing_method_gate">Smart</string>
-    <string name="sing_method_original_note">The plain centre cut, from the first version. Fastest and cleanest on an old recording; takes the kick and snare with the vocal on anything modern.</string>
-    <string name="sing_method_band_note">Cuts only 150 Hz to 10 kHz and lets drum hits through. Leaves a faint thinning from the crossover phase.</string>
-    <string name="sing_method_gate_note">The same band, rebuilt as a true bandpass, with a voice detector that leaves instrumentals alone and side makeup that replaces the removed energy.</string>
     <string name="offline_mode_detected">No connection</string>
     <string name="offline_mode_subtitle">Play downloaded files only. Stays on until you turn it off.</string>
     <string name="seamless_quality_upgrades">Seamless quality upgrades</string>
@@ -1731,4 +1698,5 @@
     <string name="provider_combo_spotify_apple_subtitle">Strona główna, strony i radio Spotify, najpierw wyszukiwanie Apple Music oraz biblioteka Apple Music.</string>
     <string name="provider_combo_apple_subtitle">Wszędzie Apple Music: strona główna, strony, radio, wyszukiwanie i biblioteka. Odtwarza tylko utwory z Apple Music, poza wybranymi z wyników Spotify lub YouTube.</string>
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
+    <string name="no_source_enabled">Żadne źródło muzyki nie jest włączone. Przejdź do Ustawienia &gt; Ogólne &gt; Źródła.</string>
 </resources>

@@ -51,8 +51,7 @@ data class SourceConfig(
      * indistinguishable from the bundled source.
      */
     val stock: Boolean = false,
-    /** JioSaavn is opt-in because catalogue matches can select the wrong recording. */
-    val enabled: Boolean = kind != SourceKind.JIOSAAVN,
+    val enabled: Boolean = true,
     /**
      * Values the user entered for this addon's own settings, by setting key.
      *
@@ -124,15 +123,14 @@ data class SourceConfig(
 
 /**
  * The user's sources, always tried in the fixed order [SourceKind] declares:
- * their own addons first, then JioSaavn, then YouTube Music.
+ * their own addons first, then YouTube Music.
  *
  * [SourceKind.YOUTUBE] is seeded on first run and cannot be deleted, but it can
  * be switched off — it is the one source whose catalogue the app's own browsing
  * is built on, so a "remove" would take away something the user could not then
  * restore by typing anything in. Addons are entirely optional: with none
  * configured, a fresh install has no active stream source: YouTube Music is
- * seeded off and serves only the catalogue until switched on. JioSaavn is
- * present but off until the user accepts its catalogue-matching risk.
+ * seeded off and serves only the catalogue until switched on.
  *
  * Switching YouTube off is honoured for playback, not just for the row:
  * everything enabled then ranks above it in the ordinary sense, and a track no
@@ -166,12 +164,11 @@ object SourceRegistry {
         // Same repair and degradation as AuthStore; see EncryptedPrefs.
         prefs = EncryptedPrefs.open(context, "bitchord_sources", "bitchord_sources_plain")
 
-        val stored = prefs.getString(KEY_SOURCES, null)?.let(::decodeStored) ?: emptyList()
-        val jioOptInMigrationDone = prefs.getBoolean(KEY_JIOSAAVN_OPT_IN_V1, false)
+        val raw = prefs.getString(KEY_SOURCES, null)
+        val stored = raw?.let(::decodeStored) ?: emptyList()
         val bundledAppleRetired = prefs.getBoolean(KEY_BUNDLED_APPLE_RETIRED_V1, false)
         val after = sourcesForInit(
             stored,
-            forceJioSaavnOff = !jioOptInMigrationDone,
             retireBundledApple = !bundledAppleRetired,
         )
 
@@ -181,10 +178,12 @@ object SourceRegistry {
         // opt-out had already happened and silently restore the old on state.
         publish(after, persist = false)
         ready.value = true
-        if (after != stored || !jioOptInMigrationDone || !bundledAppleRetired) {
+        // Compared as text, so a row of a kind this build no longer has, which
+        // [decodeStored] left out, is also gone from what is stored.
+        val encoded = json.encodeToString(ListSerializer(SourceConfig.serializer()), after)
+        if (encoded != raw || !bundledAppleRetired) {
             prefs.edit()
-                .putString(KEY_SOURCES, json.encodeToString(ListSerializer(SourceConfig.serializer()), after))
-                .putBoolean(KEY_JIOSAAVN_OPT_IN_V1, true)
+                .putString(KEY_SOURCES, encoded)
                 .putBoolean(KEY_BUNDLED_APPLE_RETIRED_V1, true)
                 .apply()
         }
@@ -192,29 +191,22 @@ object SourceRegistry {
 
     /**
      * Built-in seeding and one-time source migrations, kept pure for tests.
-     *
-     * [forceJioSaavnOff] is true exactly once for every install that first runs
-     * this version, including upgrades whose stored config currently says on.
-     * Once the marker is written, a user who deliberately enables JioSaavn is
-     * left enabled on subsequent launches.
      */
     internal fun sourcesForInit(
         stored: List<SourceConfig>,
-        forceJioSaavnOff: Boolean,
         retireBundledApple: Boolean = false,
     ): List<SourceConfig> {
         // Seeded rather than persisted-on-first-write, so a build adding a new
         // built-in kind picks it up for existing installs too. SourceConfig's
-        // default is not the policy here: both built-ins start off.
+        // default is not the policy here: a built-in starts off.
         val seeded = stored + BUILT_IN_KINDS
             .filter { kind -> stored.none { it.kind == kind } }
             .map { kind ->
                 SourceConfig(
                     kind = kind,
-                    // Both built-ins are opt-in: JioSaavn for its
-                    // catalogue-matching risk, YouTube Music because the
-                    // listener's own addons are the intended source. The
-                    // row is still seeded, so search, home and radio work
+                    // YouTube Music is opt-in, because the listener's own
+                    // addons are the intended source. The row is still
+                    // seeded, so search, home and radio work
                     // and one switch turns its streams on.
                     enabled = false,
                     stock = true,
@@ -268,13 +260,6 @@ object SourceRegistry {
         // "the package that is installed", and that is a live source.
         val migrated = withoutBundledApple
             .filterNot { it.kind == SourceKind.MODULE && !isExtension(it) }
-            .map { config ->
-                if (config.kind == SourceKind.JIOSAAVN && forceJioSaavnOff) {
-                    config.copy(enabled = false)
-                } else {
-                    config
-                }
-            }
         return stampStock(migrated)
     }
 
@@ -320,7 +305,7 @@ object SourceRegistry {
      * The enabled sources, module first and YouTube last, however they're stored.
      *
      * The user's standing choice and nothing else. Both playback and downloads
-     * start here, so disabling JioSaavn or an addon excludes it from both. A
+     * start here, so disabling an addon excludes it from both. A
      * stream is budgeted further by [activeForPlayback]; downloads deliberately
      * apply no connection-quality ceiling — see [SourceResolver.forDownload].
      */
@@ -693,7 +678,6 @@ object SourceRegistry {
         // Same protocol, same implementation — the kinds differ only in rank.
         SourceKind.CUSTOM_MODULE -> ModuleSource(config)
         SourceKind.MODULE -> ModuleSource(config)
-        SourceKind.JIOSAAVN -> JioSaavnSource(config)
         SourceKind.YOUTUBE -> YouTubeSource(config)
     }
 
@@ -739,7 +723,7 @@ object SourceRegistry {
             .toString()
 
 
-    private val BUILT_IN_KINDS = listOf(SourceKind.JIOSAAVN, SourceKind.YOUTUBE)
+    private val BUILT_IN_KINDS = listOf(SourceKind.YOUTUBE)
 
     /** The address an older build seeded automatically; removed on upgrade. */
     private const val RETIRED_APPLE_ADDON_BASE_URL =
@@ -760,7 +744,6 @@ object SourceRegistry {
 
     private const val KEY_SOURCES = "sources"
     /** One-shot migration: existing users must explicitly opt in again. */
-    private const val KEY_JIOSAAVN_OPT_IN_V1 = "jiosaavn_opt_in_v1"
     private const val KEY_BUNDLED_APPLE_RETIRED_V1 = "bundled_apple_retired_v1"
     private const val PREFIX = "src:"
     private const val SEPARATOR = "::"

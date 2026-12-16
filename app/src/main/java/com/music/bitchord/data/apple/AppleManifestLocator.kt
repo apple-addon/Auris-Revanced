@@ -217,6 +217,7 @@ object AppleManifestLocator {
     fun init(context: android.content.Context) {
         val stored = context.getSharedPreferences("apple_addon_access", android.content.Context.MODE_PRIVATE)
         prefs = stored
+        OWN_HOSTS.forEach(com.music.bitchord.data.Rescue::watch)
         confirmed = stored.getStringSet(KEY_CONFIRMED, null)?.toSet().orEmpty()
     }
 

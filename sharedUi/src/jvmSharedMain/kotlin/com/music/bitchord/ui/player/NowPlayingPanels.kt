@@ -184,8 +184,6 @@ internal fun BoxScope.PortraitLyricsPane(
     onSeekToLine: (Long) -> Unit,
     canPick: Boolean,
     lyricPicker: LyricsPicker,
-    singActive: Boolean,
-    onOpenSing: () -> Unit,
 ) {
     LyricsTranslationMotion(
         trigger = lyricsTranslation.transition,
@@ -279,22 +277,6 @@ internal fun BoxScope.PortraitLyricsPane(
                 // opacity is on its way to gone, not a target.
                 enabled = translateShown && !lyrics.isNullOrEmpty(),
                 onClick = lyricsTranslation.toggleTranslation,
-            )
-        }
-        // Sing's way in, centered between the two language
-        // discs the way Apple's mic sits in its lyrics view.
-        // Hidden while picking: the pick bar owns the bottom
-        // center then, and a mic under it would be a second
-        // target in the same place.
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .graphicsLayer { alpha = translateFade },
-        ) {
-            SingMicButton(
-                singActive = singActive,
-                enabled = translateShown && !lyrics.isNullOrEmpty(),
-                onClick = onOpenSing,
             )
         }
     }

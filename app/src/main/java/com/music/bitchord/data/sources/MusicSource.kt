@@ -196,6 +196,12 @@ interface MusicSource {
      */
     val servesAudio: Boolean get() = true
 
+    /**
+     * Whether this source has just failed to deliver a song it said it had,
+     * and is left out of standing in for others for a while.
+     */
+    val resting: Boolean get() = false
+
     /** Reachability and credentials, for the sources screen and for skipping dead sources. */
     suspend fun health(): SourceHealth
 

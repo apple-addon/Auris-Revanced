@@ -28,11 +28,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -51,8 +49,6 @@ import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.delay
-import java.util.Locale
-import kotlin.math.roundToInt
 
 /**
  * Where the music is coming out, and how loud.
@@ -84,9 +80,6 @@ internal fun AudioOutputSheet(
     onListenTogether: (() -> Unit)? = null,
     /** Opens [ListenTogetherMembersSheet] for the current party. */
     onOpenListenTogetherMembers: (() -> Unit)? = null,
-    /** Current spatial-audio state; the toggle row hides without a setter. */
-    spatialOn: Boolean = false,
-    onToggleSpatial: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val outputs = rememberAudioOutputs()
@@ -125,7 +118,7 @@ internal fun AudioOutputSheet(
 
         Spacer(Modifier.height(6.dp))
         // Where the sound goes, how loud, and what it goes through. The sound
-        // itself (equalizer, sound shaping, spatial) is set in Settings › Audio
+        // itself (equalizer, sound shaping) is set in Settings › Audio
         // and the Equalizer button, not here (2026-12-12).
         AudioPipelineRow(onClick = onOpenPipeline)
         // Last: where and how the sound plays is what this sheet is opened
@@ -213,77 +206,6 @@ private fun PartyRow(inParty: Boolean, members: Int, onClick: () -> Unit) {
             tint = Color.White.copy(alpha = 0.35f),
             modifier = Modifier.size(20.dp),
         )
-    }
-}
-
-/**
- * The widening effect's on/off switch, in the same row language as the
- * pipeline row below it. Lit when engaged; Dolby Atmos tracks force it off
- * upstream, and the row then reads as off rather than vanishing.
- */
-@Composable
-private fun SpatialToggleRow(on: Boolean, onClick: () -> Unit) {
-    val haptics = rememberHaptics()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(ROW_SHAPE)
-            .background(Color.White.copy(alpha = if (on) 0.10f else 0.05f))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) {
-                haptics.play(Haptic.Select)
-                onClick()
-            }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = if (on) 0.16f else 0.08f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.GraphicEq,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = if (on) 1f else 0.7f),
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        Spacer(Modifier.width(13.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = stringResource(Res.string.spatial_audio_title),
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                ),
-                color = Color.White.copy(alpha = if (on) 1f else 0.85f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = stringResource(
-                    if (on) Res.string.spatial_audio_on_subtitle
-                    else Res.string.spatial_audio_off_subtitle,
-                ),
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.55f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (on) {
-            Icon(
-                imageVector = Icons.Rounded.Check,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(20.dp),
-            )
-        }
     }
 }
 

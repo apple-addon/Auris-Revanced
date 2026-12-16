@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -165,6 +166,8 @@ fun SearchScreen(
     onBrowseLongPress: ((BrowseItem) -> Unit)? = null,
     history: List<SearchHistoryEntity>,
     suggestions: List<String>,
+    /** Predicted searches shown above the results while typing, as Apple's app does. */
+    predictions: List<String> = emptyList(),
     typeaheadResults: List<SearchResult>,
     onSubmit: () -> Unit,
     onSuggestionClick: (String) -> Unit,
@@ -231,6 +234,7 @@ fun SearchScreen(
     // under the cursor would be the wrong page.
     var fieldActive by remember { mutableStateOf(false) }
     var fieldTouched by remember { mutableStateOf(false) }
+    val clearingFocus = remember { booleanArrayOf(false) }
     val searching = searchActive || fieldActive || query.isNotEmpty()
     // Tapping the search tab from the nav bar sets focusRequested;
     // respond by focusing the field and opening the keyboard.
@@ -262,6 +266,11 @@ fun SearchScreen(
     // the top. At the top of the list, show it.
     LaunchedEffect(correctedQuery) {
         if (correctedQuery != null && listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
+    }
+
+    // Likewise the predicted searches, which come and go above the results.
+    LaunchedEffect(predictions.size) {
+        if (predictions.isNotEmpty() && listState.firstVisibleItemIndex <= predictions.size) listState.scrollToItem(0)
     }
 
     LaunchedEffect(listState, results, loadingMore, searchingLibrary) {
@@ -308,12 +317,22 @@ fun SearchScreen(
                             // to the wall while one of them is held.
                             val nowActive = state.isFocused || state.hasFocus
                             if (nowActive && !fieldActive) {
-                                if (!fieldTouched && !focusRequested && !searchActive) {
+                                if (!fieldTouched && !focusRequested && !searchActive && !clearingFocus[0]) {
                                     // Focus nobody asked for — handed back to the
                                     // field as the tab came back. It opened the
                                     // recent searches over the genres, and Back,
                                     // not knowing a search was open, left the tab.
-                                    focusManager.clearFocus()
+                                    // With a keyboard or a remote Android has to
+                                    // put focus somewhere and hands it straight
+                                    // back, inside this very call: then it stays.
+                                    // Clearing it again went round until the app
+                                    // died (Enter on a keyboard, 2026-12-15).
+                                    clearingFocus[0] = true
+                                    try {
+                                        focusManager.clearFocus()
+                                    } finally {
+                                        clearingFocus[0] = false
+                                    }
                                     return@onFocusChanged
                                 }
                                 onFieldFocused()
@@ -370,6 +389,19 @@ fun SearchScreen(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
         ) {
+            if (results != null && !searchingLibrary && !suggesting && !showTypeahead) {
+                // Keyed by place, so a new letter changes the words in place.
+                itemsIndexed(
+                    predictions,
+                    key = { index, _ -> "predicted:$index" },
+                    contentType = { _, _ -> "prediction" },
+                ) { _, term ->
+                    PredictedSearchRow(term = term, typed = query) {
+                        onSuggestionClick(term)
+                        focusManager.clearFocus()
+                    }
+                }
+            }
             when {
                 searchingLibrary -> librarySearchResults(
                     query = query.trim(),
@@ -869,6 +901,51 @@ private fun LazyListScope.searchSuggestions(
 }
 
 /**
+ * One of Apple's predicted searches: what was typed in white, the rest of the
+ * prediction in grey, a hairline under it (Apple Music for Android, from the
+ * user's screenshot of 2026-12-16).
+ */
+@Composable
+private fun PredictedSearchRow(term: String, typed: String, onClick: () -> Unit) {
+    val match = typed.trim()
+    val known = if (match.isNotEmpty() && term.startsWith(match, ignoreCase = true)) match.length else 0
+    val strong = MaterialTheme.colorScheme.onBackground
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Rounded.Search,
+                contentDescription = null,
+                tint = strong,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(SpanStyle(color = strong)) { append(term.take(known)) }
+                    append(term.drop(known))
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        HorizontalDivider(
+            modifier = Modifier.padding(start = PAGE_GUTTER),
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outline,
+        )
+    }
+}
+
+/**
  * One typeahead row: tap the text to search it, or the arrow to put it in the
  * field and carry on typing — the pair YouTube, Google and every mobile
  * keyboard's own suggestion strip use, and the reason a longer completion
@@ -1119,7 +1196,15 @@ private fun RecentSearchEntityRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(52.dp)) {
-            AsyncImage(
+            if (entity.entityType == EntityType.QUERY || entity.id.startsWith("q:")) {
+                // Words that were searched have no cover of their own.
+                Icon(
+                    Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.Center).size(26.dp),
+                )
+            } else AsyncImage(
                 model = entity.artworkUrl,
                 contentDescription = null,
                 contentScale = androidx.compose.ui.layout.ContentScale.Crop,

@@ -283,13 +283,10 @@ class AudioPipelineTelemetryTest {
         AudioOutputStatus.publishDecoder("c2.android.flac.decoder")
         AudioOutputStatus.publishDsp(decoderOutputEncoding = "24-bit PCM")
         AudioOutputStatus.publishOutputExactness(exact = true, detail = "Bit-exact path active")
-        AudioOutputStatus.publishLoudness(gainDb = -2.5f, lufs = -14.0f)
 
         assertEquals("c2.android.flac.decoder", AudioOutputStatus.current.value.decoderName)
         assertEquals("24-bit PCM", AudioOutputStatus.current.value.decoderOutputEncoding)
         assertTrue(AudioOutputStatus.current.value.outputExact)
-        assertEquals(-2.5f, AudioOutputStatus.current.value.loudnessGainDb)
-        assertEquals(-14.0f, AudioOutputStatus.current.value.loudnessLufs)
 
         // Perform track transition
         AudioOutputStatus.onTrackTransition()
@@ -299,8 +296,6 @@ class AudioPipelineTelemetryTest {
         assertNull(after.decoderOutputEncoding)
         assertFalse(after.outputExact)
         assertNull(after.outputExactDetail)
-        assertNull(after.loudnessGainDb)
-        assertNull(after.loudnessLufs)
     }
 
     @Test

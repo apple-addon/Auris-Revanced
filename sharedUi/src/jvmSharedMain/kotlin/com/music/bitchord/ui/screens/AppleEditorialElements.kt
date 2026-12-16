@@ -316,7 +316,16 @@ private fun AppleEditorialHeroes(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         itemsIndexed(items, key = { index, item -> "editorial-hero:$index:${item.browseId ?: item.title}" }) { _, item ->
-            Column(Modifier.width(AppleTokens.FeatureCardWidth)) {
+            Column(
+                // The words above the picture open the card too.
+                Modifier
+                    .width(AppleTokens.FeatureCardWidth)
+                    .longPressMenuClickable(
+                        onClick = { onItemClick(item, shelfTitle) },
+                        onLongClick = onItemLongPress?.let { { it(item) } },
+                        enabled = item.hasDestination,
+                    ),
+            ) {
                 Column(Modifier.height(textBlock)) {
                     if (item.badge.isNotBlank()) {
                         Text(
@@ -353,12 +362,7 @@ private fun AppleEditorialHeroes(
                         // default_showcase_aspect_ratio = 1.4545.
                         .aspectRatio(AppleTokens.FeatureAspect)
                         .clip(RoundedCornerShape(AppleTokens.CornerLarge))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .longPressMenuClickable(
-                            onClick = { onItemClick(item, shelfTitle) },
-                            onLongClick = onItemLongPress?.let { { it(item) } },
-                            enabled = item.hasDestination,
-                        ),
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(
                         model = (item.heroArtworkUrl ?: item.thumbnailUrl)?.artworkAt(HEADER_ART_PX),
@@ -667,18 +671,20 @@ private fun AppleEditorialCard(
     videoCard: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier) {
+    Column(
+        // The whole card opens, its title and artist included.
+        modifier.longPressMenuClickable(
+            onClick = { onItemClick(item, shelfTitle) },
+            onLongClick = onItemLongPress?.let { { it(item) } },
+            enabled = item.hasDestination,
+        ),
+    ) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(if (videoCard) 16f / 9f else 1f)
                 .clip(RoundedCornerShape(AppleTokens.CornerMedium))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .longPressMenuClickable(
-                    onClick = { onItemClick(item, shelfTitle) },
-                    onLongClick = onItemLongPress?.let { { it(item) } },
-                    enabled = item.hasDestination,
-                ),
+                .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             AsyncImage(
                 model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),

@@ -98,36 +98,22 @@ import com.music.bitchord.playback.audio.ContainerBitrate
 import com.music.bitchord.playback.audio.BitPerfectMixer
 import com.music.bitchord.playback.audio.AurisDspNative
 import com.music.bitchord.playback.audio.DspChain
-import com.music.bitchord.playback.audio.SimulatedAtmosProcessor
 import com.music.bitchord.playback.audio.LocalBitrateReading
 import com.music.bitchord.playback.audio.MeasuredBitrateMeter
 import com.music.bitchord.playback.usb.ExclusiveUsbOutput
 import com.music.bitchord.playback.usb.UsbDacMonitor
 import com.music.bitchord.playback.usb.UsbExclusiveArbiter
-import com.music.bitchord.playback.policy.AbsoluteVolumeProbe
 import com.music.bitchord.playback.policy.AudioFocusChange
 import com.music.bitchord.playback.policy.AudioFocusCommand
 import com.music.bitchord.playback.policy.AudioFocusEvent
 import com.music.bitchord.playback.policy.AudioFocusPolicy
 import com.music.bitchord.playback.policy.AudioFocusState
 import com.music.bitchord.playback.policy.AudioFocusTransition
-import com.music.bitchord.playback.policy.DvcSettings
-import com.music.bitchord.playback.policy.DvcVolumePolicy
-import com.music.bitchord.playback.policy.OutputRoute as PolicyOutputRoute
-import com.music.bitchord.playback.policy.VolumePolicyPlan
-import com.music.bitchord.playback.policy.ReplayGainPolicy
-import com.music.bitchord.playback.policy.ReplayGainSample
-import com.music.bitchord.playback.policy.ReplayGainSettings
-import com.music.bitchord.playback.policy.ReplayGainTags
-import com.music.bitchord.playback.policy.ReplayGainTagParser
-import com.music.bitchord.playback.policy.ReplayGainSource as PolicyReplayGainSource
 import com.music.bitchord.ui.audiophile.AudioOutputRouteId
 import com.music.bitchord.ui.audiophile.OutputDeviceKind
 import com.music.bitchord.ui.audiophile.effectiveDriver
 import com.music.bitchord.ui.audiophile.outputControlProfile
-import com.music.bitchord.ui.audiophile.ReplayGainMode
 import com.music.bitchord.ui.audiophile.usbOutputProfile
-import com.music.bitchord.ui.audiophile.ReplayGainSource as UiReplayGainSource
 import com.music.bitchord.ui.reference.MsebState
 import com.music.bitchord.ui.reference.PowerampEqState
 import com.music.bitchord.playback.reference.AurisAudioOutputProvider
@@ -190,7 +176,6 @@ import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.LikeStatus
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.data.settings.EqualizerMode
 import com.music.bitchord.data.settings.OutputPcmMode
 import com.music.bitchord.data.sources.SourceResolver
 import com.music.bitchord.data.sources.SourceStream
@@ -808,8 +793,6 @@ class PlaybackService : MediaLibraryService() {
     /** Last availability line this service put in the signal-path row. */
     private var lastUsbAvailabilityDetail: String? = null
     private var currentAudioInputFormat: Format? = null
-    private val replayGainTags = ConcurrentHashMap<String, ReplayGainTags>()
-    private val replayGainSamples = ConcurrentHashMap<String, ReplayGainSample>()
     private val outputDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<AudioDeviceInfo>) {
             // A USB DAC is adopted by the running sink on its next buffer.
@@ -919,57 +902,24 @@ class PlaybackService : MediaLibraryService() {
      * [spareFilter] are the *roles*, and they trade places at every handoff
      * along with the players. Everything downstream talks in roles.
      */
-    private val spatialAudioProcessorA = SpatialAudioProcessor()
-    private val spatialAudioProcessorB = SpatialAudioProcessor()
-    private val simAtmosProcessorA = SimulatedAtmosProcessor()
-    private val simAtmosProcessorB = SimulatedAtmosProcessor()
-    private val equalizerProcessorA = EqualizerProcessor()
-    private val equalizerProcessorB = EqualizerProcessor()
     private val transitionFilterA = TransitionFilterProcessor()
     private val transitionFilterB = TransitionFilterProcessor()
 
-    /**
-     * Loudness normalization, one per player like the other stages — see
-     * [LoudnessProcessor] for why it stopped being a single session effect.
-     * Paired to the players through [activeFilter]'s role rather than tracked
-     * as roles of their own: see [activeLoudness].
-     */
-    private val loudnessA = LoudnessProcessor().apply { gainFor = ::loudnessGainFor }
-    private val loudnessB = LoudnessProcessor().apply { gainFor = ::loudnessGainFor }
-    private var loudnessRetryJob: Job? = null
-
-    /**
-     * Karaoke (Sing) processors — one per player so the vocal level is
-     * preserved across handoffs. The processor is cheap (single IIR notch
-     * at ~2 kHz) so the overhead is negligible when disabled.
-     */
-    private val singProcessorA = VocalCutProcessor()
-    private val singProcessorB = VocalCutProcessor()
+    /** Automix's headroom trim, one per player like the filters. */
+    private val blendTrimA = BlendTrimProcessor()
+    private val blendTrimB = BlendTrimProcessor()
 
     /** The platform audio session currently advertised to system audio tools. */
     private var advertisedAudioEffectSessionId: Int = C.AUDIO_SESSION_ID_UNSET
 
     /**
      * Whether the format currently arriving at the active player's decoder
-     * is Dolby Atmos (E-AC-3 JOC). Widening a JOC stream would fight the
-     * object-based mix Dolby already spatializes, so the effect is forced
-     * off for as long as this is true — see [applySpatialAudioEnabled].
+     * is Dolby Atmos (E-AC-3 JOC).
      */
     private var activeTrackIsDolbyAtmos = false
 
     private var activeFilter: TransitionFilterProcessor = transitionFilterA
     private var spareFilter: TransitionFilterProcessor = transitionFilterB
-
-    /**
-     * The loudness stage on the session player. Read off [activeFilter]'s role,
-     * which every handoff, version swap and rebuild already keeps right, so the
-     * two can never disagree about which sink is which.
-     */
-    private fun activeLoudness(): LoudnessProcessor =
-        if (activeFilter === transitionFilterA) loudnessA else loudnessB
-
-    private fun spareLoudness(): LoudnessProcessor =
-        if (activeFilter === transitionFilterA) loudnessB else loudnessA
 
     /** Automix's DSP analyzer — see [com.music.bitchord.playback.smart.TrackAnalyzer]. */
     private val trackAnalyzer = com.music.bitchord.playback.smart.TrackAnalyzer(this, AudioCache)
@@ -1516,8 +1466,6 @@ class PlaybackService : MediaLibraryService() {
             val previous = lastRepeatMode
             lastRepeatMode = repeatMode
             castPlayback.onLocalRepeatChanged(repeatMode)
-            // Repeat-one makes the "next" track this one again.
-            player?.let { activeLoudness().nextMediaId = nextMediaIdOf(it) }
             // Repeat-all loops the queue as it stands; AutoPlay's tracks are the
             // opposite of that — an endless supply of new ones — so they come
             // back out first, and native REPEAT_MODE_ALL then wraps a plain
@@ -1549,9 +1497,6 @@ class PlaybackService : MediaLibraryService() {
             // session is currently pointed at.
             val exoPlayer = player ?: return
             if (exoPlayer.isPlaying) prefetchAround(exoPlayer)
-            // A queue edit can change what follows gaplessly, and the loudness
-            // stage switches to that track on its own at the boundary.
-            activeLoudness().nextMediaId = nextMediaIdOf(exoPlayer)
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
                 castPlayback.onLocalQueueChanged()
                 saveQueueSnapshot(exoPlayer)
@@ -1604,15 +1549,8 @@ class PlaybackService : MediaLibraryService() {
                     about = audioFormatFor,
                 )
             }
-            applySpatialAudioEnabled()
-            applySimulatedAtmosEnabled()
             publishNerdStats()
             currentAudioInputFormat = format
-            audioFormatFor?.let { id ->
-                replayGainTags[id] = format.replayGainTags()
-                replayGainSamples.remove(id)
-            }
-            publishLoudnessFor(audioFormatFor)
             applyOutputRoute()
         }
 
@@ -1794,6 +1732,13 @@ class PlaybackService : MediaLibraryService() {
                 android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
                 androidx.core.content.ContextCompat.RECEIVER_EXPORTED,
             )
+        }
+
+        // Each output has its own volume, and changing output sends no volume
+        // broadcast on every phone.
+        scope.launch {
+            AudioOutputStatus.current.map { it.routeKind to it.deviceName }.distinctUntilChanged()
+                .collect { readMediaLevel() }
         }
 
         // The order of these steps is load-bearing: each one assumes the ones
@@ -2010,7 +1955,10 @@ class PlaybackService : MediaLibraryService() {
             // Innermost, so it chunks the real googlevideo URL the resolver
             // above has already substituted in — see [ChunkedDataSource] for
             // why an open-ended read of one is worth avoiding.
-            ChunkedDataSource.Factory(OkHttpDataSource.Factory(Http.client), STREAM_CHUNK_BYTES),
+            ChunkedDataSource.Factory(
+                OkHttpDataSource.Factory(com.music.bitchord.data.Rescue.over(Http.client)),
+                STREAM_CHUNK_BYTES,
+            ),
             resolveStream,
         )
         // Read-ahead gets the same chain on its own connections. Sharing the
@@ -2021,7 +1969,10 @@ class PlaybackService : MediaLibraryService() {
             .connectionPool(okhttp3.ConnectionPool(4, 5, java.util.concurrent.TimeUnit.MINUTES))
             .build()
         val readAheadResolvingFactory = ResolvingDataSource.Factory(
-            ChunkedDataSource.Factory(OkHttpDataSource.Factory(readAheadClient), STREAM_CHUNK_BYTES),
+            ChunkedDataSource.Factory(
+                OkHttpDataSource.Factory(com.music.bitchord.data.Rescue.over(readAheadClient)),
+                STREAM_CHUNK_BYTES,
+            ),
             resolveStream,
         )
         // Read-ahead resolves streams through the same chain the player does.
@@ -2060,23 +2011,15 @@ class PlaybackService : MediaLibraryService() {
     private fun createPlayers(): Pair<ExoPlayer, ExoPlayer> {
         configuredFloatOutput = shouldEnableFloatOutput()
         val exoPlayer = buildPlayer(
-            singProcessorA,
-            spatialAudioProcessorA,
-            simAtmosProcessorA,
-            equalizerProcessorA,
             transitionFilterA,
-            loudnessA,
+            blendTrimA,
             ownsSession = true,
         ) { sink, provider, providerFactory ->
             liveSinkA = LiveSink(sink, provider, providerFactory)
         }
         val sparePlayer = buildPlayer(
-            singProcessorB,
-            spatialAudioProcessorB,
-            simAtmosProcessorB,
-            equalizerProcessorB,
             transitionFilterB,
-            loudnessB,
+            blendTrimB,
             ownsSession = false,
         ) { sink, provider, providerFactory ->
             liveSinkB = LiveSink(sink, provider, providerFactory)
@@ -2185,6 +2128,10 @@ class PlaybackService : MediaLibraryService() {
         liveReleaseJob?.cancel()
         liveReleaseJob = null
         val live = player ?: return
+        if (playWhenReady && heldForReason) {
+            heldForReason = false
+            if (live.playbackState == Player.STATE_IDLE) live.prepare()
+        }
         if (!isLiveStation(live)) return
         if (playWhenReady) {
             if (live.playbackState == Player.STATE_IDLE) {
@@ -2206,11 +2153,18 @@ class PlaybackService : MediaLibraryService() {
     private var pausedByVolume = false
 
     /** Settings › Audio › Advanced Tweaks › Pause/Resume on Volume. */
+    /** The level Smooth gains goes by when the phone does the volume. */
+    private fun readMediaLevel() {
+        com.music.bitchord.playback.audio.EngineOptions.systemLevel =
+            com.music.bitchord.playback.audio.MediaVolumeProbe.levelOf(getSystemService(AudioManager::class.java))
+    }
+
     private val volumeLevelReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) != AudioManager.STREAM_MUSIC) return
             val now = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", -1)
             val before = intent.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", -1)
+            readMediaLevel()
             if (now < 0 || before < 0 || now == before) return
             if (!AppSettings.audiophileAudioState.value.advancedTweaks.pauseOnVolume) {
                 pausedByVolume = false
@@ -2430,15 +2384,10 @@ class PlaybackService : MediaLibraryService() {
             // marks such an analysis as partial rather than showing it as the
             // whole answer.
             analysisProvisionalFor = { item -> trackAnalyzer.isProvisional(item.mediaId) },
-            // The standby is still the spare when this runs — it only becomes
-            // the session player at the handoff — so the incoming track is
-            // levelled on its own sink before it renders a frame, and the
-            // outgoing track keeps its own gain for the rest of the blend.
-            onArmIncoming = { item, nextId -> spareLoudness().track(item.mediaId, nextId) },
             // Both sinks, not a role: the trim is about what the pair sums to.
             onBlendHeadroom = { trim ->
-                loudnessA.setBlendTrim(trim)
-                loudnessB.setBlendTrim(trim)
+                blendTrimA.setBlendTrim(trim)
+                blendTrimB.setBlendTrim(trim)
             },
             versionSwapActive = { versionSwapJob?.isActive == true || upgradeFadeActive },
             blendBlocked = ::crossfadeBlocked,
@@ -2717,7 +2666,6 @@ class PlaybackService : MediaLibraryService() {
             standbyPlayer.setPlaybackSpeed(playbackSpeedForCurrentEngine())
             standbyPlayer.volume = 0f
             standbyPlayer.setMediaItems(newItems, currentIndex, alignedStartPos)
-            spareLoudness().track(mediaId, nextMediaIdOf(standbyPlayer))
             standbyPlayer.playWhenReady = false
             standbyPlayer.prepare()
 
@@ -2844,11 +2792,11 @@ class PlaybackService : MediaLibraryService() {
                     standbyPlayer.volume = inGain * duckGain
                     activePlayer.volume = outGain * duckGain
                     // The same headroom a crossfade takes, and for the same
-                    // reason — see [LoudnessProcessor]. More so here: two
+                    // reason — see [BlendTrimProcessor]. More so here: two
                     // versions of one song line up peak for peak.
                     val swapTrim = 1f / sqrt((inGain + outGain).coerceAtLeast(1f))
-                    loudnessA.setBlendTrim(swapTrim)
-                    loudnessB.setBlendTrim(swapTrim)
+                    blendTrimA.setBlendTrim(swapTrim)
+                    blendTrimB.setBlendTrim(swapTrim)
 
                     if (progress >= 1f) break
                     delay(16)
@@ -2858,8 +2806,8 @@ class PlaybackService : MediaLibraryService() {
                 adoptPlayerForVersionSwap(outgoing = activePlayer, incoming = standbyPlayer)
                 onSwapCommitted?.invoke()
             } finally {
-                loudnessA.setBlendTrim(1f)
-                loudnessB.setBlendTrim(1f)
+                blendTrimA.setBlendTrim(1f)
+                blendTrimB.setBlendTrim(1f)
                 if (!smartAlignEnabled) {
                     AppSettings.smartMixInProgress.value = false
                 }
@@ -3237,9 +3185,6 @@ class PlaybackService : MediaLibraryService() {
             standby.setPlaybackSpeed(playbackSpeedForCurrentEngine())
             standby.volume = 0f
             standby.setMediaItems(items, index, startPosition)
-            // Before prepare(), so the DSP applies the upgraded track's gain
-            // from its first frame rather than the outgoing one's.
-            spareLoudness().track(mediaId, nextMediaIdOf(standby))
             standby.playWhenReady = false
             standby.prepare()
 
@@ -3537,10 +3482,10 @@ class PlaybackService : MediaLibraryService() {
                 standby.volume = inGain * duckGain
                 active.volume = outGain * duckGain
                 // The same headroom a crossfade takes, and for the same
-                // reason — see [LoudnessProcessor].
+                // reason — see [BlendTrimProcessor].
                 val trim = 1f / sqrt((inGain + outGain).coerceAtLeast(1f))
-                loudnessA.setBlendTrim(trim)
-                loudnessB.setBlendTrim(trim)
+                blendTrimA.setBlendTrim(trim)
+                blendTrimB.setBlendTrim(trim)
                 if (progress >= 1f && activeRunning && standbyRunning) break
                 delay(16)
             }
@@ -3556,8 +3501,8 @@ class PlaybackService : MediaLibraryService() {
             alignmentJob?.cancel()
             upgradeFadeActive = false
             AppSettings.versionAlignmentInProgress.value = false
-            loudnessA.setBlendTrim(1f)
-            loudnessB.setBlendTrim(1f)
+            blendTrimA.setBlendTrim(1f)
+            blendTrimB.setBlendTrim(1f)
             // The role check guards an exception thrown *inside* the adoption,
             // after the fields have already moved: stopping `standby` there
             // would stop the new session player.
@@ -3819,8 +3764,6 @@ class PlaybackService : MediaLibraryService() {
         // leaving stats naming the stream just replaced.
         currentAudioInputFormat = incoming.audioFormat ?: currentAudioInputFormat
         activeTrackIsDolbyAtmos = NerdStats.isDolbyAtmosMime(incoming.audioFormat?.sampleMimeType)
-        applySpatialAudioEnabled()
-        applySimulatedAtmosEnabled()
         publishNerdStats()
 
         // Before the outgoing player is stopped: the controller's listener now
@@ -4297,18 +4240,14 @@ class PlaybackService : MediaLibraryService() {
      * re-resolving a stream URL for audio that is already local.
      */
     private fun buildPlayer(
-        sing: VocalCutProcessor,
-        spatial: SpatialAudioProcessor,
-        simAtmos: SimulatedAtmosProcessor,
-        equalizer: EqualizerProcessor,
         filter: TransitionFilterProcessor,
-        loudness: LoudnessProcessor,
+        blendTrim: BlendTrimProcessor,
         ownsSession: Boolean,
         onSink: (DefaultAudioSink, AurisAudioOutputProvider, () -> AurisAudioOutputProvider) -> Unit =
             { _, _, _ -> },
     ): ExoPlayer = ExoPlayer.Builder(this)
         .setRenderersFactory(
-            silenceSkippingRenderers(sing, spatial, simAtmos, equalizer, filter, loudness, onSink),
+            silenceSkippingRenderers(filter, blendTrim, onSink),
         )
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
         .setLoadControl(
@@ -4601,18 +4540,9 @@ class PlaybackService : MediaLibraryService() {
         // source resolution stands in until the decoder itself confirms or
         // corrects it — see [formatListener]'s onAudioInputFormatChanged.
         activeTrackIsDolbyAtmos = NerdStats.declaredFormat(mediaItem?.mediaId)?.isDolbyAtmos == true
-        applySpatialAudioEnabled()
-        applySimulatedAtmosEnabled()
         // The same claim, published for the screen to read — see
         // [publishClaimedFormat].
         publishClaimedFormat(mediaItem?.mediaId)
-
-        // A genuinely different track, so the gain is re-read for it. A
-        // quality upgrade never reaches here — it returns early in
-        // [Player.Listener.onMediaItemTransition] via [swappingMediaId] — which
-        // is precisely what carries the applied gain across the swap.
-        setupLoudness(mediaItem?.mediaId)
-        scheduleLoudnessRetry(mediaItem?.mediaId)
 
         // Keep a real, bounded history in the player rather than merely hiding
         // old rows in Compose. MediaController mirrors the playlist across the
@@ -4876,6 +4806,10 @@ class PlaybackService : MediaLibraryService() {
             var depth = 0
             while (cause != null && depth++ < CAUSE_DEPTH) {
                 if (cause is StreamResolver.PermanentlyUnplayableException) return true
+                // The Apple addon's "this song cannot be played": see [permanentReason].
+                if (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException &&
+                    cause.headerFields.keys.any { "X-Auris-Unplayable".equals(it, ignoreCase = true) }
+                ) return true
                 cause = cause.cause?.takeIf { it !== cause }
             }
             return false
@@ -4968,12 +4902,17 @@ class PlaybackService : MediaLibraryService() {
         // subscription, signed out). Every song would fail the same way, so
         // the queue stays where it is, paused, with Apple's reason, instead
         // of skipping through it. Play again once the account is fixed.
-        accountBlockedReason(error)?.let { reason ->
-            TrackLog.w("BitChord", "$mediaId: account cannot play: $reason", about = mediaId)
+        // The same when nothing is switched on to play from (a new install).
+        //
+        // Not prepared again here: that asked for the song at once, failed the
+        // same way and came back here, every few seconds for as long as the
+        // app lived. [releaseLiveAfterPause] prepares it when play is pressed.
+        (accountBlockedReason(error) ?: noSourceReason(error))?.let { reason ->
+            TrackLog.w("BitChord", "$mediaId: cannot play: $reason", about = mediaId)
             recoveries.remove(mediaId)
+            heldForReason = true
             player.playWhenReady = false
-            player.prepare()
-            announce(reason)
+            announce(reason, long = true)
             return
         }
         if (activeTrackIsDolbyAtmos) {
@@ -5094,7 +5033,7 @@ class PlaybackService : MediaLibraryService() {
         ) {
             return
         }
-        // An addon/JioSaavn stream gets one chance. If it fails after selection,
+        // An addon stream gets one chance. If it fails after selection,
         // retrying the ordinary item only lets the same deterministic lookup win
         // again. Rebuild it as an explicit YouTube request instead. This also
         // clears a DASH/HLS MIME left on an upgraded item, which otherwise makes
@@ -5337,7 +5276,7 @@ class PlaybackService : MediaLibraryService() {
             error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
 
     /**
-     * Replaces a failed addon/JioSaavn/quality-upgrade rendition with YouTube
+     * Replaces a failed addon/quality-upgrade rendition with YouTube
      * audio and never offers the failed source again during this playback.
      */
     private fun fallbackFailedAlternativeToYouTube(
@@ -5671,6 +5610,19 @@ class PlaybackService : MediaLibraryService() {
      * outermost of those three.
      */
     private val UNPLAYABLE_HEADER = "X-Auris-Unplayable"
+
+    /** The player stopped on a song that cannot play until the listener puts something right. */
+    private var heldForReason = false
+
+    private fun noSourceReason(error: Throwable?): String? {
+        var cause = error
+        var depth = 0
+        while (cause != null && depth++ < PERMANENT_CAUSE_DEPTH) {
+            if (cause is NoSourceEnabledException) return getString(R.string.no_source_enabled)
+            cause = cause.cause?.takeIf { it !== cause }
+        }
+        return null
+    }
 
     private fun accountBlockedReason(error: Throwable?): String? {
         var cause = error
@@ -6088,8 +6040,8 @@ class PlaybackService : MediaLibraryService() {
         return true
     }
 
-    private fun announce(message: String) {
-        Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
+    private fun announce(message: String, long: Boolean = false) {
+        Toast.makeText(applicationContext, message, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
     }
 
     /**
@@ -6568,7 +6520,7 @@ class PlaybackService : MediaLibraryService() {
             // next swap point) should not jump back over them.
             watchUpgrade(mediaId, now.uri, upgradedAt, now.duration, previousFormat)
             if (QualityUpgrade.continueAfterLossySwap(mediaId)) {
-                // The immediate JioSaavn improvement stays audible while a
+                // The immediate lossy improvement stays audible while a
                 // slower lossless source is checked against its higher-quality
                 // floor. Wait for this pass to release `upgradeJob`; otherwise
                 // the second pass would see the first one as still active and
@@ -6616,7 +6568,7 @@ class PlaybackService : MediaLibraryService() {
         val item = player.currentMediaItem ?: return null
         if (item.mediaId != mediaId) return null
         val uri = item.localConfiguration?.uri?.toString() ?: return null
-        // One mid-track lossy improvement (typically Opus → JioSaavn) must not
+        // One mid-track lossy improvement (typically Opus → an addon's AAC) must not
         // prevent the requested lossless copy from replacing it. Two marked
         // URIs get distinct cache entries through [QualityUpgrade.upgradedUri].
         if (uri.contains("${QualityUpgrade.MARKER}=hifi-")) return null
@@ -8210,7 +8162,10 @@ class PlaybackService : MediaLibraryService() {
         }
         if (order.isEmpty()) return
         val items = order.map { player.getMediaItemAt(it) }
-        AppleQueueWarm.send(items.take(AppleQueueWarm.DEPTH).map { it.mediaId })
+        AppleQueueWarm.send(
+            items.take(AppleQueueWarm.DEPTH)
+                .map { AppleQueueWarm.Row(it.mediaId, TrackMatcher.targetOf(it.toSong())) },
+        )
         fun upcomingOf(item: MediaItem) =
             // The title, artist and runtime the item was built with —
             // see [Song.toMediaItem]. Read from the queued item because
@@ -8451,12 +8406,8 @@ class PlaybackService : MediaLibraryService() {
      * `skipSilenceEnabled` keeps driving it as before.
      */
     private fun silenceSkippingRenderers(
-        sing: VocalCutProcessor,
-        spatial: SpatialAudioProcessor,
-        simAtmos: SimulatedAtmosProcessor,
-        equalizer: EqualizerProcessor,
         transition: TransitionFilterProcessor,
-        loudness: LoudnessProcessor,
+        blendTrim: BlendTrimProcessor,
         onSink: (DefaultAudioSink, AurisAudioOutputProvider, () -> AurisAudioOutputProvider) -> Unit,
     ) = object : DefaultRenderersFactory(this) {
         init {
@@ -8786,12 +8737,8 @@ class PlaybackService : MediaLibraryService() {
             // Stage-1: the legacy EQ/DSP stages are hard-disconnected from
             // this active chain; only the unified graph's PAWS tap runs.
             val dspChain = DspChain(
-                sing = sing,
-                spatial = spatial,
-                simAtmos = simAtmos,
-                equalizer = equalizer,
                 transition = transition,
-                loudness = loudness,
+                blendTrim = blendTrim,
                 isolateLegacy = true,
             )
             return PrecisionAudioSink(
@@ -9228,21 +9175,13 @@ class PlaybackService : MediaLibraryService() {
         activeFilter = transitionFilterA
         spareFilter = transitionFilterB
         val newActive = buildPlayer(
-            singProcessorA,
-            spatialAudioProcessorA,
-            simAtmosProcessorA,
-            equalizerProcessorA,
             transitionFilterA,
-            loudnessA,
+            blendTrimA,
             ownsSession = true,
         )
         val newSpare = buildPlayer(
-            singProcessorB,
-            spatialAudioProcessorB,
-            simAtmosProcessorB,
-            equalizerProcessorB,
             transitionFilterB,
-            loudnessB,
+            blendTrimB,
             ownsSession = false,
         )
         player = newActive
@@ -9253,16 +9192,8 @@ class PlaybackService : MediaLibraryService() {
         applySettings(newSpare)
         newActive.repeatMode = repeatMode
         newActive.shuffleModeEnabled = shuffleMode
-        applyEqualizer()
-        applySpatialAudioEnabled()
-        applySimulatedAtmosEnabled()
         if (items.isNotEmpty()) {
             newActive.setMediaItems(items, index.coerceIn(items.indices), position)
-            // By hand, because the listener is attached below this: the
-            // transition `setMediaItems` fires lands before anything is
-            // listening, so the ordinary setup path in [onTrackBecameCurrent]
-            // never runs for the track the rebuild resumes on.
-            setupLoudness(items.getOrNull(index.coerceIn(items.indices))?.mediaId)
         }
         newActive.addListener(playbackListener)
         newActive.addAnalyticsListener(formatListener)
@@ -9730,25 +9661,6 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         scope.launch {
-            AppSettings.spatialAudio.collect { applySpatialAudioEnabled() }
-        }
-        scope.launch {
-            // A coroutine of its own, not a second line in the one above:
-            // `collect` on a StateFlow never returns, so a second collector
-            // stacked behind the first would never run and the switch would
-            // only take effect on the next track transition.
-            AppSettings.simulatedAtmos.collect { applySimulatedAtmosEnabled() }
-        }
-        scope.launch {
-            AppSettings.singLevel.collect { applySingLevel() }
-        }
-        scope.launch {
-            AppSettings.singMethod.collect { method ->
-                singProcessorA.setMethod(method)
-                singProcessorB.setMethod(method)
-            }
-        }
-        scope.launch {
             // Edge-triggered: the work is only wanted on the edges, and only
             // in one direction now.
             //
@@ -9769,14 +9681,7 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         scope.launch {
-            AppSettings.loudnessNormalization.collect {
-                setupLoudness(player?.currentMediaItem?.mediaId)
-            }
-        }
-        scope.launch {
             AppSettings.audiophileAudioState.collect {
-                replayGainSamples.clear()
-                setupLoudness(player?.currentMediaItem?.mediaId)
                 player?.let { active -> setSessionOwner(active, owns = true) }
                 spare?.let { idle -> setSessionOwner(idle, owns = false) }
                 // MusicFX toggled: offer or withdraw the effect session now.
@@ -9784,103 +9689,6 @@ class PlaybackService : MediaLibraryService() {
                 player?.let { active -> applySilenceGap(active) }
             }
         }
-        scope.launch {
-            // Same route the player's output caption reads, so "on speaker"
-            // means the same thing here as there.
-            combine(
-                AppSettings.loudnessOffOnSpeaker,
-                AudioOutputStatus.current.map { it.routeKind == AudioRouting.Kind.PHONE }.distinctUntilChanged(),
-            ) { off, onSpeaker -> off && onSpeaker }
-                .distinctUntilChanged()
-                .drop(1)
-                .collect { setupLoudness(player?.currentMediaItem?.mediaId) }
-        }
-        scope.launch {
-            // Explicit <Any, _>: these flows have mixed element types, and
-            // letting the reified vararg combine() infer T lands on an
-            // intersection type. Nothing is read out of the array — the
-            // equaliser reads the settings it wants directly — because seven
-            // sources of one curve is seven chances to destructure them in the
-            // wrong order.
-            combine<Any, Unit>(
-                AppSettings.equalizerEnabled,
-                AppSettings.equalizerMode,
-                AppSettings.equalizerToneX,
-                AppSettings.equalizerToneY,
-                AppSettings.equalizerFocused,
-                AppSettings.equalizerBalance,
-                AppSettings.equalizerBands,
-            ) { }.collect { applyEqualizer() }
-        }
-    }
-
-    /**
-     * Renders the equaliser settings into a curve and hands it to both
-     * processors.
-     *
-     * Both, and not just the audible one, for the reason [applySettings] gives:
-     * the idle player is the one the next transition starts a song on, and a
-     * blend whose two halves were equalised differently would sweep the curve in
-     * over the crossfade.
-     *
-     * The curve is built here rather than in the processor because working out
-     * the make-up attenuation walks the whole response ([EqCurve]), and the
-     * audio thread is the one place that must not do that.
-     */
-    private fun applyEqualizer() {
-        val referenceOwnsBalance = AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER
-        if (referenceOwnsBalance) {
-            // PAWS already applies this exact balance in u21. Never apply it twice.
-            equalizerProcessorA.setTuning(false, manualCurve(EqualizerPreset.FLAT.bands), 0f)
-            equalizerProcessorB.setTuning(false, manualCurve(EqualizerPreset.FLAT.bands), 0f)
-            return
-        }
-        val enabled = AppSettings.equalizerEnabled.value
-        val curve = if (enabled) {
-            when (AppSettings.equalizerMode.value) {
-                EqualizerMode.DYNAMIC -> toneCurve(
-                    x = AppSettings.equalizerToneX.value,
-                    y = AppSettings.equalizerToneY.value,
-                    focused = AppSettings.equalizerFocused.value,
-                )
-                EqualizerMode.MANUAL -> manualCurve(AppSettings.equalizerBands.value)
-            }
-        } else {
-            manualCurve(EqualizerPreset.FLAT.bands)
-        }
-        val balance = AppSettings.equalizerBalance.value
-        val processorEnabled = enabled || balance != 0f
-        equalizerProcessorA.setTuning(processorEnabled, curve, balance)
-        equalizerProcessorB.setTuning(processorEnabled, curve, balance)
-    }
-
-    /**
-     * The effective spatial-audio state: the user's toggle, unless the
-     * active player's decoder is currently on a Dolby Atmos (E-AC-3 JOC)
-     * stream, in which case it's forced off. [activeTrackIsDolbyAtmos] only
-     * ever describes the active player — see [formatListener] — so both
-     * processors are kept in lockstep rather than tracking a role swap.
-     */
-    private fun applySpatialAudioEnabled() {
-        val enabled = AppSettings.spatialAudio.value && !activeTrackIsDolbyAtmos
-        spatialAudioProcessorA.enabled = enabled
-        spatialAudioProcessorB.enabled = enabled
-    }
-
-    /**
-     * Simulated Atmos is a pure widening effect on stereo; it is forced off
-     * while a real Dolby Atmos (E-AC-3 JOC) stream plays, same as spatial.
-     */
-    private fun applySimulatedAtmosEnabled() {
-        val enabled = AppSettings.simulatedAtmos.value && !activeTrackIsDolbyAtmos
-        simAtmosProcessorA.enabled = enabled
-        simAtmosProcessorB.enabled = enabled
-    }
-
-    private fun applySingLevel() {
-        val level = AppSettings.singLevel.value
-        singProcessorA.level = level
-        singProcessorB.level = level
     }
 
     /**
@@ -9962,99 +9770,6 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * The linear gain [LoudnessProcessor] applies to [mediaId]: YouTube's own
-     * normalization figure — see
-     * [com.music.bitchord.data.innertube.StreamResolver.loudnessDbFor] —
-     * bounded the way the platform effect this replaced was, or exactly 1 when
-     * nothing is known yet or the setting is off.
-     *
-     * Called on the audio thread, so it only reads things that are safe there:
-     * a StateFlow value and a ConcurrentHashMap.
-     *
-     * A track substituted to JioSaavn or an addon still carries a figure here
-     * as long as it was queued from YouTube, because [StreamResolver] resolves
-     * the YouTube stream alongside the substitute lookup rather than only when
-     * one fails — see [StreamResolver.loudnessDbFor]'s own doc.
-     */
-    private fun loudnessGainFor(mediaId: String): Float {
-        // PURE_BIT_PERFECT never levels the samples.
-        if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) return 1f
-        val base = replayGainSampleFor(mediaId)?.sampleGain
-            ?: loudnessGainMb(mediaId)?.let { 10.0.pow(it / 2000.0).toFloat() }
-            ?: 1f
-        val plan = dvcVolumePlan()
-        val state = AppSettings.audiophileAudioState.value.directVolumeControl
-        // DVC active removes the fixed -6 dB no-DVC headroom, which makes it
-        // louder. Volume Compensation restores that same attenuation so the
-        // switch does not change perceived level.
-        val compensation = if (plan.dvcActive && state.volumeCompensationEnabled) {
-            10.0.pow(state.noDvcHeadroomGainDb / 20.0).toFloat()
-        } else {
-            1f
-        }
-        return base * plan.headroomSampleGain * compensation
-    }
-
-    private fun dvcVolumePlan(): VolumePolicyPlan {
-        val state = AppSettings.audiophileAudioState.value.directVolumeControl
-        if (AppSettings.audioEngineMode.value != AudioEngineMode.UNIFIED_MASTER) {
-            return DvcVolumePolicy.plan(
-                route = PolicyOutputRoute.NON_BLUETOOTH,
-                settings = DvcSettings(requested = true),
-            )
-        }
-        val bluetooth = AudioOutputStatus.current.value.routeKind == AudioRouting.Kind.BLUETOOTH
-        return DvcVolumePolicy.plan(
-            route = if (bluetooth && state.noDvcForBluetoothAbsoluteVolume) {
-                PolicyOutputRoute.BLUETOOTH_A2DP
-            } else {
-                PolicyOutputRoute.NON_BLUETOOTH
-            },
-            probe = AbsoluteVolumeProbe(
-                supported = if (bluetooth) state.bluetoothAbsoluteVolumeEnabled else null,
-                enabled = if (bluetooth) state.bluetoothAbsoluteVolumeEnabled else null,
-            ),
-            settings = run {
-                // The playing output's own No DVC / No Headroom Gain Reduction.
-                val output = ActiveOutputProfile.current()
-                DvcSettings(
-                    requested = AppSettings.audioEngineMode.value == AudioEngineMode.UNIFIED_MASTER &&
-                        state.dvcEnabled && output?.noDvc != true,
-                    supported = true,
-                    noDvcHeadroomGainDb = if (output?.noHeadroomGain == true) 0.0 else state.noDvcHeadroomGainDb.toDouble(),
-                )
-            },
-        )
-    }
-
-    private fun replayGainSampleFor(mediaId: String): ReplayGainSample? {
-        val state = AppSettings.audiophileAudioState.value.replayGain
-        if (AppSettings.audioEngineMode.value != AudioEngineMode.UNIFIED_MASTER ||
-            state.mode == ReplayGainMode.OFF
-        ) return null
-        if (AppSettings.loudnessOffOnSpeaker.value &&
-            AudioOutputStatus.current.value.routeKind == AudioRouting.Kind.PHONE
-        ) return null
-        return replayGainSamples.computeIfAbsent(mediaId) { id ->
-            ReplayGainPolicy.sampleGain(
-                tags = replayGainTags[id] ?: ReplayGainTags(),
-                settings = ReplayGainSettings(
-                    enabled = true,
-                    source = when (state.source) {
-                        UiReplayGainSource.TRACK -> PolicyReplayGainSource.TRACK
-                        UiReplayGainSource.ALBUM -> PolicyReplayGainSource.ALBUM
-                        UiReplayGainSource.SMART -> PolicyReplayGainSource.SMART
-                    },
-                    preampDb = state.rgPreampDb.toDouble(),
-                    noTagPreampDb = state.noRgPreampDb.toDouble(),
-                    preventClipping = state.mode == ReplayGainMode.APPLY_GAIN_PREVENT_CLIPPING,
-                ),
-                albumPlayback = isContinuousAlbumPlayback(id),
-            )
-        }
-    }
-
-    /**
      * The song in one batch of a live station's timed ID3: TIT2 title, TPE1
      * artist, TALB album, the largest `artworkURL_<n>x` WXXX link and the
      * `com.apple.radio.adamid` PRIV id. Null when the batch names no song
@@ -10106,109 +9821,6 @@ class PlaybackService : MediaLibraryService() {
             artworkUrl = artwork,
             adamId = adamId,
         )
-    }
-
-    private fun Format.replayGainTags(): ReplayGainTags {
-        val values = mutableListOf<Pair<String, String?>>()
-        metadata?.let { tags ->
-            repeat(tags.length()) { index ->
-                when (val entry = tags[index]) {
-                    is VorbisComment -> values += entry.key to entry.value
-                    is TextInformationFrame -> {
-                        val key = entry.description?.takeIf { it.isNotBlank() } ?: entry.id
-                        values += key to entry.value
-                    }
-                    is CommentFrame -> values += entry.description to entry.text
-                }
-            }
-        }
-        return ReplayGainTagParser.parse(values)
-    }
-
-    private fun isContinuousAlbumPlayback(mediaId: String): Boolean {
-        val currentPlayer = player ?: return false
-        val index = currentPlayer.currentMediaItemIndex
-        if (index == C.INDEX_UNSET || currentPlayer.currentMediaItem?.mediaId != mediaId) return false
-        val album = currentPlayer.currentMediaItem?.mediaMetadata?.albumTitle?.toString()?.takeIf { it.isNotBlank() }
-            ?: return false
-        fun albumAt(candidate: Int): String? = if (candidate in 0 until currentPlayer.mediaItemCount) {
-            currentPlayer.getMediaItemAt(candidate).mediaMetadata.albumTitle?.toString()
-        } else {
-            null
-        }
-        return albumAt(index - 1) == album || albumAt(index + 1) == album
-    }
-
-    private fun loudnessGainMb(mediaId: String?): Int? {
-        if (!AppSettings.loudnessNormalization.value) return null
-        if (AppSettings.loudnessOffOnSpeaker.value &&
-            AudioOutputStatus.current.value.routeKind == AudioRouting.Kind.PHONE
-        ) return null
-        val id = mediaId?.takeIf { it.isNotBlank() } ?: return null
-        val loudnessDb = StreamResolver.loudnessDbFor(id) ?: return null
-        return (-loudnessDb * 100.0).roundToInt().coerceIn(MIN_LOUDNESS_GAIN_MB, MAX_LOUDNESS_GAIN_MB)
-    }
-
-    /**
-     * Points the session player's loudness stage at [mediaId] and the track
-     * queued after it, and publishes the figure for the pipeline readout.
-     *
-     * Only the session player's: the spare is pointed at its own track when a
-     * transition arms it — see [CrossfadeController]'s `onArmIncoming` — which
-     * is the whole point of the stage being per player.
-     */
-    private fun setupLoudness(mediaId: String?) {
-        val exoPlayer = player ?: return
-        activeLoudness().track(mediaId, nextMediaIdOf(exoPlayer))
-        publishLoudnessFor(mediaId)
-    }
-
-    /** The track [exoPlayer] will move onto gaplessly, if any. */
-    private fun nextMediaIdOf(exoPlayer: ExoPlayer): String? {
-        val next = exoPlayer.nextMediaItemIndex
-        if (next == C.INDEX_UNSET || next !in 0 until exoPlayer.mediaItemCount) return null
-        return exoPlayer.getMediaItemAt(next).mediaId
-    }
-
-    private fun publishLoudnessFor(mediaId: String?) {
-        val headroomDb = dvcVolumePlan().headroomGainDb.toFloat()
-        mediaId?.let(::replayGainSampleFor)?.let { sample ->
-            AudioOutputStatus.publishLoudness(
-                gainDb = sample.appliedGainDb.toFloat() + headroomDb,
-                // ReplayGain dB is not an integrated-LUFS measurement.
-                lufs = null,
-            )
-            return
-        }
-        val gainMb = loudnessGainMb(mediaId)
-        val lufs = mediaId?.takeIf { it.isNotBlank() }?.let(StreamResolver::loudnessDbFor)
-        when {
-            gainMb != null && lufs != null -> AudioOutputStatus.publishLoudness(
-                gainDb = gainMb / 100f + headroomDb,
-                lufs = lufs.toFloat(),
-            )
-            headroomDb != 0f -> AudioOutputStatus.publishLoudness(gainDb = headroomDb, lufs = null)
-            else -> AudioOutputStatus.publishLoudness(gainDb = null, lufs = null)
-        }
-    }
-
-    /**
-     * One re-read of the readout, a few seconds after a transition, for the
-     * track whose YouTube figure had not resolved yet when [setupLoudness]
-     * first ran — the substitute lookup that wins the race for a JioSaavn or
-     * addon track is often quicker than the YouTube walk running alongside it.
-     *
-     * Only the readout: the gain itself is read lazily by [LoudnessProcessor]
-     * and glides in on its own the moment the figure lands.
-     */
-    private fun scheduleLoudnessRetry(mediaId: String?) {
-        loudnessRetryJob?.cancel()
-        val id = mediaId?.takeIf { it.isNotBlank() } ?: return
-        if (StreamResolver.loudnessDbFor(id) != null) return
-        loudnessRetryJob = scope.launch {
-            delay(LOUDNESS_RETRY_MS)
-            if (player?.currentMediaItem?.mediaId == id) publishLoudnessFor(id)
-        }
     }
 
     // ---- Discord Rich Presence -------------------------------------------------
@@ -10516,7 +10128,6 @@ class PlaybackService : MediaLibraryService() {
         serviceLyrics = null
         cancelPrefetch()
         trackAnalyzer.release()
-        loudnessRetryJob?.cancel()
         // The YouTube Music history entry for whatever was playing, closed out
         // on the same terms as the ListenBrainz submit below: a swipe-away never
         // fires STATE_ENDED, and the tracker's own scope outlives this service,
@@ -12364,12 +11975,7 @@ class PlaybackService : MediaLibraryService() {
         /** How often played-seconds are sampled off the player. */
         const val PROGRESS_SAMPLE_MS = 5_000L
 
-        /** Bounds on a track's normalization gain, in millibels: the range the platform LoudnessEnhancer this replaced accepted. */
-        const val MIN_LOUDNESS_GAIN_MB = -1500
-        const val MAX_LOUDNESS_GAIN_MB = 300
 
-        /** How long [scheduleLoudnessRetry] waits for a still-resolving figure. */
-        const val LOUDNESS_RETRY_MS = 6_000L
 
         /**
          * How long a Discord teardown may spend clearing the presence before the
@@ -12424,8 +12030,8 @@ class PlaybackService : MediaLibraryService() {
          * How long a YouTube-queued track waits for the sources ranked above
          * YouTube before its own walk starts — see [resolveWithModulePriority].
          *
-         * Enough for the sources that answer in a round trip (JioSaavn
-         * measures ~0.4s) and for a warm module; short enough that a cold
+         * Enough for the sources that answer in a round trip (a quick
+         * addon measures ~0.4s) and for a warm module; short enough that a cold
          * module's 7-13s search still starts the track on YouTube and upgrades
          * under it. The wait ends early whenever the lookup does.
          */

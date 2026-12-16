@@ -467,19 +467,21 @@ private fun AppleShelfCarousel(
                 // card of every frame (see [fillUntilLoaded]).
                 val cardLoaded = remember(item.thumbnailUrl) { mutableStateOf(false) }
                 Column(
-                    modifier = Modifier.width(AppleTokens.ShelfCardWidth),
+                    // The whole card opens, its title and artist included.
+                    modifier = Modifier
+                        .width(AppleTokens.ShelfCardWidth)
+                        .longPressMenuClickable(
+                            onClick = { onItemClick(item, shelf.title) },
+                            onLongClick = onItemLongPress?.let { { it(item) } },
+                            enabled = item.videoId != null || item.browseId != null || item.externalUrl != null,
+                        ),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f)
                             .clip(RoundedCornerShape(AppleTokens.CornerMedium))
-                            .fillUntilLoaded(MaterialTheme.colorScheme.surfaceVariant) { cardLoaded.value }
-                            .longPressMenuClickable(
-                                onClick = { onItemClick(item, shelf.title) },
-                                onLongClick = onItemLongPress?.let { { it(item) } },
-                                enabled = item.videoId != null || item.browseId != null || item.externalUrl != null,
-                            ),
+                            .fillUntilLoaded(MaterialTheme.colorScheme.surfaceVariant) { cardLoaded.value },
                     ) {
                         AsyncImage(
                             model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
@@ -659,35 +661,47 @@ private fun AppleHeroCarousel(
                             .align(Alignment.BottomStart)
                             .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                     ) {
-                        if (item.badge.isNotBlank()) {
+                        // Playlists Made for You, Replay: the art carries the
+                        // name, so the card only says who is in it.
+                        if (item.cardNote.isNotBlank()) {
                             Text(
-                                text = item.badge,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                                color = Color.White.copy(alpha = 0.45f),
-                                maxLines = 1,
+                                text = item.cardNote,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp),
+                                color = Color.White,
+                                maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(bottom = 1.dp),
                             )
-                        }
-                        ExplicitTitleText(
-                            text = item.title,
-                            explicit = item.explicit,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = 15.sp,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                            ),
-                            color = Color.White,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (item.description.isNotBlank()) {
-                            Text(
-                                text = item.description,
-                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                                color = Color.White.copy(alpha = 0.8f),
+                        } else {
+                            if (item.badge.isNotBlank()) {
+                                Text(
+                                    text = item.badge,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                                    color = Color.White.copy(alpha = 0.45f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(bottom = 1.dp),
+                                )
+                            }
+                            ExplicitTitleText(
+                                text = item.title,
+                                explicit = item.explicit,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = 15.sp,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                                ),
+                                color = Color.White,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            if (item.description.isNotBlank()) {
+                                Text(
+                                    text = item.description,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                                    color = Color.White.copy(alpha = 0.8f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }

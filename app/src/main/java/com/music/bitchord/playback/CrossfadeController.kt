@@ -204,23 +204,6 @@ class CrossfadeController(
      */
     private val analysisProvisionalFor: (MediaItem) -> Boolean = { false },
     /**
-     * The track about to be loaded onto the standby player, announced at the
-     * moment [begin] arms rather than at the handoff.
-     *
-     * The timing is the entire point. Anything keyed to the *incoming* track
-     * that lives on the standby player's audio path has to be set before that
-     * player renders a frame, and the handoff happens after the incoming track
-     * is already audible. Loudness normalization is the case that motivated
-     * it: the standby's processor has to be told which song it is about to
-     * level, or it spends the first half of the blend applying the outgoing
-     * track's gain to the incoming one.
-     *
-     * Also given the media id of whatever follows the incoming track on the
-     * standby's queue, so that player's per-track state can follow it across
-     * a later gapless boundary without waiting on the service.
-     */
-    private val onArmIncoming: (MediaItem, String?) -> Unit = { _, _ -> },
-    /**
      * A smooth headroom trim for both players while two tracks overlap:
      * `1 / sqrt(incomingGain + outgoingGain)`, 1 otherwise.
      *
@@ -228,7 +211,7 @@ class CrossfadeController(
      * two loud masters peaking together pass full scale in the platform mixer
      * and are hard-clipped into a crackle. The trim holds that to 1.19 at a
      * cost of at most 1.5 dB mid-blend. A gain rather than a limiter on
-     * purpose — see [LoudnessProcessor].
+     * purpose — see [BlendTrimProcessor].
      */
     private val onBlendHeadroom: (Float) -> Unit = {},
     /**
@@ -1826,14 +1809,6 @@ class CrossfadeController(
         into.setPlaybackSpeed((AppSettings.playbackSpeed.value * incomingPlaybackRate).toFloat())
         into.volume = 0f
         into.setMediaItems(items, nextIndex, incomingCueTimeMs)
-        // Before `prepare`, so the standby's per-player audio state is right
-        // for the incoming track from its very first decoded frame rather than
-        // from the handoff, which is half a blend too late.
-        items.getOrNull(nextIndex)?.let { item ->
-            val after = into.nextMediaItemIndex
-            val afterId = if (after == C.INDEX_UNSET) null else items.getOrNull(after)?.mediaId
-            onArmIncoming(item, afterId)
-        }
         // Buffers without sounding. Started for real in [startFade].
         into.playWhenReady = false
         into.prepare()

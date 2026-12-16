@@ -51,6 +51,7 @@ void readConfig(JNIEnv *env, jdoubleArray array, Config *config) {
     config->limiterCeilingDb = next();
     config->limiterTruePeak = static_cast<int>(next());
     config->msebImpulse = next();
+    config->precision64 = static_cast<int>(next());
     const int bandCount = static_cast<int>(next());
     config->bandCount = bandCount < 0 ? 0 : (bandCount > auris::dsp::kMaxBands
                                                      ? auris::dsp::kMaxBands

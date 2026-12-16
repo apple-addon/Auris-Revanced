@@ -9,7 +9,6 @@ import com.music.bitchord.playback.usb.UsbRateSwitchSequence
 data class AudiophileAudioState(
     val qualityOptionsEnabled: Boolean = false,
     val crossfadeFadeGapless: CrossfadeFadeGaplessState = CrossfadeFadeGaplessState(),
-    val replayGain: ReplayGainState = ReplayGainState(),
     val audioFocus: AudioFocusState = AudioFocusState(),
     val equalizer: EqualizerSettingsState = EqualizerSettingsState(),
     val resampler: ResamplerSettingsState = ResamplerSettingsState(),
@@ -38,7 +37,6 @@ enum class AudiophileAudioPage {
     HOME,
     AUDIO_INFO,
     CROSSFADE_FADE_GAPLESS,
-    REPLAY_GAIN,
     AUDIO_FOCUS,
     EQUALIZER,
     RESAMPLER,
@@ -54,7 +52,6 @@ enum class AudiophileAudioPage {
 enum class AudiophileSettingsSection {
     QUALITY_OPTIONS,
     CROSSFADE_FADE_GAPLESS,
-    REPLAY_GAIN,
     AUDIO_FOCUS,
     EQUALIZER,
     RESAMPLER,
@@ -111,25 +108,6 @@ enum class ManualTrackChangeFading(val label: String) {
     NO_FADING("No fading"),
     SHORT_CROSSFADE("Short crossfade"),
     CROSSFADE("Crossfade"),
-}
-
-data class ReplayGainState(
-    val mode: ReplayGainMode = ReplayGainMode.APPLY_GAIN_PREVENT_CLIPPING,
-    val source: ReplayGainSource = ReplayGainSource.ALBUM,
-    val rgPreampDb: Float = 0f,
-    val noRgPreampDb: Float = 0f,
-)
-
-enum class ReplayGainMode(val label: String) {
-    OFF("No ReplayGain"),
-    APPLY_GAIN("Apply gain"),
-    APPLY_GAIN_PREVENT_CLIPPING("Apply gain / prevent clipping according to peak"),
-}
-
-enum class ReplayGainSource(val label: String) {
-    TRACK("Track"),
-    ALBUM("Album"),
-    SMART("Smart"),
 }
 
 data class AudioFocusState(
@@ -193,7 +171,7 @@ data class EqualizerSettingsState(
     /** Auto Save: edits are written back to the selected user preset. */
     val autoSave: Boolean = false,
     /** Smooth Equalizer/Tone Gains (dsp_border_gain), on by default. */
-    val smoothGains: Boolean = true,
+    val smoothGains: Boolean = false,
 )
 
 enum class EqValueLabels(val label: String) {
@@ -282,7 +260,7 @@ data class DirectVolumeControlState(
 )
 
 data class BitPerfectSettingsState(
-    val pipeline64Enabled: Boolean = false,
+    val pipeline64Enabled: Boolean = true,
     val followTrackSampleRate: Boolean = false,
     val dsdRemasteringEnabled: Boolean = false,
     val dsdRate: DsdRate = DsdRate.DSD64,

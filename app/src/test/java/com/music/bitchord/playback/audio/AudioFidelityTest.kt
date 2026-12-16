@@ -16,7 +16,6 @@ class AudioFidelityTest {
                 exclusiveUsbActive = true,
                 outputExact = true,
                 dspBypassed = true,
-                loudnessActive = true, // bypassed must win over the switch
                 equalizerActive = true,
             ),
         )
@@ -51,13 +50,12 @@ class AudioFidelityTest {
                 routeKind = AudioRouting.Kind.WIRED,
                 outputExact = true,
                 equalizerActive = true,
-                spatialActive = true,
             ),
         )
 
-        assertEquals(listOf("Equalizer", "Spatial audio"), result.activeEffects)
-        assertEquals(2, result.activeEffects.size)
-        assertEquals(100 - 12 - 8 - 8, result.score)
+        assertEquals(listOf("Equalizer or effects"), result.activeEffects)
+        assertEquals(1, result.activeEffects.size)
+        assertEquals(100 - 12 - 8, result.score)
         assertFalse(result.effectsBypassed)
     }
 
@@ -130,7 +128,6 @@ class AudioFidelityTest {
                 routeKind = AudioRouting.Kind.HDMI,
                 outputExact = false,
                 dspAvailable = false,
-                loudnessActive = true,
                 equalizerActive = true,
             ),
         )
@@ -203,7 +200,7 @@ class AudioFidelityTest {
         )
 
         assertFalse(result.deductions.any { it.label.contains("depth") })
-        assertTrue(result.deductions.any { it.label == "Equalizer" })
+        assertTrue(result.deductions.any { it.label == "Equalizer or effects" })
     }
 
     @Test

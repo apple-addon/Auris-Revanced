@@ -144,9 +144,6 @@
     <string name="download_wifi_only">Wi-Fi接続時のみダウンロード</string>
     <string name="auto_download_songs">新着曲を自動ダウンロード</string>
     <string name="auto_download_songs_subtitle">このプレイリストに追加された曲は自動でダウンロードされます。手動で削除したダウンロードは再取得されません。</string>
-    <string name="spatial_audio">空間オーディオ</string>
-    <string name="spatial_audio_subtitle">よりイマーシブな体験のためにステレオトラックを広げます</string>
-    <string name="spatial_audio_atmos_subtitle">この曲では一時停止中 — Dolby Atmosはすでに空間オーディオです</string>
     <string name="animated_cover_cellular">モバイルデータでアニメーションカバーを再生</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">よく聴いた曲、アーティスト、アルバム、ジャンル</string>
@@ -451,9 +448,6 @@
     <string name="sources_youtube_off">YouTube Music はオフです。自分のソースのみを使用し、どのソースにもない曲は再生されません。</string>
     <string name="sources_order_header">ソース（この順番で試行）</string>
     <string name="sources_quality_capped">この接続は「高音質」より低く設定されているため、ストリームはその上限に合わせてトランスコードされます。ダウンロードには影響しません。</string>
-    <string name="jiosaavn_mismatch_warning">曲の別バージョンに一致してしまうことがあります。自己責任で有効にしてください。</string>
-    <string name="enable_jiosaavn">JioSaavnを有効にしますか？</string>
-    <string name="enable_anyway">有効にする</string>
     <string name="sources_subtitle">音声の取得元と使用する順序</string>
     <string name="source_matching">ソースの照合</string>
     <string name="upgrade_length_slack">曲の長さの許容差</string>
@@ -807,19 +801,7 @@
     <string name="bit_perfect_subtitle">デコードしたサンプルをそのまま出力します。DSP・音量調整・クロスフェードは行いません。出力経路がソース形式を伝送できる必要があります。</string>
 
     <string name="prefer_usb_dac">USB DAC を優先</string>
-    <string name="loudness_normalization">音量の正規化</string>
-    <string name="loudness_normalization_subtitle">すべての曲を同じラウドネスにそろえます</string>
-    <string name="loudness_off_on_speaker">バイトフォンで無効化</string>
-    <string name="loudness_target">目標ラウドネス</string>
-    <string name="loudness_target_subtitle">小さめはヘッドホン向け、大きめは車やスマホのスピーカー向けです</string>
-    <string name="loudness_target_value">%1$s LUFS</string>
-    <string name="pipeline_loudness">ラウドネス</string>
-    <string name="pipeline_loudness_gain">ゲイン</string>
-    <string name="pipeline_loudness_measured">測定値</string>
     <string name="pipeline_bit_exact">ビットパーフェクト</string>
-    <string name="loudness_measuring">測定中…</string>
-    <string name="loudness_gain_db">%1$s dB</string>
-    <string name="loudness_lufs">%1$s LUFS</string>
 
     <string name="blur_unfocused_lyrics">フォーカスされていない歌詞をぼかす</string>
 
@@ -919,6 +901,7 @@
     </plurals>
 
     <string name="add_source">Add source</string>
+    <string name="provider_add_addon">アドオンを追加</string>
     <string name="add_addon">アドオンを追加</string>
 
     <string name="add_addon_detail">ホストしているかリンクを受け取ったアドオン サーバーを Appix に指定します</string>
@@ -1252,10 +1235,10 @@
     <string name="lossless_output_permission">Bluetoothコーデックを確認</string>
     <string name="lossless_output_permission_detail">付近のデバイスを許可すると、LDACまたはLHDCのヘッドホンでロスレス専用アドオンを使えます</string>
     <string name="cached_songs">キャッシュ済みの曲</string>
-    <string name="cached_songs_subtitle">曲キャッシュ内のYouTubeとJioSaavnの曲</string>
-    <string name="cached_songs_empty">キャッシュ済みの曲はまだありません。YouTubeやJioSaavnで再生した曲がここに表示されます。</string>
+    <string name="cached_songs_subtitle">曲キャッシュ内のYouTubeの曲</string>
+    <string name="cached_songs_empty">キャッシュ済みの曲はまだありません。YouTubeで再生した曲がここに表示されます。</string>
     <string name="show_cache_folder">キャッシュ済みの曲フォルダを表示</string>
-    <string name="show_cache_folder_subtitle">曲キャッシュに保存されたYouTubeとJioSaavnの曲のフォルダをライブラリに追加します</string>
+    <string name="show_cache_folder_subtitle">曲キャッシュに保存されたYouTubeの曲のフォルダをライブラリに追加します</string>
     <string name="song_cache_unlimited">無制限</string>
     <string name="song_cache_unlimited_subtitle">上限なし。キャッシュされた音声はストレージがいっぱいになるまで増え続けます。</string>
     <string name="clear_song_cache_title">曲キャッシュを消去しますか？</string>
@@ -1290,14 +1273,6 @@
     <string name="spotify_library_subtitle">あなたの Spotify プレイリスト</string>
     <string name="spotify_sign_in">Spotify でサインイン</string>
     <string name="spotify_track_unavailable">その曲は YouTube Music で見つかりません</string>
-    <string name="sing">Sing</string>
-    <string name="sing_title">Sing</string>
-    <string name="sing_subtitle">Turn the lead vocal down and sing over the track</string>
-    <string name="sing_level_percent">Vocals at %1$d%%</string>
-    <string name="sing_full_vocals">Full vocals</string>
-    <string name="sing_no_vocals">No vocals</string>
-    <string name="sing_duet_note">Halfway down keeps the backing vocals while the lead steps back — that middle is the duet mix.</string>
-    <string name="sing_turn_off">Turn off</string>
     <string name="on">On</string>
 
     <string name="ai_generated">AI 生成</string>
@@ -1341,8 +1316,6 @@
     <string name="rename_folder">フォルダー名を変更</string>
     <string name="delete_folder">フォルダーを削除</string>
     <string name="delete_folder_confirmation">「%1$s」を削除しますか？もう一度タップして確定してください。</string>
-    <string name="simulated_dolby_atmos">Simulated Dolby Atmos</string>
-    <string name="simulated_dolby_atmos_subtitle">Widens stereo into a simulated surround field (bass stays centered).</string>
     <string name="podcast_episodes_loading">Loading episodes…</string>
     <string name="podcast_episodes_empty">No episodes in this feed.</string>
     <string name="media_listened">Listened</string>
@@ -1412,12 +1385,6 @@
     <string name="announcement_ok">OK</string>
     <string name="announcement_learn_more">Learn More</string>
     <string name="offline_mode">Offline mode</string>
-    <string name="sing_method_original">Classic</string>
-    <string name="sing_method_band">Band</string>
-    <string name="sing_method_gate">Smart</string>
-    <string name="sing_method_original_note">The plain centre cut, from the first version. Fastest and cleanest on an old recording; takes the kick and snare with the vocal on anything modern.</string>
-    <string name="sing_method_band_note">Cuts only 150 Hz to 10 kHz and lets drum hits through. Leaves a faint thinning from the crossover phase.</string>
-    <string name="sing_method_gate_note">The same band, rebuilt as a true bandpass, with a voice detector that leaves instrumentals alone and side makeup that replaces the removed energy.</string>
     <string name="offline_mode_detected">No connection</string>
     <string name="offline_mode_subtitle">Play downloaded files only. Stays on until you turn it off.</string>
     <string name="seamless_quality_upgrades">Seamless quality upgrades</string>
@@ -1669,4 +1636,5 @@
     <string name="provider_combo_spotify_apple_subtitle">Spotifyのホーム、ページ、ラジオに、Apple Musicを優先した検索とApple Musicのライブラリ。</string>
     <string name="provider_combo_apple_subtitle">すべてApple Music：ホーム、ページ、ラジオ、検索、ライブラリ。SpotifyやYouTubeの検索結果から選んだ曲を除き、Apple Musicの曲だけを再生します。</string>
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
+    <string name="no_source_enabled">音楽ソースがオンになっていません。設定 &gt; 一般 &gt; ソースを開いてください。</string>
 </resources>

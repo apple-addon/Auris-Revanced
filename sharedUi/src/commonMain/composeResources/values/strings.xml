@@ -289,10 +289,6 @@
     <string name="member_since">Member since</string>
     <string name="import_spotify">Import Spotify</string>
     <string name="import_spotify_subtitle">From a playlist link</string>
-    <string name="sing_lyrics_button">Sing along, with vocals lowered</string>
-    <string name="spatial_audio_title">Spatial audio</string>
-    <string name="spatial_audio_on_subtitle">Stereo widening is on</string>
-    <string name="spatial_audio_off_subtitle">Widen stereo tracks for a more immersive feel</string>
     <string name="library_search_hint">Search this</string>
     <string name="library_empty_segment">Nothing here yet</string>
     <string name="home_load_more">Load more</string>

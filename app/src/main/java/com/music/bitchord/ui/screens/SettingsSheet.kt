@@ -402,6 +402,7 @@ fun SettingsScreen(
             ProviderSettings(
                 search = search,
                 sheets = sheets,
+                onSources = onSources,
             )
         }
         if (shows(SettingsCategory.APPEARANCE)) {

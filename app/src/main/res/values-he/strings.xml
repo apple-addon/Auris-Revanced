@@ -151,9 +151,6 @@
     <string name="download_wifi_only">הורדה ב-Wi-Fi בלבד</string>
     <string name="auto_download_songs">הורדה אוטומטית של שירים חדשים</string>
     <string name="auto_download_songs_subtitle">שירים שנוספים לרשימת ההשמעה מורדים מעצמם. שיר שמוחק בעצמך לא יישלף שוב.</string>
-    <string name="spatial_audio">אודיו מרחבי</string>
-    <string name="spatial_audio_subtitle">מרחיב רצועות סטריאו לתחושה סוחפת יותר</string>
-    <string name="spatial_audio_atmos_subtitle">מושהה עבור הרצועה הזו — Dolby Atmos כבר מרחבי</string>
     <string name="animated_cover_cellular">הפעלת עטיפה מונפשת ברשת הסלולרית</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">השירים, האמנים, האלבומים והז\'אנרים המובילים שלך</string>
@@ -430,9 +427,6 @@
     <string name="sources_youtube_off">YouTube Music מושבת. משתמשים רק במקורות שלך, ושיר שאין באף אחד מהם לא יופעל.</string>
     <string name="sources_order_header">מקורות, נוסו בסדר זה</string>
     <string name="sources_quality_capped">חיבור זה מוגדר מתחת לאיכות גבוהה, ולכן השידורים מומרים כדי להתאים למגבלה. הורדות אינן מושפעות.</string>
-    <string name="jiosaavn_mismatch_warning">עלול להתאים גרסה שגויה של שיר. ההפעלה על אחריותכם.</string>
-    <string name="enable_jiosaavn">להפעיל את JioSaavn?</string>
-    <string name="enable_anyway">להפעיל בכל זאת</string>
     <string name="sources_subtitle">מאיפה מגיע האודיו והסדר שבו נעשה שימוש</string>
     <string name="source_matching">התאמת מקורות</string>
     <string name="upgrade_length_slack">סבילות אורך רצועה</string>
@@ -803,6 +797,7 @@
     <string name="add_account">הוסף חשבון</string>
 
     <string name="add_source">Add source</string>
+    <string name="provider_add_addon">הוסף תוסף</string>
     <string name="add_addon">הוסף תוסף</string>
 
     <string name="add_addon_detail">חבר את Appix לשרת תוספים</string>
@@ -899,19 +894,7 @@
     <string name="playlist_action">פלייליסט</string>
 
     <string name="prefer_usb_dac">העדף USB DAC</string>
-    <string name="loudness_normalization">נרמול עוצמה</string>
-    <string name="loudness_normalization_subtitle">מביא כל רצועה לאותה עוצמה נשמעת</string>
-    <string name="loudness_off_on_speaker">השבתה ברמקול הטלפון</string>
-    <string name="loudness_target">עוצמת יעד</string>
-    <string name="loudness_target_subtitle">שקט יותר מתאים לאוזניות; חזק יותר לרכב או לרמקול הטלפון</string>
-    <string name="loudness_target_value">%1$s LUFS</string>
-    <string name="pipeline_loudness">עוצמה</string>
-    <string name="pipeline_loudness_gain">הגבר</string>
-    <string name="pipeline_loudness_measured">נמדד</string>
     <string name="pipeline_bit_exact">זהה ברמת הביט</string>
-    <string name="loudness_measuring">מודד…</string>
-    <string name="loudness_gain_db">%1$s dB</string>
-    <string name="loudness_lufs">%1$s LUFS</string>
 
     <string name="profile_unavailable">אין עדיין פרופיל מחובר זמין בדף זה.</string>
 
@@ -1279,10 +1262,10 @@
     <string name="lossless_output_permission">בדיקת קודק Bluetooth</string>
     <string name="lossless_output_permission_detail">אפשרו מכשירים בקרבת מקום כדי שאוזניות LDAC או LHDC יפתחו תוספים ללא אובדן</string>
     <string name="cached_songs">שירים במטמון</string>
-    <string name="cached_songs_subtitle">שירים מ-YouTube ומ-JioSaavn במטמון השירים</string>
-    <string name="cached_songs_empty">אין עדיין שירים במטמון. שירים שתנגן מ-YouTube או מ-JioSaavn יופיעו כאן.</string>
+    <string name="cached_songs_subtitle">שירים מ-YouTube במטמון השירים</string>
+    <string name="cached_songs_empty">אין עדיין שירים במטמון. שירים שתנגן מ-YouTube יופיעו כאן.</string>
     <string name="show_cache_folder">הצג תיקיית שירים במטמון</string>
-    <string name="show_cache_folder_subtitle">מוסיף לספרייה תיקייה עם שירי YouTube ו-JioSaavn שנשמרו במטמון</string>
+    <string name="show_cache_folder_subtitle">מוסיף לספרייה תיקייה עם שירי YouTube שנשמרו במטמון</string>
     <string name="song_cache_unlimited">ללא הגבלה</string>
     <string name="song_cache_unlimited_subtitle">אין מגבלה. האודיו במטמון יכול לגדול עד שהאחסון יתמלא.</string>
     <string name="clear_song_cache_title">לנקות את מטמון השירים?</string>
@@ -1317,14 +1300,6 @@
     <string name="spotify_library_subtitle">הפלייליסטים שלכם ב-Spotify</string>
     <string name="spotify_sign_in">התחברות עם Spotify</string>
     <string name="spotify_track_unavailable">לא נמצא שיר כזה ב-YouTube Music</string>
-    <string name="sing">Sing</string>
-    <string name="sing_title">Sing</string>
-    <string name="sing_subtitle">Turn the lead vocal down and sing over the track</string>
-    <string name="sing_level_percent">Vocals at %1$d%%</string>
-    <string name="sing_full_vocals">Full vocals</string>
-    <string name="sing_no_vocals">No vocals</string>
-    <string name="sing_duet_note">Halfway down keeps the backing vocals while the lead steps back — that middle is the duet mix.</string>
-    <string name="sing_turn_off">Turn off</string>
     <string name="on">On</string>
 
     <string name="ai_generated">נוצר ב-AI</string>
@@ -1368,8 +1343,6 @@
     <string name="rename_folder">שניית שם התיקייה</string>
     <string name="delete_folder">מחיקת תיקייה</string>
     <string name="delete_folder_confirmation">למחוק את „%1$s”? הקש שוב כדי לאשר.</string>
-    <string name="simulated_dolby_atmos">Simulated Dolby Atmos</string>
-    <string name="simulated_dolby_atmos_subtitle">Widens stereo into a simulated surround field (bass stays centered).</string>
     <string name="podcast_episodes_loading">Loading episodes…</string>
     <string name="podcast_episodes_empty">No episodes in this feed.</string>
     <string name="media_listened">Listened</string>
@@ -1439,12 +1412,6 @@
     <string name="announcement_ok">OK</string>
     <string name="announcement_learn_more">Learn More</string>
     <string name="offline_mode">Offline mode</string>
-    <string name="sing_method_original">Classic</string>
-    <string name="sing_method_band">Band</string>
-    <string name="sing_method_gate">Smart</string>
-    <string name="sing_method_original_note">The plain centre cut, from the first version. Fastest and cleanest on an old recording; takes the kick and snare with the vocal on anything modern.</string>
-    <string name="sing_method_band_note">Cuts only 150 Hz to 10 kHz and lets drum hits through. Leaves a faint thinning from the crossover phase.</string>
-    <string name="sing_method_gate_note">The same band, rebuilt as a true bandpass, with a voice detector that leaves instrumentals alone and side makeup that replaces the removed energy.</string>
     <string name="offline_mode_detected">No connection</string>
     <string name="offline_mode_subtitle">Play downloaded files only. Stays on until you turn it off.</string>
     <string name="seamless_quality_upgrades">Seamless quality upgrades</string>
@@ -1696,4 +1663,5 @@
     <string name="provider_combo_spotify_apple_subtitle">דף הבית, הדפים והרדיו של Spotify, עם חיפוש Apple Music תחילה וספריית Apple Music.</string>
     <string name="provider_combo_apple_subtitle">Apple Music בכל מקום: דף הבית, דפים, רדיו, חיפוש וספרייה. מנגן רק שירים מ-Apple Music, מלבד מה שנבחר מתוצאות החיפוש של Spotify או YouTube.</string>
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
+    <string name="no_source_enabled">אף מקור מוזיקה אינו פעיל. עברו אל הגדרות &gt; כללי &gt; מקורות.</string>
 </resources>

@@ -1,20 +1,12 @@
 package com.music.bitchord.ui.audio
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
@@ -33,8 +25,6 @@ internal fun PlaybackBasicsSettings(
 ) {
     val offlineOn by AppSettings.offlineMode.collectAsStateWithLifecycle()
     val detectedOffline by AppSettings.effectiveOffline.collectAsStateWithLifecycle()
-    val loudness by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
-    val loudnessSpeaker by AppSettings.loudnessOffOnSpeaker.collectAsStateWithLifecycle()
     val seamless by AppSettings.seamlessQualityUpgrade.collectAsStateWithLifecycle()
     val autoUpgrade by AppSettings.effectiveAutoUpgradeLocalStorage.collectAsStateWithLifecycle()
     val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
@@ -75,23 +65,6 @@ internal fun PlaybackBasicsSettings(
             onClick = { AppSettings.setOfflineMode(!offlineOn) },
             trailing = {
                 Switch(checked = offlineOn, onCheckedChange = AppSettings::setOfflineMode)
-            },
-        )
-        com.music.bitchord.ui.screens.RowDivider()
-        com.music.bitchord.ui.screens.SettingsRow(
-            title = stringResource(R.string.loudness_normalization),
-            subtitle = stringResource(R.string.loudness_normalization_subtitle),
-            onClick = { AppSettings.setLoudnessNormalization(!loudness) },
-            trailing = {
-                Switch(checked = loudness, onCheckedChange = AppSettings::setLoudnessNormalization)
-            },
-        )
-        com.music.bitchord.ui.screens.RowDivider()
-        com.music.bitchord.ui.screens.SettingsRow(
-            title = stringResource(R.string.loudness_off_on_speaker),
-            onClick = { AppSettings.setLoudnessOffOnSpeaker(!loudnessSpeaker) },
-            trailing = {
-                Switch(checked = loudnessSpeaker, onCheckedChange = AppSettings::setLoudnessOffOnSpeaker)
             },
         )
         com.music.bitchord.ui.screens.RowDivider()

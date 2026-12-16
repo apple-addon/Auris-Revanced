@@ -4,6 +4,9 @@ import com.music.bitchord.ui.components.AppleChrome
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.rounded.MoreVert
@@ -482,17 +485,15 @@ fun TopBarAccountButton(
     onSwipeProfile: ((forward: Boolean) -> Boolean)? = null,
     modifier: Modifier = Modifier,
     /**
-     * Under Apple's look: Apple Music 7.0.3's "More Options" button instead
-     * of the photo, opening its two-item menu, Settings and Account.
+     * The three dots instead of the photo: where the button is, for the glass
+     * menu (Settings, Providers) to hang from.
      */
-    onSettings: (() -> Unit)? = null,
-    /** The menu's second item, Providers: Settings at the provider page. */
-    onProviders: (() -> Unit)? = null,
+    onMore: ((IntRect) -> Unit)? = null,
 ) {
     // Every look gets the ⋮ menu now, not only Apple's: the photo button sat
     // on the sign-in tile and opened a sheet of account rows (2026-12-15, user).
-    if (onSettings != null) {
-        AppleMoreOptionsButton(onSettings = onSettings, onProviders = onProviders ?: onClick, modifier = modifier)
+    if (onMore != null) {
+        AppleMoreOptionsButton(onOpen = onMore, modifier = modifier)
         return
     }
     val translation = remember { Animatable(0f) }
@@ -549,47 +550,30 @@ fun TopBarAccountButton(
     }
 }
 
+/** The three dots. The menu itself is drawn over the page, in glass; see `MoreMenu`. */
 @Composable
-private fun AppleMoreOptionsButton(
-    onSettings: () -> Unit,
-    onProviders: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var open by remember { mutableStateOf(false) }
-    Box(modifier) {
-        IconButton(onClick = { open = true }) {
-            Icon(
-                Icons.Rounded.MoreVert,
-                contentDescription = "More Options",
-                tint = MaterialTheme.colorScheme.onSurface,
+private fun AppleMoreOptionsButton(onOpen: (IntRect) -> Unit, modifier: Modifier = Modifier) {
+    val place = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    IconButton(
+        onClick = {
+            val at = place[0]?.takeIf { it.isAttached }
+            val corner = at?.positionInRoot() ?: androidx.compose.ui.geometry.Offset.Zero
+            onOpen(
+                IntRect(
+                    corner.x.toInt(),
+                    corner.y.toInt(),
+                    corner.x.toInt() + (at?.size?.width ?: 0),
+                    corner.y.toInt() + (at?.size?.height ?: 0),
+                ),
             )
-        }
-        androidx.compose.material3.DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = Color(0xFF2C2C2E),
-        ) {
-            listOf(
-                stringResource(R.string.settings) to onSettings,
-                stringResource(R.string.settings_category_provider) to onProviders,
-            ).forEach { (label, action) ->
-                androidx.compose.material3.DropdownMenuItem(
-                    text = {
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
-                            color = Color.White,
-                        )
-                    },
-                    onClick = {
-                        open = false
-                        action()
-                    },
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                )
-            }
-        }
+        },
+        modifier = modifier.onGloballyPositioned { place[0] = it },
+    ) {
+        Icon(
+            Icons.Rounded.MoreVert,
+            contentDescription = "More Options",
+            tint = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 

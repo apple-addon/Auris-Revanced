@@ -21,9 +21,11 @@ import com.music.bitchord.ui.graphics.forPixelAccess
 import com.music.bitchord.ui.graphics.paletteSwatches
 import com.music.bitchord.ui.graphics.toImageBitmap
 import coil3.SingletonImageLoader
+import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import com.music.bitchord.data.model.CARD_ART_PX
+import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.ui.player.DefaultNowPlayingPalette
 import com.music.bitchord.ui.player.NowPlayingPalette
@@ -177,13 +179,23 @@ private fun rememberArtworkSeed(imageUrl: String?, artPx: Int): Seed? {
                     seed = cached
                     return@withLock
                 }
-                val request = ImageRequest.Builder(context)
-                    .data(imageUrl.artworkAt(artPx))
-                    .size(PALETTE_PX)
-                    .forPixelAccess()
-                    .build()
-                val result = SingletonImageLoader.get(context).execute(request)
-                val bitmap = (result as? SuccessResult)?.image?.toImageBitmap() ?: return@withLock
+                val loader = SingletonImageLoader.get(context)
+                suspend fun read(url: String?, download: Boolean) = loader.execute(
+                    ImageRequest.Builder(context)
+                        .data(url)
+                        .size(PALETTE_PX)
+                        .forPixelAccess()
+                        .apply { if (!download) networkCachePolicy(CachePolicy.DISABLED) }
+                        .build(),
+                ) as? SuccessResult
+                // Any size the phone already holds will do: the picture is
+                // read at PALETTE_PX, and a download is what takes the time.
+                val asked = imageUrl.artworkAt(artPx)
+                val result = listOf(asked, imageUrl.artworkAt(ROW_ART_PX), imageUrl.artworkAt(CARD_ART_PX))
+                    .distinct()
+                    .firstNotNullOfOrNull { read(it, download = false) }
+                    ?: read(asked, download = true)
+                val bitmap = result?.image?.toImageBitmap() ?: return@withLock
                 val found = withContext(Dispatchers.Default) { seedOf(bitmap) } ?: return@withLock
                 seedCache[imageUrl] = found
                 seed = found

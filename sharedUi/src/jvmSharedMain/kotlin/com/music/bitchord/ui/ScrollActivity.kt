@@ -74,3 +74,39 @@ object ChromeInsets {
     var topPx by mutableIntStateOf(0)
     var bottomPx by mutableIntStateOf(0)
 }
+
+/**
+ * Whether something made of glass lies over the whole page: a held item's
+ * menu, the sort menu, the menu behind the three dots.
+ *
+ * Moving covers play beneath the window ([ChromeInsets]), where no blur can
+ * reach them: they went on playing, sharp, through the blurred page and its
+ * menu. While anything holds this they show their still instead, which is part
+ * of the page and blurs with it. Main thread only.
+ */
+object MotionCovers {
+    private val holders = HashSet<Any>()
+
+    var covered by androidx.compose.runtime.mutableStateOf(false)
+        private set
+
+    fun hold(key: Any) {
+        holders += key
+        covered = true
+    }
+
+    fun release(key: Any) {
+        holders -= key
+        covered = holders.isNotEmpty()
+    }
+}
+
+/** Keeps moving covers still for as long as this is composed; see [MotionCovers]. */
+@androidx.compose.runtime.Composable
+fun HoldMotionCovers() {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val key = Any()
+        MotionCovers.hold(key)
+        onDispose { MotionCovers.release(key) }
+    }
+}

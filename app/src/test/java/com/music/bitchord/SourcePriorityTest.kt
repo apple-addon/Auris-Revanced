@@ -75,15 +75,13 @@ class SourcePriorityTest {
      * They used not to be: High excluded every source that could serve
      * lossless, which is every addon, and Medium and Low excluded everything
      * that was not YouTube. So an addon — the kind of source this app is
-     * built around — was outranked by JioSaavn on the one rung where
-     * JioSaavn was allowed to answer at all.
+     * built around — was shut out of rungs it could serve.
      */
     @Test
     fun `an addon is eligible on every rung that pays for a copy`() {
         for (rung in listOf(AudioQuality.DOLBY, AudioQuality.LOSSLESS, AudioQuality.HIGH, AudioQuality.MEDIUM)) {
             assertTrue("$rung permits an addon", rung.permits(SourceKind.ADDON))
             assertTrue("$rung permits a custom module", rung.permits(SourceKind.CUSTOM_MODULE))
-            assertTrue("$rung permits JioSaavn", rung.permits(SourceKind.JIOSAAVN))
             assertTrue("$rung permits YouTube", rung.permits(SourceKind.YOUTUBE))
         }
     }
@@ -98,7 +96,6 @@ class SourcePriorityTest {
         assertTrue(AudioQuality.LOW.permits(SourceKind.YOUTUBE))
         assertFalse(AudioQuality.LOW.permits(SourceKind.ADDON))
         assertFalse(AudioQuality.LOW.permits(SourceKind.CUSTOM_MODULE))
-        assertFalse(AudioQuality.LOW.permits(SourceKind.JIOSAAVN))
     }
 
     /** The order the list says: what the user added first, YouTube last. */
@@ -106,8 +103,7 @@ class SourcePriorityTest {
     fun `the sources a user added come first, with YouTube last`() {
         assertEquals(SourceKind.USER_ADDED, SourceKind.ADDON.rank)
         assertEquals(SourceKind.USER_ADDED, SourceKind.CUSTOM_MODULE.rank)
-        assertTrue(SourceKind.ADDON.rank < SourceKind.JIOSAAVN.rank)
-        assertTrue(SourceKind.JIOSAAVN.rank < SourceKind.YOUTUBE.rank)
+        assertTrue(SourceKind.ADDON.rank < SourceKind.YOUTUBE.rank)
     }
 
     // ── One track, one copy ──────────────────────────────────────────────────

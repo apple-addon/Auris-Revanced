@@ -68,6 +68,10 @@ struct Config {
     int limiterTruePeak = 0;
 
     double msebImpulse = 0.0;  // -1..1
+
+    // 1 = every stage in 64-bit double. 0 = float filter memory, with the
+    // signal rounded to float between stages.
+    int precision64 = 1;
 };
 
 struct Telemetry {
@@ -130,6 +134,8 @@ private:
     void computeBandCoefficients();
     void smoothControls();
     void processSample(double &left, double &right);
+    template <typename Real>
+    void processBands(double &left, double &right);
     void processReverb(double &left, double &right);
     void processCompressor(double &left, double &right);
     void processLimiter(double &left, double &right);

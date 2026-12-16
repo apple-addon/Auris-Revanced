@@ -636,8 +636,8 @@ private fun OutputDeviceProcessingSection(
             subtitle = if (control == OutputControlProfile.CHROMECAST) {
                 "DVC not supported"
             } else {
-                "Disable Direct Volume Control (DVC) for this output/device. Disabling DVC may be required " +
-                    "for Hi-Res and other advanced output options to work"
+                "Disable Direct Volume Control (DVC) for this output/device: the song is lowered to make " +
+                    "room for equalizer boosts"
             },
             checked = profile.noDvc,
             enabled = control != OutputControlProfile.CHROMECAST,

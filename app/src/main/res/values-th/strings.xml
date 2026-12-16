@@ -156,9 +156,6 @@
     <string name="convert_to_video">แปลงเป็นวิดีโอ</string>
     <string name="converting_to_audio">กำลังแปลงเป็นเสียง…</string>
     <string name="revert_to_original">กลับไปใช้ต้นฉบับ</string>
-    <string name="spatial_audio">เสียงเชิงพื้นที่</string>
-    <string name="spatial_audio_subtitle">ขยายแทร็กสเตอริโอให้ดื่มด่ำยิ่งขึ้น</string>
-    <string name="spatial_audio_atmos_subtitle">หยุดไว้สำหรับแทร็กนี้ — Dolby Atmos เป็นเสียงรอบทิศทางอยู่แล้ว</string>
     <string name="animated_cover_cellular">เล่นปกเคลื่อนไหวผ่านเน็ตมือถือ</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">เพลง ศิลปิน อัลบั้ม และแนวเพลงยอดนิยมของคุณ</string>
@@ -481,9 +478,6 @@
     <string name="sources_youtube_off">YouTube Music ถูกปิดอยู่ ระบบจะใช้เฉพาะแหล่งของคุณเท่านั้น และเพลงที่ไม่มีในแหล่งใดเลยจะไม่เล่น</string>
     <string name="sources_order_header">แหล่งข้อมูล เรียงตามลำดับที่ลอง</string>
     <string name="sources_quality_capped">การเชื่อมต่อนี้ตั้งไว้ต่ำกว่าคุณภาพสูง สตรีมจึงถูกแปลงให้พอดีกับขีดจำกัดนั้น การดาวน์โหลดไม่ได้รับผลกระทบ</string>
-    <string name="jiosaavn_mismatch_warning">อาจจับคู่กับเพลงผิดเวอร์ชัน เปิดใช้โดยยอมรับความเสี่ยงเอง</string>
-    <string name="enable_jiosaavn">เปิดใช้ JioSaavn หรือไม่</string>
-    <string name="enable_anyway">เปิดใช้ต่อไป</string>
     <string name="sources_subtitle">เสียงมาจากที่ใดและลำดับที่ใช้</string>
     <string name="source_matching">การจับคู่แหล่งที่มา</string>
     <string name="upgrade_length_slack">ค่าคลาดเคลื่อนของความยาวแทร็ก</string>
@@ -959,6 +953,7 @@
     <string name="legacy_mesh_gradient_subtitle">Brings back the drifting colour blobs behind the player from v1.5</string>
 
     <string name="add_source">Add source</string>
+    <string name="provider_add_addon">เพิ่มส่วนเสริม</string>
     <string name="add_addon">Add an addon</string>
 
     <string name="add_addon_detail">Point Appix at an addon server you host or were given a link to</string>
@@ -1105,19 +1100,7 @@
 
 
     <string name="prefer_usb_dac">Prefer USB DAC</string>
-    <string name="loudness_normalization">ปรับระดับความดังให้เท่ากัน</string>
-    <string name="loudness_normalization_subtitle">ปรับทุกแทร็กให้ดังเท่ากัน</string>
-    <string name="loudness_off_on_speaker">ปิดบนลำโพงโทรศัพท์</string>
-    <string name="loudness_target">ความดังเป้าหมาย</string>
-    <string name="loudness_target_subtitle">เบาลงเหมาะกับหูฟัง ดังขึ้นเหมาะกับในรถหรือลำโพงโทรศัพท์</string>
-    <string name="loudness_target_value">%1$s LUFS</string>
-    <string name="pipeline_loudness">ความดัง</string>
-    <string name="pipeline_loudness_gain">เกน</string>
-    <string name="pipeline_loudness_measured">วัดได้</string>
     <string name="pipeline_bit_exact">บิตตรงต้นฉบับ</string>
-    <string name="loudness_measuring">กำลังวัด…</string>
-    <string name="loudness_gain_db">%1$s dB</string>
-    <string name="loudness_lufs">%1$s LUFS</string>
 
 
     <string name="blur_unfocused_lyrics">Blur unfocused lyrics</string>
@@ -1267,10 +1250,10 @@
     <string name="lossless_output_permission">ตรวจสอบตัวแปลงสัญญาณ Bluetooth</string>
     <string name="lossless_output_permission_detail">อนุญาตอุปกรณ์ใกล้เคียงเพื่อให้หูฟัง LDAC หรือ LHDC ปลดล็อกส่วนเสริมแบบ lossless</string>
     <string name="cached_songs">เพลงในแคช</string>
-    <string name="cached_songs_subtitle">เพลงจาก YouTube และ JioSaavn ในแคชเพลง</string>
-    <string name="cached_songs_empty">ยังไม่มีเพลงในแคช เพลงที่คุณเล่นจาก YouTube หรือ JioSaavn จะแสดงที่นี่</string>
+    <string name="cached_songs_subtitle">เพลงจาก YouTube ในแคชเพลง</string>
+    <string name="cached_songs_empty">ยังไม่มีเพลงในแคช เพลงที่คุณเล่นจาก YouTube จะแสดงที่นี่</string>
     <string name="show_cache_folder">แสดงโฟลเดอร์เพลงในแคช</string>
-    <string name="show_cache_folder_subtitle">เพิ่มโฟลเดอร์ในคลังเพลงที่มีเพลงจาก YouTube และ JioSaavn ที่เก็บไว้ในแคช</string>
+    <string name="show_cache_folder_subtitle">เพิ่มโฟลเดอร์ในคลังเพลงที่มีเพลงจาก YouTube ที่เก็บไว้ในแคช</string>
     <string name="song_cache_unlimited">ไม่จำกัด</string>
     <string name="song_cache_unlimited_subtitle">ไม่มีขีดจำกัด เสียงในแคชอาจเพิ่มขึ้นจนพื้นที่จัดเก็บเต็ม</string>
     <string name="clear_song_cache_title">ล้างแคชเพลงใช่ไหม</string>
@@ -1305,14 +1288,6 @@
     <string name="spotify_library_subtitle">เพลย์ลิสต์ Spotify ของคุณ</string>
     <string name="spotify_sign_in">ลงชื่อเข้าใช้ด้วย Spotify</string>
     <string name="spotify_track_unavailable">หาเพลงนั้นบน YouTube Music ไม่พบ</string>
-    <string name="sing">Sing</string>
-    <string name="sing_title">Sing</string>
-    <string name="sing_subtitle">Turn the lead vocal down and sing over the track</string>
-    <string name="sing_level_percent">Vocals at %1$d%%</string>
-    <string name="sing_full_vocals">Full vocals</string>
-    <string name="sing_no_vocals">No vocals</string>
-    <string name="sing_duet_note">Halfway down keeps the backing vocals while the lead steps back — that middle is the duet mix.</string>
-    <string name="sing_turn_off">Turn off</string>
     <string name="on">On</string>
 
     <string name="ai_generated">สร้างด้วย AI</string>
@@ -1356,8 +1331,6 @@
     <string name="rename_folder">เปลี่ยนชื่อโฟลเดอร์</string>
     <string name="delete_folder">ลบโฟลเดอร์</string>
     <string name="delete_folder_confirmation">ลบ “%1$s”? แตะอีกครั้งเพื่อยืนยัน</string>
-    <string name="simulated_dolby_atmos">Simulated Dolby Atmos</string>
-    <string name="simulated_dolby_atmos_subtitle">Widens stereo into a simulated surround field (bass stays centered).</string>
     <string name="podcast_episodes_loading">Loading episodes…</string>
     <string name="podcast_episodes_empty">No episodes in this feed.</string>
     <string name="media_listened">Listened</string>
@@ -1427,12 +1400,6 @@
     <string name="announcement_ok">OK</string>
     <string name="announcement_learn_more">Learn More</string>
     <string name="offline_mode">Offline mode</string>
-    <string name="sing_method_original">Classic</string>
-    <string name="sing_method_band">Band</string>
-    <string name="sing_method_gate">Smart</string>
-    <string name="sing_method_original_note">The plain centre cut, from the first version. Fastest and cleanest on an old recording; takes the kick and snare with the vocal on anything modern.</string>
-    <string name="sing_method_band_note">Cuts only 150 Hz to 10 kHz and lets drum hits through. Leaves a faint thinning from the crossover phase.</string>
-    <string name="sing_method_gate_note">The same band, rebuilt as a true bandpass, with a voice detector that leaves instrumentals alone and side makeup that replaces the removed energy.</string>
     <string name="offline_mode_detected">No connection</string>
     <string name="offline_mode_subtitle">Play downloaded files only. Stays on until you turn it off.</string>
     <string name="seamless_quality_upgrades">Seamless quality upgrades</string>
@@ -1684,4 +1651,5 @@
     <string name="provider_combo_spotify_apple_subtitle">หน้าแรก หน้าต่างๆ และวิทยุของ Spotify โดยค้นหาใน Apple Music ก่อน พร้อมคลัง Apple Music</string>
     <string name="provider_combo_apple_subtitle">Apple Music ทุกที่: หน้าแรก หน้าต่างๆ วิทยุ การค้นหา และคลัง เล่นเฉพาะเพลงจาก Apple Music ยกเว้นเพลงที่คุณเลือกจากผลการค้นหาของ Spotify หรือ YouTube</string>
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
+    <string name="no_source_enabled">ไม่ได้เปิดแหล่งเพลงใดไว้ ไปที่การตั้งค่า &gt; ทั่วไป &gt; แหล่งที่มา</string>
 </resources>

@@ -49,7 +49,6 @@ class AudiophileOutputRoutingTest {
             }
         }
         val original = AudiophileAudioState(
-            replayGain = ReplayGainState(source = ReplayGainSource.SMART),
             outputs = initialOutputs,
             outputDriver = OutputDriver.OPENSL_ES,
         )
@@ -72,7 +71,6 @@ class AudiophileOutputRoutingTest {
         assertTrue(selected.route(AudioOutputRouteId.AAUDIO).profiles.all { !it.enabled && it.noDvc })
         assertTrue(selected.route(AudioOutputRouteId.CHROMECAST).enabled)
         assertEquals(OutputConnectionStatus.CONNECTED, selected.route(AudioOutputRouteId.CHROMECAST).status)
-        assertEquals(original.replayGain, selected.replayGain)
     }
 
     @Test

@@ -1,16 +1,11 @@
 package com.music.bitchord.ui.audiophile
 
-import com.music.bitchord.ui.audio.components.AudioRotaryKnobRow
 import com.music.bitchord.ui.audio.components.AudioLeftBarCallout
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AudioEngineMode
@@ -162,66 +157,6 @@ private fun FadeLengthsSection(
             valueText = formatMilliseconds(settings.seekFadeLengthMs),
             enabled = !pure && settings.fadeOnSeek,
             onValueChange = callbacks.onSeekFadeLengthMsChange,
-        )
-    }
-}
-
-@Composable
-fun ReplayGainSettingsPage(
-    settings: ReplayGainState,
-    callbacks: ReplayGainCallbacks,
-    modifier: Modifier = Modifier,
-) {
-    AudiophilePageList(modifier = modifier.fillMaxSize()) {
-        item { ReplayGainModeSection(settings, callbacks) }
-        item { ReplayGainPreampSection(settings, callbacks) }
-        item { AudiophileRestoreButton(callbacks.onRestoreDefaults) }
-    }
-}
-
-@Composable
-private fun ReplayGainModeSection(settings: ReplayGainState, callbacks: ReplayGainCallbacks) {
-    AudiophileSection(title = "Replay Gain") {
-        AudiophileSelectionGroup(
-            label = "Mode",
-            options = ReplayGainMode.entries,
-            selected = settings.mode,
-            onSelect = callbacks.onModeChange,
-            optionLabel = ReplayGainMode::label,
-        )
-        AudiophileChoiceChips(
-            label = "Source",
-            options = ReplayGainSource.entries,
-            selected = settings.source,
-            onSelect = callbacks.onSourceChange,
-            optionLabel = ReplayGainSource::label,
-            enabled = settings.mode != ReplayGainMode.OFF,
-        )
-    }
-}
-
-@Composable
-private fun ReplayGainPreampSection(settings: ReplayGainState, callbacks: ReplayGainCallbacks) {
-    val enabled = settings.mode != ReplayGainMode.OFF
-    AudiophileSection(title = "Preamp") {
-        AudioRotaryKnobRow(
-            title = "RG preamp",
-            subtitle = "Applied to songs which contain Replay Gain information.",
-            value = settings.rgPreampDb,
-            valueRange = -15f..15f,
-            valueLabel = formatDb(settings.rgPreampDb),
-            enabled = enabled,
-            onValueChange = callbacks.onRgPreampDbChange,
-            onReset = { callbacks.onRgPreampDbChange(0f) },
-        )
-        AudioRotaryKnobRow(
-            title = "Preamp for songs without RG info",
-            value = settings.noRgPreampDb,
-            valueRange = -15f..15f,
-            valueLabel = formatDb(settings.noRgPreampDb),
-            enabled = enabled,
-            onValueChange = callbacks.onNoRgPreampDbChange,
-            onReset = { callbacks.onNoRgPreampDbChange(0f) },
         )
     }
 }

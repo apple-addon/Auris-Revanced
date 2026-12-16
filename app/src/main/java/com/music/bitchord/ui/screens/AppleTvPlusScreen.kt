@@ -846,6 +846,15 @@ private fun TvPlusCollectionPage(
             value = UiState.Error("The Apple Music addon is not signed in.")
             return@produceState
         }
+        // As it was last read, at once; the fresh answer below replaces it.
+        val kept = when (route) {
+            is TvPlusRoute.Shelf -> com.music.bitchord.data.apple.AppleCatalogue.keptTvPlus(handle.baseUrl, "shelf", route.id)
+            is TvPlusRoute.Room -> com.music.bitchord.data.apple.AppleCatalogue.keptTvPlus(handle.baseUrl, "room", route.id)
+            is TvPlusRoute.Section -> com.music.bitchord.data.apple.AppleCatalogue.keptTvPlus(handle.baseUrl, "section", route.id)
+            TvPlusRoute.All -> com.music.bitchord.data.apple.AppleCatalogue.keptTvPlus(handle.baseUrl, "all")
+            is TvPlusRoute.RoomShelf -> null
+        }
+        if (kept != null && kept.shelves.isNotEmpty()) value = UiState.Success(kept)
         val result = when (route) {
             is TvPlusRoute.Shelf -> com.music.bitchord.data.apple.AppleCatalogue.tvPlusShelf(handle.baseUrl, route.id)
             is TvPlusRoute.Room -> com.music.bitchord.data.apple.AppleCatalogue.tvPlusRoom(handle.baseUrl, route.id)
@@ -866,6 +875,7 @@ private fun TvPlusCollectionPage(
             }
         }
         result.onSuccess { TvPlusMemory.pages[route] = it }
+        if (result.isFailure && value is UiState.Success) return@produceState
         value = result.fold({ UiState.Success(it) }, { UiState.Error(it.message ?: "Apple TV+ could not be loaded.") })
     }
     // A section's later pages (the server sends 300 at a time), kept with

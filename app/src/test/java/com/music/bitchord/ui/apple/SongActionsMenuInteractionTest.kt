@@ -93,9 +93,7 @@ class SongActionsMenuInteractionTest {
     private val saveCoverArt get() = label(R.string.save_cover_art)
     private val copyLog get() = label(R.string.copy_log)
     private val lyricsOffset get() = label(R.string.lyrics_offset)
-    private val sing get() = label(R.string.sing)
     private val yourReplay get() = label(R.string.your_replay)
-    private val spatialAudio get() = label(R.string.spatial_audio)
     private val revertToOriginal get() = label(R.string.revert_to_original)
     private val removeFromPlaylist get() = label(R.string.remove_from_playlist)
     private val sleepTimer get() = label(R.string.sleep_timer)
@@ -113,9 +111,7 @@ class SongActionsMenuInteractionTest {
         var saveCoverArt = 0
         var copyLog = 0
         var lyricsOffset = 0
-        var sing = 0
         var replay = 0
-        var spatial = 0
         var revert = 0
         var albumId: String? = null
         var artistId: String? = null
@@ -160,10 +156,7 @@ class SongActionsMenuInteractionTest {
                         // have every optional row on screen at once.
                         onRollbackToOriginal = if (withPlayerRows) ({ ran.revert++ }) else null,
                         onLyricsOffset = if (withPlayerRows) ({ ran.lyricsOffset++ }) else null,
-                        onOpenSing = if (withPlayerRows) ({ ran.sing++ }) else null,
                         onOpenReplay = if (withPlayerRows) ({ ran.replay++ }) else null,
-                        spatialAudioOn = if (withPlayerRows) false else null,
-                        onToggleSpatialAudio = if (withPlayerRows) ({ ran.spatial++ }) else null,
                         onShare = { ran.share++ },
                         onSaveArtwork = { ran.saveCoverArt++ },
                         onCopyLog = if (withPlayerRows) ({ ran.copyLog++ }) else null,
@@ -230,9 +223,7 @@ class SongActionsMenuInteractionTest {
 
         compose.onNodeWithText(revertToOriginal).performClick()
         compose.onNodeWithText(lyricsOffset).performClick()
-        compose.onNodeWithText(sing).performClick()
         compose.onNodeWithText(yourReplay).performClick()
-        compose.onNodeWithText(spatialAudio).performClick()
         compose.onNodeWithText(share).performClick()
         compose.onNodeWithText(saveCoverArt).performClick()
         compose.onNodeWithText(copyLog).performClick()
@@ -240,9 +231,7 @@ class SongActionsMenuInteractionTest {
 
         assertEquals(1, ran.revert)
         assertEquals(1, ran.lyricsOffset)
-        assertEquals(1, ran.sing)
         assertEquals(1, ran.replay)
-        assertEquals(1, ran.spatial)
         assertEquals(1, ran.share)
         assertEquals(1, ran.saveCoverArt)
         assertEquals(1, ran.copyLog)
@@ -411,9 +400,7 @@ class SongActionsMenuInteractionTest {
         compose.onNodeWithText(removeFromPlaylist).assertDoesNotExist()
         compose.onNodeWithText(sleepTimer).assertDoesNotExist()
         compose.onNodeWithText(lyricsOffset).assertDoesNotExist()
-        compose.onNodeWithText(sing).assertDoesNotExist()
         compose.onNodeWithText(yourReplay).assertDoesNotExist()
-        compose.onNodeWithText(spatialAudio).assertDoesNotExist()
         compose.onNodeWithText(copyLog).assertDoesNotExist()
     }
 
@@ -440,9 +427,7 @@ class SongActionsMenuInteractionTest {
             openArtist,
             sleepTimer,
             lyricsOffset,
-            sing,
             yourReplay,
-            spatialAudio,
             share,
             saveCoverArt,
             copyLog,

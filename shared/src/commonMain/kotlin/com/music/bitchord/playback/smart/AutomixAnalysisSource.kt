@@ -3,7 +3,7 @@ package com.music.bitchord.playback.smart
 /**
  * The analysis-only request for YouTube's own Opus copy of a recording.
  *
- * Playback may deliberately use a source substitute (including JioSaavn) or a
+ * Playback may deliberately use a source substitute (such as an addon) or a
  * lossless upgrade, and those cache entries are not interchangeable with the
  * one this marker writes: asking for YouTube Opus explicitly keeps the bytes it
  * fetches separate from whatever the listener is hearing.
@@ -23,7 +23,7 @@ object AutomixAnalysisSource {
      * A normal `watch?v=` URI is allowed to reuse the source race already
      * pinned for audible playback. That is exactly the wrong thing for the
      * explicit Opus request: its independently cached copy must be YouTube
-     * Opus, even while playback is JioSaavn or a lossless upgrade.
+     * Opus, even while playback is an addon or a lossless upgrade.
      */
     fun opusUri(videoId: String): String = "bitchord://watch?v=$videoId&$OPUS_QUERY_PARAMETER=1"
 

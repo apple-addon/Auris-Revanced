@@ -150,9 +150,6 @@
     <string name="download_wifi_only">Télécharger uniquement en Wi-Fi</string>
     <string name="auto_download_songs">Télécharger automatiquement les nouveaux titres</string>
     <string name="auto_download_songs_subtitle">Les titres ajoutés à cette playlist sont téléchargés tout seuls. Un titre supprimé à la main n’est jamais récupéré.</string>
-    <string name="spatial_audio">Audio spatial</string>
-    <string name="spatial_audio_subtitle">Élargit les pistes stéréo pour une expérience plus immersive</string>
-    <string name="spatial_audio_atmos_subtitle">En pause pour ce titre : le Dolby Atmos est déjà spatial</string>
     <string name="animated_cover_cellular">Lire la pochette animée avec les données mobiles</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">Vos meilleures chansons, artistes, albums et genres</string>
@@ -466,9 +463,6 @@
     <string name="sources_youtube_off">YouTube Music est désactivé. Seules vos propres sources sont utilisées ; un titre qu\'aucune d\'elles ne possède ne sera pas lu.</string>
     <string name="sources_order_header">Sources, testées dans cet ordre</string>
     <string name="sources_quality_capped">Cette connexion est réglée en dessous de la qualité Élevée, les flux sont donc transcodés pour respecter cette limite. Les téléchargements ne sont pas concernés.</string>
-    <string name="jiosaavn_mismatch_warning">Peut trouver la mauvaise version d\'un titre. Active-le à tes risques et périls.</string>
-    <string name="enable_jiosaavn">Activer JioSaavn ?</string>
-    <string name="enable_anyway">Activer quand même</string>
     <string name="sources_subtitle">D\'où vient l\'audio et l\'ordre utilisé</string>
     <string name="source_matching">Correspondance des sources</string>
     <string name="upgrade_length_slack">Tolérance de durée</string>
@@ -799,6 +793,7 @@
     <string name="add_account">Ajouter un compte</string>
 
     <string name="add_source">Add source</string>
+    <string name="provider_add_addon">Ajouter une extension</string>
     <string name="add_addon">Ajouter une extension</string>
 
     <string name="add_addon_detail">Pointez Appix vers un serveur d\'extension hébergé ou partagé</string>
@@ -895,19 +890,7 @@
     <string name="playlist_action">Playlist</string>
 
     <string name="prefer_usb_dac">Préférer le DAC USB</string>
-    <string name="loudness_normalization">Normalisation du volume</string>
-    <string name="loudness_normalization_subtitle">Ramène chaque titre à la même intensité sonore</string>
-    <string name="loudness_off_on_speaker">Desactiver sur le haut-parleur du telephone</string>
-    <string name="loudness_target">Intensité cible</string>
-    <string name="loudness_target_subtitle">Plus bas pour un casque ; plus fort pour la voiture ou le haut-parleur du téléphone</string>
-    <string name="loudness_target_value">%1$s LUFS</string>
-    <string name="pipeline_loudness">Intensité</string>
-    <string name="pipeline_loudness_gain">Gain</string>
-    <string name="pipeline_loudness_measured">Mesurée</string>
     <string name="pipeline_bit_exact">Bit-exact</string>
-    <string name="loudness_measuring">Mesure…</string>
-    <string name="loudness_gain_db">%1$s dB</string>
-    <string name="loudness_lufs">%1$s LUFS</string>
 
     <string name="profile_unavailable">Aucun profil connecté disponible pour le moment.</string>
 
@@ -1275,10 +1258,10 @@
     <string name="lossless_output_permission">Vérifier le codec Bluetooth</string>
     <string name="lossless_output_permission_detail">Autorisez Appareils à proximité pour qu’un casque LDAC ou LHDC débloque les modules sans perte</string>
     <string name="cached_songs">Titres en cache</string>
-    <string name="cached_songs_subtitle">Titres de YouTube et JioSaavn dans le cache audio</string>
-    <string name="cached_songs_empty">Aucun titre en cache pour l’instant. Les titres lus depuis YouTube ou JioSaavn apparaîtront ici.</string>
+    <string name="cached_songs_subtitle">Titres de YouTube dans le cache audio</string>
+    <string name="cached_songs_empty">Aucun titre en cache pour l’instant. Les titres lus depuis YouTube apparaîtront ici.</string>
     <string name="show_cache_folder">Afficher le dossier des titres en cache</string>
-    <string name="show_cache_folder_subtitle">Ajoute à la Bibliothèque un dossier avec les titres YouTube et JioSaavn conservés dans le cache</string>
+    <string name="show_cache_folder_subtitle">Ajoute à la Bibliothèque un dossier avec les titres YouTube conservés dans le cache</string>
     <string name="song_cache_unlimited">Illimité</string>
     <string name="song_cache_unlimited_subtitle">Aucune limite. L’audio en cache peut grandir jusqu’à remplir votre stockage.</string>
     <string name="clear_song_cache_title">Vider le cache audio ?</string>
@@ -1313,14 +1296,6 @@
     <string name="spotify_library_subtitle">Vos playlists Spotify</string>
     <string name="spotify_sign_in">Se connecter avec Spotify</string>
     <string name="spotify_track_unavailable">Impossible de trouver ce titre sur YouTube Music</string>
-    <string name="sing">Sing</string>
-    <string name="sing_title">Sing</string>
-    <string name="sing_subtitle">Turn the lead vocal down and sing over the track</string>
-    <string name="sing_level_percent">Vocals at %1$d%%</string>
-    <string name="sing_full_vocals">Full vocals</string>
-    <string name="sing_no_vocals">No vocals</string>
-    <string name="sing_duet_note">Halfway down keeps the backing vocals while the lead steps back — that middle is the duet mix.</string>
-    <string name="sing_turn_off">Turn off</string>
     <string name="on">On</string>
 
     <string name="ai_generated">Généré par IA</string>
@@ -1364,8 +1339,6 @@
     <string name="rename_folder">Renommer le dossier</string>
     <string name="delete_folder">Supprimer le dossier</string>
     <string name="delete_folder_confirmation">Supprimer « %1$s » ? Touchez à nouveau pour confirmer.</string>
-    <string name="simulated_dolby_atmos">Simulated Dolby Atmos</string>
-    <string name="simulated_dolby_atmos_subtitle">Widens stereo into a simulated surround field (bass stays centered).</string>
     <string name="podcast_episodes_loading">Loading episodes…</string>
     <string name="podcast_episodes_empty">No episodes in this feed.</string>
     <string name="media_listened">Listened</string>
@@ -1435,12 +1408,6 @@
     <string name="announcement_ok">OK</string>
     <string name="announcement_learn_more">Learn More</string>
     <string name="offline_mode">Offline mode</string>
-    <string name="sing_method_original">Classic</string>
-    <string name="sing_method_band">Band</string>
-    <string name="sing_method_gate">Smart</string>
-    <string name="sing_method_original_note">The plain centre cut, from the first version. Fastest and cleanest on an old recording; takes the kick and snare with the vocal on anything modern.</string>
-    <string name="sing_method_band_note">Cuts only 150 Hz to 10 kHz and lets drum hits through. Leaves a faint thinning from the crossover phase.</string>
-    <string name="sing_method_gate_note">The same band, rebuilt as a true bandpass, with a voice detector that leaves instrumentals alone and side makeup that replaces the removed energy.</string>
     <string name="offline_mode_detected">No connection</string>
     <string name="offline_mode_subtitle">Play downloaded files only. Stays on until you turn it off.</string>
     <string name="seamless_quality_upgrades">Seamless quality upgrades</string>
@@ -1692,4 +1659,5 @@
     <string name="provider_combo_spotify_apple_subtitle">L’accueil, les pages et la radio de Spotify, avec la recherche Apple Music en premier et la bibliothèque Apple Music.</string>
     <string name="provider_combo_apple_subtitle">Apple Music partout : accueil, pages, radio, recherche et bibliothèque. Ne lit que des titres Apple Music, sauf ceux que vous choisissez dans les résultats de Spotify ou YouTube.</string>
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
+    <string name="no_source_enabled">Aucune source de musique n’est activée. Allez dans Réglages &gt; Général &gt; Sources.</string>
 </resources>

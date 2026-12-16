@@ -301,7 +301,6 @@ class PrecisionAudioSink(
      * but only a boundary arrives mid-stream, and only there is the chain's
      * "next track" the one actually starting.
      */
-    private var streaming = false
 
     /**
      * End of the last block the DSP chain processed, in the renderer's
@@ -1294,7 +1293,6 @@ class PrecisionAudioSink(
         val channelCount = audioBlock.channelCount
         val bytesPerFrame = inEncoding.bytesPerFrame(channelCount)
         if (bytesPerFrame <= 0) return true
-        streaming = true
 
         // Bit-perfect is a per-buffer promise rather than a configure-time one:
         // switching it on must stop the very next buffer being altered, and
@@ -1671,18 +1669,6 @@ class PrecisionAudioSink(
     }
 
     /**
-     * Called by the renderer as the output side moves onto the next stream —
-     * after the outgoing track's last buffer, before the incoming one's first.
-     * That is the one moment the DSP chain can switch per-track state on the
-     * right sample, so a gapless boundary is passed on; a skip, which flushed
-     * first, is not.
-     */
-    override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
-        if (streaming) dspChain.onStreamBoundary()
-        super.setOutputStreamOffsetUs(outputStreamOffsetUs)
-    }
-
-    /**
      * Passed straight through, noting on the way how far the DSP chain is
      * running ahead of it — see
      * [com.music.bitchord.playback.TransitionFilterProcessor.leadUs]. The
@@ -1710,7 +1696,6 @@ class PrecisionAudioSink(
         if (remasterStage != null) remasterResampler.reset()
         processedEndUs = C.TIME_UNSET
         dspChain.transition.leadUs = 0L
-        streaming = false
         outputByteBuffer.clear()
         outputByteBuffer.flip()
         audioBlock.clear()
@@ -1776,7 +1761,6 @@ class PrecisionAudioSink(
         exclusiveEnded = false
         processedEndUs = C.TIME_UNSET
         dspChain.transition.leadUs = 0L
-        streaming = false
         processCounter = 0L
         outputByteBuffer.clear()
         outputByteBuffer.flip()

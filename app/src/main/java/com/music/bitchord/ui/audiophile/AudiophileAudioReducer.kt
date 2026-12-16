@@ -15,11 +15,6 @@ object AudiophileAudioReducer {
         crossfadeFadeGapless = update(state.crossfadeFadeGapless).normalized(),
     )
 
-    fun updateReplayGain(
-        state: AudiophileAudioState,
-        update: (ReplayGainState) -> ReplayGainState,
-    ): AudiophileAudioState = state.copy(replayGain = update(state.replayGain).normalized())
-
     fun updateAudioFocus(
         state: AudiophileAudioState,
         update: (AudioFocusState) -> AudioFocusState,
@@ -225,7 +220,6 @@ object AudiophileAudioReducer {
         AudiophileSettingsSection.CROSSFADE_FADE_GAPLESS -> state.copy(
             crossfadeFadeGapless = CrossfadeFadeGaplessState(),
         )
-        AudiophileSettingsSection.REPLAY_GAIN -> state.copy(replayGain = ReplayGainState())
         AudiophileSettingsSection.AUDIO_FOCUS -> state.copy(audioFocus = AudioFocusState())
         AudiophileSettingsSection.EQUALIZER -> state.copy(equalizer = EqualizerSettingsState())
         AudiophileSettingsSection.RESAMPLER -> state.copy(resampler = ResamplerSettingsState())
@@ -300,11 +294,6 @@ fun CrossfadeFadeGaplessState.normalized(): CrossfadeFadeGaplessState = copy(
     seekFadeLengthMs = seekFadeLengthMs.coerceIn(10, 500),
     preloadGaplessTracksMs = preloadGaplessTracksMs.coerceIn(0, 5_000),
     silenceBetweenTracksMs = silenceBetweenTracksMs.coerceIn(0, 5_000),
-)
-
-fun ReplayGainState.normalized(): ReplayGainState = copy(
-    rgPreampDb = rgPreampDb.finiteOr(0f).coerceIn(-15f, 15f),
-    noRgPreampDb = noRgPreampDb.finiteOr(0f).coerceIn(-15f, 15f),
 )
 
 fun AudioFocusState.normalized(): AudioFocusState = copy(

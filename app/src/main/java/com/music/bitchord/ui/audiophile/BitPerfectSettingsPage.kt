@@ -27,7 +27,7 @@ fun BitPerfectSettingsPage(
         item {
             AudioLeftBarCallout(
                 paragraphs = listOf(
-                    "Each setting on this page can also be overridden individually for the specific output or profile",
+                    "The same settings appear on each output's own page; a change there applies here too",
                     "These settings are only supported by compatible drivers. To make an option take " +
                         "effect, switch to a driver that supports it",
                 ),
@@ -85,7 +85,7 @@ private fun BitPerfectStatusSection(
 private fun BitPerfectTechnicalDetails(settings: BitPerfectSettingsState, info: AudioInfoState) {
     AudiophileValueRow(
         label = "Processing pipeline",
-        value = if (settings.pipeline64Enabled) "64-bit floating point" else "Standard floating point",
+        value = if (settings.pipeline64Enabled) "64-bit floating point" else "32-bit floating point",
     )
     AudiophileValueRow(
         label = "Output sample rate",
@@ -123,15 +123,15 @@ internal fun BitPerfectControls(
 ) {
     if (showPipeline64) AudiophileBooleanChoiceRow(
         label = "64-bit Pipeline",
-        subtitle = "Process EQ, sound character, reverb, and limiter in 64-bit float " +
-            "(libaurisdsp.so), outputting Float32 on speaker/BT or 24/32-bit integer on USB DAC.",
+        subtitle = "Work out the equalizer, sound character, reverb and limiter in 64-bit float. " +
+            "Off: 32-bit float.",
         checked = settings.pipeline64Enabled,
         onCheckedChange = onPipeline64EnabledChange,
     )
     if (showPipeline64) AudioLeftBarCallout(
         paragraphs = listOf(
             "Float 64-bit is fully transparent for any sample formats, no bits lost",
-            "Increases power consumption. Equalizer and DSP are switched to the 64-bit mode",
+            "Changes the sound only while the equalizer or an effect is on",
         ),
     )
     if (showFollowTrack) AudiophileSwitchRow(

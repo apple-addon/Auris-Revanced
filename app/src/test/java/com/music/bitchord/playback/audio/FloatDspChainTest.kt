@@ -3,7 +3,6 @@ package com.music.bitchord.playback.audio
 import com.music.bitchord.playback.EqCurve
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerProcessor
-import com.music.bitchord.playback.SpatialAudioProcessor
 import com.music.bitchord.playback.TransitionFilterProcessor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,7 +16,6 @@ import kotlin.math.sqrt
 /**
  * Comprehensive verification of the Float32 DSP processors:
  * - EqualizerProcessor (FloatAudioProcessor)
- * - SpatialAudioProcessor (FloatAudioProcessor)
  * - TransitionFilterProcessor (FloatAudioProcessor)
  * - DspChain composite pipeline
  */
@@ -205,54 +203,6 @@ class FloatDspChainTest {
         assertTrue("Sub-PCM16 Float32 values must not be truncated to zero", hasNonZero)
     }
 
-    // ── SpatialAudioProcessor Float32 Tests ─────────────────────────────────
-
-    @Test
-    fun `spatial crossfeed leaks delayed and low-passed signal to opposite channel`() {
-        val spatial = SpatialAudioProcessor()
-        spatial.configure(sampleRate, 2)
-        spatial.enabled = true
-
-        // 15ms delay at 44.1kHz is ~661 frames
-        val frames = 1000
-        val block = AudioBlock(channelCount = 2, capacityFrames = frames)
-        // Feed only Left channel with a 500 Hz sine
-        for (f in 0 until frames) {
-            block.samples[f * 2] = (0.5 * sin(2.0 * PI * 500.0 * f / sampleRate)).toFloat()
-            block.samples[f * 2 + 1] = 0.0f
-        }
-        block.reset(frames)
-
-        spatial.process(block)
-
-        // After the delay buffer fills (>700 frames), the right channel must have crossfeed signal
-        var rightEnergy = 0.0
-        for (f in 700 until frames) {
-            rightEnergy += abs(block.samples[f * 2 + 1].toDouble())
-        }
-        assertTrue("Crossfeed must produce non-zero signal on right channel", rightEnergy > 1.0)
-    }
-
-    @Test
-    fun `spatial bypass passes samples through untouched when disabled`() {
-        val spatial = SpatialAudioProcessor()
-        spatial.configure(sampleRate, 2)
-        spatial.enabled = false
-
-        val frames = 64
-        val block = AudioBlock(channelCount = 2, capacityFrames = frames)
-        for (i in 0 until frames * 2) {
-            block.samples[i] = (i + 1) * 0.01f
-        }
-        block.reset(frames)
-
-        spatial.process(block)
-
-        for (i in 0 until frames * 2) {
-            assertEquals((i + 1) * 0.01f, block.samples[i], 0.0f)
-        }
-    }
-
     // ── TransitionFilterProcessor Float32 Tests ─────────────────────────────
 
     @Test
@@ -336,12 +286,11 @@ class FloatDspChainTest {
     // ── Cross-Processor (DspChain) Tests ────────────────────────────────────
 
     @Test
-    fun `dsp chain preserves float32 precision across all three processors without intermediate quantization`() {
+    fun `dsp chain preserves float32 precision across its processors without intermediate quantization`() {
         val chain = DspChain()
         chain.configure(sampleRate, 2)
 
-        // Enable spatial, set flat EQ, open transition
-        chain.spatial.enabled = true
+        // Flat EQ, open transition
         chain.equalizer.setTuning(enabled = true, EqCurve.FLAT, balance = 0f)
         chain.transition.open()
         chain.flush()
@@ -358,7 +307,7 @@ class FloatDspChainTest {
 
         chain.process(block)
 
-        // Must remain non-zero through all 3 stages
+        // Must remain non-zero through every stage
         var hasNonZero = false
         for (f in 0 until frames) {
             if (block.samples[f * 2] != 0.0f) hasNonZero = true
@@ -371,7 +320,6 @@ class FloatDspChainTest {
         val chain = DspChain()
         chain.configure(sampleRate, 2)
 
-        chain.spatial.enabled = false
         // Flat EQ with +3 dB preamp
         val gains = FloatArray(EqLayout.SLOTS)
         val qs = FloatArray(EqLayout.SLOTS) { 0.707f }
@@ -411,7 +359,6 @@ class FloatDspChainTest {
         val chain = DspChain()
         chain.configure(sampleRate, 2)
 
-        chain.spatial.enabled = true
         val gains = FloatArray(EqLayout.SLOTS)
         val qs = FloatArray(EqLayout.SLOTS) { 0.707f }
         gains[2] = 4.0f

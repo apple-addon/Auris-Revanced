@@ -107,6 +107,8 @@ data class AppleItem(
     /** Favourite Songs: the library playlist Apple allows neither editing nor deleting. */
     @SerialName("isFavorites") val isFavorites: Boolean = false,
     @SerialName("motionInLists") val motionInLists: Boolean = false,
+    /** "Coldplay, Raynix and more", on Playlists Made for You and Replay. */
+    @SerialName("cardNote") val cardNote: String? = null,
     /** The preview assets Apple publishes for a music video. */
     @SerialName("previewURL") val previewURL: String? = null,
     @SerialName("hlsURL") val hlsURL: String? = null,
@@ -154,6 +156,8 @@ data class AppleLibraryPage(
     @SerialName("total") val total: Int = 0,
     @SerialName("hasMore") val hasMore: Boolean = false,
     @SerialName("nextOffset") val nextOffset: Int? = null,
+    /** The addon's mark for a whole playlist's songs; the same mark, the same songs. */
+    @SerialName("version") val version: String? = null,
 )
 
 /**

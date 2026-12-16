@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.CARD_ART_PX
+import com.music.bitchord.ui.components.songListSkeleton
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.ShelfItem
@@ -116,9 +117,7 @@ fun AppleChartsScreen(
             }
         }
         when (state) {
-            is UiState.Loading -> item(key = "charts:loading") {
-                MessageState("Loading charts…")
-            }
+            is UiState.Loading -> songListSkeleton(keyPrefix = "skeleton:charts")
             is UiState.Error -> item(key = "charts:error") {
                 MessageState(
                     message = state.message,

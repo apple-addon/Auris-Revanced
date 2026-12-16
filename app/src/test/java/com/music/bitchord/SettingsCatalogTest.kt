@@ -99,12 +99,11 @@ class SettingsCatalogTest {
         }
     }
 
-    /** The simulated Atmos switch survives; the standalone Atmos row does not. */
+    /** The quality rung is the one Atmos choice; no effect pretends to be it. */
     @Test
-    fun `atmos is represented by the simulated switch alone`() {
-        assertTrue(SettingsCatalog.contains("playback.simulated_atmos"))
-        val dolbyRows = SettingsCatalog.entries.filter { it.contains("dolby_atmos") }
-        assertEquals("a standalone Atmos row should have been removed: $dolbyRows", emptyList<String>(), dolbyRows)
+    fun `no switch simulates atmos or surround`() {
+        val dolbyRows = SettingsCatalog.entries.filter { it.contains("atmos") || it.contains("spatial") }
+        assertEquals("an Atmos or spatial row should have been removed: $dolbyRows", emptyList<String>(), dolbyRows)
     }
 
     /**
@@ -124,7 +123,7 @@ class SettingsCatalogTest {
             "audio.equalizer",
             "playback.prefer_music_only", "playback.crossfade", "playback.automix",
             "playback.automix_engine", "playback.automix_performance", "playback.skip_silence",
-            "playback.spatial_audio", "playback.simulated_atmos", "playback.smart_version_alignment",
+            "playback.smart_version_alignment",
             "playback.play_next_on_swipe", "playback.dont_repeat_songs", "playback.stop_music_on_close",
             "downloads.quality", "downloads.wifi_only", "downloads.export_compatible", "downloads.concurrent",
             "now_playing.full_screen_cover_art", "now_playing.legacy_mesh_gradient",

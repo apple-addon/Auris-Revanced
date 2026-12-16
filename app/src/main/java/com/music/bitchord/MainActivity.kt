@@ -198,7 +198,6 @@ import com.music.bitchord.data.settings.HomeProvider
 import com.music.bitchord.ui.components.ArtworkFlightLayer
 import com.music.bitchord.ui.components.SflxInstallDialog
 import com.music.bitchord.ui.components.SflxSettingsDialog
-import com.music.bitchord.ui.components.SingSheet
 import com.music.bitchord.ui.components.cancelArtworkFlight
 import com.music.bitchord.data.settings.LibrarySort
 import com.music.bitchord.data.settings.ThemeMode
@@ -208,7 +207,6 @@ import com.music.bitchord.ui.screens.AccountAndScrobblingScreen
 import com.music.bitchord.ui.screens.DiscordDialog
 import com.music.bitchord.ui.screens.DiscordDialogHost
 import com.music.bitchord.ui.screens.DiscordScreen
-import com.music.bitchord.ui.screens.EqualizerScreen
 import com.music.bitchord.ui.screens.HistoryScreen
 import com.music.bitchord.ui.screens.LibraryReplayEntry
 import com.music.bitchord.ui.screens.libraryDeviceItems
@@ -1068,12 +1066,14 @@ private fun BitChordApp(
                 if (over.isEmpty() ||
                     over.size == 1 && over[0].browseId.startsWith(com.music.bitchord.data.model.SHELF_PAGE_PREFIX)
                 ) {
-                    when (tab) {
+                    val read = when (tab) {
                         TAB_APPLE_NEW -> viewModel.refreshAppleBrowseLive()
                         TAB_RADIO -> viewModel.refreshAppleRadioLive()
                         else -> viewModel.refreshAppleHomeLive()
                     }
-                    LiveReads.done(tab)
+                    // A read that failed is not a read: it used to count, and
+                    // the tab then kept its old copy for three hours.
+                    if (read) LiveReads.done(tab) else kotlinx.coroutines.delay(LIVE_RETRY_MS)
                 } else {
                     // A page is open over the tab: look again shortly
                     // (no request), so the tab is read once it is back.
@@ -1092,16 +1092,28 @@ private fun BitChordApp(
             }
         }
     }
-    // The open page, re-read every LIVE_TAB_REFRESH_MS while it stays open
-    // (it was just read when it opened).
+    // The open page, re-read live the first time it is opened after each
+    // catalogue refresh (Home, New or Radio read live above) and every LIVE_TAB_REFRESH_MS while it stays open. It opens from
+    // the addon's copy, which can be hours old; it used to stay that way for
+    // the whole visit (user, 2026-12-16).
     val livePageId = viewModel.detailStack.collectAsStateWithLifecycle().value.lastOrNull()?.browseId
     // Apple's pages open from Apple's Library and search in Spotify + Apple too.
     LaunchedEffect(livePageId, providerAxes.source) {
         if (livePageId == null || providerAxes.source != com.music.bitchord.data.settings.MusicProvider.APPLE) return@LaunchedEffect
         liveLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            // Once the page is up and has stopped moving: what is on screen
+            // comes first, and the re-read compares against it.
+            kotlinx.coroutines.withTimeoutOrNull(20_000L) {
+                viewModel.detailStack.first { stack ->
+                    stack.lastOrNull()?.let { it.browseId != livePageId || it.songs !is UiState.Loading } != false
+                }
+            }
+            kotlinx.coroutines.delay(LIVE_PAGE_SETTLE_MS)
             while (true) {
-                kotlinx.coroutines.delay(LIVE_TAB_REFRESH_MS)
+                val wait = LiveReads.pageDueIn(livePageId)
+                if (wait > 0) kotlinx.coroutines.delay(wait)
                 viewModel.refreshOpenApplePageLive()
+                LiveReads.done(livePageId)
             }
         }
     }
@@ -1142,7 +1154,6 @@ private fun BitChordApp(
         nav.showReplayShare = false
         nav.showAccountScrobbling = false
         nav.showSources = false
-        nav.showEqualizer = false
         sheets.showHistory = false
         sheets.showFlow = false
         sheets.showDiscord = false
@@ -2969,7 +2980,6 @@ private fun BitChordApp(
                     nav.showAccountScrobbling = false
                     nav.showSources = false
                     nav.showListenTogether = false
-                    nav.showEqualizer = false
                     nav.showReplay = false
                     nav.settingsSubScreen = null
                     sheets.showHistory = false
@@ -3595,7 +3605,6 @@ private fun BitChordApp(
                 nav.showAccountScrobbling = false
                 nav.showSources = false
                 nav.showListenTogether = false
-                nav.showEqualizer = false
                 nav.showReplay = false
                 nav.settingsSubScreen = null
                 sheets.showHistory = false
@@ -3659,10 +3668,6 @@ private fun BitChordApp(
             onDismissLyricsOffset = { sheets.showLyricsOffset = false },
             automixPanelOpen = sheets.automixPanelOpen,
             onAutomixPanelOpenChange = { sheets.automixPanelOpen = it },
-            onOpenSing = { sheets.showSing = true },
-            singActive = AppSettings.singLevel.collectAsStateWithLifecycle().value > 0.001f,
-            spatialAudioOn = AppSettings.spatialAudio.collectAsStateWithLifecycle().value,
-            onToggleSpatial = { AppSettings.setSpatialAudio(!AppSettings.spatialAudio.value) },
             onListenTogether = {
                 // The player is a sheet over the page, so it has to come down
                 // for the page to be read at all.
@@ -3814,7 +3819,7 @@ private fun BitChordApp(
         // the ordinary pop. A gesture let go of early springs back.
         androidx.activity.compose.PredictiveBackHandler(
             enabled = detail != null && !nav.showSettings && !nav.showAccountScrobbling && !nav.showSources && !nav.showListenTogether &&
-                !nav.showEqualizer && !nav.showReplay,
+                !nav.showReplay,
         ) { events ->
             val gestureKey = viewModel.detailStack.value.lastOrNull()?.browseId
             pageBack.key = gestureKey
@@ -3864,10 +3869,6 @@ private fun BitChordApp(
             nav.showListenTogether = false
             if (nav.settingsSubScreen == "listen_together") nav.settingsSubScreen = null
         }
-        BackHandler(enabled = nav.showEqualizer) {
-            nav.showEqualizer = false
-            if (nav.settingsSubScreen == "equalizer") nav.settingsSubScreen = null
-        }
         // The Audiophile screen owns its own back stack (child -> launch root
         // -> Settings). Only the reference editors need the root fallback.
         BackHandler(enabled = nav.settingsSubScreen?.startsWith("reference:") == true) {
@@ -3890,7 +3891,7 @@ private fun BitChordApp(
         BackHandler(enabled = nav.showGenres && detail == null) {
             if (selectedMoodGenreState.value != null) viewModel.closeMoodGenre() else nav.showGenres = false
         }
-        BackHandler(enabled = nav.showSettings && !sheets.showSpotify && !nav.showAccountScrobbling && !nav.showSources && !nav.showListenTogether && !nav.showEqualizer && !nav.showReplay) {
+        BackHandler(enabled = nav.showSettings && !sheets.showSpotify && !nav.showAccountScrobbling && !nav.showSources && !nav.showListenTogether && !nav.showReplay) {
             // Back closes the open category first, then Settings; it does not
             // throw away both at once.
             if (nav.settingsCategory != null) {
@@ -3906,7 +3907,7 @@ private fun BitChordApp(
         BackHandler(
             enabled = searchVisualActive && nav.selectedTab == TAB_SEARCH && detail == null &&
                 !nav.showSettings && !nav.showAccountScrobbling && !sheets.showSpotify &&
-                !nav.showSources && !nav.showListenTogether && !nav.showEqualizer && !nav.showReplay &&
+                !nav.showSources && !nav.showListenTogether && !nav.showReplay &&
                 selectedMoodGenreState.value == null && !sheets.showDiscord && !sheets.showHistory &&
                 !sheets.showFlow && !sheets.showQuickPicks && !nav.showGenres && !nav.showAudiobooks &&
                 sheets.openAudiobook == null && nav.itunesPodcastId == null && sheets.libraryShowAll == null &&
@@ -3915,7 +3916,7 @@ private fun BitChordApp(
         )
         BackHandler(
             enabled = detail == null && !nav.showSettings && !nav.showAccountScrobbling && !sheets.showSpotify &&
-                !nav.showSources && !nav.showListenTogether && !nav.showEqualizer && !nav.showReplay && selectedMoodGenreState.value == null &&
+                !nav.showSources && !nav.showListenTogether && !nav.showReplay && selectedMoodGenreState.value == null &&
                 !sheets.showDiscord && !sheets.showHistory && !sheets.showFlow && !sheets.showQuickPicks && !nav.showGenres &&
                 !nav.showAudiobooks && sheets.openAudiobook == null && nav.itunesPodcastId == null &&
                 nav.selectedTab != TAB_HOME && !searchVisualActive,
@@ -4427,14 +4428,6 @@ private fun BitChordApp(
                 } else {
                     null
                 },
-                onOpenSing = if (fromPlayer) {
-                    {
-                        sheets.songMenu.song = null
-                        sheets.showSing = true
-                    }
-                } else {
-                    null
-                },
                 onOpenReplay = if (fromPlayer) {
                     {
                         sheets.songMenu.song = null
@@ -4443,10 +4436,6 @@ private fun BitChordApp(
                 } else {
                     null
                 },
-                // Spatial is in the output sheet (hold the EQ button) and in
-                // Settings › Playback; a third switch here was one too many.
-                spatialAudioOn = null,
-                onToggleSpatialAudio = null,
                 onOpenListenTogether = if (fromPlayer) {
                     {
                         sheets.songMenu.song = null
@@ -4495,7 +4484,10 @@ private fun BitChordApp(
                 onOpenAccount = { nav.showAccountScrobbling = true },
                 onOpenDiscord = { sheets.showDiscord = true },
                 onOpenDiscordLogin = { sheets.showDiscordLogin = true },
-                onOpenEqualizer = { nav.showEqualizer = true },
+                onOpenEqualizer = {
+                    nav.settingsSubScreen = "reference:POWERAMP:EQUALIZER"
+                    nav.showSettings = true
+                },
                 onOpenLyricsSources = { sheets.showLyricsSources = true },
                 onOpenTranslationLanguage = { sheets.showTranslationLanguage = true },
                 onOpenAppLanguage = { sheets.showAppLanguage = true },
@@ -4960,7 +4952,7 @@ private fun BitChordApp(
                         detail.type == BrowseType.PLAYLIST ||
                         detail.type == BrowseType.ARTIST) &&
                     !isLocalDetail && !sheets.showDiscord && !sheets.showHistory && !sheets.showFlow && !nav.showSettings &&
-                    !nav.showAccountScrobbling && !nav.showSources && !nav.showListenTogether && !nav.showEqualizer && !nav.showReplay
+                    !nav.showAccountScrobbling && !nav.showSources && !nav.showListenTogether && !nav.showReplay
                 // An Apple release page is filled flat with its wash, not its
                 // palette background: fading to the background drew a darker
                 // strip in another shade at the top and bottom of the page.
@@ -4994,7 +4986,7 @@ private fun BitChordApp(
                 // the page moves; the fade then ramps in over the first 48dp.
                 val tabPageAtTop = detail == null && nav.selectedTab != TAB_SEARCH &&
                     !nav.showSettings && !nav.showAccountScrobbling && !nav.showSources &&
-                    !nav.showListenTogether && !nav.showEqualizer && !nav.showReplay &&
+                    !nav.showListenTogether && !nav.showReplay &&
                     !nav.showGenres && !nav.showAudiobooks && sheets.openAudiobook == null &&
                     !sheets.showSpotify && !sheets.showDiscord && !sheets.showHistory &&
                     !sheets.showFlow && !sheets.showQuickPicks && !podcastUi.showContinueListening &&
@@ -5047,7 +5039,6 @@ private fun BitChordApp(
                         nav.showAccountScrobbling -> stringResource(R.string.account_integrations)
                         nav.showSources -> stringResource(R.string.sources)
                         nav.showListenTogether -> stringResource(R.string.listen_together)
-                        nav.showEqualizer -> stringResource(R.string.equalizer)
                         nav.settingsSubScreen?.startsWith("audiophile:") == true ||
                             nav.settingsSubScreen?.startsWith("reference:") == true ||
                             nav.settingsSubScreen == "audiophile_audio" -> "Audiophiles"
@@ -5074,7 +5065,6 @@ private fun BitChordApp(
                     // the field takes that space — so its bar title is always up.
                     scrolled = when {
                         nav.showSettings || nav.showAccountScrobbling || nav.showSources || nav.showListenTogether ||
-                            nav.showEqualizer ||
                             sheets.showDiscord || sheets.showHistory || sheets.showFlow || sheets.showQuickPicks ||
                             podcastUi.showContinueListening ||
                             (sheets.libraryShowAll != null && detail == null) ||
@@ -5108,10 +5098,6 @@ private fun BitChordApp(
                             nav.showListenTogether = false
                             nav.settingsSubScreen = null
                         })
-                        nav.showEqualizer -> ({
-                            nav.showEqualizer = false
-                            nav.settingsSubScreen = null
-                        })
                         nav.settingsSubScreen?.startsWith("audiophile:") == true ||
                             nav.settingsSubScreen?.startsWith("reference:") == true ||
                             nav.settingsSubScreen == "audiophile_audio" -> ({
@@ -5139,6 +5125,8 @@ private fun BitChordApp(
                     // The top bar carries no second field.
                     accessory = null,
                     actions = {
+                        // Apple's single-list rooms have a back button and nothing else.
+                        if (detail != null && com.music.bitchord.ui.screens.isAppleRoomGrid(detail)) return@FrostedTopBar
                         // This is intentionally scoped to Listen together: the
                         // round-trip time is meaningful while coordinating a
                         // party, but would be noise in the rest of the app.
@@ -5200,7 +5188,7 @@ private fun BitChordApp(
                         }
                         // Only worth surfacing where there's room for it and it won't
                         // be mistaken for a per-page action — Home, at rest.
-                        if (!nav.showSettings && !nav.showAccountScrobbling && !nav.showSources && !nav.showListenTogether && !nav.showEqualizer &&
+                        if (!nav.showSettings && !nav.showAccountScrobbling && !nav.showSources && !nav.showListenTogether &&
                             detail == null && nav.selectedTab == TAB_HOME
                         ) {
                             updateNotice?.let { update ->
@@ -5283,7 +5271,7 @@ private fun BitChordApp(
                             val appleEditorialPage = detail?.browseId?.let { id ->
                                 id.startsWith(com.music.bitchord.data.apple.AppleSources.GENRE_PREFIX) ||
                                     id.startsWith(com.music.bitchord.data.apple.AppleSources.CURATOR_PREFIX)
-                            } == true
+                            } == true || detail?.editorialDestination != null
                             // A library category (Playlists, Albums, …): Apple
                             // keeps its sort up here, beside ⋮, and Playlists
                             // has a "new playlist" button before it.
@@ -5385,10 +5373,7 @@ private fun BitChordApp(
                                     } else nav.showSettings = true
                                 },
                                 onSwipeProfile = { forward -> viewModel.stepProfile(forward) },
-                                onSettings = { nav.showSettings = true },
-                                // The four provider combinations as a sheet, the
-                                // one the account sheet's Music catalogue opened.
-                                onProviders = { sheets.pickingMusicCatalogue = true },
+                                onMore = { button -> sheets.moreMenuAt = button },
                             )
                         }
                     },
@@ -5439,7 +5424,6 @@ private fun BitChordApp(
                     nav.showAccountScrobbling = false
                     nav.showSources = false
                     nav.showListenTogether = false
-                    nav.showEqualizer = false
                     nav.showReplay = false
                     nav.settingsCategory = null
                     nav.showAudiobooks = false
@@ -5753,6 +5737,10 @@ private fun BitChordApp(
             },
             onSignedIn = { nav.selectedTab = TAB_LIBRARY },
             onOpenSettings = { nav.showSettings = true },
+            onOpenSources = {
+                nav.settingsSubScreen = "sources"
+                nav.showSources = true
+            },
             showQueueNotice = showQueueNotice,
             tracks = TrackListActions(
                 play = play,
@@ -5993,6 +5981,8 @@ private fun RootPage(
             browseId?.startsWith(
                 com.music.bitchord.data.apple.AppleSources.TV_MOVIE_PREFIX,
             ) == true -> sheets.appleMovie = item
+            externalUrl?.startsWith(com.music.bitchord.data.apple.AppleSources.REPLAY_URL) == true ->
+                nav.showReplay = true
             externalUrl != null -> context.startActivity(
                 Intent(Intent.ACTION_VIEW, Uri.parse(externalUrl)),
             )
@@ -6236,7 +6226,6 @@ private fun RootPage(
             onEditSource = { sheets.editingSource = it },
             onEditWebDav = { sheets.showWebDavEditor = true },
             onEditSmb = { sheets.showSmbEditor = true },
-            onConfirmJioSaavn = { sheets.confirmJioSaavn = true },
             onInstallExtension = { sheets.installingExtension = true },
             onEditExtension = { id ->
                 sheets.editingExtension = SflxCatalog.installed.value.firstOrNull { it.id == id }
@@ -6284,8 +6273,6 @@ private fun RootPage(
             contentPadding = listPadding,
             onEditServer = { sheets.editingPartyServer = true },
         )
-    } else if (key == "equalizer") {
-        EqualizerScreen(contentPadding = listPadding)
     } else if (key == "genres") {
         selectedMoodGenre?.let { category ->
             MoodGenrePlaylistsScreen(
@@ -7338,6 +7325,7 @@ private fun RootPage(
                         destination = com.music.bitchord.data.model.AppleEditorialDestination(
                             kind = "room",
                             id = room.groupValues[1],
+                            presentation = "rows",
                         ),
                         title = genre.name,
                     )
@@ -7560,6 +7548,7 @@ private fun RootPage(
             },
             history = searchHistory,
             suggestions = searchSuggestions,
+            predictions = viewModel.predictions.collectAsStateWithLifecycle().value,
             typeaheadResults = viewModel.typeaheadResults.collectAsStateWithLifecycle().value,
             onSubmit = viewModel::submitSearch,
             // Suggestions land in search history via searchFor → recordSearch.
@@ -7965,6 +7954,7 @@ private fun RootOverlays(
     onManageListenTogether: () -> Unit,
     onSignedIn: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSources: () -> Unit,
     showQueueNotice: (String) -> Unit,
     tracks: TrackListActions,
     smartDownloadPodcast: (Song?) -> Unit,
@@ -8139,9 +8129,11 @@ private fun RootOverlays(
             null,
             tvMovieId,
         ) {
+            value = null
             val id = tvMovieId ?: return@produceState
             val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@produceState
-            value = com.music.bitchord.data.apple.AppleCatalogue.tvMovie(handle.baseUrl, id).getOrNull()
+            value = com.music.bitchord.data.apple.AppleCatalogue.keptTvMovie(handle.baseUrl, id)
+            com.music.bitchord.data.apple.AppleCatalogue.tvMovie(handle.baseUrl, id).onSuccess { value = it }
         }
         AppleMovieSheet(
             detail = movieDetail,
@@ -8227,7 +8219,8 @@ private fun RootOverlays(
             value = null
             val id = showId ?: return@produceState
             val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@produceState
-            value = com.music.bitchord.data.apple.AppleCatalogue.tvShowAbout(handle.baseUrl, id).getOrNull()
+            value = com.music.bitchord.data.apple.AppleCatalogue.keptTvShowAbout(handle.baseUrl, id)
+            com.music.bitchord.data.apple.AppleCatalogue.tvShowAbout(handle.baseUrl, id).onSuccess { value = it }
         }
         val savedVideos by AppSettings.appleSavedVideos.collectAsStateWithLifecycle()
         val showBrowseId = showId?.let { com.music.bitchord.data.apple.AppleSources.TV_SHOW_PREFIX + it }
@@ -9181,11 +9174,27 @@ private fun RootOverlays(
         )
     }
 
-    // The catalogue picker the account sheet opens: the same sheet and the
-    // same restart as the card at the top of Settings.
-    if (sheets.pickingMusicCatalogue) {
-        com.music.bitchord.ui.screens.HomeProviderPicker(
-            onDismiss = { sheets.pickingMusicCatalogue = false },
+    // The three dots' glass menu, and the provider combinations it turns into
+    // (also what the account sheet's Music catalogue opens).
+    if (sheets.moreMenuAt != null || sheets.pickingMusicCatalogue) {
+        com.music.bitchord.ui.screens.MoreMenu(
+            button = sheets.moreMenuAt,
+            providers = sheets.pickingMusicCatalogue,
+            hazeState = hazeState,
+            onSettings = {
+                sheets.moreMenuAt = null
+                onOpenSettings()
+            },
+            onProviders = { sheets.pickingMusicCatalogue = true },
+            onAddAddon = {
+                sheets.moreMenuAt = null
+                sheets.pickingMusicCatalogue = false
+                onOpenSources()
+            },
+            onDismiss = {
+                sheets.moreMenuAt = null
+                sheets.pickingMusicCatalogue = false
+            },
         )
     }
 
@@ -9245,20 +9254,6 @@ private fun RootOverlays(
             },
             onDismiss = { sheets.showWebDavEditor = false },
         )
-    }
-
-    // ---- Sing vocal-level sheet ----
-    // Opened from the player's ⋯ menu or the lyrics panel's mic button.
-    // A plain bottom sheet: the slider writes AppSettings.singLevel
-    // live, so the mix follows the finger with no apply step.
-    if (sheets.showSing) {
-        BackHandler { sheets.showSing = false }
-        ModalBottomSheet(
-            onDismissRequest = { sheets.showSing = false },
-            containerColor = MaterialTheme.colorScheme.background,
-        ) {
-            SingSheet(onDismiss = { sheets.showSing = false })
-        }
     }
 
     if (sheets.showSmbEditor) {
@@ -9420,22 +9415,6 @@ private fun RootOverlays(
                 sheets.editingSource = null
             },
             scope = scope,
-        )
-    }
-
-    if (sheets.confirmJioSaavn) {
-        ConfirmationAlert(
-            hazeState = hazeState,
-            title = stringResource(R.string.enable_jiosaavn),
-            description = stringResource(R.string.jiosaavn_mismatch_warning),
-            confirmLabel = stringResource(R.string.enable_anyway),
-            onConfirm = {
-                SourceRegistry.configs.value
-                    .firstOrNull { it.kind == SourceKind.JIOSAAVN }
-                    ?.let { SourceRegistry.setEnabled(it.id, true) }
-                sheets.confirmJioSaavn = false
-            },
-            onDismiss = { sheets.confirmJioSaavn = false },
         )
     }
 
@@ -9635,7 +9614,6 @@ internal fun rootPageKey(
         nav.showAccountScrobbling -> "account_scrobbling"
         nav.showSources -> "sources"
         nav.showListenTogether -> "listen_together"
-        nav.showEqualizer -> "equalizer"
         // Above Replay, not below it. The top bar's account
         // button sets `showSettings` from every page including
         // this one, so with Replay winning the tie the button
@@ -9694,7 +9672,6 @@ internal class RootNav {
     var showAccountScrobbling by mutableStateOf(false)
     var showSources by mutableStateOf(false)
     var showListenTogether by mutableStateOf(false)
-    var showEqualizer by mutableStateOf(false)
     var lastSearchTab by mutableIntStateOf(TAB_HOME)
     /** Dedicated recent-search/results page after the Search pill is tapped. */
     var searchPageActive by mutableStateOf(false)
@@ -9727,7 +9704,6 @@ internal class RootNav {
                     it.showAccountScrobbling,
                     it.showSources,
                     it.showListenTogether,
-                    it.showEqualizer,
                     it.lastSearchTab,
                     it.settingsCategory,
                     it.replaySharePage,
@@ -9751,13 +9727,12 @@ internal class RootNav {
                     showAccountScrobbling = values[10] as Boolean
                     showSources = values[11] as Boolean
                     showListenTogether = values[12] as Boolean
-                    showEqualizer = values[13] as Boolean
-                    lastSearchTab = values[14] as Int
-                    settingsCategory = values[15] as String?
-                    replaySharePage = values[16] as ReplayStoryPage?
-                    showListenTogetherMembers = values[17] as Boolean
-                    searchPageActive = values.getOrNull(18) as Boolean? ?: false
-                    audioHubOpen = values.getOrNull(19) as Boolean? ?: false
+                    lastSearchTab = values[13] as Int
+                    settingsCategory = values[14] as String?
+                    replaySharePage = values[15] as ReplayStoryPage?
+                    showListenTogetherMembers = values[16] as Boolean
+                    searchPageActive = values.getOrNull(17) as Boolean? ?: false
+                    audioHubOpen = values.getOrNull(18) as Boolean? ?: false
                 }
             },
         )
@@ -9809,7 +9784,6 @@ internal class RootSheets {
      */
     var installingExtension by mutableStateOf(false)
     var editingExtension by mutableStateOf<InstalledSflx?>(null)
-    var confirmJioSaavn by mutableStateOf(false)
     var editingPartyServer by mutableStateOf(false)
     var showHistory by mutableStateOf(false)
     // A Library shelf's "Show all" — the shelf it was opened from, so its own
@@ -9824,6 +9798,9 @@ internal class RootSheets {
     var showTranslationLanguage by mutableStateOf(false)
     var showAccountSelector by mutableStateOf(false)
     var pickingMusicCatalogue by mutableStateOf(false)
+
+    /** Where the three dots are, while their menu is open. */
+    var moreMenuAt by mutableStateOf<androidx.compose.ui.unit.IntRect?>(null)
     var showWebDavEditor by mutableStateOf(false)
     var showSmbEditor by mutableStateOf(false)
     /**
@@ -9858,7 +9835,6 @@ internal class RootSheets {
      * to know that the menu closed behind it.
      */
     var automixPanelOpen by mutableStateOf(false)
-    var showSing by mutableStateOf(false)
     /**
      * Where the player's three-dot button sits, in the sheet window's own
      * coordinates.
@@ -10052,6 +10028,7 @@ private fun FrostedSortMenu(
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val shape = MaterialTheme.shapes.extraLarge
+    com.music.bitchord.ui.HoldMotionCovers()
     Box(
         Modifier
             .fillMaxSize()
@@ -10675,15 +10652,24 @@ private fun Modifier.imePaddingWhileShown(): Modifier {
 /** How often shown Apple pages are re-read live: 3 h (was 30 s until 2026-12-13). */
 private const val LIVE_TAB_REFRESH_MS = 3 * 60 * 60 * 1000L
 private const val LIVE_RECHECK_MS = 60_000L
+/** How soon a live read that got no answer is tried again. */
+private const val LIVE_RETRY_MS = 20_000L
+private const val LIVE_PAGE_SETTLE_MS = 2_000L
 
-/** When each tab was last re-read live, in this process: see the tab loop in MainScreen. */
+/** When each tab (by number) and page (by id) was last re-read live, in this process: see the loops in MainScreen. */
 private object LiveReads {
-    private val at = HashMap<Int, Long>()
-    fun dueIn(tab: Int): Long {
+    private val at = HashMap<Any, Long>()
+    fun dueIn(tab: Any): Long {
         val last = at[tab] ?: return 0L
         return last + LIVE_TAB_REFRESH_MS - android.os.SystemClock.elapsedRealtime()
     }
-    fun done(tab: Int) {
+    /** A page is due at once when a tab has been re-read since the page was. */
+    fun pageDueIn(page: String): Long {
+        val last = at[page] ?: return 0L
+        val tabs = at.filterKeys { it is Int }.values.maxOrNull() ?: 0L
+        return if (last < tabs) 0L else dueIn(page)
+    }
+    fun done(tab: Any) {
         at[tab] = android.os.SystemClock.elapsedRealtime()
     }
     fun reset() = at.clear()
@@ -10984,7 +10970,7 @@ private fun ProviderSignInPage(
 /** Whether Settings or another full page is drawn over the tabs. */
 private fun overlayOverTabs(nav: RootNav, sheets: RootSheets): Boolean =
     nav.showSettings || nav.showAccountScrobbling || nav.showSources ||
-        nav.showListenTogether || nav.showEqualizer || nav.showReplay ||
+        nav.showListenTogether || nav.showReplay ||
         nav.showAudiobooks || nav.itunesPodcastId != null || nav.showGenres ||
         sheets.showHistory || sheets.showFlow || sheets.libraryShowAll != null
 
@@ -10994,7 +10980,6 @@ private fun closeOverlaysOverTabs(nav: RootNav, sheets: RootSheets) {
     nav.showAccountScrobbling = false
     nav.showSources = false
     nav.showListenTogether = false
-    nav.showEqualizer = false
     nav.showReplay = false
     nav.settingsCategory = null
     nav.settingsSubScreen = null

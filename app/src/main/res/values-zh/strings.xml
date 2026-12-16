@@ -144,9 +144,6 @@
     <string name="download_wifi_only">仅通过 Wi-Fi 下载</string>
     <string name="auto_download_songs">自动下载新增歌曲</string>
     <string name="auto_download_songs_subtitle">添加到此歌单的新歌曲会自动下载。你手动删除的下载不会再次下载。</string>
-    <string name="spatial_audio">空间音频</string>
-    <string name="spatial_audio_subtitle">拓宽立体声音轨，带来更沉浸的体验</string>
-    <string name="spatial_audio_atmos_subtitle">此曲目已暂停 — Dolby Atmos 本身就是空间音频</string>
     <string name="animated_cover_cellular">在移动数据下播放动态封面</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">你的热门歌曲、艺人、专辑和流派</string>
@@ -451,9 +448,6 @@
     <string name="sources_youtube_off">YouTube Music 已关闭。只会使用你自己的来源，任何来源都没有的曲目将无法播放。</string>
     <string name="sources_order_header">来源，按此顺序尝试</string>
     <string name="sources_quality_capped">此连接的设置低于高品质，因此串流会被转码以符合该限制，下载不受影响。</string>
-    <string name="jiosaavn_mismatch_warning">可能匹配到歌曲的错误版本。启用风险自负。</string>
-    <string name="enable_jiosaavn">启用 JioSaavn？</string>
-    <string name="enable_anyway">仍然启用</string>
     <string name="sources_subtitle">音频的来源及使用顺序</string>
     <string name="source_matching">来源匹配</string>
     <string name="upgrade_length_slack">曲目时长容差</string>
@@ -777,6 +771,7 @@
     <string name="add_account">添加账号</string>
 
     <string name="add_source">Add source</string>
+    <string name="provider_add_addon">添加插件</string>
     <string name="add_addon">添加插件</string>
 
     <string name="add_addon_detail">将 Appix 指向你自建或获取链接的插件服务器</string>
@@ -873,19 +868,7 @@
     <string name="playlist_action">播放列表</string>
 
     <string name="prefer_usb_dac">首选 USB DAC</string>
-    <string name="loudness_normalization">响度标准化</string>
-    <string name="loudness_normalization_subtitle">将每首曲目调整到相同响度</string>
-    <string name="loudness_off_on_speaker">在手机扬声器上停用</string>
-    <string name="loudness_target">目标响度</string>
-    <string name="loudness_target_subtitle">较低适合耳机；较高适合车载或手机扬声器</string>
-    <string name="loudness_target_value">%1$s LUFS</string>
-    <string name="pipeline_loudness">响度</string>
-    <string name="pipeline_loudness_gain">增益</string>
-    <string name="pipeline_loudness_measured">测量值</string>
     <string name="pipeline_bit_exact">比特精确</string>
-    <string name="loudness_measuring">正在测量…</string>
-    <string name="loudness_gain_db">%1$s dB</string>
-    <string name="loudness_lufs">%1$s LUFS</string>
 
     <string name="profile_unavailable">此页面暂无已登录的个人资料。</string>
 
@@ -1251,10 +1234,10 @@
     <string name="lossless_output_permission">检查蓝牙编解码器</string>
     <string name="lossless_output_permission_detail">允许“附近的设备”权限，LDAC 或 LHDC 耳机即可解锁仅限无损的插件</string>
     <string name="cached_songs">已缓存的歌曲</string>
-    <string name="cached_songs_subtitle">歌曲缓存中的 YouTube 和 JioSaavn 歌曲</string>
-    <string name="cached_songs_empty">还没有已缓存的歌曲。你从 YouTube 或 JioSaavn 播放的歌曲会显示在这里。</string>
+    <string name="cached_songs_subtitle">歌曲缓存中的 YouTube 歌曲</string>
+    <string name="cached_songs_empty">还没有已缓存的歌曲。你从 YouTube 播放的歌曲会显示在这里。</string>
     <string name="show_cache_folder">显示已缓存歌曲文件夹</string>
-    <string name="show_cache_folder_subtitle">在资料库中添加一个文件夹，列出歌曲缓存中保存的 YouTube 和 JioSaavn 歌曲</string>
+    <string name="show_cache_folder_subtitle">在资料库中添加一个文件夹，列出歌曲缓存中保存的 YouTube 歌曲</string>
     <string name="song_cache_unlimited">无限制</string>
     <string name="song_cache_unlimited_subtitle">无上限。缓存的音频会一直增长，直到存储空间用完。</string>
     <string name="clear_song_cache_title">清除歌曲缓存？</string>
@@ -1289,14 +1272,6 @@
     <string name="spotify_library_subtitle">你的 Spotify 播放列表</string>
     <string name="spotify_sign_in">使用 Spotify 登录</string>
     <string name="spotify_track_unavailable">在 YouTube Music 上找不到该歌曲</string>
-    <string name="sing">Sing</string>
-    <string name="sing_title">Sing</string>
-    <string name="sing_subtitle">Turn the lead vocal down and sing over the track</string>
-    <string name="sing_level_percent">Vocals at %1$d%%</string>
-    <string name="sing_full_vocals">Full vocals</string>
-    <string name="sing_no_vocals">No vocals</string>
-    <string name="sing_duet_note">Halfway down keeps the backing vocals while the lead steps back — that middle is the duet mix.</string>
-    <string name="sing_turn_off">Turn off</string>
     <string name="on">On</string>
 
     <string name="ai_generated">AI 生成</string>
@@ -1340,8 +1315,6 @@
     <string name="rename_folder">重命名文件夹</string>
     <string name="delete_folder">删除文件夹</string>
     <string name="delete_folder_confirmation">删除“%1$s”？再次点按确认。</string>
-    <string name="simulated_dolby_atmos">Simulated Dolby Atmos</string>
-    <string name="simulated_dolby_atmos_subtitle">Widens stereo into a simulated surround field (bass stays centered).</string>
     <string name="podcast_episodes_loading">Loading episodes…</string>
     <string name="podcast_episodes_empty">No episodes in this feed.</string>
     <string name="media_listened">Listened</string>
@@ -1411,12 +1384,6 @@
     <string name="announcement_ok">OK</string>
     <string name="announcement_learn_more">Learn More</string>
     <string name="offline_mode">Offline mode</string>
-    <string name="sing_method_original">Classic</string>
-    <string name="sing_method_band">Band</string>
-    <string name="sing_method_gate">Smart</string>
-    <string name="sing_method_original_note">The plain centre cut, from the first version. Fastest and cleanest on an old recording; takes the kick and snare with the vocal on anything modern.</string>
-    <string name="sing_method_band_note">Cuts only 150 Hz to 10 kHz and lets drum hits through. Leaves a faint thinning from the crossover phase.</string>
-    <string name="sing_method_gate_note">The same band, rebuilt as a true bandpass, with a voice detector that leaves instrumentals alone and side makeup that replaces the removed energy.</string>
     <string name="offline_mode_detected">No connection</string>
     <string name="offline_mode_subtitle">Play downloaded files only. Stays on until you turn it off.</string>
     <string name="seamless_quality_upgrades">Seamless quality upgrades</string>
@@ -1668,4 +1635,5 @@
     <string name="provider_combo_spotify_apple_subtitle">Spotify 的主页、页面和电台，优先使用 Apple Music 搜索，并使用 Apple Music 资料库。</string>
     <string name="provider_combo_apple_subtitle">全部使用 Apple Music：主页、页面、电台、搜索和资料库。仅播放 Apple Music 歌曲，您从 Spotify 或 YouTube 搜索结果中选择的除外。</string>
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
+    <string name="no_source_enabled">未启用任何音乐来源。请前往“设置 &gt; 通用 &gt; 来源”。</string>
 </resources>

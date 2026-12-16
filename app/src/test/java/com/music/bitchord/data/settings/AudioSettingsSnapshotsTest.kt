@@ -7,7 +7,6 @@ import com.music.bitchord.ui.audiophile.AudioOutputRouteId
 import com.music.bitchord.ui.audiophile.AudioOutputRouteState
 import com.music.bitchord.ui.audiophile.AudiophileAudioState
 import com.music.bitchord.ui.audiophile.AutoAdvanceFading
-import com.music.bitchord.ui.audiophile.ReplayGainSource
 import com.music.bitchord.ui.reference.MsebState
 import com.music.bitchord.ui.reference.PowerampEqState
 import com.music.bitchord.ui.reference.normalized
@@ -53,7 +52,6 @@ class AudioSettingsSnapshotsTest {
                 autoAdvanceFading = AutoAdvanceFading.CROSSFADE,
                 crossfadeLengthMs = 7_500,
             ),
-            replayGain = AudiophileAudioState().replayGain.copy(source = ReplayGainSource.SMART),
             outputs = AudiophileAudioState().outputs.map { route ->
                 if (route.id == AudioOutputRouteId.AAUDIO) {
                     route.copy(enabled = true)
@@ -65,7 +63,6 @@ class AudioSettingsSnapshotsTest {
         val decoded = decodeAudiophileSnapshot(encodeAudiophileSnapshot(state))
         assertTrue(decoded.qualityOptionsEnabled)
         assertEquals(7_500, decoded.crossfadeFadeGapless.crossfadeLengthMs)
-        assertEquals(ReplayGainSource.SMART, decoded.replayGain.source)
         assertTrue(decoded.outputs.first { it.id == AudioOutputRouteId.AAUDIO }.enabled)
         assertTrue(decoded.outputs.all { it.actualIsRuntimeOnly })
     }
@@ -127,4 +124,25 @@ class AudioSettingsSnapshotsTest {
 
     private val AudioOutputRouteState.actualIsRuntimeOnly: Boolean
         get() = status.name == "UNKNOWN" || status.name == "AVAILABLE"
+
+    @Test
+    fun `an old save's dead switches do not change the sound`() {
+        // "pipeline64" and "smoothGains" were stored while neither did
+        // anything. The engine ran in 64-bit with full boosts, and still does.
+        val old = encodeAudiophileSnapshot(AudiophileAudioState())
+            .replace("\"engine64\":true", "\"pipeline64\":false")
+            .replace("\"smoothBoosts\":false", "\"smoothGains\":true")
+        val decoded = decodeAudiophileSnapshot(old)
+        assertTrue(decoded.bitPerfect.pipeline64Enabled)
+        assertTrue(!decoded.equalizer.smoothGains)
+        val off = AudiophileAudioState().let {
+            it.copy(
+                bitPerfect = it.bitPerfect.copy(pipeline64Enabled = false),
+                equalizer = it.equalizer.copy(smoothGains = true),
+            )
+        }
+        val back = decodeAudiophileSnapshot(encodeAudiophileSnapshot(off))
+        assertTrue(!back.bitPerfect.pipeline64Enabled)
+        assertTrue(back.equalizer.smoothGains)
+    }
 }

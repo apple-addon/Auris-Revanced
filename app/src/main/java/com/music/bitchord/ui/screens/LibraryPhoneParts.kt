@@ -104,7 +104,7 @@ fun libraryLinks(): List<LibraryLink> {
                 AUDIOBOOKS_BROWSE_ID,
             ),
             // Opt-in from Settings → Storage: what the song cache is holding from
-            // YouTube and JioSaavn. See [com.music.bitchord.playback.AudioCache.cachedSongs].
+            // YouTube. See [com.music.bitchord.playback.AudioCache.cachedSongs].
             link(
                 Icons.Rounded.Storage,
                 cachedSongsLabel,

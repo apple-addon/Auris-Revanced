@@ -26,9 +26,6 @@ import com.music.bitchord.ui.audiophile.OutputBufferPreset
 import com.music.bitchord.ui.audiophile.OutputDeviceKind
 import com.music.bitchord.ui.audiophile.OutputDeviceProfile
 import com.music.bitchord.ui.audiophile.OutputSampleFormat
-import com.music.bitchord.ui.audiophile.ReplayGainMode
-import com.music.bitchord.ui.audiophile.ReplayGainSource
-import com.music.bitchord.ui.audiophile.ReplayGainState
 import com.music.bitchord.ui.audiophile.ResamplerPhase
 import com.music.bitchord.ui.audiophile.ResamplerQuality
 import com.music.bitchord.ui.audiophile.ResamplerSettingsState
@@ -215,14 +212,6 @@ internal fun encodeAudiophileSnapshot(state: AudiophileAudioState): String = sna
                 "silenceMs" to value.silenceBetweenTracksMs.json,
             ))
         },
-        "replayGain" to state.replayGain.let { value ->
-            JsonObject(mapOf(
-                "mode" to value.mode.name.json,
-                "source" to value.source.name.json,
-                "rgPreamp" to value.rgPreampDb.json,
-                "noRgPreamp" to value.noRgPreampDb.json,
-            ))
-        },
         "focus" to state.audioFocus.let { value ->
             JsonObject(mapOf(
                 "pauseInCall" to value.pauseInCall.json,
@@ -256,7 +245,7 @@ internal fun encodeAudiophileSnapshot(state: AudiophileAudioState): String = sna
                 "eqLabels" to value.eqValueLabels.name.json,
                 "toneLabels" to value.toneValueLabels.name.json,
                 "autoSave" to value.autoSave.json,
-                "smoothGains" to value.smoothGains.json,
+                "smoothBoosts" to value.smoothGains.json,
             ))
         },
         "resampler" to state.resampler.let { value ->
@@ -316,7 +305,6 @@ internal fun decodeAudiophileSnapshot(encoded: String?): AudiophileAudioState = 
     val defaults = AudiophileAudioState()
     val legacyProfileDefaults = root.int("v", 1) < 2
     val crossfade = root.objectOrNull("crossfade")
-    val replayGain = root.objectOrNull("replayGain")
     val focus = root.objectOrNull("focus")
     val equalizer = root.objectOrNull("equalizer")
     val resampler = root.objectOrNull("resampler")
@@ -337,12 +325,6 @@ internal fun decodeAudiophileSnapshot(encoded: String?): AudiophileAudioState = 
             cutSilenceEnabled = crossfade.boolean("cut", true),
             preloadGaplessTracksMs = crossfade.int("preload", 0),
             silenceBetweenTracksMs = crossfade.int("silenceMs", 0),
-        ).normalized(),
-        replayGain = ReplayGainState(
-            mode = replayGain.enumValue("mode", ReplayGainMode.APPLY_GAIN_PREVENT_CLIPPING),
-            source = replayGain.enumValue("source", ReplayGainSource.ALBUM),
-            rgPreampDb = replayGain.float("rgPreamp", 0f),
-            noRgPreampDb = replayGain.float("noRgPreamp", 0f),
         ).normalized(),
         audioFocus = AudioFocusState(
             pauseInCall = focus.boolean("pauseInCall", true),
@@ -374,7 +356,7 @@ internal fun decodeAudiophileSnapshot(encoded: String?): AudiophileAudioState = 
             eqValueLabels = equalizer.enumValue("eqLabels", EqValueLabels.DB),
             toneValueLabels = equalizer.enumValue("toneLabels", EqValueLabels.PERCENT),
             autoSave = equalizer.boolean("autoSave", false),
-            smoothGains = equalizer.boolean("smoothGains", true),
+            smoothGains = equalizer.boolean("smoothBoosts", false),
         ).normalized(),
         resampler = ResamplerSettingsState(
             type = resampler.enumValue("type", ResamplerType.BYPASS),
@@ -416,7 +398,7 @@ internal fun decodeAudiophileSnapshot(encoded: String?): AudiophileAudioState = 
 }.getOrDefault(AudiophileAudioState())
 
 private fun encodeBitPerfect(value: BitPerfectSettingsState) = JsonObject(mapOf(
-    "pipeline64" to value.pipeline64Enabled.json,
+    "engine64" to value.pipeline64Enabled.json,
     "follow" to value.followTrackSampleRate.json,
     "dsd" to value.dsdRemasteringEnabled.json,
     "rate" to value.dsdRate.name.json,
@@ -426,7 +408,9 @@ private fun encodeBitPerfect(value: BitPerfectSettingsState) = JsonObject(mapOf(
 ))
 
 private fun decodeBitPerfect(value: JsonObject?): BitPerfectSettingsState = BitPerfectSettingsState(
-    pipeline64Enabled = value.boolean("pipeline64", false),
+    // New names for this and "smoothBoosts": the old switches did nothing,
+    // so what they were left at says nothing about the sound people have.
+    pipeline64Enabled = value.boolean("engine64", true),
     followTrackSampleRate = value.boolean("follow", false),
     dsdRemasteringEnabled = value.boolean("dsd", false),
     dsdRate = value.enumValue("rate", DsdRate.DSD64),

@@ -162,13 +162,6 @@ object AudioOutputStatus {
         val outputExact: Boolean = false,
         val outputExactDetail: String? = null,
         /**
-         * Gain loudness normalization is applying to the playing track, in dB,
-         * or null when it is off or YouTube offered no figure for this track.
-         */
-        val loudnessGainDb: Float? = null,
-        /** YouTube's own normalization figure for the playing track, in dB, when known. */
-        val loudnessLufs: Float? = null,
-        /**
          * Where the listener's volume is applied on the path that is playing.
          *
          * The answer decides what "bit-perfect" can mean: a gain on the
@@ -248,8 +241,6 @@ object AudioOutputStatus {
                 negotiationResult == other.negotiationResult &&
                 outputExact == other.outputExact &&
                 outputExactDetail == other.outputExactDetail &&
-                loudnessGainDb == other.loudnessGainDb &&
-                loudnessLufs == other.loudnessLufs &&
                 volumeApplication == other.volumeApplication &&
                 volumeGain == other.volumeGain &&
                 volumeOffsetDb == other.volumeOffsetDb &&
@@ -299,8 +290,6 @@ object AudioOutputStatus {
             result = 31 * result + (negotiationResult?.hashCode() ?: 0)
             result = 31 * result + outputExact.hashCode()
             result = 31 * result + (outputExactDetail?.hashCode() ?: 0)
-            result = 31 * result + (loudnessGainDb?.hashCode() ?: 0)
-            result = 31 * result + (loudnessLufs?.hashCode() ?: 0)
             result = 31 * result + volumeApplication.hashCode()
             result = 31 * result + volumeGain.hashCode()
             result = 31 * result + (volumeOffsetDb?.hashCode() ?: 0)
@@ -455,7 +444,7 @@ object AudioOutputStatus {
 
     /**
      * Resets track-specific statistics upon transition to a new track so the previous track's
-     * decoder name, encoding, loudness metrics, and exactness flags do not linger across track boundaries.
+     * decoder name, encoding, and exactness flags do not linger across track boundaries.
      */
     fun onTrackTransition() {
         current.value = current.value.copy(
@@ -463,8 +452,6 @@ object AudioOutputStatus {
             decoderOutputEncoding = null,
             outputExact = false,
             outputExactDetail = null,
-            loudnessGainDb = null,
-            loudnessLufs = null,
         )
     }
 
@@ -535,17 +522,6 @@ object AudioOutputStatus {
         current.value = evaluateActualPath(
             base.copy(exclusiveUsbActive = active, exclusiveUsbDetail = detail),
         )
-    }
-
-    /**
-     * What loudness normalization is doing to the playing track. Nulls mean
-     * "nothing" — off, or YouTube offered no figure for this track — and are
-     * what the readout shows as inactive.
-     */
-    fun publishLoudness(gainDb: Float?, lufs: Float?) {
-        val snapshot = current.value
-        if (snapshot.loudnessGainDb == gainDb && snapshot.loudnessLufs == lufs) return
-        current.value = snapshot.copy(loudnessGainDb = gainDb, loudnessLufs = lufs)
     }
 
     /**

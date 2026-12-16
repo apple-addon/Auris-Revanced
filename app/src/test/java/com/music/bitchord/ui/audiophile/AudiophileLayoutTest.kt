@@ -53,7 +53,6 @@ class AudiophileLayoutTest {
             "SOUND",
             "Equalizer",
             "Sound Character",
-            "Replay Gain",
             "PLAYBACK",
             "Fades & Gapless",
             "Calls & Interruptions",
@@ -89,7 +88,7 @@ class AudiophileLayoutTest {
             MaterialTheme {
                 Column {
                     AudiophileNavigationRow(
-                        title = "Replay Gain",
+                        title = "Resampler & Dither",
                         subtitle = "Apply gain",
                         value = "Album",
                         onClick = {},
@@ -102,7 +101,7 @@ class AudiophileLayoutTest {
             }
         }
 
-        val navigationTitle = compose.onNodeWithText("Replay Gain", useUnmergedTree = true)
+        val navigationTitle = compose.onNodeWithText("Resampler & Dither", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
         val navigationDetail = compose.onNodeWithText(
             "Album",
@@ -150,9 +149,9 @@ class AudiophileLayoutTest {
         compose.onNodeWithText("Enable").assertDoesNotExist()
         compose.onNodeWithText("Disable").assertDoesNotExist()
         compose.onNodeWithText("64-bit Pipeline").performClick()
-        assertTrue(settings.bitPerfect.pipeline64Enabled)
-        compose.onNodeWithText("64-bit Pipeline").performClick()
         assertFalse(settings.bitPerfect.pipeline64Enabled)
+        compose.onNodeWithText("64-bit Pipeline").performClick()
+        assertTrue(settings.bitPerfect.pipeline64Enabled)
     }
 
     @Test

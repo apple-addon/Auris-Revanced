@@ -29,17 +29,10 @@ class AudiophileAudioReducerTest {
     fun processingAndVolumeDefaultsAreExact() {
         val state = AudiophileAudioState()
         assertFalse(state.qualityOptionsEnabled)
-        assertEquals(ReplayGainSource.ALBUM, state.replayGain.source)
-        assertEquals(
-            listOf(ReplayGainSource.TRACK, ReplayGainSource.ALBUM, ReplayGainSource.SMART),
-            ReplayGainSource.entries,
-        )
         assertTrue(state.audioFocus.pauseInCall)
         assertTrue(state.audioFocus.navigationDuckingEnabled)
         assertFalse(state.audioFocus.resumeOnReopen)
         assertTrue(state.audioFocus.waitForStorage)
-        assertFloat(0f, state.replayGain.rgPreampDb)
-        assertFloat(0f, state.replayGain.noRgPreampDb)
         assertEquals(10, state.equalizer.bandCount)
         assertEquals(AudiophileEqualizerMode.GRAPHIC, state.equalizer.mode)
         assertFloat(97f, state.resampler.cutoffFrequencyPercent)
@@ -67,7 +60,6 @@ class AudiophileAudioReducerTest {
                 fadeOnSeek = true,
                 preloadGaplessTracksMs = 4_000,
             ),
-            replayGain = ReplayGainState(source = ReplayGainSource.TRACK, rgPreampDb = 7f),
             resampler = ResamplerSettingsState(type = ResamplerType.SOX, dither = DitherMode.SHIBATA),
             advancedTweaks = AdvancedTweaksState(pauseOnVolume = true),
         )
@@ -77,7 +69,6 @@ class AudiophileAudioReducerTest {
         )
 
         assertEquals(CrossfadeFadeGaplessState(), reset.crossfadeFadeGapless)
-        assertEquals(original.replayGain, reset.replayGain)
         assertEquals(original.resampler, reset.resampler)
         assertEquals(original.advancedTweaks, reset.advancedTweaks)
         assertTrue(reset.qualityOptionsEnabled)
@@ -90,7 +81,6 @@ class AudiophileAudioReducerTest {
         val original = AudiophileAudioState(
             qualityOptionsEnabled = true,
             crossfadeFadeGapless = CrossfadeFadeGaplessState(fadeOnSeek = true),
-            replayGain = ReplayGainState(source = ReplayGainSource.TRACK),
             audioFocus = AudioFocusState(duckVolumePercent = 55),
             equalizer = EqualizerSettingsState(bandCount = 32),
             resampler = ResamplerSettingsState(type = ResamplerType.SOX),
@@ -110,21 +100,7 @@ class AudiophileAudioReducerTest {
             AudiophileSettingsSection.QUALITY_OPTIONS,
         )
         assertFalse(qualityReset.qualityOptionsEnabled)
-        assertEquals(original.replayGain, qualityReset.replayGain)
         assertEquals(AudiophileAudioState(), AudiophileAudioReducer.resetAll())
-    }
-
-    @Test
-    fun replayGainSmartSourceDoesNotChangeGainPolicy() {
-        val original = AudiophileAudioState(
-            replayGain = ReplayGainState(mode = ReplayGainMode.APPLY_GAIN, rgPreampDb = 3f),
-        )
-        val changed = AudiophileAudioReducer.updateReplayGain(original) {
-            it.copy(source = ReplayGainSource.SMART)
-        }
-        assertEquals(ReplayGainSource.SMART, changed.replayGain.source)
-        assertEquals(ReplayGainMode.APPLY_GAIN, changed.replayGain.mode)
-        assertFloat(3f, changed.replayGain.rgPreampDb)
     }
 
     @Test
@@ -151,7 +127,6 @@ class AudiophileAudioReducerTest {
         assertTrue(changed.audioFocus.duckVolumeEnabled)
         assertTrue(changed.audioFocus.shortAudioFocusChangeCalls)
         assertTrue(changed.audioFocus.resumeAfterCall)
-        assertEquals(original.replayGain, changed.replayGain)
     }
 
     @Test
@@ -220,7 +195,6 @@ class AudiophileAudioReducerTest {
             crossfadeFadeGapless = CrossfadeFadeGaplessState(
                 autoAdvanceFading = AutoAdvanceFading.CROSSFADE,
             ),
-            replayGain = ReplayGainState(mode = ReplayGainMode.APPLY_GAIN),
             bitPerfect = BitPerfectSettingsState(
                 dsdRemasteringEnabled = true,
                 dsdRate = DsdRate.DSD256,
@@ -234,7 +208,6 @@ class AudiophileAudioReducerTest {
         assertTrue(changed.bitPerfect.dsdRemasteringEnabled)
         assertEquals(DsdRate.DSD256, changed.bitPerfect.dsdRate)
         assertEquals(original.crossfadeFadeGapless, changed.crossfadeFadeGapless)
-        assertEquals(original.replayGain, changed.replayGain)
     }
 
     @Test
@@ -242,7 +215,7 @@ class AudiophileAudioReducerTest {
         val routeId = AudioOutputRouteId.HI_RES
         val profileId = OutputDeviceKind.BLUETOOTH.name.lowercase()
         val original = AudiophileAudioReducer.updateOutputProfile(
-            AudiophileAudioState(replayGain = ReplayGainState(source = ReplayGainSource.TRACK)),
+            AudiophileAudioState(),
             routeId,
             profileId,
         ) {
@@ -269,7 +242,6 @@ class AudiophileAudioReducerTest {
         assertEquals(120, changedProfile.visualizationLyricsDelayMs)
         assertTrue(changedProfile.bitPerfect.pipeline64Enabled)
         assertEquals(otherRoute, changed.outputs.first { it.id == AudioOutputRouteId.OPEN_SL_ES })
-        assertEquals(original.replayGain, changed.replayGain)
         assertNotSame(original, changed)
     }
 
@@ -477,11 +449,6 @@ class AudiophileAudioReducerTest {
         }
         assertEquals(15_000, normalized.crossfadeFadeGapless.crossfadeLengthMs)
         assertEquals(10, normalized.crossfadeFadeGapless.shortManualCrossfadeLengthMs)
-        val gain = AudiophileAudioReducer.updateReplayGain(original) {
-            it.copy(rgPreampDb = Float.NaN, noRgPreampDb = Float.POSITIVE_INFINITY)
-        }
-        assertFloat(0f, gain.replayGain.rgPreampDb)
-        assertFloat(0f, gain.replayGain.noRgPreampDb)
     }
 
     private fun assertFloat(expected: Float, actual: Float) = assertEquals(expected, actual, 0.0001f)

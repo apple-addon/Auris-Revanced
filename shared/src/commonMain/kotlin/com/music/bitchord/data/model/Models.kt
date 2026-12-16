@@ -380,8 +380,14 @@ const val ROW_ART_PX = 160
  */
 const val MINI_ART_PX = 480
 
-/** Artwork for a shelf card: 166dp wide, so a little under 450px at 3x. */
-const val CARD_ART_PX = 480
+/**
+ * Artwork for a shelf card: 166dp wide, so a little under 450px at 3x.
+ *
+ * 600 rather than the 480 that would do: it is the size Apple itself asks for,
+ * so its servers have it ready. An odd size is often made on request, and one
+ * cover in ten took 0.7 s where a 600 takes 0.35 (2026-12-15).
+ */
+const val CARD_ART_PX = 600
 
 /** Artwork for a page header, drawn near enough full width. */
 const val HEADER_ART_PX = 720
@@ -569,6 +575,8 @@ data class ShelfItem(
     val isEpisode: Boolean = false,
     /** Upstream resource type, used for video and editorial presentation. */
     val editorialType: String = "",
+    /** What a tall card says instead of its title: who is in a playlist made for the listener. */
+    val cardNote: String = "",
     /** Apple's own feature-card copy and footer, without synthesising either. */
     val heroKind: String = "",
     val designTag: String = "",
@@ -585,7 +593,7 @@ data class AppleEditorialDestination(
     val popId: String = "",
     val geo: String = "",
     val route: String = "browse/destination",
-    /** "new" or "radio": which of Apple's layouts the destination came from. */
+    /** "new", "radio" or "rows" (Search): which of Apple's layouts the destination came from. */
     val presentation: String = "new",
 )
 

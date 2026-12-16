@@ -36,22 +36,18 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
@@ -96,7 +92,6 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.webdav.WebDavUploads
-import kotlin.math.roundToInt
 import com.music.bitchord.download.DownloadState
 import com.music.bitchord.download.Downloads
 import com.music.bitchord.playback.SleepTimer
@@ -231,13 +226,8 @@ fun SongActionsSheet(
      * coming out of the speakers right now, not on the song as a library
      * entry.
      */
-    onOpenSing: (() -> Unit)? = null,
     /** Opens Replay. Player-only, for the same reason as the copy-log row. */
     onOpenReplay: (() -> Unit)? = null,
-    /** Current spatial-audio state, or null to hide the toggle row. */
-    spatialAudioOn: Boolean? = null,
-    /** Flips spatial audio. Player-only. */
-    onToggleSpatialAudio: (() -> Unit)? = null,
     /**
      * Opens Listen Together — the member list when there is a party, the
      * create/join page otherwise. Player-only.
@@ -493,33 +483,14 @@ fun SongActionsSheet(
                 onClick = it,
             )
         }
-        if (spatialAudioOn != null && onToggleSpatialAudio != null) {
-            val on = spatialAudioOn
-            ActionRow(
-                icon = Icons.Rounded.SurroundSound,
-                label = stringResource(R.string.spatial_audio),
-                value = stringResource(if (on) R.string.on else R.string.off),
-                accent = palette.accent,
-                onClick = onToggleSpatialAudio,
-            )
-        }
         ActionRow(
             icon = Icons.Rounded.Radio,
             label = stringResource(R.string.start_radio),
             accent = palette.accent,
             onClick = onStartRadio,
         )
-        // Sing, Listen Together and Replay are player-only: they are about
+        // Listen Together and Replay are player-only: they are about
         // the listening session in progress, not the song as a library entry.
-        onOpenSing?.let {
-            ActionRow(
-                icon = Icons.Rounded.Mic,
-                label = stringResource(R.string.sing),
-                value = singStatus(),
-                accent = palette.accent,
-                onClick = it,
-            )
-        }
         onOpenListenTogether?.let {
             ActionRow(
                 icon = Icons.Rounded.Groups,
@@ -997,14 +968,6 @@ private fun SleepOption(
             )
         }
     }
-}
-
-/** What the Sing row shows on the right, or null while Sing is off. */
-@Composable
-private fun singStatus(): String? {
-    val level by AppSettings.singLevel.collectAsStateWithLifecycle()
-    if (level <= 0.001f) return null
-    return stringResource(R.string.sing_level_percent, (level * 100).roundToInt())
 }
 
 /** What the sleep timer row shows on the right, or null when none is armed. */

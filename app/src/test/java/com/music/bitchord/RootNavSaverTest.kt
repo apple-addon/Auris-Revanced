@@ -29,7 +29,6 @@ class RootNavSaverTest {
         "showAccountScrobbling" to { it.showAccountScrobbling },
         "showSources" to { it.showSources },
         "showListenTogether" to { it.showListenTogether },
-        "showEqualizer" to { it.showEqualizer },
         "showListenTogetherMembers" to { it.showListenTogetherMembers },
         "searchPageActive" to { it.searchPageActive },
         "audioHubOpen" to { it.audioHubOpen },
@@ -44,7 +43,6 @@ class RootNavSaverTest {
         "showAccountScrobbling" -> showAccountScrobbling = true
         "showSources" -> showSources = true
         "showListenTogether" -> showListenTogether = true
-        "showEqualizer" -> showEqualizer = true
         "showListenTogetherMembers" -> showListenTogetherMembers = true
         "searchPageActive" -> searchPageActive = true
         "audioHubOpen" -> audioHubOpen = true
@@ -103,7 +101,7 @@ class RootNavSaverTest {
             itunesPodcastId = "x"
         }
         val saved = with(RootNav.Saver) { scope.save(nav) } as List<*>
-        assertEquals(20, saved.size)
+        assertEquals(19, saved.size)
         saved.forEach { value ->
             assertTrue(
                 "unexpected ${value?.javaClass}",

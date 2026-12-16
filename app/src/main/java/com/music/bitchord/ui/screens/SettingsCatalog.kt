@@ -137,8 +137,6 @@ object SettingsCatalog {
             "playback.automix_engine",
             "playback.automix_performance",
             "playback.skip_silence",
-            "playback.spatial_audio",
-            "playback.simulated_atmos",
             "playback.smart_version_alignment",
             "playback.play_next_on_swipe",
             "playback.dont_repeat_songs",

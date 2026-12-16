@@ -1338,14 +1338,6 @@ fun NowPlayingScreen(
      */
     automixPanelOpen: Boolean = false,
     onAutomixPanelOpenChange: (Boolean) -> Unit = {},
-    /** Opens the Sing vocal-level sheet. A no-op on hosts without one. */
-    onOpenSing: () -> Unit = {},
-    /** Whether the vocal cut is currently engaged, for the lyrics mic disc. */
-    singActive: Boolean = false,
-    /** Current spatial-audio state, for the output sheet's toggle row. */
-    spatialAudioOn: Boolean = false,
-    /** Flips spatial audio. A no-op on hosts without one. */
-    onToggleSpatial: () -> Unit = {},
     /** The width of the window the player is in — see [fullBleedArtworkAvailable]. */
     windowWidth: Dp,
     /**
@@ -2100,8 +2092,6 @@ fun NowPlayingScreen(
             isPlaying = isPlaying,
             accountName = accountName,
             onListenTogether = onListenTogether,
-            spatialAudioOn = spatialAudioOn,
-            onToggleSpatial = onToggleSpatial,
             lyricsSource = lyricsSource,
             lyricsProviderStates = lyricsProviderStates,
             onSelectLyricsProvider = onSelectLyricsProvider,
@@ -3365,8 +3355,6 @@ fun NowPlayingScreen(
                         onSeekToLine = seekToLyric,
                         canPick = lyricsShareEnabled,
                         lyricPicker = lyricPicker,
-                        singActive = singActive,
-                        onOpenSing = onOpenSing,
                     )
                 }
 

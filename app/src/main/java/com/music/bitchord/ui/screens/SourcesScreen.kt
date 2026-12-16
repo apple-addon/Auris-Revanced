@@ -61,7 +61,6 @@ import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
@@ -146,8 +145,6 @@ fun SourcesScreen(
     onEditWebDav: () -> Unit,
     /** As [onEditWebDav], for the SMB share editor. */
     onEditSmb: () -> Unit,
-    /** Opens the full-window warning before JioSaavn is opted into. */
-    onConfirmJioSaavn: () -> Unit,
     /** Opens the install-from-link sheet for a Mornye `.sflx` extension. */
     onInstallExtension: () -> Unit,
     /** Opens one installed extension's own settings, by manifest id. */
@@ -280,7 +277,7 @@ fun SourcesScreen(
             // The addons are split out from the rest because they are the only
             // rows whose order is the *user's*. Everything else ranks by kind,
             // which is fixed in [SourceKind] and not something a drag should be
-            // able to argue with — a gesture that let JioSaavn be dragged above
+            // able to argue with — a gesture that let YouTube be dragged above
             // an addon would be offering a choice the resolver does not
             // actually honour.
             //
@@ -311,8 +308,8 @@ fun SourcesScreen(
                         onMetered = metered == true,
                         ceiling = ceiling,
                         // Anything the user configured is theirs to edit or
-                        // delete. JioSaavn and YouTube have no address to
-                        // change, so a tap on them would open an empty editor.
+                        // delete. YouTube has no address to
+                        // change, so a tap on it would open an empty editor.
                         // The *stock* sources are sealed — branded row, toggle
                         // only, no address anywhere — but a link the listener
                         // pasted keeps its editor even when its protocol was
@@ -323,13 +320,7 @@ fun SourcesScreen(
                                 ({ onEditSource(config) })
                             else -> null
                         },
-                        onToggle = { enabled ->
-                            if (config.kind == SourceKind.JIOSAAVN && enabled && !config.enabled) {
-                                onConfirmJioSaavn()
-                            } else {
-                                SourceRegistry.setEnabled(config.id, enabled)
-                            }
-                        },
+                        onToggle = { enabled -> SourceRegistry.setEnabled(config.id, enabled) },
                         handle = handle,
                     )
                 }
@@ -974,7 +965,6 @@ private fun SourceRow(
                 SourceKind.ADDON -> Icons.Rounded.Extension
                 SourceKind.CUSTOM_MODULE -> Icons.Rounded.Extension
                 SourceKind.MODULE -> Icons.Rounded.Extension
-                SourceKind.JIOSAAVN -> Icons.Rounded.GraphicEq // or some other icon
                 SourceKind.YOUTUBE -> Icons.Rounded.PlayCircle
             },
             contentDescription = null,
@@ -1121,7 +1111,6 @@ private fun SourceConfig.statusLine(health: SourceHealth?): String = when {
         },
     )
     !isComplete -> stringResource(R.string.source_setup_required)
-    kind == SourceKind.JIOSAAVN -> stringResource(R.string.jiosaavn_mismatch_warning)
     health is SourceHealth.Ok -> listOfNotNull(
         health.detail,
         kind.labels.take(3).joinToString(" · "),

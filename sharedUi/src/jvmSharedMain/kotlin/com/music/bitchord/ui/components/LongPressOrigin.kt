@@ -20,7 +20,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalGraphicsContext
 import com.music.bitchord.ui.motion.AppMotion
@@ -137,9 +137,26 @@ fun Modifier.longPressMenuClickable(
     val longClick = onLongClick?.let { held ->
         {
             capture.coordinates?.takeIf { it.isAttached }?.let { coordinates ->
-                // Graphics scale never changes layout or the flight's rest origin.
-                val item = HeldItem(capture.restBounds ?: coordinates.boundsInWindow())
+                // Where it is now, whole: these coordinates sit outside the
+                // press scale below, and a place kept from when it was laid
+                // out was wrong once the page had scrolled under it.
+                val at = coordinates.positionInWindow()
+                val item = HeldItem(
+                    Rect(at.x, at.y, at.x + coordinates.size.width, at.y + coordinates.size.height),
+                )
                 LongPressOrigin.record(item)
+                // A moving cover goes back to its still before the copy is
+                // taken in the coming frame; its video would leave a hole in
+                // it. The menu takes over holding it, if one opens.
+                val still = Any()
+                com.music.bitchord.ui.MotionCovers.hold(still)
+                scope.launch {
+                    try {
+                        kotlinx.coroutines.delay(STILL_FOR_COPY_MS)
+                    } finally {
+                        com.music.bitchord.ui.MotionCovers.release(still)
+                    }
+                }
                 capture.pending = item
                 capture.requests++
             }
@@ -147,10 +164,7 @@ fun Modifier.longPressMenuClickable(
         }
     }
     return this
-        .onPlaced {
-            capture.coordinates = it
-            capture.restBounds = it.boundsInWindow()
-        }
+        .onPlaced { capture.coordinates = it }
         .graphicsLayer {
             val scale = 1f - (1f - AppMotion.PRESS_SCALE) * press
             scaleX = scale
@@ -209,9 +223,11 @@ fun Modifier.longPressMenuClickable(
         }
 }
 
+/** Long enough for the copy to be taken and the menu to be up. */
+private const val STILL_FOR_COPY_MS = 500L
+
 private class HoldCapture {
     var coordinates: LayoutCoordinates? = null
-    var restBounds: Rect? = null
     var pending: HeldItem? = null
     /** Read while drawing, so bumping it is what asks for a frame to record. */
     var requests by mutableIntStateOf(0)

@@ -101,6 +101,9 @@ internal object AppleSources {
     /** An Apple Music editorial multi-room, the page behind Search Categories. */
     const val MULTIROOM_PREFIX = "apple:multiroom:"
 
+    /** Home's Replay card; it opens this app's own Replay page. */
+    const val REPLAY_URL = "https://replay.music.apple.com/"
+
 
     /**
      * An album in the listener's own library.
@@ -186,8 +189,9 @@ internal object AppleSources {
         handle: Handle,
         collection: String,
         collectionId: String,
+        onFirst: (List<AppleItem>) -> Unit = {},
     ): Result<List<AppleItem>> =
-        AppleCatalogue.libraryTracksAll(handle.baseUrl, collection, collectionId)
+        AppleCatalogue.libraryTracksAll(handle.baseUrl, collection, collectionId, onFirst = onFirst)
 
     /**
      * Apple's album, playlist or artist page, as rows.
@@ -217,6 +221,10 @@ internal object AppleSources {
         refresh: Boolean = false,
     ): Result<AppleChartsResponse> =
         AppleCatalogue.charts(handle.baseUrl, types, genre, limit = limit, refresh = refresh)
+
+    /** [charts] as they were last read, for a first frame. */
+    suspend fun keptCharts(handle: Handle, genre: String, limit: Int): AppleChartsResponse? =
+        AppleCatalogue.keptCharts(handle.baseUrl, genre = genre, limit = limit)
 
     /** Apple's role-by-role credits for one recording. */
     suspend fun credits(handle: Handle, songId: String): Result<AppleCreditsResponse> =
@@ -390,8 +398,9 @@ internal object AppleSources {
         offset: Int = 0,
         refresh: Boolean = false,
         mend: Boolean = false,
+        live: Boolean = false,
     ): Result<SearchPage> =
-        AppleCatalogue.search(handle.baseUrl, query, types, limit, offset, refresh, mend).map { response ->
+        AppleCatalogue.search(handle.baseUrl, query, types, limit, offset, refresh, mend, live).map { response ->
             val requested = types.split(',')
                 .map { it.trim().lowercase() }
                 .filter { it.isNotBlank() }
@@ -491,13 +500,27 @@ internal object AppleSources {
         }
 
     /**
-     * Apple's Top Results for what has been typed so far, from its typing
-     * suggestions: on screen in about 0.3 s while the full search follows.
+     * Apple's predicted searches and Top Results for what has been typed so
+     * far, from its typing suggestions: on screen in about 0.3 s while the
+     * full search follows.
      */
-    suspend fun typingTop(handle: Handle, query: String): Result<List<SearchResult>> =
+    suspend fun typing(handle: Handle, query: String): Result<Typing> =
         AppleCatalogue.suggest(handle.baseUrl, query).map { response ->
-            response.topResults.mapNotNull { item -> topRow(item, handle) }
+            Typing(
+                // For words Apple does not know it only sends back what was
+                // typed: no prediction.
+                predictions = response.terms.take(TYPING_PREDICTIONS)
+                    .takeUnless { it.size == 1 && it.single().equals(query, ignoreCase = true) }
+                    .orEmpty(),
+                top = response.topResults.mapNotNull { item -> topRow(item, handle) },
+            )
         }
+
+    /** See [typing]. */
+    data class Typing(val predictions: List<String>, val top: List<SearchResult>)
+
+    /** As many predicted searches as Apple's own app shows. */
+    private const val TYPING_PREDICTIONS = 3
 
     /** One Top Results row: a song plays; anything else opens its page. */
     private fun topRow(item: AppleItem, handle: Handle): SearchResult? =
@@ -642,6 +665,32 @@ internal object AppleSources {
     suspend fun curatorPage(handle: Handle, curatorId: String, refresh: Boolean = false): Result<AppleEditorialDetails> =
         AppleCatalogue.curatorPage(handle.baseUrl, curatorId, refresh).map { it.toDetails(handle) }
 
+    /** A genre's or curator's page as last read, or read ahead; null without one. */
+    suspend fun keptEditorial(handle: Handle, curatorId: String, ordinaryCurator: Boolean): AppleEditorialDetails? =
+        (
+            if (ordinaryCurator) AppleCatalogue.keptCuratorPage(handle.baseUrl, curatorId)
+            else AppleCatalogue.keptGenrePage(handle.baseUrl, curatorId)
+            )?.toDetails(handle)?.takeIf { it.heroes.isNotEmpty() || it.shelves.isNotEmpty() }
+
+    /** [editorialDestination] as last read, or read ahead. */
+    suspend fun keptDestination(
+        handle: Handle,
+        destination: com.music.bitchord.data.model.AppleEditorialDestination,
+    ): AppleDestinationContent? =
+        AppleCatalogue.keptDestination(handle.baseUrl, destination)?.toDestination(handle)
+            ?.takeIf { it.elements.isNotEmpty() }
+
+    /** The pages these genre tiles and links open, read before they are tapped. */
+    suspend fun readAhead(
+        handle: Handle,
+        genres: List<String>,
+        destinations: List<com.music.bitchord.data.model.AppleEditorialDestination> = emptyList(),
+    ) = AppleCatalogue.readAhead(
+        handle.baseUrl,
+        genres.filter { id -> id.isNotEmpty() && id.all(Char::isDigit) },
+        destinations.filter { it.kind != "concerts" && it.id.isNotBlank() },
+    )
+
     private fun AppleEditorialPage.toDetails(handle: Handle): AppleEditorialDetails =
         AppleEditorialDetails(
             heroes = heroes.mapNotNull { it.toEditorialHero(handle) },
@@ -677,16 +726,17 @@ internal object AppleSources {
         destination: com.music.bitchord.data.model.AppleEditorialDestination,
         refresh: Boolean = false,
     ): Result<AppleDestinationContent> =
-        AppleCatalogue.editorialDestination(handle.baseUrl, destination, refresh).map { page ->
-            AppleDestinationContent(
-                title = page.title,
-                elements = page.orderedElements(handle),
-                concertHub = page.concertHub?.toModel(
-                    locationRequired = page.locationRequired,
-                    geoHashLocation = page.geoHashLocation,
-                ),
-            )
-        }
+        AppleCatalogue.editorialDestination(handle.baseUrl, destination, refresh).map { it.toDestination(handle) }
+
+    private fun AppleEditorialPage.toDestination(handle: Handle): AppleDestinationContent =
+        AppleDestinationContent(
+            title = title,
+            elements = orderedElements(handle),
+            concertHub = concertHub?.toModel(
+                locationRequired = locationRequired,
+                geoHashLocation = geoHashLocation,
+            ),
+        )
 
     /** Apple's search-page genres; empty on an addon without the route. */
     suspend fun genres(handle: Handle): Result<List<AppleGenre>> =
@@ -726,7 +776,10 @@ internal object AppleSources {
 
     /** Playlists, albums or artists, as [libraryPlaylistPage] and its siblings map them. */
     suspend fun keptLibraryShelfPage(handle: Handle, collection: String, limit: Int = 100): AppleShelfPage? {
-        val page = AppleCatalogue.keptLibrary(handle.baseUrl, collection, limit) ?: return null
+        val page = AppleCatalogue.keptLibrary(handle.baseUrl, collection, limit)
+            // The Library tab reads a first page of its own, a little shorter.
+            ?: AppleCatalogue.keptLibrary(handle.baseUrl, collection, LIBRARY_TAB_ROWS)
+            ?: return null
         val items = page.tracks.mapNotNull { item ->
             when (collection) {
                 "playlists" -> item.libraryPlaylistRow()
@@ -746,21 +799,24 @@ internal object AppleSources {
         artistId: String,
         albumsTitle: String,
     ): Result<List<HomeShelf>> =
-        AppleCatalogue.artistAlbums(handle.baseUrl, artistId).map { items ->
-            val rows = items.mapNotNull { it.shelfItem(handle.configId) }
-            if (rows.isEmpty()) {
-                emptyList()
-            } else {
-                listOf(HomeShelf(title = albumsTitle, subtitle = "", items = rows))
-            }
-        }
+        AppleCatalogue.artistAlbums(handle.baseUrl, artistId).map { albumShelf(handle, it, albumsTitle) }
+
+    /** [artistShelves] as they were last read; empty when none are kept. */
+    suspend fun keptArtistShelves(handle: Handle, artistId: String, albumsTitle: String): List<HomeShelf> =
+        albumShelf(handle, AppleCatalogue.keptArtistAlbums(handle.baseUrl, artistId).orEmpty(), albumsTitle)
+
+    private fun albumShelf(handle: Handle, items: List<AppleItem>, title: String): List<HomeShelf> {
+        val rows = items.mapNotNull { it.shelfItem(handle.configId) }
+        return if (rows.isEmpty()) emptyList() else listOf(HomeShelf(title = title, subtitle = "", items = rows))
+    }
 
     /** One page of the listener's playlists. Library ids open library tracks. */
     suspend fun libraryPlaylistPage(
         handle: Handle,
         offset: Int = 0,
         limit: Int = 100,
-    ): Result<AppleShelfPage> = libraryShelfPage(handle, "playlists", offset, limit) {
+        refresh: Boolean = false,
+    ): Result<AppleShelfPage> = libraryShelfPage(handle, "playlists", offset, limit, refresh) {
         it.libraryPlaylistRow()
     }
 
@@ -769,7 +825,8 @@ internal object AppleSources {
         handle: Handle,
         offset: Int = 0,
         limit: Int = 100,
-    ): Result<AppleShelfPage> = libraryShelfPage(handle, "albums", offset, limit) {
+        refresh: Boolean = false,
+    ): Result<AppleShelfPage> = libraryShelfPage(handle, "albums", offset, limit, refresh) {
         it.libraryAlbumRow()
     }
 
@@ -809,14 +866,30 @@ internal object AppleSources {
             albums.tracks.mapNotNull { it.libraryAlbumRow() }
     }
 
+    /** How many playlists and albums the Library tab itself asks for. */
+    const val LIBRARY_TAB_ROWS = 66
+
+    /**
+     * Keeps a first page of the library lists that have none yet, so the first
+     * tap on Artists, Albums or Songs draws it at once.
+     */
+    suspend fun keepLibraryLists(handle: Handle) {
+        for (collection in listOf("songs", "artists", "albums", "playlists")) {
+            if (AppleCatalogue.keptLibrary(handle.baseUrl, collection, 100) == null) {
+                AppleCatalogue.library(handle.baseUrl, collection, 0, 100)
+            }
+        }
+    }
+
     private suspend fun libraryShelfPage(
         handle: Handle,
         collection: String,
         offset: Int,
         limit: Int,
+        refresh: Boolean = false,
         mapper: (AppleItem) -> ShelfItem?,
     ): Result<AppleShelfPage> =
-        AppleCatalogue.library(handle.baseUrl, collection, offset, limit).map { page ->
+        AppleCatalogue.library(handle.baseUrl, collection, offset, limit, refresh).map { page ->
             AppleShelfPage(
                 items = page.tracks.mapNotNull(mapper),
                 nextOffset = page.followingOffset(offset),
@@ -865,6 +938,7 @@ private fun AppleItem.libraryRow(
     includeCredit: Boolean = true,
 ): ShelfItem? {
     if (title.isBlank()) return null
+    rememberLook(destination)
     return ShelfItem(
         title = title,
         subtitle = if (includeCredit) artist else "",
@@ -889,6 +963,23 @@ internal fun appleRecentlyAdded(
     playlists: List<ShelfItem>,
     albums: List<ShelfItem>,
 ): List<ShelfItem> = (playlists + albums).sortedByDescending { it.dateAdded.orEmpty() }
+
+/** Leaves this row's look for the page it opens; see [ReleaseLooks]. */
+private fun AppleItem.rememberLook(browseId: String?) {
+    if (!ReleaseLooks.isRelease(browseId)) return
+    ReleaseLooks.remember(
+        browseId,
+        ReleaseLooks.look(
+            hero = detailHeroArtworkURL,
+            heroIsEditorial = heroIsEditorial,
+            pageColour = pageBackgroundColor,
+            motion = motionArtworkURL,
+            motionTall = motionTallURL,
+            motionPreview = motionPreviewURL,
+            motionTallPreview = motionTallPreviewURL,
+        ),
+    )
+}
 
 /** The song as this app's player knows it. */
 internal fun AppleItem.song(configId: String): Song {
@@ -954,7 +1045,9 @@ internal fun AppleItem.shelfItem(
             thumbnailUrl = artworkURL,
             videoId = null,
             browseId = null,
-            externalUrl = url?.takeIf { it.startsWith("https://music.apple.com/") },
+            externalUrl = url?.takeIf {
+                it.startsWith("https://music.apple.com/") || it.startsWith(AppleSources.REPLAY_URL)
+            },
         )
         "music-video" -> ShelfItem(
             title = title,
@@ -994,6 +1087,7 @@ internal fun AppleItem.shelfItem(
         detailHeroArtworkUrl = detailHeroArtworkURL,
         pageBackgroundColor = pageBackgroundColor,
         artworkBgColor = artworkBgColor,
+        cardNote = cardNote.orEmpty(),
         badge = badge,
         description = description,
         stationId = id.takeIf { type.equals("station", true) || type.equals("stations", true) },
@@ -1007,7 +1101,7 @@ internal fun AppleItem.shelfItem(
         motionInLists = motionInLists,
         explicit = explicit ?: contentRating?.equals("explicit", ignoreCase = true) == true,
         dateAdded = dateAdded,
-    )
+    ).also { card -> ReleaseLooks.remember(card) }
 }
 
 /**
@@ -1096,6 +1190,7 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
             thumbnailUrl = artworkURL,
             videoId = null,
             browseId = AppleSources.GENRE_PREFIX + id,
+            description = description,
         )
         "music-video", "music-videos" -> ShelfItem(
             title = name,
@@ -1193,7 +1288,7 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
         pageBackgroundColor = item.pageBackgroundColor ?: pageBackgroundColor,
         explicit = item.explicit || explicit == true ||
             contentRating?.equals("explicit", ignoreCase = true) == true,
-    )
+    )?.also { card -> ReleaseLooks.remember(card) }
 }
 
 /** Apple's feature-card metadata stays attached to its real destination. */
@@ -1297,7 +1392,7 @@ private fun kotlinx.serialization.json.JsonObject?.displayAddress(): String {
 
 /** The page this row opens, as the model the detail stack holds. */
 internal fun AppleItem.browseItem(): BrowseItem = BrowseItem(
-    browseId = browseIdOf() ?: "",
+    browseId = (browseIdOf() ?: "").also(::rememberLook),
     title = title,
     subtitle = artist.ifBlank { album },
     thumbnailUrl = artworkURL,

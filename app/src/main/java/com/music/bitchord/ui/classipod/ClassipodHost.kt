@@ -145,10 +145,8 @@ fun ClassipodHost(
     val wifiOnlyDl by AppSettings.wifiOnlyDownloads.collectAsStateWithLifecycle()
     val musicOnly by AppSettings.preferMusicOnly.collectAsStateWithLifecycle()
     val autoplayOn by AppSettings.autoplay.collectAsStateWithLifecycle()
-    val loudness by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
     val skipSil by AppSettings.skipSilence.collectAsStateWithLifecycle()
     val usbDac by AppSettings.preferUsbDac.collectAsStateWithLifecycle()
-    val spatial by AppSettings.spatialAudio.collectAsStateWithLifecycle()
     val speed by AppSettings.playbackSpeed.collectAsStateWithLifecycle()
     val crossfade by AppSettings.crossfadeSeconds.collectAsStateWithLifecycle()
     val themeModeVal by AppSettings.themeMode.collectAsStateWithLifecycle()
@@ -161,7 +159,9 @@ fun ClassipodHost(
     val noRepeat by AppSettings.dontRepeatSuggestions.collectAsStateWithLifecycle()
     val stopClose by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
     val genreStats by AppSettings.replayGenres.collectAsStateWithLifecycle()
-    val eqOn by AppSettings.equalizerEnabled.collectAsStateWithLifecycle()
+    val eqOn = AppSettings.powerampEqState.collectAsStateWithLifecycle().value.equEnabled
+    val eqAllowed = com.music.bitchord.data.apple.AppleManifestLocator.membership.collectAsStateWithLifecycle().value !=
+        com.music.bitchord.data.apple.AppleManifestLocator.Access.NONE
 
     val likedSongs = (library as? UiState.Success)?.data?.likedSongs.orEmpty()
     val likedContinuation = (library as? UiState.Success)?.data?.likedContinuation
@@ -526,10 +526,8 @@ fun ClassipodHost(
         listOf(
             tog("Music only", musicOnly, AppSettings::setPreferMusicOnly, ::advPlaybackPage),
             tog("Autoplay", autoplayOn, AppSettings::setAutoplay, ::advPlaybackPage),
-            tog("Loudness", loudness, AppSettings::setLoudnessNormalization, ::advPlaybackPage),
             tog("Skip silence", skipSil, AppSettings::setSkipSilence, ::advPlaybackPage),
             tog("USB DAC", usbDac, AppSettings::setPreferUsbDac, ::advPlaybackPage),
-            tog("Spatial audio", spatial, AppSettings::setSpatialAudio, ::advPlaybackPage),
             cyc("Speed", if (speed % 1f == 0f) "${speed.toInt()}x" else "${speed}x", speed,
                 listOf(1.0f, 1.25f, 1.5f, 1.75f, 2.0f),
                 AppSettings::setPlaybackSpeed, ::advPlaybackPage),
@@ -588,11 +586,11 @@ fun ClassipodHost(
 
     fun advMorePage(): ClassipodPage.Menu = ClassipodPage.Menu(
         "More",
-        listOf(
+        listOfNotNull(
             tog("Swipe to play next", swipeNext, AppSettings::setSwipeToPlayNext, ::advMorePage),
             tog("Don't repeat", noRepeat, AppSettings::setDontRepeatSuggestions, ::advMorePage),
             tog("Stop on close", stopClose, AppSettings::setStopOnTaskRemoved, ::advMorePage),
-            MenuItem("Equalizer", if (eqOn) "On" else "Off") { onOpenEqualizer() },
+            MenuItem("Equalizer", if (eqOn) "On" else "Off") { onOpenEqualizer() }.takeIf { eqAllowed },
             MenuItem("Language…") { onOpenAppLanguage() },
             MenuItem("Listen Together…") { onOpenListenTogether() },
             MenuItem("Downloads…") { onOpenDownloads() },

@@ -228,13 +228,15 @@ private fun DirectVolumeSection(
     AudiophileSection(title = "Direct Volume Control") {
         AudiophileSwitchRow(
             label = "Direct Volume Control (DVC)",
-            subtitle = "Use the output device's direct volume path when available.",
+            subtitle = "Equalizer boosts play at full level and the limiter catches the peaks. Off: the song is " +
+                "lowered first to make room for them.",
             checked = settings.dvcEnabled,
             onCheckedChange = callbacks.onDvcEnabledChange,
         )
         AudiophileSwitchRow(
             label = "Volume Compensation",
-            subtitle = "Compensate for the loudness difference when Direct Volume Control is active.",
+            subtitle = "With DVC on, lower the song by the loudness your boosts add, so the equalizer " +
+                "on and off sound equally loud.",
             checked = settings.volumeCompensationEnabled,
             onCheckedChange = callbacks.onVolumeCompensationEnabledChange,
         )
@@ -244,8 +246,8 @@ private fun DirectVolumeSection(
             range = -12f..0f,
             steps = 119,
             valueText = formatDb(settings.noDvcHeadroomGainDb),
-            enabled = !settings.dvcEnabled,
-            subtitle = "Factory default: -6.0 dB. Reserved for equalizer headroom when DVC is inactive.",
+            subtitle = "Factory default: -6.0 dB. The most the song is lowered for equalizer boosts when DVC is " +
+                "inactive.",
             onValueChange = callbacks.onNoDvcHeadroomGainDbChange,
         )
     }
@@ -259,13 +261,13 @@ private fun BluetoothVolumeSection(
     AudiophileSection(title = "Bluetooth Absolute Volume") {
         AudiophileSwitchRow(
             label = "Bluetooth Absolute Volume / Media Sync",
-            subtitle = "Reflect the connected Bluetooth device's synchronized volume state.",
+            subtitle = "Turn on if your Bluetooth device's volume moves together with the phone's.",
             checked = settings.bluetoothAbsoluteVolumeEnabled,
             onCheckedChange = callbacks.onBluetoothAbsoluteVolumeEnabledChange,
         )
         AudiophileSwitchRow(
             label = "No DVC for Bluetooth Absolute Volume",
-            subtitle = "Disable DVC when Absolute Volume is detected, or always when its status is unknown.",
+            subtitle = "Disable DVC on Bluetooth while the option above is on.",
             checked = settings.noDvcForBluetoothAbsoluteVolume,
             onCheckedChange = callbacks.onNoDvcForBluetoothAbsoluteVolumeChange,
         )
@@ -354,8 +356,8 @@ private fun EqualizerBehaviourSection(settings: EqualizerSettingsState, callback
         )
         AudiophileSwitchRow(
             label = "Smooth equalizer/tone gains",
-            subtitle = "Automatically reduce Equalizer/Tone band gains near maximum volume to avoid " +
-                "overloading. The Auris engine always keeps headroom for boosts.",
+            subtitle = "Ease Equalizer/Tone boosts above 70% volume, down to half of them at " +
+                "maximum, to avoid overloading.",
             checked = settings.smoothGains,
             onCheckedChange = callbacks.onSmoothGainsChange,
         )

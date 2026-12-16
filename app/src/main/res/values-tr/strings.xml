@@ -162,9 +162,6 @@
     <string name="convert_to_video">Videoya dönüştür</string>
     <string name="converting_to_audio">Sese dönüştürülüyor…</string>
     <string name="revert_to_original">Orijinaline geri dön</string>
-    <string name="spatial_audio">Uzamsal ses</string>
-    <string name="spatial_audio_subtitle">Daha sürükleyici bir dinleme için stereo parçaları genişletir</string>
-    <string name="spatial_audio_atmos_subtitle">Bu parça için duraklatıldı — Dolby Atmos zaten uzamsal</string>
     <string name="animated_cover_cellular">Mobil veri ile hareketli kapağı oynat</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">En çok dinlediğin şarkılar, sanatçılar, albümler ve türler</string>
@@ -496,9 +493,6 @@
     <string name="sources_youtube_off">YouTube Music kapalı. Yalnızca kendi kaynakların kullanılır ve hiçbirinde olmayan bir parça çalınmaz.</string>
     <string name="sources_order_header">Kaynaklar, bu sırayla denenir</string>
     <string name="sources_quality_capped">Bu bağlantı Yüksek kalitenin altına ayarlandığından, akışlar bu sınıra uyacak şekilde yeniden kodlanır. İndirmeler etkilenmez.</string>
-    <string name="jiosaavn_mismatch_warning">Bir şarkının yanlış sürümünü eşleştirebilir. Riski sana ait olmak üzere etkinleştir.</string>
-    <string name="enable_jiosaavn">JioSaavn etkinleştirilsin mi?</string>
-    <string name="enable_anyway">Yine de etkinleştir</string>
     <string name="sources_subtitle">Sesin nereden geldiği ve kullanılan sıra</string>
     <string name="source_matching">Kaynak eşleştirme</string>
     <string name="upgrade_length_slack">Parça süresi toleransı</string>
@@ -836,6 +830,7 @@
 
 
     <string name="add_source">Add source</string>
+    <string name="provider_add_addon">Eklenti ekle</string>
     <string name="add_addon">Eklenti ekle</string>
 
     <string name="add_addon_detail">Appix\'u barındırdığınız veya bağlantısını aldığınız bir eklenti sunucusuna yönlendirin</string>
@@ -875,19 +870,7 @@
     <string name="bit_perfect_subtitle">Kodu çözülmüş örnekleri değiştirmeden gönderir: DSP, ses seviyesi eşitleme veya crossfade yok. Çıkış yolu kaynak biçimini taşıyabilmelidir.</string>
 
     <string name="prefer_usb_dac">USB DAC tercih et</string>
-    <string name="loudness_normalization">Ses yüksekliği normalleştirme</string>
-    <string name="loudness_normalization_subtitle">Her parçayı aynı ses yüksekliğine getirir</string>
-    <string name="loudness_off_on_speaker">Telefon hoparlöründe kapat</string>
-    <string name="loudness_target">Hedef ses yüksekliği</string>
-    <string name="loudness_target_subtitle">Daha düşük kulaklığa, daha yüksek araba veya telefon hoparlörüne uygundur</string>
-    <string name="loudness_target_value">%1$s LUFS</string>
-    <string name="pipeline_loudness">Ses yüksekliği</string>
-    <string name="pipeline_loudness_gain">Kazanç</string>
-    <string name="pipeline_loudness_measured">Ölçülen</string>
     <string name="pipeline_bit_exact">Bit düzeyinde birebir</string>
-    <string name="loudness_measuring">Ölçülüyor…</string>
-    <string name="loudness_gain_db">%1$s dB</string>
-    <string name="loudness_lufs">%1$s LUFS</string>
 
     <string name="shelf_100_on_repeat">Sürekli tekrarda</string>
 
@@ -1231,10 +1214,10 @@
     <string name="lossless_output_permission">Bluetooth kodeğini kontrol et</string>
     <string name="lossless_output_permission_detail">LDAC veya LHDC kulaklıkların kayıpsız eklentileri açabilmesi için Yakındaki cihazlar iznini verin</string>
     <string name="cached_songs">Önbellekteki şarkılar</string>
-    <string name="cached_songs_subtitle">Şarkı önbelleğindeki YouTube ve JioSaavn şarkıları</string>
-    <string name="cached_songs_empty">Henüz önbellekte şarkı yok. YouTube veya JioSaavn üzerinden çaldığın şarkılar burada görünecek.</string>
+    <string name="cached_songs_subtitle">Şarkı önbelleğindeki YouTube şarkıları</string>
+    <string name="cached_songs_empty">Henüz önbellekte şarkı yok. YouTube üzerinden çaldığın şarkılar burada görünecek.</string>
     <string name="show_cache_folder">Önbellekteki şarkılar klasörünü göster</string>
-    <string name="show_cache_folder_subtitle">Kitaplığa, önbellekte tutulan YouTube ve JioSaavn şarkılarını içeren bir klasör ekler</string>
+    <string name="show_cache_folder_subtitle">Kitaplığa, önbellekte tutulan YouTube şarkılarını içeren bir klasör ekler</string>
     <string name="song_cache_unlimited">Sınırsız</string>
     <string name="song_cache_unlimited_subtitle">Sınır yok. Önbellekteki ses, depolama alanı dolana kadar büyüyebilir.</string>
     <string name="clear_song_cache_title">Şarkı önbelleği temizlensin mi?</string>
@@ -1269,14 +1252,6 @@
     <string name="spotify_library_subtitle">Spotify çalma listeleriniz</string>
     <string name="spotify_sign_in">Spotify ile oturum aç</string>
     <string name="spotify_track_unavailable">O şarkı YouTube Music’de bulunamadı</string>
-    <string name="sing">Sing</string>
-    <string name="sing_title">Sing</string>
-    <string name="sing_subtitle">Turn the lead vocal down and sing over the track</string>
-    <string name="sing_level_percent">Vocals at %1$d%%</string>
-    <string name="sing_full_vocals">Full vocals</string>
-    <string name="sing_no_vocals">No vocals</string>
-    <string name="sing_duet_note">Halfway down keeps the backing vocals while the lead steps back — that middle is the duet mix.</string>
-    <string name="sing_turn_off">Turn off</string>
     <string name="on">On</string>
 
     <string name="ai_generated">Yapay zekâ üretimi</string>
@@ -1320,8 +1295,6 @@
     <string name="rename_folder">Klasörü yeniden adlandır</string>
     <string name="delete_folder">Klasörü sil</string>
     <string name="delete_folder_confirmation">“%1$s” silinsin mi? Onaylamak için tekrar dokun.</string>
-    <string name="simulated_dolby_atmos">Simulated Dolby Atmos</string>
-    <string name="simulated_dolby_atmos_subtitle">Widens stereo into a simulated surround field (bass stays centered).</string>
     <string name="podcast_episodes_loading">Loading episodes…</string>
     <string name="podcast_episodes_empty">No episodes in this feed.</string>
     <string name="media_listened">Listened</string>
@@ -1391,12 +1364,6 @@
     <string name="announcement_ok">OK</string>
     <string name="announcement_learn_more">Learn More</string>
     <string name="offline_mode">Offline mode</string>
-    <string name="sing_method_original">Classic</string>
-    <string name="sing_method_band">Band</string>
-    <string name="sing_method_gate">Smart</string>
-    <string name="sing_method_original_note">The plain centre cut, from the first version. Fastest and cleanest on an old recording; takes the kick and snare with the vocal on anything modern.</string>
-    <string name="sing_method_band_note">Cuts only 150 Hz to 10 kHz and lets drum hits through. Leaves a faint thinning from the crossover phase.</string>
-    <string name="sing_method_gate_note">The same band, rebuilt as a true bandpass, with a voice detector that leaves instrumentals alone and side makeup that replaces the removed energy.</string>
     <string name="offline_mode_detected">No connection</string>
     <string name="offline_mode_subtitle">Play downloaded files only. Stays on until you turn it off.</string>
     <string name="seamless_quality_upgrades">Seamless quality upgrades</string>
@@ -1648,4 +1615,5 @@
     <string name="provider_combo_spotify_apple_subtitle">Spotify ana sayfası, sayfaları ve radyosu; önce Apple Music araması ve Apple Music arşivi.</string>
     <string name="provider_combo_apple_subtitle">Her yerde Apple Music: ana sayfa, sayfalar, radyo, arama ve arşiv. Spotify veya YouTube arama sonuçlarından seçtikleriniz dışında yalnızca Apple Music parçalarını çalar.</string>
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
+    <string name="no_source_enabled">Hiçbir müzik kaynağı açık değil. Ayarlar &gt; Genel &gt; Kaynaklar bölümüne gidin.</string>
 </resources>

@@ -71,6 +71,7 @@ import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.audio.AudioFidelity
+import com.music.bitchord.playback.audio.DspChain
 import com.music.bitchord.playback.audio.VolumeApplication
 import com.music.bitchord.playback.dsd.DsdFilter
 import com.music.bitchord.playback.dsd.DsdFormat
@@ -125,10 +126,7 @@ private fun bitExactVerdict(
     rawDsdOutput: Boolean,
     outputExact: Boolean,
     outputExactDetail: String?,
-    loudnessActive: Boolean,
     eqActive: Boolean,
-    spatialActive: Boolean,
-    simAtmosActive: Boolean,
     dspBypassed: Boolean,
     mixerBitPerfect: Boolean,
     volumeApplication: VolumeApplication,
@@ -145,7 +143,7 @@ private fun bitExactVerdict(
     // software is the price of the phone's own slider still working.
     volumeApplication == VolumeApplication.APP_SOFTWARE && volumeGain < 0.999f ->
         "No — volume applied in software"
-    // Bit-perfect deliberately ignores the loudness/equaliser/spatial
+    // Bit-perfect deliberately ignores the equaliser
     // switches, so reporting one of them would name a stage that is not
     // running. What is left to report is whether the source encoding survived
     // the sink and whether the system's own mixer was taken out of the path.
@@ -154,10 +152,7 @@ private fun bitExactVerdict(
     dspBypassed && outputExact ->
         "Yes (DSP bypassed; the system mixer may resample)"
     dspBypassed -> "No — bit-perfect requested, ${outputExactDetail ?: "the route cannot carry the source"}"
-    loudnessActive -> "No — loudness normalization"
-    eqActive -> "No — equalizer"
-    spatialActive -> "No — spatial audio"
-    simAtmosActive -> "No — simulated Dolby Atmos"
+    eqActive -> "No — equalizer or effects"
     outputExact -> "Yes${outputExactDetail?.let { " ($it)" }.orEmpty()}"
     else -> "No — ${outputExactDetail ?: "converted downstream"}"
 }
@@ -229,12 +224,13 @@ fun AudioPipelineDialog(
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
 
-    val eqEnabled by AppSettings.equalizerEnabled.collectAsStateWithLifecycle()
-    val eqPreset by AppSettings.equalizerPreset.collectAsStateWithLifecycle()
-    val spatialAudio by AppSettings.spatialAudio.collectAsStateWithLifecycle()
-    val simulatedAtmos by AppSettings.simulatedAtmos.collectAsStateWithLifecycle()
-    val loudnessNormalization by AppSettings.loudnessNormalization.collectAsStateWithLifecycle()
-    val singLevel by AppSettings.singLevel.collectAsStateWithLifecycle()
+    val pawsEq by AppSettings.powerampEqState.collectAsStateWithLifecycle()
+    val mseb by AppSettings.hibyMsebState.collectAsStateWithLifecycle()
+    val eqPresetName by AppSettings.powerampPresetName.collectAsStateWithLifecycle()
+    val engineMode by AppSettings.audioEngineMode.collectAsStateWithLifecycle()
+    val audioState by AppSettings.audiophileAudioState.collectAsStateWithLifecycle()
+    // What the DSP is really doing, not which switches are on.
+    val effectsActive = remember(pawsEq, mseb, engineMode, audioState, outputStatus) { DspChain.effectsActive() }
     val dsdOutputMode by AppSettings.dsdOutputMode.collectAsStateWithLifecycle()
 
     // The endpoint owns its frame/xrun counters. Poll them only while this
@@ -387,11 +383,7 @@ fun AudioPipelineDialog(
                     outputBitDepth = outputDepth,
                     dspAvailable = outputStatus.dspAvailable,
                     dspBypassed = outputStatus.dspBypassed,
-                    loudnessActive = loudnessNormalization && outputStatus.loudnessGainDb != null,
-                    equalizerActive = eqEnabled,
-                    spatialActive = spatialAudio,
-                    simAtmosActive = simulatedAtmos,
-                    vocalCutActive = singLevel > 0.001f,
+                    equalizerActive = effectsActive,
                     dsd = dsdRateHz != null,
                     volumeInSoftware = outputStatus.volumeApplication ==
                         VolumeApplication.APP_SOFTWARE && outputStatus.volumeGain < 0.999f,
@@ -508,16 +500,8 @@ fun AudioPipelineDialog(
             val pcmFormat = outputStatus.dspFormat
             val dspRate = outputStatus.actualSampleRateHz ?: pcmRateHz
             val dspRateText = dspRate?.let(::rateText) ?: "—"
-            val eqPresetText = if (eqEnabled) {
-                eqPreset.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
-            } else {
-                "Flat"
-            }
-            val stereoExpandText = when {
-                spatialAudio -> "250%"
-                simulatedAtmos -> "190%"
-                else -> "100%"
-            }
+            val eqPresetText = if (effectsActive && pawsEq.equEnabled) eqPresetName.ifBlank { "Custom" } else "Flat"
+            val stereoExpandText = "${(pawsEq.stereoWidth * 100).roundToInt()}%"
             val buffersText = outputStatus.bufferSize?.let { size ->
                 val rate = outputStatus.actualSampleRateHz
                 val bytesPerSample = when (outputStatus.actualEncoding) {
@@ -536,21 +520,6 @@ fun AudioPipelineDialog(
                 }
             } ?: "—"
 
-            // Loudness reads before the rest of the DSP stage because
-            // that is the order the samples meet them in — see
-            // [DspChain] on why the level correction goes first.
-            val loudnessGainText = when {
-                !loudnessNormalization -> stringResource(R.string.off)
-                outputStatus.loudnessGainDb == null -> "—"
-                else -> stringResource(
-                    R.string.loudness_gain_db,
-                    "%+.1f".format(Locale.ROOT, outputStatus.loudnessGainDb),
-                )
-            }
-            val loudnessMeasuredText = outputStatus.loudnessLufs?.let {
-                stringResource(R.string.loudness_lufs, "%+.1f".format(Locale.ROOT, it))
-            } ?: "—"
-
             PipelineRule()
             PipelineSection(
                 stageIndex = 3,
@@ -562,8 +531,6 @@ fun AudioPipelineDialog(
             ) {
                 PipelineRow(stringResource(R.string.pipeline_pcm_format), pcmFormat)
                 PipelineRow(stringResource(R.string.pipeline_sample_rate), dspRateText)
-                PipelineRow(stringResource(R.string.pipeline_loudness_gain), loudnessGainText)
-                PipelineRow(stringResource(R.string.pipeline_loudness_measured), loudnessMeasuredText)
                 PipelineRow(stringResource(R.string.pipeline_eq_preset), eqPresetText)
                 PipelineRow(stringResource(R.string.pipeline_stereo_expand), stereoExpandText)
                 PipelineRow(stringResource(R.string.pipeline_buffers), buffersText)
@@ -580,10 +547,7 @@ fun AudioPipelineDialog(
                         rawDsdOutput = rawDsdOutput,
                         outputExact = outputStatus.outputExact,
                         outputExactDetail = outputStatus.outputExactDetail,
-                        loudnessActive = loudnessNormalization && outputStatus.loudnessGainDb != null,
-                        eqActive = eqEnabled,
-                        spatialActive = spatialAudio,
-                        simAtmosActive = simulatedAtmos,
+                        eqActive = effectsActive,
                         dspBypassed = outputStatus.dspBypassed,
                         mixerBitPerfect = outputStatus.bitPerfectMixer?.active == true ||
                             outputStatus.directPlaybackActual ||

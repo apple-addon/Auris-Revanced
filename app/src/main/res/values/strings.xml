@@ -290,31 +290,14 @@
     <string name="revert_to_original">Revert to original</string>
     <string name="upgrade_quality">Upgrade quality</string>
     <string name="offline_mode">Offline mode</string>
-    <string name="sing_method_original">Classic</string>
-    <string name="sing_method_band">Band</string>
-    <string name="sing_method_gate">Smart</string>
-    <string name="sing_method_original_note">The plain centre cut, from the first version. Fastest and cleanest on an old recording; takes the kick and snare with the vocal on anything modern.</string>
-    <string name="sing_method_band_note">Cuts only 150 Hz to 10 kHz and lets drum hits through. Leaves a faint thinning from the crossover phase.</string>
-    <string name="sing_method_gate_note">The same band, rebuilt as a true bandpass, with a voice detector that leaves instrumentals alone and side makeup that replaces the removed energy.</string>
     <string name="offline_mode_detected">No connection</string>
     <string name="offline_mode_subtitle">Play downloaded files only. Stays on until you turn it off.</string>
     <string name="dolby_atmos">Dolby Atmos</string>
     <string name="dolby_atmos_subtitle">Play the more immersive, surround version of a song when there is one.</string>
     <string name="dolby_atmos_unavailable">This device can\'t play Atmos, so these songs play in their usual version</string>
-    <string name="spatial_audio">Spatial audio</string>
-    <string name="spatial_audio_subtitle">Widens stereo tracks for a more immersive feel</string>
-    <string name="spatial_audio_atmos_subtitle">Paused for this track — Dolby Atmos is already spatial</string>
     <string name="animated_cover_cellular">Play animated cover over cellular</string>
     <string name="replay">Replay</string>
     <string name="replay_subtitle">Your top songs, artists, albums and genres</string>
-    <string name="sing">Sing</string>
-    <string name="sing_title">Sing</string>
-    <string name="sing_subtitle">Turn the lead vocal down and sing over the track</string>
-    <string name="sing_level_percent">Vocals at %1$d%%</string>
-    <string name="sing_full_vocals">Full vocals</string>
-    <string name="sing_no_vocals">No vocals</string>
-    <string name="sing_duet_note">Halfway down keeps the backing vocals while the lead steps back — that middle is the duet mix.</string>
-    <string name="sing_turn_off">Turn off</string>
     <string name="your_replay">Your Replay</string>
     <string name="work_out_genres">Work out genres</string>
     <string name="export_data">Export data</string>
@@ -510,6 +493,7 @@
     <string name="activity_playing">Playing</string>
     <string name="activity_watching">Watching</string>
     <string name="add_source">Add source</string>
+    <string name="provider_add_addon">Add addon</string>
     <string name="add_addon">Add an addon</string>
     <string name="add_addon_detail">Point Appix at an addon server you host or were given a link to</string>
     <string name="add_to_queue">Add to queue</string>
@@ -602,6 +586,7 @@
     <string name="stereo">Stereo</string>
     <string name="history">History</string>
     <string name="sources">Sources</string>
+    <string name="no_source_enabled">No music source is on. Go to Settings &gt; General &gt; Sources.</string>
     <string name="wifi">Wi-Fi</string>
     <string name="mobile_data">Mobile data</string>
     <string name="couldnt_load_tracks">Could not load these tracks</string>
@@ -777,9 +762,6 @@
     <string name="sources_youtube_off">YouTube Music is turned off. Only your own sources are used, and a track none of them has will not play.</string>
     <string name="sources_order_header">Sources, tried in this order</string>
     <string name="sources_quality_capped">This connection is set below High quality, so streams are transcoded to fit that limit. Downloads are unaffected.</string>
-    <string name="jiosaavn_mismatch_warning">May match the wrong version of a song. Enable at your own risk.</string>
-    <string name="enable_jiosaavn">Enable JioSaavn?</string>
-    <string name="enable_anyway">Enable anyway</string>
     <string name="sources_subtitle">Where audio comes from and the order used</string>
     <string name="source_matching">Source matching</string>
     <string name="upgrade_length_slack">Track length tolerance</string>
@@ -1129,30 +1111,18 @@
 
     <string name="prefer_usb_dac">Prefer USB DAC</string>
 
-    <string name="loudness_normalization">Loudness normalization</string>
 
-    <string name="loudness_normalization_subtitle">Levels every track to the same loudness</string>
-    <string name="loudness_off_on_speaker">Disable on Phone Speaker</string>
 
-    <string name="loudness_target">Target loudness</string>
 
-    <string name="loudness_target_subtitle">Quieter suits headphones; louder suits a car or a phone speaker</string>
 
-    <string name="loudness_target_value">%1$s LUFS</string>
 
-    <string name="pipeline_loudness">Loudness</string>
 
-    <string name="pipeline_loudness_gain">Gain</string>
 
-    <string name="pipeline_loudness_measured">Measured</string>
 
     <string name="pipeline_bit_exact">Bit-exact</string>
 
-    <string name="loudness_measuring">Measuring…</string>
 
-    <string name="loudness_gain_db">%1$s dB</string>
 
-    <string name="loudness_lufs">%1$s LUFS</string>
 
     <string name="blur_unfocused_lyrics">Blur unfocused lyrics</string>
 
@@ -1266,10 +1236,10 @@
     <string name="lossless_output_permission_denied_detail">Tap to open Settings and allow Nearby devices — without it we can’t read your Bluetooth codec</string>
     <string name="lossless_output_permission_detail">Allow Nearby devices so LDAC or LHDC headphones can unlock lossless-only addons</string>
     <string name="cached_songs">Cached songs</string>
-    <string name="cached_songs_subtitle">Songs from YouTube and JioSaavn in the song cache</string>
-    <string name="cached_songs_empty">No cached songs yet. Songs you play from YouTube or JioSaavn will show up here.</string>
+    <string name="cached_songs_subtitle">Songs from YouTube in the song cache</string>
+    <string name="cached_songs_empty">No cached songs yet. Songs you play from YouTube will show up here.</string>
     <string name="show_cache_folder">Show cached songs folder</string>
-    <string name="show_cache_folder_subtitle">Adds a Cached songs folder to Library with the YouTube and JioSaavn songs kept in the song cache</string>
+    <string name="show_cache_folder_subtitle">Adds a Cached songs folder to Library with the YouTube songs kept in the song cache</string>
     <string name="song_cache_unlimited">Unlimited</string>
     <string name="song_cache_unlimited_subtitle">No limit. Cached audio can keep growing until your storage is full.</string>
     <string name="clear_song_cache_title">Clear song cache?</string>
@@ -1487,8 +1457,6 @@
     <string name="local_folders_added">Added %1$d folders</string>
     <string name="local_folder_empty">No songs in this folder right now.</string>
     <string name="local_rescan">Rescan</string>
-    <string name="simulated_dolby_atmos">Simulated Dolby Atmos</string>
-    <string name="simulated_dolby_atmos_subtitle">Widens stereo into a simulated surround field (bass stays centered).</string>
     <string name="podcast_episodes_loading">Loading episodes…</string>
     <string name="podcast_episodes_empty">No episodes in this feed.</string>
     <string name="download_all_episodes">Download every episode</string>

@@ -102,7 +102,7 @@ internal fun AudioSettings(
             SettingsRow(
                 icon = Icons.Rounded.GraphicEq,
                 title = "All audio settings",
-                subtitle = "Replay Gain, volume, resampler, fades, calls and advanced",
+                subtitle = "Volume, resampler, fades, calls and advanced",
                 onClick = { onAudioEditor(AudioEditorTarget.Page(AudiophileAudioPage.HOME)) },
                 trailing = { Chevron() },
             )

@@ -21,7 +21,6 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.SmartDisplay
-import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Waves
@@ -30,10 +29,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -42,7 +39,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
-import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AutomixPerformanceMode
 import com.music.bitchord.data.settings.HomeProvider
@@ -61,14 +57,7 @@ internal fun PlaybackSettings(
     val automixPerformance by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
     val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
     val showUpgradeBadge by AppSettings.showUpgradeBadge.collectAsStateWithLifecycle()
-    val spatialAudio by AppSettings.spatialAudio.collectAsStateWithLifecycle()
-    val simulatedAtmos by AppSettings.simulatedAtmos.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
-    val playingFormat by NerdStats.current.collectAsStateWithLifecycle()
-    // Derived, so a format publish that leaves the answer as it was (most of
-    // them: bitrate, decoder, the next track in the same format) does not
-    // recompose the page. Read by the spatial audio row alone.
-    val playingDolbyAtmos by remember { derivedStateOf { playingFormat?.isDolbyAtmos == true } }
     val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
     val swipeToPlayNext by AppSettings.swipeToPlayNext.collectAsStateWithLifecycle()
     val dontRepeatSuggestions by AppSettings.dontRepeatSuggestions.collectAsStateWithLifecycle()
@@ -253,50 +242,6 @@ internal fun PlaybackSettings(
                     )
                 },
                 onClick = { AppSettings.setSmartVersionAlignment(!smartVersionAlignment) },
-            )
-        }
-    }
-    SearchableSettingsGroup(search, SettingsCategory.PLAYBACK, header = "Spatial sound") {
-        val spatialAudioTitle = stringResource(R.string.spatial_audio)
-        row(spatialAudioTitle, "surround", "3d") {
-            SettingsRow(
-                icon = Icons.Rounded.SurroundSound,
-                title = spatialAudioTitle,
-                // Widening a JOC stream would fight the object-based mix
-                // Dolby has already spatialized, so the service holds this
-                // off for the duration of an Atmos track — see
-                // `PlaybackService.applySpatialAudioEnabled`. Said on the
-                // row because the switch stays where the listener left it,
-                // and a switch reading "on" over an effect that is not
-                // running is the same silent lie the equaliser screen used
-                // to tell.
-                subtitle = if (playingDolbyAtmos) {
-                    stringResource(R.string.spatial_audio_atmos_subtitle)
-                } else {
-                    stringResource(R.string.spatial_audio_subtitle)
-                },
-                trailing = {
-                    SettingsSwitch(
-                        checked = spatialAudio,
-                        onCheckedChange = AppSettings::setSpatialAudio,
-                    )
-                },
-                onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
-            )
-        }
-        val simAtmosTitle = stringResource(R.string.simulated_dolby_atmos)
-        row(simAtmosTitle, "atmos", "simulated", "spatial", "widen") {
-            SettingsRow(
-                icon = Icons.Rounded.SurroundSound,
-                title = simAtmosTitle,
-                subtitle = stringResource(R.string.simulated_dolby_atmos_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = simulatedAtmos,
-                        onCheckedChange = AppSettings::setSimulatedAtmos,
-                    )
-                },
-                onClick = { AppSettings.setSimulatedAtmos(!simulatedAtmos) },
             )
         }
     }

@@ -3,29 +3,16 @@ package com.music.bitchord.playback.audio
 import android.util.Log
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.playback.EqualizerProcessor
-import com.music.bitchord.playback.LoudnessProcessor
-import com.music.bitchord.playback.SpatialAudioProcessor
+import com.music.bitchord.playback.BlendTrimProcessor
 import com.music.bitchord.playback.TransitionFilterProcessor
-import com.music.bitchord.playback.VocalCutProcessor
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AudioEngineMode
 
 /**
- * Composite DSP chain executing BitChord's custom audio processors in their canonical sequence:
+ * The player's audio chain, working in place on Float32 blocks.
  *
- * AudioBlock(Float32) -> VocalCutProcessor -> SpatialAudioProcessor -> EqualizerProcessor
- *   -> TransitionFilterProcessor -> LoudnessProcessor -> AudioBlock(Float32)
- *
- * Sing's vocal cut runs first: it removes the center the other stages would
- * otherwise widen, equalise and level along with everything else.
- *
- * Operates purely on in-place Float32 audio blocks without intermediate fixed-point quantization,
- * preserving full dynamic range and headroom.
- *
- * Loudness normalization is the last stage, and per sink on purpose: each
- * player levels the track *it* is playing, so the two sides of a crossfade are
- * each levelled for their own song — see [LoudnessProcessor]. Last because its
- * limiter has to see the signal every other stage has finished shaping.
+ * In the app one stage touches audio: the exact 64-bit DSP ([AurisDspProcessor]).
+ * The transition filter and the blend trim are Automix's.
  *
  * ## Staying out of the way
  *
@@ -38,12 +25,9 @@ import com.music.bitchord.data.settings.AudioEngineMode
  * byte-identical trip entirely.
  */
 class DspChain(
-    val sing: VocalCutProcessor = VocalCutProcessor(),
-    val spatial: SpatialAudioProcessor = SpatialAudioProcessor(),
-    val simAtmos: SimulatedAtmosProcessor = SimulatedAtmosProcessor(),
     val equalizer: EqualizerProcessor = EqualizerProcessor(),
     val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
-    val loudness: LoudnessProcessor = LoudnessProcessor(),
+    val blendTrim: BlendTrimProcessor = BlendTrimProcessor(),
     private val exactEq: AurisDspProcessor = AurisDspProcessor(),
     /**
      * When true the older built-in stages are disconnected and the app's
@@ -61,74 +45,14 @@ class DspChain(
     override fun configure(sampleRate: Int, channelCount: Int) {
         this.currentSampleRate = sampleRate
         if (!isolateLegacy) {
-            sing.configure(sampleRate, channelCount)
-            spatial.configure(sampleRate, channelCount)
-            simAtmos.configure(sampleRate, channelCount)
             equalizer.configure(sampleRate, channelCount)
             transition.configure(sampleRate, channelCount)
-            loudness.configure(sampleRate, channelCount)
+            blendTrim.configure(sampleRate, channelCount)
         }
         // The exact 64-bit DSP is the one EQ/effects engine on every output.
         exactEq.configure(sampleRate, channelCount)
     }
 
-    /** A new track has begun gaplessly on this sink; see [LoudnessProcessor.onStreamBoundary]. */
-    fun onStreamBoundary() {
-        loudness.onStreamBoundary()
-    }
-
-
-    /**
-     * The EQ state as it applies to the device that is playing: with "No
-     * Equ/Tone" on that output's profile, the equalizer and tone stages are off
-     * there (the saved EQ is untouched and returns on other outputs).
-     */
-    private fun liveEqState(): com.music.bitchord.ui.reference.PowerampEqState {
-        val eq = HubLock.eq(AppSettings.powerampEqState.value)
-        if (!com.music.bitchord.playback.ActiveOutputProfile.eqToneDisabled()) return eq
-        // One copy per saved state, so the processor sees a stable object and
-        // does not rebuild its filters every block.
-        val cached = noEqCache
-        if (cached != null && cached.first === eq) return cached.second
-        val off = eq.copy(equEnabled = false, toneEnabled = false)
-        noEqCache = eq to off
-        return off
-    }
-
-    @Volatile private var noEqCache: Pair<com.music.bitchord.ui.reference.PowerampEqState,
-        com.music.bitchord.ui.reference.PowerampEqState>? = null
-
-    /** Whether the exact DSP has anything to apply, so the sink cannot skip it. */
-    private fun exactEqActive(): Boolean {
-        if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) return false
-        val eq = liveEqState()
-        val mseb = HubLock.mseb(AppSettings.hibyMsebState.value)
-        // A pass or notch filter shapes the sound at 0 dB too; only a flat
-        // peak or shelf is nothing.
-        fun audible(b: com.music.bitchord.ui.reference.PowerampEqBand) = b.enabled && (
-            b.gainDb != 0f || b.shape !in FLAT_AT_ZERO
-            )
-        val poweramp = (eq.equEnabled && (
-            eq.preampDb != 0f ||
-                eq.bands.any(::audible) ||
-                eq.leftBands?.any(::audible) == true ||
-                eq.rightBands?.any(::audible) == true
-            )) ||
-            (eq.toneEnabled && (eq.bassGain != 0f || eq.trebleGain != 0f)) ||
-            // These are all processed by AurisDspProcessor too. Leaving them
-            // out of this gate let the sink take its byte-identical
-            // passthrough whenever EQ/tone/MSEB were flat, so enabling only
-            // reverb (or compressor, limiter, width, balance or mono) was
-            // silently inaudible.
-            eq.reverb.enabled ||
-            eq.compressor.enabled ||
-            eq.limiterEnabled ||
-            eq.stereoWidth != 0f ||
-            eq.balance != 0f ||
-            eq.monoEnabled
-        val hiby = mseb.enabled && (mseb.preampDb != 0f || mseb.values.any { it != 0f })
-        return poweramp || hiby
-    }
 
     /** Debug/telemetry only: exact-EQ config application timestamp. */
     fun lastConfigAppliedAtMs(): Long = exactEq.lastConfigAppliedAtMs
@@ -145,15 +69,12 @@ class DspChain(
         if (isolateLegacy) {
             // Disconnected older stages are never engaged; the exact DSP is
             // the only stage that can alter the block.
-            return currentSampleRate > 0 && !exactEqActive()
+            return currentSampleRate > 0 && !effectsActive()
         }
         return currentSampleRate > 0 &&
-            sing.level <= 0.001f &&
-            !spatial.enabled &&
-            !simAtmos.enabled &&
             !equalizer.isEnabled &&
             !transition.isEngaged &&
-            loudness.isParked()
+            blendTrim.isParked()
     }
 
     override fun process(block: AudioBlock) {
@@ -166,13 +87,12 @@ class DspChain(
                     val count = processCounter
                     val frames = block.frameCount
                     val sr = currentSampleRate
-                    val spatialOn = spatial.enabled
                     val eqOn = equalizer.isEnabled
                     val transitionOn = transition.isFiltering
                     Log.d(
                         TAG,
                         "process() #$count frames=$frames sr=$sr " +
-                            "sing=${sing.level} spatial=$spatialOn eq=$eqOn transition=$transitionOn",
+                            "eq=$eqOn transition=$transitionOn",
                     )
                 } catch (_: Throwable) {
                 }
@@ -186,7 +106,7 @@ class DspChain(
             if (AppSettings.audioEngineMode.value != AudioEngineMode.PURE_BIT_PERFECT) {
                 exactEq.process(
                     block,
-                    // Only here, not in exactEqActive: a hold must not make
+                    // Only here, not in effectsActive: a hold must not make
                     // the chain look idle, or the sink would switch formats.
                     EffectsCompare.eq(liveEqState()),
                     EffectsCompare.mseb(HubLock.mseb(AppSettings.hibyMsebState.value)),
@@ -208,38 +128,82 @@ class DspChain(
             return
         }
 
-        sing.process(block)
-        spatial.process(block)
-        simAtmos.process(block)
         equalizer.process(block)
         transition.process(block)
-        loudness.process(block)
+        blendTrim.process(block)
     }
 
     @Suppress("DEPRECATION")
     override fun flush() {
-        sing.flush()
-        simAtmos.flush()
-        spatial.flush()
         equalizer.flush()
         exactEq.reset()
         transition.flush()
-        loudness.flush()
+        blendTrim.flush()
     }
 
     override fun reset() {
         processCounter = 0L
-        sing.reset()
-        spatial.reset()
-        simAtmos.reset()
         equalizer.reset()
         exactEq.reset()
         transition.reset()
-        loudness.reset()
+        blendTrim.reset()
     }
 
     companion object {
         private const val TAG = "DspChain"
+
+        /**
+         * The EQ state as it applies to the device that is playing: with "No
+         * Equ/Tone" on that output's profile, the equalizer and tone stages are off
+         * there (the saved EQ is untouched and returns on other outputs).
+         */
+        private fun liveEqState(): com.music.bitchord.ui.reference.PowerampEqState {
+            val eq = HubLock.eq(AppSettings.powerampEqState.value)
+            if (!com.music.bitchord.playback.ActiveOutputProfile.eqToneDisabled()) return eq
+            // One copy per saved state, so the processor sees a stable object and
+            // does not rebuild its filters every block.
+            val cached = noEqCache
+            if (cached != null && cached.first === eq) return cached.second
+            val off = eq.copy(equEnabled = false, toneEnabled = false)
+            noEqCache = eq to off
+            return off
+        }
+
+        @Volatile private var noEqCache: Pair<com.music.bitchord.ui.reference.PowerampEqState,
+            com.music.bitchord.ui.reference.PowerampEqState>? = null
+
+        /** Whether the exact DSP has anything to apply, so the sink cannot skip it. */
+        fun effectsActive(): Boolean {
+            if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) return false
+            val eq = liveEqState()
+            val mseb = HubLock.mseb(AppSettings.hibyMsebState.value)
+            // A pass or notch filter shapes the sound at 0 dB too; only a flat
+            // peak or shelf is nothing.
+            fun audible(b: com.music.bitchord.ui.reference.PowerampEqBand) = b.enabled && (
+                b.gainDb != 0f || b.shape !in FLAT_AT_ZERO
+                )
+            val poweramp = (eq.equEnabled && (
+                eq.preampDb != 0f ||
+                    eq.bands.any(::audible) ||
+                    eq.leftBands?.any(::audible) == true ||
+                    eq.rightBands?.any(::audible) == true
+                )) ||
+                (eq.toneEnabled && (eq.bassGain != 0f || eq.trebleGain != 0f)) ||
+                // These are all processed by AurisDspProcessor too. Leaving them
+                // out of this gate let the sink take its byte-identical
+                // passthrough whenever EQ/tone/MSEB were flat, so enabling only
+                // reverb (or compressor, limiter, width, balance or mono) was
+                // silently inaudible.
+                eq.reverb.enabled ||
+                eq.compressor.enabled ||
+                eq.limiterEnabled ||
+                eq.stereoWidth != 0f ||
+                eq.balance != 0f ||
+                eq.monoEnabled
+            val hiby = mseb.enabled && (mseb.preampDb != 0f || mseb.values.any { it != 0f })
+            return poweramp || hiby
+        }
+
         private val FLAT_AT_ZERO = setOf(
             com.music.bitchord.ui.reference.PowerampFilterShape.PEAK,
             com.music.bitchord.ui.reference.PowerampFilterShape.LOW_SHELF,

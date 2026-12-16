@@ -28,8 +28,6 @@ import com.music.bitchord.data.model.Song
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import com.music.bitchord.data.sources.SourceKind
-import com.music.bitchord.playback.EqLayout
-import com.music.bitchord.playback.EqualizerPreset
 import com.music.bitchord.playback.reference.paws.PawsTrace
 import com.music.bitchord.playback.audio.drivers.DsdOutputMode
 import com.music.bitchord.playback.audio.drivers.OutputDriver
@@ -55,7 +53,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
-import com.music.bitchord.playback.SingMethod
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -69,7 +66,7 @@ import kotlin.math.roundToInt
  * Asked per stream rather than written into
  * [SourceConfig.enabled][com.music.bitchord.data.sources.SourceConfig.enabled],
  * which is what this used to do — an `applyQualityPreset` call flipped the
- * module and JioSaavn switches the moment a rung was picked. Two things
+ * module switches the moment a rung was picked. Two things
  * were wrong with that and both were reported together: picking a rung for
  * *mobile data* turned the sources off while sitting on Wi-Fi, and nothing
  * turned them back on when the connection changed, so a Wi-Fi ceiling of
@@ -85,9 +82,8 @@ import kotlin.math.roundToInt
  *
  * A rung used to exclude a source by what it *could* serve rather than by
  * what it would cost: High dropped every source that could serve lossless,
- * and Medium and Low dropped everything that was not YouTube. That made an
- * addon a lower-priority source than JioSaavn on the rung where JioSaavn was
- * allowed at all, which is the opposite of what the source list says — the
+ * and Medium and Low dropped everything that was not YouTube. That shut an
+ * addon out of rungs it could serve, which is the opposite of what the source list says — the
  * sources the user added come first, and they come first among themselves,
  * with YouTube last — and it left the High rung unable to play a 320kbps
  * copy from an addon that had one, which is the best copy available.
@@ -211,21 +207,6 @@ enum class ThemeMode(val label: String) {
  */
 enum class AppUi(val label: String) {
     BITCHORD("Auris"), CLASSIPOD("Classipod")
-}
-
-/**
- * Which of the equaliser's two tabs is driving the sound.
- *
- * One at a time rather than both at once: they are two ways of describing the
- * same curve, and summing them would mean a tone pad sitting at dead centre
- * still quietly altering whatever the sliders said.
- */
-enum class EqualizerMode {
-    /** The tone pad: tilt, contour, and how wide each is. */
-    DYNAMIC,
-
-    /** Seven sliders and a preset list. */
-    MANUAL,
 }
 
 /** Stable persisted ordering for each on-device music library. */
@@ -716,27 +697,6 @@ object AppSettings {
     val concurrentDownloads = MutableStateFlow(DEFAULT_CONCURRENT_DOWNLOADS)
 
     /**
-     * Level every track to the same loudness, using YouTube's own
-     * normalization figure for it — see
-     * [com.music.bitchord.playback.PlaybackService.setupLoudnessEnhancer].
-     *
-     * On by default, which is the one genuinely contentious thing about it.
-     * The case for it: a queue drawn from several sources is a queue of
-     * several mastering eras, and the gap between a 1980s CD transfer and a
-     * modern master is routinely fifteen decibels — loud enough that the
-     * listener's own volume control is the wrong tool, because the setting
-     * that suits one track hurts at the next. Every streaming service
-     * normalizes by default for the same reason.
-     *
-     * Off by default: a constant gain is still a multiplication, so a fresh
-     * install leaves the samples untouched until the listener opts in.
-     */
-    val loudnessNormalization = MutableStateFlow(false)
-
-    /** Skip loudness normalization while the active output is the phone's own speaker. */
-    val loudnessOffOnSpeaker = MutableStateFlow(true)
-
-    /**
      * Whether the listener wants the immersive mix on the connection in hand.
      *
      * The quality rung is the *only* thing that decides this. It used to be two
@@ -759,14 +719,6 @@ object AppSettings {
     val wantsDolbyAtmos: Boolean
         get() = effectiveAudioQuality == AudioQuality.DOLBY
 
-    /**
-     * Widens stereo output via [com.music.bitchord.playback.SpatialAudioProcessor],
-     * a stereo widening + cross-feed effect running inside ExoPlayer's own
-     * pipeline. Not true object-based spatial audio — YouTube only ever hands
-     * us a stereo stream, so there's no Atmos-style source to render.
-     */
-    val spatialAudio = MutableStateFlow(false)
-
     /** Haptic buzz on every liquid-glass interaction (nav, toggles, sliders, menus). */
     val liquidGlassHaptics = MutableStateFlow(true)
 
@@ -782,81 +734,6 @@ object AppSettings {
      * player re-lays out when it comes and goes.
      */
     val hideStatusBarInPlayer = MutableStateFlow(false)
-
-    /**
-     * "Simulated Dolby Atmos": a widening DSP effect applied to ordinary
-     * stereo (mid/side widening with the side channel high-passed so bass
-     * stays centered). It is a *sound* effect, not a stream — the Atmos
-     * quality rung already handles real object-based mixes — so it lives
-     * beside [spatialAudio] and runs in the same DSP chain.
-     *
-     * Off by default. A fresh install keeps the unprocessed stereo image
-     * until the listener deliberately enables the effect.
-     */
-    val simulatedAtmos = MutableStateFlow(false)
-
-    /**
-     * Apple Music Sing equivalent: how much of the center-mixed lead vocal to
-     * remove, 0..1. 0 is off (bit-exact passthrough); 1 is a full
-     * band-limited vocal cut. Applied inside ExoPlayer's pipeline by
-     * [com.music.bitchord.playback.VocalCutProcessor], first in the chain so
-     * the widening, EQ and levelling stages shape what's left rather than
-     * fighting the removal.
-     */
-    val singLevel = MutableStateFlow(0f)
-
-    /**
-     * Which vocal remover Sing runs — see [SingMethod].
-     *
-     * Defaults to the current engine so an existing install changes nothing
-     * until the listener picks something else. The other two are not
-     * deprecated: each wins on some material, and the choice belongs to
-     * whoever is listening.
-     */
-    val singMethod = MutableStateFlow(SingMethod.VOICE_GATE)
-
-    fun setSingMethod(value: SingMethod) {
-        singMethod.value = value
-        prefs.edit().putString(KEY_SING_METHOD, value.name).apply()
-    }
-
-    /**
-     * The app's own equaliser, master switch.
-     *
-     * Separate from the system equaliser row beside it, which is still there and
-     * still opens the device's panel. The two stack rather than compete — this
-     * one runs inside ExoPlayer before the sink, that one hangs off the audio
-     * session after it — so someone who prefers their OEM's can leave this off
-     * and lose nothing.
-     */
-    val equalizerEnabled = MutableStateFlow(false)
-
-    /** Which tab is driving it. */
-    val equalizerMode = MutableStateFlow(EqualizerMode.DYNAMIC)
-
-    /** Tone pad, horizontal: warm at -5, bright at +5. */
-    val equalizerToneX = MutableStateFlow(0)
-
-    /** Tone pad, vertical: scooped at -5, mid-forward at +5. */
-    val equalizerToneY = MutableStateFlow(0)
-
-    /** Tone pad bandwidth: Broad when false, Focused when true. */
-    val equalizerFocused = MutableStateFlow(false)
-
-    /** Left/right trim, -1 hard left to +1 hard right. Applies to both tabs. */
-    val equalizerBalance = MutableStateFlow(0f)
-
-    /** The manual tab's seven gains, in decibels, low to high. */
-    val equalizerBands = MutableStateFlow(EqualizerPreset.FLAT.bands)
-
-    /**
-     * Which preset the bands currently are, or [EqualizerPreset.CUSTOM].
-     *
-     * Derived from [equalizerBands] rather than independent of it — see
-     * [setEqualizerBands] — so a slider dragged back to where a preset left it
-     * makes the row say that preset's name again instead of "Custom" forever.
-     */
-    val equalizerPreset = MutableStateFlow(EqualizerPreset.FLAT)
 
     val playbackSpeed = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
@@ -1322,7 +1199,7 @@ object AppSettings {
 
     /**
      * Whether Library's "On device" shelf carries the Cached songs folder —
-     * the YouTube and JioSaavn tracks the song cache is holding. Off by
+     * the YouTube tracks the song cache is holding. Off by
      * default: the cache is an implementation detail most people never need
      * to look inside.
      */
@@ -1945,7 +1822,6 @@ object AppSettings {
         // stale persisted Bit-Perfect/Prefer USB DAC can never override the
         // schema (or the UsbExclusiveArbiter) after the first launch.
         migrateLegacyAudioMode()
-        migrateQuietAudioDefaults()
         val schemaPresent = prefs.contains(KEY_AUDIO_ENGINE_MODE)
         audioEngineMode.value = runCatching {
             AudioEngineMode.valueOf(
@@ -2112,7 +1988,6 @@ object AppSettings {
         }
         val derived = AudioModePolicy.effective(
             mode = audioEngineMode.value,
-            loudnessSetting = prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, false),
             followTrackSetting = decodedAudiophile.bitPerfect.followTrackSampleRate,
         )
         bitPerfect.value = if (schemaPresent) {
@@ -2167,36 +2042,13 @@ object AppSettings {
         // pins the media stream at maximum and the reading says nothing
         // about what the listener chose.
         playerVolume.value = prefs.getFloat(KEY_PLAYER_VOLUME, 1f).coerceIn(0f, 1f)
-        // Effective value: PURE_BIT_PERFECT forces loudness normalization OFF
-        // even if the stale stored preference says otherwise.
-        loudnessNormalization.value = if (schemaPresent) {
-            derived.loudnessNormalizationEnabled
-        } else {
-            prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, false)
-        }
-        loudnessOffOnSpeaker.value = prefs.getBoolean(KEY_LOUDNESS_OFF_ON_SPEAKER, true)
         // The old `dolby_atmos` preference is deliberately not read any more.
         // It was a second way to ask for Atmos, on by default, which is what
         // made Lossless serve a spatial mix; the quality rung is the only
         // statement now. Leftover keys are ignored rather than migrated: there
         // is nothing for them to migrate *to*.
-        spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
         liquidGlassHaptics.value = prefs.getBoolean(KEY_LIQUID_GLASS_HAPTICS, true)
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
-        // Off by default: see [simulatedAtmos]. A stored choice still wins.
-        simulatedAtmos.value = prefs.getBoolean(KEY_SIMULATED_ATMOS, false)
-        singLevel.value = prefs.getFloat(KEY_SING_LEVEL, 0f).coerceIn(0f, 1f)
-        singMethod.value = SingMethod.fromName(prefs.getString(KEY_SING_METHOD, null))
-        equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)
-        equalizerMode.value = runCatching {
-            EqualizerMode.valueOf(prefs.getString(KEY_EQ_MODE, null) ?: EqualizerMode.DYNAMIC.name)
-        }.getOrDefault(EqualizerMode.DYNAMIC)
-        equalizerToneX.value = prefs.getInt(KEY_EQ_TONE_X, 0).coerceIn(-EqLayout.TONE_STEPS, EqLayout.TONE_STEPS)
-        equalizerToneY.value = prefs.getInt(KEY_EQ_TONE_Y, 0).coerceIn(-EqLayout.TONE_STEPS, EqLayout.TONE_STEPS)
-        equalizerFocused.value = prefs.getBoolean(KEY_EQ_FOCUSED, false)
-        equalizerBalance.value = prefs.getFloat(KEY_EQ_BALANCE, 0f).coerceIn(-1f, 1f)
-        equalizerBands.value = readEqualizerBands()
-        equalizerPreset.value = EqualizerPreset.matching(equalizerBands.value)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
@@ -2480,19 +2332,6 @@ object AppSettings {
      * are never consulted again — stale flags cannot override the
      * UsbExclusiveArbiter or re-arm the old Quality Options conflict path.
      */
-    /**
-     * One-time switch to an unprocessed default: loudness normalization and
-     * simulated Dolby Atmos both start off. A listener who deliberately turns
-     * either back on keeps that choice because this runs only once.
-     */
-    private fun migrateQuietAudioDefaults() {
-        if (prefs.getBoolean(KEY_QUIET_AUDIO_DEFAULTS_MIGRATED, false)) return
-        prefs.edit()
-            .putBoolean(KEY_LOUDNESS_NORMALIZATION, false)
-            .putBoolean(KEY_SIMULATED_ATMOS, false)
-            .putBoolean(KEY_QUIET_AUDIO_DEFAULTS_MIGRATED, true)
-            .commit()
-    }
 
     private fun migrateLegacyAudioMode() {
         // The old engine choices (Equalizer / Native USB / Hybrid and their
@@ -2931,86 +2770,6 @@ object AppSettings {
     fun setHideStatusBarInPlayer(value: Boolean) {
         hideStatusBarInPlayer.value = value
         prefs.edit().putBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, value).apply()
-    }
-
-    fun setSpatialAudio(value: Boolean) {
-        spatialAudio.value = value
-        prefs.edit().putBoolean(KEY_SPATIAL_AUDIO, value).apply()
-    }
-
-    fun setSimulatedAtmos(value: Boolean) {
-        simulatedAtmos.value = value
-        prefs.edit().putBoolean(KEY_SIMULATED_ATMOS, value).apply()
-    }
-
-    fun setSingLevel(value: Float) {
-        val coerced = value.coerceIn(0f, 1f)
-        singLevel.value = coerced
-        prefs.edit().putFloat(KEY_SING_LEVEL, coerced).apply()
-    }
-
-    fun setEqualizerEnabled(value: Boolean) {
-        equalizerEnabled.value = value
-        prefs.edit().putBoolean(KEY_EQ_ENABLED, value).apply()
-    }
-
-    fun setEqualizerMode(value: EqualizerMode) {
-        equalizerMode.value = value
-        prefs.edit().putString(KEY_EQ_MODE, value.name).apply()
-    }
-
-    fun setEqualizerTone(x: Int, y: Int) {
-        val steps = EqLayout.TONE_STEPS
-        val clampedX = x.coerceIn(-steps, steps)
-        val clampedY = y.coerceIn(-steps, steps)
-        equalizerToneX.value = clampedX
-        equalizerToneY.value = clampedY
-        prefs.edit().putInt(KEY_EQ_TONE_X, clampedX).putInt(KEY_EQ_TONE_Y, clampedY).apply()
-    }
-
-    fun setEqualizerFocused(value: Boolean) {
-        equalizerFocused.value = value
-        prefs.edit().putBoolean(KEY_EQ_FOCUSED, value).apply()
-    }
-
-    fun setEqualizerBalance(value: Float) {
-        val clamped = value.coerceIn(-1f, 1f)
-        equalizerBalance.value = clamped
-        prefs.edit().putFloat(KEY_EQ_BALANCE, clamped).apply()
-    }
-
-    /**
-     * Writes the manual tab's seven gains, and renames the preset row to suit.
-     *
-     * Stored as text rather than seven keys of their own so that a backup
-     * carries them: [exportPrefs] copies the preference file as it stands, and
-     * one string is one thing to keep in step rather than seven.
-     */
-    fun setEqualizerBands(values: List<Float>) {
-        val clamped = List(EqLayout.MANUAL_COUNT) {
-            values.getOrElse(it) { 0f }.coerceIn(-EqLayout.MANUAL_RANGE_DB, EqLayout.MANUAL_RANGE_DB)
-        }
-        equalizerBands.value = clamped
-        equalizerPreset.value = EqualizerPreset.matching(clamped)
-        prefs.edit().putString(KEY_EQ_BANDS, clamped.joinToString(",")).apply()
-    }
-
-    /** Applies a preset's curve. [EqualizerPreset.CUSTOM] carries none, so it does nothing. */
-    fun setEqualizerPreset(preset: EqualizerPreset) {
-        if (preset == EqualizerPreset.CUSTOM) return
-        setEqualizerBands(preset.bands)
-    }
-
-    private fun readEqualizerBands(): List<Float> {
-        val stored = prefs.getString(KEY_EQ_BANDS, null)
-            ?.split(",")
-            ?.mapNotNull { it.trim().toFloatOrNull() }
-            .orEmpty()
-        // Padded rather than rejected: a backup written by a build with a
-        // different number of bands should restore the ones it does have.
-        return List(EqLayout.MANUAL_COUNT) {
-            stored.getOrElse(it) { 0f }.coerceIn(-EqLayout.MANUAL_RANGE_DB, EqLayout.MANUAL_RANGE_DB)
-        }
     }
 
     fun setPlaybackSpeed(value: Float) {
@@ -3680,13 +3439,6 @@ object AppSettings {
         val mode = audioEngineMode.value
         val derived = AudioModePolicy.effective(
             mode = mode,
-            // Read the stored preference, not the effective value just forced
-            // to false by the previous pure-mode derivation.
-            loudnessSetting = if (::prefs.isInitialized) {
-                prefs.getBoolean(KEY_LOUDNESS_NORMALIZATION, false)
-            } else {
-                loudnessNormalization.value
-            },
             followTrackSetting = audiophileAudioState.value.bitPerfect.followTrackSampleRate,
         )
         if (::prefs.isInitialized) {
@@ -3699,9 +3451,6 @@ object AppSettings {
         bitPerfect.value = derived.bitPerfectLegacy
         qualityOptions.value = derived.qualityOptionsActive
         preferUsbDac.value = derived.bitPerfectLegacy
-        // Effective loudness is forced OFF in pure mode; the stored preference
-        // is left untouched so switching back restores the listener's choice.
-        loudnessNormalization.value = derived.loudnessNormalizationEnabled
         if (mode == AudioEngineMode.PURE_BIT_PERFECT) {
             val updated = audiophileAudioState.value.copy(
                 qualityOptionsEnabled = false,
@@ -3834,13 +3583,11 @@ object AppSettings {
             // leaves the audio on the previous snapshot until it returns.
             powerampEqState.value = normalized
             normalizedPresetName?.let { powerampPresetName.value = it }
-            equalizerBalance.value = balance
             playbackSpeed.value = tempo
             if (::prefs.isInitialized) {
                 prefs.edit()
                     .putString(KEY_POWERAMP_EQ_STATE, encodePowerampEqSnapshot(normalized))
                     .putString(KEY_POWERAMP_PRESET_NAME, normalizedPresetName ?: powerampPresetName.value)
-                    .putFloat(KEY_EQ_BALANCE, balance)
                     .putFloat(KEY_SPEED, tempo)
                     .apply()
             }
@@ -3989,23 +3736,6 @@ object AppSettings {
     fun setPreferUsbDac(value: Boolean) {
         preferUsbDac.value = value
         prefs.edit().putBoolean(KEY_PREFER_USB_DAC, value).apply()
-    }
-
-    fun setLoudnessOffOnSpeaker(value: Boolean) {
-        loudnessOffOnSpeaker.value = value
-        prefs.edit().putBoolean(KEY_LOUDNESS_OFF_ON_SPEAKER, value).apply()
-    }
-
-    fun setLoudnessNormalization(value: Boolean) {
-        // PURE_BIT_PERFECT forces loudness normalization OFF: the request is
-        // stored so leaving pure mode restores it, but it never takes effect
-        // while the mode is pure.
-        prefs.edit().putBoolean(KEY_LOUDNESS_NORMALIZATION, value).apply()
-        loudnessNormalization.value = if (audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) {
-            false
-        } else {
-            value
-        }
     }
 
     fun setExportDownloads(value: Boolean) {
@@ -4608,25 +4338,11 @@ object AppSettings {
     private const val KEY_FADE_DEFAULTS_V2 = "fade_defaults_paws_v2"
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
     private const val KEY_PLAYER_VOLUME = "player_volume"
-    private const val KEY_LOUDNESS_NORMALIZATION = "loudness_normalization"
-    private const val KEY_LOUDNESS_OFF_ON_SPEAKER = "loudness_off_on_speaker"
-    private const val KEY_SPATIAL_AUDIO = "spatial_audio"
     private const val KEY_LIQUID_GLASS_HAPTICS = "liquid_glass_haptics"
     private const val KEY_HIDE_STATUS_BAR_IN_PLAYER = "hide_status_bar_in_player"
-    private const val KEY_SIMULATED_ATMOS = "simulated_atmos"
-    private const val KEY_QUIET_AUDIO_DEFAULTS_MIGRATED = "quiet_audio_defaults_migrated"
     /** Sticky: read back at every launch, written only by [setOfflineMode]. */
     private const val KEY_OFFLINE_MODE = "offline_mode"
     /** Stored by name so an unknown value falls back rather than crashing. */
-    private const val KEY_SING_METHOD = "sing_method"
-    private const val KEY_SING_LEVEL = "sing_level"
-    private const val KEY_EQ_ENABLED = "equalizer_enabled"
-    private const val KEY_EQ_MODE = "equalizer_mode"
-    private const val KEY_EQ_TONE_X = "equalizer_tone_x"
-    private const val KEY_EQ_TONE_Y = "equalizer_tone_y"
-    private const val KEY_EQ_FOCUSED = "equalizer_focused"
-    private const val KEY_EQ_BALANCE = "equalizer_balance"
-    private const val KEY_EQ_BANDS = "equalizer_bands"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_APP_UI = "app_ui"

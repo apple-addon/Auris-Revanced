@@ -155,7 +155,6 @@ fun AudiophileAudioSettingsScreen(
         AudiophileAudioPage.HOME -> "Audiophiles"
         AudiophileAudioPage.AUDIO_INFO -> "Audio Info"
         AudiophileAudioPage.CROSSFADE_FADE_GAPLESS -> "Fades & Gapless"
-        AudiophileAudioPage.REPLAY_GAIN -> "Replay Gain"
         AudiophileAudioPage.AUDIO_FOCUS -> "Calls & Interruptions"
         AudiophileAudioPage.EQUALIZER -> "Equalizer Settings"
         AudiophileAudioPage.RESAMPLER -> "Resampler & Dither"
@@ -300,10 +299,6 @@ fun AudiophileAudioSettingsScreen(
                     AudiophileAudioPage.CROSSFADE_FADE_GAPLESS -> CrossfadeFadeGaplessSettingsPage(
                         settings = settings.crossfadeFadeGapless,
                         callbacks = callbacks.crossfadeFadeGapless,
-                    )
-                    AudiophileAudioPage.REPLAY_GAIN -> ReplayGainSettingsPage(
-                        settings = settings.replayGain,
-                        callbacks = callbacks.replayGain,
                     )
                     AudiophileAudioPage.AUDIO_FOCUS -> AudioFocusSettingsPage(
                         settings = settings.audioFocus,
@@ -522,12 +517,6 @@ internal fun AudiophileHomePage(
                     title = "Sound Character",
                     subtitle = "Shape the sound by character (warmth, air, bass) and spatial effects",
                     onClick = onOpenHibyMseb,
-                    showChevron = false,
-                )
-                AudioSettingNavRow(
-                    title = "Replay Gain",
-                    subtitle = "Even out loudness between songs and albums",
-                    onClick = navigation.onOpenReplayGain,
                     showChevron = false,
                 )
             }
