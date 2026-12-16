@@ -120,7 +120,7 @@ android {
         minSdk = 29
         targetSdk = 36
         versionCode = 167
-        versionName = "1.0.2"
+        versionName = "1.0"
 
         buildConfigField("boolean", "AUDIO_PROBE", audioProbe.toString())
 
