@@ -527,6 +527,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _applePlaylistsLoading = MutableStateFlow(false)
     val applePlaylistsLoading: StateFlow<Boolean> = _applePlaylistsLoading.asStateFlow()
 
+    private fun isAppleRow(song: Song, configId: String): Boolean =
+        com.music.bitchord.data.sources.SourceRegistry.parseTrackKey(song.videoId)?.first == configId
+
     /** Reads Apple's playlists for the picker. */
     fun loadApplePlaylists() {
         if (_applePlaylistsLoading.value) return
@@ -575,16 +578,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val parsed = com.music.bitchord.data.sources.SourceRegistry.parseTrackKey(song.videoId)
                 if (parsed != null && parsed.first == handle.configId) parsed.second else null
             }
-            if (ids.isEmpty()) {
-                onResult(0, songs.size)
-                return@launch
-            }
+            // What Apple has no id for is kept in the playlist on this phone.
+            val unmatched = songs.filterNot { isAppleRow(it, handle.configId) }
             // Each ticked playlist is filed separately: Apple files one
             // playlist at a time, and a row goes into every playlist that
             // was ticked.
             var added = 0
             var failed = 0
             for (playlist in playlists) {
+                com.music.bitchord.data.spotify.KeptPlaylistSongs.add(playlist.playlistId, unmatched)
+                added += unmatched.size
+                if (ids.isEmpty()) continue
                 val written = com.music.bitchord.data.apple.AppleCatalogue
                     .addToPlaylist(handle.baseUrl, playlist.playlistId, ids)
                     .isSuccess
@@ -629,12 +633,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val parsed = com.music.bitchord.data.sources.SourceRegistry.parseTrackKey(song.videoId)
                 if (parsed != null && parsed.first == handle.configId) parsed.second else null
             }
-            var added = 0
+            val unmatched = songs.filterNot { isAppleRow(it, handle.configId) }
+            com.music.bitchord.data.spotify.KeptPlaylistSongs.add(playlistId, unmatched)
+            var added = unmatched.size
             if (ids.isNotEmpty()) {
                 val written = com.music.bitchord.data.apple.AppleCatalogue
                     .addToPlaylist(handle.baseUrl, playlistId, ids)
                     .isSuccess
-                if (written) added = ids.size
+                if (written) added += ids.size
             }
             // The list the picker shows is the listener's own, and it has
             // just changed: it is read again, or the new playlist is missing
@@ -3809,8 +3815,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val ids = withContext(Dispatchers.IO) { songs.map { spotifyTrackIdFor(it) } }
             val found = ids.filterNotNull().distinct()
-            val ok = found.isNotEmpty() &&
+            val ok = found.isEmpty() ||
                 com.music.bitchord.data.spotify.SpotifyWebApi.addToPlaylist(playlistId, found)
+            if (ok) {
+                com.music.bitchord.data.spotify.KeptPlaylistSongs.add(
+                    playlistId, songs.filterIndexed { index, _ -> ids[index] == null },
+                )
+            }
             onResult(if (ok) found.size else 0, ids.count { it == null }, ok)
         }
     }
@@ -3846,15 +3857,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * [songs] as YouTube Music rows, for a YouTube playlist: an Apple, Spotify
      * or device row is found on YouTube by name. Rows YouTube does not have
-     * are left out and counted.
+     * are handed back beside them.
      */
-    fun songsForYouTube(songs: List<Song>, onDone: (rows: List<Song>, missing: Int) -> Unit) {
+    fun songsForYouTube(songs: List<Song>, onDone: (rows: List<Song>, missing: List<Song>) -> Unit) {
         viewModelScope.launch {
             val ids = withContext(Dispatchers.IO) { songs.map { youtubeIdFor(it) } }
             val rows = songs.zip(ids).mapNotNull { (song, id) ->
                 id?.let { song.copy(videoId = it, setVideoId = null, localUri = null, localPath = null) }
             }
-            onDone(rows, ids.count { it == null })
+            onDone(rows, songs.filterIndexed { index, _ -> ids[index] == null })
         }
     }
 
@@ -7490,7 +7501,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private val applePageRequests = AtomicLong(0L)
 
-    fun openAppleLibrary(collection: String) {
+    fun openAppleLibrary(requested: String) {
+        // Playlists opens on the service last picked in its menu.
+        val collection = if (requested == "playlists") {
+            AppSettings.playlistSource.value.takeIf { it in PLAYLIST_PROVIDER_PAGES } ?: requested
+        } else {
+            requested
+        }
         SavedVideoKind.entries.firstOrNull { "saved_videos:${it.key}" == collection }?.let { kind ->
             val browseId = SAVED_VIDEOS_PREFIX + kind.key
             if (_detailStack.value.lastOrNull()?.browseId == browseId) return
@@ -7581,11 +7598,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return
             }
             // The catalogue's four ways in; drawn by AppleTvPlusLibraryScreen.
-            "apple_tv_plus" -> {
-                if (_detailStack.value.lastOrNull()?.browseId == APPLE_TV_PLUS_LIBRARY_ID) return
+            "extras" -> {
+                if (_detailStack.value.lastOrNull()?.browseId == EXTRAS_LIBRARY_ID) return
                 _detailStack.value += DetailPage(
-                    browseId = APPLE_TV_PLUS_LIBRARY_ID,
-                    title = "Apple TV+",
+                    browseId = EXTRAS_LIBRARY_ID,
+                    title = "Extras",
                     subtitle = "",
                     thumbnailUrl = null,
                     songs = UiState.Success(emptyList()),
@@ -7906,6 +7923,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun switchPlaylistProvider(collection: String) {
         val open = _detailStack.value.lastOrNull()?.browseId?.removePrefix("apple:library:")
         if (open == collection || open !in PLAYLIST_PROVIDER_PAGES) return
+        AppSettings.setPlaylistSource(collection)
         _detailStack.value = _detailStack.value.dropLast(1)
         openAppleLibrary(collection)
     }
@@ -10267,10 +10285,10 @@ data class AppleCollaborationUi(
 private val APPLE_LIBRARY_COLLECTIONS = setOf("playlists", "artists", "albums", "songs")
 
 /** The Playlists page of each service, as its provider menu switches between them. */
-private val PLAYLIST_PROVIDER_PAGES = setOf("playlists", "spotify_playlists", "youtube_playlists")
+internal val PLAYLIST_PROVIDER_PAGES = setOf("playlists", "spotify_playlists", "youtube_playlists")
 
 private const val APPLE_RADIO_LIBRARY_ID = "apple:library:radio"
-private const val APPLE_TV_PLUS_LIBRARY_ID = "apple:library:apple_tv_plus"
+private const val EXTRAS_LIBRARY_ID = "apple:library:extras"
 
 private val YOUTUBE_ID = Regex("^[A-Za-z0-9_-]{11}$")
 const val SAVED_VIDEOS_HOME_ID = "apple:library:tv_and_movies"

@@ -1651,7 +1651,6 @@
     <string name="notes_more">MEHR</string>
     <string name="provider_combinations">Anbieter-Kombinationen</string>
     <string name="provider_apple_addon_needed">Für diese Option muss das Apple-Add-on hinzugefügt und aktiviert sein. Hier klicken, um das Apple-Add-on zu erhalten, wenn du bereits ein aktives Apple-Music-Abo hast.</string>
-    <string name="eq_apple_addon_needed">Equalizer und Klangcharakter sind für Nutzer des Apple-Addons. Füge dein Apple-Addon hinzu, um sie zu verwenden; es darf ausgeschaltet bleiben. Hier klicken, um das Apple-Addon zu erhalten.</string>
     <string name="provider_apple_addon_needed_link">Hier klicken</string>
     <string name="provider_more_header">Mehr</string>
     <string name="provider_combo_youtube_subtitle">Startseite, Seiten, Radio und Suche von YouTube Music und die Mediathek der App. Kein Apple-Music-Katalog; mit einem Apple-Music-Add-on können Titel trotzdem darüber mit Songtexten abgespielt werden.</string>

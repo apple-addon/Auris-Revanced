@@ -1683,7 +1683,6 @@
     <string name="notes_more">ЕЩЁ</string>
     <string name="provider_combinations">Сочетания сервисов</string>
     <string name="provider_apple_addon_needed">Чтобы использовать этот вариант, нужно добавить и включить дополнение Apple. Нажмите здесь, чтобы получить дополнение Apple, если у вас уже есть активная подписка Apple Music.</string>
-    <string name="eq_apple_addon_needed">Эквалайзер и характер звука доступны пользователям дополнения Apple. Добавьте своё дополнение Apple, чтобы пользоваться ими; оно может быть выключено. Нажмите здесь, чтобы получить дополнение Apple.</string>
     <string name="provider_apple_addon_needed_link">Нажмите здесь</string>
     <string name="provider_more_header">Ещё</string>
     <string name="provider_combo_youtube_subtitle">Главная, страницы, радио и поиск YouTube Music и собственная медиатека приложения. Без каталога Apple Music; с дополнением Apple Music песни могут воспроизводиться из него вместе с текстами.</string>

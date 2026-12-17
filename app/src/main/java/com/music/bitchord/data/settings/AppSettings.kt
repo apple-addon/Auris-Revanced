@@ -1522,6 +1522,9 @@ object AppSettings {
     val listenBrainzPrimaryArtistOnly = MutableStateFlow(false)
     val spotifySpdcToken = MutableStateFlow("")
 
+    /** Whose playlists Library > Playlists shows: the collection last picked in its menu. */
+    val playlistSource = MutableStateFlow("playlists")
+
     // ── Discord Rich Presence ───────────────────────────────────────────
 
     /**
@@ -1774,6 +1777,7 @@ object AppSettings {
         offlineModeFlow.value =
             runCatching { prefs.getBoolean(KEY_OFFLINE_MODE, false) }.getOrDefault(false)
         com.music.bitchord.data.spotify.LocalPlaylistStore.init(context)
+        com.music.bitchord.data.spotify.KeptPlaylistSongs.init(context)
         com.music.bitchord.data.LocalFolderPlaylists.init(context)
         // The listener's own Automix choices, kept with the songs. Initialized
         // here because this is the first point at which the app has a place to
@@ -2210,6 +2214,7 @@ object AppSettings {
         listenBrainzToken.value = prefs.getString(KEY_LISTENBRAINZ_TOKEN, "").orEmpty()
         listenBrainzPrimaryArtistOnly.value = prefs.getBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, false)
         spotifySpdcToken.value = prefs.getString(KEY_SPOTIFY_SPDC_TOKEN, "").orEmpty()
+        playlistSource.value = prefs.getString(KEY_PLAYLIST_SOURCE, null) ?: "playlists"
         replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
         filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)
         localMusicSort.value = readLocalMusicSort(KEY_LOCAL_MUSIC_SORT)
@@ -3342,6 +3347,11 @@ object AppSettings {
     fun setLastfmEndpoint(value: String) {
         lastfmEndpoint.value = value
         prefs.edit().putString(KEY_LASTFM_ENDPOINT, value).apply()
+    }
+
+    fun setPlaylistSource(value: String) {
+        playlistSource.value = value
+        prefs.edit().putString(KEY_PLAYLIST_SOURCE, value).apply()
     }
 
     fun setSpotifySpdcToken(value: String) {
@@ -4486,6 +4496,7 @@ object AppSettings {
     private const val KEY_LISTENBRAINZ_ENABLED = "listenbrainz_enabled"
     private const val KEY_LISTENBRAINZ_TOKEN = "listenbrainz_token"
     private const val KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY = "listenbrainz_primary_artist_only"
+    private const val KEY_PLAYLIST_SOURCE = "library_playlist_source"
     private const val KEY_SPOTIFY_SPDC_TOKEN = "spotify_spdc_token"
 
     private const val KEY_DISCORD_USERNAME = "discord_username"

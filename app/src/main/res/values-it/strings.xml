@@ -1590,7 +1590,6 @@
     <string name="notes_more">ALTRO</string>
     <string name="provider_combinations">Combinazioni di provider</string>
     <string name="provider_apple_addon_needed">Per usare questa opzione, il componente aggiuntivo Apple deve essere aggiunto e attivato. Fai clic qui per ottenere il componente aggiuntivo Apple se hai già un abbonamento Apple Music attivo.</string>
-    <string name="eq_apple_addon_needed">L\'equalizzatore e il carattere del suono sono per chi ha il componente aggiuntivo Apple. Aggiungilo per usarli; può restare disattivato. Fai clic qui per ottenere il componente aggiuntivo Apple.</string>
     <string name="provider_apple_addon_needed_link">Fai clic qui</string>
     <string name="provider_more_header">Altro</string>
     <string name="provider_combo_youtube_subtitle">Home, pagine, radio e ricerca di YouTube Music e la libreria dell’app. Nessun catalogo Apple Music; con un componente aggiuntivo Apple Music, i brani possono comunque essere riprodotti da lì con i testi.</string>

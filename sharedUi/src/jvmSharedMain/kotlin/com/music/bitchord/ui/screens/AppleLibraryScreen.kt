@@ -299,7 +299,7 @@ private fun rememberLibraryCategories(
     out += AppleLibraryCategory("tv_and_movies", "Saved Videos", Icons.Rounded.Tv, Res.drawable.apple_library_saved_videos)
     // Apple's film and TV catalogue. Spotify's and YouTube Music's playlists
     // are in Playlists, under its provider menu.
-    out += AppleLibraryCategory("apple_tv_plus", "Movies and Documentaries", Icons.Rounded.Tv, Res.drawable.apple_library_tv_movies)
+    out += AppleLibraryCategory("extras", "Extras", Icons.Rounded.Tv, Res.drawable.apple_library_tv_movies)
     // Everything on this phone: All Songs, Downloaded, the listener's own
     // playlists, and folders added as playlists.
     out += AppleLibraryCategory("local", "Local", Icons.Rounded.Folder, Res.drawable.apple_library_local)

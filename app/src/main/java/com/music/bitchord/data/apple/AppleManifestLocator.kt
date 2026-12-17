@@ -181,13 +181,10 @@ object AppleManifestLocator {
 
     /**
      * Whether this listener has the Auris Apple addon at all, switched on or
-     * off. It unlocks what is made for them but does not need the catalogue:
-     * the EQ hub, Sound Character and the Apple looks (2026-12-15, user).
+     * off. It unlocks the Apple looks, which do not need the catalogue. The
+     * EQ hub and Sound Character are for everyone (2026-12-17, user).
      */
     val membership = kotlinx.coroutines.flow.MutableStateFlow(Access.CHECKING)
-
-    /** False only when it is known: no Auris addon, or its server refused it. */
-    val memberFeatures: Boolean get() = membership.value != Access.NONE
 
     private const val RECHECK_MS = 6 * 60 * 60_000L
 

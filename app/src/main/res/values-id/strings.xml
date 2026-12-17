@@ -1628,7 +1628,6 @@
     <string name="notes_more">LAINNYA</string>
     <string name="provider_combinations">Kombinasi penyedia</string>
     <string name="provider_apple_addon_needed">Anda perlu menambahkan dan mengaktifkan add-on Apple untuk memakai opsi ini. Klik di sini untuk mendapatkan add-on Apple jika Anda sudah memiliki langganan Apple Music yang aktif.</string>
-    <string name="eq_apple_addon_needed">Equalizer dan karakter suara khusus untuk pengguna add-on Apple. Tambahkan add-on Apple Anda untuk memakainya; add-on boleh tetap dimatikan. Klik di sini untuk mendapatkan add-on Apple.</string>
     <string name="provider_apple_addon_needed_link">Klik di sini</string>
     <string name="provider_more_header">Lainnya</string>
     <string name="provider_combo_youtube_subtitle">Beranda, halaman, radio, dan pencarian YouTube Music serta pustaka aplikasi. Tanpa katalog Apple Music; dengan add-on Apple Music, lagu tetap dapat diputar darinya beserta liriknya.</string>

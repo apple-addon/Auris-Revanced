@@ -1567,7 +1567,6 @@
     <string name="notes_more">THÊM</string>
     <string name="provider_combinations">Kết hợp nhà cung cấp</string>
     <string name="provider_apple_addon_needed">Bạn cần thêm và bật tiện ích bổ sung Apple để dùng tùy chọn này. Nhấn vào đây để nhận tiện ích bổ sung Apple nếu bạn đã có gói đăng ký Apple Music đang hoạt động.</string>
-    <string name="eq_apple_addon_needed">Bộ chỉnh âm và đặc tính âm thanh dành cho người dùng tiện ích Apple. Hãy thêm tiện ích Apple của bạn để sử dụng; tiện ích có thể vẫn tắt. Nhấn vào đây để nhận tiện ích Apple.</string>
     <string name="provider_apple_addon_needed_link">Nhấn vào đây</string>
     <string name="provider_more_header">Thêm</string>
     <string name="provider_combo_youtube_subtitle">Trang chủ, các trang, radio và tìm kiếm của YouTube Music cùng thư viện riêng của ứng dụng. Không có danh mục Apple Music; với tiện ích bổ sung Apple Music, bài hát vẫn có thể phát từ đó kèm lời.</string>

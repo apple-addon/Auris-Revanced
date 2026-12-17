@@ -6,36 +6,9 @@ import com.music.bitchord.data.model.PlaybackSourceType
 import com.music.bitchord.data.model.QueueTier
 import com.music.bitchord.data.model.RADIO_KIND_EPISODE
 import com.music.bitchord.data.model.RADIO_KIND_LIVE
-import com.music.bitchord.data.model.SPOTIFY_ROW_PREFIX
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.data.settings.MusicProvider
 import com.music.bitchord.data.sources.SourceRegistry
-
-/**
- * The services [songs] can be filed with. Each takes only its own songs, by its
- * own id: a station, an episode, a podcast, a video or a file on the phone has
- * none there, and was offered all three only to fail (user, 2026-12-16). The
- * device's own playlists take anything and open it through its own link.
- */
-internal fun providersFor(songs: List<Song>, appleConfigId: String?): Set<MusicProvider> = buildSet {
-    if (songs.any { isAppleSong(it, appleConfigId) }) add(MusicProvider.APPLE)
-    // Spotify and YouTube are asked for a catalogue song they don't number
-    // themselves by its ISRC or name, so any real song has an id to find there.
-    if (songs.any { isCatalogueSong(it) && !it.isVideo }) add(MusicProvider.SPOTIFY)
-    if (songs.any(::isCatalogueSong)) add(MusicProvider.YOUTUBE)
-}
-
-private fun isAppleSong(song: Song, appleConfigId: String?): Boolean {
-    if (song.isVideo || song.isRadio || appleConfigId == null) return false
-    return SourceRegistry.parseTrackKey(song.videoId)?.first == appleConfigId
-}
-
-private fun isCatalogueSong(song: Song): Boolean = !song.isRadio && (
-    SourceRegistry.parseTrackKey(song.videoId) != null ||
-        song.videoId.startsWith(SPOTIFY_ROW_PREFIX) || song.videoId.startsWith("sp:") ||
-        YOUTUBE_ROW.matches(song.videoId)
-    )
 
 /** A station or an episode, also one kept before rows said which they are. */
 internal val Song.isRadio: Boolean
@@ -80,4 +53,3 @@ internal fun hasNoSongs(browseId: String?): Boolean = browseId != null && listOf
     AppleSources.MULTIROOM_PREFIX,
 ).any(browseId::startsWith)
 
-private val YOUTUBE_ROW = Regex("^[A-Za-z0-9_-]{11}$")

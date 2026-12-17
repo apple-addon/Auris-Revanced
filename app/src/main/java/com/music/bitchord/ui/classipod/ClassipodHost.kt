@@ -160,8 +160,6 @@ fun ClassipodHost(
     val stopClose by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
     val genreStats by AppSettings.replayGenres.collectAsStateWithLifecycle()
     val eqOn = AppSettings.powerampEqState.collectAsStateWithLifecycle().value.equEnabled
-    val eqAllowed = com.music.bitchord.data.apple.AppleManifestLocator.membership.collectAsStateWithLifecycle().value !=
-        com.music.bitchord.data.apple.AppleManifestLocator.Access.NONE
 
     val likedSongs = (library as? UiState.Success)?.data?.likedSongs.orEmpty()
     val likedContinuation = (library as? UiState.Success)?.data?.likedContinuation
@@ -590,7 +588,7 @@ fun ClassipodHost(
             tog("Swipe to play next", swipeNext, AppSettings::setSwipeToPlayNext, ::advMorePage),
             tog("Don't repeat", noRepeat, AppSettings::setDontRepeatSuggestions, ::advMorePage),
             tog("Stop on close", stopClose, AppSettings::setStopOnTaskRemoved, ::advMorePage),
-            MenuItem("Equalizer", if (eqOn) "On" else "Off") { onOpenEqualizer() }.takeIf { eqAllowed },
+            MenuItem("Equalizer", if (eqOn) "On" else "Off") { onOpenEqualizer() },
             MenuItem("Language…") { onOpenAppLanguage() },
             MenuItem("Listen Together…") { onOpenListenTogether() },
             MenuItem("Downloads…") { onOpenDownloads() },

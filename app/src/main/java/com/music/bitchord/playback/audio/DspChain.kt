@@ -109,7 +109,7 @@ class DspChain(
                     // Only here, not in effectsActive: a hold must not make
                     // the chain look idle, or the sink would switch formats.
                     EffectsCompare.eq(liveEqState()),
-                    EffectsCompare.mseb(HubLock.mseb(AppSettings.hibyMsebState.value)),
+                    EffectsCompare.mseb(AppSettings.hibyMsebState.value),
                 )
                 if (BuildConfig.DEBUG) {
                     exactTelemetryCounter++
@@ -158,7 +158,7 @@ class DspChain(
          * there (the saved EQ is untouched and returns on other outputs).
          */
         private fun liveEqState(): com.music.bitchord.ui.reference.PowerampEqState {
-            val eq = HubLock.eq(AppSettings.powerampEqState.value)
+            val eq = AppSettings.powerampEqState.value
             if (!com.music.bitchord.playback.ActiveOutputProfile.eqToneDisabled()) return eq
             // One copy per saved state, so the processor sees a stable object and
             // does not rebuild its filters every block.
@@ -176,7 +176,7 @@ class DspChain(
         fun effectsActive(): Boolean {
             if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) return false
             val eq = liveEqState()
-            val mseb = HubLock.mseb(AppSettings.hibyMsebState.value)
+            val mseb = AppSettings.hibyMsebState.value
             // A pass or notch filter shapes the sound at 0 dB too; only a flat
             // peak or shelf is nothing.
             fun audible(b: com.music.bitchord.ui.reference.PowerampEqBand) = b.enabled && (

@@ -37,15 +37,4 @@ class AppleAddonAccessTest {
         assertEquals(Access.NONE, AppleManifestLocator.accessFor(AppleManifestLocator.ownAddons(off), yes, emptySet()))
         assertEquals(Access.READY, AppleManifestLocator.accessFor(AppleManifestLocator.ownAddons(off, evenOff = true), yes, emptySet()))
     }
-
-    @Test fun `a locked hub shapes nothing and leaves the saved state alone`() {
-        val saved = com.music.bitchord.ui.reference.PowerampEqState(limiterEnabled = true, balance = 0.5f, monoEnabled = true, volume = 0.4f)
-        val off = com.music.bitchord.playback.audio.HubLock.eq(saved, locked = true)
-        assertEquals(
-            com.music.bitchord.ui.reference.PowerampEqState(equEnabled = false, toneEnabled = false, volume = 0.4f),
-            off,
-        )
-        org.junit.Assert.assertSame(off, com.music.bitchord.playback.audio.HubLock.eq(saved, locked = true))
-        org.junit.Assert.assertSame(saved, com.music.bitchord.playback.audio.HubLock.eq(saved, locked = false))
-    }
 }

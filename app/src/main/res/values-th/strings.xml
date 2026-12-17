@@ -1644,7 +1644,6 @@
     <string name="notes_more">เพิ่มเติม</string>
     <string name="provider_combinations">ชุดผู้ให้บริการ</string>
     <string name="provider_apple_addon_needed">ต้องเพิ่มและเปิดใช้ส่วนเสริม Apple จึงจะใช้ตัวเลือกนี้ได้ คลิกที่นี่เพื่อรับส่วนเสริม Apple หากคุณมีการสมัครสมาชิก Apple Music ที่ใช้งานอยู่แล้ว</string>
-    <string name="eq_apple_addon_needed">อีควอไลเซอร์และลักษณะเสียงมีไว้สำหรับผู้ใช้ส่วนเสริม Apple เพิ่มส่วนเสริม Apple ของคุณเพื่อใช้งาน โดยจะปิดไว้ก็ได้ คลิกที่นี่เพื่อรับส่วนเสริม Apple</string>
     <string name="provider_apple_addon_needed_link">คลิกที่นี่</string>
     <string name="provider_more_header">เพิ่มเติม</string>
     <string name="provider_combo_youtube_subtitle">หน้าแรก หน้าต่างๆ วิทยุ และการค้นหาของ YouTube Music พร้อมคลังของแอปเอง ไม่มีแคตตาล็อก Apple Music แต่หากมีส่วนเสริม Apple Music เพลงยังเล่นจากที่นั่นพร้อมเนื้อเพลงได้</string>

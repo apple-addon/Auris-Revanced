@@ -1691,7 +1691,6 @@
     <string name="notes_more">WIĘCEJ</string>
     <string name="provider_combinations">Kombinacje dostawców</string>
     <string name="provider_apple_addon_needed">Aby użyć tej opcji, dodaj i włącz dodatek Apple. Kliknij tutaj, aby uzyskać dodatek Apple, jeśli masz już aktywną subskrypcję Apple Music.</string>
-    <string name="eq_apple_addon_needed">Equalizer i charakter dźwięku są dla użytkowników dodatku Apple. Dodaj swój dodatek Apple, aby z nich korzystać; może pozostać wyłączony. Kliknij tutaj, aby uzyskać dodatek Apple.</string>
     <string name="provider_apple_addon_needed_link">Kliknij tutaj</string>
     <string name="provider_more_header">Więcej</string>
     <string name="provider_combo_youtube_subtitle">Strona główna, strony, radio i wyszukiwanie YouTube Music oraz biblioteka aplikacji. Bez katalogu Apple Music; z dodatkiem Apple Music utwory nadal mogą być z niego odtwarzane wraz z tekstami.</string>

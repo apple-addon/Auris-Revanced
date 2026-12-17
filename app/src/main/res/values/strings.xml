@@ -156,7 +156,6 @@
     <string name="provider_footer">Each choice sets the look, Home, search and library together. Changing it restarts the app. The Apple choices need your Apple Music addon.</string>
     <string name="provider_combinations">Provider combinations</string>
     <string name="provider_apple_addon_needed">You need the Apple addon added and enabled to use this option. Click here to get the Apple addon if you already have an active Apple Music subscription.</string>
-    <string name="eq_apple_addon_needed">The equalizer and sound character are for Apple addon users. Add your Apple addon to use them; it can stay switched off. Click here to get the Apple addon.</string>
     <string name="provider_apple_addon_needed_link">Click here</string>
     <string name="provider_more_header">More</string>
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>

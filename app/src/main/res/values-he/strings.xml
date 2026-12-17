@@ -1656,7 +1656,6 @@
     <string name="notes_more">עוד</string>
     <string name="provider_combinations">שילובי ספקים</string>
     <string name="provider_apple_addon_needed">כדי להשתמש באפשרות זו, תוסף Apple צריך להיות מותקן ומופעל. יש ללחוץ כאן כדי לקבל את תוסף Apple אם כבר יש לך מינוי פעיל ל-Apple Music.</string>
-    <string name="eq_apple_addon_needed">האקולייזר ואופי הצליל מיועדים למשתמשי התוסף של Apple. יש להוסיף את התוסף כדי להשתמש בהם; הוא יכול להישאר כבוי. יש ללחוץ כאן כדי לקבל את התוסף של Apple.</string>
     <string name="provider_apple_addon_needed_link">יש ללחוץ כאן</string>
     <string name="provider_more_header">עוד</string>
     <string name="provider_combo_youtube_subtitle">דף הבית, הדפים, הרדיו והחיפוש של YouTube Music והספרייה של האפליקציה. ללא קטלוג Apple Music; עם תוסף Apple Music, שירים עדיין יכולים להתנגן ממנו עם המילים שלו.</string>

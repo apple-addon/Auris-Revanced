@@ -103,14 +103,7 @@ fun AndroidAudioOutputProcessing(
     /** Set to show the hub's preset list alone, on this surface, in place of an editor. */
     presetsGlass: Modifier? = null,
 ) {
-    // Every way into the hub and Sound Character passes here.
-    val member by com.music.bitchord.data.apple.AppleManifestLocator.membership.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { com.music.bitchord.data.apple.AppleManifestLocator.recheck() }
-    if (member == com.music.bitchord.data.apple.AppleManifestLocator.Access.NONE) {
-        if (editorOnly) com.music.bitchord.ui.reference.PawsLockedScreen(onClose = { onEditorDismiss?.invoke() })
-    } else {
-        AudioOutputProcessingContent(initialEditor, initialPowerampPage, editorOnly, onEditorDismiss, presetsGlass)
-    }
+    AudioOutputProcessingContent(initialEditor, initialPowerampPage, editorOnly, onEditorDismiss, presetsGlass)
 }
 
 @Composable

@@ -1608,7 +1608,6 @@
     <string name="notes_more">DAHA FAZLA</string>
     <string name="provider_combinations">Sağlayıcı kombinasyonları</string>
     <string name="provider_apple_addon_needed">Bu seçeneği kullanmak için Apple eklentisinin eklenmiş ve etkinleştirilmiş olması gerekir. Zaten etkin bir Apple Music aboneliğiniz varsa Apple eklentisini almak için buraya tıklayın.</string>
-    <string name="eq_apple_addon_needed">Ekolayzır ve ses karakteri, Apple eklentisi olan kullanıcılar içindir. Kullanmak için Apple eklentinizi ekleyin; kapalı kalabilir. Apple eklentisini almak için buraya tıklayın.</string>
     <string name="provider_apple_addon_needed_link">buraya tıklayın</string>
     <string name="provider_more_header">Daha fazla</string>
     <string name="provider_combo_youtube_subtitle">YouTube Music ana sayfası, sayfaları, radyosu ve araması ile uygulamanın kendi arşivi. Apple Music kataloğu yok; bir Apple Music eklentisiyle şarkılar yine de oradan sözleriyle çalınabilir.</string>

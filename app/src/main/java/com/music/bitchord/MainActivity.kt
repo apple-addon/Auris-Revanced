@@ -1568,7 +1568,7 @@ private fun BitChordApp(
         detailListStates.forPage(browseId)
     } ?: remember { LazyListState() }
     LaunchedEffect(detailStack.map { it.browseId }) {
-        detailListStates.keepOnly(detailStack.mapTo(HashSet()) { it.browseId })
+        detailListStates.keepOnly(detailStack.mapTo(HashSet()) { it.stackKey() })
     }
     val detailTitleDrop = with(LocalDensity.current) { DETAIL_TITLE_DROP.toPx() }
     val detailScrolled by remember(detailListState, detailTitleDrop) {
@@ -3739,7 +3739,7 @@ private fun BitChordApp(
             enabled = detail != null && !nav.showSettings && !nav.showAccountScrobbling && !nav.showSources && !nav.showListenTogether &&
                 !nav.showReplay,
         ) { events ->
-            val gestureKey = viewModel.detailStack.value.lastOrNull()?.browseId
+            val gestureKey = viewModel.detailStack.value.lastOrNull()?.stackKey()
             pageBack.key = gestureKey
             try {
                 events.collect { event ->
@@ -4113,6 +4113,12 @@ private fun BitChordApp(
                     sheets.playlistPick.artwork = null
                 },
                 onRemoveFromPlaylist = when {
+                    detail != null && com.music.bitchord.data.spotify.KeptPlaylistSongs.has(detail.browseId, song) -> {
+                        {
+                            sheets.songMenu.song = null
+                            com.music.bitchord.data.spotify.KeptPlaylistSongs.remove(detail.browseId, song)
+                        }
+                    }
                     detail?.browseId?.startsWith(
                         com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX,
                     ) == true && song.videoId.startsWith("src:") -> {
@@ -5730,7 +5736,7 @@ private fun RootPage(
     // as its own replacement — which then fades out from under
     // the identical copy fading in behind it.
     val live = detailStack.lastOrNull()?.takeIf {
-        it.browseId == key && key != "settings" && key != "account_scrobbling" &&
+        it.stackKey() == key && key != "settings" && key != "account_scrobbling" &&
             key != "discord" && key != "replay" && key != "history" && key != "flow" &&
             key != "library_show_all"
     }
@@ -5744,7 +5750,8 @@ private fun RootPage(
     // Per slot, since each is remembered against its own key.
     val held = remember(key) { mutableStateOf(live) }
     if (live != null) held.value = live
-    val page = held.value
+    val keptSongs by com.music.bitchord.data.spotify.KeptPlaylistSongs.songs.collectAsStateWithLifecycle()
+    val page = remember(held.value, keptSongs) { held.value?.withKeptSongs(keptSongs) }
     // This state belongs to this AnimatedContent slot, not to
     // whichever detail happens to be at the top of the stack
     // while the slot is fading out.
@@ -6606,8 +6613,8 @@ private fun RootPage(
             )
         } else if (providerSignInNeeded(page, viewModel)) {
             ProviderSignInPage(page, viewModel, sheets, listPadding)
-        } else if (page.browseId == "apple:library:apple_tv_plus") {
-            // Library > Apple TV+: the way into Apple's film and TV
+        } else if (page.browseId == "apple:library:extras") {
+            // Library > Extras: the way into Apple's film and TV
             // catalogue. Saved titles are under Movies and videos.
             AppleTvLibraryPage(
                 viewModel = viewModel,
@@ -8210,8 +8217,11 @@ private fun RootOverlays(
                             )
                         }
                     } else viewModel.songsForYouTube(target) { ytRows, missingOnYouTube ->
-                    if (missingOnYouTube > 0) {
-                        showQueueNotice("$missingOnYouTube not found on YouTube Music")
+                    if (missingOnYouTube.isNotEmpty()) {
+                        picked.forEach {
+                            com.music.bitchord.data.spotify.KeptPlaylistSongs.add(it.playlistId, missingOnYouTube)
+                        }
+                        showQueueNotice("Saved in this app only · ${missingOnYouTube.size} not on YouTube Music")
                     }
                     when (ytRows.size) {
                         0 -> Unit
@@ -8262,14 +8272,21 @@ private fun RootOverlays(
                             )
                         }
                     } else {
-                    when (target.size) {
-                        1 -> viewModel.createPlaylist(title, privacy, target.first())
-                        else -> viewModel.createPlaylistWithVideoIds(
-                            title,
-                            privacy,
-                            target.mapNotNull { it.videoId },
-                            target,
-                        )
+                    viewModel.songsForYouTube(target) { ytRows, missing ->
+                        if (ytRows.size == 1 && missing.isEmpty()) {
+                            viewModel.createPlaylist(title, privacy, ytRows.first())
+                        } else {
+                            viewModel.createPlaylistWithVideoIds(
+                                title,
+                                privacy,
+                                ytRows.map { it.videoId },
+                                ytRows,
+                            ) { browseId, _, _ ->
+                                browseId?.let {
+                                    com.music.bitchord.data.spotify.KeptPlaylistSongs.add(it, missing)
+                                }
+                            }
+                        }
                     }
                     }
                     dismiss()
@@ -9417,6 +9434,24 @@ private class BarsContentPadding(
     override fun calculateBottomPadding(): Dp = bottom()
 }
 
+/** A page's name in the stack. Playlists is one page whichever service's it shows, so picking another changes its rows in place. */
+private fun DetailPage.stackKey(): String =
+    if (browseId.removePrefix("apple:library:") in com.music.bitchord.ui.PLAYLIST_PROVIDER_PAGES) "apple:library:playlists" else browseId
+
+/** The playlist with the songs its service has no match for, kept on this phone, at its end. */
+private fun DetailPage.withKeptSongs(all: Map<String, List<Song>>): DetailPage {
+    val kept = com.music.bitchord.data.spotify.KeptPlaylistSongs.of(browseId, all)
+    if (kept.isEmpty()) return this
+    return when (val state = songs) {
+        is UiState.Loading -> this
+        is UiState.Error -> copy(songs = UiState.Success(kept))
+        is UiState.Success -> {
+            val there = state.data.mapTo(HashSet()) { it.videoId }
+            copy(songs = UiState.Success(state.data + kept.filter { it.videoId !in there }))
+        }
+    }
+}
+
 internal fun rootPageKey(
     nav: RootNav,
     sheets: RootSheets,
@@ -9453,7 +9488,7 @@ internal fun rootPageKey(
         nav.showAudiobooks -> "audiobooks"
         nav.itunesPodcastId != null -> "itunespodcast"
         nav.showReplay -> "replay"
-        detail != null -> detail.browseId
+        detail != null -> detail.stackKey()
         else -> "$TAB_KEY${nav.selectedTab}"
     }
 }
@@ -10548,12 +10583,12 @@ private fun AppleTvLibraryPage(
         }
     }
     com.music.bitchord.ui.screens.AppleLibrarySubcategoryScreen(
-        title = "Apple",
+        title = "Extras",
         rows = listOf(
-            com.music.bitchord.ui.screens.AppleLibrarySubcategory("documentaries", "Documentaries"),
-            com.music.bitchord.ui.screens.AppleLibrarySubcategory("movies", "Movies"),
-            com.music.bitchord.ui.screens.AppleLibrarySubcategory("tv-shows", "TV Shows"),
             com.music.bitchord.ui.screens.AppleLibrarySubcategory("tvplus", "Apple TV+"),
+            com.music.bitchord.ui.screens.AppleLibrarySubcategory("movies", "Movies"),
+            com.music.bitchord.ui.screens.AppleLibrarySubcategory("documentaries", "Documentaries"),
+            com.music.bitchord.ui.screens.AppleLibrarySubcategory("tv-shows", "TV Shows"),
         ),
         onCategoryClick = viewModel::openAppleLibrary,
         listState = listState,
@@ -10600,24 +10635,12 @@ private fun AddToPlaylistSheets(
     sheets.addDestinations?.let { songs ->
         val close = { sheets.addDestinations = null }
         val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
-        val places by androidx.compose.runtime.produceState<Set<com.music.bitchord.data.settings.MusicProvider>?>(null, songs) {
-            value = com.music.bitchord.ui.providersFor(
-                songs,
-                com.music.bitchord.data.apple.AppleSources.handle()?.configId,
-            )
-        }
         val toLocal = {
             close()
             sheets.playlistPick.title = null
             sheets.playlistPick.artwork = null
             sheets.folderBatch = songs
             sheets.folderTarget = songs.firstOrNull()
-        }
-        val offered = places ?: return@let
-        // Only this phone can keep it: straight to its playlists.
-        if (offered.isEmpty()) {
-            LaunchedEffect(songs) { toLocal() }
-            return@let
         }
         GlassPopup(
             onDismissRequest = {
@@ -10634,18 +10657,18 @@ private fun AddToPlaylistSheets(
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                 )
-                if (com.music.bitchord.data.settings.MusicProvider.APPLE in offered) AddDestinationRow("Apple Music") {
+                AddDestinationRow("Apple Music") {
                     close()
                     viewModel.loadApplePlaylists()
                     sheets.playlistPick.provider = com.music.bitchord.data.settings.MusicProvider.APPLE
                     sheets.playlistPick.songs = songs
                 }
-                if (com.music.bitchord.data.settings.MusicProvider.SPOTIFY in offered) AddDestinationRow("Spotify") {
+                AddDestinationRow("Spotify") {
                     close()
                     viewModel.loadSpotifyPlaylists()
                     sheets.spotifyPick = songs
                 }
-                if (com.music.bitchord.data.settings.MusicProvider.YOUTUBE in offered) AddDestinationRow("YouTube Music") {
+                AddDestinationRow("YouTube Music") {
                     close()
                     if (!signedIn) {
                         showQueueNotice("Sign in to YouTube Music in Settings to add to its playlists")
@@ -10698,8 +10721,7 @@ private fun AddToPlaylistSheets(
                                             showQueueNotice(
                                                 when {
                                                     ok && missing == 0 -> context.getString(R.string.song_added_to_playlist)
-                                                    ok -> "Added $added · $missing not on Spotify"
-                                                    missing == songs.size -> "Not found on Spotify"
+                                                    ok -> "Saved · $missing in this app only, not on Spotify"
                                                     else -> context.getString(R.string.failed)
                                                 },
                                             )

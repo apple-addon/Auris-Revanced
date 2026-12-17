@@ -1628,7 +1628,6 @@
     <string name="notes_more">更多</string>
     <string name="provider_combinations">服务组合</string>
     <string name="provider_apple_addon_needed">要使用此选项，需要添加并启用 Apple 插件。如果您已有有效的 Apple Music 订阅，请点击此处获取 Apple 插件。</string>
-    <string name="eq_apple_addon_needed">均衡器和声音特性仅供 Apple 插件用户使用。添加您的 Apple 插件即可使用，插件可以保持关闭。点击此处获取 Apple 插件。</string>
     <string name="provider_apple_addon_needed_link">点击此处</string>
     <string name="provider_more_header">更多</string>
     <string name="provider_combo_youtube_subtitle">YouTube Music 的主页、页面、电台和搜索，以及应用自己的资料库。不含 Apple Music 目录；如有 Apple Music 插件，歌曲仍可通过它播放并显示歌词。</string>

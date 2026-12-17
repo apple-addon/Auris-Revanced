@@ -1652,7 +1652,6 @@
     <string name="notes_more">PLUS</string>
     <string name="provider_combinations">Combinaisons de fournisseurs</string>
     <string name="provider_apple_addon_needed">Pour utiliser cette option, le module Apple doit être ajouté et activé. Cliquez ici pour obtenir le module Apple si vous avez déjà un abonnement Apple Music actif.</string>
-    <string name="eq_apple_addon_needed">L\'égaliseur et le caractère sonore sont réservés aux utilisateurs du module Apple. Ajoutez votre module Apple pour les utiliser ; il peut rester désactivé. Cliquez ici pour obtenir le module Apple.</string>
     <string name="provider_apple_addon_needed_link">Cliquez ici</string>
     <string name="provider_more_header">Plus</string>
     <string name="provider_combo_youtube_subtitle">L’accueil, les pages, la radio et la recherche de YouTube Music, et la bibliothèque de l’app. Pas de catalogue Apple Music ; avec un module Apple Music, les titres peuvent tout de même être lus depuis celui-ci avec ses paroles.</string>

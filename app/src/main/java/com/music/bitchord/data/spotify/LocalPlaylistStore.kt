@@ -52,28 +52,7 @@ object LocalPlaylistStore {
                 val songs = mutableListOf<Song>()
                 for (j in 0 until songsArray.length()) {
                     val sObj = songsArray.getJSONObject(j)
-                    val song = Song(
-                        videoId = sObj.optString("videoId", ""),
-                        title = sObj.optString("title", ""),
-                        artist = sObj.optString("artist", ""),
-                        thumbnailUrl = sObj.optString("thumbnailUrl", null).takeIf { !it.isNullOrBlank() && it != "null" },
-                        durationText = sObj.optString("durationText", null).takeIf { !it.isNullOrBlank() && it != "null" },
-                        artistId = sObj.optString("artistId", null).takeIf { !it.isNullOrBlank() && it != "null" },
-                        albumId = sObj.optString("albumId", null).takeIf { !it.isNullOrBlank() && it != "null" },
-                        albumName = sObj.optString("albumName", null).takeIf { !it.isNullOrBlank() && it != "null" },
-                        isVideo = sObj.optBoolean("isVideo", false),
-                        // A file on this device plays from these; without
-                        // them a local track saved here came back unplayable
-                        // after the app restarted.
-                        localUri = sObj.optString("localUri", null).takeIf { !it.isNullOrBlank() && it != "null" },
-                        localPath = sObj.optString("localPath", null).takeIf { !it.isNullOrBlank() && it != "null" },
-                        // A station or episode kept here is opened through its
-                        // Apple id; its stream address is worked out from it.
-                        radioKind = sObj.optString("radioKind", "").takeIf { it.isNotBlank() },
-                        radioName = sObj.optString("radioName", "").takeIf { it.isNotBlank() },
-                        isrc = sObj.optString("isrc", "").takeIf { it.isNotBlank() },
-                        isExplicit = if (sObj.has("explicit")) sObj.optBoolean("explicit") else null,
-                    )
+                    val song = songOf(sObj)
                     songs.add(song)
                 }
                     list.add(
@@ -236,22 +215,7 @@ object LocalPlaylistStore {
                 pObj.put("isFolder", playlist.isFolder)
                 val songsArray = JSONArray()
                 for (song in playlist.songs) {
-                    val sObj = JSONObject()
-                    sObj.put("videoId", song.videoId)
-                    sObj.put("title", song.title)
-                    sObj.put("artist", song.artist)
-                    sObj.put("thumbnailUrl", song.thumbnailUrl)
-                    sObj.put("durationText", song.durationText)
-                    sObj.put("artistId", song.artistId)
-                    sObj.put("albumId", song.albumId)
-                    sObj.put("albumName", song.albumName)
-                    sObj.put("isVideo", song.isVideo)
-                    song.localUri?.let { sObj.put("localUri", it) }
-                    song.localPath?.let { sObj.put("localPath", it) }
-                    song.radioKind?.let { sObj.put("radioKind", it) }
-                    song.radioName?.let { sObj.put("radioName", it) }
-                    song.isrc?.let { sObj.put("isrc", it) }
-                    song.isExplicit?.let { sObj.put("explicit", it) }
+                    val sObj = jsonOf(song)
                     songsArray.put(sObj)
                 }
                 pObj.put("songs", songsArray)
@@ -259,5 +223,52 @@ object LocalPlaylistStore {
             }
             prefs.edit().putString(KEY_PLAYLISTS, jsonArray.toString()).apply()
         }
+    }
+
+    /** A song as it is written to disk, and read back; [KeptPlaylistSongs] writes the same. */
+    internal fun jsonOf(song: Song): JSONObject {
+        val sObj = JSONObject()
+        sObj.put("videoId", song.videoId)
+        sObj.put("title", song.title)
+        sObj.put("artist", song.artist)
+        sObj.put("thumbnailUrl", song.thumbnailUrl)
+        sObj.put("durationText", song.durationText)
+        sObj.put("artistId", song.artistId)
+        sObj.put("albumId", song.albumId)
+        sObj.put("albumName", song.albumName)
+        sObj.put("isVideo", song.isVideo)
+        song.localUri?.let { sObj.put("localUri", it) }
+        song.localPath?.let { sObj.put("localPath", it) }
+        song.radioKind?.let { sObj.put("radioKind", it) }
+        song.radioName?.let { sObj.put("radioName", it) }
+        song.isrc?.let { sObj.put("isrc", it) }
+        song.isExplicit?.let { sObj.put("explicit", it) }
+        return sObj
+    }
+
+    internal fun songOf(sObj: JSONObject): Song {
+        val song = Song(
+            videoId = sObj.optString("videoId", ""),
+            title = sObj.optString("title", ""),
+            artist = sObj.optString("artist", ""),
+            thumbnailUrl = sObj.optString("thumbnailUrl", null).takeIf { !it.isNullOrBlank() && it != "null" },
+            durationText = sObj.optString("durationText", null).takeIf { !it.isNullOrBlank() && it != "null" },
+            artistId = sObj.optString("artistId", null).takeIf { !it.isNullOrBlank() && it != "null" },
+            albumId = sObj.optString("albumId", null).takeIf { !it.isNullOrBlank() && it != "null" },
+            albumName = sObj.optString("albumName", null).takeIf { !it.isNullOrBlank() && it != "null" },
+            isVideo = sObj.optBoolean("isVideo", false),
+            // A file on this device plays from these; without
+            // them a local track saved here came back unplayable
+            // after the app restarted.
+            localUri = sObj.optString("localUri", null).takeIf { !it.isNullOrBlank() && it != "null" },
+            localPath = sObj.optString("localPath", null).takeIf { !it.isNullOrBlank() && it != "null" },
+            // A station or episode kept here is opened through its
+            // Apple id; its stream address is worked out from it.
+            radioKind = sObj.optString("radioKind", "").takeIf { it.isNotBlank() },
+            radioName = sObj.optString("radioName", "").takeIf { it.isNotBlank() },
+            isrc = sObj.optString("isrc", "").takeIf { it.isNotBlank() },
+            isExplicit = if (sObj.has("explicit")) sObj.optBoolean("explicit") else null,
+        )
+        return song
     }
 }

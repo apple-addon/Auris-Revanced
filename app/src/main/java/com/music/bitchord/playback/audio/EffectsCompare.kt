@@ -5,36 +5,6 @@ import com.music.bitchord.ui.reference.PowerampEqState
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * The EQ hub and Sound Character belong to listeners with the Auris Apple
- * addon (2026-12-15, user). Without it the hub cannot be opened, so nothing
- * saved in it may go on shaping the sound either: every stage it controls is
- * off. The saved settings are untouched and return with the addon.
- */
-internal object HubLock {
-    val locked: Boolean
-        get() = !com.music.bitchord.data.apple.AppleManifestLocator.memberFeatures
-
-    @Volatile private var eqCache: Pair<PowerampEqState, PowerampEqState>? = null
-    @Volatile private var msebCache: Pair<MsebState, MsebState>? = null
-
-    fun eq(saved: PowerampEqState, locked: Boolean = this.locked): PowerampEqState {
-        if (!locked) return saved
-        eqCache?.let { if (it.first === saved) return it.second }
-        val off = PowerampEqState(equEnabled = false, toneEnabled = false, volume = saved.volume, tempo = saved.tempo)
-        eqCache = saved to off
-        return off
-    }
-
-    fun mseb(saved: MsebState, locked: Boolean = this.locked): MsebState {
-        if (!locked) return saved
-        msebCache?.let { if (it.first === saved) return it.second }
-        val off = saved.copy(enabled = false)
-        msebCache = saved to off
-        return off
-    }
-}
-
-/**
  * "Hold to compare" in the EQ hub: while [bypassed], the DSP renders without
  * EQ, tone, reverb, compressor and sound character.
  *
