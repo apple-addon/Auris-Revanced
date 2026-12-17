@@ -76,7 +76,6 @@ class SongActionsMenuInteractionTest {
      */
     private fun label(id: Int): String = context.getString(id)
 
-    private val startRadio get() = label(R.string.start_radio)
     private val playNext get() = label(R.string.play_next)
     private val addToQueue get() = label(R.string.add_to_queue)
     private val like get() = label(R.string.like)
@@ -89,7 +88,6 @@ class SongActionsMenuInteractionTest {
     private val download get() = label(R.string.download)
     private val openAlbum get() = label(R.string.open_album)
     private val openArtist get() = label(R.string.open_artist)
-    private val share get() = label(R.string.share)
     private val saveCoverArt get() = label(R.string.save_cover_art)
     private val copyLog get() = label(R.string.copy_log)
     private val lyricsOffset get() = label(R.string.lyrics_offset)
@@ -100,14 +98,12 @@ class SongActionsMenuInteractionTest {
 
     /** Every row's callback, counted. A row that runs the wrong one is caught here. */
     private class Ran {
-        var startRadio = 0
         var playNext = 0
         var addToQueue = 0
         var download = 0
         var like = 0
         var dislike = 0
         var addToPlaylist = 0
-        var share = 0
         var saveCoverArt = 0
         var copyLog = 0
         var lyricsOffset = 0
@@ -157,12 +153,10 @@ class SongActionsMenuInteractionTest {
                         onRollbackToOriginal = if (withPlayerRows) ({ ran.revert++ }) else null,
                         onLyricsOffset = if (withPlayerRows) ({ ran.lyricsOffset++ }) else null,
                         onOpenReplay = if (withPlayerRows) ({ ran.replay++ }) else null,
-                        onShare = { ran.share++ },
                         onSaveArtwork = { ran.saveCoverArt++ },
                         onCopyLog = if (withPlayerRows) ({ ran.copyLog++ }) else null,
                         onPlayNext = { ran.playNext++ },
                         onAddToQueue = { ran.addToQueue++ },
-                        onStartRadio = { ran.startRadio++ },
                         onDownload = { ran.download++ },
                         onToggleLike = { ran.like++ },
                         onToggleDislike = { ran.dislike++ },
@@ -193,7 +187,6 @@ class SongActionsMenuInteractionTest {
         compose.onNodeWithText(dislike).performClick()
         compose.onNodeWithText(addToPlaylist).performClick()
         compose.onNodeWithText(download).performClick()
-        compose.onNodeWithText(startRadio).performClick()
         compose.onNodeWithText(playNext).performClick()
         compose.onNodeWithText(addToQueue).performClick()
         compose.onNodeWithText(openAlbum).performClick()
@@ -204,7 +197,6 @@ class SongActionsMenuInteractionTest {
         assertEquals(1, ran.dislike)
         assertEquals(1, ran.addToPlaylist)
         assertEquals(1, ran.download)
-        assertEquals(1, ran.startRadio)
         assertEquals(1, ran.playNext)
         assertEquals(1, ran.addToQueue)
         assertEquals("open album must carry the track's own album id", "album-1", ran.albumId)
@@ -224,7 +216,6 @@ class SongActionsMenuInteractionTest {
         compose.onNodeWithText(revertToOriginal).performClick()
         compose.onNodeWithText(lyricsOffset).performClick()
         compose.onNodeWithText(yourReplay).performClick()
-        compose.onNodeWithText(share).performClick()
         compose.onNodeWithText(saveCoverArt).performClick()
         compose.onNodeWithText(copyLog).performClick()
         compose.waitForIdle()
@@ -232,7 +223,6 @@ class SongActionsMenuInteractionTest {
         assertEquals(1, ran.revert)
         assertEquals(1, ran.lyricsOffset)
         assertEquals(1, ran.replay)
-        assertEquals(1, ran.share)
         assertEquals(1, ran.saveCoverArt)
         assertEquals(1, ran.copyLog)
     }
@@ -270,13 +260,12 @@ class SongActionsMenuInteractionTest {
 
     /**
      * A file on the device has no YouTube identity behind it to rate, save
-     * or share a link for — so those rows are gone rather
      * than present and inert. "Gone" is the part that matters: a row that is
      * still drawn and does nothing is the dead-control failure again, wearing a
      * different hat.
      */
     @Test
-    fun anOfflineTrackOffersNeitherTheLibraryRowsNorShare() {
+    fun anOfflineTrackOffersNoLibraryRows() {
         setMenu(song = song.copy(localUri = "file:///music/test.mp3"))
         compose.waitForIdle()
 
@@ -286,17 +275,14 @@ class SongActionsMenuInteractionTest {
         compose.onNodeWithText(undoDislike).assertDoesNotExist()
         // The phone's own playlists need no account.
         compose.onNodeWithText(addToPlaylist).assertIsDisplayed()
-        compose.onNodeWithText(share).assertDoesNotExist()
         compose.onNodeWithText(download).assertDoesNotExist()
         // Saving the cover is *not* one of them: the artwork is a local file
         // like any other, and the row is gated on the track having one at all.
         compose.onNodeWithText(saveCoverArt).assertIsDisplayed()
 
         // The rows that are about the device file itself are still there.
-        compose.onNodeWithText(startRadio).performClick()
         compose.onNodeWithText(playNext).performClick()
         compose.waitForIdle()
-        assertEquals(1, ran.startRadio)
         assertEquals(1, ran.playNext)
     }
 
@@ -361,14 +347,11 @@ class SongActionsMenuInteractionTest {
             dislike,
             addToPlaylist,
             download,
-            // Most-used first: queue it, go to its album or artist, share it;
-            // radio and the rarely-used rows after.
+            // the rarely-used rows after.
             playNext,
             addToQueue,
             openAlbum,
             openArtist,
-            share,
-            startRadio,
             saveCoverArt,
         )
 
@@ -420,7 +403,6 @@ class SongActionsMenuInteractionTest {
             dislike,
             addToPlaylist,
             download,
-            startRadio,
             playNext,
             addToQueue,
             openAlbum,
@@ -428,7 +410,6 @@ class SongActionsMenuInteractionTest {
             sleepTimer,
             lyricsOffset,
             yourReplay,
-            share,
             saveCoverArt,
             copyLog,
         ).forEach { row ->

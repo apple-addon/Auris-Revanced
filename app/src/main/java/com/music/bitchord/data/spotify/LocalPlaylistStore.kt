@@ -67,6 +67,12 @@ object LocalPlaylistStore {
                         // after the app restarted.
                         localUri = sObj.optString("localUri", null).takeIf { !it.isNullOrBlank() && it != "null" },
                         localPath = sObj.optString("localPath", null).takeIf { !it.isNullOrBlank() && it != "null" },
+                        // A station or episode kept here is opened through its
+                        // Apple id; its stream address is worked out from it.
+                        radioKind = sObj.optString("radioKind", "").takeIf { it.isNotBlank() },
+                        radioName = sObj.optString("radioName", "").takeIf { it.isNotBlank() },
+                        isrc = sObj.optString("isrc", "").takeIf { it.isNotBlank() },
+                        isExplicit = if (sObj.has("explicit")) sObj.optBoolean("explicit") else null,
                     )
                     songs.add(song)
                 }
@@ -242,6 +248,10 @@ object LocalPlaylistStore {
                     sObj.put("isVideo", song.isVideo)
                     song.localUri?.let { sObj.put("localUri", it) }
                     song.localPath?.let { sObj.put("localPath", it) }
+                    song.radioKind?.let { sObj.put("radioKind", it) }
+                    song.radioName?.let { sObj.put("radioName", it) }
+                    song.isrc?.let { sObj.put("isrc", it) }
+                    song.isExplicit?.let { sObj.put("explicit", it) }
                     songsArray.put(sObj)
                 }
                 pObj.put("songs", songsArray)

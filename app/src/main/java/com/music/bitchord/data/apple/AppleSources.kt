@@ -153,6 +153,7 @@ internal object AppleSources {
                     items = items,
                     layout = shelf.layout,
                     hasSeeAll = shelf.hasSeeAll,
+                    roomId = shelf.roomId,
                 )
             }
         }
@@ -983,6 +984,7 @@ private fun AppleItem.rememberLook(browseId: String?) {
 
 /** The song as this app's player knows it. */
 internal fun AppleItem.song(configId: String): Song {
+    if (hasAtmos) com.music.bitchord.data.KnownAtmos.learn(catalogId?.takeIf { it.isNotBlank() } ?: id)
     val song = Song(
         // A library id identifies the library row, not the recording's audio.
         videoId = SourceRegistry.trackKey(configId, catalogId?.takeIf { it.isNotBlank() } ?: id),
@@ -1101,8 +1103,32 @@ internal fun AppleItem.shelfItem(
         motionInLists = motionInLists,
         explicit = explicit ?: contentRating?.equals("explicit", ignoreCase = true) == true,
         dateAdded = dateAdded,
+        showName = showName,
+        albumName = album.takeIf { it.isNotBlank() },
+        year = releaseYear(releaseDate),
+        releaseDate = releaseDate,
+        trackCount = trackCount,
     ).also { card -> ReleaseLooks.remember(card) }
 }
+
+/** The year of "2025-06-06", or of a bare "2025". */
+private fun releaseYear(date: String?): Int? = date?.take(4)?.toIntOrNull()
+
+/** A row of an artist's, album's or playlist's page, or null when it holds nothing. */
+internal fun AppleShelf.pageShelf(configId: String): HomeShelf? {
+    val cards = items.mapNotNull { it.shelfItem(configId) }
+    if (cards.isEmpty()) return null
+    return HomeShelf(
+        title = title,
+        subtitle = subtitle,
+        layout = layout.ifBlank { view.takeIf { it == LATEST_RELEASE_VIEW }.orEmpty() },
+        items = cards,
+        roomId = roomId,
+    )
+}
+
+/** Apple's newest release of an artist, which the page shows as a card of its own. */
+internal const val LATEST_RELEASE_VIEW = "latest-release"
 
 /**
  * Catalogue ids are the Adam ids Apple's uploaded-video endpoint accepts.
@@ -1126,7 +1152,9 @@ internal fun AppleItem.browseIdOf(): String? = when (type.lowercase()) {
     "category", "multiroom", "multi-room" -> AppleSources.MULTIROOM_PREFIX + id
     "tv-show" -> AppleSources.TV_SHOW_PREFIX + id
     "movie" -> AppleSources.TV_MOVIE_PREFIX + id
-    "curator", "apple-curator", "apple-curators" -> AppleSources.CURATOR_PREFIX + id
+    "curator", "curators" -> AppleSources.CURATOR_PREFIX + id
+    // Apple's own pages: radio shows, genres and moods.
+    "apple-curator", "apple-curators" -> AppleSources.GENRE_PREFIX + id
     else -> null
 }
 
@@ -1145,7 +1173,7 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
             thumbnailUrl = artworkURL,
             videoId = SourceRegistry.trackKey(handle.configId, id),
             browseId = null,
-        )
+        ).also { if (atmos) com.music.bitchord.data.KnownAtmos.learn(id) }
         "album", "albums" -> ShelfItem(
             title = name,
             subtitle = artistName,
@@ -1163,12 +1191,25 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
         "station", "stations" -> ShelfItem(
             // A live station on air: the show, as Apple's On Air tile names it.
             title = if (isLive && showTitle.isNotBlank()) showTitle else name,
-            subtitle = (if (isLive) "" else episodeScheduleText(airTimeStart, durationMs))
-                .ifBlank { artistName.ifBlank { provider.orEmpty() } },
+            // What an episode is about, as Apple's cards say; when it aired
+            // only where Apple wrote nothing.
+            subtitle = artistName.ifBlank { description }
+                .ifBlank { if (isLive) "" else episodeScheduleText(airTimeStart, durationMs) }
+                .ifBlank { provider.orEmpty() },
             thumbnailUrl = artworkURL,
             videoId = null,
             browseId = AppleSources.STATION_PREFIX + id,
             stationId = id,
+        )
+        // One show of a live station's schedule: the one on air plays the
+        // station, a later one opens its page where it has one.
+        "radio-event" -> ShelfItem(
+            title = name,
+            subtitle = "",
+            thumbnailUrl = artworkURL,
+            videoId = null,
+            browseId = if (!isLive && id.isNotBlank()) AppleSources.GENRE_PREFIX + id else null,
+            stationId = id.takeIf { isLive },
         )
         "artist", "artists" -> ShelfItem(
             title = name,
@@ -1264,8 +1305,10 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
     }
     // Apple's On Air eyebrow: "Apple Music 1 • 1:30 – 3:30 pm", in the
     // phone's own time zone, from the station's live schedule.
-    val onAir = if (isLive && airTimeStart != null && airTimeEnd != null) {
-        liveSlotText(airTimeStart, airTimeEnd)?.let { "$name \u2022 $it" }
+    val slot = if (airTimeStart != null && airTimeEnd != null) liveSlotText(airTimeStart, airTimeEnd) else null
+    val event = type.equals("radio-event", ignoreCase = true)
+    val onAir = if (!event && isLive && airTimeStart != null && airTimeEnd != null) {
+        slot?.let { "$name \u2022 $it" }
     } else {
         null
     }
@@ -1275,6 +1318,10 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
         description = description,
         isLive = isLive,
         isEpisode = isEpisode,
+        showName = if (event) listOfNotNull("On air".takeIf { isLive }, slot).joinToString(" \u2022 ") else showName,
+        logoUrl = logoURL,
+        nextLine = nextShow.takeIf { it.isNotBlank() && it != showTitle }
+            ?.let { next -> listOfNotNull("Next: $next", clockText(nextShowStart)).joinToString(", ") }.orEmpty(),
         editorialType = type,
         heroKind = heroKind,
         designTag = designTag,
@@ -1288,6 +1335,10 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
         pageBackgroundColor = item.pageBackgroundColor ?: pageBackgroundColor,
         explicit = item.explicit || explicit == true ||
             contentRating?.equals("explicit", ignoreCase = true) == true,
+        albumName = albumName.takeIf { it.isNotBlank() },
+        year = releaseYear(releaseDate),
+        releaseDate = releaseDate,
+        trackCount = trackCount,
     )?.also { card -> ReleaseLooks.remember(card) }
 }
 
@@ -1301,7 +1352,12 @@ internal fun AppleEditorialItem.toEditorialHero(handle: AppleSources.Handle): Ed
 internal fun AppleEditorialShelf.toHomeShelf(handle: AppleSources.Handle): HomeShelf? {
     val cards = items.mapNotNull { it.toShelfItem(handle) }
     if (cards.isEmpty()) return null
-    return HomeShelf(title = title, subtitle = "", items = cards)
+    return HomeShelf(
+        title = title,
+        subtitle = "",
+        items = cards,
+        roomId = id.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }.orEmpty(),
+    )
 }
 
 internal fun AppleEditorialShelf.toEditorialElement(
@@ -1409,6 +1465,7 @@ internal fun AppleItem.browseItem(): BrowseItem = BrowseItem(
     } else {
         null
     },
+    isExplicit = explicit ?: contentRating?.equals("explicit", ignoreCase = true) ?: false,
 )
 
 /** Apple's broadcast time and runtime, as a card row can show it. */
@@ -1424,6 +1481,12 @@ private fun liveSlotText(start: String, end: String): String? = runCatching {
     // The half of the day once, at the end, unless the show crosses noon.
     val first = if (startHalf == endHalf) from.format(clock) else "${from.format(clock)} $startHalf"
     "$first \u2013 ${to.format(clock)} $endHalf"
+}.getOrNull()
+
+/** "5:30 am" on the phone's own clock. */
+private fun clockText(at: String?): String? = runCatching {
+    java.time.OffsetDateTime.parse(at).atZoneSameInstant(java.time.ZoneId.systemDefault())
+        .format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.ENGLISH)).lowercase()
 }.getOrNull()
 
 private fun episodeScheduleText(start: String?, durationMs: Long): String {

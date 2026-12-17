@@ -44,12 +44,8 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.PlaylistRemove
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.ThumbDown
@@ -117,8 +113,8 @@ import java.util.Locale
  * identity the file doesn't carry, so those rows drop out regardless of
  * [signedIn].
  *
- * [showSleepTimer] and [onShare] are the player's extras: a sleep timer isn't a
- * property of some row in a list, so it only appears where it means something.
+ * [showSleepTimer] is the player's extra: a sleep timer isn't a property of some
+ * row in a list, so it only appears where it means something.
  *
  * [onDownload] is only the *start* of a download — cancelling one and deleting
  * a saved file are answered here, because neither needs anything the caller
@@ -142,7 +138,6 @@ fun SongActionsSheet(
     appleAccount: Boolean = false,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
-    onStartRadio: () -> Unit,
     onDownload: () -> Unit,
     /**
      * Copies this track to the WebDAV server. Null hides the row — the caller
@@ -177,9 +172,6 @@ fun SongActionsSheet(
     onOpenArtist: (String) -> Unit,
     modifier: Modifier = Modifier,
     onRemoveFromPlaylist: (() -> Unit)? = null,
-    /** Move the track one slot up/down in an editable Apple library playlist. */
-    onMoveUp: (() -> Unit)? = null,
-    onMoveDown: (() -> Unit)? = null,
     showSleepTimer: Boolean = false,
     /**
      * Sends the playing track back to YouTube's own upload, and keeps it there.
@@ -207,7 +199,6 @@ fun SongActionsSheet(
     onToggleAudioVersion: (() -> Unit)? = null,
     /** Which cut is playing now, so the row can offer the other one. */
     isAudioVersion: Boolean = false,
-    onShare: (() -> Unit)? = null,
     /**
      * Saves this track's cover at full quality to the gallery. Offered
      * wherever there is art to save — rows and player alike — unlike the
@@ -342,7 +333,7 @@ fun SongActionsSheet(
         // The star has somewhere to go for every row — Apple's ratings, a
         // YouTube account, or the device's own Favourite Songs — so it is
         // offered whenever the host says it can be ([canFavourite]).
-        val accountWrites = signedIn && !isOffline
+        val accountWrites = signedIn && !isOffline && song.radioKind == null
         if (canFavourite || accountWrites) {
             ActionRow(
                 icon = if (liked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
@@ -407,24 +398,9 @@ fun SongActionsSheet(
                     onClick = credits,
                 )
             }
-            onMoveUp?.let {
-                ActionRow(
-                    icon = Icons.Rounded.ArrowUpward,
-                    label = "Move up",
-                    accent = palette.accent,
-                    onClick = it,
-                )
-            }
-            onMoveDown?.let {
-                ActionRow(
-                    icon = Icons.Rounded.ArrowDownward,
-                    label = "Move down",
-                    accent = palette.accent,
-                    onClick = it,
-                )
-            }
 
-        DownloadRow(song, palette, isOffline, onDownload)
+        // A stream has no file to fetch.
+        if (song.radioKind == null) DownloadRow(song, palette, isOffline, onDownload)
         WebDavUploadRow(song, palette, isOffline, onUploadToWebDav)
         ActionRow(
             icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
@@ -458,11 +434,6 @@ fun SongActionsSheet(
                 accent = palette.accent,
             ) { onOpenArtist(id) }
         }
-        if (!isOffline) {
-            onShare?.let {
-                ActionRow(Icons.Rounded.Share, stringResource(R.string.share), accent = palette.accent, onClick = it)
-            }
-        }
         if (showSleepTimer) {
             ActionRow(
                 icon = Icons.Rounded.Bedtime,
@@ -483,12 +454,6 @@ fun SongActionsSheet(
                 onClick = it,
             )
         }
-        ActionRow(
-            icon = Icons.Rounded.Radio,
-            label = stringResource(R.string.start_radio),
-            accent = palette.accent,
-            onClick = onStartRadio,
-        )
         // Listen Together and Replay are player-only: they are about
         // the listening session in progress, not the song as a library entry.
         onOpenListenTogether?.let {
@@ -608,6 +573,7 @@ internal val LocalGlassMenuInk = staticCompositionLocalOf<Color?> { null }
  */
 @Composable
 private fun neutralMenuPalette(): ArtworkPalette {
+    LocalMenuPalette.current?.let { return it }
     val scheme = MaterialTheme.colorScheme
     return remember(scheme) {
         ArtworkPalette(
@@ -1023,7 +989,7 @@ internal fun ActionRow(
     // artwork.
     val foreground = when {
         glass -> LocalGlassMenuInk.current ?: MaterialTheme.colorScheme.onSurface
-        menu -> MaterialTheme.colorScheme.onSurface
+        menu -> LocalMenuPalette.current?.onBackground ?: MaterialTheme.colorScheme.onSurface
         else -> MaterialTheme.colorScheme.onBackground
     }
     val alpha = if (enabled) 1f else 0.4f

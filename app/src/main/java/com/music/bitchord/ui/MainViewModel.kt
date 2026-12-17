@@ -11,7 +11,6 @@ import com.music.bitchord.auth.GoogleAccountSession
 import com.music.bitchord.auth.YouTubeProfile
 import com.music.bitchord.auth.profileId
 import com.music.bitchord.auth.sessionId
-import com.music.bitchord.auth.adjacentProfile
 import com.music.bitchord.data.AppAnnouncements
 import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.LocalMediaRepository
@@ -43,6 +42,7 @@ import com.music.bitchord.data.apple.AppleTvPlayback
 import com.music.bitchord.data.apple.AppleTvPlusPage
 import com.music.bitchord.data.apple.AppleTvShow
 import com.music.bitchord.data.apple.song
+import com.music.bitchord.data.apple.pageShelf
 import com.music.bitchord.data.apple.shelfItem
 import com.music.bitchord.data.apple.station
 import com.music.bitchord.data.model.RadioStation
@@ -436,7 +436,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (handle == null) {
             if (retained == null) {
                 _appleLibrary.value = UiState.Error(
-                    text(R.string.provider_apple_manifest_missing_subtitle),
+                    text(R.string.provider_apple_addon_needed),
                 )
             }
             return
@@ -687,7 +687,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
-                _appleCharts.value = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
+                _appleCharts.value = UiState.Error(text(R.string.provider_apple_addon_needed))
                 return@launch
             }
             fun draw(charts: Result<com.music.bitchord.data.apple.AppleChartsResponse>) = charts.fold(
@@ -727,12 +727,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
             // The charts as they were last read, at once.
             val kept = if (live) null else com.music.bitchord.data.apple.AppleSources
-                .keptCharts(handle, genre, limit = 50)?.takeIf { it.songs.isNotEmpty() }
+                .keptCharts(handle, genre, limit = CHART_ROWS)?.takeIf { it.songs.isNotEmpty() }
             if (kept != null) draw(Result.success(kept))
             val charts = com.music.bitchord.data.apple.AppleSources.charts(
                 handle = handle,
                 genre = genre,
-                limit = 50,
+                limit = CHART_ROWS,
                 refresh = live,
             )
             if ((live || kept != null) && charts.isFailure) return@launch
@@ -742,17 +742,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Apple's charts are 200 deep. */
+    private val CHART_ROWS = 200
+
     /** Apple's music video preview, opened as a full-screen player. */
     private val _appleMusicVideo = MutableStateFlow<UiState<com.music.bitchord.data.apple.AppleMusicVideo>?>(null)
     val appleMusicVideo: StateFlow<UiState<com.music.bitchord.data.apple.AppleMusicVideo>?> =
         _appleMusicVideo.asStateFlow()
 
     fun loadAppleMusicVideo(videoId: String) {
+        // One video at a time: a film or trailer in the bar would come back on top.
+        _appleTvPlayback.value = null
         _appleMusicVideo.value = UiState.Loading
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
-                _appleMusicVideo.value = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
+                _appleMusicVideo.value = UiState.Error(text(R.string.provider_apple_addon_needed))
                 return@launch
             }
             // The stream alongside the details rather than after them; the
@@ -794,7 +799,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
-                _appleTvShow.value = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
+                _appleTvShow.value = UiState.Error(text(R.string.provider_apple_addon_needed))
                 return@launch
             }
             val kept = com.music.bitchord.data.apple.AppleCatalogue.keptTvShow(handle.baseUrl, showId)
@@ -865,7 +870,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
                 _appleTvPlusHome.value =
-                    UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
+                    UiState.Error(text(R.string.provider_apple_addon_needed))
                 return@launch
             }
             val kept = if (refresh) null else com.music.bitchord.data.apple.AppleCatalogue
@@ -895,7 +900,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
                 _appleTvPlusResults.value =
-                    UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
+                    UiState.Error(text(R.string.provider_apple_addon_needed))
                 return@launch
             }
             _appleTvPlusResults.value = com.music.bitchord.data.apple.AppleSources
@@ -932,7 +937,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
                 _tvCatalogueResults.value =
-                    UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
+                    UiState.Error(text(R.string.provider_apple_addon_needed))
                 return@launch
             }
             val answer = com.music.bitchord.data.apple.AppleSources.tvCatalogueSearch(handle, term)
@@ -1004,7 +1009,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
                 _appleSocialProfile.value =
-                    UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
+                    UiState.Error(text(R.string.provider_apple_addon_needed))
                 return@launch
             }
             _appleSocialProfile.value = com.music.bitchord.data.apple.AppleSources
@@ -1031,7 +1036,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
                 _applePeopleResults.value =
-                    UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
+                    UiState.Error(text(R.string.provider_apple_addon_needed))
                 return@launch
             }
             _applePeopleResults.value = com.music.bitchord.data.apple.AppleSources
@@ -1079,7 +1084,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
                 _applePersonProfile.value =
-                    UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
+                    UiState.Error(text(R.string.provider_apple_addon_needed))
                 return@launch
             }
             _applePersonProfile.value = com.music.bitchord.data.apple.AppleSources
@@ -1125,11 +1130,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             1 -> minOf(1080, caps.maxHeight(protected)) to ""
             else -> 540 to ""
         }
+        _appleMusicVideo.value = null
         _appleTvPlayback.value = UiState.Loading
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
-                _appleTvPlayback.value = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
+                _appleTvPlayback.value = UiState.Error(text(R.string.provider_apple_addon_needed))
                 return@launch
             }
             _appleTvPlayback.value = com.music.bitchord.data.apple.AppleSources
@@ -1214,7 +1220,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 updateAppleCollaboration(playlistId) {
                     it.copy(
                         checking = false,
-                        error = text(R.string.provider_apple_manifest_missing_subtitle),
+                        error = text(R.string.provider_apple_addon_needed),
                     )
                 }
                 return@launch
@@ -1248,7 +1254,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 updateAppleCollaboration(playlistId) {
                     it.copy(
                         enabling = false,
-                        error = text(R.string.provider_apple_manifest_missing_subtitle),
+                        error = text(R.string.provider_apple_addon_needed),
                     )
                 }
                 return@launch
@@ -1321,7 +1327,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
-                _appleCredits.value = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
+                _appleCredits.value = UiState.Error(text(R.string.provider_apple_addon_needed))
                 return@launch
             }
             _appleCredits.value = com.music.bitchord.data.apple.AppleSources.credits(handle, songId).fold(
@@ -1601,6 +1607,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .filter { (title, items) -> title == shown.title && items.isNotEmpty() }
                 .maxByOrNull { (_, items) -> items.count { it.key() in shownKeys } }
                 ?.second ?: return@mapIndexed page
+            // The page holds Apple's whole list, the tab only its first 20.
+            if (shown.roomId.isNotBlank() && best.size < shown.items.size) return@mapIndexed page
             val overlap = best.count { it.key() in shownKeys }
             if (overlap * 2 < minOf(shownKeys.size, best.size)) return@mapIndexed page
             if (best.map { it.key() to it.title } == shown.items.map { it.key() to it.title }) return@mapIndexed page
@@ -1655,7 +1663,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun fetchAppleRadio(refresh: Boolean): Boolean = kotlinx.coroutines.coroutineScope {
         val handle = com.music.bitchord.data.apple.AppleSources.handle()
         if (handle == null) {
-            _appleRadio.value = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
+            _appleRadio.value = UiState.Error(text(R.string.provider_apple_addon_needed))
             return@coroutineScope false
         }
         val sources = com.music.bitchord.data.apple.AppleSources
@@ -1864,7 +1872,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun fetchAppleBrowse(refresh: Boolean): Boolean {
         val handle = com.music.bitchord.data.apple.AppleSources.handle()
         if (handle == null) {
-            _appleBrowse.value = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
+            _appleBrowse.value = UiState.Error(text(R.string.provider_apple_addon_needed))
             return false
         }
         // Last time's page first, as Radio's; the fresh one replaces it.
@@ -3374,7 +3382,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _appleCoverUpdate.value = AppleCoverUpdate(
                         playlistId = playlistId,
                         ok = true,
-                        message = result.message.ifBlank { "Saved in Auris only" },
+                        message = result.message.ifBlank { "Saved in Appix only" },
                         url = result.url,
                     )
                 },
@@ -3400,7 +3408,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         _appleCoverUpdate.value = AppleCoverUpdate(
                             playlistId = playlistId,
                             ok = true,
-                            message = result.message.ifBlank { "Cover reset in Auris" },
+                            message = result.message.ifBlank { "Cover reset in Appix" },
                         )
                     },
                     onFailure = { failure ->
@@ -3432,73 +3440,64 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Moves one Apple library-playlist song one place up or down.
-     *
-     * Apple's library API has no position on a track, so the addon writes the
-     * new order as a fresh playlist and removes the old one. The page follows
-     * the new id rather than staying on a deleted one.
+     * Every song of one of the listener's own Apple playlists, for the
+     * rearrange screen: read from Apple, not from the page, which may still be
+     * loading its tail. Each entry is numbered, since a song may be in the
+     * playlist twice.
      */
-    fun moveApplePlaylistSong(browseId: String, song: Song, delta: Int) {
-        val playlistId = browseId.removePrefix(
-            com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX,
-        )
-        if (!playlistId.startsWith("p.")) return
-        val page = _detailStack.value.firstOrNull { it.browseId == browseId } ?: return
-        val songs = (page.songs as? UiState.Success)?.data.orEmpty()
-        val index = songs.indexOfFirst { it.videoId == song.videoId }
-        val target = index + delta
-        if (index < 0 || target !in songs.indices) return
-        val reordered = songs.toMutableList().also {
-            val moved = it.removeAt(index)
-            it.add(target, moved)
+    fun loadApplePlaylistEntries(browseId: String, onResult: (Result<List<Song>>) -> Unit) {
+        val playlistId = browseId.removePrefix(com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX)
+        viewModelScope.launch {
+            val handle = com.music.bitchord.data.apple.AppleSources.handle()
+                ?: return@launch onResult(Result.failure(IllegalStateException("no addon")))
+            onResult(
+                com.music.bitchord.data.apple.AppleSources.libraryTracks(
+                    handle = handle,
+                    collection = "playlists",
+                    collectionId = playlistId,
+                ).map { items ->
+                    items.mapIndexed { index, item ->
+                        item.song(handle.configId).copy(setVideoId = "entry-$index")
+                    }
+                },
+            )
         }
+    }
+
+    /** Saves the order the listener arranged one of their own Apple playlists in. */
+    fun reorderApplePlaylist(browseId: String, reordered: List<Song>, onResult: (Boolean) -> Unit) {
+        val playlistId = browseId.removePrefix(com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX)
         val order = reordered.mapNotNull { row ->
             com.music.bitchord.data.sources.SourceTrackKeys.parse(row.videoId)?.second
         }
-        if (order.size != reordered.size) return
+        if (!playlistId.startsWith("p.") || order.size != reordered.size) return onResult(false)
         viewModelScope.launch {
-            val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@launch
+            val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@launch onResult(false)
             com.music.bitchord.data.apple.AppleSources.reorderPlaylist(
                 handle = handle,
                 playlistId = playlistId,
                 order = order,
-            ).onSuccess { newId ->
-                if (newId.isNullOrBlank() || newId == playlistId) {
-                    reloadAppleLibraryPlaylist(browseId, playlistId)
-                    return@onSuccess
-                }
-                libraryStale = true
-                val newBrowseId = com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX + newId
-                val requestId = applePageRequests.incrementAndGet()
-                _detailStack.value = _detailStack.value.map { current ->
-                    if (current.browseId == browseId) {
-                        current.copy(
-                            browseId = newBrowseId,
-                            songs = UiState.Loading,
-                            requestId = requestId,
-                        )
-                    } else {
-                        current
+            ).fold(
+                onSuccess = { newId ->
+                    libraryStale = true
+                    // An older addon wrote the order as a new playlist.
+                    val newBrowseId = newId?.takeIf { it.isNotBlank() && it != playlistId }
+                        ?.let { com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX + it }
+                        ?: browseId
+                    _detailStack.value = _detailStack.value.map { page ->
+                        if (page.browseId != browseId || page.songs !is UiState.Success) {
+                            page
+                        } else {
+                            page.copy(
+                                browseId = newBrowseId,
+                                songs = UiState.Success(reordered.map { it.copy(setVideoId = null) }),
+                            )
+                        }
                     }
-                }
-                val rows = com.music.bitchord.data.apple.AppleSources.libraryTracks(
-                    handle = handle,
-                    collection = "playlists",
-                    collectionId = newId,
-                )
-                if (ownsApplePage(newBrowseId, requestId)) {
-                    setApplePage(
-                        browseId = newBrowseId,
-                        songs = rows.fold(
-                            onSuccess = { items ->
-                                UiState.Success(items.map { it.song(handle.configId) })
-                            },
-                            onFailure = { failure -> UiState.Error(failure.friendly()) },
-                        ),
-                        requestId = requestId,
-                    )
-                }
-            }
+                    onResult(true)
+                },
+                onFailure = { onResult(false) },
+            )
         }
     }
 
@@ -5339,7 +5338,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!isCurrentHomeLoad(identity, generation)) return
         if (handle == null) {
             if ((_home.value as? UiState.Success)?.data.isNullOrEmpty()) {
-                _home.value = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
+                _home.value = UiState.Error(text(R.string.provider_apple_addon_needed))
             }
             return
         }
@@ -6167,7 +6166,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val handle = com.music.bitchord.data.apple.AppleSources.handle()
                     if (request.requestId != newestRequestId.get()) return@collectLatest
                     if (handle == null) {
-                        _results.value = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle))
+                        _results.value = UiState.Error(text(R.string.provider_apple_addon_needed))
                         return@collectLatest
                     }
                     if (request.filter == SearchFilter.GENRES) {
@@ -7155,6 +7154,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
             return
         }
+        if (browseId.startsWith(com.music.bitchord.data.model.APPLE_SCHEDULE_PREFIX)) {
+            openAppleEditorialDestination(
+                com.music.bitchord.data.model.AppleEditorialDestination(
+                    kind = "schedule",
+                    id = browseId.removePrefix(com.music.bitchord.data.model.APPLE_SCHEDULE_PREFIX),
+                ),
+                title = title,
+            )
+            return
+        }
         if (browseId.startsWith(com.music.bitchord.data.apple.AppleSources.MUSIC_VIDEO_PREFIX)) {
             loadAppleMusicVideo(
                 browseId.removePrefix(com.music.bitchord.data.apple.AppleSources.MUSIC_VIDEO_PREFIX),
@@ -7608,7 +7617,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (_detailStack.value.lastOrNull()?.browseId == SAVED_VIDEOS_HOME_ID) return
                 _detailStack.value += DetailPage(
                     browseId = SAVED_VIDEOS_HOME_ID,
-                    title = "Movies and videos",
+                    title = "Saved Videos",
                     subtitle = "",
                     thumbnailUrl = null,
                     songs = UiState.Success(emptyList()),
@@ -7653,7 +7662,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             "movies" -> "Movies"
             "documentaries" -> "Documentaries"
             "concerts" -> "Concerts"
-            "tv-and-movies", "tv_and_movies" -> "Movies and videos"
+            "tv-and-movies", "tv_and_movies" -> "Saved Videos"
             else -> collection.replace('_', ' ')
         }
         val requestId = applePageRequests.incrementAndGet()
@@ -7672,7 +7681,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (handle == null) {
                 setApplePage(
                     browseId = browseId,
-                    songs = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle)),
+                    songs = UiState.Error(text(R.string.provider_apple_addon_needed)),
                     requestId = requestId,
                 )
                 return@launch
@@ -7759,12 +7768,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 emptyList()
             }
             fun count(n: Int) = context.resources.getQuantityString(R.plurals.track_count_plural, n, n)
+            // A file without a picture still has an address for one, which
+            // left the card empty: only covers that open are used.
+            val opens = HashMap<String, Boolean>()
+            suspend fun covers(of: List<Song>): List<String> = withContext(Dispatchers.IO) {
+                of.asSequence().mapNotNull { it.thumbnailUrl }.filter { it.isNotBlank() }.distinct().take(40).filter { url ->
+                    !url.startsWith("content:") || opens.getOrPut(url) {
+                        runCatching {
+                            context.contentResolver.openInputStream(android.net.Uri.parse(url))?.use { it.read() >= 0 } == true
+                        }.getOrDefault(false)
+                    }
+                }.take(4).toList()
+            }
+            fun List<String>.four() = takeIf { it.size == 4 }.orEmpty()
+            val allCovers = covers(songs)
             val items = buildList {
                 add(
                     ShelfItem(
                         title = text(R.string.local_all_songs),
                         subtitle = count(songs.size),
-                        thumbnailUrl = songs.firstNotNullOfOrNull { it.thumbnailUrl },
+                        thumbnailUrl = allCovers.firstOrNull(),
+                        mosaicArtworkUrls = allCovers.four(),
                         videoId = null,
                         browseId = "local:all",
                     ),
@@ -7775,7 +7799,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         ShelfItem(
                             title = text(R.string.downloaded),
                             subtitle = count(downloaded.size),
-                            thumbnailUrl = downloaded.firstNotNullOfOrNull { it.thumbnailUrl },
+                            thumbnailUrl = covers(downloaded).firstOrNull(),
+                            mosaicArtworkUrls = covers(downloaded).four(),
                             videoId = null,
                             browseId = "local:downloads",
                         ),
@@ -7786,7 +7811,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         ShelfItem(
                             title = p.title,
                             subtitle = context.getString(R.string.local_playlist_kind, count(p.songs.size)),
-                            thumbnailUrl = p.songs.firstNotNullOfOrNull { it.thumbnailUrl },
+                            thumbnailUrl = covers(p.songs).firstOrNull(),
+                            mosaicArtworkUrls = covers(p.songs).four(),
                             videoId = null,
                             browseId = p.browseId,
                             // Folder ids carry their creation time.
@@ -7800,7 +7826,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         ShelfItem(
                             title = f.name,
                             subtitle = context.getString(R.string.local_folder_kind, count(inIt.size)),
-                            thumbnailUrl = inIt.firstNotNullOfOrNull { it.thumbnailUrl },
+                            thumbnailUrl = covers(inIt).firstOrNull(),
+                            mosaicArtworkUrls = covers(inIt).four(),
                             videoId = null,
                             browseId = f.browseId,
                             dateAdded = "%013d".format(f.addedAt),
@@ -8265,6 +8292,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun openAppleEditorialDestination(
         destination: com.music.bitchord.data.model.AppleEditorialDestination,
         title: String,
+        /** The first of the room's items, when a shelf already shows them: drawn until the rest are in. */
+        known: List<ShelfItem> = emptyList(),
     ) {
         val browseId = buildString {
             append("apple:destination:")
@@ -8282,17 +8311,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             title = title,
             subtitle = "",
             thumbnailUrl = null,
-            songs = UiState.Loading,
+            songs = if (known.isEmpty()) UiState.Loading else UiState.Success(emptyList()),
             type = BrowseType.OTHER,
             editorialDestination = destination,
+            editorialElements = known.takeIf { it.isNotEmpty() }?.let {
+                listOf(
+                    com.music.bitchord.data.model.AppleEditorialElement(
+                        id = destination.id, kind = "345", displayStyle = "", title = title, items = it,
+                    ),
+                )
+            },
             requestId = requestId,
         )
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
-                setApplePage(
+                if (known.isEmpty()) setApplePage(
                     browseId = browseId,
-                    songs = UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle)),
+                    songs = UiState.Error(text(R.string.provider_apple_addon_needed)),
                     requestId = requestId,
                 )
                 return@launch
@@ -8311,12 +8347,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 else CoversAhead.rows(getApplication(), content.elements.map { it.items })
                 readLinkedPagesAhead(handle, content.elements)
             }
-            val kept = com.music.bitchord.data.apple.AppleSources.keptDestination(handle, destination)
+            // A kept schedule would show what was on then.
+            val kept = if (destination.kind == "schedule") null
+            else com.music.bitchord.data.apple.AppleSources.keptDestination(handle, destination)
             if (kept != null) draw(kept)
             com.music.bitchord.data.apple.AppleSources.editorialDestination(handle, destination)
                 .onSuccess { content ->
                     if (content.elements.isEmpty() && content.concertHub == null) {
-                        if (kept == null) setApplePage(
+                        if (kept == null && known.isEmpty()) setApplePage(
                             browseId = browseId,
                             songs = UiState.Error(text(R.string.apple_browse_empty)),
                             requestId = requestId,
@@ -8326,7 +8364,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 .onFailure { failure ->
-                    if (kept == null) setApplePage(
+                    if (kept == null && known.isEmpty()) setApplePage(
                         browseId = browseId,
                         songs = UiState.Error(failure.friendly()),
                         requestId = requestId,
@@ -8366,7 +8404,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
-                setApplePage(browseId, UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle)))
+                setApplePage(browseId, UiState.Error(text(R.string.provider_apple_addon_needed)))
                 return@launch
             }
             val kept = com.music.bitchord.data.apple.AppleSources.keptEditorial(handle, curatorId, ordinaryCurator)
@@ -8488,7 +8526,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             motionPreviewUrl = look?.motionPreviewUrl,
             motionTallPreviewUrl = look?.motionTallPreviewUrl,
             type = when {
-                album -> BrowseType.ALBUM
+                album || libraryAlbum -> BrowseType.ALBUM
                 artist -> BrowseType.ARTIST
                 else -> BrowseType.PLAYLIST
             },
@@ -8501,7 +8539,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
-                setApplePage(browseId, UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle)))
+                setApplePage(browseId, UiState.Error(text(R.string.provider_apple_addon_needed)))
                 return@launch
             }
             // The page as it was last opened, drawn at once: the tracks and
@@ -8525,27 +8563,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     browseId = browseId,
                     songs = UiState.Success(keptItems.map { it.song(handle.configId) }),
                     sections = (
-                        if (artist) {
+                        if (artist && keptDetail?.related.isNullOrEmpty()) {
                             src.keptArtistShelves(handle, browseId.removePrefix(src.ARTIST_PREFIX), text(R.string.albums))
                         } else {
                             emptyList()
                         }
-                        ) + keptDetail?.related.orEmpty().mapNotNull { shelf ->
-                        val items = shelf.items.mapNotNull { item -> item.shelfItem(handle.configId) }
-                        if (items.isEmpty()) null else HomeShelf(
-                            title = shelf.title,
-                            subtitle = shelf.subtitle,
-                            layout = shelf.layout,
-                            items = items,
-                        )
-                    },
+                        ) + keptDetail?.related.orEmpty().mapNotNull { it.pageShelf(handle.configId) },
                     appleMeta = keptDetail?.meta,
+                    songsRoomId = keptDetail?.tracksRoomId,
                 )
                 true
             }
-            // An artist's albums, asked for beside the songs: one after the
-            // other the page waited for both.
-            val artistAlbums = if (!artist) null else async {
+            // An artist's albums, for an addon that sends the page without its rows.
+            suspend fun artistAlbums() =
                 com.music.bitchord.data.apple.AppleSources.artistShelves(
                     handle = handle,
                     artistId = browseId.removePrefix(
@@ -8553,7 +8583,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ),
                     albumsTitle = text(R.string.albums),
                 )
-            }
             val detail = when {
                 album -> com.music.bitchord.data.apple.AppleSources.catalogDetail(
                     handle = handle,
@@ -8593,20 +8622,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             val meta = detail?.getOrNull()?.meta
-            val related = detail?.getOrNull()?.related.orEmpty().mapNotNull { shelf ->
-                val items = shelf.items.mapNotNull { item -> item.shelfItem(handle.configId) }
-                if (items.isEmpty()) null else HomeShelf(
-                    title = shelf.title,
-                    subtitle = shelf.subtitle,
-                    layout = shelf.layout,
-                    items = items,
-                )
-            }
+            val related = detail?.getOrNull()?.related.orEmpty().mapNotNull { it.pageShelf(handle.configId) }
             // An artist's page also carries their albums, as the shelf the
             // page opens with. The heading is localised here, where the
             // resources are; the data layer only knows the rows.
-            val sections = if (artist) {
-                artistAlbums?.await()?.getOrNull().orEmpty() + related
+            val sections = if (artist && related.isEmpty()) {
+                artistAlbums().getOrNull().orEmpty()
             } else {
                 related
             }
@@ -8636,6 +8657,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 ),
                 sections = sections,
                 appleMeta = meta,
+                songsRoomId = detail?.getOrNull()?.tracksRoomId,
             )
         }
     }
@@ -8649,6 +8671,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun openShelfPage(shelf: HomeShelf) {
         if (shelf.items.isEmpty()) return
+        val room = com.music.bitchord.data.model.roomOf(shelf.roomId)
+        // The shelf is the first 20 of Apple's room. Songs keep this page's
+        // list and get the rest below; everything else opens as the room.
+        val songs = shelf.items.any { it.videoId != null }
+        if (room != null && !songs) {
+            openAppleEditorialDestination(room, shelf.title, known = shelf.items)
+            return
+        }
         val id = SHELF_PAGE_PREFIX + shelf.title.lowercase().replace(' ', '-')
         if (_detailStack.value.lastOrNull()?.browseId == id) return
         _detailStack.value += DetailPage(
@@ -8664,6 +8694,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             sections = listOf(shelf),
         )
         CoversAhead.grid(getApplication(), shelf.items)
+        if (room != null) fillShelfPage(id, shelf.roomId, room)
+    }
+
+    /** The rest of an open song shelf, from Apple's room: the kept copy at once, then the live one. */
+    private fun fillShelfPage(
+        pageId: String,
+        roomId: String,
+        room: com.music.bitchord.data.model.AppleEditorialDestination,
+    ) = viewModelScope.launch {
+        val src = com.music.bitchord.data.apple.AppleSources
+        val handle = src.handle() ?: return@launch
+        fun draw(content: com.music.bitchord.data.apple.AppleDestinationContent) {
+            val items = content.elements.singleOrNull()?.items.orEmpty()
+            _detailStack.value = _detailStack.value.map { page ->
+                val shown = page.sections.firstOrNull()
+                if (page.browseId != pageId || shown?.roomId != roomId || items.size < shown.items.size) {
+                    page
+                } else {
+                    page.copy(sections = listOf(shown.copy(items = items)))
+                }
+            }
+        }
+        src.keptDestination(handle, room)?.let(::draw)
+        src.editorialDestination(handle, room).onSuccess(::draw)
     }
 
     /**
@@ -8704,7 +8758,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
-                setApplePage(browseId, UiState.Error(text(R.string.provider_apple_manifest_missing_subtitle)))
+                setApplePage(browseId, UiState.Error(text(R.string.provider_apple_addon_needed)))
                 return@launch
             }
             val kind = if (isAlbum) "albums" else "playlists"
@@ -8736,15 +8790,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         handle: com.music.bitchord.data.apple.AppleSources.Handle,
         detail: Result<com.music.bitchord.data.apple.AppleRecommendationResponse>,
     ) {
-            val related = detail.getOrNull()?.related.orEmpty().mapNotNull { shelf ->
-                val items = shelf.items.mapNotNull { row -> row.shelfItem(handle.configId) }
-                if (items.isEmpty()) null else HomeShelf(
-                    title = shelf.title,
-                    subtitle = shelf.subtitle,
-                    layout = shelf.layout,
-                    items = items,
-                )
-            }
+            val related = detail.getOrNull()?.related.orEmpty().mapNotNull { it.pageShelf(handle.configId) }
             setApplePage(
                 browseId = browseId,
                 songs = detail.fold(
@@ -8778,6 +8824,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         editorialHeroes: List<EditorialHero>? = null,
         requestId: Long? = null,
         appleMeta: com.music.bitchord.data.apple.ApplePageMeta? = null,
+        songsRoomId: String? = null,
     ) {
         if (appleMeta != null && com.music.bitchord.data.apple.ReleaseLooks.isRelease(browseId)) {
             com.music.bitchord.data.apple.ReleaseLooks.remember(
@@ -8807,6 +8854,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             it.copy(
                 songs = songs,
                 sections = kept,
+                songsRoomId = songsRoomId ?: it.songsRoomId,
                 editorialHeroes = editorialHeroes ?: it.editorialHeroes,
                 heroArtworkUrl = appleMeta?.heroArtworkURL ?: it.heroArtworkUrl,
                 heroIsEditorial = appleMeta?.heroIsEditorial ?: it.heroIsEditorial,
@@ -8819,6 +8867,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 description = appleMeta?.description?.takeIf { value -> value.isNotBlank() }
                     ?: appleMeta?.subtitle?.takeIf { value -> value.isNotBlank() }
                     ?: it.description,
+                genre = appleMeta?.genre?.takeIf { value -> value.isNotBlank() } ?: it.genre,
                 releaseDate = appleMeta?.releaseDate ?: it.releaseDate,
                 copyright = appleMeta?.copyright ?: it.copyright,
                 recordLabel = appleMeta?.recordLabel ?: it.recordLabel,
@@ -8838,7 +8887,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 appleCatalogue = true,
                 library = appleMeta?.inLibrary?.let { saved ->
                     LibraryState(playlistId = browseId, saved = saved)
-                } ?: it.library,
+                } ?: it.library
+                    // An album opened from the library is in it.
+                    ?: LibraryState(playlistId = browseId, saved = true)
+                        .takeIf { browseId.startsWith(com.music.bitchord.data.apple.AppleSources.LIB_ALBUM_PREFIX) },
             )
         }
     }
@@ -9630,14 +9682,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         StreamResolver.onSessionChanged()
         clearListenerState(restoreCached = true)
         reloadForAccount()
-    }
-
-    /** Returns false at an edge, allowing the avatar to play its elastic cue. */
-    fun stepProfile(forward: Boolean): Boolean {
-        val target = adjacentProfile(_googleAccounts.value, _activeAccountId.value, _activeProfileId.value, forward)
-            ?: return false
-        selectProfile(target.first, target.second)
-        return true
     }
 
     fun removeAccount(accountId: String) {

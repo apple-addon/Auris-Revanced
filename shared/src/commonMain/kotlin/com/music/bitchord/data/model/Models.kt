@@ -465,6 +465,7 @@ data class BrowseItem(
     val type: BrowseType,
     /** Apple-hosted media this app cannot open as a page. */
     val externalUrl: String? = null,
+    val isExplicit: Boolean = false,
 )
 
 /** Search rows are heterogeneous once filters other than "Songs" are used. */
@@ -573,6 +574,8 @@ data class ShelfItem(
     val isLive: Boolean = false,
     /** An Apple radio episode, which can be streamed like a live station. */
     val isEpisode: Boolean = false,
+    /** The radio show an episode belongs to, as Apple prints it over the title. */
+    val showName: String = "",
     /** Upstream resource type, used for video and editorial presentation. */
     val editorialType: String = "",
     /** What a tall card says instead of its title: who is in a playlist made for the listener. */
@@ -580,10 +583,20 @@ data class ShelfItem(
     /** Apple's own feature-card copy and footer, without synthesising either. */
     val heroKind: String = "",
     val designTag: String = "",
+    /** A live station's own mark, beside its name. */
+    val logoUrl: String? = null,
+    /** "Next: The Travis Mills Show, 5:30 am", for a live station. */
+    val nextLine: String = "",
     val footerTitle: String = "",
     val footerArtworkUrl: String? = null,
     /** Apple's own library-added timestamp, when this is a library row. */
     val dateAdded: String? = null,
+    /** The album a song card comes from, so the player knows it at once. */
+    val albumName: String? = null,
+    /** When the release came out ("2025-06-06"), where the catalogue says. */
+    val releaseDate: String? = null,
+    /** How many songs the release holds. */
+    val trackCount: Int? = null,
 )
 
 /** A typed Apple page opened inside the app, never inferred from a label. */
@@ -597,6 +610,13 @@ data class AppleEditorialDestination(
     val presentation: String = "new",
 )
 
+/** Where the whole of a shelf is read from; null when the shelf is all there is. */
+fun roomOf(roomId: String): AppleEditorialDestination? = when {
+    roomId.isBlank() -> null
+    ':' in roomId -> AppleEditorialDestination(kind = roomId.substringBefore(':'), id = roomId.substringAfter(':'))
+    else -> AppleEditorialDestination(kind = "room", id = roomId)
+}
+
 /** A real destination from Apple's More to Explore editorial element. */
 data class AppleEditorialLink(
     val label: String,
@@ -605,11 +625,14 @@ data class AppleEditorialLink(
     val destination: AppleEditorialDestination? = null,
 )
 
+/** Opens a live station's schedule: this and the station's id. */
+const val APPLE_SCHEDULE_PREFIX = "apple:schedule:"
+
 /**
  * One ordered child of Apple's New or Radio grouping.
  *
  * [kind] and [displayStyle] are upstream's own controller hints. Empty items
- * are meaningful: Apple retains an empty Local Broadcasters heading too.
+ * draw nothing; the addon leaves them out.
  */
 data class AppleEditorialElement(
     val id: String,
@@ -621,7 +644,16 @@ data class AppleEditorialElement(
     /** Apple's full chart id order, including ids with no preview lockup. */
     val itemIds: List<String> = emptyList(),
     val destination: AppleEditorialDestination? = null,
-)
+) {
+    /** The room behind this element's heading, for the shelves that have one. */
+    val roomId: String
+        get() = when {
+            kind != "326" && kind != "327" || id.isEmpty() || !id.all(Char::isDigit) -> ""
+            // A chart's id is its place on the chart page, not a room.
+            destination?.kind == "charts" -> "chart:${destination.id}:$id"
+            else -> id
+        }
+}
 
 /**
  * One row of Apple's Radio page.
@@ -732,6 +764,12 @@ data class HomeShelf(
     val subtitle: String = "",
     val moreBrowseId: String? = null,
     val moreParams: String? = null,
+    /**
+     * Apple's room holding everything in this shelf. The shelf itself carries
+     * the first 20 only; the room goes on to a hundred and more. Also the rows
+     * Apple keeps elsewhere: "artist:<id>:<view>" and "recent:" (see [roomOf]).
+     */
+    val roomId: String = "",
     /** Apple's own presentation hint; empty for an ordinary horizontal shelf. */
     val layout: String = "",
     /**
@@ -869,6 +907,8 @@ data class DetailPage(
     val curatorLogoColor: String? = null,
     /** Albums / singles carousels, populated for artist and editorial pages. */
     val sections: List<HomeShelf> = emptyList(),
+    /** An artist's every song, when [songs] is only the first of them (see [roomOf]). */
+    val songsRoomId: String = "",
     /**
      * The 2x2 cover grid the card that opened this page drew, for a playlist
      * whose own art is Apple's generated placeholder. The header draws it
@@ -943,6 +983,7 @@ data class DetailPage(
     val motionPreviewUrl: String? = null,
     val motionTallPreviewUrl: String? = null,
     /** Apple's catalogue metadata, where the addon publishes it. */
+    val genre: String? = null,
     val releaseDate: String? = null,
     val copyright: String? = null,
     val recordLabel: String? = null,

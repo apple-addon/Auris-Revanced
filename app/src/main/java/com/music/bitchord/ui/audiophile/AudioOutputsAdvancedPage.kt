@@ -40,8 +40,8 @@ fun AudioOutputsAdvancedSettingsPage(
                 val showForUsb by com.music.bitchord.data.settings.AppSettings.showForUsbDacs
                     .collectAsStateWithLifecycle()
                 AudiophileSwitchRow(
-                    label = "Show Auris for USB DACs",
-                    subtitle = "Automatically open Auris when a USB DAC is attached. Allows the device to be " +
+                    label = "Show Appix for USB DACs",
+                    subtitle = "Automatically open Appix when a USB DAC is attached. Allows the device to be " +
                         "remembered, so connection dialogs can be skipped in the future",
                     checked = showForUsb,
                     onCheckedChange = { com.music.bitchord.data.settings.AppSettings.setShowForUsbDacs(it) },

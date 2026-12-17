@@ -199,6 +199,16 @@ class SourcesTest {
             bitDepth = 24,
         )
         assertTrue(hiRes.isHiRes)
+        // Apple's line is the rate: 24-bit up to 48 kHz is plain Lossless.
+        fun at(rate: Int) = NerdStats.Snapshot(
+            mimeType = "audio/flac",
+            bitrateKbps = null,
+            sampleRateHz = rate,
+            channels = 2,
+            bitDepth = 24,
+        )
+        listOf(44_100, 48_000).forEach { assertFalse(at(it).isHiRes) }
+        listOf(88_200, 96_000, 176_400, 192_000).forEach { assertTrue(at(it).isHiRes) }
 
         // Nothing measured yet: no badge, however loud the claim.
         val unmeasured = NerdStats.Snapshot(

@@ -34,7 +34,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
@@ -166,7 +165,7 @@ internal fun SoundStep(
     OnboardingPage(
         badge = { PageBadge(Icons.Rounded.GraphicEq) },
         title = "How should it sound?",
-        subtitle = "Auris asks the sources for the best copy they hold, up to this ceiling.",
+        subtitle = "Appix asks the sources for the best copy they hold, up to this ceiling.",
         footer = footer,
     ) {
         OnbCard(Modifier.fillMaxWidth()) {
@@ -398,8 +397,6 @@ internal fun FeelStep(
     palette: MeshPalette,
     liquidGlass: Boolean,
     onLiquidGlass: (Boolean) -> Unit,
-    frosted: Boolean,
-    onFrosted: (Boolean) -> Unit,
     intensity: Float,
     onIntensity: (Float) -> Unit,
     pace: Float?,
@@ -434,31 +431,22 @@ internal fun FeelStep(
     OnboardingPage(
         badge = { PageBadge(Icons.Rounded.AutoAwesome) },
         title = "Make it yours",
-        subtitle = "Auris' player is glass over the music — the whole app takes its colour from the cover.",
+        subtitle = "Appix' player is glass over the music — the whole app takes its colour from the cover.",
         footer = footer,
     ) {
-        NowPlayingPreview(song = song, palette = palette, glass = liquidGlass, frosted = frosted)
+        NowPlayingPreview(song = song, palette = palette, glass = liquidGlass)
         Spacer(Modifier.height(14.dp))
         OnbToggle(
             icon = Icons.Rounded.Animation,
             title = "Liquid glass",
             description = if (glassAvailable) {
-                "Real refraction: the bar bends what is behind it, at a cost of a few frames."
+                "Frosted glass: the bars and menus blur what is behind them."
             } else {
-                "This device cannot render the lens, so the surfaces stay tinted instead."
+                "This device cannot render the blur, so the surfaces stay tinted instead."
             },
             checked = liquidGlass && glassAvailable,
             onCheckedChange = { onLiquidGlass(it) },
             enabled = glassAvailable,
-        )
-        Spacer(Modifier.height(9.dp))
-        OnbToggle(
-            icon = Icons.Rounded.BlurOn,
-            title = "Frosted glass",
-            description = "Deeper blur without the lens — the cheaper half of the look.",
-            checked = frosted,
-            onCheckedChange = { onFrosted(it) },
-            enabled = liquidGlass,
         )
         if (liquidGlass && glassAvailable) {
             Spacer(Modifier.height(9.dp))
@@ -584,7 +572,6 @@ internal fun NowPlayingPreview(
     song: Song?,
     palette: MeshPalette,
     glass: Boolean,
-    frosted: Boolean,
 ) {
     val shape = remember { RoundedCornerShape(28.dp) }
     var playing by remember { mutableStateOf(false) }
@@ -627,7 +614,7 @@ internal fun NowPlayingPreview(
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        text = if (glass) (if (frosted) "FROSTED" else "LIQUID GLASS") else "SOLID",
+                        text = if (glass) "LIQUID GLASS" else "SOLID",
                         color = Onb.Title.copy(alpha = 0.8f),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
@@ -755,6 +742,8 @@ internal fun AccountStep(
     state: SignInState,
     provider: HomeProvider,
     onProvider: (HomeProvider) -> Unit,
+    apple: Boolean,
+    onApple: () -> Unit,
     onYouTube: () -> Unit,
     onSpotify: () -> Unit,
     footer: @Composable ColumnScope.() -> Unit,
@@ -791,9 +780,15 @@ internal fun AccountStep(
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 10.dp),
         )
         OnbSegmented(
-            options = listOf("YouTube", "Spotify"),
-            selected = if (provider == HomeProvider.SPOTIFY) 1 else 0,
-            onSelect = { onProvider(if (it == 1) HomeProvider.SPOTIFY else HomeProvider.YOUTUBE) },
+            options = listOf("Apple Music", "YouTube", "Spotify"),
+            selected = if (apple) 0 else if (provider == HomeProvider.SPOTIFY) 2 else 1,
+            onSelect = {
+                when (it) {
+                    0 -> onApple()
+                    1 -> onProvider(HomeProvider.YOUTUBE)
+                    else -> onProvider(HomeProvider.SPOTIFY)
+                }
+            },
         )
     }
 }
@@ -938,7 +933,7 @@ internal fun ArtistsStep(
     OnboardingPage(
         badge = { PageBadge(Icons.Rounded.AutoAwesome) },
         title = "Who do you already love?",
-        subtitle = "Pick a few and Auris will build your home around them. Skip it if you would rather not.",
+        subtitle = "Pick a few and Appix will build your home around them. Skip it if you would rather not.",
         footer = footer,
     ) {
         OnbField(
@@ -1108,6 +1103,7 @@ internal fun DoneStep(
     quality: AudioQuality,
     liquidGlass: Boolean,
     provider: HomeProvider,
+    apple: Boolean,
     artists: Int,
     footer: @Composable ColumnScope.() -> Unit,
 ) {
@@ -1121,12 +1117,12 @@ internal fun DoneStep(
         Spacer(Modifier.height(9.dp))
         SummaryChip("Glass", if (liquidGlass) "Liquid glass" else "Solid")
         Spacer(Modifier.height(9.dp))
-        SummaryChip("Catalogue", if (provider == HomeProvider.SPOTIFY) "Spotify" else "YouTube Music")
+        SummaryChip("Catalogue", if (apple) "Apple Music" else if (provider == HomeProvider.SPOTIFY) "Spotify" else "YouTube Music")
         Spacer(Modifier.height(9.dp))
         SummaryChip("Artists", if (artists == 0) "None yet" else "$artists picked")
         Spacer(Modifier.height(20.dp))
         Text(
-            text = "Auris is built for people who can hear the difference. Put on something with a real " +
+            text = "Appix is built for people who can hear the difference. Put on something with a real " +
                 "master and open the Automix panel.",
             color = Onb.Subtitle,
             fontSize = 13.sp,

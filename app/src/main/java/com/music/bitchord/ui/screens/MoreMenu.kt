@@ -42,7 +42,6 @@ import com.music.bitchord.ui.components.GlassActionMenu
 import com.music.bitchord.ui.components.LocalActionRowStyle
 import com.music.bitchord.ui.components.topBarHeight
 import com.music.bitchord.ui.components.topWindowInset
-import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 
 /**
@@ -58,7 +57,6 @@ import kotlinx.coroutines.launch
 internal fun MoreMenu(
     button: IntRect?,
     providers: Boolean,
-    hazeState: HazeState,
     onSettings: () -> Unit,
     onProviders: () -> Unit,
     /** Opens Sources, where an addon is added. */
@@ -76,7 +74,7 @@ internal fun MoreMenu(
         anchor = anchor,
         onDismiss = onDismiss,
         menuWidth = if (providers) 300.dp else 230.dp,
-        blurBehind = hazeState,
+        overPage = true,
     ) {
         if (providers) {
             ProviderCombinationRows(onAddAddon, onDismiss)

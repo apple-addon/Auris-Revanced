@@ -260,7 +260,7 @@ private fun OutputDeviceFormatSection(
             val selected = if (followTrackGlobal && flags.followTrack) OUTPUT_RATE_FOLLOW_TRACK else profile.sampleRateHz
             AudiophileChoiceChips(
                 label = "Sample Rate",
-                subtitle = "The sample rate Auris uses for the output",
+                subtitle = "The sample rate Appix uses for the output",
                 options = options,
                 selected = selected,
                 onSelect = { callbacks.onSampleRateHzChange(routeId, profile.id, it) },
@@ -284,7 +284,7 @@ private fun OutputDeviceFormatSection(
             if (flags.followTrack && control == OutputControlProfile.USB_DAC) {
                 OutputMultiRateChips(
                     label = "Allowed Sample Rates",
-                    subtitle = "The set of sample rates Auris is allowed to use in Follow Track mode",
+                    subtitle = "The set of sample rates Appix is allowed to use in Follow Track mode",
                     options = profile.supportedSampleRatesHz,
                     selected = profile.allowedSampleRatesHz.toSet(),
                     onToggle = { hz ->
@@ -489,7 +489,7 @@ private fun UsbDeviceOptionsSection(
     AudiophileSection {
         AudiophileSwitchRow(
             label = "Release USB DAC while paused",
-            subtitle = "Return the USB DAC to Android while Auris is paused or stopped so other apps can use it",
+            subtitle = "Return the USB DAC to Android while Appix is paused or stopped so other apps can use it",
             checked = profile.releaseUsbWhilePaused,
             onCheckedChange = { v -> update { it.copy(releaseUsbWhilePaused = v) } },
         )
@@ -505,7 +505,7 @@ private fun UsbDeviceOptionsSection(
         )
         AudioLeftBarCallout(
             paragraphs = listOf(
-                "Prefer allowing Auris to work in the background in the system settings as an alternative to this option",
+                "Prefer allowing Appix to work in the background in the system settings as an alternative to this option",
             ),
         )
         // DSD transport for this DAC. Off/off converts DSD to PCM.

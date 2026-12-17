@@ -59,6 +59,9 @@ public final class FfmpegAudioDecoder
 
   private long nativeContext; // May be reassigned on resetting the codec.
   private boolean hasOutputFormat;
+
+  /** Told each packet's time and size (Auris). */
+  @Nullable volatile com.music.bitchord.playback.audio.LiveBitrateMeter bitrateMeter;
   private volatile int channelCount;
   private volatile int sampleRate;
 
@@ -121,6 +124,10 @@ public final class FfmpegAudioDecoder
     }
     ByteBuffer inputData = Util.castNonNull(inputBuffer.data);
     int inputSize = inputData.limit();
+    com.music.bitchord.playback.audio.LiveBitrateMeter meter = bitrateMeter;
+    if (meter != null) {
+      meter.onPacket(inputBuffer.timeUs, inputSize);
+    }
     ByteBuffer outputData = outputBuffer.init(inputBuffer.timeUs, outputBufferSize);
     int result =
         ffmpegDecode(

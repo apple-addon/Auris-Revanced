@@ -597,7 +597,14 @@ object AudioCache {
                     // for the other. The switch rides on the URI — see
                     // [PlaybackService.switchCurrentRendition] — so it is read
                     // here rather than kept anywhere else.
-                    val tag = QualityUpgrade.cacheTag(uri) ?: uri.getQueryParameter("rend")
+                    //
+                    // Without the parameter the listener's setting names it.
+                    // The key used to leave that out, so a song first heard in
+                    // Dolby stayed Dolby after the setting went to Lossless,
+                    // and the other way round (2026-12-16).
+                    val tag = QualityUpgrade.cacheTag(uri)
+                        ?: uri.getQueryParameter("rend")
+                        ?: if (renditions.isAtmos(base)) "atmos" else null
                     tag?.let { "$base#$it" } ?: base
                 } else {
                     null
@@ -605,6 +612,43 @@ object AudioCache {
             }
             ?: spec.key
             ?: spec.uri.toString()
+    }
+
+    /** The version each source-backed track is being read as; part of its key. */
+    private val renditions = RenditionHold {
+        DeviceCodecs.playsDolbyAtmos && SourceResolver.requestForNow().wantsAtmos
+    }
+
+    /**
+     * [uri] with the version its track is held to spelled out, when that is no
+     * longer what the setting asks for; otherwise [uri] itself.
+     */
+    fun withHeldRendition(uri: Uri): Uri {
+        if (uri.getQueryParameter("rend") != null) return uri
+        val held = sourceBaseKey(uri)?.let(renditions::differing) ?: return uri
+        return uri.buildUpon().appendQueryParameter("rend", if (held) "atmos" else "lossless").build()
+    }
+
+    /**
+     * Frees every track outside [keep] that was opened as the version the
+     * setting no longer asks for, and its pin with it: its next open follows
+     * the setting. [keep] is what the player has open now.
+     */
+    fun releaseRenditions(keep: Set<String>) {
+        val stale = renditions.release(keep.mapTo(HashSet(), ::cacheKeyBaseOf))
+        if (stale.isNotEmpty()) StreamChoice.forgetMatching { cacheKeyBaseOf(it) in stale }
+    }
+
+    /** Whether [uri]'s plain entry is held as stereo, so a Dolby answer out of it is an old mislabelled copy. */
+    fun expectsStereo(uri: Uri): Boolean =
+        uri.getQueryParameter("rend") == null &&
+            QualityUpgrade.cacheTag(uri) == null &&
+            sourceBaseKey(uri)?.let(renditions::of) == false
+
+    /** Drops [uri]'s plain entry: the Dolby copy kept there before the version was part of the key. */
+    fun dropPlainEntry(uri: Uri) {
+        val base = sourceBaseKey(uri) ?: return
+        runCatching { cache.removeResource(base) }
     }
 
     /**

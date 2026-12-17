@@ -25,7 +25,6 @@ internal fun PerformanceSettings(
     val tierKeys = listOf(
         AppSettings.animatedArtwork.collectAsStateWithLifecycle().value,
         AppSettings.liquidGlass.collectAsStateWithLifecycle().value,
-        AppSettings.glassPerformance.collectAsStateWithLifecycle().value,
         AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
         AppSettings.liveBlur.collectAsStateWithLifecycle().value,
         AppSettings.lyricsBlur.collectAsStateWithLifecycle().value,

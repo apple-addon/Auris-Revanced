@@ -41,7 +41,6 @@ import com.music.bitchord.ui.components.backdrop.drawBackdrop
 import com.music.bitchord.ui.components.backdrop.isRenderEffectSupported
 import com.music.bitchord.ui.components.backdrop.effects.blur
 import com.music.bitchord.ui.components.backdrop.effects.colorControls
-import com.music.bitchord.ui.components.backdrop.effects.lens
 import com.music.bitchord.ui.components.backdrop.highlight.Highlight
 import com.music.bitchord.ui.components.backdrop.highlight.HighlightStyle
 import com.music.bitchord.ui.components.backdrop.shadow.Shadow
@@ -58,10 +57,6 @@ data class GlassEffectConfig(
     val vibrancy: Float = 2.0f,
     /** Blur in dp applied to glass pills. Nav spec = 3dp (Q16). */
     val blurRadius: Float = 3f,
-    /** 0..1, mapped to 0..[LENS_MAX_DP] dp of lens refraction height. Nav spec .60 (Q16). */
-    val lensHeight: Float = 0.60f,
-    /** 0..1, mapped to 0..[LENS_MAX_DP] dp of lens refraction amount. Nav spec .69 (Q16). */
-    val lensAmount: Float = 0.69f,
     val chromaticAberration: Boolean = false,
     val depthEffect: Boolean = false,
     /** [Color.Unspecified] means adaptive: derived from the theme surface. */
@@ -70,8 +65,6 @@ data class GlassEffectConfig(
     val highlightColor: Color = Color.Unspecified,
     /** Specular rim opacity, 0..1. */
     val highlightOpacity: Float = EdgeHighlightAlpha,
-    /** Which rendering style every glass surface uses. */
-    val style: GlassStyle = GlassStyle.LIQUID,
     /** Wash painted over the nav bar's selection puck. [Color.Unspecified] adapts
      *  to the theme: a dark wash on dark, a light one on light. */
     val puckColor: Color = Color.Unspecified,
@@ -87,13 +80,11 @@ data class GlassEffectConfig(
      *  phone bottom bar's glass setting instead of always mirroring it. */
     val sidePanelEnabled: Boolean = true,
     /** Side panel gets its own effect tuning (unlike the other components,
-     *  which all share [vibrancy]/[blurRadius]/[lensHeight]/[lensAmount]) —
+     *  which all share [vibrancy]/[blurRadius]) —
      *  defaults match those shared values so it looks identical until
      *  explicitly customized. */
     val sidePanelVibrancy: Float = 1.2f,
     val sidePanelBlurRadius: Float = 2f,
-    val sidePanelLensHeight: Float = 0.4f,
-    val sidePanelLensAmount: Float = 0.6f,
     val sidePanelColor: Color = Color.Unspecified,
     val sidePanelSurfaceOpacity: Float = 0.75f,
     val sidePanelTextColor: Color = Color.Unspecified,
@@ -102,14 +93,12 @@ data class GlassEffectConfig(
     fun forSidePanel(isDark: Boolean? = null): GlassEffectConfig = copy(
         vibrancy = sidePanelVibrancy,
         blurRadius = sidePanelBlurRadius,
-        lensHeight = sidePanelLensHeight,
-        lensAmount = sidePanelLensAmount,
         surfaceTintColor = if (sidePanelColor.isSpecified || isDark == null) sidePanelColor
             else if (isDark) Color.Black else Color.White,
         surfaceOpacity = sidePanelSurfaceOpacity,
         textColor = sidePanelTextColor,
     )
-    /** Uses the shared blur and lens settings for accessory glass. */
+    /** Uses the shared blur settings for accessory glass. */
     fun forAccessory(): GlassEffectConfig = this
     /** Whether glass is enabled globally and for [component]. */
     fun isEnabledFor(component: GlassComponent): Boolean =
@@ -124,40 +113,12 @@ data class GlassEffectConfig(
         get() = globalEnabled
 }
 
-/**
- * Rendering modes for glass surfaces, from refractive liquid to a translucent fill.
- */
-enum class GlassStyle {
-    /** Blur + saturation + lens refraction + specular rim. The default. */
-    LIQUID,
-
-    /** Blur and saturation without lens refraction or an edge rim. */
-    BLUR,
-
-    /**
-     * Blur and saturation with the rim, but no lens refraction — BitChord's
-     * "Better Performance for Glass". The frost of [LIQUID] at a deeper blur,
-     * for phones the refraction shader is too much for. The one difference
-     * from [LIQUID] is the missing lens pass.
-     */
-    FROSTED,
-
-    /** Translucent tint without backdrop capture or blur. */
-    TRANSPARENT,
-}
-
-/** Uses a translucent tint when selected or when RenderEffect is unsupported. */
-fun shouldUseTranslucentGlassFallback(style: GlassStyle, renderEffectSupported: Boolean): Boolean =
-    style == GlassStyle.TRANSPARENT || !renderEffectSupported
-
 enum class GlassComponent {
     MINI_PLAYER,
     NAV_BAR,
     SIDE_PANEL,
 }
 
-/** Maximum lens height and amount at a preference value of 1. */
-internal const val LENS_MAX_DP = 48f
 
 /** Extra blur applied to the full-screen player's background. */
 internal const val PLAYER_BLUR_MULTIPLIER = 4f
@@ -313,8 +274,6 @@ fun Modifier.liquidGlass(
     // same visual size.
     val blurPx = with(density) { blurRadiusDp.dp.toPx() } * resolutionScale
     val saturation = glassSaturation(config.vibrancy)
-    val lensHeightPx = with(density) { (config.lensHeight * LENS_MAX_DP).dp.toPx() } * resolutionScale
-    val lensAmountPx = with(density) { (config.lensAmount * LENS_MAX_DP).dp.toPx() } * resolutionScale
     val ambientColor = LocalAmbientBackgroundColor.current.value
     val isDark = glassUsesDarkAppearance()
     val baseSurfaceColor = com.music.bitchord.ui.theme.GlassTintTokens.glassBaseColor(isDark)
@@ -349,7 +308,7 @@ fun Modifier.liquidGlass(
     val animBaseColor = androidx.compose.animation.animateColorAsState(baseSurfaceColor.copy(alpha = baseSurfaceOpacity), glassFade, label = "glassBase")
     val animTintColor = androidx.compose.animation.animateColorAsState(tintColor.copy(alpha = effectiveTintAlpha), glassFade, label = "glassTint")
 
-    if (shouldUseTranslucentGlassFallback(config.style, isRenderEffectSupported())) {
+    if (!isRenderEffectSupported()) {
         return this
             .clip(shape)
             .background(baseSurfaceColor.copy(alpha = baseSurfaceOpacity))
@@ -363,22 +322,9 @@ fun Modifier.liquidGlass(
     // Stable lambda identities keep recomposition from invalidating the backdrop.
     val shapeBlock: () -> Shape = remember(shape) { { shape } }
 
-    // BLUR keeps the frosted capture but drops the refraction and the rim, which
-    // are the parts that read as "liquid". FROSTED keeps the rim and drops only
-    // the lens, which is the most expensive link in the effect chain — that is
-    // what makes it the performance mode rather than a different material.
-    val plainBlur = config.style == GlassStyle.BLUR
-    val skipLens = plainBlur || config.style == GlassStyle.FROSTED
-
     val effectsBlock: BackdropEffectScope.() -> Unit = remember(
         saturation,
         blurPx,
-        applyEdgeEffects,
-        skipLens,
-        lensHeightPx,
-        lensAmountPx,
-        config.depthEffect,
-        config.chromaticAberration,
     ) {
         {
             if (saturation != 1f) {
@@ -386,18 +332,6 @@ fun Modifier.liquidGlass(
             }
             if (blurPx > 0f) {
                 blur(blurPx)
-            }
-            if (!skipLens &&
-                applyEdgeEffects &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                (lensHeightPx > 0f || lensAmountPx > 0f)
-            ) {
-                lens(
-                    refractionHeight = lensHeightPx,
-                    refractionAmount = lensAmountPx,
-                    depthEffect = config.depthEffect,
-                    chromaticAberration = config.chromaticAberration,
-                )
             }
         }
     }
@@ -417,8 +351,8 @@ fun Modifier.liquidGlass(
     val rimAlpha = (baseHighlightAlpha * (config.highlightOpacity / EdgeHighlightAlpha)).coerceIn(0f, 1f)
 
     val animRim = androidx.compose.animation.animateColorAsState(rimColor.copy(alpha = rimAlpha), glassFade, label = "glassRim")
-    val highlightBlock: (() -> Highlight?)? = remember(applyEdgeEffects, plainBlur, rimTintColor, animatedHighlightAngle) {
-        if (applyEdgeEffects && !plainBlur) {
+    val highlightBlock: (() -> Highlight?)? = remember(applyEdgeEffects, rimTintColor, animatedHighlightAngle) {
+        if (applyEdgeEffects) {
             {
                 Highlight(
                     width = EdgeHighlightWidth,
@@ -462,7 +396,7 @@ fun Modifier.liquidGlass(
         backdropScale = resolutionScale,
         frozen = frozen,
     ).then(
-        if (applyEdgeEffects && !plainBlur && darkRimAlpha > 0f) {
+        if (applyEdgeEffects && darkRimAlpha > 0f) {
             Modifier.outerDarkRim(
                 shape = shape,
                 width = DarkRimWidth,

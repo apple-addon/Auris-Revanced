@@ -253,6 +253,7 @@ internal fun InlineQueue(
      */
     controlsLocked: Boolean,
     onJumpTo: (Int) -> Unit,
+    onPlayHistory: (Song) -> Unit,
     onRemove: (Int) -> Unit,
     onMove: (Int, Int) -> Unit,
     onClear: () -> Unit,
@@ -430,9 +431,10 @@ internal fun InlineQueue(
                         InlineQueueRow(
                             song = song,
                             isCurrent = false,
-                            onClick = {},
+                            onClick = { onPlayHistory(song) },
                             onRemove = {},
-                            locked = true,
+                            locked = controlsLocked,
+                            played = true,
                             modifier = queueMotion(motionMode).queueWall(listState, edges, "history:${song.videoId}"),
                         )
                     }
@@ -972,6 +974,8 @@ private fun InlineQueueRow(
     isPlaying: Boolean = true,
     /** @see InlineQueue */
     locked: Boolean = false,
+    /** A History row: a tap plays it again, and there is nothing to swipe away. */
+    played: Boolean = false,
     /** Shows the handle; drags on it go to the callbacks below. */
     draggable: Boolean = false,
     /** The copy drawn under the finger while the row is being moved. */
@@ -982,7 +986,7 @@ private fun InlineQueueRow(
 ) {
     // Apple's queue has no remove button on its rows: a row is swiped left to
     // remove it, which leaves the right edge to the reorder handle.
-    if (locked || lifted) {
+    if (locked || lifted || played) {
         InlineQueueRowContent(
             song, isCurrent, onClick, modifier, isPlaying, locked, draggable, lifted,
             onDragStart, onDrag, onDragEnd,

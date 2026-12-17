@@ -163,7 +163,6 @@ class HeldContextMenuInteractionTest {
                     HeldContextMenu(
                         item = item,
                         held = held,
-                        hazeState = hazeState,
                         onDismiss = { dismissed++ },
                         onPreviewClick = onPreviewClick,
                     ) { menuItem ->
@@ -309,7 +308,6 @@ class HeldContextMenuInteractionTest {
                     HeldContextMenu(
                         item = item.value,
                         held = held.value,
-                        hazeState = hazeState,
                         onDismiss = {
                             dismissals++
                             item.value = null

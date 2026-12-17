@@ -27,6 +27,9 @@ import kotlin.math.tan
 @UnstableApi
 class TransitionFilterProcessor : BaseAudioProcessor() {
 
+    /** Bitrate of what this filter's player is playing; kept here because the two live and swap together. */
+    val bitrate = com.music.bitchord.playback.audio.LiveBitrateMeter()
+
     @Volatile
     private var targetLowPassHz: Float = OPEN_HZ
 

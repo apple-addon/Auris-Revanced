@@ -403,7 +403,11 @@ object AppleCatalogue {
         get(
             baseUrl,
             listOf("catalog", kind, id),
-            if (refresh) mapOf("refresh" to "1") else emptyMap(),
+            buildMap {
+                if (refresh) put("refresh", "1")
+                // An artist's page with every row Apple has on it.
+                if (kind == "artists") put("views", "1")
+            },
             AppleRecommendationResponse.serializer(),
             keepAs = keptPageName("catalog-$kind", id),
         )
@@ -597,7 +601,19 @@ object AppleCatalogue {
             keepAs = keptPageName("tv-movie", movieId),
         )
 
+    /** An actor's or director's page. */
+    suspend fun tvPerson(baseUrl: String, personId: String): Result<AppleTvPersonPage> =
+        get(
+            baseUrl, listOf("tv", "person", personId), emptyMap(), AppleTvPersonPage.serializer(),
+            keepAs = keptPageName("tv-person", personId),
+        )
+
     // Apple TV pages as they were last read, for a first frame.
+
+    suspend fun keptTvPerson(baseUrl: String, personId: String): AppleTvPersonPage? =
+        keptPageName("tv-person", personId)?.let {
+            kept(baseUrl, it, AppleTvPersonPage.serializer(), KEPT_PAGE_MAX_AGE_MS)
+        }
 
     suspend fun keptTvMovie(baseUrl: String, movieId: String): AppleTvMovieDetail? =
         keptPageName("tv-movie", movieId)?.let {
@@ -894,7 +910,8 @@ object AppleCatalogue {
 
     private fun destinationName(destination: com.music.bitchord.data.model.AppleEditorialDestination): String? =
         // Concerts are read for where the listener is now.
-        if (destination.kind == "concerts") null
+        // and what was last played changes with every song.
+        if (destination.kind == "concerts" || destination.kind == "recent") null
         else keptPageName(destination.kind, destination.id + destination.popId.let { if (it.isBlank()) "" else "-$it" })
 
     /**
@@ -1511,6 +1528,8 @@ data class AppleRecommendationResponse(
     @kotlinx.serialization.SerialName("meta") val meta: ApplePageMeta? = null,
     /** Related shelves — More By, Appears On, You Might Also Like, etc. */
     @kotlinx.serialization.SerialName("related") val related: List<AppleShelf> = emptyList(),
+    /** An artist's every song, when [tracks] is only the first hundred. */
+    @kotlinx.serialization.SerialName("tracksRoomId") val tracksRoomId: String = "",
 )
 
 /** Apple's own metadata for one opened page. */
@@ -1519,6 +1538,8 @@ data class ApplePageMeta(
     @kotlinx.serialization.SerialName("title") val title: String = "",
     @kotlinx.serialization.SerialName("subtitle") val subtitle: String = "",
     @kotlinx.serialization.SerialName("description") val description: String = "",
+    /** Apple's first genre of the album, as its header shows it. */
+    @kotlinx.serialization.SerialName("genre") val genre: String? = null,
     @kotlinx.serialization.SerialName("releaseDate") val releaseDate: String? = null,
     @kotlinx.serialization.SerialName("copyright") val copyright: String? = null,
     @kotlinx.serialization.SerialName("recordLabel") val recordLabel: String? = null,
@@ -1930,7 +1951,15 @@ data class AppleEditorialItem(
     @SerialName("airTimeEnd") val airTimeEnd: String? = null,
     /** A live station's current show, from its schedule (stations/{id}/events). */
     @SerialName("showTitle") val showTitle: String = "",
+    /** The show after it, and when it starts. */
+    @SerialName("nextShow") val nextShow: String = "",
+    @SerialName("nextShowStart") val nextShowStart: String? = null,
+    @SerialName("logoURL") val logoURL: String? = null,
     @SerialName("isEpisode") val isEpisode: Boolean = false,
+    /** The radio show this episode belongs to. */
+    @SerialName("showName") val showName: String = "",
+    /** A song Apple also holds in Dolby Atmos. */
+    @SerialName("atmos") val atmos: Boolean = false,
     /** Apple's content rating, `explicit` or `clean`, for the card's E. */
     @SerialName("contentRating") val contentRating: String? = null,
     @SerialName("explicit") val explicit: Boolean? = null,
@@ -1941,6 +1970,10 @@ data class AppleEditorialItem(
     @SerialName("motionInLists") val motionInLists: Boolean = false,
     /** Apple's wash for the page this card opens, so it opens on it. */
     @SerialName("pageBackgroundColor") val pageBackgroundColor: String? = null,
+    /** The album a song comes from. */
+    @SerialName("albumName") val albumName: String = "",
+    @SerialName("releaseDate") val releaseDate: String? = null,
+    @SerialName("trackCount") val trackCount: Int? = null,
 )
 
 @Serializable
@@ -2085,6 +2118,60 @@ data class AppleTvMovieDetail(
     @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
     @kotlinx.serialization.SerialName("people") val people: List<AppleTvPerson> = emptyList(),
     @kotlinx.serialization.SerialName("related") val related: List<AppleTvPlusItem> = emptyList(),
+    /** "New Episode Every Wednesday". */
+    @kotlinx.serialization.SerialName("caption") val caption: String = "",
+    /** "4K", "Dolby Vision", "Dolby Atmos", "CC"… as Apple marks the title. */
+    @kotlinx.serialization.SerialName("badges") val badges: List<String> = emptyList(),
+    /** Trailers and bonus clips, a row each. */
+    @kotlinx.serialization.SerialName("extras") val extras: List<AppleTvExtraRow> = emptyList(),
+    /** Directors, region, languages. */
+    @kotlinx.serialization.SerialName("info") val info: List<AppleTvInfo> = emptyList(),
+    /** "Explore the Collection on Apple TV". */
+    @kotlinx.serialization.SerialName("collections") val collections: List<AppleTvCollection> = emptyList(),
+)
+
+/** A room of Apple TV a title belongs to, by the room's [id]. */
+@kotlinx.serialization.Serializable
+data class AppleTvCollection(
+    @kotlinx.serialization.SerialName("id") val id: String = "",
+    @kotlinx.serialization.SerialName("title") val title: String = "",
+    @kotlinx.serialization.SerialName("label") val label: String = "",
+    @kotlinx.serialization.SerialName("tagline") val tagline: String = "",
+    @kotlinx.serialization.SerialName("description") val description: String = "",
+    @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
+)
+
+/** An actor's or director's page: who they are and the titles they are in. */
+@kotlinx.serialization.Serializable
+data class AppleTvPersonPage(
+    @kotlinx.serialization.SerialName("title") val title: String = "",
+    @kotlinx.serialization.SerialName("description") val description: String = "",
+    @kotlinx.serialization.SerialName("born") val born: String = "",
+    @kotlinx.serialization.SerialName("died") val died: String = "",
+    @kotlinx.serialization.SerialName("birthplace") val birthplace: String = "",
+    @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
+    @kotlinx.serialization.SerialName("shelves") val shelves: List<AppleTvPlusShelf> = emptyList(),
+)
+
+@kotlinx.serialization.Serializable
+data class AppleTvExtraRow(
+    @kotlinx.serialization.SerialName("title") val title: String = "",
+    @kotlinx.serialization.SerialName("items") val items: List<AppleTvExtra> = emptyList(),
+)
+
+/** One trailer or bonus clip; [id] plays as a film's does. */
+@kotlinx.serialization.Serializable
+data class AppleTvExtra(
+    @kotlinx.serialization.SerialName("id") val id: String = "",
+    @kotlinx.serialization.SerialName("title") val title: String = "",
+    @kotlinx.serialization.SerialName("durationMs") val durationMs: Long = 0,
+    @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
+)
+
+@kotlinx.serialization.Serializable
+data class AppleTvInfo(
+    @kotlinx.serialization.SerialName("label") val label: String = "",
+    @kotlinx.serialization.SerialName("text") val text: String = "",
 )
 
 /** One of a film's cast and crew. */

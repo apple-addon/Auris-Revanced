@@ -795,12 +795,12 @@ class PrecisionAudioSinkTest {
     }
 
     /**
-     * Past 7.1 the precision path steps aside rather than sizing a buffer off
-     * a channel count nothing here produces. 5.1 and 7.1 themselves are
+     * Past 7.1 a layout is folded to stereo first, so the effects still run.
+     * 5.1 and 7.1 themselves are
      * handled — see `precision stays active for a 5 point 1 stream`.
      */
     @Test
-    fun `configure falls back beyond the channel ceiling`() {
+    fun `configure folds to stereo beyond the channel ceiling`() {
         val fakeDelegate = FakeAudioSink()
         val sink = createSink(fakeDelegate, enableFloatOutput = true)
 
@@ -814,13 +814,9 @@ class PrecisionAudioSinkTest {
         val config = AudioSink.AudioSinkConfig.Builder(inputFormat).build()
         sink.configure(config)
 
-        assertFalse(sink.isPrecisionActive)
-        assertNull(sink.inputPcmEncoding)
-        assertNull(sink.targetOutputEncoding)
-        assertEquals(
-            PrecisionAudioSink.MAX_CHANNELS + 1,
-            fakeDelegate.configuredConfig!!.format.channelCount,
-        )
+        assertTrue(sink.isPrecisionActive)
+        assertEquals(PcmEncoding.PCM_FLOAT, sink.inputPcmEncoding)
+        assertEquals(2, fakeDelegate.configuredConfig!!.format.channelCount)
     }
 
     @Test
@@ -1550,5 +1546,42 @@ class PrecisionAudioSinkTest {
         assertEquals(PcmEncoding.PCM_FLOAT, sink.inputPcmEncoding)
         assertEquals(PcmEncoding.PCM_16BIT, sink.targetOutputEncoding)
         assertEquals(C.ENCODING_PCM_16BIT, fakeDelegate.configuredConfig?.format?.pcmEncoding)
+    }
+
+    /** Samsung's Dolby decoder answers in 7.1.4, which used to skip every effect. */
+    @Test
+    fun `twelve Dolby channels reach the engine as stereo`() {
+        val delegate = FakeAudioSink()
+        val sink = createSink(delegate)
+        // As the renderer hands it over, with the decoder's 7.1.4 mask.
+        val wide = rawFormat(C.ENCODING_PCM_16BIT, channelCount = 12).buildUpon().setChannelMask(0xFFF).build()
+        sink.configure(AudioSink.AudioSinkConfig.Builder(wide).build())
+        assertEquals(2, delegate.configuredConfig!!.format.channelCount)
+        assertTrue(AudioOutputStatus.current.value.dspAvailable)
+
+        val frames = 64
+        val input = ByteBuffer.allocateDirect(frames * 12 * 2).order(ByteOrder.nativeOrder())
+        repeat(frames * 12) { input.putShort(1_000) }
+        input.flip()
+        // Taken in pieces: the renderer offers the same buffer until it is gone.
+        delegate.bytesToConsumePerCall = 100
+        var calls = 0
+        while (!sink.handleBuffer(input, 0L, 1)) {
+            assertEquals(0, input.position())
+            check(++calls < 1_000)
+        }
+        assertFalse(input.hasRemaining())
+    }
+
+    @Test
+    fun `surrounds stay on their own side of the fold`() {
+        val frame = ByteBuffer.allocateDirect(12 * 2).order(ByteOrder.nativeOrder())
+        repeat(12) { frame.putShort(if (it == 4) 16_384 else 0) }
+        frame.flip()
+        StereoFold.forEachFrame(frame, 12, C.ENCODING_PCM_16BIT) { left, right ->
+            assertEquals(0.3535f, left, 1e-4f)
+            assertEquals(0f, right, 0f)
+        }
+        assertEquals(24, frame.remaining())
     }
 }

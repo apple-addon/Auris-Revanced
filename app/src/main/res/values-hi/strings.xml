@@ -208,6 +208,10 @@
     <string name="show_nerd_stats">टेक्निकल आंकड़े दिखाएं</string>
     <string name="show_nerd_stats_subtitle">प्लेयर पर कोडेक, बिटरेट और सैंपल रेट</string>
     <string name="theme">थीम</string>
+    <string name="accent_colour">एक्सेंट रंग</string>
+    <string name="accent_colour_subtitle">स्विच, लिंक और चुने गए आइटम</string>
+    <string name="accent_blue">नीला</string>
+    <string name="accent_red">लाल</string>
     <string name="reduce_animation">एनिमेशन कम करें</string>
     <string name="reduce_animation_subtitle">मुख्य प्लेयर के ग्रेडिएंट को बहने के बजाय स्थिर रखता है</string>
     <string name="reduce_dynamic_blur">डायनामिक ब्लर कम करें</string>
@@ -895,7 +899,6 @@
 
     <string name="profiles">प्रोफ़ाइलें</string>
 
-    <string name="radio_started">%1$s रेडियो शुरू हुआ</string>
 
     <string name="revert_to_original">मूल संस्करण पर वापस जाएं</string>
 
@@ -985,6 +988,7 @@
 
     <string name="sort_date_added_toggle">जोड़े जाने की तारीख</string>
 
+    <string name="sort_my_order">मेरा क्रम</string>
     <string name="sort_default">डिफ़ॉल्ट क्रम</string>
 
     <string name="sort_library">क्रमबद्ध करें</string>
@@ -997,7 +1001,6 @@
 
     <string name="source_unrecognised">Appix इस लिंक को पहचान नहीं सका</string>
 
-    <string name="start_radio">रेडियो शुरू करें</string>
 
     <string name="subscribe">सदस्यता लें</string>
 
@@ -1413,8 +1416,6 @@
     <string name="seamless_quality_upgrades_subtitle">Blend into lossless when a better copy of the playing song is found</string>
     <string name="enable_seamless_upgrades_title">Enable seamless quality upgrades?</string>
     <string name="enable_seamless_upgrades_confirmation">Appix will start the better copy on a second decoder and blend the last two seconds instead of briefly pausing. If the two recordings come from different masters, the overlap can sound doubled or phased. The extra decoder also costs a little CPU for those two seconds. This is off by default; leave it off if you would rather keep the plain, silent swap.</string>
-    <string name="glass_performance">Better Performance for Glass</string>
-    <string name="glass_performance_subtitle">Frosts the glass instead of refracting it; the blur, tint and rim stay, the lens shader is skipped. Turn off to switch back to Liquid Glass.</string>
     <string name="folding_nav_bar">Folding nav bar</string>
     <string name="folding_nav_bar_subtitle">Convx-style bar that folds into a single row and searches inline. Off restores the previous glass bar.</string>
     <string name="show_flow_on_home">Show Flow on Home</string>
@@ -1659,4 +1660,5 @@
     <string name="provider_combo_apple_subtitle">हर जगह Apple Music: होम, पेज, रेडियो, खोज और लाइब्रेरी। केवल Apple Music के गाने चलाता है, सिवाय उनके जिन्हें आप Spotify या YouTube के खोज परिणामों से चुनते हैं।</string>
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
     <string name="no_source_enabled">कोई संगीत स्रोत चालू नहीं है। सेटिंग &gt; सामान्य &gt; स्रोत पर जाएं।</string>
+    <string name="refresh">रीफ़्रेश करें</string>
 </resources>

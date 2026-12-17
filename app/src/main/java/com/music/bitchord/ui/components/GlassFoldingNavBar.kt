@@ -198,10 +198,11 @@ private fun GlassFoldingNavBarChrome(
             expandedElevation = 0.dp,
         ),
         modifier = modifier
-            // MainActivity owns the IME lift. While it is visible, keep only
-            // an 8 dp field-to-keyboard gap; never add the gesture inset too.
+            // MainActivity owns the IME lift, given only to the bar's own field.
+            // While lifted, keep only an 8 dp field-to-keyboard gap; never add
+            // the gesture inset too.
             .then(
-                if (imeVisible) {
+                if (imeVisible && search.visualActive) {
                     Modifier.padding(bottom = 8.dp)
                 } else {
                     Modifier.windowInsetsPadding(

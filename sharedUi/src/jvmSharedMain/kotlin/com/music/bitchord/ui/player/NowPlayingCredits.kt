@@ -134,7 +134,7 @@ internal fun PortraitCredits(
                         ),
                         color = ink,
                         enabled = scrolling,
-                        leading = if (shown.isExplicit == true) {
+                        trailing = if (shown.isExplicit == true) {
                             { ExplicitBadge(color = ink) }
                         } else {
                             null

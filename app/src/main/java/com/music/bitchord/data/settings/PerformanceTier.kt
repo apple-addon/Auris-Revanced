@@ -24,7 +24,6 @@ enum class PerformanceTier {
     data class Combination(
         val animatedArtwork: AnimatedArtwork,
         val liquidGlass: Boolean,
-        val glassPerformance: Boolean,
         val reduceDynamicBlur: Boolean,
         val liveBlur: Boolean,
         val lyricsBlur: Boolean,
@@ -38,7 +37,6 @@ enum class PerformanceTier {
             LIGHT -> Combination(
                 animatedArtwork = AnimatedArtwork.OFF,
                 liquidGlass = false,
-                glassPerformance = true,
                 reduceDynamicBlur = true,
                 liveBlur = false,
                 lyricsBlur = false,
@@ -49,7 +47,6 @@ enum class PerformanceTier {
             BALANCED -> Combination(
                 animatedArtwork = AnimatedArtwork.APPLE,
                 liquidGlass = true,
-                glassPerformance = true,
                 reduceDynamicBlur = false,
                 liveBlur = false,
                 lyricsBlur = true,
@@ -60,7 +57,6 @@ enum class PerformanceTier {
             FULL -> Combination(
                 animatedArtwork = AnimatedArtwork.ALL,
                 liquidGlass = true,
-                glassPerformance = false,
                 reduceDynamicBlur = false,
                 liveBlur = true,
                 lyricsBlur = true,

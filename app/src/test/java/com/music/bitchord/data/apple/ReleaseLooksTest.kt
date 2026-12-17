@@ -59,4 +59,15 @@ class ReleaseLooksTest {
         assertEquals(null, ReleaseLooks.smallTall("https://x/1200x1600bb.jpg"))
         assertEquals(null, ReleaseLooks.smallTall(null))
     }
+
+    @Test
+    fun anAlbumIsTallOnlyWithAClipOrAPictureMadeForItsPage() {
+        val machineCrop = "https://is1-ssl.mzstatic.com/image/thumb/a.jpg/1200x1600SHT.AMTPPS01.jpg?l=en-GB"
+        val made = "https://is1-ssl.mzstatic.com/image/thumb/a.png/1200x1600bb.jpg"
+        assertEquals(false, ReleaseLooks.tallHeader(true, machineCrop, true, null))
+        assertEquals(true, ReleaseLooks.tallHeader(true, machineCrop, true, "https://example.invalid/tall.m3u8"))
+        assertEquals(true, ReleaseLooks.tallHeader(true, made, true, null))
+        assertEquals(false, ReleaseLooks.tallHeader(true, made, false, null))
+        assertEquals(true, ReleaseLooks.tallHeader(false, machineCrop, true, null))
+    }
 }

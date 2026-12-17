@@ -111,11 +111,10 @@ data class DesktopStreamFormat(
         get() = codecName == "eac3" || codecName == "eac3-joc" || codecName == "ec-3"
 
     /**
-     * Better than CD — the line Tidal, Deezer and Apple Music all draw it at: past 16-bit or past
-     * 48kHz, not merely lossless.
+     * Apple's Hi-Res Lossless: above 48 kHz. Everything up to 24-bit/48 kHz is Lossless.
      */
     val isHiRes: Boolean
-        get() = isLossless && ((bitDepth ?: 0) > 16 || (sampleRateHz ?: 0) > 48_000)
+        get() = isLossless && (sampleRateHz ?: 0) > 48_000
 
     /** Lossy, but the top of what lossy gets — a 320kbps AAC rather than YouTube's 160kbps Opus. */
     val isHiQuality: Boolean

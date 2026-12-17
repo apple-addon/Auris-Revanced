@@ -79,6 +79,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.runtime.State
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -119,6 +120,12 @@ object AppleChrome {
     var active by mutableStateOf(false)
 }
 
+/** Apple's key_color in the dark theme. */
+val AppleKeyBlue = Color(0xFF0091FF)
+
+/** The colour of the selected tab and Apple's filled buttons: [AppleKeyBlue], or the listener's red. */
+val LocalAppleKeyColor = staticCompositionLocalOf { AppleKeyBlue }
+
 /** Apple Music 7.0.3's `endMargin` on a phone (values-w360dp): 20dp. */
 val APPLE_END_MARGIN = 20.dp
 
@@ -128,6 +135,17 @@ val APPLE_END_MARGIN = 20.dp
  * with the content scrolling beneath them rather than sitting just outside it.
  */
 val BAR_GUTTER: Dp get() = PAGE_GUTTER
+
+/**
+ * Apple's second line on a list that mixes kinds: "Album • The Weeknd". A
+ * source whose line already says what the row is keeps its own words.
+ */
+fun kindLine(kind: String?, detail: String): String = when {
+    kind.isNullOrBlank() -> detail
+    detail.isBlank() || detail.equals(kind, ignoreCase = true) -> kind
+    detail.startsWith("$kind ", ignoreCase = true) && detail.drop(kind.length).trimStart().take(1) in setOf("•", "·") -> detail
+    else -> "$kind • $detail"
+}
 
 /** Where a divider under a track row starts: clear of the 52dp of artwork. */
 val ROW_DIVIDER_INSET: Dp get() = PAGE_GUTTER + 68.dp
@@ -356,6 +374,12 @@ fun SongRow(
     rowVerticalPadding: Dp = 4.dp,
     /** Apple's collection rows carry no running time — just the title and credit. */
     showDuration: Boolean = true,
+    /** Off on an album whose header already names this artist. */
+    showArtist: Boolean = true,
+    /** What the row is, before the artist, on a list that mixes kinds: "Song • The Weeknd". */
+    kind: String? = null,
+    artGap: Dp = 14.dp,
+    artCorner: Dp = 8.dp,
 ) {
     val haptics = rememberHaptics()
     val swipeStateHolder = remember { mutableStateOf<SwipeToDismissBoxState?>(null) }
@@ -400,6 +424,10 @@ fun SongRow(
             artSize = artSize,
             rowVerticalPadding = rowVerticalPadding,
             showDuration = showDuration,
+            showArtist = showArtist,
+            kind = kind,
+            artGap = artGap,
+            artCorner = artCorner,
         )
         return
     }
@@ -459,6 +487,10 @@ fun SongRow(
             artSize = artSize,
             rowVerticalPadding = rowVerticalPadding,
             showDuration = showDuration,
+            showArtist = showArtist,
+            kind = kind,
+            artGap = artGap,
+            artCorner = artCorner,
         )
     }
 }
@@ -536,6 +568,12 @@ private fun SongRowContent(
     artSize: Dp = 52.dp,
     rowVerticalPadding: Dp = 4.dp,
     showDuration: Boolean = true,
+    /** Off on an album whose header already names this artist. */
+    showArtist: Boolean = true,
+    /** What the row is, before the artist, on a list that mixes kinds: "Song • The Weeknd". */
+    kind: String? = null,
+    artGap: Dp = 14.dp,
+    artCorner: Dp = 8.dp,
 ) {
     val titleColor by animateColorAsState(
         targetValue = if (isCurrent && !appleNowPlaying) activeTint else MaterialTheme.colorScheme.onBackground,
@@ -548,9 +586,9 @@ private fun SongRowContent(
         label = "song row background",
     )
     // Built once per artist line rather than on every pass of the row.
-    val subtitle = remember(song.artist, song.downloadFormat) {
+    val subtitle = remember(song.artist, song.downloadFormat, showArtist, kind) {
         listOfNotNull(
-            song.artist.takeIf { it.isNotBlank() },
+            kindLine(kind, song.artist.takeIf { showArtist }.orEmpty()).takeIf { it.isNotBlank() },
             song.downloadFormat,
         ).joinToString(" · ")
     }
@@ -613,8 +651,8 @@ private fun SongRowContent(
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     modifier = Modifier
                         .matchParentSize()
-                        .clip(RoundedCornerShape(8.dp))
-                        .thumbnailBorder(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(artCorner))
+                        .thumbnailBorder(RoundedCornerShape(artCorner))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
                 if (appleNowPlaying && isCurrent && isPlaying) {
@@ -623,7 +661,7 @@ private fun SongRowContent(
                     Box(
                         Modifier
                             .matchParentSize()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(artCorner))
                             .background(Color.Black.copy(alpha = 0.32f)),
                     )
                     AppleDancingBars(color = Color.White, modifier = Modifier.align(Alignment.Center))
@@ -635,21 +673,23 @@ private fun SongRowContent(
         // A number is followed by the page gutter again, so the gap from the
         // screen edge to the number and from the number to the title match,
         // whatever its digit count.
-        Spacer(Modifier.width(if (trackNumber == null) 14.dp else PAGE_GUTTER))
+        Spacer(Modifier.width(if (trackNumber == null) artGap else PAGE_GUTTER))
         Column(Modifier.weight(1f)) {
             ExplicitSongTitle(
                 song = song,
                 style = titleStyle,
                 color = titleColor,
             )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = subtitleStyle,
-                color = subtitleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (subtitle.isNotEmpty() || showArtist) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = subtitleStyle,
+                    color = subtitleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (downloadedTint != null) {
             DownloadedBadge(song.videoId, downloadedTint)
@@ -1001,8 +1041,16 @@ fun SignInBanner(
  * then offers the button beside its retry, on Home and every other section.
  */
 object AddSourceLink {
-    class Target(val message: String, val label: String, val open: () -> Unit)
-
+    class Target(
+        val message: String,
+        val label: String,
+        /** Words in [message] that act as a link, and where they lead. */
+        val link: String = "",
+        val openLink: () -> Unit = {},
+        /** What the retry button says beside this message. */
+        val retryLabel: String? = null,
+        val open: () -> Unit,
+    )
     var target by mutableStateOf<Target?>(null)
 }
 
@@ -1021,8 +1069,28 @@ fun MessageState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        val linkColor = MaterialTheme.colorScheme.primary
+        val at = addSource?.link?.takeIf { it.isNotEmpty() }?.let { message.indexOf(it) } ?: -1
         Text(
-            text = message,
+            text = androidx.compose.ui.text.buildAnnotatedString {
+                append(message)
+                if (addSource != null && at >= 0) {
+                    addLink(
+                        androidx.compose.ui.text.LinkAnnotation.Clickable(
+                            tag = "add-source",
+                            styles = androidx.compose.ui.text.TextLinkStyles(
+                                androidx.compose.ui.text.SpanStyle(
+                                    color = linkColor,
+                                    textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+                                ),
+                            ),
+                            linkInteractionListener = { addSource.openLink() },
+                        ),
+                        at,
+                        at + addSource.link.length,
+                    )
+                }
+            },
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -1033,7 +1101,7 @@ fun MessageState(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (retry) Button(onClick = onAction!!) { Text(actionLabel!!) }
+                if (retry) Button(onClick = onAction!!) { Text(addSource?.retryLabel ?: actionLabel!!) }
                 if (addSource != null) Button(onClick = addSource.open) { Text(addSource.label) }
             }
         }

@@ -93,7 +93,7 @@
     <string name="albums">Albums</string>
     <string name="no_album_metadata">None of these tracks say what album they are from.</string>
     <string name="search_empty">Search millions of songs, albums and artists.</string>
-    <string name="recent_searches">Recent searches</string>
+    <string name="recent_searches">Recently Searched</string>
     <string name="clear">Clear</string>
     <string name="search_hint">Artists, Songs, Lyrics and more</string>
     <string name="settings_search_hint">Search settings</string>
@@ -413,6 +413,10 @@
     <string name="show_nerd_stats">Show stats for nerds</string>
     <string name="show_nerd_stats_subtitle">Codec, bitrate and sample rate on the player</string>
     <string name="theme">Theme</string>
+    <string name="accent_colour">Accent colour</string>
+    <string name="accent_colour_subtitle">Switches, links and selected items</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_red">Red</string>
     <string name="reduce_animation">Disable animations</string>
     <string name="reduce_animation_subtitle">Stops every animation in the app: pages, the player, the bars and the artwork</string>
     <string name="animations">Animations</string>
@@ -426,8 +430,6 @@
     <string name="liquid_glass">Liquid Glass</string>
     <string name="liquid_glass_subtitle">Real refracting glass on the floating nav bar. Android 12+ only; uses more GPU.</string>
     <string name="liquid_glass_unavailable">Requires Android 12 or newer</string>
-    <string name="glass_performance">Better Performance for Glass</string>
-    <string name="glass_performance_subtitle">Frosts the glass instead of refracting it; the blur, tint and rim stay, the lens shader is skipped. Turn off to switch back to Liquid Glass.</string>
     <string name="liquid_glass_intensity">Liquid Glass intensity</string>
     <string name="liquid_glass_intensity_subtitle">Scales the blur and refraction; lower is cheaper to render, which fixes glass stutter on low-end devices</string>
     <string name="folding_nav_bar">Folding nav bar</string>
@@ -493,6 +495,7 @@
     <string name="activity_playing">Playing</string>
     <string name="activity_watching">Watching</string>
     <string name="add_source">Add source</string>
+    <string name="refresh">Refresh</string>
     <string name="provider_add_addon">Add addon</string>
     <string name="add_addon">Add an addon</string>
     <string name="add_addon_detail">Point Appix at an addon server you host or were given a link to</string>
@@ -599,9 +602,7 @@
     <string name="downloads_finished">Downloads · finished</string>
     <string name="downloading_progress">Downloading · %1$d%%</string>
     <string name="starting">Starting</string>
-    <string name="start_radio">Start radio</string>
     <string name="shared_link">Shared link</string>
-    <string name="radio_started">%1$s radio started</string>
     <string name="saved_to_bitchord_folder">Saved to Music/Appix</string>
     <string name="nothing_downloading">Nothing downloading</string>
     <string name="nothing_to_explore">Nothing to explore right now</string>
@@ -731,7 +732,7 @@
     <string name="remove_from_liked">Remove from Liked Music</string>
     <string name="remove_from_playlist">Remove from this playlist</string>
     <string name="rename_playlist">Rename playlist</string>
-    <string name="reorder_songs">Reorder songs</string>
+    <string name="reorder_songs">Rearrange</string>
     <string name="reorder_failed">Couldn\'t save the new order</string>
     <string name="playlist_reordered">Playlist order saved</string>
     <string name="reset_to_default">Reset to default</string>
@@ -892,6 +893,7 @@
     <string name="sort_date_added_oldest">Date added (oldest first)</string>
     <string name="sort_date_added_toggle">Date added</string>
     <string name="sort_date_modified">Date modified (newest first)</string>
+    <string name="sort_my_order">My order</string>
     <string name="sort_default">Default order</string>
     <string name="sort_library">Sort</string>
     <string name="sort_songs">Sort songs</string>

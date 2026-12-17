@@ -202,6 +202,9 @@ internal const val ART_RETRIES = 3
 /** How long to leave it before trying a failed cover again. */
 internal const val ART_RETRY_DELAY_MS = 1_500L
 
+/** Between goes once the quick ones are spent. */
+internal const val ART_LATE_RETRY_MS = 8_000L
+
 /**
  * How long a canvas lookup waits for the track's album name before giving up
  * on it. Long enough to cover the album lookup on a normal connection, short
@@ -1269,6 +1272,7 @@ fun NowPlayingScreen(
     onCycleRepeat: () -> Unit,
     onToggleAutoplay: () -> Unit,
     onJumpTo: (Int) -> Unit,
+    onPlayHistory: (Song) -> Unit = {},
     onRemoveFromQueue: (Int) -> Unit,
     onMoveInQueue: (Int, Int) -> Unit,
     /**
@@ -2446,6 +2450,7 @@ fun NowPlayingScreen(
                 onNext = onNextTransport,
                 onPrevious = onPreviousTransport,
                 onJumpTo = onJumpTo,
+                onPlayHistory = onPlayHistory,
                 onRemoveFromQueue = onRemoveFromQueue,
                 onMoveInQueue = onMoveInQueue,
                 onQueueDragActiveChange = onQueueDragActiveChange,
@@ -3382,6 +3387,7 @@ fun NowPlayingScreen(
                         autoplayEnabled = autoplayEnabled,
                         controlsLocked = controlsLocked,
                         onJumpTo = onJumpTo,
+                        onPlayHistory = onPlayHistory,
                         onRemoveFromQueue = onRemoveFromQueue,
                         onMoveInQueue = onMoveInQueue,
                         onClearQueue = onClearQueue,

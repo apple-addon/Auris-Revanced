@@ -15,6 +15,7 @@ import com.music.bitchord.data.sources.addon.AddonManifest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppleEditorialMappingTest {
@@ -254,6 +255,39 @@ class AppleEditorialMappingTest {
         assertEquals("6738239144", empty.id)
         assertEquals("compact", empty.displayStyle)
         assertEquals(emptyList<Nothing>(), empty.items)
+    }
+
+    @Test
+    fun `a schedule plays the show on air and opens a later one`() {
+        val now = AppleEditorialItem(
+            id = "ra.978194965", type = "radio-event", name = "Apple Music 1", isLive = true,
+            airTimeStart = "2026-12-16T20:00:00Z", airTimeEnd = "2026-12-16T22:00:00Z",
+        ).toShelfItem(handle)!!
+        val later = AppleEditorialItem(
+            id = "1191586538", type = "radio-event", name = "The Travis Mills Show",
+            airTimeStart = "2026-12-17T00:00:00Z", airTimeEnd = "2026-12-17T02:00:00Z",
+        ).toShelfItem(handle)!!
+        val plain = AppleEditorialItem(type = "radio-event", name = "Apple Music 1").toShelfItem(handle)!!
+
+        assertEquals("ra.978194965", now.stationId)
+        assertTrue(now.showName.startsWith("On air"))
+        assertEquals(null, later.stationId)
+        assertEquals(com.music.bitchord.data.apple.AppleSources.GENRE_PREFIX + "1191586538", later.browseId)
+        assertEquals(null, plain.browseId)
+        assertEquals(null, plain.stationId)
+    }
+
+    @Test
+    fun `a live station names the show after this one`() {
+        val station = AppleEditorialItem(
+            id = "ra.978194965", type = "stations", name = "Apple Music 1", isLive = true,
+            showTitle = "The Zane Lowe Show", nextShow = "The Travis Mills Show",
+            nextShowStart = "2026-12-17T00:00:00Z", logoURL = "https://example.com/logo.jpg",
+        )
+        assertTrue(station.toShelfItem(handle)!!.nextLine.startsWith("Next: The Travis Mills Show, "))
+        assertEquals("https://example.com/logo.jpg", station.toShelfItem(handle)!!.logoUrl)
+        // The same programme running on is not a next show.
+        assertEquals("", station.copy(nextShow = "The Zane Lowe Show").toShelfItem(handle)!!.nextLine)
     }
 
     @Test

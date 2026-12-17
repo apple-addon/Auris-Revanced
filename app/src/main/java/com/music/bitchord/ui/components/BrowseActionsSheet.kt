@@ -24,7 +24,6 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.SwapVert
@@ -182,13 +181,6 @@ fun BrowseActionsSheet(
      */
     onAddToPlaylist: (() -> Unit)? = null,
     /**
-     * Shares the release's own YouTube Music link — the album/playlist
-     * counterpart to a track's own Share row in [SongActionsSheet]. Null for
-     * anything with no such link to share: an artist card, or a page built
-     * from something other than a real browse id (a Local Music grouping).
-     */
-    onShare: (() -> Unit)? = null,
-    /**
      * Set whenever [target] is a playlist, regardless of who owns it — pinning
      * doesn't touch the account, only what sits at the top of this device's
      * Library tab. Null everywhere else (albums, artists), where "pin" has
@@ -278,7 +270,7 @@ fun BrowseActionsSheet(
         TintedSheet(palette = palette, imageUrl = coverUrl.takeIf { pagePalette == null }, modifier = modifier) {
             BrowseActionsBody(
                 target, onPlayNext, onAddToQueue, Modifier, onPlay, onShuffle, onOpen, onDownloadAll,
-                onAddToPlaylist, onShare, isPinned, onTogglePin, isSavedVideo, onToggleSavedVideo,
+                onAddToPlaylist, isPinned, onTogglePin, isSavedVideo, onToggleSavedVideo,
                 musicActions, onRename, localCollection, onReorder, onCollaborate, onChangeCover,
                 onResetCover, onDelete, onDeleteDownload, menu, onRenameInSheet, renaming,
                 { renaming = it }, confirmingDelete, { confirmingDelete = it }, confirmingLocalDelete,
@@ -289,7 +281,7 @@ fun BrowseActionsSheet(
     } else {
         BrowseActionsBody(
             target, onPlayNext, onAddToQueue, modifier, onPlay, onShuffle, onOpen, onDownloadAll,
-            onAddToPlaylist, onShare, isPinned, onTogglePin, isSavedVideo, onToggleSavedVideo,
+            onAddToPlaylist, isPinned, onTogglePin, isSavedVideo, onToggleSavedVideo,
             musicActions, onRename, localCollection, onReorder, onCollaborate, onChangeCover,
             onResetCover, onDelete, onDeleteDownload, menu, onRenameInSheet, renaming,
             { renaming = it }, confirmingDelete, { confirmingDelete = it }, confirmingLocalDelete,
@@ -310,7 +302,6 @@ private fun BrowseActionsBody(
     onOpen: (() -> Unit)?,
     onDownloadAll: (() -> Unit)?,
     onAddToPlaylist: (() -> Unit)?,
-    onShare: (() -> Unit)?,
     isPinned: Boolean,
     onTogglePin: (() -> Unit)?,
     isSavedVideo: Boolean,
@@ -440,9 +431,6 @@ private fun BrowseActionsBody(
                     target.type.localizedOpenLabel(),
                     onClick = it,
                 )
-            }
-            onShare?.let {
-                ActionRow(Icons.Rounded.Share, stringResource(R.string.share), onClick = it)
             }
             onToggleSavedVideo?.let {
                 ActionRow(

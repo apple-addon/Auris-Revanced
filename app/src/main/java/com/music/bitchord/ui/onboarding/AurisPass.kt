@@ -230,7 +230,7 @@ private fun PassBody(name: String, serial: String, since: Int) {
             }
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "AURIS",
+                text = "APPIX",
                 color = Color.White.copy(alpha = 0.86f),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Black,

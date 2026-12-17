@@ -72,6 +72,7 @@ import com.music.bitchord.ui.reference.PawsBuiltInPresets
 import com.music.bitchord.ui.reference.PawsEqStore
 import com.music.bitchord.ui.reference.PawsEqMenuAction
 import com.music.bitchord.ui.reference.PawsEqScreen
+import com.music.bitchord.ui.reference.PawsPresetPopup
 import com.music.bitchord.ui.reference.PowerampEqLauncherTile
 import com.music.bitchord.ui.reference.PowerampEqState
 import com.music.bitchord.ui.reference.PowerampEqPage
@@ -99,6 +100,8 @@ fun AndroidAudioOutputProcessing(
     initialPowerampPage: PowerampEqPage = PowerampEqPage.EQUALIZER,
     editorOnly: Boolean = false,
     onEditorDismiss: (() -> Unit)? = null,
+    /** Set to show the hub's preset list alone, on this surface, in place of an editor. */
+    presetsGlass: Modifier? = null,
 ) {
     // Every way into the hub and Sound Character passes here.
     val member by com.music.bitchord.data.apple.AppleManifestLocator.membership.collectAsStateWithLifecycle()
@@ -106,7 +109,7 @@ fun AndroidAudioOutputProcessing(
     if (member == com.music.bitchord.data.apple.AppleManifestLocator.Access.NONE) {
         if (editorOnly) com.music.bitchord.ui.reference.PawsLockedScreen(onClose = { onEditorDismiss?.invoke() })
     } else {
-        AudioOutputProcessingContent(initialEditor, initialPowerampPage, editorOnly, onEditorDismiss)
+        AudioOutputProcessingContent(initialEditor, initialPowerampPage, editorOnly, onEditorDismiss, presetsGlass)
     }
 }
 
@@ -116,6 +119,7 @@ private fun AudioOutputProcessingContent(
     initialPowerampPage: PowerampEqPage,
     editorOnly: Boolean,
     onEditorDismiss: (() -> Unit)?,
+    presetsGlass: Modifier?,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -370,7 +374,7 @@ private fun AudioOutputProcessingContent(
         }
     }
 
-    fun applyPawsPreset(preset: AudioPreset) {
+    fun applyPawsPreset(preset: AudioPreset, onApplied: () -> Unit = {}) {
         when {
             preset.id == "mode:graphic" -> {
                 AppSettings.setPowerampEqState(poweramp.copy(parametricMode = false), "Graphic")
@@ -404,6 +408,7 @@ private fun AudioOutputProcessingContent(
                         if (loaded != null) {
                             AppSettings.setPowerampEqState(loaded.toPowerampHubState(poweramp), loaded.name)
                             powerampPresetId = preset.id
+                            onApplied()
                         } else {
                             toast("AutoEq preset could not be decoded")
                         }
@@ -426,10 +431,54 @@ private fun AudioOutputProcessingContent(
         }
     }
 
+    fun onPresetAction(action: ReferencePresetAction, preset: AudioPreset?) {
+        when (action) {
+            ReferencePresetAction.SHARE -> {
+                if (preset == null || preset.id == powerampPresetId) sharePoweramp()
+                else scope.launch {
+                    presetState(preset)?.let { s ->
+                        shareText(s.toPeqPreset(preset.name).let(PeqV1Codec::generateContent), "Share ${preset.name}")
+                    }
+                }
+            }
+            ReferencePresetAction.RENAME -> preset?.let { renameUserPreset = it.name }
+            ReferencePresetAction.DELETE -> preset?.takeIf { it.id.startsWith(PawsEqStore.USER_ID_PREFIX) }?.let {
+                PawsEqStore.deleteUserPreset(context, it.name)
+                userPresetNames = PawsEqStore.userPresetNames(context)
+            }
+            ReferencePresetAction.SAVE, ReferencePresetAction.DUPLICATE -> saveAsDialog = true
+            ReferencePresetAction.IMPORT -> import(OutputEditor.POWERAMP)
+            ReferencePresetAction.RESET -> restoreDefaultsDialog = true
+        }
+    }
+
     val neutralMseb = AudioPreset("neutral", "Neutral", setOf(AudioPresetTag.BUILT_IN))
     val userMseb = AudioPreset("user", mseb.presetName, setOf(AudioPresetTag.USER))
 
-    ProviderAudioTheme(provider = providerAxes.ui, surface = ProviderAudioSurface.EQ) {
+    if (presetsGlass != null) {
+        PawsPresetPopup(
+            presets = pawsPresets,
+            selectedPresetId = powerampPresetId.takeUnless { it == "user" }
+                ?: pawsPresets.firstOrNull { it.name == powerampPresetName }?.id,
+            responsePreviewFor = autoEqPreviewLoader,
+            onSelect = { preset ->
+                // Picking a preset is asking to hear it.
+                fun finish() {
+                    val now = AppSettings.powerampEqState.value
+                    if (!now.equEnabled) AppSettings.setPowerampEqState(now.copy(equEnabled = true))
+                    onEditorDismiss?.invoke()
+                }
+                // A headphone preset is read from the database first, and
+                // closing the list would drop that read.
+                val fromDatabase = autoEqPresetRowId(preset.id) != null
+                applyPawsPreset(preset, onApplied = ::finish)
+                if (!fromDatabase) finish()
+            },
+            onAction = ::onPresetAction,
+            onDismiss = { onEditorDismiss?.invoke() },
+            surface = presetsGlass,
+        )
+    } else ProviderAudioTheme(provider = providerAxes.ui, surface = ProviderAudioSurface.EQ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -502,27 +551,8 @@ private fun AudioOutputProcessingContent(
                                 PawsEqStore.saveUserPreset(context, snapshot.presetName, AppSettings.powerampEqState.value)
                             }
                         },
-                        onPresetSelected = ::applyPawsPreset,
-                        onPresetAction = { action, preset ->
-                            when (action) {
-                                ReferencePresetAction.SHARE -> {
-                                    if (preset == null || preset.id == powerampPresetId) sharePoweramp()
-                                    else scope.launch {
-                                        presetState(preset)?.let { s ->
-                                            shareText(s.toPeqPreset(preset.name).let(PeqV1Codec::generateContent), "Share ${preset.name}")
-                                        }
-                                    }
-                                }
-                                ReferencePresetAction.RENAME -> preset?.let { renameUserPreset = it.name }
-                                ReferencePresetAction.DELETE -> preset?.takeIf { it.id.startsWith(PawsEqStore.USER_ID_PREFIX) }?.let {
-                                    PawsEqStore.deleteUserPreset(context, it.name)
-                                    userPresetNames = PawsEqStore.userPresetNames(context)
-                                }
-                                ReferencePresetAction.SAVE, ReferencePresetAction.DUPLICATE -> saveAsDialog = true
-                                ReferencePresetAction.IMPORT -> import(OutputEditor.POWERAMP)
-                                ReferencePresetAction.RESET -> restoreDefaultsDialog = true
-                            }
-                        },
+                        onPresetSelected = { applyPawsPreset(it) },
+                        onPresetAction = ::onPresetAction,
                         onMenu = { action ->
                             when (action) {
                                 PawsEqMenuAction.SAVE_ASSIGN -> saveAsDialog = true

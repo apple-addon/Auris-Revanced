@@ -118,7 +118,6 @@ fun SetupWizard(
     var cellular by remember { mutableStateOf(AppSettings.audioQualityCellular.value) }
     var download by remember { mutableStateOf(AppSettings.downloadQuality.value) }
     var liquidGlass by remember { mutableStateOf(AppSettings.liquidGlass.value) }
-    var frosted by remember { mutableStateOf(AppSettings.glassPerformance.value) }
     // The glass strength the listener has settled on.
     //
     // It changes when the slider settles, not while it moves: a drag fires
@@ -134,6 +133,12 @@ fun SetupWizard(
     // where it started, so the restart only happens if the listener moved it.
     val providerAtEntry = remember { AppSettings.homeProvider.value }
     var provider by remember { mutableStateOf(providerAtEntry) }
+    // Apple Music is what a new install starts on, and what setup leaves it on
+    // unless another catalogue is picked here.
+    val appleAtEntry = remember {
+        AppSettings.providerAxes.value.ui == com.music.bitchord.data.settings.MusicProvider.APPLE
+    }
+    var apple by remember { mutableStateOf(appleAtEntry) }
     var picks by remember { mutableStateOf(OnboardingState.picks(context)) }
     var demo by remember { mutableStateOf<Song?>(null) }
     var ytSignedIn by remember { mutableStateOf(BitChordApplication.authStore.isSignedIn) }
@@ -229,14 +234,20 @@ fun SetupWizard(
     fun finish() {
         OnboardingState.savePicks(context, picks)
         OnboardingState.saveName(context, name)
-        AppSettings.setHomeProvider(provider)
+        when {
+            apple == appleAtEntry && provider == providerAtEntry -> Unit
+            apple -> AppSettings.setProviderCombination(com.music.bitchord.data.settings.ProviderCombination.APPLE)
+            provider == com.music.bitchord.data.settings.HomeProvider.SPOTIFY ->
+                AppSettings.setProviderCombination(com.music.bitchord.data.settings.ProviderCombination.SPOTIFY)
+            else -> AppSettings.setProviderCombination(com.music.bitchord.data.settings.ProviderCombination.YOUTUBE)
+        }
         OnboardingState.markCompleted(context)
         leave {
             onFinished()
             // Only when it moved, and only after the flow is gone: a catalogue
             // that changed re-trains Flow and Autoplay, which is a restart's
             // worth of work rather than something to attempt in place.
-            if (provider != providerAtEntry) {
+            if (apple != appleAtEntry || (!apple && provider != providerAtEntry)) {
                 scope.launch {
                     delay(RESTART_GRACE_MS)
                     AppRelaunch.relaunch(context)
@@ -354,8 +365,6 @@ fun SetupWizard(
                             palette = demoPalette,
                             liquidGlass = liquidGlass,
                             onLiquidGlass = { liquidGlass = it; AppSettings.setLiquidGlass(it) },
-                            frosted = frosted,
-                            onFrosted = { frosted = it; AppSettings.setGlassPerformance(it) },
                             intensity = intensity,
                             onIntensity = { intensity = it; AppSettings.setLiquidGlassIntensity(it) },
                             pace = pace.value,
@@ -364,7 +373,9 @@ fun SetupWizard(
                         ACCOUNT_STEP -> AccountStep(
                             state = SignInState(ytSignedIn, ytName, spotifyConnected),
                             provider = provider,
-                            onProvider = { provider = it },
+                            onProvider = { provider = it; apple = false },
+                            apple = apple,
+                            onApple = { apple = true },
                             onYouTube = { signIn = SignIn.YOUTUBE },
                             onSpotify = { signIn = SignIn.SPOTIFY },
                             footer = footer,
@@ -385,6 +396,7 @@ fun SetupWizard(
                             quality = wifi,
                             liquidGlass = liquidGlass,
                             provider = provider,
+                            apple = apple,
                             artists = picks.size,
                             footer = footer,
                         )

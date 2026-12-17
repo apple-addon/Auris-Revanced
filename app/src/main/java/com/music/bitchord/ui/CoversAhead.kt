@@ -4,6 +4,7 @@ import android.content.Context
 import coil3.SingletonImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import com.music.bitchord.data.apple.AppleSources
 import com.music.bitchord.data.apple.ReleaseLooks
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.ShelfItem
@@ -76,7 +77,13 @@ internal object CoversAhead {
         tallJob = scope.launch {
             delay(afterMs)
             val urls = browseIds.asSequence()
-                .mapNotNull { ReleaseLooks.of(it)?.takeIf { look -> look.heroIsEditorial } }
+                .mapNotNull { id ->
+                    val album = id?.startsWith(AppleSources.ALBUM_PREFIX) == true
+                    ReleaseLooks.of(id)?.takeIf { look ->
+                        look.heroIsEditorial &&
+                            ReleaseLooks.tallHeader(album, look.heroUrl, true, look.motionTallUrl)
+                    }
+                }
                 .mapNotNull { ReleaseLooks.smallTall(it.heroUrl) }
                 .distinct().take(TALL).toList()
             store(app, urls, TALL_AT_ONCE)

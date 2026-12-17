@@ -74,6 +74,8 @@ import kotlinx.coroutines.isActive
 fun AppleMusicVideoDialog(
     state: UiState<AppleMusicVideo>,
     onDismiss: () -> Unit,
+    /** More by the artist, and more like it. */
+    onOpenList: (TvListTarget) -> Unit = {},
 ) {
     // Back steps the video down to the player rather than ending it
     // (VideoSession); this full-screen window is only the first of its sizes.
@@ -120,6 +122,7 @@ fun AppleMusicVideoDialog(
                     video = state.data,
                     onDismiss = stepDown,
                     onClose = onDismiss,
+                    onMore = { onOpenList(TvListTarget.Video(state.data.id, state.data.title)) },
                 )
             }
         }
@@ -132,6 +135,7 @@ private fun MusicVideoPlayback(
     video: AppleMusicVideo,
     onDismiss: () -> Unit,
     onClose: () -> Unit,
+    onMore: () -> Unit,
 ) {
     var descriptor by remember(video.id) {
         mutableStateOf<UiState<AppleTvPlayback>?>(VideoSession.loadedPlayback(video.id)?.let { UiState.Success(it) })
@@ -202,6 +206,7 @@ private fun MusicVideoPlayback(
                 onDismiss = onDismiss,
                 onClose = onClose,
                 artist = artist,
+                onMore = onMore,
             )
         }
     }

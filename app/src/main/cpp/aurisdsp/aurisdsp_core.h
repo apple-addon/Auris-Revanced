@@ -106,6 +106,7 @@ public:
                         bool dither, int shaped);
 
 private:
+    long quantizeSample(double input, int channel, int bits, bool dither, int mode);
     struct Biquad {
         double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0;
         double z1[2] = {0.0, 0.0};
@@ -186,6 +187,8 @@ private:
 
     // Transient shaper state.
     double fastEnv_ = 0.0;
+    double fastEnvStep_ = 0.046;
+    double slowEnvStep_ = 0.0021;
     double slowEnv_ = 0.0;
     double transientAmount_ = 0.0;
     double targetTransient_ = 0.0;
@@ -233,14 +236,10 @@ private:
 
     // Dither error feedback and the white-noise history for the 2nd-order
     // high-pass dither filter.
-    double ditherErrorL_ = 0.0;
-    double ditherErrorR_ = 0.0;
-    double ditherError2L_ = 0.0;
-    double ditherError2R_ = 0.0;
-    double ditherNoise1L_ = 0.0;
-    double ditherNoise1R_ = 0.0;
-    double ditherNoise2L_ = 0.0;
-    double ditherNoise2R_ = 0.0;
+    static constexpr int kDitherTaps = 20;
+    std::array<std::array<double, kDitherTaps>, 2> ditherHistory_{};
+    std::array<double, 2> ditherNoise_{};
+    std::array<int, 2> ditherPosition_{};
     std::uint32_t ditherSeed_ = 0x12345678u;
 };
 

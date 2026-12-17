@@ -287,8 +287,11 @@ internal fun rememberPlayerArtwork(remoteArt: String?, artPx: Int): PlayerArtwor
         // A track with no artwork at all fails immediately and would fail
         // identically three more times: there is no request to make, so there is
         // nothing a second go could do differently.
-        if (artUrl == null || !art.failed || art.attempt >= ART_RETRIES) return@LaunchedEffect
-        delay(ART_RETRY_DELAY_MS)
+        if (artUrl == null || !art.failed) return@LaunchedEffect
+        // Quickly at first, then now and then for as long as the cover is
+        // wanted: giving up left it empty for the rest of a song, or of a live
+        // station, after one bad moment on the network.
+        delay(if (art.attempt < ART_RETRIES) ART_RETRY_DELAY_MS else ART_LATE_RETRY_MS)
         art.retry()
     }
     return art

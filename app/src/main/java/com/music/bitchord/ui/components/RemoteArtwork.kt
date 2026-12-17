@@ -18,13 +18,14 @@ import com.music.bitchord.data.remote.RemoteArtworkStore
  * every other row resolves synchronously to what it already had, so this is
  * safe to call from shared components like [SongRow] that draw every library
  * in the app. Keyed on the track id, so a recycled row re-resolves instead
- * of flashing a stranger's cover.
+ * of flashing a stranger's cover, and on the cover, which changes under one
+ * id while a live station goes from song to song.
  */
 @Composable
 fun rememberRemoteArtworkUrl(song: Song?): String? {
     val context = LocalContext.current
     val key = song?.videoId
-    var resolved by remember(key) { mutableStateOf(song?.thumbnailUrl) }
+    var resolved by remember(key, song?.thumbnailUrl) { mutableStateOf(song?.thumbnailUrl) }
     LaunchedEffect(key) {
         if (song != null && song.thumbnailUrl == null &&
             (song.videoId.startsWith("webdav:") || song.videoId.startsWith("smb:"))

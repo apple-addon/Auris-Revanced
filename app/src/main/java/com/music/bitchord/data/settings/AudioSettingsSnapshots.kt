@@ -32,6 +32,7 @@ import com.music.bitchord.ui.audiophile.ResamplerSettingsState
 import com.music.bitchord.ui.audiophile.ResamplerType
 import com.music.bitchord.ui.audiophile.normalized
 import com.music.bitchord.ui.reference.MsebState
+import com.music.bitchord.ui.reference.PowerampChannelMode
 import com.music.bitchord.ui.reference.PowerampEqBand
 import com.music.bitchord.ui.reference.PowerampEqDefaults
 import com.music.bitchord.ui.reference.PowerampEqState
@@ -57,7 +58,7 @@ private val snapshotJson = Json { ignoreUnknownKeys = true }
 internal fun encodePowerampEqSnapshot(state: PowerampEqState): String = snapshotJson.encodeToString(
     JsonObject.serializer(),
     JsonObject(
-        mapOf(
+        listOfNotNull(
             "v" to 2.json,
             "equ" to state.equEnabled.json,
             "tone" to state.toneEnabled.json,
@@ -66,15 +67,10 @@ internal fun encodePowerampEqSnapshot(state: PowerampEqState): String = snapshot
             "extended" to state.extendedRange.json,
             "parametric" to state.parametricMode.json,
             "preamp" to state.preampDb.json,
-            "bands" to JsonArray(state.normalized().bands.map { band ->
-                JsonObject(mapOf(
-                    "f" to band.frequencyHz.json,
-                    "g" to band.gainDb.json,
-                    "q" to band.q.json,
-                    "on" to band.enabled.json,
-                    "shape" to band.shape.name.json,
-                ))
-            }),
+            "bands" to bandsJson(state.normalized().bands),
+            "channel" to state.channelMode.name.json,
+            state.leftBands?.let { "left" to bandsJson(it) },
+            state.rightBands?.let { "right" to bandsJson(it) },
             "bass" to state.bassGain.json,
             "treble" to state.trebleGain.json,
             "balance" to state.balance.json,
@@ -105,9 +101,36 @@ internal fun encodePowerampEqSnapshot(state: PowerampEqState): String = snapshot
                     "mix" to reverb.mix.json,
                 ))
             },
-        ),
+        ).toMap(),
     ),
 )
+
+private fun bandsJson(bands: List<PowerampEqBand>): JsonArray =
+    JsonArray(bands.map { band ->
+                JsonObject(buildMap {
+                    put("f", band.frequencyHz.json)
+                    put("g", band.gainDb.json)
+                    put("q", band.q.json)
+                    put("on", band.enabled.json)
+                    put("shape", band.shape.name.json)
+                    if (band.colour != 0) put("colour", band.colour.json)
+                    if (band.locked) put("locked", band.locked.json)
+                })
+            })
+
+private fun JsonObject.bandList(key: String): List<PowerampEqBand>? =
+    array(key)?.take(PowerampEqDefaults.MAX_BAND_COUNT)?.mapIndexed { index, element ->
+            val band = element.jsonObject
+            PowerampEqBand(
+                frequencyHz = band.float("f", PowerampEqDefaults.frequenciesHz.getOrElse(index) { 1_000f }),
+                gainDb = band.float("g", 0f),
+                q = band.float("q", 1f),
+                enabled = band.boolean("on", true),
+                shape = band.enumValue("shape", PowerampFilterShape.PEAK),
+                colour = band.int("colour", 0),
+                locked = band.boolean("locked", false),
+            )
+        }
 
 internal fun decodePowerampEqSnapshot(encoded: String?): PowerampEqState = runCatching {
     val root = encoded?.jsonRoot() ?: return PowerampEqState()
@@ -124,16 +147,10 @@ internal fun decodePowerampEqSnapshot(encoded: String?): PowerampEqState = runCa
         extendedRange = root.boolean("extended", false),
         parametricMode = root.boolean("parametric", false),
         preampDb = root.float("preamp", 0f),
-        bands = root.array("bands")?.take(PowerampEqDefaults.MAX_BAND_COUNT)?.mapIndexed { index, element ->
-            val band = element.jsonObject
-            PowerampEqBand(
-                frequencyHz = band.float("f", PowerampEqDefaults.frequenciesHz[index]),
-                gainDb = band.float("g", 0f),
-                q = band.float("q", 1f),
-                enabled = band.boolean("on", true),
-                shape = band.enumValue("shape", PowerampFilterShape.PEAK),
-            )
-        } ?: PowerampEqDefaults.bands,
+        bands = root.bandList("bands") ?: PowerampEqDefaults.bands,
+        channelMode = root.enumValue("channel", PowerampChannelMode.L_PLUS_R),
+        leftBands = root.bandList("left"),
+        rightBands = root.bandList("right"),
         bassGain = toneGain("bass"),
         trebleGain = toneGain("treble"),
         balance = root.float("balance", 0f),

@@ -124,6 +124,7 @@ fun AppleTvPlusScreen(
         return
     }
     val focusManager = LocalFocusManager.current
+    LeaveFieldBehindPages(focusManager)
     val searching = query.isNotBlank()
     val state = if (searching) results else home
 
@@ -255,6 +256,7 @@ fun AppleTvPlusScreen(
 @Composable
 fun TvCatalogueSearchField(query: String, onQueryChange: (String) -> Unit) {
     val focusManager = LocalFocusManager.current
+    LeaveFieldBehindPages(focusManager)
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -1035,3 +1037,10 @@ private fun TvPlusCollectionPage(
 
 /** A room shelf's identity: Apple's id, or its title where the id is blank. */
 private fun shelfKey(shelf: AppleTvPlusShelf): String = shelf.id.ifBlank { shelf.title }
+
+/** A title opened over the field: coming back must not bring the keyboard up again. */
+@Composable
+private fun LeaveFieldBehindPages(focusManager: androidx.compose.ui.focus.FocusManager) {
+    val inFront = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    androidx.compose.runtime.LaunchedEffect(inFront) { if (!inFront) focusManager.clearFocus() }
+}

@@ -94,10 +94,9 @@ void Engine::resetState() {
     balance_ = targetBalance_ = 0.0;
     transientAmount_ = targetTransient_ = 0.0;
     limiterGain_ = 1.0;
-    ditherErrorL_ = ditherErrorR_ = 0.0;
-    ditherError2L_ = ditherError2R_ = 0.0;
-    ditherNoise1L_ = ditherNoise1R_ = 0.0;
-    ditherNoise2L_ = ditherNoise2R_ = 0.0;
+    for (auto &history : ditherHistory_) history.fill(0.0);
+    ditherNoise_.fill(0.0);
+    ditherPosition_.fill(0);
     // Effect targets survive a seek; the current values slide back to them
     // instead of jumping, so a flush cannot click either.
     monoAmount_ = 0.0;
@@ -167,6 +166,10 @@ void Engine::applyConfig(const Config &config) {
     }
     computeBandCoefficients();
 
+    // The transient detector's speed as tuned at 48 kHz, kept in time rather
+    // than in samples, so the knob sounds the same at every rate.
+    fastEnvStep_ = 1.0 - std::pow(1.0 - 0.046, 48000.0 / sampleRate_);
+    slowEnvStep_ = 1.0 - std::pow(1.0 - 0.0021, 48000.0 / sampleRate_);
     compAttack_ = onePoleCoefficient(config.compressorAttackMs / 1000.0, sampleRate_);
     compRelease_ = onePoleCoefficient(config.compressorReleaseMs / 1000.0, sampleRate_);
     limiterRelease_ = onePoleCoefficient(0.100, sampleRate_);
@@ -405,8 +408,8 @@ void Engine::processSample(double &left, double &right) {
 
     if (std::abs(transientAmount_) > 1.0e-5) {
         const double envelope = std::max(std::abs(left), std::abs(right));
-        fastEnv_ += (envelope - fastEnv_) * 0.046;   // ~1.5 ms at 48 kHz
-        slowEnv_ += (envelope - slowEnv_) * 0.0021;  // ~35 ms at 48 kHz
+        fastEnv_ += (envelope - fastEnv_) * fastEnvStep_;
+        slowEnv_ += (envelope - slowEnv_) * slowEnvStep_;
         const double transient = clamp(fastEnv_ - slowEnv_, 0.0, 1.0);
         const double gain = clamp(1.0 + transientAmount_ * transient * 30.0, 0.2, 4.0);
         left *= gain;
@@ -781,7 +784,7 @@ bool Engine::resample(const float *input, int inputFrames, double inputRate,
         return true;
     }
     soxr_quality_spec_t quality = soxr_quality_spec(
-        SOXR_VHQ, phase == 1 ? SOXR_MINIMUM_PHASE : 0);
+        SOXR_VHQ | (phase == 1 ? SOXR_MINIMUM_PHASE : SOXR_LINEAR_PHASE), 0);
     quality.passband_end =
         static_cast<double>(std::clamp(cutoffPermille, 800, 997)) / 1000.0;
     quality.stopband_begin = 1.0;
@@ -796,93 +799,89 @@ bool Engine::resample(const float *input, int inputFrames, double inputRate,
     return true;
 }
 
+namespace {
+
+// Noise-shaping filters, as error-feedback coefficients (the noise transfer
+// function is 1 - sum c[k] z^-(k+1)). F-weighted, modified E-weighted and
+// improved E-weighted: Lipshitz, Vanderkooy and Wannamaker, "Minimally
+// Audible Noise Shaping" (JAES 1991). Shibata: the 44.1 kHz filter from SSRC.
+constexpr double kShapeF[] = {2.412, -3.37, 3.937, -4.174, 3.353, -2.205, 1.281, -0.569, 0.0847};
+constexpr double kShapeModifiedE[] = {1.662, -1.263, 0.4827, -0.2913, 0.1268, -0.1124, 0.03252, -0.01265, -0.03524};
+constexpr double kShapeImprovedE[] = {2.847, -4.685, 6.214, -7.184, 6.639, -5.032, 3.263, -1.632, 0.4191};
+constexpr double kShapeShibata[] = {2.6773197650909424, -4.830892562866211, 6.570110321044922, -7.4572014808654785, 6.726327419281006, -4.848165035247803, 2.0412089824676514, 0.7006359100341797, -2.95375657081604, 4.080038547515869, -4.184521675109863, 3.331181287765503, -2.117992639541626, 0.879302978515625, -0.031759146600961685, -0.4238278865814209, 0.4788210391998291, -0.35490813851356506, 0.1749683916568756, -0.06090816855430603};
+// Those curves belong to 44.1/48 kHz. Above that there is room past hearing,
+// so a plain second-order shape moves the noise up there instead.
+constexpr double kShapeHighRate[] = {2.0, -1.0};
+
+}  // namespace
+
+/**
+ * One sample to a [bits]-deep integer. [mode] is the listener's dither:
+ * 0 triangular, 1 triangular high-pass, 2 Shibata, 3 rectangular,
+ * 4 rectangular high-pass, 5 F-weighted, 6 modified E-weighted,
+ * 7 improved E-weighted.
+ */
+long Engine::quantizeSample(double input, int channel, int bits, bool dither, int mode) {
+    const double scale = static_cast<double>(1L << (bits - 1));
+    double wanted = input * scale;
+    double noise = 0.0;
+    const double *shape = nullptr;
+    int order = 0;
+    if (dither) {
+        const auto uniform = [this]() {
+            ditherSeed_ = ditherSeed_ * 1664525u + 1013904223u;
+            return static_cast<double>(ditherSeed_) / 4294967296.0 - 0.5;
+        };
+        const double fresh = uniform();
+        double &previous = ditherNoise_[channel];
+        switch (mode) {
+            case 3: noise = fresh; break;
+            case 4: noise = 0.5 * (fresh - previous); break;
+            case 1: noise = fresh - previous; break;
+            default: noise = fresh + uniform(); break;
+        }
+        previous = fresh;
+        const bool highRate = sampleRate_ > 50000.0;
+        const auto use = [&](const double *filter, int length) {
+            shape = highRate ? kShapeHighRate : filter;
+            order = highRate ? 2 : length;
+        };
+        if (mode == 2) use(kShapeShibata, 20);
+        else if (mode == 5) use(kShapeF, 9);
+        else if (mode == 6) use(kShapeModifiedE, 9);
+        else if (mode == 7) use(kShapeImprovedE, 9);
+    }
+    auto &history = ditherHistory_[channel];
+    int &position = ditherPosition_[channel];
+    for (int k = 0; k < order; ++k) {
+        wanted -= shape[k] * history[(position - 1 - k + kDitherTaps) % kDitherTaps];
+    }
+    const double low = -scale;
+    const double high = scale - 1.0;
+    const long quantized = std::lround(clamp(wanted + noise, low, high));
+    // A clipped sample would feed a huge error back; the loop keeps to the
+    // size an honest rounding error can have.
+    history[position] = order > 0 ? clamp(static_cast<double>(quantized) - wanted, -2.0, 2.0) : 0.0;
+    position = (position + 1) % kDitherTaps;
+    return quantized;
+}
+
 void Engine::processToInt16(const float *input, int frames, int16_t *output,
                             bool dither, int shaped) {
     if (!input || !output) return;
-    for (int frame = 0; frame < frames; ++frame) {
-        for (int channel = 0; channel < channels_; ++channel) {
-            double value = input[frame * channels_ + channel];
-            double shapedNoise = 0.0;
-            if (dither) {
-                const std::uint32_t r1 = ditherSeed_ = ditherSeed_ * 1664525u + 1013904223u;
-                const std::uint32_t r2 = ditherSeed_ = ditherSeed_ * 1664525u + 1013904223u;
-                double white = (static_cast<double>(r1) / 4294967296.0 -
-                                static_cast<double>(r2) / 4294967296.0) / 32768.0;
-                if (shaped >= 2) {
-                    // 2nd-order high-pass on the TPDF noise plus a 2nd-order
-                    // error-feedback loop. Measured on a -90 dBFS 1 kHz sine
-                    // this drops the 1-5 kHz floor by >14 dB versus TPDF and
-                    // moves that energy above 14 kHz.
-                    const double n1 = channel == 0 ? ditherNoise1L_ : ditherNoise1R_;
-                    const double n2 = channel == 0 ? ditherNoise2L_ : ditherNoise2R_;
-                    shapedNoise = white - 2.0 * n1 + n2;
-                    if (channel == 0) {
-                        ditherNoise2L_ = n1;
-                        ditherNoise1L_ = white;
-                    } else {
-                        ditherNoise2R_ = n1;
-                        ditherNoise1R_ = white;
-                    }
-                    const double e1 = channel == 0 ? ditherErrorL_ : ditherErrorR_;
-                    const double e2 = channel == 0 ? ditherError2L_ : ditherError2R_;
-                    shapedNoise += 1.75 * e1 - 1.0 * e2;
-                } else if (shaped == 1) {
-                    // First-order high-pass plus error feedback for the
-                    // F/E-weighted and high-pass modes.
-                    const double n1 = channel == 0 ? ditherNoise1L_ : ditherNoise1R_;
-                    shapedNoise = white - n1;
-                    if (channel == 0) ditherNoise1L_ = white;
-                    else ditherNoise1R_ = white;
-                    const double e1 = channel == 0 ? ditherErrorL_ : ditherErrorR_;
-                    shapedNoise += e1;
-                } else {
-                    shapedNoise = white;
-                }
-            }
-            value = clamp(value + shapedNoise, -1.0, 1.0);
-            const long quantized = std::lround(value * 32767.0);
-            output[frame * channels_ + channel] = static_cast<int16_t>(quantized);
-            const double reconstructed = static_cast<double>(quantized) / 32767.0;
-            const double error = value - reconstructed;
-            if (channel == 0) {
-                ditherError2L_ = ditherErrorL_;
-                ditherErrorL_ = error;
-            } else {
-                ditherError2R_ = ditherErrorR_;
-                ditherErrorR_ = error;
-            }
-        }
+    for (int i = 0; i < frames * channels_; ++i) {
+        output[i] = static_cast<int16_t>(quantizeSample(input[i], i % channels_, 16, dither, shaped));
     }
 }
 
 void Engine::processToInt24(const float *input, int frames, uint8_t *output,
                             bool dither, int shaped) {
     if (!input || !output) return;
-    for (int frame = 0; frame < frames; ++frame) {
-        for (int channel = 0; channel < channels_; ++channel) {
-            double value = input[frame * channels_ + channel];
-            double noise = 0.0;
-            if (dither) {
-                const std::uint32_t r1 = ditherSeed_ = ditherSeed_ * 1664525u + 1013904223u;
-                const std::uint32_t r2 = ditherSeed_ = ditherSeed_ * 1664525u + 1013904223u;
-                const double tpdf = (static_cast<double>(r1) / 4294967296.0 -
-                                     static_cast<double>(r2) / 4294967296.0);
-                noise = tpdf / 8388608.0;
-                if (shaped) {
-                    const double error = channel == 0 ? ditherErrorL_ : ditherErrorR_;
-                    noise -= error * (shaped >= 2 ? 0.7 : 0.45);
-                }
-            }
-            value = clamp(value + noise, -1.0, 1.0);
-            const int32_t quantized = static_cast<int32_t>(std::lround(value * 8388607.0));
-            output[(frame * channels_ + channel) * 3] = static_cast<uint8_t>(quantized & 0xff);
-            output[(frame * channels_ + channel) * 3 + 1] = static_cast<uint8_t>((quantized >> 8) & 0xff);
-            output[(frame * channels_ + channel) * 3 + 2] = static_cast<uint8_t>((quantized >> 16) & 0xff);
-            const double reconstructed = static_cast<double>(quantized) / 8388607.0;
-            const double error = value - reconstructed;
-            if (channel == 0) ditherErrorL_ = error;
-            else ditherErrorR_ = error;
-        }
+    for (int i = 0; i < frames * channels_; ++i) {
+        const long quantized = quantizeSample(input[i], i % channels_, 24, dither, shaped);
+        output[i * 3] = static_cast<uint8_t>(quantized & 0xff);
+        output[i * 3 + 1] = static_cast<uint8_t>((quantized >> 8) & 0xff);
+        output[i * 3 + 2] = static_cast<uint8_t>((quantized >> 16) & 0xff);
     }
 }
 

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <jni.h>
 
 #include <cmath>
@@ -184,12 +185,16 @@ struct SoxrStream {
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_music_bitchord_playback_audio_AurisDspNative_nativeResamplerCreate(
         JNIEnv *, jobject, jint inRate, jint outRate, jint channels,
-        jint cutoffPermille, jboolean minimumPhase, jboolean steep) {
+        jint cutoffPermille, jint phase, jboolean steep) {
     if (inRate <= 0 || outRate <= 0 || channels < 1 || channels > 2) return 0;
+    // Phase and steepness belong to the recipe, the first argument. In the
+    // second (flags) the same numbers mean double precision and variable rate.
     soxr_quality_spec_t quality = soxr_quality_spec(
-        SOXR_VHQ, (minimumPhase ? SOXR_MINIMUM_PHASE : 0) |
-                      (steep ? SOXR_STEEP_FILTER : 0));
-    quality.passband_end = static_cast<double>(std::clamp<int>(cutoffPermille, 800, 997)) / 1000.0;
+        SOXR_VHQ | (phase == 1 ? SOXR_MINIMUM_PHASE : phase == 2 ? SOXR_INTERMEDIATE_PHASE : SOXR_LINEAR_PHASE) |
+            (steep ? SOXR_STEEP_FILTER : 0), 0);
+    // Steep is soxr's own pass band, which the cutoff may widen but not undo.
+    const double cutoff = static_cast<double>(std::clamp<int>(cutoffPermille, 800, 997)) / 1000.0;
+    quality.passband_end = steep ? std::max(cutoff, quality.passband_end) : cutoff;
     quality.stopband_begin = 1.0;
     soxr_io_spec_t io = soxr_io_spec(SOXR_FLOAT32_I, SOXR_FLOAT32_I);
     soxr_error_t error = nullptr;

@@ -36,7 +36,7 @@ class DsdRemasterSelfTest : BroadcastReceiver() {
             val input = FloatArray(chunk * 2) { i -> (0.5 * sin(2 * PI * 1000.0 * (i / 2) / src)).toFloat() }
             val out = FloatArray((chunk * mid / src + 512) * 2)
             val res = AurisDspResampler()
-            res.configure(src, mid, 2, cut, false)
+            res.configure(src, mid, 2, cut, 0)
             val t0 = SystemClock.elapsedRealtimeNanos()
             repeat(100) { res.process(input, chunk, out, chunk * mid / src + 512, 2) }
             val ms = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6
@@ -55,7 +55,7 @@ class DsdRemasterSelfTest : BroadcastReceiver() {
         val amp = 0.5 // -6 dBFS
         val input = FloatArray(frames * 2) { i -> (amp * sin(2 * PI * 1000.0 * (i / 2) / src)).toFloat() }
         val res = AurisDspResampler()
-        res.configure(src, mid, 2, 99.7f, false)
+        res.configure(src, mid, 2, 99.7f, 0)
         val midBuf = FloatArray((frames * 8 + 4096) * 2)
         val tr = SystemClock.elapsedRealtimeNanos()
         val produced = res.process(input, frames, midBuf, frames * 8 + 4096, 2)

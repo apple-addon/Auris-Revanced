@@ -2,7 +2,6 @@ package com.music.bitchord.ui.player
 
 import android.content.Context
 import android.database.ContentObserver
-import android.media.AudioFormat
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
@@ -408,13 +407,8 @@ private fun AudioOutputStatus.Snapshot.toOutputFormat(): OutputFormatUi {
         "$encoding · ${"%.1f".format(Locale.ROOT, rate / 1000f).removeSuffix(".0")} kHz"
     }
     // What the route is *capable* of, read off the negotiated AudioTrack.
-    val carriesHiRes = when (actualEncoding) {
-        AudioFormat.ENCODING_PCM_24BIT_PACKED,
-        AudioFormat.ENCODING_PCM_32BIT,
-        AudioFormat.ENCODING_PCM_FLOAT,
-        -> true
-        else -> (actualSampleRateHz ?: 0) > 48_000
-    }
+    // Hi-Res is a matter of rate, as in [NerdStats.Snapshot.isHiRes].
+    val carriesHiRes = (actualSampleRateHz ?: 0) > 48_000
     return OutputFormatUi(summary = summary, carriesHiRes = carriesHiRes)
 }
 

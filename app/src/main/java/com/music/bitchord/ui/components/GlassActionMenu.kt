@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,7 +57,6 @@ import com.music.bitchord.ui.utils.containSheetGestures
  * The content is the caller's; see `SongActionsSheet` with
  * [SongActionsPresentation.Glass] for the rows.
  */
-@OptIn(dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi::class)
 @Composable
 fun GlassActionMenu(
     /** The button's bounds, in the coordinate space of this composable's root. */
@@ -71,8 +71,10 @@ fun GlassActionMenu(
      * this is zero there unless the panel is still settling.
      */
     hostOffsetInWindow: IntOffset = IntOffset.Zero,
-    /** The page to blur behind the menu, as a held item's menu does. Null only dims it. */
-    blurBehind: dev.chrisbanes.haze.HazeState? = null,
+    /** Over a page, whose moving covers the glass can only show as stills. */
+    overPage: Boolean = false,
+    /** Whose gradient the menu stands on where there is no glass. */
+    coverUrl: String? = null,
     /** The rows. The panel is bounded to the room beside the button; the rows bring their own scroll. */
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -110,7 +112,7 @@ fun GlassActionMenu(
     // The same plate and hairline as the held menu, so the two read as one
     // material in the two places it appears.
     val plate = (if (dark) Color.Black else Color.White).copy(
-        alpha = if (reduceDynamicBlur) 0.85f else if (dark) 0.78f else 0.85f,
+        alpha = 0.96f,
     )
     val hairline = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
     val shape = RoundedCornerShape(MENU_RADIUS)
@@ -132,28 +134,12 @@ fun GlassActionMenu(
             // of the player sheet underneath.
             .containSheetGestures(),
     ) {
-        if (blurBehind != null) {
-            com.music.bitchord.ui.HoldMotionCovers()
-            if (!reduceDynamicBlur) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .optimizedHazeEffect(
-                            state = blurBehind,
-                            style = dev.chrisbanes.haze.materials.HazeMaterials.ultraThin(
-                                MaterialTheme.colorScheme.background,
-                            ),
-                        ) {
-                            alpha = progress.value.coerceIn(0f, 1f)
-                        },
-                )
-            }
-        }
-        // The page, pushed back just enough to say the rest is not the menu.
+        // Only the pane is glass: the page around it stays as it is, neither
+        // blurred nor dimmed (2026-12-17, user).
+        if (overPage && heldMenuUsesGlass(reduceDynamicBlur)) com.music.bitchord.ui.HoldMotionCovers()
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = if (dark) 0.30f else 0.10f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -161,7 +147,7 @@ fun GlassActionMenu(
                 ),
         )
 
-        Column(
+        Box(
             Modifier
                 // Measured and placed in one pass. The side and the height cap
                 // come from the room around the button alone, so nothing here
@@ -240,15 +226,15 @@ fun GlassActionMenu(
                 // The exact surface the held menu uses; glass comes from the
                 // app's pooled backdrop, the same one the nav bar and the
                 // long-press menu sample.
-                .heldMenuSurface(shape, plate, hairline, reduceDynamicBlur)
+                .heldMenuSurface(shape, plate, hairline, reduceDynamicBlur),
                 // No verticalScroll here: the rows bring their own (see
                 // SongActionsPresentation.Glass), and a scrollable inside a
                 // scrollable is measured with infinite height and crashes.
                 // The panel is bounded by heightIn above, which is what lets
                 // the rows' own scroll work.
-                .padding(vertical = 6.dp),
-            content = content,
-        )
+        ) {
+            MenuGround(coverUrl, Modifier.fillMaxWidth().padding(vertical = 6.dp), content = content)
+        }
     }
 }
 

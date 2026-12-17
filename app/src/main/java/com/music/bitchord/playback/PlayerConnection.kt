@@ -957,7 +957,32 @@ private fun Song.matchQuery(): String = buildString {
  */
 internal fun preferLocalFile(hasLocalFile: Boolean): Boolean = hasLocalFile
 
-fun Song.toMediaItem(parentBrowseId: String? = null, playLocalFile: Boolean = true): MediaItem {
+fun Song.toMediaItem(parentBrowseId: String? = null, playLocalFile: Boolean = true): MediaItem =
+    withStationAddress().buildMediaItem(parentBrowseId, playLocalFile)
+
+/**
+ * A station or episode kept by its id alone (a playlist on this phone, the
+ * queue's History) with the stream address that id has on the addon. Without
+ * it the row would be looked up as a song called like the station.
+ */
+private fun Song.withStationAddress(): Song {
+    if (liveStreamUrl != null) return this
+    val (configId, id) = SourceRegistry.parseTrackKey(videoId) ?: return this
+    if (!id.startsWith("ra.")) return this
+    val baseUrl = SourceRegistry.configs.value.firstOrNull { it.id == configId }?.baseUrl ?: return this
+    return copy(
+        liveStreamUrl = com.music.bitchord.data.apple.playlistUrl(baseUrl, id),
+        radioName = radioName ?: title,
+        // Rows kept before 2026-12-17 don't say which they are; a dated line is an episode's.
+        radioKind = radioKind ?: if (" · " in artist) {
+            com.music.bitchord.data.model.RADIO_KIND_EPISODE
+        } else {
+            com.music.bitchord.data.model.RADIO_KIND_LIVE
+        },
+    )
+}
+
+private fun Song.buildMediaItem(parentBrowseId: String?, playLocalFile: Boolean): MediaItem {
     val sourceTrack = SourceRegistry.parseTrackKey(videoId)
     // A row from search or a playlist carries no file of its own, but the track
     // may still be on disk from a download — see [Downloads.saved].

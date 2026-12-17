@@ -87,14 +87,29 @@ object ReleaseLooks {
             of(browseId)?.colourless == true
 
     /**
-     * A playlist nothing is known about yet. It may turn out to have the tall
-     * moving header, so its square cover waits for the answer. A listener's
-     * shared playlist (pl.u-) never has one.
+     * An album or playlist nothing is known about yet. It may turn out to
+     * have the tall header, so its square cover waits for the answer. A
+     * listener's shared playlist (pl.u-) never has one.
      */
     fun headerUnknown(browseId: String): Boolean =
-        browseId.startsWith(AppleSources.CPAGE_PREFIX + "pl.") &&
-            !browseId.startsWith(AppleSources.CPAGE_PREFIX + "pl.u-") &&
-            of(browseId) == null
+        (
+            browseId.startsWith(AppleSources.ALBUM_PREFIX) ||
+                browseId.startsWith(AppleSources.CPAGE_PREFIX + "pl.") &&
+                !browseId.startsWith(AppleSources.CPAGE_PREFIX + "pl.u-")
+            ) && of(browseId) == null
+
+    /**
+     * Whether a page's header is the full-width 3:4 one. Apple's rule: the
+     * release has a tall clip, or a tall picture made for its page. Every
+     * album also has a `superHeroTall` (crop code SHT), which is only its
+     * square cover stretched by a machine for shelf cards; Apple's album page
+     * shows the plain cover then.
+     */
+    fun tallHeader(album: Boolean, heroUrl: String?, heroIsEditorial: Boolean, motionTallUrl: String?): Boolean =
+        motionTallUrl != null ||
+            heroIsEditorial && heroUrl != null && !(album && CARD_CROP.containsMatchIn(heroUrl))
+
+    private val CARD_CROP = Regex("""/\d+x\d+SHT\.""")
 
     private val FULL_TALL = Regex("""/1200x1600(?=[a-z]{0,3}\.(?:jpg|jpeg|png|webp)(?:$|\?))""")
 

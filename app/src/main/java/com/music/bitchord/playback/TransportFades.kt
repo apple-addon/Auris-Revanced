@@ -18,6 +18,7 @@ import com.music.bitchord.ui.audiophile.ManualTrackChangeFading
  *   and fades the new one in. "Short crossfade" uses the short manual
  *   length, "Crossfade" the crossfade length, each split between the two
  *   halves.
+ * - Fade on Seek fades out, jumps, and fades in again.
  *
  * Never in Pure Bit Perfect: any gain would change the untouched PCM. Ramps
  * end on [level], the duck gain, so a fade does not cancel a duck.
@@ -27,6 +28,8 @@ internal class TransportFades(
     private val level: () -> Float,
     /** A listener's pause/stop: cancels anything waiting to resume (Silence Between Tracks). */
     private val onPauseRequested: () -> Unit = {},
+    /** How much already-faded sound the output still has to play, in ms. */
+    private val tailMs: () -> Int = { 0 },
 ) {
     private val main = Handler(Looper.getMainLooper())
     private var generation = 0
@@ -48,17 +51,41 @@ internal class TransportFades(
         main.removeCallbacksAndMessages(null)
     }
 
-    private fun ramp(player: Player, from: Float, to: Float, ms: Int, then: (() -> Unit)? = null) {
+    /**
+     * [whenPlaying]: the fade-in of a new position or song starts with its
+     * sound. Counted from the tap, a song that loads for a second would come
+     * in at full level.
+     */
+    private fun ramp(
+        player: Player,
+        from: Float,
+        to: Float,
+        ms: Int,
+        whenPlaying: Boolean = false,
+        then: (() -> Unit)? = null,
+    ) {
         cancel()
         val token = generation
-        val start = SystemClock.uptimeMillis()
+        var start = SystemClock.uptimeMillis()
+        val giveUp = start + 15_000
         val tick = object : Runnable {
             override fun run() {
                 if (token != generation) return
+                if (whenPlaying && !player.isPlaying && player.playWhenReady &&
+                    player.playbackState == Player.STATE_BUFFERING && SystemClock.uptimeMillis() < giveUp
+                ) {
+                    start = SystemClock.uptimeMillis()
+                }
                 val t = ((SystemClock.uptimeMillis() - start).toFloat() / ms.coerceAtLeast(1)).coerceIn(0f, 1f)
                 player.volume = from + (to - from) * t
                 if (t >= 1f) {
-                    then?.invoke()
+                    // The DAC still holds the end of the fade: cut after it.
+                    val tail = if (then != null && to < from) tailMs() else 0
+                    if (tail > 0) {
+                        main.postDelayed({ if (token == generation) then?.invoke() }, tail.toLong())
+                    } else {
+                        then?.invoke()
+                    }
                 } else {
                     main.postDelayed(this, 8)
                 }
@@ -67,9 +94,47 @@ internal class TransportFades(
         tick.run()
     }
 
+    /** A seek waiting for its fade-out: where to, in which song. */
+    private class PendingSeek(val player: Player, val item: Any?, var positionMs: Long)
+    private var pendingSeek: PendingSeek? = null
+
+    /** The position the listener has already chosen, while the fade to it runs. */
+    fun seekTargetMs(): Long? = pendingSeek?.positionMs
+
+    private fun runPendingSeek() {
+        val seek = pendingSeek ?: return
+        pendingSeek = null
+        if (seek.player.currentMediaItem === seek.item || seek.player.currentMediaItem == seek.item) {
+            seek.player.seekTo(seek.positionMs)
+        }
+    }
+
+    /** A seek in the playing song through Fade on Seek: out, jump, and in again. */
+    fun seek(player: Player, positionMs: Long) {
+        pendingSeek?.let { waiting ->
+            if (waiting.player === player) {
+                waiting.positionMs = positionMs
+                return
+            }
+        }
+        val s = settings()
+        if (pure() || !s.fadeOnSeek || s.seekFadeLengthMs <= 0 || !player.isPlaying ||
+            pendingStop != null || fadingOutForChange
+        ) {
+            player.seekTo(positionMs)
+            return
+        }
+        pendingSeek = PendingSeek(player, player.currentMediaItem, positionMs)
+        ramp(player, player.volume, 0f, s.seekFadeLengthMs) {
+            runPendingSeek()
+            ramp(player, 0f, level(), s.seekFadeLengthMs, whenPlaying = true)
+        }
+    }
+
     /** Pause/stop through a fade; returns false when the caller should act at once. */
     fun fadeOutThen(player: Player, action: () -> Unit): Boolean {
         onPauseRequested()
+        runPendingSeek()
         val s = settings()
         if (pure() || !s.fadeOnPlayPauseStop || !player.isPlaying) {
             cancel()
@@ -81,7 +146,7 @@ internal class TransportFades(
             // Ready for the next play at the listener's level.
             player.volume = level()
         }
-        ramp(player, player.volume, 0f, s.playPauseStopFadeLengthMs, stop)
+        ramp(player, player.volume, 0f, s.playPauseStopFadeLengthMs, then = stop)
         pendingStop = stop
         return true
     }
@@ -89,6 +154,7 @@ internal class TransportFades(
     /** Called just before play(): starts silent so the play fades in. */
     fun beforePlay(player: Player) {
         pendingStop = null
+        runPendingSeek()
         val s = settings()
         if (pure() || !s.fadeOnPlayPauseStop || player.isPlaying) {
             cancel()
@@ -108,6 +174,7 @@ internal class TransportFades(
 
     /** Runs a listener's track change through Manual Track Change Fading. */
     fun manualChange(player: Player, change: () -> Unit) {
+        pendingSeek = null
         // Skipping during a pause fade: the pause lands now, and the new
         // track waits paused, as it would have after the fade.
         pendingStop?.let { stop ->
@@ -134,14 +201,14 @@ internal class TransportFades(
             cancel()
             fadingOutForChange = false
             change()
-            ramp(player, 0f, level(), half)
+            ramp(player, 0f, level(), half, whenPlaying = true)
             return
         }
         fadingOutForChange = true
         ramp(player, player.volume, 0f, minOf(half, SKIP_CUT_MS)) {
             fadingOutForChange = false
             change()
-            ramp(player, 0f, level(), half)
+            ramp(player, 0f, level(), half, whenPlaying = true)
         }
     }
 

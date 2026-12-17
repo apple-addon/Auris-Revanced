@@ -209,6 +209,10 @@
     <string name="show_nerd_stats">הצגת נתונים לחנונים</string>
     <string name="show_nerd_stats_subtitle">קודק, קצב סיביות ותדר דגימה בנגן</string>
     <string name="theme">ערכת נושא</string>
+    <string name="accent_colour">צבע הדגשה</string>
+    <string name="accent_colour_subtitle">מתגים, קישורים ופריטים נבחרים</string>
+    <string name="accent_blue">כחול</string>
+    <string name="accent_red">אדום</string>
     <string name="reduce_animation">הפחתת אנימציה</string>
     <string name="reduce_animation_subtitle">מקפיא את הגרדיאנט של הנגן הראשי במקום לתת לו לנוע</string>
     <string name="reduce_dynamic_blur">הפחתת טשטוש דינמי</string>
@@ -900,7 +904,6 @@
 
     <string name="profiles">פרופילים</string>
 
-    <string name="radio_started">רדיו %1$s הופעל</string>
 
     <string name="revert_to_original">שחזר למקור</string>
 
@@ -990,6 +993,7 @@
 
     <string name="sort_date_added_toggle">תאריך הוספה</string>
 
+    <string name="sort_my_order">הסדר שלי</string>
     <string name="sort_default">סדר ברירת מחדל</string>
 
     <string name="sort_library">מיין</string>
@@ -1002,7 +1006,6 @@
 
     <string name="source_unrecognised">Appix לא זיהה את הקישור הזה</string>
 
-    <string name="start_radio">הפעל רדיו</string>
 
     <string name="subscribe">הירשם כמנוי</string>
 
@@ -1418,8 +1421,6 @@
     <string name="seamless_quality_upgrades_subtitle">Blend into lossless when a better copy of the playing song is found</string>
     <string name="enable_seamless_upgrades_title">Enable seamless quality upgrades?</string>
     <string name="enable_seamless_upgrades_confirmation">Appix will start the better copy on a second decoder and blend the last two seconds instead of briefly pausing. If the two recordings come from different masters, the overlap can sound doubled or phased. The extra decoder also costs a little CPU for those two seconds. This is off by default; leave it off if you would rather keep the plain, silent swap.</string>
-    <string name="glass_performance">Better Performance for Glass</string>
-    <string name="glass_performance_subtitle">Frosts the glass instead of refracting it; the blur, tint and rim stay, the lens shader is skipped. Turn off to switch back to Liquid Glass.</string>
     <string name="folding_nav_bar">Folding nav bar</string>
     <string name="folding_nav_bar_subtitle">Convx-style bar that folds into a single row and searches inline. Off restores the previous glass bar.</string>
     <string name="show_flow_on_home">Show Flow on Home</string>
@@ -1664,4 +1665,5 @@
     <string name="provider_combo_apple_subtitle">Apple Music בכל מקום: דף הבית, דפים, רדיו, חיפוש וספרייה. מנגן רק שירים מ-Apple Music, מלבד מה שנבחר מתוצאות החיפוש של Spotify או YouTube.</string>
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
     <string name="no_source_enabled">אף מקור מוזיקה אינו פעיל. עברו אל הגדרות &gt; כללי &gt; מקורות.</string>
+    <string name="refresh">רענון</string>
 </resources>

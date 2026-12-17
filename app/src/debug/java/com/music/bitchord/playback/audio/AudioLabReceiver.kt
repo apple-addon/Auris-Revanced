@@ -65,6 +65,8 @@ class AudioLabReceiver : BroadcastReceiver() {
                         ExclusiveUsbOutput.debugArmCapture = intent.getLongExtra("bytes", 1L shl 20)
                         reply("arm", JSONObject().put("armed", ExclusiveUsbOutput.debugArmCapture))
                     }
+                    "startcap" -> reply("startcap", JSONObject().put("ok",
+                        ExclusiveUsbOutput.debugInstance?.debugStartCapture(intent.getLongExtra("bytes", 1L shl 20)) ?: false))
                     "take" -> reply("take", take(app, intent))
                     "knob" -> {
                         val db = intent.getStringExtra("db")?.toDoubleOrNull() ?: 0.0
@@ -111,6 +113,8 @@ class AudioLabReceiver : BroadcastReceiver() {
                     AppSettings.setAudioEngineMode(mode)
                     state = AppSettings.audiophileAudioState.value
                 }
+                key == "quick" -> QuickEffects.active = v as Boolean
+                key == "compare" -> EffectsCompare.bypassed.value = v as Boolean
                 key == "dsdOutputMode" -> AppSettings.setDsdOutputMode(DsdOutputMode.valueOf(v as String))
                 key == "usbKeepAlive" -> AppSettings.setUsbKeepAlive(v as Boolean)
                 key == "outputDriver" -> AppSettings.setOutputDriver(OutputDriver.valueOf(v as String))
@@ -167,6 +171,52 @@ class AudioLabReceiver : BroadcastReceiver() {
                         "type" -> r.copy(type = com.music.bitchord.ui.audiophile.ResamplerType.valueOf(v as String))
                         "targetRateHz" -> r.copy(targetRateHz = (v as Number).toInt())
                         "dither" -> r.copy(dither = com.music.bitchord.ui.audiophile.DitherMode.valueOf(v as String))
+                        "quality" -> r.copy(quality = com.music.bitchord.ui.audiophile.ResamplerQuality.valueOf(v as String))
+                        "cutoff" -> r.copy(cutoffFrequencyPercent = (v as Number).toFloat())
+                        "phase" -> r.copy(phase = com.music.bitchord.ui.audiophile.ResamplerPhase.valueOf(v as String))
+                        "steep" -> r.copy(steepFilterEnabled = v as Boolean)
+                        else -> throw IllegalArgumentException("unknown $key")
+                    })
+                    AppSettings.setAudiophileAudioState(state)
+                }
+                key == "stateSnapshot" -> savedState = state
+                key == "stateRestore" -> savedState?.let { state = it; AppSettings.setAudiophileAudioState(it) }
+                key.startsWith("dvc.") -> {
+                    val d = state.directVolumeControl
+                    state = state.copy(directVolumeControl = when (key.removePrefix("dvc.")) {
+                        "enabled" -> d.copy(dvcEnabled = v as Boolean)
+                        "compensation" -> d.copy(volumeCompensationEnabled = v as Boolean)
+                        "headroomDb" -> d.copy(noDvcHeadroomGainDb = (v as Number).toFloat())
+                        else -> throw IllegalArgumentException("unknown $key")
+                    })
+                    AppSettings.setAudiophileAudioState(state)
+                }
+                key.startsWith("eqs.") -> {
+                    val q = state.equalizer
+                    state = state.copy(equalizer = when (key.removePrefix("eqs.")) {
+                        "smoothGains" -> q.copy(smoothGains = v as Boolean)
+                        "bassHz" -> q.copy(toneBassHz = (v as Number).toInt())
+                        "bassQ" -> q.copy(toneBassQ = (v as Number).toFloat())
+                        "trebleHz" -> q.copy(toneTrebleHz = (v as Number).toInt())
+                        "trebleQ" -> q.copy(toneTrebleQ = (v as Number).toFloat())
+                        else -> throw IllegalArgumentException("unknown $key")
+                    })
+                    AppSettings.setAudiophileAudioState(state)
+                }
+                key.startsWith("fade.") -> {
+                    val f = state.crossfadeFadeGapless
+                    state = state.copy(crossfadeFadeGapless = when (key.removePrefix("fade.")) {
+                        "auto" -> f.copy(autoAdvanceFading = com.music.bitchord.ui.audiophile.AutoAdvanceFading.valueOf(v as String))
+                        "manual" -> f.copy(manualTrackChangeFading = com.music.bitchord.ui.audiophile.ManualTrackChangeFading.valueOf(v as String))
+                        "crossMs" -> f.copy(crossfadeLengthMs = (v as Number).toInt())
+                        "shortMs" -> f.copy(shortManualCrossfadeLengthMs = (v as Number).toInt())
+                        "pause" -> f.copy(fadeOnPlayPauseStop = v as Boolean)
+                        "pauseMs" -> f.copy(playPauseStopFadeLengthMs = (v as Number).toInt())
+                        "seek" -> f.copy(fadeOnSeek = v as Boolean)
+                        "seekMs" -> f.copy(seekFadeLengthMs = (v as Number).toInt())
+                        "gapless" -> f.copy(gaplessEnabled = v as Boolean)
+                        "cutSilence" -> f.copy(cutSilenceEnabled = v as Boolean)
+                        "silenceMs" -> f.copy(silenceBetweenTracksMs = (v as Number).toInt())
                         else -> throw IllegalArgumentException("unknown $key")
                     })
                     AppSettings.setAudiophileAudioState(state)
@@ -184,6 +234,11 @@ class AudioLabReceiver : BroadcastReceiver() {
                         "truePeakLimiterEnabled" -> eq.copy(truePeakLimiterEnabled = v as Boolean)
                         "comp.enabled" -> eq.copy(compressor = eq.compressor.copy(enabled = v as Boolean))
                         "comp.thresholdDb" -> eq.copy(compressor = eq.compressor.copy(thresholdDb = (v as Number).toFloat()))
+                        "comp.attackMs" -> eq.copy(compressor = eq.compressor.copy(attackMs = (v as Number).toFloat()))
+                        "comp.releaseMs" -> eq.copy(compressor = eq.compressor.copy(releaseMs = (v as Number).toFloat()))
+                        "comp.kneeDb" -> eq.copy(compressor = eq.compressor.copy(kneeDb = (v as Number).toFloat()))
+                        "rev.filter" -> eq.copy(reverb = eq.reverb.copy(filter = (v as Number).toFloat()))
+                        "rev.fade" -> eq.copy(reverb = eq.reverb.copy(fade = (v as Number).toFloat()))
                         "comp.ratio" -> eq.copy(compressor = eq.compressor.copy(ratio = (v as Number).toFloat()))
                         "rev.enabled" -> eq.copy(reverb = eq.reverb.copy(enabled = v as Boolean))
                         "rev.size" -> eq.copy(reverb = eq.reverb.copy(size = (v as Number).toFloat()))
@@ -205,6 +260,7 @@ class AudioLabReceiver : BroadcastReceiver() {
                         else -> throw IllegalArgumentException("unknown $key")
                     })
                 }
+                key == "msebZero" -> AppSettings.setHibyMsebState(AppSettings.hibyMsebState.value.let { m -> m.copy(preampDb = 0f, values = m.values.map { 0f }) })
                 key == "eqPreamp" -> AppSettings.setPowerampEqState(AppSettings.powerampEqState.value.copy(preampDb = (v as Number).toFloat()))
                 key == "playerVolume" -> AppSettings.setPlayerVolume((v as Number).toFloat())
                 key == "crossfadeSeconds" -> AppSettings.setCrossfadeSeconds((v as Number).toInt())
@@ -393,6 +449,9 @@ class AudioLabReceiver : BroadcastReceiver() {
         out.put("transport", "${snap.requestedTransportType}->${snap.transportType}")
         out.put("actual", "${snap.actualSampleRateHz}Hz enc=${snap.actualEncoding} ch=${snap.actualChannelCount}")
         out.put("fallback", "${snap.fallbackReason} ${snap.fallbackDetail}")
+        out.put("pipeline", JSONObject().put("exact", snap.outputExact ?: JSONObject.NULL).put("detail", snap.outputExactDetail ?: "")
+            .put("decoder", snap.decoderOutputEncoding ?: "").put("resampler", snap.resampler ?: "").put("bypassed", snap.dspBypassed)
+            .put("volume", "${snap.volumeApplication} ${snap.volumeGain}").put("usb", snap.exclusiveUsbDetail ?: ""))
         out.put("mixerRateHz", snap.systemMixerRateHz)
         out.put("decoderName", snap.decoderName)
         val prof = ActiveOutputProfile.current()
@@ -400,6 +459,7 @@ class AudioLabReceiver : BroadcastReceiver() {
         out.put("lyricsDelayMs", ActiveOutputProfile.lyricsDelayMs.value)
         out.put("eqToneDisabled", ActiveOutputProfile.eqToneDisabled())
         AppSettings.audiophileAudioState.value.let { s ->
+            File(app.filesDir, "lab").mkdirs(); File(app.filesDir, "lab/settings.txt").writeText(s.toString() + "\n" + AppSettings.powerampEqState.value + "\n" + AppSettings.hibyMsebState.value)
             out.put("rs.type", s.resampler.type.name)
             out.put("rs.dither", s.resampler.dither.name)
             out.put("adv.usbSoftwareVolumeEnabled", s.advancedTweaks.usbSoftwareVolumeEnabled)
@@ -420,6 +480,7 @@ class AudioLabReceiver : BroadcastReceiver() {
         val dir = File(app.filesDir, "lab").apply { mkdirs() }
         File(dir, "cap_$tag.bin").writeBytes(data)
         val meta = JSONObject(before.mapValues { (_, v) -> v ?: JSONObject.NULL })
+        if (intent.getBooleanExtra("withStatus", false)) meta.put("page", status(app, Handler(Looper.getMainLooper())))
             .put("capturedBytes", data.size)
         File(dir, "cap_$tag.json").writeText(meta.toString())
         return meta.put("file", File(dir, "cap_$tag.bin").absolutePath)
@@ -439,6 +500,7 @@ class AudioLabReceiver : BroadcastReceiver() {
 
     companion object {
         @Volatile private var savedEq: com.music.bitchord.ui.reference.PowerampEqState? = null
+        @Volatile private var savedState: com.music.bitchord.ui.audiophile.AudiophileAudioState? = null
         @Volatile private var savedMseb: com.music.bitchord.ui.reference.MsebState? = null
         const val TAG = "AUDIO_LAB"
         @Volatile private var cached: MediaController? = null

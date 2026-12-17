@@ -91,7 +91,8 @@ class AudioPipelineTelemetryTest {
         assertNotEquals(2304, hiResSnapshot.bitrateKbps)
         assertEquals(2304, hiResSnapshot.pcmDataRateKbps)
         assertTrue(hiResSnapshot.isLossless)
-        assertTrue(hiResSnapshot.isHiRes)
+        // 24-bit at 48 kHz is Lossless by Apple's definition.
+        assertFalse(hiResSnapshot.isHiRes)
     }
 
     @Test

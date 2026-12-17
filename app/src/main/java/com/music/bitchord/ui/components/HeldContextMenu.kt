@@ -7,16 +7,14 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -33,13 +31,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -47,36 +42,23 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import kotlin.math.roundToInt
 
 /**
- * The menu a *held* item lifts into, in the shape Apple Music uses: the item
- * itself pops out of its list, the page behind it blurs, and the actions hang
- * off it.
+ * The menu of a *held* item, which hangs off it: the item stays where it is
+ * and the page around the menu is left alone; only the menu is glass, the
+ * app's one liquid glass (see [heldMenuSurface]).
  *
- * What lifts is the item exactly as it was drawn — see [HeldItem] — so a
- * grid tile comes up as that tile and a search row as that row. Both surfaces
- * it lifts onto are the app's liquid glass — see [heldMenuSurface] — so they
- * read as picked up off the page rather than pasted over its blur, and share
- * the one backdrop the rest of the app's glass samples instead of taking one
- * of their own.
- *
- * Only a hold opens this. The ⋮ keeps opening the bottom sheet — a tap on a
- * small button is a request for the full menu, while a hold on the item itself
- * is a gesture about *that item*, answered where the finger is.
+ * A hold opens this, and so does the ⋮ on the item: both are about the same row
+ * (see [LongPressOrigin]). A ⋮ outside any item hangs a [GlassActionMenu] off
+ * itself instead.
  *
  * The menu opens *out of* what was pressed rather than appearing beside it:
  * [HeldItem] is already the record of where the finger was, and the menu starts
- * as the plate the card is standing on and unfolds into its own rectangle and
- * its own corner radius. See [heldMenuMorph] and [heldMenuMorphingShape]. The
- * card keeps scaling about its centre, because it is a picture of the item and
- * has to stay over the thing it is a picture of.
+ * as the item's own rectangle and unfolds into its place and corner radius.
+ * See [heldMenuMorph] and [heldMenuMorphingShape].
  *
  * [item] and [held] come and go together: non-null while the menu is wanted,
  * null once anything has closed it. The last pair is kept here so the menu can
@@ -88,15 +70,15 @@ import kotlin.math.roundToInt
  * plain dimming scrim and the glass for the flat plate — which is also the
  * cost that setting exists to remove.
  */
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun <T : Any> HeldContextMenu(
     item: T?,
     held: HeldItem?,
-    hazeState: HazeState,
     onDismiss: () -> Unit,
     /** Tapping the lifted item — open what it stands for. Null leaves it inert. */
     onPreviewClick: ((T) -> Unit)?,
+    /** Whose gradient the menu stands on where there is no glass. */
+    coverUrl: (T) -> String? = { null },
     actions: @Composable (T) -> Unit,
 ) {
     val requested = if (item != null && held != null) item to held else null
@@ -105,7 +87,6 @@ fun <T : Any> HeldContextMenu(
         SideEffect { last = requested }
     }
     val shown = requested ?: last ?: return
-    com.music.bitchord.ui.HoldMotionCovers()
     val (menuItem, heldItem) = shown
     val open = requested != null
 
@@ -156,21 +137,13 @@ fun <T : Any> HeldContextMenu(
     // behind there is nothing for that to frost, so the plate firms up to stay
     // legible over the bare scrim.
     val plate = (if (dark) Color.Black else Color.White).copy(
-        alpha = if (reduceDynamicBlur) 0.85f else if (dark) 0.78f else 0.85f,
+        alpha = 0.96f,
     )
     val hairline = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
     // The scrim does less work when the blur is there to push the page back,
     // and more when it is the only thing doing it.
-    val scrimColor = when {
-        reduceDynamicBlur && dark -> Color.Black.copy(alpha = 0.62f)
-        reduceDynamicBlur -> Color.Black.copy(alpha = 0.36f)
-        dark -> Color.Black.copy(alpha = 0.30f)
-        else -> Color.Black.copy(alpha = 0.10f)
-    }
-    val cardShape = RoundedCornerShape(CARD_RADIUS)
     val menuShape = RoundedCornerShape(MENU_RADIUS)
     // No plate around the held item: it lifts as itself, corners rounded.
-    val platePadding = 0.dp
     // The card keeps its own radius for the whole of the lift; the menu's runs
     // from the card's to its own as it opens, so both are needed in pixels.
     val density = LocalDensity.current
@@ -179,7 +152,7 @@ fun <T : Any> HeldContextMenu(
     // Glass draws its own elevation shadow, so the lift shadow below is only
     // paid for on the surfaces that are not getting one — the double render
     // the nav bar's own comment is about paying for.
-    val glass = heldMenuUsesGlass(reduceDynamicBlur)
+    if (heldMenuUsesGlass(reduceDynamicBlur)) com.music.bitchord.ui.HoldMotionCovers()
 
     val insets = WindowInsets.safeDrawing
     var overlayOffset by remember { mutableStateOf(Offset.Zero) }
@@ -192,26 +165,11 @@ fun <T : Any> HeldContextMenu(
             // second tap on a row mid-exit would run its action twice.
             .then(if (open) Modifier else Modifier.pointerInput(Unit) { swallowAll() }),
         content = {
-            // The page, pushed back. One alpha fades the whole of it rather
-            // than a blur radius being animated per frame.
-            val backdropAlpha = { progress.value.coerceIn(0f, 1f) }
+            // The page stays as it is around the menu, neither blurred nor
+            // dimmed (2026-12-17, user); this only takes the tap that closes it.
             Spacer(
                 Modifier
                     .fillMaxSize()
-                    .then(
-                        if (reduceDynamicBlur) {
-                            Modifier
-                        } else {
-                            Modifier.optimizedHazeEffect(
-                                state = hazeState,
-                                style = HazeMaterials.ultraThin(MaterialTheme.colorScheme.background),
-                            ) {
-                                alpha = backdropAlpha()
-                            }
-                        },
-                    )
-                    .graphicsLayer { alpha = backdropAlpha() }
-                    .background(scrimColor)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -219,39 +177,22 @@ fun <T : Any> HeldContextMenu(
                         onClick = onDismiss,
                     ),
             )
-            // The held item, on its plate. Sized by the layout below to the
-            // item's own bounds plus the plate's margin. Its shape is the
-            // item's own plate radius for the whole lift — only the menu
-            // morphs its corners, because only the menu changes what it is.
-            Box(
+            // Over the held item, which stays in its place on the page: a tap opens it.
+            Spacer(
                 Modifier
-                    .then(
-                        if (reduceMotion || glass) {
-                            Modifier
-                        } else {
-                            Modifier.shadow(20.dp, cardShape, clip = false)
-                        },
-                    )
                     .pointerInput(Unit) {}
-                    .clip(cardShape)
                     .then(
                         if (onPreviewClick != null) {
-                            Modifier.clickable(enabled = open) { onPreviewClick(menuItem) }
+                            Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                enabled = open,
+                            ) { onPreviewClick(menuItem) }
                         } else {
                             Modifier
                         },
-                    )
-                    .padding(platePadding),
-            ) {
-                heldItem.image?.let { image ->
-                    Image(
-                        bitmap = image,
-                        contentDescription = null,
-                        contentScale = ContentScale.FillBounds,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
+                    ),
+            )
             // The menu's own shape for this frame, and with it the surface.
             // Built here rather than above so that reading the radius is its
             // own restart scope: what recomposes each frame of the morph is
@@ -273,7 +214,7 @@ fun <T : Any> HeldContextMenu(
                         Modifier.heldMenuSurface(menuShapeFrame, plate, hairline, reduceDynamicBlur),
                     ),
             ) {
-                actions(menuItem)
+                MenuGround(coverUrl(menuItem), Modifier.fillMaxWidth()) { actions(menuItem) }
             }
         },
     ) { measurables, constraints ->
@@ -281,7 +222,6 @@ fun <T : Any> HeldContextMenu(
         val height = constraints.maxHeight
         val margin = 12.dp.roundToPx()
         val gap = 10.dp.roundToPx()
-        val pad = platePadding.roundToPx()
         val top = insets.getTop(this) + 8.dp.roundToPx()
         val bottom = height - insets.getBottom(this) - 8.dp.roundToPx()
 
@@ -289,73 +229,38 @@ fun <T : Any> HeldContextMenu(
 
         // The held item, in this layout's own coordinates.
         val itemBounds = heldItem.bounds.translate(-overlayOffset)
-        // The plate at the item's own size, so at rest the picture on it is
-        // pixel for pixel what was held; a full-width row is then scaled down
-        // just enough for the plate to clear the screen edges.
-        val plateW = (itemBounds.width.roundToInt() + pad * 2).coerceAtLeast(1)
-        val plateH = (itemBounds.height.roundToInt() + pad * 2).coerceAtLeast(1)
-        val card = measurables[1].measure(Constraints.fixed(plateW, plateH))
-        val liftScale = ((width - margin * 2f) / plateW).coerceAtMost(1f)
-        val visualW = plateW * liftScale
-        val visualH = plateH * liftScale
+        val itemW = itemBounds.width.roundToInt().coerceAtLeast(1)
+        val itemH = itemBounds.height.roundToInt().coerceAtLeast(1)
+        val spot = measurables[1].measure(Constraints.fixed(itemW, itemH))
 
         val menuWidth = (width - margin * 2).coerceAtMost(280.dp.roundToPx()).coerceAtLeast(0)
-        val menuMaxHeight = (bottom - top - visualH.roundToInt() - gap).coerceAtLeast(0)
         val menu = measurables[2].measure(
-            Constraints(minWidth = menuWidth, maxWidth = menuWidth, maxHeight = menuMaxHeight),
+            Constraints(minWidth = menuWidth, maxWidth = menuWidth, maxHeight = (bottom - top).coerceAtLeast(0)),
         )
 
-        // Where the lifted item rests. It stays where it was held whenever the
-        // menu fits beside it; the menu goes below by preference and above
-        // when the item is low on screen, and only when neither fits does the
-        // item climb to make room.
-        val visualLeft = (itemBounds.center.x - visualW / 2f)
-            .coerceIn(margin.toFloat(), (width - margin - visualW).coerceAtLeast(margin.toFloat()))
-        var visualTop = (itemBounds.center.y - visualH / 2f)
-            .coerceIn(top.toFloat(), (bottom - visualH).coerceAtLeast(top.toFloat()))
-        val menuBelow: Boolean
-        when {
-            visualTop + visualH + gap + menu.height <= bottom -> menuBelow = true
-            visualTop - gap - menu.height >= top -> menuBelow = false
-            else -> {
-                menuBelow = true
-                visualTop = (bottom - menu.height - gap - visualH).coerceAtLeast(top.toFloat())
-            }
+        // Below the item by preference, above when it is low on screen, and
+        // over it when neither side has the room.
+        val below = itemBounds.bottom.roundToInt() + gap
+        val above = itemBounds.top.roundToInt() - gap - menu.height
+        val menuY = when {
+            below >= top && below + menu.height <= bottom -> below
+            above >= top && above + menu.height <= bottom -> above
+            else -> below.coerceIn(top, (bottom - menu.height).coerceAtLeast(top))
         }
-        val visualCenterX = visualLeft + visualW / 2f
-        val visualCenterY = visualTop + visualH / 2f
 
         // The menu hangs off the item's nearer edge: its start for an item on
         // the left of the screen, its end for one on the right — a grid's
         // right-hand column keeps its menu under itself.
-        val alignEnd = visualCenterX > width / 2f
-        val menuX = (if (alignEnd) visualLeft + visualW - menuWidth else visualLeft).roundToInt()
+        val alignEnd = itemBounds.center.x > width / 2f
+        val menuX = (if (alignEnd) itemBounds.right - menuWidth else itemBounds.left).roundToInt()
             .coerceIn(margin, (width - margin - menuWidth).coerceAtLeast(margin))
-        val menuY = if (menuBelow) {
-            (visualTop + visualH + gap).roundToInt()
-        } else {
-            (visualTop - gap - menu.height).roundToInt()
-        }
 
-        // The card is placed at its natural size and scaled about its centre,
-        // so its centre is where the visual rectangle's is.
-        val cardX = (visualCenterX - plateW / 2f).roundToInt()
-        val cardY = (visualCenterY - plateH / 2f).roundToInt()
-        // How far the card travels back to sit over what was held. At rest
-        // in the list it is unscaled, so the picture lands exactly on the item.
-        val fromDx = itemBounds.center.x - visualCenterX
-        val fromDy = itemBounds.center.y - visualCenterY
-
-        // The rectangle the menu opens out of: the plate as it is at the very
-        // start of the lift, when the card is unscaled and sitting exactly
-        // over what was held. Derived rather than measured because it is the
-        // same plate, and reading it off the card's own travel is what keeps
-        // the two ends of the morph agreeing to the pixel.
+        // The rectangle the menu opens out of: the item itself.
         val originRect = Rect(
-            itemBounds.left - pad,
-            itemBounds.top - pad,
-            itemBounds.left - pad + plateW,
-            itemBounds.top - pad + plateH,
+            itemBounds.left,
+            itemBounds.top,
+            itemBounds.left + itemW,
+            itemBounds.top + itemH,
         )
         // Where the menu ends up, as a rectangle rather than a corner, so the
         // morph at each end is the shape of something already on screen.
@@ -368,23 +273,7 @@ fun <T : Any> HeldContextMenu(
 
         layout(width, height) {
             backdrop.place(0, 0)
-            card.placeWithLayer(cardX, cardY) {
-                val p = progress.value
-                if (reduceMotion) {
-                    scaleX = liftScale
-                    scaleY = liftScale
-                    alpha = p.coerceIn(0f, 1f)
-                } else {
-                    val scale = lerp(1f, liftScale, p)
-                    scaleX = scale
-                    scaleY = scale
-                    translationX = lerp(fromDx, 0f, p)
-                    translationY = lerp(fromDy, 0f, p)
-                    // Quick, because it starts over the very item it copies:
-                    // only the plate and shadow arriving are new.
-                    alpha = (p * 3f).coerceIn(0f, 1f)
-                }
-            }
+            spot.place(itemBounds.left.roundToInt(), itemBounds.top.roundToInt())
             menu.placeWithLayer(menuX, menuY) {
                 val p = progress.value
                 alpha = ((p - 0.1f) / 0.9f).coerceIn(0f, 1f)

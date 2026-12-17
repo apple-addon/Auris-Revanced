@@ -64,9 +64,6 @@ internal fun AudiophileAudioScreen(
             ?.toSet()
             .orEmpty()
     }
-    var uiState by remember(initialPage) {
-        mutableStateOf(AudiophileAudioUiState(page = initialPage))
-    }
     val dsdSource = nerdStats?.mimeType?.startsWith("audio/dsd") == true || nerdStats?.container == "SACD ISO"
     val rawDsdOutput = nerdStats?.mimeType?.startsWith("audio/dsd") == true &&
         dsdOutputMode != DsdOutputMode.PCM &&
@@ -140,15 +137,29 @@ internal fun AudiophileAudioScreen(
     )
 
     val runtimeSettings = settings.withRuntimeOutputs(output, engines, connectedKinds)
+    // Opened for the device now playing: its own page is the root, so Back
+    // from it leaves. With no device known, the list of them is.
+    val firstState = remember(initialPage) {
+        if (initialPage == AudiophileAudioPage.OUTPUT_PROFILE) {
+            runtimeSettings.activeDeviceState() ?: AudiophileAudioUiState(page = AudiophileAudioPage.OUTPUTS)
+        } else {
+            AudiophileAudioUiState(page = initialPage)
+        }
+    }
+    var uiState by remember(firstState) { mutableStateOf(firstState) }
 
     ProviderAudioTheme(provider = providerAxes.ui, surface = ProviderAudioSurface.SETTINGS) {
         AudiophileAudioSettingsScreen(
             settings = runtimeSettings,
             audioInfo = audioInfo,
             uiState = uiState,
-            launchRoot = initialPage,
+            launchRoot = firstState.page,
             onSettingsChange = AppSettings::setAudiophileAudioState,
-            onUiStateChange = { uiState = it },
+            // A device page reached without naming a device is the way back
+            // to the one this was opened on.
+            onUiStateChange = { next ->
+                uiState = if (next.page == firstState.page && next.selectedProfileId == null) firstState else next
+            },
             onExit = onExit,
             onResetEqualizerPresets = { AppSettings.setPowerampEqState(PowerampEqState()) },
             onResetReverbPresets = {
@@ -162,6 +173,23 @@ internal fun AudiophileAudioScreen(
         )
     }
 }
+
+/** The page of the output playing now, a device's own named profile before its kind's. */
+private fun AudiophileAudioState.activeDeviceState(): AudiophileAudioUiState? =
+    outputs.flatMap { route ->
+        route.profiles
+            .filter { it.connectionStatus == com.music.bitchord.ui.audiophile.OutputConnectionStatus.ACTIVE }
+            .map { route to it }
+    }
+        .sortedByDescending { (_, profile) -> profile.kind == OutputDeviceKind.NAMED }
+        .firstOrNull()
+        ?.let { (route, profile) ->
+            AudiophileAudioUiState(
+                page = AudiophileAudioPage.OUTPUT_PROFILE,
+                selectedRouteId = route.id,
+                selectedProfileId = profile.id,
+            )
+        }
 
 private fun AudiophileAudioState.withRuntimeOutputs(
     output: AudioOutputStatus.Snapshot,

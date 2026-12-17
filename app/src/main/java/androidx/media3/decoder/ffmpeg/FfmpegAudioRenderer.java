@@ -39,6 +39,7 @@ import androidx.media3.decoder.CryptoConfig;
 import androidx.media3.exoplayer.audio.AudioRendererEventListener;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.AudioSink.SinkFormatSupport;
+import androidx.media3.exoplayer.ExoPlaybackException;
 import androidx.media3.exoplayer.audio.DecoderAudioRenderer;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 
@@ -133,6 +134,21 @@ public final class FfmpegAudioRenderer extends DecoderAudioRenderer<FfmpegAudioD
   /** The sink this renderer feeds; told each song's encoded format (Auris). */
   private final AudioSink audioSink;
 
+  /** Told every packet and the playhead, for the live bitrate (Auris). */
+  @Nullable private com.music.bitchord.playback.audio.LiveBitrateMeter bitrateMeter;
+
+  public void setBitrateMeter(com.music.bitchord.playback.audio.LiveBitrateMeter meter) {
+    bitrateMeter = meter;
+  }
+
+  @Override
+  public void render(long positionUs, long elapsedRealtimeUs) throws ExoPlaybackException {
+    if (bitrateMeter != null) {
+      bitrateMeter.onPlayhead(positionUs);
+    }
+    super.render(positionUs, elapsedRealtimeUs);
+  }
+
   @Override
   public String getName() {
     return TAG;
@@ -173,6 +189,7 @@ public final class FfmpegAudioRenderer extends DecoderAudioRenderer<FfmpegAudioD
     FfmpegAudioDecoder decoder =
         new FfmpegAudioDecoder(
             format, NUM_BUFFERS, NUM_BUFFERS, initialInputBufferSize, shouldOutputFloat(format));
+    decoder.bitrateMeter = bitrateMeter;
     TraceUtil.endSection();
     return decoder;
   }

@@ -58,6 +58,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import com.music.bitchord.ui.components.hangIntoGutter
+import com.music.bitchord.ui.components.kindLine
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -174,6 +180,12 @@ fun SearchScreen(
     onHistoryClick: (SearchHistoryEntity) -> Unit,
     onHistoryRemove: (String) -> Unit,
     onHistoryClear: () -> Unit,
+    /**
+     * The song menu of a searched song. With it the rows are Apple's: the dots
+     * on songs only, and a row is taken off the list by swiping it left.
+     * Without it (the desktop, where nobody swipes) each keeps its cross.
+     */
+    onHistoryMore: ((SearchHistoryEntity) -> Unit)? = null,
     /** Apple's genre wall, shown where the page is otherwise empty. */
     genres: List<GenreTile> = emptyList(),
     onGenreClick: (GenreTile) -> Unit = {},
@@ -204,6 +216,13 @@ fun SearchScreen(
     showField: Boolean = true,
     /** Apple's large Search title above the field. Null on the other looks. */
     title: String? = null,
+    /**
+     * Leaves the search for the page under it. Given, the search itself is
+     * Apple's: no title, the field at the very top ([searchTopPadding]) with
+     * the arrow inside it. Null keeps the title and the plain field.
+     */
+    onExitSearch: (() -> Unit)? = null,
+    searchTopPadding: Dp = topPadding,
     /** Draw Apple's 15sp underlined result tabs instead of the pill filters. */
     appleTabs: Boolean = false,
     /**
@@ -295,8 +314,9 @@ fun SearchScreen(
         // The FrostedTopBar is visible on this tab (showing "Search"), so we
         // clear it fully — status bar inset + bar height + breathing gap — so
         // the search field sits cleanly below the bar instead of overlapping it.
-        Column(modifier = Modifier.padding(top = topPadding)) {
-            if (title != null) {
+        val exitSearch = onExitSearch?.takeIf { searching }
+        Column(modifier = Modifier.padding(top = if (exitSearch != null) searchTopPadding else topPadding)) {
+            if (title != null && exitSearch == null) {
                 AppleLargeTitle(title = title, topPadding = 0.dp, bottomPadding = 4.dp)
             }
             if (showField) {
@@ -351,7 +371,17 @@ fun SearchScreen(
                         } else {
                             stringResource(Res.string.search_hint)
                         },
-                        modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 4.dp),
+                        modifier = Modifier.padding(
+                            start = PAGE_GUTTER,
+                            end = PAGE_GUTTER,
+                            bottom = if (exitSearch != null) 8.dp else 4.dp,
+                        ),
+                        onBack = exitSearch?.let {
+                            {
+                                fieldTouched = false
+                                it()
+                            }
+                        },
                     )
                 }
             }
@@ -448,6 +478,7 @@ fun SearchScreen(
                                 isPlaying = isPlaying,
                                 onClick = onHistoryClick,
                                 onRemove = onHistoryRemove,
+                                onMore = onHistoryMore,
                                 onClear = onHistoryClear,
                                 motionMode = motionMode,
                             )
@@ -497,7 +528,7 @@ fun SearchScreen(
                                 Text(
                                     text = stringResource(Res.string.search_instead_for, query.trim()),
                                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
-                                    color = PlayingAccent,
+                                    color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier
                                         .padding(top = 2.dp)
                                         .clickable { onSearchInstead(query.trim()) },
@@ -548,6 +579,8 @@ fun SearchScreen(
                             },
                             contentType = { _, row -> row.lazyContentType() },
                         ) { index, row ->
+                            // Only a list of several kinds says what each row is.
+                            val mixed = section.title == "Top Results" || section.title == "More"
                             when (row) {
                                 is SearchResult.TopTrack -> Unit
                                 is SearchResult.Track -> SongRow(
@@ -561,20 +594,23 @@ fun SearchScreen(
                                     isPlaying = isPlaying && row.song.isSameTrackAs(currentSong),
                                     searchPlayingStyle = true,
                                     activeTint = PlayingAccent,
+                                    titleStyle = searchRowTitle(),
+                                    subtitleStyle = searchRowDetail(),
+                                    artSize = SEARCH_ART,
+                                    artGap = SEARCH_ART_GAP,
+                                    artCorner = SEARCH_ART_CORNER,
+                                    rowVerticalPadding = SEARCH_ROW_PADDING,
+                                    showDuration = false,
+                                    kind = "Song".takeIf { mixed },
                                 )
                                 is SearchResult.Browse -> BrowseRow(
                                     item = row.item,
+                                    showKind = mixed,
                                     onClick = { onBrowseClick(row.item) },
                                     onLongPress = onBrowseLongPress?.let { { it(row.item) } },
                                 )
                             }
-                            if (index < section.rows.lastIndex) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
-                                    thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.outline,
-                                )
-                            }
+                            if (index < section.rows.lastIndex) SearchRowDivider()
                         }
                     }
                     if (loadingMore) {
@@ -1025,13 +1061,6 @@ private fun LazyListScope.searchTypeaheadDropdown(
     currentSong: Song?,
     isPlaying: Boolean,
 ) {
-    item(key = "typeahead:divider") {
-        HorizontalDivider(
-            modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER),
-            thickness = 0.5.dp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-        )
-    }
     items(typeaheadResults, key = { result ->
         when (result) {
             is SearchResult.Track -> "ta:track:${result.song.videoId}"
@@ -1047,11 +1076,15 @@ private fun LazyListScope.searchTypeaheadDropdown(
                 isCurrent = result.song.isSameTrackAs(currentSong),
                 isPlaying = isPlaying && result.song.isSameTrackAs(currentSong),
             )
-            is SearchResult.Browse -> BrowseRow(
-                item = result.item,
-                onClick = { onBrowseClick(result.item) },
-                onLongPress = onSongLongPress?.let { { /* browse long-press not applicable */ } },
-            )
+            is SearchResult.Browse -> {
+                SearchRowDivider()
+                BrowseRow(
+                    item = result.item,
+                    showKind = true,
+                    onClick = { onBrowseClick(result.item) },
+                    onLongPress = onSongLongPress?.let { { /* browse long-press not applicable */ } },
+                )
+            }
             is SearchResult.TopTrack -> TypeaheadSongRow(
                 song = result.song,
                 onClick = { onSongClick(result.song) },
@@ -1075,47 +1108,50 @@ private fun TypeaheadSongRow(
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
-            .contextClick(onLongPress)
-            .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(52.dp)) {
-            AsyncImage(
-                model = song.artworkAt(ROW_ART_PX),
-                contentDescription = null,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .thumbnailBorder(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-            )
-            if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = song.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (isCurrent) PlayingAccent else MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = listOfNotNull(song.artist).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
+    SearchRowDivider()
+    SongRow(
+        song = song,
+        onClick = onClick,
+        onLongPress = onLongPress,
+        isCurrent = isCurrent,
+        isPlaying = isPlaying,
+        searchPlayingStyle = true,
+        activeTint = PlayingAccent,
+        titleStyle = searchRowTitle(),
+        subtitleStyle = searchRowDetail(),
+        artSize = SEARCH_ART,
+        artGap = SEARCH_ART_GAP,
+        artCorner = SEARCH_ART_CORNER,
+        rowVerticalPadding = SEARCH_ROW_PADDING,
+        showDuration = false,
+        kind = "Song",
+    )
 }
+
+// Apple's search row (search_list_a.xml, and the user's recording of its app):
+// a 56dp cover, 10dp around it and before the text, a 17sp title over a 13sp
+// line, and a hairline from the cover's edge to the end of the screen.
+private val SEARCH_ART = 56.dp
+private val SEARCH_ART_GAP = 10.dp
+private val SEARCH_ART_CORNER = 5.dp
+private val SEARCH_ROW_PADDING = 10.dp
+
+@Composable
+private fun searchRowTitle() = MaterialTheme.typography.titleMedium.copy(
+    fontSize = 17.sp,
+    lineHeight = 22.sp,
+    fontWeight = FontWeight.Normal,
+)
+
+@Composable
+private fun searchRowDetail() = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp)
+
+@Composable
+private fun SearchRowDivider() = HorizontalDivider(
+    modifier = Modifier.padding(start = PAGE_GUTTER),
+    thickness = 0.5.dp,
+    color = MaterialTheme.colorScheme.outline,
+)
 
 /**
  * What was searched for before, shown in place of the results while the field
@@ -1128,6 +1164,7 @@ private fun LazyListScope.recentSearches(
     isPlaying: Boolean,
     onClick: (SearchHistoryEntity) -> Unit,
     onRemove: (String) -> Unit,
+    onMore: ((SearchHistoryEntity) -> Unit)?,
     onClear: () -> Unit,
     motionMode: MotionMode,
 ) {
@@ -1140,15 +1177,17 @@ private fun LazyListScope.recentSearches(
         ) {
             Text(
                 text = stringResource(Res.string.recent_searches),
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
             )
             Text(
                 text = stringResource(Res.string.clear),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
+                    // The word ends at the page edge, as Apple's does.
+                    .hangIntoGutter(10.dp)
                     .clip(RoundedCornerShape(percent = 50))
                     .clickable(onClick = onClear)
                     .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -1162,6 +1201,7 @@ private fun LazyListScope.recentSearches(
             isPlaying = isPlaying,
             onClick = { onClick(entity) },
             onRemove = { onRemove(entity.id) },
+            onMore = onMore?.let { { it(entity) } },
             modifier = if (motionMode == MotionMode.OFF) {
                 Modifier
             } else {
@@ -1176,9 +1216,11 @@ private fun LazyListScope.recentSearches(
 }
 
 /**
- * Spotify-style entity row: square thumbnail, bold title, subtitle with type,
- * and a removal button. Tapping navigates to the entity or plays it directly.
+ * One searched thing, as Apple's Recently Searched draws it: cover, title, and
+ * what it is with whose it is. See [SearchScreen]'s `onHistoryMore` for how a
+ * row is removed.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RecentSearchEntityRow(
     entity: SearchHistoryEntity,
@@ -1186,87 +1228,172 @@ private fun RecentSearchEntityRow(
     isPlaying: Boolean,
     onClick: () -> Unit,
     onRemove: () -> Unit,
+    onMore: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    if (onMore == null) {
+        Column(modifier) {
+            SearchRowDivider()
+            RecentSearchEntityContent(entity, isCurrent, isPlaying, onClick, onMore = null, onRemove = onRemove)
+        }
+        return
+    }
+    val swipe = rememberSwipeToDismissBoxState(positionalThreshold = { distance -> distance * 0.4f })
+    LaunchedEffect(swipe.currentValue) {
+        if (swipe.currentValue == SwipeToDismissBoxValue.EndToStart) onRemove()
+    }
+    Column(modifier) {
+        SearchRowDivider()
+        SwipeToDismissBox(
+            state = swipe,
+            enableDismissFromStartToEnd = false,
+            backgroundContent = {
+                // Only while the row is being pulled aside: the rows have no
+                // background of their own to hide it.
+                if (swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
+                    Box(
+                        Modifier.fillMaxSize().padding(end = PAGE_GUTTER),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = stringResource(Res.string.recent_search_remove, entity.title),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+            },
+        ) {
+            RecentSearchEntityContent(entity, isCurrent, isPlaying, onClick, onMore = onMore, onRemove = null)
+        }
+    }
+}
+
+/** A row of searched words: a line of text with room to tap. */
+private val WORDS_ROW_HEIGHT = 44.dp
+
+@Composable
+private fun RecentSearchEntityContent(
+    entity: SearchHistoryEntity,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+    onMore: (() -> Unit)?,
+    onRemove: (() -> Unit)?,
+) {
+    val words = entity.entityType == EntityType.QUERY || entity.id.startsWith("q:")
+    val song = !words && !entity.opensPage && entity.entityType == EntityType.TRACK
+    val menu = onMore?.takeIf { song }
+    // Searched words are one line beside the glass; the glass says the rest.
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(start = PAGE_GUTTER, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            .longPressMenuClickable(onClick = onClick, onLongClick = menu)
+            .contextClick(menu)
+            .padding(horizontal = PAGE_GUTTER, vertical = if (words) 0.dp else SEARCH_ROW_PADDING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(52.dp)) {
-            if (entity.entityType == EntityType.QUERY || entity.id.startsWith("q:")) {
+        Box(Modifier.size(width = SEARCH_ART, height = if (words) WORDS_ROW_HEIGHT else SEARCH_ART)) {
+            if (words) {
                 // Words that were searched have no cover of their own.
                 Icon(
                     Icons.Rounded.Search,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.Center).size(26.dp),
+                    modifier = Modifier.align(Alignment.Center).size(22.dp),
                 )
-            } else AsyncImage(
-                model = entity.artworkUrl,
-                contentDescription = null,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .thumbnailBorder(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-            )
+            } else {
+                val shape = if (entity.entityType == EntityType.ARTIST) {
+                    CircleShape
+                } else {
+                    RoundedCornerShape(SEARCH_ART_CORNER)
+                }
+                AsyncImage(
+                    // The size the result row drew: already on the phone.
+                    model = entity.artworkUrl.artworkAt(ROW_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .clip(shape)
+                        .thumbnailBorder(shape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                )
+            }
             if (isCurrent && isPlaying) {
                 SearchPlayingBars(Modifier.align(Alignment.Center))
             }
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(SEARCH_ART_GAP))
         Column(Modifier.weight(1f)) {
-            Text(
+            ExplicitTitleText(
                 text = entity.title,
-                style = MaterialTheme.typography.titleMedium,
+                explicit = entity.explicit,
+                style = searchRowTitle(),
                 color = if (isCurrent) PlayingAccent else MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = entity.subtitle.ifBlank { entity.entityType.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) } },
-                style = MaterialTheme.typography.bodyMedium,
+            if (!words) Spacer(Modifier.height(2.dp))
+            if (!words) Text(
+                // A page's own line already says what it is ("Category").
+                text = if (entity.opensPage && entity.subtitle.isNotBlank()) entity.subtitle else kindLine(
+                    when {
+                        song -> "Song"
+                        else -> entity.entityType.name.lowercase(Locale.ROOT)
+                            .replaceFirstChar { it.uppercase(Locale.ROOT) }
+                    },
+                    entity.subtitle,
+                ),
+                style = searchRowDetail(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onRemove),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Icons.Rounded.Close,
-                contentDescription = stringResource(Res.string.recent_search_remove, entity.title),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
+        if (menu != null) RowMoreButton(onClick = menu)
+        if (onRemove != null) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onRemove),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Close,
+                    contentDescription = stringResource(Res.string.recent_search_remove, entity.title),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() -> Unit)? = null) {
+private fun BrowseRow(
+    item: BrowseItem,
+    onClick: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
+    /** Beside rows of other kinds: "Album • The Weeknd". */
+    showKind: Boolean = false,
+) {
     // Apple's video results are landscape lockups, not square album rows.
     val video = item.browseId.startsWith("apple:mv:") ||
         item.browseId.startsWith("apple:videoextra:")
-    val shape = if (item.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(8.dp)
+    val shape = if (item.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(SEARCH_ART_CORNER)
     val subtitle = when {
         item.browseId.startsWith("apple:videoextra:") && item.subtitle.isNotBlank() ->
-            "Video Extras \u00b7 ${item.subtitle}"
+            "Video Extras • ${item.subtitle}"
         item.browseId.startsWith("apple:mv:") && item.subtitle.isNotBlank() ->
-            "Music Video \u00b7 ${item.subtitle}"
-        else -> item.subtitle.ifBlank {
-            item.type.name.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) }
+            "Music Video • ${item.subtitle}"
+        else -> {
+            val kind = item.type.takeIf { it != BrowseType.OTHER }?.name
+                ?.lowercase(Locale.ROOT)?.replaceFirstChar { it.uppercase(Locale.ROOT) }
+            if (showKind || item.subtitle.isBlank()) kindLine(kind, item.subtitle) else item.subtitle
         }
     }
     Row(
@@ -1274,7 +1401,7 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
             .fillMaxWidth()
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress)
-            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+            .padding(horizontal = PAGE_GUTTER, vertical = SEARCH_ROW_PADDING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
@@ -1288,25 +1415,27 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
                             .width(112.dp)
                             .aspectRatio(16f / 9f)
                     } else {
-                        Modifier.size(52.dp)
+                        Modifier.size(SEARCH_ART)
                     },
                 )
                 .clip(shape)
                 .thumbnailBorder(shape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(SEARCH_ART_GAP))
         Column(Modifier.weight(1f)) {
-            Text(
+            ExplicitTitleText(
                 text = item.title,
-                style = MaterialTheme.typography.titleMedium,
+                explicit = item.isExplicit,
+                style = searchRowTitle(),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
+                style = searchRowDetail(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

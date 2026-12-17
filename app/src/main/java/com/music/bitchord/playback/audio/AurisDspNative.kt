@@ -21,7 +21,7 @@ internal object AurisDspNative {
     )
     external fun nativeResamplerCreate(
         inRate: Int, outRate: Int, channels: Int,
-        cutoffPermille: Int, minimumPhase: Boolean, steep: Boolean,
+        cutoffPermille: Int, phase: Int, steep: Boolean,
     ): Long
     external fun nativeResamplerProcess(
         handle: Long, input: FloatArray, inputFrames: Int,

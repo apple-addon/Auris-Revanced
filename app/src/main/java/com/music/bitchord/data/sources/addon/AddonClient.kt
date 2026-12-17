@@ -135,7 +135,7 @@ class AddonClient(rawBaseUrl: String) {
             }
             if (!manifest.isPlayable) {
                 val declared = manifest.resources.joinToString(", ")
-                throw AddonException("This addon declares $declared — Auris needs search")
+                throw AddonException("This addon declares $declared — Appix needs search")
             }
             manifest
         }.recoverCatching { failure ->
@@ -183,7 +183,7 @@ class AddonClient(rawBaseUrl: String) {
                     // transient outage (unreachable), not a configuration
                     // error. The source screen renders the two differently.
                     response.code >= 500 -> throw AddonUnavailable("HTTP ${response.code}")
-                    response.code == 429 -> throw AddonUnavailable("This addon is rate limiting Auris")
+                    response.code == 429 -> throw AddonUnavailable("This addon is rate limiting Appix")
                     !response.isSuccessful -> throw AddonException("HTTP ${response.code}")
                     else -> {
                         val text = response.body?.string()?.takeIf { it.isNotBlank() }
@@ -525,7 +525,7 @@ class AddonClient(rawBaseUrl: String) {
                     // sends people to re-paste a URL that was always correct.
                     response.code >= 500 -> throw AddonUnavailable("HTTP ${response.code}")
                     response.code != 429 -> throw AddonException("HTTP ${response.code}")
-                    attempt >= MAX_RETRIES -> throw AddonUnavailable("This addon is rate limiting Auris")
+                    attempt >= MAX_RETRIES -> throw AddonUnavailable("This addon is rate limiting Appix")
                     else -> retryAfterMs(response.header("Retry-After"), attempt)
                 }
             }

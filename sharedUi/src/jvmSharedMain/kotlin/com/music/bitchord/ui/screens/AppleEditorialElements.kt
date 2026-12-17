@@ -4,7 +4,9 @@ import com.music.bitchord.ui.components.ExplicitTitleText
 
 import androidx.compose.ui.layout.layout
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -70,11 +73,10 @@ fun AppleNewEditorialElement(
     onShelfHeaderClick: (HomeShelf) -> Unit,
     onLinkClick: (AppleEditorialLink) -> Unit,
 ) {
-    // Apple separates New's groups with space, and the page had none of
-    // its own: each element ends with the measured gap.
+    // Home's space between groups, so the tabs keep one rhythm.
     Column(Modifier.fillMaxWidth()) {
         AppleNewEditorialElementBody(element, onItemClick, onItemLongPress, onShelfHeaderClick, onLinkClick)
-        Spacer(Modifier.height(AppleTokens.NewShelfBottom))
+        Spacer(Modifier.height(AppleTokens.CarouselBottom))
     }
 }
 
@@ -96,7 +98,11 @@ private fun AppleNewEditorialElementBody(
         else -> Column(Modifier.fillMaxWidth()) {
             AppleEditorialHeader(element, onShelfHeaderClick)
             if (element.displayStyle == "expanded") {
-                AppleNewExpandedPages(element.items, element.title, onItemClick, onItemLongPress)
+                if (element.isEpisodeShelf) {
+                    AppleEpisodePages(element.items, element.title, onItemClick, onItemLongPress)
+                } else {
+                    AppleNewExpandedPages(element.items, element.title, onItemClick, onItemLongPress)
+                }
             } else {
                 AppleEditorialCards(
                     items = element.items,
@@ -117,21 +123,41 @@ fun AppleRadioEditorialElement(
     onItemClick: (ShelfItem, String) -> Unit,
     onLinkClick: (AppleEditorialLink) -> Unit,
     onSeeAll: ((AppleEditorialElement) -> Unit)? = null,
+    onItemLongPress: ((ShelfItem) -> Unit)? = null,
+) {
+    if (element.items.isEmpty() && element.links.isEmpty()) return
+    // As on Home and New; Radio's groups used to sit right under each other.
+    Column(Modifier.fillMaxWidth()) {
+        AppleRadioEditorialElementBody(element, onItemClick, onLinkClick, onSeeAll, onItemLongPress)
+        Spacer(Modifier.height(AppleTokens.CarouselBottom))
+    }
+}
+
+@Composable
+private fun AppleRadioEditorialElementBody(
+    element: AppleEditorialElement,
+    onItemClick: (ShelfItem, String) -> Unit,
+    onLinkClick: (AppleEditorialLink) -> Unit,
+    onSeeAll: ((AppleEditorialElement) -> Unit)?,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
     when (element.kind) {
-        "316" -> AppleRadioLogoWall(element, onItemClick)
+        "316" -> AppleRadioLogoWall(element, onItemClick, onItemLongPress)
         "391" -> AppleEditorialLinks(element.title, element.links, onLinkClick)
-        "488" -> AppleRadioOnAir(element, onItemClick)
+        "488" -> AppleRadioOnAir(element, onItemClick, onItemLongPress)
         else -> Column(Modifier.fillMaxWidth()) {
-            // Do not drop an empty element: Local Broadcasters keeps its place.
             AppleEditorialHeading(
                 title = element.title,
                 onSeeAll = onSeeAll?.let { { it(element) } },
             )
             if (element.displayStyle == "expanded") {
-                AppleRadioExpandedPages(element.items, element.title, onItemClick)
+                if (element.isEpisodeShelf) {
+                    AppleEpisodePages(element.items, element.title, onItemClick, onItemLongPress)
+                } else {
+                    AppleRadioExpandedPages(element.items, element.title, onItemClick, onItemLongPress)
+                }
             } else if (element.kind == "327") {
-                AppleEditorialTrackPages(element.items, element.title, onItemClick)
+                AppleEditorialTrackPages(element.items, element.title, onItemClick, onItemLongPress)
             } else {
                 // A row whose lockups are all video is a video row, even on
                 // Radio: Apple gives those the 16:9 card, not the square
@@ -142,7 +168,7 @@ fun AppleRadioEditorialElement(
                     items = element.items,
                     shelfTitle = element.title,
                     onItemClick = onItemClick,
-                    onItemLongPress = null,
+                    onItemLongPress = onItemLongPress,
                     videoCards = videoRow,
                 )
             }
@@ -195,7 +221,7 @@ private fun AppleEditorialHeader(
 ) {
     AppleSectionHeader(
         title = element.title,
-        onSeeAll = { onClick(HomeShelf(title = element.title, items = element.items)) },
+        onSeeAll = { onClick(HomeShelf(title = element.title, items = element.items, roomId = element.roomId)) },
     )
 }
 
@@ -220,7 +246,7 @@ internal fun AppleEditorialHeading(
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge.copy(
-                fontSize = AppleTokens.SectionTitleSize,
+                fontSize = AppleTokens.ShelfTitleSize,
                 fontWeight = FontWeight.Bold,
             ),
             color = MaterialTheme.colorScheme.onBackground,
@@ -229,13 +255,7 @@ internal fun AppleEditorialHeading(
             modifier = Modifier.weight(1f, fill = false),
         )
         if (onSeeAll != null) {
-            Spacer(Modifier.width(4.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp),
-            )
+            com.music.bitchord.ui.components.ShelfChevron()
         }
     }
 }
@@ -518,7 +538,11 @@ private fun AppleNewExpandedPages(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         itemsIndexed(items.chunked(4), key = { index, _ -> "new-expanded:$index" }) { _, page ->
-            Column(Modifier.width(AppleTokens.FeatureCardWidth)) {
+            Column(
+                Modifier.width(AppleTokens.FeatureCardWidth),
+                // stacked_grid_f ends each card with grid_bottom_padding.
+                verticalArrangement = Arrangement.spacedBy(AppleTokens.GridBottomPadding),
+            ) {
                 page.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { item ->
@@ -539,12 +563,179 @@ private fun AppleNewExpandedPages(
     }
 }
 
+/** An expanded shelf of radio episodes, which Apple lists rather than tiles. */
+private val AppleEditorialElement.isEpisodeShelf: Boolean
+    get() = items.isNotEmpty() && items.all { it.isEpisode }
+
+/**
+ * New Radio Episodes as Apple draws it: three rows to a page, each the cover,
+ * the show, the episode and what it is about, with the menu at the end and a
+ * hairline under the text. Measured on Apple Music on the S24 FE.
+ */
+@Composable
+private fun AppleEpisodePages(
+    items: List<ShelfItem>,
+    shelfTitle: String,
+    onItemClick: (ShelfItem, String) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+) {
+    val pagesState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LazyRow(
+        state = pagesState,
+        flingBehavior = com.music.bitchord.ui.components.rememberShelfFlingBehavior(
+            pagesState, com.music.bitchord.ui.components.ShelfSnap.Item,
+        ),
+        modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
+        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        itemsIndexed(items.chunked(3), key = { index, _ -> "episodes:$index" }) { _, page ->
+            Column(Modifier.width(AppleTokens.FeatureCardWidth).padding(end = 8.dp)) {
+                page.forEachIndexed { index, item ->
+                    AppleEpisodeRow(
+                        item = item,
+                        onClick = { onItemClick(item, shelfTitle) },
+                        onMenu = onItemLongPress?.let { { it(item) } },
+                        divider = index < page.lastIndex,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One episode, in a shelf's page of three or in the full list behind its heading. */
+@Composable
+fun AppleEpisodeRow(item: ShelfItem, onClick: () -> Unit, onMenu: (() -> Unit)?, divider: Boolean) {
+    Column {
+        AppleEpisodeRowBody(item, onClick, onMenu)
+        if (divider) {
+            Box(
+                Modifier
+                    .padding(start = AppleTokens.EpisodeArt + 12.dp)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppleEpisodeRowBody(item: ShelfItem, onClick: () -> Unit, onMenu: (() -> Unit)?) {
+    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .longPressMenuClickable(onClick = onClick, onLongClick = onMenu, enabled = item.hasDestination)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(AppleTokens.EpisodeArt)
+                .clip(RoundedCornerShape(AppleTokens.CornerSmall))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            AsyncImage(
+                model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
+            )
+            AppleMotionArtwork(
+                url = item.motionArtworkUrl,
+                previewUrl = item.motionPreviewUrl,
+                modifier = Modifier.matchParentSize(),
+                appleAnimates = item.motionInLists,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            if (item.showName.isNotBlank()) {
+                Text(
+                    text = item.showName,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = AppleTokens.EyebrowSize,
+                        lineHeight = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            AppleEpisodeTitle(item)
+            // Before Apple's copy reaches the phone, when it aired.
+            val about = item.description.ifBlank { item.subtitle }
+            if (about.isNotBlank()) {
+                Text(
+                    text = about,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 20.sp),
+                    color = secondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (onMenu != null) {
+            Box(
+                Modifier
+                    .size(width = 28.dp, height = 48.dp)
+                    .clickable(onClick = onMenu),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.MoreVert,
+                    contentDescription = null,
+                    tint = secondary,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+    }
+}
+
+/** An episode's title over up to two lines, Apple's E after the last word of the last one. */
+@Composable
+private fun AppleEpisodeTitle(item: ShelfItem) {
+    var lines by remember(item.title) {
+        androidx.compose.runtime.mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null)
+    }
+    Box {
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = AppleTokens.BodySize, lineHeight = 21.sp),
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { lines = it },
+            modifier = Modifier.padding(end = if (item.explicit) 19.dp else 0.dp),
+        )
+        if (item.explicit) {
+            com.music.bitchord.ui.components.ExplicitMark(
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.offset {
+                    val text = lines ?: return@offset androidx.compose.ui.unit.IntOffset.Zero
+                    val last = text.lineCount - 1
+                    val middle = (text.getLineTop(last) + text.getLineBottom(last)) / 2f
+                    androidx.compose.ui.unit.IntOffset(
+                        (text.getLineRight(last) + 5.dp.toPx()).toInt(),
+                        (middle - 7.dp.toPx()).toInt(),
+                    )
+                },
+            )
+        }
+    }
+}
+
 /** Radio's expanded swoosh: one column of three rows on every page. */
 @Composable
 private fun AppleRadioExpandedPages(
     items: List<ShelfItem>,
     shelfTitle: String,
     onItemClick: (ShelfItem, String) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
     LazyRow(
         modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
@@ -557,7 +748,11 @@ private fun AppleRadioExpandedPages(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(enabled = item.hasDestination) { onItemClick(item, shelfTitle) }
+                            .longPressMenuClickable(
+                                onClick = { onItemClick(item, shelfTitle) },
+                                onLongClick = onItemLongPress?.let { { it(item) } },
+                                enabled = item.hasDestination,
+                            )
                             .padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -656,7 +851,7 @@ private fun AppleEditorialCards(
                 onItemClick = onItemClick,
                 onItemLongPress = onItemLongPress,
                 videoCard = videoShelf,
-                modifier = Modifier.width(if (videoShelf) 240.dp else AppleTokens.ShelfCardWidth),
+                modifier = Modifier.width(if (videoShelf) AppleTokens.VideoCardWidth else AppleTokens.ShelfCardWidth),
             )
         }
     }
@@ -759,6 +954,7 @@ private fun AppleEditorialLinks(
 private fun AppleRadioLogoWall(
     element: AppleEditorialElement,
     onItemClick: (ShelfItem, String) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
     Column(Modifier.fillMaxWidth()) {
         AppleEditorialHeading(element.title)
@@ -776,9 +972,11 @@ private fun AppleRadioLogoWall(
                             .aspectRatio(1f)
                             .clip(RoundedCornerShape(AppleTokens.LiveTileRadius))
                             .background(Color.White)
-                            .clickable(enabled = item.hasDestination) {
-                                onItemClick(item, element.title)
-                            },
+                            .longPressMenuClickable(
+                                onClick = { onItemClick(item, element.title) },
+                                onLongClick = onItemLongPress?.let { { it(item) } },
+                                enabled = item.hasDestination,
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         AsyncImage(
@@ -804,6 +1002,7 @@ private fun AppleRadioLogoWall(
 private fun AppleRadioOnAir(
     element: AppleEditorialElement,
     onItemClick: (ShelfItem, String) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
     Column(Modifier.fillMaxWidth()) {
         AppleEditorialHeading(element.title)
@@ -818,9 +1017,11 @@ private fun AppleRadioOnAir(
                         .width(AppleTokens.OnAirCardWidth)
                         .clip(RoundedCornerShape(AppleTokens.LiveTileRadius))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable(enabled = item.hasDestination) {
-                            onItemClick(item, element.title)
-                        },
+                        .longPressMenuClickable(
+                                onClick = { onItemClick(item, element.title) },
+                                onLongClick = onItemLongPress?.let { { it(item) } },
+                                enabled = item.hasDestination,
+                            ),
                 ) {
                     Box(
                         Modifier
@@ -837,15 +1038,26 @@ private fun AppleRadioOnAir(
                     }
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         if (item.badge.isNotBlank()) {
-                            Text(
-                                text = item.badge,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontSize = AppleTokens.FootnoteSize,
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                item.logoUrl?.let { logo ->
+                                    AsyncImage(
+                                        model = logo,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                Text(
+                                    text = item.badge,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = AppleTokens.FootnoteSize,
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                         ExplicitTitleText(
                             text = item.title,
@@ -871,6 +1083,30 @@ private fun AppleRadioOnAir(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
+                        item.stationId?.takeIf { item.isLive }?.let { station ->
+                            // What is on next; the day's schedule behind it.
+                            Text(
+                                text = item.nextLine.ifBlank { "Schedule" },
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = AppleTokens.SubheadSize,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .clickable {
+                                        onItemClick(
+                                            ShelfItem(
+                                                title = "Schedule", subtitle = "", thumbnailUrl = null, videoId = null,
+                                                browseId = com.music.bitchord.data.model.APPLE_SCHEDULE_PREFIX + station,
+                                            ),
+                                            element.title,
+                                        )
+                                    }
+                                    .padding(top = 8.dp, bottom = 4.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -878,10 +1114,11 @@ private fun AppleRadioOnAir(
     }
 }
 
-private val ShelfItem.hasDestination: Boolean
+/** Whether a tap or a hold on this card has anything to act on; stations count. */
+val ShelfItem.hasDestination: Boolean
     get() = videoId != null || browseId != null || externalUrl != null || stationId != null
 
-private val VIDEO_TYPES = setOf(
+internal val VIDEO_TYPES = setOf(
     "music-video", "music-videos",
     "video-extra", "video-extras",
     "uploaded-video", "uploaded-videos",

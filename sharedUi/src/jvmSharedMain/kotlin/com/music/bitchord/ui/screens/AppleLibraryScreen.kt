@@ -297,7 +297,7 @@ private fun rememberLibraryCategories(
     out += AppleLibraryCategory("radio", stringResource(Res.string.radio), Icons.Rounded.Radio, Res.drawable.apple_library_radio)
     // Every film, documentary, show, Apple TV+ title, music video and
     // video extra the listener saved, each kind in its own section.
-    out += AppleLibraryCategory("tv_and_movies", "Movies and videos", Icons.Rounded.Tv, Res.drawable.apple_library_music_videos)
+    out += AppleLibraryCategory("tv_and_movies", "Saved Videos", Icons.Rounded.Tv, Res.drawable.apple_library_music_videos)
     // Other Providers: Apple TV+'s film and TV catalogue, and the
     // listener's Spotify and YouTube Music playlists.
     out += AppleLibraryCategory("other_providers", "Other Providers", Icons.Rounded.Apps, null)
@@ -326,7 +326,7 @@ private fun AppleTileRow(
                     .longPressMenuClickable(
                         onClick = { onItemClick(item) },
                         onLongClick = onItemLongPress?.let { { it(item) } },
-                        enabled = item.browseId != null || item.videoId != null,
+                        enabled = item.hasDestination,
                     ),
             ) {
                 // Recently Added animates the way Apple's own does: the

@@ -63,6 +63,7 @@ fun AppleRadioScreen(
     shelves: List<AppleRadioShelf> = emptyList(),
     listState: LazyListState,
     onItemClick: (ShelfItem, String) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)? = null,
     onLinkClick: (AppleEditorialLink) -> Unit = { },
     onElementClick: ((AppleEditorialElement) -> Unit)? = null,
     onRowClick: (AppleRadioRow) -> Unit = { },
@@ -110,6 +111,7 @@ fun AppleRadioScreen(
                                 onItemClick = onItemClick,
                                 onLinkClick = onLinkClick,
                                 onSeeAll = onElementClick,
+                                onItemLongPress = onItemLongPress,
                             )
                         }
                     } else {

@@ -143,6 +143,7 @@ internal fun PlayerPanelHost(
                         anchor = local,
                         onDismiss = onDismissMenu,
                         hostOffsetInWindow = IntOffset(rootOrigin.x.toInt(), rootOrigin.y.toInt()),
+                        coverUrl = menuSong.thumbnailUrl,
                     ) {
                         songMenuBody(menuSong, SongActionsPresentation.Glass)
                     }

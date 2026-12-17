@@ -89,6 +89,8 @@ fun AppleTvShowDialog(
     isSaved: Boolean = false,
     onToggleSaved: (() -> Unit)? = null,
     onOpenRelated: ((com.music.bitchord.data.apple.AppleTvPlusItem) -> Unit)? = null,
+    onPlayExtra: (String) -> Unit = {},
+    onOpenList: (TvListTarget) -> Unit = {},
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -133,6 +135,8 @@ fun AppleTvShowDialog(
                         isSaved = isSaved,
                         onToggleSaved = onToggleSaved,
                         onOpenRelated = onOpenRelated,
+                        onPlayExtra = onPlayExtra,
+                        onOpenList = onOpenList,
                     )
                 }
             }
@@ -150,6 +154,8 @@ private fun TvShowPage(
     isSaved: Boolean,
     onToggleSaved: (() -> Unit)?,
     onOpenRelated: ((com.music.bitchord.data.apple.AppleTvPlusItem) -> Unit)?,
+    onPlayExtra: (String) -> Unit,
+    onOpenList: (TvListTarget) -> Unit,
 ) {
     val seasons = remember(show.id, show.episodes) {
         show.episodes.mapNotNull { it.seasonNumber }.distinct().sorted()
@@ -180,6 +186,7 @@ private fun TvShowPage(
                 info = about?.let { titleInfoLine(it, extra = episodeCount) } ?: episodeCount,
             )
         }
+        item(key = "tv-show:badges") { TitleBadges(about) }
         item(key = "tv-show:actions") {
             TitleActions(
                 onPlay = show.episodes.firstOrNull()?.let { first -> { onPlayEpisode(first) } },
@@ -191,7 +198,7 @@ private fun TvShowPage(
             TitleAbout(show.description.ifBlank { about?.description.orEmpty() })
         }
         item(key = "tv-show:cast") {
-            TitleCastRow(about?.people.orEmpty())
+            TitleCastRow(about?.people.orEmpty(), onOpenList)
         }
         item(key = "tv-show:episodes-title") {
             TitleSectionTitle("Episodes")
@@ -235,9 +242,12 @@ private fun TvShowPage(
                 )
             }
         }
+        item(key = "tv-show:extras") { Column { TitleExtraRows(about, onPlayExtra) } }
         item(key = "tv-show:related") {
             TitleRelatedRow(about?.related.orEmpty(), onOpenRelated)
         }
+        item(key = "tv-show:collections") { TitleCollections(about, onOpenList) }
+        item(key = "tv-show:information") { TitleInformation(about) }
     }
 }
 

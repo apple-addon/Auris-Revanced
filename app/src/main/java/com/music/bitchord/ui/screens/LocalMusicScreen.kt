@@ -50,15 +50,12 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Sort
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -1235,7 +1232,6 @@ private fun DrillDownHeader(
     artworkUrl: String?,
     songs: List<Song>,
     onBack: () -> Unit,
-    onMore: (() -> Unit)?,
 ) {
     Column(
         modifier = Modifier
@@ -1250,21 +1246,6 @@ private fun DrillDownHeader(
                 Icon(Icons.Rounded.ArrowBack, stringResource(R.string.back), tint = MaterialTheme.colorScheme.onBackground)
             }
             Spacer(Modifier.weight(1f))
-            onMore?.let { more ->
-                // Hangs into the gutter the way the back arrow opposite it
-                // does (that one through the row's 6dp start), so the two
-                // glyphs sit the same distance from their edges.
-                Box(
-                    modifier = Modifier
-                        .hangIntoGutter(PAGE_GUTTER - 6.dp)
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = more),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
         }
         Box(
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp).size(188.dp)
@@ -1387,6 +1368,7 @@ private fun DrillDownSongList(
     onBack: () -> Unit,
     contentPadding: PaddingValues,
 ) {
+    com.music.bitchord.ui.components.PageMenu.Offer(onMore)
     // Keyed by track, not by place: the old `videoId_index` keys changed for
     // every row below a sort, a filter or an insertion, so the list threw away
     // and rebuilt rows that had only moved.
@@ -1412,7 +1394,6 @@ private fun DrillDownSongList(
                     artworkUrl = artworkUrl,
                     songs = songs,
                     onBack = onBack,
-                    onMore = onMore,
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -1451,7 +1432,6 @@ private fun DrillDownSongList(
                     artworkUrl = artworkUrl,
                     songs = songs,
                     onBack = onBack,
-                    onMore = onMore,
                 )
             }
             item {
@@ -1533,7 +1513,6 @@ private fun LocalSearchField(
     onViewTypeToggle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var sortMenuOpen by remember { mutableStateOf(false) }
     val haptics = rememberHaptics()
     Row(
         modifier = modifier
@@ -1606,12 +1585,19 @@ private fun LocalSearchField(
             )
         }
         Spacer(Modifier.width(2.dp))
-        Box {
+        com.music.bitchord.ui.components.MenuAnchor(
+            LocalMusicSort.entries.map { option ->
+                com.music.bitchord.ui.components.AnchoredMenu.Option(
+                    label = option.localizedLabel(),
+                    selected = option == sortOrder,
+                ) { onSortOrderChange(option) }
+            },
+        ) { open ->
             Box(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .clickable { sortMenuOpen = true },
+                    .clickable(onClick = open),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -1620,31 +1606,6 @@ private fun LocalSearchField(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(19.dp),
                 )
-            }
-            DropdownMenu(
-                expanded = sortMenuOpen,
-                onDismissRequest = { sortMenuOpen = false },
-            ) {
-                LocalMusicSort.entries.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option.localizedLabel()) },
-                        trailingIcon = if (option == sortOrder) {
-                            {
-                                Icon(
-                                    Icons.Rounded.Check,
-                                    contentDescription = stringResource(R.string.selected),
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        } else {
-                            null
-                        },
-                        onClick = {
-                            onSortOrderChange(option)
-                            sortMenuOpen = false
-                        },
-                    )
-                }
             }
         }
     }

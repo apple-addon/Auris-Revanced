@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,6 +63,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,6 +71,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.AudioEngineMode
+import com.music.bitchord.playback.audio.LiveBitrateMeter
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.audio.AudioFidelity
 import com.music.bitchord.playback.audio.DspChain
@@ -304,6 +308,8 @@ fun AudioPipelineDialog(
         if (stageCenters[idx] != center) stageCenters[idx] = center
     }
 
+    var link by remember { mutableStateOf<PipelineLink?>(null) }
+
     AudioPopupCard(
         hazeState = hazeState,
         title = stringResource(R.string.audio_pipeline),
@@ -407,7 +413,7 @@ fun AudioPipelineDialog(
                 PipelineRow(stringResource(R.string.pipeline_format), format)
                 PipelineRow(stringResource(R.string.pipeline_bit_depth), bitDepth)
                 PipelineRow(stringResource(R.string.pipeline_sample_rate), sampleRate)
-                PipelineRow(stringResource(R.string.pipeline_bitrate), bitrate)
+                LiveBitrateRow(fallback = bitrate, dsd = dsdRateHz != null)
                 PipelineRow(stringResource(R.string.pipeline_pcm_data_rate), pcmDataRate)
                 PipelineRow(stringResource(R.string.pipeline_channels), channels)
             }
@@ -497,7 +503,12 @@ fun AudioPipelineDialog(
             }
 
             // 4. DSP Stage
-            val pcmFormat = outputStatus.dspFormat
+            val pcmFormat = enginePrecisionLabel(
+                format = outputStatus.dspFormat,
+                engine64 = audioState.bitPerfect.pipeline64Enabled,
+                running = outputStatus.dspAvailable && !outputStatus.dspBypassed,
+                working = effectsActive,
+            )
             val dspRate = outputStatus.actualSampleRateHz ?: pcmRateHz
             val dspRateText = dspRate?.let(::rateText) ?: "—"
             val eqPresetText = if (effectsActive && pawsEq.equEnabled) eqPresetName.ifBlank { "Custom" } else "Flat"
@@ -531,7 +542,13 @@ fun AudioPipelineDialog(
             ) {
                 PipelineRow(stringResource(R.string.pipeline_pcm_format), pcmFormat)
                 PipelineRow(stringResource(R.string.pipeline_sample_rate), dspRateText)
-                PipelineRow(stringResource(R.string.pipeline_eq_preset), eqPresetText)
+                PipelineRow(
+                    stringResource(R.string.pipeline_eq_preset),
+                    eqPresetText,
+                    // Bit Perfect leaves the equalizer out, so there is nothing to pick.
+                    onClick = { link = PipelineLink.EQ_PRESETS }
+                        .takeIf { engineMode != AudioEngineMode.PURE_BIT_PERFECT },
+                )
                 PipelineRow(stringResource(R.string.pipeline_stereo_expand), stereoExpandText)
                 PipelineRow(stringResource(R.string.pipeline_buffers), buffersText)
                 PipelineRow(stringResource(R.string.pipeline_output_api), outputStatus.sink.ifBlank { "AAudio" })
@@ -556,6 +573,7 @@ fun AudioPipelineDialog(
                         volumeApplication = outputStatus.volumeApplication,
                         volumeGain = outputStatus.volumeGain,
                     ),
+                    onClick = { link = PipelineLink.BIT_PERFECT },
                 )
             }
 
@@ -582,13 +600,18 @@ fun AudioPipelineDialog(
                 stageIndex = 4,
                 icon = Icons.AutoMirrored.Rounded.VolumeUp,
                 title = stringResource(R.string.pipeline_output_device),
+                onTitleClick = { link = PipelineLink.OUTPUTS },
                 columnCoordinates = columnCoordinates,
                 stageActivationProvider = stageActivation,
                 onStageIconPositioned = onStageIconPositioned,
             ) {
                 PipelineRow(stringResource(R.string.pipeline_device_name), deviceName)
                 PipelineRow("Route", outputStatus.routeKind.name)
-                PipelineRow("Transport", outputStatus.transportType.label)
+                PipelineRow(
+                    "Driver",
+                    outputStatus.transportType.label,
+                    onClick = { link = PipelineLink.DRIVER },
+                )
                 // Where the phone's own slider is applied. It is the one row
                 // that says whether the slider can work at all: with the
                 // mixer out of the path, the app applies the level itself.
@@ -643,11 +666,11 @@ fun AudioPipelineDialog(
                         }
                     }
                     // The route is mixed, but Android does not publish the
-                    // rate or encoding the mixer hands downstream. Saying so
-                    // beats naming 48 kHz, which used to read as though the
-                    // app had resampled a 44.1 or 96 kHz source.
+                    // rate or encoding the mixer hands downstream. Naming
+                    // 48 kHz used to read as though the app had resampled a
+                    // 44.1 or 96 kHz source.
                     outputStatus.actualSampleRateHz != null ->
-                        "AudioFlinger mixer (rate and encoding not reported)"
+                        "AudioFlinger Mixer"
                     else -> null
                 }
                 mixerText?.let {
@@ -698,6 +721,8 @@ fun AudioPipelineDialog(
 
         }
     }
+
+    link?.let { PipelineLinkTarget(link = it, hazeState = hazeState, onClose = { link = null }) }
 }
 
 /** The signal bus, the travelling pulse and the node rings behind the five stage icons. */
@@ -1126,6 +1151,7 @@ private fun PipelineSection(
     columnCoordinates: LayoutCoordinates?,
     stageActivationProvider: (Int) -> Float,
     onStageIconPositioned: (Int, Offset) -> Unit,
+    onTitleClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     var iconCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -1191,7 +1217,11 @@ private fun PipelineSection(
                         append((stageIndex + 1).toString().padStart(2, '0'))
                     }
                     append("  ")
-                    append(title.uppercase())
+                    if (onTitleClick != null) {
+                        withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(title.uppercase()) }
+                    } else {
+                        append(title.uppercase())
+                    }
                 },
                 style = MaterialTheme.typography.bodyMedium.copy(
                     fontSize = 11.5.sp,
@@ -1200,6 +1230,7 @@ private fun PipelineSection(
                 ),
                 color = Color.White,
                 modifier = Modifier
+                    .then(if (onTitleClick != null) Modifier.clickable(onClick = onTitleClick) else Modifier)
                     .padding(top = 3.dp)
                     .graphicsLayer {
                         val act = stageActivationProvider(stageIndex)
@@ -1213,17 +1244,27 @@ private fun PipelineSection(
 }
 
 @Composable
-private fun PipelineRow(label: String, value: String) {
+private fun PipelineRow(label: String, value: String, onClick: (() -> Unit)? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(vertical = 1.dp),
     ) {
         val text = buildAnnotatedString {
             withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Color.White)) {
-                append("$label: ")
+                // A row that leads somewhere underlines its name, as the stage titles do.
+                withStyle(SpanStyle(textDecoration = if (onClick != null) TextDecoration.Underline else null)) {
+                    append(label)
+                }
+                append(": ")
             }
-            withStyle(SpanStyle(fontWeight = FontWeight.Normal, color = Color.White.copy(alpha = 0.82f))) {
+            withStyle(
+                SpanStyle(
+                    fontWeight = FontWeight.Normal,
+                    color = Color.White.copy(alpha = 0.82f),
+                ),
+            ) {
                 append(value)
             }
         }
@@ -1293,6 +1334,17 @@ private fun PipelineNote(text: String) {
     )
 }
 
+/**
+ * The width the engine calculates in, which the 64-bit Pipeline switch sets.
+ * Samples go in and out as Float32 either way, the widest Android's output
+ * takes, so the transport's own format says nothing about the switch.
+ */
+internal fun enginePrecisionLabel(format: String, engine64: Boolean, running: Boolean, working: Boolean): String {
+    if (!running || !format.startsWith("Float32")) return format.replace("Float32", "Float 32-bit")
+    val width = if (engine64) "64-bit" else "32-bit"
+    return if (working) "Float $width engine, 32-bit samples" else "Float $width engine (idle), 32-bit samples"
+}
+
 /** 44100 -> "44.1 kHz", 2822400 -> "2.8224 MHz". */
 private fun rateText(hz: Int): String =
     NerdStats.megahertzLabel(hz) ?: "${"%.1f".format(Locale.ROOT, hz / 1000f).removeSuffix(".0")} kHz"
@@ -1311,4 +1363,22 @@ internal fun formatUsbCapability(raw: String): String {
         rateText(hz)
     }
     return formatted
+}
+
+/**
+ * The bitrate of the second being heard, read once a second while the dialog is
+ * open. DSD reaches the decoder as PCM, so it keeps its own exact rate.
+ */
+@Composable
+private fun LiveBitrateRow(fallback: String, dsd: Boolean) {
+    val live by produceState<Int?>(LiveBitrateMeter.active?.kbps()) {
+        while (isActive) {
+            value = LiveBitrateMeter.active?.kbps()
+            delay(1_000)
+        }
+    }
+    PipelineRow(
+        stringResource(R.string.pipeline_bitrate),
+        live?.takeUnless { dsd }?.let { "$it kbps" } ?: fallback,
+    )
 }

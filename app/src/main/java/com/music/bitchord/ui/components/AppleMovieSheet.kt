@@ -82,6 +82,10 @@ fun AppleMovieSheet(
     detail: com.music.bitchord.data.apple.AppleTvMovieDetail? = null,
     /** A related show or film was tapped. */
     onOpenRelated: ((com.music.bitchord.data.apple.AppleTvPlusItem) -> Unit)? = null,
+    /** A trailer or bonus clip was tapped, by its id. */
+    onPlayExtra: (String) -> Unit = {},
+    /** Someone in the cast, or a collection, was tapped. */
+    onOpenList: (TvListTarget) -> Unit = {},
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -105,10 +109,14 @@ fun AppleMovieSheet(
                     info = detail?.let { titleInfoLine(it, extra = runtimeText(it.durationMs)) }
                         ?.takeIf { it.isNotBlank() } ?: item.subtitle,
                 )
+                TitleBadges(detail)
                 TitleActions(onPlay = onPlay, isSaved = isSaved, onToggleSaved = onToggleSaved)
                 TitleAbout(detail?.description?.takeIf { it.isNotBlank() } ?: item.description)
-                TitleCastRow(detail?.people.orEmpty())
+                TitleExtraRows(detail, onPlayExtra)
+                TitleCastRow(detail?.people.orEmpty(), onOpenList)
                 TitleRelatedRow(detail?.related.orEmpty(), onOpenRelated)
+                TitleCollections(detail, onOpenList)
+                TitleInformation(detail)
             }
         }
     }
@@ -429,7 +437,10 @@ internal fun TitleAbout(text: String) {
 
 /** "Cast & Crew": round photos with name and part. */
 @Composable
-internal fun TitleCastRow(people: List<com.music.bitchord.data.apple.AppleTvPerson>) {
+internal fun TitleCastRow(
+    people: List<com.music.bitchord.data.apple.AppleTvPerson>,
+    onOpenList: (TvListTarget) -> Unit,
+) {
     if (people.isEmpty()) return
     Column {
         TitleSectionTitle("Cast & Crew")
@@ -439,7 +450,11 @@ internal fun TitleCastRow(people: List<com.music.bitchord.data.apple.AppleTvPers
         ) {
             items(people, key = { it.id.ifBlank { it.name } + it.role }) { person ->
                 Column(
-                    Modifier.width(92.dp),
+                    Modifier
+                        .width(92.dp)
+                        .clickable(enabled = person.id.startsWith("umc.cpc.")) {
+                            onOpenList(TvListTarget.Person(person.id, person.name, person.imageURL))
+                        },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
@@ -551,6 +566,116 @@ internal fun TitleSectionTitle(title: String) {
         color = Color.White,
         modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 28.dp, bottom = 12.dp),
     )
+}
+
+/** The line under a title's facts: what is new, and 4K, Dolby Vision, CC… as Apple marks it. */
+@Composable
+internal fun TitleBadges(detail: com.music.bitchord.data.apple.AppleTvMovieDetail?) {
+    if (detail == null || detail.caption.isBlank() && detail.badges.isEmpty()) return
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER).padding(top = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (detail.caption.isNotBlank()) {
+            Text(detail.caption, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            detail.badges.forEach { badge ->
+                Text(
+                    badge,
+                    color = Color.White.copy(alpha = 0.75f),
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(3.dp))
+                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+/** "Trailers" and "Bonus Content": 16:9 stills that play when tapped. */
+@Composable
+internal fun TitleExtraRows(
+    detail: com.music.bitchord.data.apple.AppleTvMovieDetail?,
+    onPlay: (String) -> Unit,
+) {
+    detail?.extras.orEmpty().forEach { row ->
+        Column {
+            TitleSectionTitle(row.title)
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(row.items, key = { it.id }) { clip ->
+                    Column(Modifier.width(240.dp).clickable { onPlay(clip.id) }) {
+                        AsyncImage(
+                            model = clip.artworkURL,
+                            contentDescription = clip.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(16f / 9f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(Color.White.copy(alpha = 0.10f)),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            clip.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            clipLength(clip.durationMs),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.6f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun clipLength(durationMs: Long): String {
+    val seconds = durationMs / 1000
+    return if (seconds <= 0) "" else "%d:%02d".format(seconds / 60, seconds % 60)
+}
+
+/** "Information": who made it, where it is from, and its languages. */
+@Composable
+internal fun TitleInformation(detail: com.music.bitchord.data.apple.AppleTvMovieDetail?) {
+    val info = detail?.info.orEmpty()
+    if (info.isEmpty()) return
+    Column {
+        TitleSectionTitle("Information")
+        Column(
+            Modifier.padding(horizontal = PAGE_GUTTER),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            info.forEach { fact ->
+                Column {
+                    Text(
+                        fact.label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        fact.text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.6f),
+                    )
+                }
+            }
+        }
+    }
 }
 
 /** "Action · 2025 · 2 hr 35 min · A", as Apple's page heads a title. */

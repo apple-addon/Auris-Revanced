@@ -10,7 +10,8 @@ internal class AurisDspResampler {
         outputRate: Int,
         channels: Int,
         cutoffPercent: Float,
-        minimumPhase: Boolean,
+        /** 0 linear, 1 minimum, 2 intermediate. */
+        phase: Int,
         steep: Boolean = false,
     ) {
         reset()
@@ -20,7 +21,7 @@ internal class AurisDspResampler {
             outputRate,
             channels,
             (cutoffPercent * 10f).toInt().coerceIn(800, 997),
-            minimumPhase,
+            phase,
             steep,
         )
     }

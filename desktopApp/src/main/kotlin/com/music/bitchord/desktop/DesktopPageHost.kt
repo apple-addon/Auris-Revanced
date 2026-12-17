@@ -426,7 +426,7 @@ internal fun DesktopPageHost(
                     )
                     EntityType.QUERY -> Unit
                     EntityType.ARTIST -> openArtist(entity.id, entity.title)
-                    EntityType.ALBUM, EntityType.PLAYLIST -> openBrowseItem(
+                    EntityType.ALBUM, EntityType.PLAYLIST, EntityType.PAGE -> openBrowseItem(
                         BrowseItem(
                             browseId = entity.id,
                             title = entity.title,

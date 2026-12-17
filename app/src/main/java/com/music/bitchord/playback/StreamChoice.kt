@@ -204,6 +204,11 @@ object StreamChoice {
             }
         }
 
+    /** Releases every pin whose track [matches]. */
+    fun forgetMatching(matches: (String) -> Boolean) {
+        chosen.keys.removeAll { matches(it) }
+    }
+
     /** Releases the pins of [videoIds]; see [inactivePins]. */
     fun forgetAll(videoIds: Set<String>) {
         videoIds.forEach(chosen::remove)

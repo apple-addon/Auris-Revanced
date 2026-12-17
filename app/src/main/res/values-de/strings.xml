@@ -208,6 +208,10 @@
     <string name="show_nerd_stats">Technische Details anzeigen</string>
     <string name="show_nerd_stats_subtitle">Codec, Bitrate und Abtastrate im Player</string>
     <string name="theme">Design</string>
+    <string name="accent_colour">Akzentfarbe</string>
+    <string name="accent_colour_subtitle">Schalter, Links und ausgewählte Elemente</string>
+    <string name="accent_blue">Blau</string>
+    <string name="accent_red">Rot</string>
     <string name="reduce_animation">Animationen reduzieren</string>
     <string name="reduce_animation_subtitle">Friert den Farbverlauf des Hauptplayers ein, statt ihn treiben zu lassen</string>
     <string name="reduce_dynamic_blur">Dynamische Unschärfe reduzieren</string>
@@ -895,7 +899,6 @@
 
     <string name="profiles">Profile</string>
 
-    <string name="radio_started">%1$s Radio gestartet</string>
 
     <string name="revert_to_original">Auf Original zurücksetzen</string>
 
@@ -985,6 +988,7 @@
 
     <string name="sort_date_added_toggle">Hinzugefügt am</string>
 
+    <string name="sort_my_order">Meine Reihenfolge</string>
     <string name="sort_default">Standardreihenfolge</string>
 
     <string name="sort_library">Sortieren</string>
@@ -997,7 +1001,6 @@
 
     <string name="source_unrecognised">Appix konnte diesen Link nicht erkennen</string>
 
-    <string name="start_radio">Radio starten</string>
 
     <string name="subscribe">Abonnieren</string>
 
@@ -1413,8 +1416,6 @@
     <string name="seamless_quality_upgrades_subtitle">Blend into lossless when a better copy of the playing song is found</string>
     <string name="enable_seamless_upgrades_title">Enable seamless quality upgrades?</string>
     <string name="enable_seamless_upgrades_confirmation">Appix will start the better copy on a second decoder and blend the last two seconds instead of briefly pausing. If the two recordings come from different masters, the overlap can sound doubled or phased. The extra decoder also costs a little CPU for those two seconds. This is off by default; leave it off if you would rather keep the plain, silent swap.</string>
-    <string name="glass_performance">Better Performance for Glass</string>
-    <string name="glass_performance_subtitle">Frosts the glass instead of refracting it; the blur, tint and rim stay, the lens shader is skipped. Turn off to switch back to Liquid Glass.</string>
     <string name="folding_nav_bar">Folding nav bar</string>
     <string name="folding_nav_bar_subtitle">Convx-style bar that folds into a single row and searches inline. Off restores the previous glass bar.</string>
     <string name="show_flow_on_home">Show Flow on Home</string>
@@ -1659,4 +1660,5 @@
     <string name="provider_combo_apple_subtitle">Überall Apple Music: Startseite, Seiten, Radio, Suche und Mediathek. Spielt nur Apple-Music-Titel ab, außer was du aus Spotify- oder YouTube-Suchergebnissen auswählst.</string>
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
     <string name="no_source_enabled">Keine Musikquelle ist aktiviert. Gehe zu Einstellungen &gt; Allgemein &gt; Quellen.</string>
+    <string name="refresh">Aktualisieren</string>
 </resources>

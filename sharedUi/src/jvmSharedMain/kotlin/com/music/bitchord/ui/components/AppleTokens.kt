@@ -40,6 +40,12 @@ object AppleTokens {
     /** `MusicTitle2` — the 20sp bold heading above a shelf. */
     val SectionTitleSize = 20.sp
 
+    /** A shelf's own heading: 22sp, measured (44px capitals at 2.81 px/dp; 20sp gives 40). */
+    val ShelfTitleSize = 22.sp
+
+    /** A radio episode's cover in its three-row page: 287px. */
+    val EpisodeArt = 102.dp
+
     /** `listen_now_header_title_margin_top` — space above a section title. */
     val SectionTitleTop = 13.dp
 
@@ -52,19 +58,13 @@ object AppleTokens {
     val ShelfBottom = 34.dp
 
     /**
-     * Below an ordinary square-card shelf on Home: measured on the same phone
+     * Below an ordinary shelf on Home, New, Radio and genre pages, the same on
+     * all of them (user, 2026-12-16). On Home: measured on the same phone
      * against Apple Music for Android, 183px from a card's subtitle to the
      * next title's centre, where [ShelfBottom] gave 198px. The tall cards
      * keep [ShelfBottom], which already matches Apple there (172 vs 168px).
      */
     val CarouselBottom = 29.dp
-
-    /**
-     * Below each group on New. Measured against Apple Music on the same
-     * phone: 142px (50dp) from a card's subtitle to the centre of the next
-     * title, where the page had no gap of its own and sat at 82px.
-     */
-    val NewShelfBottom = 21.dp
 
     /**
      * The space between a section title and its shelf: 14dp, measured
@@ -79,6 +79,9 @@ object AppleTokens {
      * 10 % larger, to fill more of the screen: two cards and a peek of the third.
      */
     val ShelfCardWidth = 168.dp
+
+    /** A 16:9 card in a row of videos. */
+    val VideoCardWidth = 240.dp
 
     /** The gap between square cards in a shelf: Apple's 35px stride gap. */
     val ShelfCardGutter = 12.dp

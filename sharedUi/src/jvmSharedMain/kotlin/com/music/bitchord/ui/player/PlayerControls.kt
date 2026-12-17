@@ -121,6 +121,7 @@ import androidx.compose.ui.unit.sp
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.data.KnownAtmos
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.listentogether.PartyMember
 import com.music.bitchord.data.settings.MixBlend
@@ -658,22 +659,38 @@ internal fun PlaybackQualityLabel(
     // there is one.
     val switchRendition = LocalRenditionSwitch.current
     // A playing Atmos stream can always switch down to lossless; a lossless
-    // stream offers the switch only when the catalogue says an Atmos mix
-    // exists.
+    // stream offers the switch only when an Atmos mix is known to exist: from
+    // the song's own data, or from anywhere else it was ever learnt.
+    val knownAtmos by remember(song.videoId) {
+        KnownAtmos.revision.map { KnownAtmos.isKnown(song.videoId) }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(KnownAtmos.isKnown(song.videoId))
     val renditionSwitchable = switchRendition != null &&
         (nerdStats?.isDolbyAtmos == true ||
-            (song.atmosAvailable && nerdStats?.isLossless == true))
+            ((song.atmosAvailable || knownAtmos) && nerdStats?.isLossless == true))
     // A tap switches the rendition (Dolby Atmos <-> lossless) where there is
     // another one; a hold opens the Audio Pipeline. No stats card any more.
     val openPipeline = LocalOpenAudioPipeline.current
+    // The music plays on while the other rendition loads, so the badge itself
+    // says the tap was taken: dimmed until it names the new one.
+    var switching by remember(song.videoId, nerdStats?.isDolbyAtmos) { mutableStateOf(false) }
+    LaunchedEffect(switching) {
+        if (switching) {
+            delay(SWITCHING_HINT_MS)
+            switching = false
+        }
+    }
+    val badgeAlpha by animateFloatAsState(if (switching) 0.45f else 1f, label = "rendition")
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Row(
-            modifier = Modifier.combinedClickable(
+            modifier = Modifier.graphicsLayer { alpha = badgeAlpha }.combinedClickable(
                 enabled = renditionSwitchable || openPipeline != null,
                 onClick = {
                     // The badge states what is playing; the tap asks for the
                     // other mix of the same recording, at the same position.
-                    if (renditionSwitchable) switchRendition?.invoke(nerdStats?.isDolbyAtmos != true)
+                    if (renditionSwitchable) {
+                        switching = true
+                        switchRendition?.invoke(nerdStats?.isDolbyAtmos != true)
+                    }
                 },
                 onLongClick = openPipeline,
             ),
@@ -691,9 +708,9 @@ internal fun PlaybackQualityLabel(
             if (renditionSwitchable) {
                 Text(
                     text = "\u203A",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 2.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = LocalPlayerAccent.current ?: LocalPlayerInk.current.value,
+                    modifier = Modifier.padding(start = 3.dp),
                 )
             }
         }
@@ -708,6 +725,9 @@ internal fun PlaybackQualityLabel(
  * past the badge.
  */
 private const val QUALITY_STATS_HOLD_MS = 1_000L
+
+/** The longest the badge stays dimmed for a switch that never lands. */
+private const val SWITCHING_HINT_MS = 11_000L
 
 /**
  * The badge's two gestures: a tap switches the rendition, a hold opens the
@@ -2158,7 +2178,8 @@ internal fun MarqueeText(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     startDelayMillis: Long = 0L,
-    leading: (@Composable () -> Unit)? = null,
+    /** Stands still after the line while it scrolls: the explicit E. */
+    trailing: (@Composable () -> Unit)? = null,
     onOverflowChange: (Boolean) -> Unit = {},
     /** Right-to-left text (Urdu, Arabic, …) aligns to the end instead of the start. */
     rtl: Boolean = false,
@@ -2171,8 +2192,8 @@ internal fun MarqueeText(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (rtl) Arrangement.End else Arrangement.Start,
     ) {
-        if (leading != null) {
-            leading()
+        if (trailing != null && rtl) {
+            trailing()
             Spacer(Modifier.width(6.dp))
         }
         if (!enabled) {
@@ -2185,6 +2206,10 @@ internal fun MarqueeText(
                 textAlign = textAlign,
                 modifier = Modifier.weight(1f, fill = false),
             )
+            if (trailing != null && !rtl) {
+                Spacer(Modifier.width(6.dp))
+                trailing()
+            }
             return@Row
         }
         BoxWithConstraints(
@@ -2246,6 +2271,10 @@ internal fun MarqueeText(
                 MarqueeLine(text = text, style = style, color = color, rtl = rtl)
                 }
             }
+        }
+        if (trailing != null && !rtl) {
+            Spacer(Modifier.width(6.dp))
+            trailing()
         }
     }
 }
@@ -2493,7 +2522,7 @@ private fun LosslessOrStats(
             val ink = LocalPlayerAccent.current ?: LocalPlayerInk.current.value
             com.music.bitchord.ui.components.AppleAudioBadge(
                 kind = com.music.bitchord.ui.components.AppleAudioBadgeKind.DOLBY_ATMOS,
-                color = ink.copy(alpha = LocalPlayerAlphas.current.secondary * QUALITY_BADGE_ALPHA),
+                color = ink,
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + 1).sp,
                 ),
@@ -2604,14 +2633,15 @@ private fun LosslessLabel(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tint = ink.copy(alpha = alphas.secondary * QUALITY_BADGE_ALPHA)
+        // The logo reads as strongly as the name beside it.
+        val tint = if (iconPainter != null) ink else ink.copy(alpha = alphas.secondary * QUALITY_BADGE_ALPHA)
         if (iconPainter != null) {
             Icon(
                 painter = iconPainter,
                 contentDescription = null,
                 tint = tint,
                 modifier = Modifier
-                    .size(width = 13.5.dp, height = 10.dp),
+                    .size(width = 18.dp, height = 9.6.dp),
             )
         } else if (icon != null) {
             Icon(

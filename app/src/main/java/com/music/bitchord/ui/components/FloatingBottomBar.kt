@@ -108,9 +108,6 @@ internal val TAB_VERTICAL_PADDING = 9.dp
 /** The gap between a tab's glyph and its label, in both bars. */
 internal val TAB_ICON_LABEL_GAP = 2.dp
 
-/** Apple's key_color in the dark theme. */
-private val APPLE_KEY_COLOR = Color(0xFF0091FF)
-
 /**
  * Measured on Apple Music 7.0.3 (S24 FE, 2.81px/dp): glyph 8dp below the
  * bar's top edge, label 9dp above its bottom; [PILL_INSET] supplies 6 of each.
@@ -331,7 +328,7 @@ fun FloatingBottomBar(
                     tab = tab,
                     selected = index == selectedIndex,
                     glassSpec = glassSpec,
-                    selectedTint = if (apple) APPLE_KEY_COLOR else adaptiveTint,
+                    selectedTint = if (apple) LocalAppleKeyColor.current else adaptiveTint,
                     unselectedTint = if (apple) {
                         if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color.White else Color.Black
                     } else {

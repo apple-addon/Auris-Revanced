@@ -230,6 +230,10 @@
     <string name="show_nerd_stats">Meraklılar için istatistikleri göster</string>
     <string name="show_nerd_stats_subtitle">Oynatıcıda codec, bit hızı ve örnekleme oranı</string>
     <string name="theme">Tema</string>
+    <string name="accent_colour">Vurgu rengi</string>
+    <string name="accent_colour_subtitle">Anahtarlar, bağlantılar ve seçili öğeler</string>
+    <string name="accent_blue">Mavi</string>
+    <string name="accent_red">Kırmızı</string>
     <string name="reduce_animation">Animasyonu azalt</string>
     <string name="reduce_animation_subtitle">Ana oynatıcının gradyanını kaymak yerine dondurur</string>
     <string name="reduce_dynamic_blur">Dinamik bulanıklığı azalt</string>
@@ -353,8 +357,6 @@
     <string name="downloads_finished">İndirmeler · tamamlandı</string>
     <string name="downloading_progress">İndiriliyor · %1$d%%</string>
     <string name="starting">Başlatılıyor</string>
-    <string name="start_radio">Radyoyu başlat</string>
-    <string name="radio_started">%1$s radyosu başlatıldı</string>
     <string name="saved_to_bitchord_folder">Müzik/Appix klasörüne kaydedildi</string>
     <string name="nothing_downloading">İndirilen bir şey yok</string>
     <string name="nothing_to_explore">Şu anda keşfedilecek bir şey yok</string>
@@ -964,6 +966,7 @@
 
     <string name="sort_songs">Şarkıları sırala</string>
 
+    <string name="sort_my_order">Sıralamam</string>
     <string name="sort_default">Varsayılan sıra</string>
 
     <string name="unsubscribe">Abonelikten çık</string>
@@ -1370,8 +1373,6 @@
     <string name="seamless_quality_upgrades_subtitle">Blend into lossless when a better copy of the playing song is found</string>
     <string name="enable_seamless_upgrades_title">Enable seamless quality upgrades?</string>
     <string name="enable_seamless_upgrades_confirmation">Appix will start the better copy on a second decoder and blend the last two seconds instead of briefly pausing. If the two recordings come from different masters, the overlap can sound doubled or phased. The extra decoder also costs a little CPU for those two seconds. This is off by default; leave it off if you would rather keep the plain, silent swap.</string>
-    <string name="glass_performance">Better Performance for Glass</string>
-    <string name="glass_performance_subtitle">Frosts the glass instead of refracting it; the blur, tint and rim stay, the lens shader is skipped. Turn off to switch back to Liquid Glass.</string>
     <string name="folding_nav_bar">Folding nav bar</string>
     <string name="folding_nav_bar_subtitle">Convx-style bar that folds into a single row and searches inline. Off restores the previous glass bar.</string>
     <string name="show_flow_on_home">Show Flow on Home</string>
@@ -1616,4 +1617,5 @@
     <string name="provider_combo_apple_subtitle">Her yerde Apple Music: ana sayfa, sayfalar, radyo, arama ve arşiv. Spotify veya YouTube arama sonuçlarından seçtikleriniz dışında yalnızca Apple Music parçalarını çalar.</string>
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
     <string name="no_source_enabled">Hiçbir müzik kaynağı açık değil. Ayarlar &gt; Genel &gt; Kaynaklar bölümüne gidin.</string>
+    <string name="refresh">Yenile</string>
 </resources>

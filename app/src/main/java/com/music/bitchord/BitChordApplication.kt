@@ -287,10 +287,11 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             val locator = com.music.bitchord.data.apple.AppleManifestLocator
             locator.init(this@BitChordApplication)
             SourceRegistry.configs.collect { configs ->
-                val gone = AppSettings.providerCombination.usesApple && (
-                    !locator.ownAddonInstalled(configs) ||
-                        (locator.verifiedBaseUrl != null && !locator.verifiedStillInstalled(configs))
-                    )
+                // Only an addon that was here and is gone. A new install has
+                // none yet and stays on Apple Music, its default (2026-12-17,
+                // user); it used to be moved to YouTube Music at first start.
+                val gone = AppSettings.providerCombination.usesApple &&
+                    locator.verifiedBaseUrl != null && !locator.verifiedStillInstalled(configs)
                 // After the check above, which compares with the last list.
                 locator.onSourcesChanged(configs)
                 if (!gone) return@collect
@@ -319,6 +320,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         // the next connect, which is the only way to be sure they are current.
         ListenTogether.init(this)
         SearchHistory.init(this)
+        com.music.bitchord.data.KnownAtmos.init(java.io.File(filesDir, "known_atmos.txt"))
         LastPlayed.init(this)
         RecentlyPlayed.init(this)
         com.music.bitchord.playback.PartyPersonalQueueStash.init(this)
@@ -454,6 +456,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             // Coil's own transport never sees Http.client's interceptor, so
             // the header is attached per request instead. See WebDavCoilAuth.
             .components {
+                add(CoverRetry())
                 // Apple's inset artist-circle covers, asked for filled instead.
                 add(AppleArtworkMapper())
                 add(WebDavCoilAuth())

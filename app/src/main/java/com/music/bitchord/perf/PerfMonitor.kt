@@ -193,7 +193,7 @@ object PerfMonitor {
         val started = samples.firstOrNull()?.atMillis
         val lines = StringBuilder()
 
-        lines.appendLine("Auris performance log")
+        lines.appendLine("Appix performance log")
         lines.appendLine("device      : ${Build.MANUFACTURER} ${Build.MODEL}")
         lines.appendLine("android     : ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         lines.appendLine("app         : ${appVersion(context)}")

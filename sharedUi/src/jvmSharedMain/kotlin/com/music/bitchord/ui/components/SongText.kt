@@ -2,6 +2,8 @@ package com.music.bitchord.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.font.FontWeight
@@ -65,10 +67,18 @@ fun ExplicitSongTitle(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (song.isExplicit == true) {
+    val explicit = song.isExplicit == true
+    val rtl = isRtlText(song.title)
+    // The E follows the title, as Apple's does: after the last word, or, for
+    // a title read from the right, to its left.
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = if (rtl) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (explicit && rtl) {
             ExplicitMark(color)
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(5.dp))
         }
         Text(
             text = song.title,
@@ -76,9 +86,13 @@ fun ExplicitSongTitle(
             color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = if (isRtlText(song.title)) TextAlign.End else TextAlign.Start,
-            modifier = Modifier.weight(1f),
+            textAlign = if (rtl) TextAlign.End else TextAlign.Start,
+            modifier = Modifier.weight(1f, fill = false),
         )
+        if (explicit && !rtl) {
+            Spacer(Modifier.width(5.dp))
+            ExplicitMark(color)
+        }
     }
 }
 
@@ -90,16 +104,16 @@ fun ExplicitSongTitle(
 fun ExplicitMark(color: Color, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
-            .size(14.dp)
+            .size(12.dp)
             .background(color.copy(alpha = 0.55f), RoundedCornerShape(3.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = "E",
             color = MaterialTheme.colorScheme.background,
-            fontSize = 10.sp,
+            fontSize = 8.5.sp,
             fontWeight = FontWeight.Bold,
-            lineHeight = 10.sp,
+            lineHeight = 9.sp,
             maxLines = 1,
         )
     }
@@ -137,19 +151,37 @@ fun ExplicitTitleText(
         )
         return
     }
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = text,
-            style = style,
-            color = color,
-            fontSize = fontSize,
-            fontWeight = fontWeight,
-            lineHeight = lineHeight,
-            maxLines = maxLines,
-            overflow = overflow,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        Spacer(Modifier.width(5.dp))
-        ExplicitMark(color.copy(alpha = 1f).takeIf { color.alpha > 0.7f } ?: color)
+    // A cut-off title's box is wider than its letters, so the mark is placed
+    // by where the last letter ends, not by the box.
+    val laidOut = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.text.TextLayoutResult>(1) }
+    androidx.compose.ui.layout.Layout(
+        modifier = modifier,
+        content = {
+            Text(
+                text = text,
+                style = style,
+                color = color,
+                fontSize = fontSize,
+                fontWeight = fontWeight,
+                lineHeight = lineHeight,
+                maxLines = maxLines,
+                overflow = overflow,
+                onTextLayout = { laidOut[0] = it },
+            )
+            ExplicitMark(color.copy(alpha = 1f).takeIf { color.alpha > 0.7f } ?: color)
+        },
+    ) { measurables, constraints ->
+        val mark = measurables[1].measure(androidx.compose.ui.unit.Constraints())
+        val gap = 4.dp.roundToPx()
+        val room = if (constraints.hasBoundedWidth) (constraints.maxWidth - mark.width - gap).coerceAtLeast(0) else constraints.maxWidth
+        val title = measurables[0].measure(androidx.compose.ui.unit.Constraints(maxWidth = room))
+        val ends = laidOut[0]?.takeIf { it.lineCount == 1 }
+            ?.let { kotlin.math.ceil(it.getLineRight(0) - it.getLineLeft(0)).toInt().coerceIn(0, title.width) } ?: title.width
+        val height = maxOf(title.height, mark.height)
+        val width = (ends + gap + mark.width).coerceIn(constraints.minWidth, constraints.maxWidth)
+        layout(width, height.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            title.place(0, (height - title.height) / 2)
+            mark.place(ends + gap, (height - mark.height) / 2)
+        }
     }
 }

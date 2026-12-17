@@ -179,7 +179,7 @@ private fun LazyListScope.appleHomeShelf(
             key = { itemIndex, _ -> "$shelfKey:song:${keys[itemIndex]}" },
             contentType = { _, _ -> LazyContent.SONG_ROW },
         ) { _, item ->
-            AppleSongRow(item = item, shelfTitle = shelf.title, onItemClick = onItemClick)
+            AppleSongRow(item = item, shelfTitle = shelf.title, onItemClick = onItemClick, onItemLongPress = onItemLongPress)
         }
         item(key = "$shelfKey:gap") { Spacer(Modifier.height(AppleTokens.ShelfBottom)) }
         return
@@ -251,7 +251,7 @@ private fun AppleSuperHeroShelf(
                 .longPressMenuClickable(
                     onClick = { onItemClick(item, shelf.title) },
                     onLongClick = onItemLongPress?.let { { it(item) } },
-                    enabled = item.videoId != null || item.browseId != null || item.externalUrl != null,
+                    enabled = item.hasDestination,
                 ),
         ) {
             AsyncImage(
@@ -393,11 +393,15 @@ private fun AppleSongRow(
     item: ShelfItem,
     shelfTitle: String,
     onItemClick: (ShelfItem, String) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onItemClick(item, shelfTitle) }
+            .longPressMenuClickable(
+                onClick = { onItemClick(item, shelfTitle) },
+                onLongClick = onItemLongPress?.let { { it(item) } },
+            )
             .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -453,6 +457,10 @@ private fun AppleShelfCarousel(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         AppleShelfHeading(shelf = shelf, onShelfHeaderClick = onShelfHeaderClick)
+        // A row of videos keeps its pictures' shape, as on New and Radio.
+        val videoRow = remember(shelf.items) {
+            shelf.items.isNotEmpty() && shelf.items.all { it.editorialType.lowercase() in VIDEO_TYPES }
+        }
         LazyRow(
             modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
@@ -469,17 +477,17 @@ private fun AppleShelfCarousel(
                 Column(
                     // The whole card opens, its title and artist included.
                     modifier = Modifier
-                        .width(AppleTokens.ShelfCardWidth)
+                        .width(if (videoRow) AppleTokens.VideoCardWidth else AppleTokens.ShelfCardWidth)
                         .longPressMenuClickable(
                             onClick = { onItemClick(item, shelf.title) },
                             onLongClick = onItemLongPress?.let { { it(item) } },
-                            enabled = item.videoId != null || item.browseId != null || item.externalUrl != null,
+                            enabled = item.hasDestination,
                         ),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .aspectRatio(1f)
+                            .aspectRatio(if (videoRow) 16f / 9f else 1f)
                             .clip(RoundedCornerShape(AppleTokens.CornerMedium))
                             .fillUntilLoaded(MaterialTheme.colorScheme.surfaceVariant) { cardLoaded.value },
                     ) {
@@ -570,7 +578,7 @@ private fun AppleHeroCarousel(
                         .longPressMenuClickable(
                             onClick = { onItemClick(item, shelf.title) },
                             onLongClick = onItemLongPress?.let { { it(item) } },
-                            enabled = item.videoId != null || item.browseId != null || item.externalUrl != null,
+                            enabled = item.hasDestination,
                         ),
                 ) {
                     val tallArt = item.heroArtworkUrl
@@ -783,7 +791,7 @@ private fun AppleConcertShelf(
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(percent = 50))
-                                .background(Color(0xFF0091FF))
+                                .background(com.music.bitchord.ui.components.LocalAppleKeyColor.current)
                                 .clickable(enabled = item.externalUrl != null) { onItemClick(item, shelf.title) },
                         ) {
                             Text(

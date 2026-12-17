@@ -58,8 +58,14 @@ object SearchHistory {
      * Matching is by id so re-tapping an existing entity updates its timestamp.
      */
     fun record(entity: SearchHistoryEntity) {
-        val deduped = _recent.value.filterNot { it.id.equals(entity.id, ignoreCase = true) }
-        save((listOf(entity) + deduped).take(MAX_ENTRIES))
+        val (same, others) = _recent.value.partition { it.id.equals(entity.id, ignoreCase = true) }
+        // A row that came without its cover never takes away the one known.
+        val kept = if (entity.artworkUrl.isNullOrBlank()) {
+            entity.copy(artworkUrl = same.firstNotNullOfOrNull { it.artworkUrl?.takeIf(String::isNotBlank) })
+        } else {
+            entity
+        }
+        save((listOf(kept) + others).take(MAX_ENTRIES))
     }
 
     fun remove(id: String) {

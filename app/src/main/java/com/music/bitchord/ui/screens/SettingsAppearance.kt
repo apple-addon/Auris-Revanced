@@ -20,7 +20,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
+import androidx.compose.material.icons.rounded.Palette
+import com.music.bitchord.data.settings.AccentChoice
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.components.AppleChrome
 import com.music.bitchord.data.settings.AppUi
 import com.music.bitchord.data.settings.MotionMode
 import com.music.bitchord.data.settings.ThemeMode
@@ -42,10 +45,10 @@ internal fun AppearanceSettings(
     val motionPrefetchOverCellular by AppSettings.motionPrefetchOverCellular.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val liquidGlassIntensity by AppSettings.liquidGlassIntensity.collectAsStateWithLifecycle()
-    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val foldingNavBar by AppSettings.foldingNavBar.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val accent by AppSettings.accentChoice.collectAsStateWithLifecycle()
     val appUi by AppSettings.appUi.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     SearchableSettingsGroup(search, SettingsCategory.APPEARANCE, header = "Theme & text") {
@@ -58,6 +61,25 @@ internal fun AppearanceSettings(
                 onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
                 modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
             )
+        }
+        // Only Apple's look has an accent; the app's own is black and white.
+        if (AppleChrome.active) {
+            val accentTitle = stringResource(R.string.accent_colour)
+            row(accentTitle, "accent", "colour", "color", "red", "blue") {
+                SettingsRow(
+                    icon = Icons.Rounded.Palette,
+                    title = accentTitle,
+                    subtitle = stringResource(R.string.accent_colour_subtitle),
+                )
+                SegmentedControl(
+                    options = AccentChoice.entries.map {
+                        stringResource(if (it == AccentChoice.RED) R.string.accent_red else R.string.accent_blue)
+                    },
+                    selectedIndex = AccentChoice.entries.indexOf(accent),
+                    onSelect = { AppSettings.setAccentChoice(AccentChoice.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
         }
         val appUiTitle = stringResource(R.string.app_ui)
         row(appUiTitle, "interface", "ipod", "classipod") {
@@ -130,19 +152,6 @@ internal fun AppearanceSettings(
                     valueRange = AppSettings.MIN_LIQUID_GLASS_INTENSITY..
                         AppSettings.MAX_LIQUID_GLASS_INTENSITY,
                     steps = 8,
-                )
-            }
-            // Frosted instead of refracting: the same glass with its lens
-            // pass skipped, for phones the shader is too much for. A
-            // sub-row rather than a row of its own because it qualifies
-            // the Liquid Glass switch above it.
-            val glassPerformanceTitle = stringResource(R.string.glass_performance)
-            row(glassPerformanceTitle, "glass", "performance", "refraction", "frosted", "lag") {
-                SettingsSubRow(
-                    title = glassPerformanceTitle,
-                    checked = glassPerformance,
-                    onCheckedChange = AppSettings::setGlassPerformance,
-                    subtitle = stringResource(R.string.glass_performance_subtitle),
                 )
             }
         }

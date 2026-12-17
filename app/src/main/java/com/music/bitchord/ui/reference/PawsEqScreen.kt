@@ -37,6 +37,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Delete
@@ -88,6 +94,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.DialogProperties
 import com.music.bitchord.playback.audio.EffectsCompare
 import kotlinx.coroutines.launch
@@ -143,7 +150,19 @@ fun PawsEqScreen(
     val snapshot = PawsHubSnapshot(model.copy(volume = 1f), mseb, presetName, selectedPresetId)
     LaunchedEffect(snapshot) { history.record(snapshot, android.os.SystemClock.uptimeMillis()) }
     val comparing by EffectsCompare.bypassed.collectAsState()
-    DisposableEffect(Unit) { onDispose { EffectsCompare.bypassed.value = false } }
+    DisposableEffect(Unit) {
+        com.music.bitchord.playback.audio.QuickEffects.active = true
+        onDispose {
+            EffectsCompare.bypassed.value = false
+            com.music.bitchord.playback.audio.QuickEffects.active = false
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(1_000)
+            com.music.bitchord.playback.audio.QuickEffects.check()
+        }
+    }
 
     Dialog(
         onDismissRequest = onClose,
@@ -155,10 +174,14 @@ fun PawsEqScreen(
         ),
     ) {
         MaterialTheme(colorScheme = PawsDialogColors) {
+            val tools = remember { PawsBandTools() }
+            remember(model.effectiveBands()) { tools.adopt(model.effectiveBands().size) }
+            val carding = page == PowerampEqPage.EQUALIZER && model.parametricMode && !locked
+            LaunchedEffect(carding) { if (!carding) { tools.stopSelecting(); tools.colourFor = null } }
+            Box(Modifier.fillMaxSize().background(PawsColors.Page)) {
             Column(
                 Modifier
                     .fillMaxSize()
-                    .background(PawsColors.Page)
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .padding(horizontal = 12.dp),
@@ -184,6 +207,7 @@ fun PawsEqScreen(
                         onOpenPresets = { presetsOpen = true },
                         onLockChange = { locked = it; PawsEqStore.setLocked(context, it) },
                         onMenu = onMenu,
+                        tools = tools,
                     )
                     PowerampEqPage.MSEB -> PawsMsebPage(mseb, locked, onMsebChange, onMsebAction)
                     PowerampEqPage.PLAYBACK -> PawsPlaybackPage(model, locked, onStateChange)
@@ -193,6 +217,10 @@ fun PawsEqScreen(
                 // Tabs at the bottom, in thumb reach (2026-12-15 redesign).
                 PawsTabBar(page = page, onPage = { page = it })
                 Spacer(Modifier.height(8.dp))
+            }
+            Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                PawsBandOverlays(tools, model, onStateChange)
+            }
             }
             if (presetsOpen) {
                 PawsPresetPopup(
@@ -365,8 +393,10 @@ private fun ColumnScope.PawsEqualizerPage(
     onOpenPresets: () -> Unit,
     onLockChange: (Boolean) -> Unit,
     onMenu: (PawsEqMenuAction) -> Unit,
+    tools: PawsBandTools,
 ) {
     val listState = rememberLazyListState()
+    PawsCarryScroll(tools, listState)
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<PawsEdit?>(null) }
     // Settings › Equalizer › Equalizer Values / Tone Values.
@@ -458,21 +488,52 @@ private fun ColumnScope.PawsEqualizerPage(
                     }
                 }
             } else {
-                itemsIndexed(channelBands, key = { i, _ -> "p$i" }) { index, band ->
+                val places = tools.order ?: channelBands.indices.toList()
+                items(places, key = { tools.ids[it] }) { index ->
+                    val id = tools.ids[index]
+                    val carried = tools.carried == id
                     PawsBandCard(
                         index = index,
-                        band = band,
+                        band = channelBands[index],
                         channel = state.channelMode,
                         maxDb = maxDb,
                         enabled = eqOn,
-                        canDelete = channelBands.size > PowerampEqDefaults.MIN_BAND_COUNT,
+                        knobMax = toneKnob,
+                        canDelete = channelBands.size > PowerampEqReducer.minimumBands(state),
+                        checked = tools.selected?.contains(id),
                         onBand = { update -> setBand(index, update) },
                         onChannel = {
                             val next = PowerampChannelMode.entries[(state.channelMode.ordinal + 1) % PowerampChannelMode.entries.size]
                             onStateChange(PowerampEqReducer.setChannelMode(state, next))
                         },
-                        onDelete = { onStateChange(PowerampEqReducer.removeBand(state, index)) },
+                        onDelete = {
+                            tools.willRemove(setOf(index))
+                            onStateChange(PowerampEqReducer.removeBand(state, index))
+                        },
                         onEdit = { editing = it },
+                        onLock = { onStateChange(PowerampEqReducer.setBandsLocked(state, setOf(index), !channelBands[index].locked)) },
+                        onLockedTouch = { tools.notice = PAWS_LOCKED_NOTICE },
+                        onColour = { tools.colourFor = id },
+                        onCheck = { if (tools.selecting) tools.toggle(id) else tools.startSelecting(id) },
+                        modifier = if (carried) {
+                            Modifier
+                                .zIndex(1f)
+                                .graphicsLayer {
+                                    val at = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == id }?.offset
+                                    if (at != null) translationX = tools.carriedLeft - at
+                                    scaleX = 1.02f
+                                    scaleY = 1.02f
+                                }
+                        } else {
+                            Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
+                        },
+                        handle = {
+                            PawsCarryHandle(
+                                id, tools, listState,
+                                onDropped = { order -> onStateChange(PowerampEqReducer.reorderBands(state, order)) },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        },
                     )
                 }
                 item(key = "add") {
@@ -602,7 +663,11 @@ internal fun pawsAddParametricBand(state: PowerampEqState): PowerampEqState {
     if (current.bands.size >= PowerampEqDefaults.MAX_BAND_COUNT) return current
     fun grow(list: List<PowerampEqBand>?): List<PowerampEqBand>? = list?.let {
         val last = it.maxOfOrNull { b -> b.frequencyHz } ?: 1000f
-        it + PowerampEqBand(frequencyHz = (last * 2f).coerceAtMost(PowerampEqDefaults.MAX_FREQUENCY_HZ), q = 1f)
+        it + PowerampEqBand(
+            frequencyHz = (last * 2f).coerceAtMost(PowerampEqDefaults.MAX_FREQUENCY_HZ),
+            q = 1f,
+            colour = PawsBandColours.next(it),
+        )
     }
     return current.copy(
         bands = grow(current.bands)!!,
@@ -731,6 +796,7 @@ private fun PawsResponseStrip(
         }
     }
 
+    val gains = rememberPawsGains(bands.map { if (it.enabled) it.gainDb else 0f })
     Canvas(
         Modifier
             .fillMaxWidth()
@@ -838,16 +904,17 @@ private fun PawsResponseStrip(
             val n = bands.size
             if (n >= 2) {
                 val step = w / (n - 1)
-                fun yOf(b: PowerampEqBand): Float {
-                    val g = if (b.enabled) b.gainDb else 0f
+                val shown = gains()
+                fun yOf(band: Int): Float {
+                    val g = shown[band]
                     return (1f - ((g / maxDb).coerceIn(-1f, 1f) + 1f) / 2f) * lh
                 }
                 val path = Path()
-                var prevY = yOf(bands[0])
+                var prevY = yOf(0)
                 path.moveTo(0f, prevY)
                 var x = step
                 for (i in 1 until n) {
-                    val y = yOf(bands[i])
+                    val y = yOf(i)
                     val mid = x - step / 2f
                     path.cubicTo(mid, prevY, mid, y, x, y)
                     prevY = y
@@ -894,7 +961,7 @@ private fun PawsResponseStrip(
                     lineTo(w + lw, last)
                     lineTo(w + lw, base)
                 }
-                val card = PawsColors.Cards[index % PawsColors.Cards.size]
+                val card = pawsCardColour(band, index)
                 translate(top = lw / 2f) {
                     drawPath(path, pawsBandShade(card, 0.5f))
                     drawPath(path, pawsBandShade(card, 1f), style = Stroke(lw))
@@ -902,6 +969,30 @@ private fun PawsResponseStrip(
             }
         }
     }
+}
+
+/**
+ * The graphic curve's gains on their way to [target]. One band moving is a
+ * finger on its fader and is drawn at once; several are a reset or a preset,
+ * and the line travels with the faders.
+ */
+@Composable
+private fun rememberPawsGains(target: List<Float>): () -> List<Float> {
+    var shown by remember { mutableStateOf(target) }
+    LaunchedEffect(target) {
+        val from = shown
+        if (from.size != target.size || from.indices.count { from[it] != target[it] } <= 1) {
+            shown = target
+        } else {
+            androidx.compose.animation.core.animate(
+                0f, 1f,
+                animationSpec = androidx.compose.animation.core.tween(
+                    PAWS_GLIDE_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                ),
+            ) { t, _ -> shown = target.mapIndexed { i, to -> from[i] + (to - from[i]) * t } }
+        }
+    }
+    return { if (shown.size == target.size) shown else target }
 }
 
 /** Poweramp brightens a band's colour for the graph: saturation and value doubled. */
@@ -920,20 +1011,36 @@ private fun PawsBandCard(
     channel: PowerampChannelMode,
     maxDb: Float,
     enabled: Boolean,
+    /** The tone knobs' size: these are turned the same way and grow to it where the card has the height. */
+    knobMax: androidx.compose.ui.unit.Dp,
     canDelete: Boolean,
+    /** Null while nothing is being selected. */
+    checked: Boolean?,
     onBand: ((PowerampEqBand) -> PowerampEqBand) -> Unit,
     onChannel: () -> Unit,
     onDelete: () -> Unit,
     onEdit: (PawsEdit) -> Unit,
+    onLock: () -> Unit,
+    onLockedTouch: () -> Unit,
+    onColour: () -> Unit,
+    onCheck: () -> Unit,
+    modifier: Modifier,
+    handle: @Composable () -> Unit,
 ) {
-    val colour = PawsColors.Cards[index % PawsColors.Cards.size]
+    val card = pawsCardColour(band, index)
+    val colour by androidx.compose.animation.animateColorAsState(
+        if (band.enabled) card else card.copy(alpha = 0.35f), label = "band card",
+    )
+    val ink = if (band.enabled) pawsCardInk(card) else Color(0xCCFFFFFF)
     val live = enabled && band.enabled
+    val pillAlpha = if (band.locked) 0.45f else 1f
     var shapeMenu by remember { mutableStateOf(false) }
     val channelPill: @Composable () -> Unit = {
         Box(
             Modifier
-                .width(92.dp)
-                .height(30.dp)
+                .width(CARD_PILL)
+                .height(32.dp)
+                .graphicsLayer { alpha = pillAlpha }
                 .clip(CircleShape)
                 .background(Color.Black)
                 .clickable(enabled = enabled, onClick = onChannel),
@@ -944,8 +1051,9 @@ private fun PawsBandCard(
         Box {
             Box(
                 Modifier
-                    .width(92.dp)
-                    .height(30.dp)
+                    .width(CARD_PILL)
+                    .height(32.dp)
+                    .graphicsLayer { alpha = pillAlpha }
                     .clip(CircleShape)
                     .background(Color.Black)
                     .clickable(enabled = enabled) { shapeMenu = true },
@@ -963,14 +1071,14 @@ private fun PawsBandCard(
             }
         }
     }
-    val qKnob: @Composable () -> Unit = {
+    val qKnob: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { knob ->
         PawsKnob(
             value = band.q,
             range = PowerampEqDefaults.MIN_Q..PowerampEqDefaults.MAX_Q,
             onValueChange = { v -> onBand { it.copy(q = v) } },
-            diameter = 60.dp,
+            diameter = knob,
             default = 1f,
-            logarithmic = true,
+            curve = PAWS_Q_CURVE,
             enabled = live,
             description = "Band ${index + 1} Q",
             valueText = String.format(Locale.US, "%.2f", band.q),
@@ -978,14 +1086,14 @@ private fun PawsBandCard(
         )
         PawsTag("Q", String.format(Locale.US, "%.2f", band.q), onLongPress = { onEdit(PawsEdit.Q(index)) })
     }
-    val frequencyKnob: @Composable () -> Unit = {
+    val frequencyKnob: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { knob ->
         PawsKnob(
             value = band.frequencyHz,
             range = PowerampEqDefaults.MIN_FREQUENCY_HZ..PowerampEqDefaults.MAX_FREQUENCY_HZ,
             onValueChange = { v -> onBand { it.copy(frequencyHz = v) } },
-            diameter = 60.dp,
+            diameter = knob,
             default = 1000f,
-            logarithmic = true,
+            curve = PAWS_FREQUENCY_CURVE,
             enabled = live,
             description = "Band ${index + 1} frequency",
             valueText = pawsFrequencyValue(band.frequencyHz),
@@ -993,75 +1101,107 @@ private fun PawsBandCard(
         )
         PawsTag("Freq", pawsFrequencyValue(band.frequencyHz), onLongPress = { onEdit(PawsEdit.Frequency(index)) })
     }
-    BoxWithConstraints(Modifier.fillMaxHeight()) {
+    BoxWithConstraints(modifier.fillMaxHeight()) {
         // The knobs stand over each other where there is height for both, and
         // beside each other on a phone held sideways or in a split screen.
         val stacked = maxHeight >= CARD_STACK_MIN
+        // What the pills, the two tags, the slack round the knobs and the card's own edge leave.
+        val knob = if (stacked) ((maxHeight - 172.dp) / 2).coerceIn(60.dp, knobMax) else (maxHeight - 150.dp).coerceIn(52.dp, knobMax)
         Box(
             Modifier
-                .width(if (stacked) 224.dp else 300.dp)
+                .width(if (stacked) CARD_WIDTH else 336.dp)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(26.dp))
-                .background(if (band.enabled) colour else colour.copy(alpha = 0.35f))
+                .background(colour)
                 .padding(10.dp),
         ) {
             Row(Modifier.fillMaxSize()) {
-                Column(Modifier.width(48.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    PawsFader(
-                        value = band.gainDb,
-                        range = -maxDb..maxDb,
-                        onValueChange = { v -> onBand { it.copy(gainDb = v) } },
-                        modifier = Modifier.weight(1f).width(46.dp),
-                        enabled = live,
-                        description = "Band ${index + 1} gain",
-                        onLongPress = { onEdit(PawsEdit.Gain(index)) },
-                    )
-                    PawsTag("Gain", pawsDb(band.gainDb), onLongPress = { onEdit(PawsEdit.Gain(index)) })
-                }
-                Column(
-                    Modifier.weight(1f).fillMaxHeight(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    if (stacked) {
-                        channelPill()
-                        shapePill()
-                        qKnob()
-                        frequencyKnob()
-                    } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            channelPill()
-                            shapePill()
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    Row(Modifier.fillMaxSize()) {
+                        Column(Modifier.width(48.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            PawsFader(
+                                value = band.gainDb,
+                                range = -maxDb..maxDb,
+                                onValueChange = { v -> onBand { it.copy(gainDb = v) } },
+                                modifier = Modifier.weight(1f).width(46.dp),
+                                enabled = live,
+                                description = "Band ${index + 1} gain",
+                                onLongPress = { onEdit(PawsEdit.Gain(index)) },
+                            )
+                            PawsTag("Gain", pawsDb(band.gainDb), onLongPress = { onEdit(PawsEdit.Gain(index)) })
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) { qKnob() }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) { frequencyKnob() }
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                channelPill()
+                                shapePill()
+                            }
+                            if (stacked) {
+                                qKnob(knob)
+                                frequencyKnob(knob)
+                            } else {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) { qKnob(knob) }
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) { frequencyKnob(knob) }
+                                }
+                            }
                         }
                     }
+                    if (band.locked) PawsLockShield(onLockedTouch, Modifier.matchParentSize())
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = checked != null,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        enter = androidx.compose.animation.fadeIn(),
+                        exit = androidx.compose.animation.fadeOut(),
+                    ) { handle() }
                 }
                 Column(
-                    Modifier.width(30.dp).fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.Bottom),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    Modifier.width(34.dp).fillMaxHeight(),
+                    verticalArrangement = Arrangement.Bottom,
+                    horizontalAlignment = Alignment.End,
                 ) {
-                    Icon(
-                        Icons.Rounded.PowerSettingsNew,
-                        contentDescription = if (band.enabled) "Turn band off" else "Turn band on",
-                        tint = if (band.enabled) Color.White else Color(0x99000000),
-                        modifier = Modifier.size(24.dp).clickable(enabled = enabled) { onBand { it.copy(enabled = !it.enabled) } },
+                    @Composable
+                    fun tool(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
+                        Box(
+                            Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .clickable(enabled = on, onClick = onClick),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(icon, label, tint = if (on) ink else ink.copy(alpha = 0.3f), modifier = Modifier.size(21.dp)) }
+                    }
+                    tool(Icons.Rounded.PowerSettingsNew, if (band.enabled) "Turn band off" else "Turn band on", enabled && !band.locked) {
+                        onBand { it.copy(enabled = !it.enabled) }
+                    }
+                    tool(
+                        if (band.locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                        if (band.locked) "Unlock band" else "Lock band", enabled, onLock,
                     )
-                    Icon(
-                        Icons.Rounded.Delete,
-                        contentDescription = "Delete band",
-                        tint = if (canDelete) Color(0xCC000000) else Color(0x44000000),
-                        modifier = Modifier.size(24.dp).clickable(enabled = enabled && canDelete, onClick = onDelete),
-                    )
-                    if (stacked) Spacer(Modifier.height(40.dp))
+                    tool(Icons.Rounded.Palette, "Band colour", enabled, onColour)
+                    if (checked == null) {
+                        tool(Icons.Rounded.Delete, "Delete band", enabled && canDelete && !band.locked, onDelete)
+                        tool(Icons.Rounded.Edit, "Select bands", enabled, onCheck)
+                    } else {
+                        tool(
+                            if (checked) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
+                            if (checked) "Selected" else "Not selected", enabled, onCheck,
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+// Read off Poweramp's own knobs: 1.50 points straight up, 124 Hz at about a
+// seventh of the turn.
+private const val PAWS_Q_CURVE = 0.324f
+private const val PAWS_FREQUENCY_CURVE = 0.375f
+private val CARD_WIDTH = 248.dp
+private val CARD_PILL = 68.dp
 
 /** Card height from which its two knobs fit over each other. */
 private val CARD_STACK_MIN = 310.dp
@@ -1132,17 +1272,12 @@ private fun ColumnScope.PawsPlaybackPage(
     var lastTempo by rememberSaveable { mutableFloatStateOf(if (state.tempo != 1f) state.tempo else 1.1f) }
     var editing by remember { mutableStateOf<String?>(null) }
     val tempoOn = state.tempo != 1f
-    val context = LocalContext.current
-    val output by com.music.bitchord.playback.AudioOutputStatus.current.collectAsState()
-    val cast by com.music.bitchord.playback.cast.CastController.state.collectAsState()
-    val taper = remember(output.exclusiveUsbActive, output.routeKind, cast.casting) {
-        if (cast.casting) PawsVolumeTaper.Even else PawsVolumeTaper.forOutput(context, output.exclusiveUsbActive)
-    }
     // The phone rounds a volume to its nearest step. While the knob is being
     // turned it stays under the finger, and rests on the real step after.
     var turning by remember { mutableStateOf<Float?>(null) }
-    LaunchedEffect(turning) {
-        if (turning != null) {
+    var volumeHeld by remember { mutableStateOf(false) }
+    LaunchedEffect(turning, volumeHeld) {
+        if (turning != null && !volumeHeld) {
             kotlinx.coroutines.delay(700)
             turning = null
         }
@@ -1229,18 +1364,20 @@ private fun ColumnScope.PawsPlaybackPage(
         PawsPanel {
         PawsKnob(
             // No reset target: a double-tap must never jump to full volume.
-            // The turn follows loudness; the number is the phone's volume.
-            value = turning ?: taper.turnFor(state.volume), range = 0f..1f,
-            default = turning ?: taper.turnFor(state.volume),
+            // The turn is the number under it: half a turn is 50%. Typing a
+            // value is on the caption only: a finger resting on the knob
+            // between two turns must not open the box.
+            value = turning ?: state.volume, range = 0f..1f,
+            default = turning ?: state.volume,
             onValueChange = { turn ->
                 turning = turn
-                onStateChange(PowerampEqReducer.setVolume(state, taper.levelFor(turn)))
+                onStateChange(PowerampEqReducer.setVolume(state, turn))
             },
             diameter = big, enabled = !locked, description = "Volume",
             arcColour = PawsColors.Volume,
-            onLongPress = { editing = "volume" },
+            onHeld = { volumeHeld = it },
         )
-        PawsCaption("Volume", "${(state.volume * 100).roundToInt()}%", onLongPress = { editing = "volume" })
+        PawsCaption("Volume", "${((turning ?: state.volume) * 100).roundToInt()}%", onLongPress = { editing = "volume" })
         }
     }
     when (editing) {
@@ -1485,6 +1622,8 @@ private fun PawsHSliderRow(
     val latest by androidx.compose.runtime.rememberUpdatedState(value)
     val latestOn by androidx.compose.runtime.rememberUpdatedState(onValue)
     val span = range.endInclusive - range.start
+    var held by remember { mutableStateOf(false) }
+    val shown = rememberPawsGlide(((value - range.start) / span).coerceIn(0f, 1f), held)
     Column(Modifier.fillMaxWidth().padding(top = 12.dp).graphicsLayer { alpha = if (enabled) 1f else 0.45f }) {
         Row(
             Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures(onLongPress = { onLongPress() }) },
@@ -1505,7 +1644,11 @@ private fun PawsHSliderRow(
                     }
                     .pointerInput(range) {
                         var current = 0f
-                        detectHorizontalDragGestures(onDragStart = { current = latest }) { change, dx ->
+                        detectHorizontalDragGestures(
+                            onDragStart = { current = latest; held = true },
+                            onDragEnd = { held = false },
+                            onDragCancel = { held = false },
+                        ) { change, dx ->
                             if (!enabled) return@detectHorizontalDragGestures
                             change.consume()
                             current = (current + dx / size.width * span).coerceIn(range.start, range.endInclusive)
@@ -1515,7 +1658,7 @@ private fun PawsHSliderRow(
             ) {
                 val mid = size.height / 2f
                 val zeroX = size.width * ((0f - range.start) / span)
-                val x = size.width * ((value - range.start) / span).coerceIn(0f, 1f)
+                val x = size.width * shown()
                 drawLine(Color(0xFF333333), Offset(0f, mid), Offset(size.width, mid), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
                 drawLine(PawsColors.Green.copy(alpha = 0.25f), Offset(zeroX, mid), Offset(x, mid), strokeWidth = 5.dp.toPx())
                 drawLine(PawsColors.Green, Offset(zeroX, mid), Offset(x, mid), strokeWidth = 2.dp.toPx())
@@ -1552,13 +1695,14 @@ private fun PawsStepButton(icon: androidx.compose.ui.graphics.vector.ImageVector
  * with its curve. Opens with every preset shown; a chip narrows the list.
  */
 @Composable
-private fun PawsPresetPopup(
+internal fun PawsPresetPopup(
     presets: List<AudioPreset>,
     selectedPresetId: String?,
     responsePreviewFor: (suspend (AudioPreset) -> List<PowerampEqBand>?)?,
     onSelect: (AudioPreset) -> Unit,
     onAction: (ReferencePresetAction, AudioPreset?) -> Unit,
     onDismiss: () -> Unit,
+    surface: Modifier = Modifier.background(Color(0xFF262626)),
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf<PowerampPresetFilter?>(null) }
@@ -1589,7 +1733,7 @@ private fun PawsPresetPopup(
                 .padding(start = 12.dp, end = 12.dp, top = 70.dp, bottom = 90.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
-                .background(Color(0xFF262626))
+                .then(surface)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .padding(12.dp),
         ) {

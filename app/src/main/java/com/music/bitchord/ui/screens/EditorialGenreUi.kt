@@ -144,9 +144,7 @@ internal fun EditorialGenreHeader(
                         .fillMaxWidth()
                         .aspectRatio(1.56f)
                         .clickable(
-                            enabled = hero.item.videoId != null ||
-                                hero.item.browseId != null ||
-                                hero.item.externalUrl != null,
+                            enabled = hero.item.hasDestination,
                         ) { onItemClick(hero.item) },
                 )
                 Box(
@@ -339,13 +337,14 @@ internal fun EditorialGenreShelf(
     onItemClick: (ShelfItem) -> Unit,
     onSongLongPress: (Song) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
-    onShowAll: () -> Unit,
+    /** Null where Apple's heading opens nothing: a radio show's rows. */
+    onShowAll: (() -> Unit)?,
     /** Card rows: a curator's playlists are a two-row grid on Apple's page. */
     cardRows: Int = 1,
 ) {
     val songShelf = shelf.items.isNotEmpty() && shelf.items.all { it.videoId != null }
     val apple = com.music.bitchord.ui.components.AppleChrome.active
-    Column(Modifier.padding(top = if (apple) 10.dp else 24.dp)) {
+    Column(Modifier.padding(top = if (apple) com.music.bitchord.ui.components.AppleTokens.CarouselBottom else 24.dp)) {
         if (apple) {
             // Apple's section header: the chevron follows the title.
             com.music.bitchord.ui.components.AppleSectionHeader(
@@ -356,7 +355,7 @@ internal fun EditorialGenreShelf(
         } else Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onShowAll)
+                .clickable(enabled = onShowAll != null) { onShowAll?.invoke() }
                 .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -536,7 +535,7 @@ private fun EditorialGenreCard(
     onLongPress: (() -> Unit)?,
 ) {
     val artist = item.browseId?.startsWith("apple:artist:") == true
-    val video = item.externalUrl != null
+    val video = item.externalUrl != null || item.isWide()
     val shape = if (artist) CircleShape else RoundedCornerShape(10.dp)
     // Apple's lockup on these pages, measured on the device: 152dp cards,
     // the title and subtitle in regular 15sp, 5dp under the art.
@@ -544,13 +543,12 @@ private fun EditorialGenreCard(
     val cardWidth = if (apple) com.music.bitchord.ui.components.AppleTokens.ShelfCardWidth else SHELF_CARD_WIDTH
     Column(
         modifier = Modifier
-            // Apple draws video bricks at 16:9; keep their height level with
-            // the square album cards rather than cropping them into squares.
-            .width(if (video) cardWidth * 16f / 9f else cardWidth)
+            // Apple draws video bricks at 16:9, the same size on every page.
+            .width(if (video) com.music.bitchord.ui.components.AppleTokens.VideoCardWidth else cardWidth)
             .longPressMenuClickable(
                 onClick = onClick,
                 onLongClick = onLongPress,
-                enabled = item.videoId != null || item.browseId != null || item.externalUrl != null,
+                enabled = item.hasDestination,
             ),
         horizontalAlignment = if (artist) Alignment.CenterHorizontally else Alignment.Start,
     ) {

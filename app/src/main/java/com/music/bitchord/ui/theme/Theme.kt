@@ -21,12 +21,16 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
+import androidx.compose.runtime.CompositionLocalProvider
+import com.music.bitchord.data.settings.AccentChoice
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.components.AppleKeyBlue
+import com.music.bitchord.ui.components.LocalAppleKeyColor
 import com.music.bitchord.ui.policy.AudioConflictDialog
 import com.music.bitchord.ui.policy.AudioPolicyIntent
 
-// Apple Music's signature red. No longer the primary accent, but kept for the
-// spots (Replay's rank badge) that want that specific red regardless of theme.
+// Apple Music's signature red: the accent when the listener picks Red, and the
+// spots (Replay's rank badge) that want that specific red regardless of it.
 val AccentRed = Color(0xFFFA2D48)
 
 private val DarkColors = darkColorScheme(
@@ -194,13 +198,22 @@ fun BitChordTheme(
     val providerAxes by AppSettings.providerAxes.collectAsStateWithLifecycle()
     val appleLook =
         providerAxes.ui == com.music.bitchord.data.settings.MusicProvider.APPLE
-    MaterialTheme(
-        colorScheme = when {
+    val accent by AppSettings.accentChoice.collectAsStateWithLifecycle()
+    val redAccent = appleLook && accent == AccentChoice.RED
+    val colors = remember(appleLook, darkTheme, redAccent) {
+        val base = when {
             appleLook && darkTheme -> AppleDarkColors
             appleLook -> AppleLightColors
             darkTheme -> DarkColors
             else -> LightColors
-        },
+        }
+        if (redAccent) base.copy(primary = AccentRed) else base
+    }
+    CompositionLocalProvider(
+        LocalAppleKeyColor provides if (redAccent) AccentRed else AppleKeyBlue,
+    ) {
+    MaterialTheme(
+        colorScheme = colors,
         typography = BitChordTypography.withFamily(family)
             .let { if (appleType) it.appleSpacing() else it },
         content = {
@@ -214,6 +227,7 @@ fun BitChordTheme(
             )
         },
     )
+    }
 }
 
 /**

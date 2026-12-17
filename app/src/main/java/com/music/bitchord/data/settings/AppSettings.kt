@@ -199,6 +199,9 @@ enum class ThemeMode(val label: String) {
     SYSTEM("System"), LIGHT("Light"), DARK("Dark")
 }
 
+/** The colour of switches, links and selected items in Apple's look: system blue, or Apple Music's red. */
+enum class AccentChoice { BLUE, RED }
+
 /**
  * Which interface shell the app wears. BitChord is the full modern UI;
  * Classipod is the iPod Classic re-creation (click wheel + LCD) running on
@@ -206,7 +209,7 @@ enum class ThemeMode(val label: String) {
  * ways, from either shell's settings.
  */
 enum class AppUi(val label: String) {
-    BITCHORD("Auris"), CLASSIPOD("Classipod")
+    BITCHORD("Appix"), CLASSIPOD("Classipod")
 }
 
 /** Stable persisted ordering for each on-device music library. */
@@ -737,6 +740,7 @@ object AppSettings {
 
     val playbackSpeed = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
+    val accentChoice = MutableStateFlow(AccentChoice.BLUE)
 
     /** Which shell the app wears — see [AppUi]. Defaults to the modern UI. */
     val appUi = MutableStateFlow(AppUi.BITCHORD)
@@ -923,15 +927,6 @@ object AppSettings {
      * to the sheet-swipe jank.
      */
     val liquidGlassIntensity = MutableStateFlow(1f)
-
-    /**
-     * Frosts the glass instead of refracting it, BitChord's "Better Performance
-     * for Glass": the blur is deeper and the lens shader is skipped, for phones
-     * the refraction is too much for. The bar's rim, shadow, tint and motion
-     * all stay; only the lens goes. A Liquid Glass option, honoured only while
-     * [liquidGlass] is on.
-     */
-    val glassPerformance = MutableStateFlow(false)
 
     /** Blurs unfocused lyric lines, keeping the active line sharp. */
     val lyricsBlur = MutableStateFlow(true)
@@ -1413,6 +1408,9 @@ object AppSettings {
     )
 
     val librarySort = MutableStateFlow(LibrarySort.DEFAULT)
+
+    /** Library > Playlists in the listener's own order, as browse ids; empty until they make one. */
+    val applePlaylistOrder = MutableStateFlow<List<String>>(emptyList())
 
     /**
      * Whether the Replay cards sit at the head of the Library. Off by default:
@@ -2053,6 +2051,9 @@ object AppSettings {
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
         }.getOrDefault(ThemeMode.DARK)
+        accentChoice.value = runCatching {
+            AccentChoice.valueOf(prefs.getString(KEY_ACCENT, null) ?: "BLUE")
+        }.getOrDefault(AccentChoice.BLUE)
         appUi.value = runCatching {
             AppUi.valueOf(prefs.getString(KEY_APP_UI, null) ?: "BITCHORD")
         }.getOrDefault(AppUi.BITCHORD)
@@ -2126,7 +2127,6 @@ object AppSettings {
         appleOnlyCatalogue.value = providerCombination == ProviderCombination.APPLE
         liquidGlassIntensity.value = prefs.getFloat(KEY_LIQUID_GLASS_INTENSITY, 1f)
             .coerceIn(MIN_LIQUID_GLASS_INTENSITY, MAX_LIQUID_GLASS_INTENSITY)
-        glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, !lowEndDevice)
         liveBlur.value = prefs.getBoolean(KEY_LIVE_BLUR, false)
         perfMonitor.value = prefs.getBoolean(KEY_PERF_MONITOR, false)
@@ -2229,6 +2229,8 @@ object AppSettings {
             .orEmpty().filter { it.isNotBlank() }.toSet()
         aiArtists.value = prefs.getStringSet(KEY_AI_ARTISTS, emptySet())
             .orEmpty().filter { it.isNotBlank() }.toSet()
+        applePlaylistOrder.value = prefs.getString(KEY_APPLE_PLAYLIST_ORDER, null)
+            ?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
         librarySort.value = prefs.getString(KEY_LIBRARY_SORT, null)
             ?.let { saved -> LibrarySort.entries.firstOrNull { it.name == saved } }
             ?: LibrarySort.DEFAULT
@@ -2787,6 +2789,11 @@ object AppSettings {
         prefs.edit().putString(KEY_THEME, value.name).apply()
     }
 
+    fun setAccentChoice(value: AccentChoice) {
+        accentChoice.value = value
+        prefs.edit().putString(KEY_ACCENT, value.name).apply()
+    }
+
     fun setAppUi(value: AppUi) {
         appUi.value = value
         prefs.edit().putString(KEY_APP_UI, value.name).apply()
@@ -2960,11 +2967,6 @@ object AppSettings {
         prefs.edit().putFloat(KEY_LIQUID_GLASS_INTENSITY, clamped).apply()
     }
 
-    fun setGlassPerformance(value: Boolean) {
-        glassPerformance.value = value
-        prefs.edit().putBoolean(KEY_GLASS_PERFORMANCE, value).apply()
-    }
-
     fun setHighPerformanceMode(value: Boolean) {
         highPerformanceMode.value = value
         if (value) {
@@ -3016,7 +3018,6 @@ object AppSettings {
         if (open(KEY_REDUCE_BLUR)) setReduceDynamicBlur(c.reduceDynamicBlur)
         if (open(KEY_ANIMATED_ARTWORK)) setAnimatedArtwork(c.animatedArtwork)
         if (open(KEY_LIQUID_GLASS)) setLiquidGlass(c.liquidGlass)
-        if (open(KEY_GLASS_PERFORMANCE)) setGlassPerformance(c.glassPerformance)
         if (open(KEY_LIVE_BLUR)) setLiveBlur(c.liveBlur)
         if (open(KEY_LYRICS_BLUR)) setLyricsBlur(c.lyricsBlur)
         if (open(KEY_TEXT_GLOW)) setTextGlow(c.textGlow)
@@ -3031,7 +3032,6 @@ object AppSettings {
         val c = tier.combination
         animatedArtwork.value == c.animatedArtwork &&
             liquidGlass.value == c.liquidGlass &&
-            glassPerformance.value == c.glassPerformance &&
             reduceDynamicBlur.value == c.reduceDynamicBlur &&
             liveBlur.value == c.liveBlur &&
             lyricsBlur.value == c.lyricsBlur &&
@@ -3885,6 +3885,11 @@ object AppSettings {
         prefs.edit().putString(KEY_DOWNLOADED_MUSIC_SORT, value.name).apply()
     }
 
+    fun setApplePlaylistOrder(browseIds: List<String>) {
+        applePlaylistOrder.value = browseIds
+        prefs.edit().putString(KEY_APPLE_PLAYLIST_ORDER, browseIds.joinToString("\n")).apply()
+    }
+
     fun setLibrarySort(value: LibrarySort) {
         librarySort.value = value
         prefs.edit().putString(KEY_LIBRARY_SORT, value.name).apply()
@@ -4345,6 +4350,7 @@ object AppSettings {
     /** Stored by name so an unknown value falls back rather than crashing. */
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
+    private const val KEY_ACCENT = "accent_choice"
     private const val KEY_APP_UI = "app_ui"
     private const val KEY_CLASSIPOD_COLORWAY = "classipod_colorway"
     private const val KEY_CLASSIPOD_CLICKS = "classipod_clicks"
@@ -4400,7 +4406,6 @@ object AppSettings {
     private const val KEY_SMART_VERSION_ALIGNMENT = "smart_version_alignment"
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
-    private const val KEY_GLASS_PERFORMANCE = "glass_performance"
     private const val KEY_FOLDING_NAV_BAR = "folding_nav_bar"
     private const val KEY_APPLE_ONLY_CATALOGUE = "apple_only_catalogue"
 
@@ -4447,6 +4452,7 @@ object AppSettings {
     private const val KEY_LOCAL_MUSIC_SORT = "local_music_sort"
     private const val KEY_DOWNLOADED_MUSIC_SORT = "downloaded_music_sort"
     private const val KEY_LIBRARY_SORT = "library_sort"
+    private const val KEY_APPLE_PLAYLIST_ORDER = "apple_playlist_order"
     private const val KEY_LIBRARY_REPLAY_VISIBLE = "library_replay_visible"
     private const val KEY_DETAIL_SONG_SORTS = "detail_song_sorts"
     private const val KEY_LOCAL_MUSIC_VIEW_TYPE = "local_music_view_type"

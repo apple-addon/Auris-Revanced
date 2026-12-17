@@ -556,6 +556,7 @@ class AddonSource(
         tier: String,
         atmosAllowed: Boolean,
     ): SourceStream? {
+        if (answer.atmosAvailable == true) com.music.bitchord.data.KnownAtmos.learn(trackId)
         if (ModuleSource.malformed(url)) {
             TrackLog.w(
                 TAG,

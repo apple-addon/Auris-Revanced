@@ -74,7 +74,7 @@ fun AppleAudioBadge(
                 )
             }
             AppleAudioBadgeKind.LOSSLESS, AppleAudioBadgeKind.HI_RES_LOSSLESS -> {
-                val height = (fontSize * 0.62f).dp
+                val height = (fontSize * 0.74f).dp
                 Icon(
                     painter = painterResource(Res.drawable.ic_lossless),
                     contentDescription = null,

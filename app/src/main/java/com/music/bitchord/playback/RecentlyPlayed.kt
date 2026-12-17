@@ -45,6 +45,14 @@ object RecentlyPlayed {
         val durationText: String? = null,
         val isrc: String? = null,
         val albumName: String? = null,
+        // What it takes to play the row again: a station or episode is a
+        // stream asked for afresh, a file on the phone is played from there.
+        val radioKind: String? = null,
+        val radioName: String? = null,
+        val localUri: String? = null,
+        val localPath: String? = null,
+        val isVideo: Boolean = false,
+        val isExplicit: Boolean? = null,
     )
 
     fun init(context: Context) {
@@ -64,6 +72,12 @@ object RecentlyPlayed {
             durationText = song.durationText,
             isrc = song.isrc,
             albumName = song.albumName,
+            radioKind = song.radioKind,
+            radioName = song.radioName,
+            localUri = song.localUri,
+            localPath = song.localPath,
+            isVideo = song.isVideo,
+            isExplicit = song.isExplicit,
         )
         val next = (listOf(entry) + load().filterNot { it.videoId == entry.videoId })
             .take(MAX_ENTRIES)
@@ -89,6 +103,12 @@ object RecentlyPlayed {
                 durationText = entry.durationText,
                 albumName = entry.albumName,
                 isrc = entry.isrc,
+                radioKind = entry.radioKind,
+                radioName = entry.radioName,
+                localUri = entry.localUri,
+                localPath = entry.localPath,
+                isVideo = entry.isVideo,
+                isExplicit = entry.isExplicit,
             )
         }
 }

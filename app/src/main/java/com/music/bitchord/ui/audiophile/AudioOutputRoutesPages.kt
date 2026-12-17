@@ -71,7 +71,7 @@ fun AudioOutputsSettingsPage(
             AudioLeftBarCallout(
                 title = "Per-output profiles",
                 paragraphs = listOf(
-                    "Auris may use different audio output drivers depending on the connected output device.",
+                    "Appix may use different audio output drivers depending on the connected output device.",
                     "For the active named Bluetooth or USB device, a separate profile can be created with the + button.",
                 ),
             )

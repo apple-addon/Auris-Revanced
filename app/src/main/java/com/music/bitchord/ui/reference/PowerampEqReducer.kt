@@ -62,21 +62,55 @@ object PowerampEqReducer {
         return setBandCount(current, current.bands.size + 1)
     }
 
-    /** Deletes band [index] from every list, but never below [PowerampEqDefaults.MIN_BAND_COUNT]. */
-    fun removeBand(state: PowerampEqState, index: Int): PowerampEqState {
+    /** Deletes band [index] from every list, never below what the mode needs. */
+    fun removeBand(state: PowerampEqState, index: Int): PowerampEqState = removeBands(state, setOf(index))
+
+    /** Deletes all of [indices], or nothing when too few bands would be left. */
+    fun removeBands(state: PowerampEqState, indices: Set<Int>): PowerampEqState {
         val current = state.normalized()
-        if (current.bands.size <= PowerampEqDefaults.MIN_BAND_COUNT) return current
-        if (index !in current.bands.indices) return current
-        fun remove(list: List<PowerampEqBand>?): List<PowerampEqBand>? = list?.let {
-            if (it.size <= PowerampEqDefaults.MIN_BAND_COUNT || index !in it.indices) it
-            else it.filterIndexed { bandIndex, _ -> bandIndex != index }
-        }
-        return current.copy(
-            bands = current.bands.filterIndexed { bandIndex, _ -> bandIndex != index },
-            leftBands = remove(current.leftBands),
-            rightBands = remove(current.rightBands),
-        )
+        val going = indices.filter { it in current.bands.indices }.toSet()
+        if (going.isEmpty() || current.bands.size - going.size < minimumBands(current)) return current
+        return withPinnedColours(current).everyList { list -> list.filterIndexed { i, _ -> i !in going } }
     }
+
+    fun minimumBands(state: PowerampEqState): Int =
+        if (state.parametricMode) PowerampEqDefaults.MIN_PARAMETRIC_BANDS else PowerampEqDefaults.MIN_BAND_COUNT
+
+    /** Puts the bands in [order], a list of their present places, on every channel. */
+    fun reorderBands(state: PowerampEqState, order: List<Int>): PowerampEqState {
+        val current = state.normalized()
+        if (order.sorted() != current.bands.indices.toList()) return current
+        return withPinnedColours(current).everyList { list ->
+            if (list.size == order.size) order.map { list[it] } else list
+        }
+    }
+
+    /** [colour] as 0xFFRRGGBB, or 0 for the automatic one. Colours are the same on both channels. */
+    fun setBandsColour(state: PowerampEqState, indices: Set<Int>, colour: Int): PowerampEqState =
+        state.normalized().everyList { list ->
+            list.mapIndexed { i, band -> if (i in indices) band.copy(colour = colour) else band }
+        }
+
+    fun setBandsLocked(state: PowerampEqState, indices: Set<Int>, locked: Boolean): PowerampEqState =
+        state.normalized().everyList { list ->
+            list.mapIndexed { i, band -> if (i in indices) band.copy(locked = locked) else band }
+        }
+
+    /**
+     * Gives every band the colour it is showing. An automatic colour goes by
+     * the band's place, so without this a moved band would change colour.
+     */
+    fun withPinnedColours(state: PowerampEqState): PowerampEqState = state.everyList { list ->
+        list.mapIndexed { i, band -> if (band.colour == 0) band.copy(colour = PawsBandColours.automatic(i)) else band }
+    }
+
+    private fun PowerampEqState.everyList(
+        change: (List<PowerampEqBand>) -> List<PowerampEqBand>,
+    ): PowerampEqState = copy(
+        bands = change(bands),
+        leftBands = leftBands?.let(change),
+        rightBands = rightBands?.let(change),
+    )
 
     fun setPreamp(state: PowerampEqState, value: Float): PowerampEqState =
         state.normalized().copy(

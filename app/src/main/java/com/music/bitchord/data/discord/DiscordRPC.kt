@@ -174,7 +174,7 @@ class DiscordRPC(
         const val PROJECT_URL = "https://addon-utility.csproject.org"
 
         const val DEFAULT_BUTTON_1 = "Listen on YouTube Music"
-        const val DEFAULT_BUTTON_2 = "Visit Auris"
+        const val DEFAULT_BUTTON_2 = "Visit Appix"
 
         /** Discord draws the sleeve at roughly 96dp; 480px covers it on any density. */
         private const val ART_PX = 480

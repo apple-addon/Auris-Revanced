@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -200,7 +201,7 @@ fun AppleSectionHeader(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge.copy(
-                    fontSize = AppleTokens.SectionTitleSize,
+                    fontSize = AppleTokens.ShelfTitleSize,
                     fontWeight = FontWeight.Bold,
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
@@ -209,13 +210,7 @@ fun AppleSectionHeader(
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (onSeeAll != null) {
-                Spacer(Modifier.width(2.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(26.dp),
-                )
+                ShelfChevron()
             }
         }
     }
@@ -568,4 +563,17 @@ fun AppleLiveBadge(modifier: Modifier = Modifier) {
 fun appleMotionPlays(url: String?, prominent: Boolean = false, appleAnimates: Boolean = false): Boolean {
     val mode by PlayerPlatform.host.settings.animatedArtwork.collectAsStateWithLifecycle()
     return !url.isNullOrBlank() && mode.playsInList(prominent, appleAnimates)
+}
+
+/** The chevron after a shelf's title: 6dp from the last letter and as tall as its capitals. */
+@Composable
+internal fun ShelfChevron() {
+    Icon(
+        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        // The glyph fills a third of its own square, so the square is drawn
+        // past its slot rather than pushing the chevron away from the title.
+        modifier = Modifier.size(width = 20.dp, height = 24.dp).requiredSize(32.dp),
+    )
 }

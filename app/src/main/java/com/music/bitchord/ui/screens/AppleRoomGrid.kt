@@ -39,6 +39,7 @@ import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.ui.components.AppleMotionArtwork
+import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.TopBarContentHeight
 import com.music.bitchord.ui.components.longPressMenuClickable
 import com.music.bitchord.ui.components.thumbnailBorder
@@ -66,7 +67,7 @@ private const val ROOM_ART_PX = 600
  * ("rows") are always pages of several rows.
  */
 internal fun isAppleRoomGrid(page: DetailPage): Boolean {
-    if (page.editorialDestination?.kind != "room" || page.concertHub != null) return false
+    if (page.editorialDestination?.kind !in SINGLE_LIST_KINDS || page.concertHub != null) return false
     if (page.songs is UiState.Error) return false
     val elements = page.editorialElements
     if (elements.isNullOrEmpty()) {
@@ -76,9 +77,15 @@ internal fun isAppleRoomGrid(page: DetailPage): Boolean {
     return only.links.isEmpty() && only.items.isNotEmpty() && only.items.none { it.videoId != null }
 }
 
-private fun ShelfItem.isWide(): Boolean = browseId?.let {
+/** Rooms, and the rows of an artist's page and Recently Played opened whole. */
+private val SINGLE_LIST_KINDS = setOf("room", "artist", "recent", "chart", "schedule")
+
+/** Apple draws an artist round, with the name under the middle of the photo. */
+internal fun ShelfItem.isArtistCard(): Boolean = browseId?.startsWith(AppleSources.ARTIST_PREFIX) == true
+
+internal fun ShelfItem.isWide(): Boolean = browseId?.let {
     it.startsWith(AppleSources.MUSIC_VIDEO_PREFIX) || it.startsWith(AppleSources.VIDEO_EXTRA_PREFIX)
-} == true
+} == true || editorialType.startsWith("uploaded-video")
 
 /** A room as Apple draws it: its name centred beside the back button, then everything in it two across. */
 @Composable
@@ -94,13 +101,15 @@ internal fun AppleRoomGridPage(
     BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val columns = maxOf(2, ((maxWidth - ROOM_MARGIN * 2 + ROOM_GAP) / (ROOM_CARD_MIN + ROOM_GAP)).toInt().coerceAtMost(6))
         val rows = remember(lockups, columns) { lockups.orEmpty().chunked(columns) }
+        // Apple lists radio episodes one under the other, as in their shelf.
+        val episodes = remember(lockups) { !lockups.isNullOrEmpty() && lockups.all { it.isEpisode || it.editorialType == "radio-event" } }
         val ratio = remember(lockups) { if (!lockups.isNullOrEmpty() && lockups.all { it.isWide() }) 16f / 9f else 1f }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = ROOM_MARGIN,
-                end = ROOM_MARGIN,
+                start = if (episodes) PAGE_GUTTER else ROOM_MARGIN,
+                end = if (episodes) PAGE_GUTTER else ROOM_MARGIN,
                 bottom = contentPadding.calculateBottomPadding(),
             ),
         ) {
@@ -110,7 +119,8 @@ internal fun AppleRoomGridPage(
                     Modifier
                         .fillMaxWidth()
                         .padding(top = topWindowInset())
-                        .padding(bottom = ROOM_TITLE_GAP)
+                        // An episode's row brings 8dp of its own.
+                        .padding(bottom = if (episodes) ROOM_TITLE_GAP - 8.dp else ROOM_TITLE_GAP)
                         .height(TopBarContentHeight),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -141,13 +151,26 @@ internal fun AppleRoomGridPage(
                         }
                     }
                 }
+            } else if (episodes) {
+                itemsIndexed(
+                    items = lockups,
+                    key = { index, item -> "room:episode:$index:${item.stationId ?: item.title}" },
+                    contentType = { _, _ -> "episode" },
+                ) { index, item ->
+                    AppleEpisodeRow(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                        onMenu = onItemLongPress?.takeIf { item.hasDestination && item.editorialType != "radio-event" }?.let { { it(item) } },
+                        divider = index < lockups.lastIndex,
+                    )
+                }
             } else {
                 itemsIndexed(
                     items = rows,
                     key = { index, row -> "room:$index:${row.first().browseId ?: row.first().title}" },
                     contentType = { _, _ -> "row" },
                 ) { _, row ->
-                    RoomRow(columns, row.size) { at, cell ->
+                    RoomRow(columns, row.size, if (ratio > 1.2f) 18.dp else ROOM_ROW_GAP) { at, cell ->
                         val item = row[at]
                         RoomCard(item, ratio, { onItemClick(item) }, onItemLongPress?.let { { it(item) } }, cell)
                     }
@@ -159,8 +182,8 @@ internal fun AppleRoomGridPage(
 
 /** [count] equal cells of a row of [columns]; the last row's empty ones keep their room. */
 @Composable
-private fun RoomRow(columns: Int, count: Int, cell: @Composable (Int, Modifier) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(bottom = ROOM_ROW_GAP), horizontalArrangement = Arrangement.spacedBy(ROOM_GAP)) {
+private fun RoomRow(columns: Int, count: Int, gap: androidx.compose.ui.unit.Dp = ROOM_ROW_GAP, cell: @Composable (Int, Modifier) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(bottom = gap), horizontalArrangement = Arrangement.spacedBy(ROOM_GAP)) {
         repeat(count) { cell(it, Modifier.weight(1f)) }
         repeat(columns - count) { Spacer(Modifier.weight(1f)) }
     }
@@ -174,19 +197,23 @@ private fun RoomCard(
     onLongPress: (() -> Unit)?,
     modifier: Modifier,
 ) {
+    val artist = item.isArtistCard()
+    // Apple sets its rooms of videos tighter than its rooms of covers.
+    val wide = ratio > 1.2f
+    val corner = if (artist) androidx.compose.foundation.shape.CircleShape else if (wide) androidx.compose.foundation.shape.RoundedCornerShape(10.dp) else ROOM_CORNER
     Column(
         modifier.longPressMenuClickable(
             onClick = onClick,
             onLongClick = onLongPress,
-            enabled = item.browseId != null || item.externalUrl != null,
+            enabled = item.hasDestination,
         ),
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(ratio)
-                .clip(ROOM_CORNER)
-                .thumbnailBorder(ROOM_CORNER)
+                .clip(corner)
+                .thumbnailBorder(corner)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
         ) {
             AsyncImage(
@@ -202,12 +229,15 @@ private fun RoomCard(
                 appleAnimates = item.motionInLists,
             )
         }
-        Column(Modifier.padding(top = 4.dp).heightIn(min = ROOM_LABEL_MIN - 4.dp)) {
-            Text(
+        Column(
+            Modifier.fillMaxWidth().padding(top = if (wide) 6.dp else 4.dp).heightIn(min = if (wide) 34.dp else ROOM_LABEL_MIN - 4.dp),
+            horizontalAlignment = if (artist) Alignment.CenterHorizontally else Alignment.Start,
+        ) {
+            com.music.bitchord.ui.components.ExplicitTitleText(
                 text = item.title,
+                explicit = item.explicit,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = if (wide) 14.3.sp else 15.sp, lineHeight = if (wide) 17.sp else 20.sp),
                 color = MaterialTheme.colorScheme.onBackground,
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -216,8 +246,8 @@ private fun RoomCard(
                 Text(
                     text = note,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 15.sp,
-                    lineHeight = 20.sp,
+                    fontSize = if (wide) 14.3.sp else 15.sp,
+                    lineHeight = if (wide) 17.sp else 20.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

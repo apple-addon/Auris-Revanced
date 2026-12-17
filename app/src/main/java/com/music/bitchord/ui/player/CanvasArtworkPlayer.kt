@@ -284,6 +284,10 @@ private class Teardown {
  * flashing a black square over it. [CanvasArtwork.fallbackUrl] gets one try if
  * the first rendition won't decode.
  */
+// Callers wrap this in key(url, fallbackUrl): its player, view and listeners
+// belong to one clip. Kept for the next song's clip, the listeners went on
+// writing the old song's state, the new one never learnt the video's size, and
+// the cover was drawn stretched to the view (2026-12-16, user).
 @OptIn(UnstableApi::class)
 @Composable
 internal fun AndroidCanvasArtworkPlayer(
@@ -372,30 +376,30 @@ internal fun AndroidCanvasArtworkPlayer(
 ) {
     val context = LocalContext.current
 
-    var url by remember(canvas) { mutableStateOf(canvas.url) }
-    var rendered by remember(canvas) { mutableStateOf(false) }
+    var url by remember { mutableStateOf(canvas.url) }
+    var rendered by remember { mutableStateOf(false) }
     // Whether this copy has played at all: see the held-frame capture below.
-    var everPlayed by remember(canvas) { mutableStateOf(false) }
+    var everPlayed by remember { mutableStateOf(false) }
     // Aspect of the clip itself. Zero until the decoder reports it, which is
     // also the signal that there is nothing sensible to crop to yet.
-    var clipAspect by remember(canvas) { mutableFloatStateOf(0f) }
+    var clipAspect by remember { mutableFloatStateOf(0f) }
     // The clip's own size, as the decoder reports it. The live frame copy
     // is sized from this — see [captureLiveFrame].
-    var currentVideoSize by remember(canvas) { mutableStateOf<VideoSize?>(null) }
+    var currentVideoSize by remember { mutableStateOf<VideoSize?>(null) }
     var bounds by remember { mutableStateOf(IntSize.Zero) }
-    var textureView by remember(canvas) { mutableStateOf<TextureView?>(null) }
+    var textureView by remember { mutableStateOf<TextureView?>(null) }
     // Frames are counted rather than flagged, because [rendered] cannot answer
     // the question the repaint below has to ask: "did a frame land on *this*
     // surface", not "has one ever landed".
-    var frameTick by remember(canvas) { mutableIntStateOf(0) }
+    var frameTick by remember { mutableIntStateOf(0) }
     // Bumped by every seek, so a copy held on a frame re-reads the frame it
     // was moved to (see ClipSync.settle and the held-frame capture below).
-    var seekTick by remember(canvas) { mutableIntStateOf(0) }
+    var seekTick by remember { mutableIntStateOf(0) }
     // Bumped each time the view is handed a surface to replace one that was
     // taken away — which, in practice, means each time the app comes back from
     // off screen. Not bumped for the first surface of all, which arrives with
     // nothing needing doing to it. See the repaint effect below.
-    var surfaceGeneration by remember(canvas) { mutableIntStateOf(0) }
+    var surfaceGeneration by remember { mutableIntStateOf(0) }
     val currentContentMode by rememberUpdatedState(contentMode)
     val currentAlignPortraitTop by rememberUpdatedState(alignPortraitTop)
     val currentPortraitRevealBounds by rememberUpdatedState(portraitRevealBounds)
@@ -921,6 +925,13 @@ internal fun AndroidCanvasArtworkPlayer(
                 }
             }
             textureView = texture
+            // The crop is made for one view size. The view can be laid out
+            // again after the last update below, so it follows the layout.
+            texture.addOnLayoutChangeListener { _, l, t, r, b, oldL, oldT, oldR, oldB ->
+                if (r - l != oldR - oldL || b - t != oldB - oldT) {
+                    texture.applyContentTransform(clipAspect, currentContentMode, currentAlignPortraitTop)
+                }
+            }
             // Wrapped on every API level so there is one view tree to reason
             // about: below API 31 the frame is what draws [bottomFade], and
             // above it the frame is just a box around the texture.
@@ -1363,26 +1374,28 @@ internal fun AndroidCanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) {
         AndroidListClip(spec.canvas.url, spec.isPlaying, listMaxPx, modifier)
         return
     }
-    AndroidCanvasArtworkPlayer(
-        canvas = spec.canvas,
-        isPlaying = spec.isPlaying,
-        modifier = modifier,
-        contentMode = spec.contentMode,
-        alignPortraitTop = spec.alignPortraitTop,
-        onAspectRatioChanged = spec.onAspectRatioChanged,
-        portraitRevealBounds = spec.portraitRevealBounds,
-        presentationAlpha = spec.presentationAlpha,
-        onRenderedChanged = spec.onRenderedChanged,
-        onFrameCaptured = spec.onFrameCaptured,
-        refreshFrameEveryMs = spec.refreshFrameEveryMs,
-        frameCapturePx = spec.frameCapturePx,
-        onCoverChanged = spec.onCoverChanged,
-        bottomFade = spec.bottomFade,
-        bottomFadeEndPx = spec.bottomFadeEndPx,
-        pausedForTransition = spec.pausedForTransition,
-        playbackSpeed = spec.playbackSpeed,
-        maxVideoPx = spec.maxVideoPx,
-    )
+    androidx.compose.runtime.key(spec.canvas.url, spec.canvas.fallbackUrl) {
+        AndroidCanvasArtworkPlayer(
+            canvas = spec.canvas,
+            isPlaying = spec.isPlaying,
+            modifier = modifier,
+            contentMode = spec.contentMode,
+            alignPortraitTop = spec.alignPortraitTop,
+            onAspectRatioChanged = spec.onAspectRatioChanged,
+            portraitRevealBounds = spec.portraitRevealBounds,
+            presentationAlpha = spec.presentationAlpha,
+            onRenderedChanged = spec.onRenderedChanged,
+            onFrameCaptured = spec.onFrameCaptured,
+            refreshFrameEveryMs = spec.refreshFrameEveryMs,
+            frameCapturePx = spec.frameCapturePx,
+            onCoverChanged = spec.onCoverChanged,
+            bottomFade = spec.bottomFade,
+            bottomFadeEndPx = spec.bottomFadeEndPx,
+            pausedForTransition = spec.pausedForTransition,
+            playbackSpeed = spec.playbackSpeed,
+            maxVideoPx = spec.maxVideoPx,
+        )
+    }
 }
 
 

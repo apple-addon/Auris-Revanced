@@ -18,6 +18,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
@@ -53,6 +55,8 @@ fun SearchField(
     /** What the empty field says it is for — the one part that changes per screen. */
     placeholder: String = stringResource(Res.string.search_hint),
     modifier: Modifier = Modifier,
+    /** Apple's search page: an arrow at the head of the field that leaves it. */
+    onBack: (() -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -67,13 +71,49 @@ fun SearchField(
             .fillMaxWidth()
             // Fixed height prevents the row from growing when text is entered
             .height(AppleTokens.SearchFieldHeight)
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(AppleTokens.SearchFieldRadius))
+            .then(
+                if (onBack != null) {
+                    // Apple's active field: darker than the resting one, with a hairline around it.
+                    Modifier
+                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(AppleTokens.SearchFieldRadius))
+                        .border(0.5.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(AppleTokens.SearchFieldRadius))
+                } else {
+                    Modifier.background(
+                        MaterialTheme.colorScheme.surfaceVariant,
+                        RoundedCornerShape(AppleTokens.SearchFieldRadius),
+                    )
+                },
+            )
             // Asymmetric: the magnifier is a button now and wants a real touch
             // target, so it's given the room by pulling the field's own start
             // padding in rather than by pushing the glyph and the text along.
-            .padding(start = if (AppleChrome.active) 12.dp else 8.dp, end = 12.dp),
+            .padding(
+                start = when {
+                    onBack != null -> 0.dp
+                    AppleChrome.active -> 12.dp
+                    else -> 8.dp
+                },
+                end = 12.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+      if (onBack != null) {
+        Box(
+            modifier = Modifier
+                .size(AppleTokens.SearchFieldHeight)
+                .clip(CircleShape)
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = stringResource(Res.string.back),
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Spacer(Modifier.width(17.dp))
+      }
       // Apple Music 7.0.3's field has no magnifier; the keyboard's Search key
       // submits there.
       if (!AppleChrome.active) {

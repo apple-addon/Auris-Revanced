@@ -1341,6 +1341,44 @@ class ExclusiveUsbOutput(
         writer = null
     }
 
+    /**
+     * The app's fades and ducking on the DAC. Android's volume stage is not in
+     * this path, so the level is put into the samples here, next to the wire,
+     * where it is heard within the ring's few tens of milliseconds. At full
+     * level nothing is touched. DSD cannot be scaled and is left alone.
+     */
+    @Volatile private var fadeTarget = 1f
+    private var fadeNow = 1f
+
+    /** The player's level (pause, skip and sleep fades, ducking), 0..1. */
+    fun setFade(level: Float) {
+        fadeTarget = level.coerceIn(0f, 1f)
+    }
+
+    private fun applyFades(next: QueuedPcm) {
+        val from = fadeNow
+        val goal = fadeTarget
+        fadeNow = goal
+        if (activeDsd || (from == 1f && goal == 1f)) return
+        val channels = configuredChannelCount.coerceAtLeast(1)
+        val bytesPerSample = when {
+            next.floats != null -> 4
+            next.encoding == RAW_PCM16 -> 2
+            next.encoding == RAW_PCM24 -> 3
+            else -> 4
+        }
+        val samples = next.floats?.size ?: ((next.raw?.size ?: 0) / bytesPerSample)
+        val frames = samples / channels
+        for (frame in 0 until frames) {
+            val gain = (from + (goal - from) * (frame + 1) / frames).toDouble()
+            for (channel in 0 until channels) {
+                val i = frame * channels + channel
+                if (next.floats != null) next.floats[i] = (next.floats[i] * gain).toFloat()
+                else if (next.raw != null) scaleSample(next.raw, i * bytesPerSample, bytesPerSample, gain)
+            }
+        }
+    }
+
     private fun writeLoop(target: UsbAudioStream) {
         runCatching { writeWarmup(target) }
         while (!writerStop) {
@@ -1390,6 +1428,7 @@ class ExclusiveUsbOutput(
                     scalePcmBytes(next.raw, next.encoding, gain)
                 }
             }
+            applyFades(next)
             writingInProgress = true
             lastWriteElapsedMs = SystemClock.elapsedRealtime()
             try {
@@ -1626,7 +1665,18 @@ class ExclusiveUsbOutput(
             else -> -1
         }
 
-        private fun scalePcmBytes(bytes: ByteArray, rawEncoding: Int, gain: Float) {
+        /** One little-endian signed sample, scaled and rounded to its own depth. */
+        internal fun scaleSample(bytes: ByteArray, at: Int, size: Int, gain: Double) {
+            var sample = bytes[at + size - 1].toLong()
+            for (k in size - 2 downTo 0) sample = (sample shl 8) or (bytes[at + k].toLong() and 0xFF)
+            val scaled = Math.round(sample * gain)
+            for (k in 0 until size) bytes[at + k] = (scaled shr (8 * k)).toByte()
+        }
+
+        /** What the USB ring holds: a fade has to play this out before the sound is cut. */
+        const val RING_TAIL_MS = 32
+
+        internal fun scalePcmBytes(bytes: ByteArray, rawEncoding: Int, gain: Float) {
             if (gain <= 0f) {
                 bytes.fill(0)
                 return
@@ -1649,9 +1699,9 @@ class ExclusiveUsbOutput(
                     while (i + 2 < bytes.size) {
                         val b0 = bytes[i].toInt() and 0xFF
                         val b1 = bytes[i + 1].toInt() and 0xFF
-                        val b2 = bytes[i + 2].toInt()
-                        var sample = (b2 shl 16) or (b1 shl 8) or b0
-                        if (sample and 0x800000 != 0) sample -= 0x1000000
+                        // toInt() already carries the sign. Taking it off a
+                        // second time threw every negative sample to full scale.
+                        val sample = (bytes[i + 2].toInt() shl 16) or (b1 shl 8) or b0
                         val scaled = (sample * gain.toDouble() + if (sample >= 0) 0.5 else -0.5).toInt()
                             .coerceIn(-0x800000, 0x7FFFFF)
                         bytes[i] = (scaled and 0xFF).toByte()

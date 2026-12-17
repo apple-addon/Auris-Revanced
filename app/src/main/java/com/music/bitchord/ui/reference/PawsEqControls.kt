@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.reference
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +71,7 @@ import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
@@ -92,18 +97,6 @@ internal object PawsColors {
     val KnobEdge = Color(0xFF4A4A4A)
     val Teal = Color(0xFF22E0B0)
     val Volume = Color(0xFFFF1A1A)
-
-    /** Band card colours of the parametric page, in the order Poweramp hands them out. */
-    val Cards = listOf(
-        Color(0xFF1FA83C),
-        Color(0xFFA2A238),
-        Color(0xFF1C2BB0),
-        Color(0xFF8D18AF),
-        Color(0xFF8A1010),
-        Color(0xFF8C8C8C),
-        Color(0xFF0E8A8A),
-        Color(0xFFB0651C),
-    )
 }
 
 internal val PawsLabel = TextStyle(color = PawsColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -122,6 +115,24 @@ internal fun pawsSpectrum(fraction: Float): Color = pawsHiliteColour(fraction)
 internal fun pawsGainColour(db: Float, maxDb: Float): Color =
     pawsSpectrum(0.5f + 0.5f * (db / maxDb.coerceAtLeast(0.1f)))
 
+/** How long a control takes to reach a value it was not dragged to: a reset, a preset, an undo. */
+internal const val PAWS_GLIDE_MS = 300
+
+/**
+ * The share of its travel a control is drawn at. Under the finger it is the
+ * value itself; any other change is travelled to, as on Poweramp's faders.
+ * Read where it is drawn, so a glide costs no recomposition.
+ */
+@Composable
+internal fun rememberPawsGlide(fraction: Float, held: Boolean): () -> Float {
+    val shown = remember { Animatable(fraction) }
+    LaunchedEffect(fraction, held) {
+        if (held) shown.snapTo(fraction)
+        else if (shown.value != fraction) shown.animateTo(fraction, tween(PAWS_GLIDE_MS, easing = FastOutSlowInEasing))
+    }
+    return { if (held) fraction else shown.value }
+}
+
 /**
  * One rotary control. Turned by sliding round its rim (the angle the finger
  * sweeps about the centre), never by an up/down drag. Double tap returns to
@@ -137,26 +148,36 @@ internal fun PawsKnob(
     default: Float = range.start,
     bipolar: Boolean = false,
     logarithmic: Boolean = false,
+    /** Poweramp's own spread: the turn is the value's share of the range to this power. 0 leaves it to [logarithmic]. */
+    curve: Float = 0f,
     arcColour: Color? = null,
     enabled: Boolean = true,
     description: String = "",
     valueText: String = "",
     onLongPress: (() -> Unit)? = null,
+    /** True while a finger is turning it. */
+    onHeld: ((Boolean) -> Unit)? = null,
 ) {
     val latestValue by rememberUpdatedState(value)
     val latestChange by rememberUpdatedState(onValueChange)
     val latestEnabled by rememberUpdatedState(enabled)
-    fun toFraction(v: Float): Float = if (logarithmic) {
+    val latestHeld by rememberUpdatedState(onHeld)
+    fun toFraction(v: Float): Float = if (curve > 0f) {
+        ((v - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f).pow(curve)
+    } else if (logarithmic) {
         ((ln(v) - ln(range.start)) / (ln(range.endInclusive) - ln(range.start))).coerceIn(0f, 1f)
     } else {
         ((v - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
     }
-    fun fromFraction(f: Float): Float = if (logarithmic) {
+    fun fromFraction(f: Float): Float = if (curve > 0f) {
+        range.start + (range.endInclusive - range.start) * f.coerceIn(0f, 1f).pow(1f / curve)
+    } else if (logarithmic) {
         (range.start * (range.endInclusive / range.start).pow(f.coerceIn(0f, 1f)))
     } else {
         range.start + (range.endInclusive - range.start) * f.coerceIn(0f, 1f)
     }
-    val fraction = toFraction(value)
+    var held by remember { mutableStateOf(false) }
+    val shown = rememberPawsGlide(toFraction(value), held)
     Canvas(
         modifier = modifier
             .size(diameter + 16.dp)
@@ -175,7 +196,11 @@ internal fun PawsKnob(
                 var current = 0f
                 var lastAngle = 0.0
                 detectDragGestures(
+                    onDragEnd = { held = false; latestHeld?.invoke(false) },
+                    onDragCancel = { held = false; latestHeld?.invoke(false) },
                     onDragStart = { start ->
+                        held = true
+                        latestHeld?.invoke(true)
                         current = toFraction(latestValue)
                         lastAngle = atan2(
                             (start.y - size.height / 2f).toDouble(),
@@ -193,12 +218,17 @@ internal fun PawsKnob(
                     if (delta > PI) delta -= 2 * PI
                     if (delta < -PI) delta += 2 * PI
                     lastAngle = angle
+                    // Across the very middle the angle says nothing: the
+                    // smallest slip there is half a turn.
+                    val reach = hypot(change.position.x - size.width / 2f, change.position.y - size.height / 2f)
+                    if (reach < size.width * 0.1f) return@detectDragGestures
                     // 270 degrees of travel from empty to full, as on the reference.
                     current = (current + (delta / (1.5 * PI)).toFloat()).coerceIn(0f, 1f)
                     latestChange(fromFraction(current))
                 }
             },
     ) {
+        val fraction = shown()
         val pad = 8.dp.toPx()
         val radius = (size.minDimension - pad * 2) / 2f
         // Squeezed to nothing by its slot: a gradient of no size is a crash.
@@ -290,6 +320,7 @@ internal fun PawsFader(
     val span = range.endInclusive - range.start
     fun fractionOf(v: Float) = ((v - range.start) / span).coerceIn(0f, 1f)
     fun valueOf(f: Float) = range.start + f.coerceIn(0f, 1f) * span
+    val shown = rememberPawsGlide(fractionOf(value), pressed)
     Canvas(
         modifier = modifier
             .semantics {
@@ -345,7 +376,7 @@ internal fun PawsFader(
                 }
             },
     ) {
-        val fraction = fractionOf(value)
+        val fraction = shown()
         val g = PawsFaderGeometry(size.height, this, fraction)
         val cx = size.width / 2f
         // Dashed marks: the thumb's top limit, the middle and its bottom limit.

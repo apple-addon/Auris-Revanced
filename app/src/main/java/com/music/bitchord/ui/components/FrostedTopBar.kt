@@ -51,6 +51,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -196,8 +197,6 @@ fun FrostedTopBar(
     actions: @Composable () -> Unit = {},
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val useFloatingChrome = artworkPageChrome ||
-        (LocalLiquidGlassEnabled.current && isGlassSupported())
     val titleAlpha by animateFloatAsState(
         targetValue = if (scrolled || trailingTitle != null) 1f else 0f,
         animationSpec = tween(220),
@@ -302,53 +301,35 @@ fun FrostedTopBar(
             // On a pushed page the back affordance is always visible, since
             // there is no large in-list header to fall back on.
             if (onBack != null) {
-                if (useFloatingChrome) {
-                    ArtworkPageBackButton(
-                        onClick = onBack,
-                        hazeState = backButtonHazeState,
-                        // The surface edge aligns with the floating navbar. The
-                        // padding belongs outside the circle; its icon remains
-                        // centred in the same 44dp control in every material.
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = BAR_GUTTER),
-                    )
-                } else {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
+                ArtworkPageBackButton(
+                    onClick = onBack,
+                    hazeState = backButtonHazeState,
+                    // The surface edge aligns with the floating navbar. The
+                    // padding belongs outside the circle; its icon remains
+                    // centred in the same 44dp control in every material.
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = BAR_GUTTER),
+                )
             }
             // No wordmark at the leading end: the root tabs carry it above
             // their large heading instead (LargePageTitle in :sharedUi).
             // The accessory takes everything from the leading gutter up to the
             // actions, which keep their own width at the trailing end.
-            val edge = if (useFloatingChrome) BAR_GUTTER else 4.dp
             Row(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .then(if (accessory != null) Modifier.fillMaxWidth().padding(start = edge) else Modifier)
+                    .then(if (accessory != null) Modifier.fillMaxWidth().padding(start = BAR_GUTTER) else Modifier)
                     // Same outer edge as the navbar; PILL_INSET below is
                     // internal padding around the icons, not extra margin.
-                    .padding(end = edge),
+                    .padding(end = BAR_GUTTER),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (accessory != null) {
                     Box(Modifier.weight(1f)) { accessory() }
                     Spacer(Modifier.width(ACCESSORY_GAP))
                 }
-                if (useFloatingChrome) {
-                    ArtworkPageActions(hazeState = backButtonHazeState, content = actions)
-                } else {
-                    actions()
-                }
+                ArtworkPageActions(hazeState = backButtonHazeState, content = actions)
             }
         }
         HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
@@ -468,113 +449,91 @@ private fun artworkPageSurface(
 }
 
 /**
- * The account affordance at the right end of the bar.
- *
- * It is the signed-in Google account's own photo — the same one YouTube Music
- * shows there — and tapping it opens Settings, where the account lives. Signed
- * out, or before the account menu has come back, it falls back to a person
- * glyph on a filled circle so the tap target never disappears.
- *
- * The hairline ring is what keeps a photo with light edges from dissolving into
- * the bar's glass; it is the same one thumbnails elsewhere carry.
+ * The profile button at the right end of every page's bar: the Apple account's
+ * own picture, else the first letter of its name, else the signed-in account's
+ * picture or letter. It opens the glass menu with Settings and Providers.
  */
 @Composable
 fun TopBarAccountButton(
     account: Account?,
-    onClick: () -> Unit,
-    onSwipeProfile: ((forward: Boolean) -> Boolean)? = null,
+    /** Where the button is, for the menu to hang from. */
+    onOpen: (IntRect) -> Unit,
     modifier: Modifier = Modifier,
-    /**
-     * The three dots instead of the photo: where the button is, for the glass
-     * menu (Settings, Providers) to hang from.
-     */
-    onMore: ((IntRect) -> Unit)? = null,
 ) {
-    // Every look gets the ⋮ menu now, not only Apple's: the photo button sat
-    // on the sign-in tile and opened a sheet of account rows (2026-12-15, user).
-    if (onMore != null) {
-        AppleMoreOptionsButton(onOpen = onMore, modifier = modifier)
-        return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    remember { com.music.bitchord.data.apple.AppleFace.load(context) }
+    val apple by com.music.bitchord.data.apple.AppleFace.face.collectAsStateWithLifecycle()
+    val addon by com.music.bitchord.data.apple.AppleManifestLocator.access.collectAsStateWithLifecycle()
+    LaunchedEffect(addon) {
+        // After the first page has had the network to itself.
+        kotlinx.coroutines.delay(2_500)
+        com.music.bitchord.data.apple.AppleFace.refresh(context)
     }
-    val translation = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    // Wrapped in an IconButton so it keeps the 48dp target, the ripple and the
-    // spacing every other action in this bar has.
+    val photo = if (apple != null) apple?.photoUrl else account?.thumbnailUrl
+    val letter = (apple?.name ?: account?.name)
+        ?.firstOrNull { it.isLetterOrDigit() }
+        ?.uppercaseChar()
+    val place = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     IconButton(
-        onClick = onClick,
-        modifier = modifier
-            .graphicsLayer { translationY = translation.value }
-            .pointerInput(onSwipeProfile) {
-                if (onSwipeProfile == null) return@pointerInput
-                var drag = 0f
-                detectVerticalDragGestures(
-                    onVerticalDrag = { change, amount -> change.consume(); drag += amount },
-                    onDragEnd = {
-                        if (kotlin.math.abs(drag) < 28f) return@detectVerticalDragGestures
-                        if (!onSwipeProfile.invoke(drag > 0f)) scope.launch {
-                            translation.snapTo(if (drag > 0f) 9f else -9f)
-                            translation.animateTo(0f, spring())
-                        }
-                    },
-                )
-            },
+        onClick = { onOpen(place[0].boundsOnScreen()) },
+        modifier = modifier.onGloballyPositioned { place[0] = it },
     ) {
-        val photo = account?.thumbnailUrl
-        if (photo != null) {
-            AsyncImage(
-                model = photo,
-                contentDescription = stringResource(R.string.switch_account),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(AVATAR_SIZE)
-                    .clip(CircleShape)
-                    .thumbnailBorder(CircleShape),
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(AVATAR_SIZE)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .thumbnailBorder(CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
+        Box(
+            modifier = Modifier
+                .size(AVATAR_SIZE)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .thumbnailBorder(CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (letter != null) {
+                Text(
+                    text = letter.toString(),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, lineHeight = 15.sp),
+                    fontWeight = FontWeight.SemiBold,
+                )
+            } else if (photo == null) {
                 Icon(
                     Icons.Rounded.Person,
-                    contentDescription = stringResource(R.string.switch_account),
+                    contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )
             }
+            // Over the letter, which stands in until the picture is there.
+            AsyncImage(
+                model = photo,
+                contentDescription = "Account",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(AVATAR_SIZE),
+            )
         }
     }
 }
 
-/** The three dots. The menu itself is drawn over the page, in glass; see `MoreMenu`. */
+/** The three dots beside the profile button: the open page's own menu. Nothing when it has none. */
 @Composable
-private fun AppleMoreOptionsButton(onOpen: (IntRect) -> Unit, modifier: Modifier = Modifier) {
-    val place = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
-    IconButton(
-        onClick = {
-            val at = place[0]?.takeIf { it.isAttached }
-            val corner = at?.positionInRoot() ?: androidx.compose.ui.geometry.Offset.Zero
-            onOpen(
-                IntRect(
-                    corner.x.toInt(),
-                    corner.y.toInt(),
-                    corner.x.toInt() + (at?.size?.width ?: 0),
-                    corner.y.toInt() + (at?.size?.height ?: 0),
-                ),
-            )
-        },
-        modifier = modifier.onGloballyPositioned { place[0] = it },
-    ) {
+internal fun TopBarPageMenuButton(modifier: Modifier = Modifier) {
+    val open = PageMenu.current ?: return
+    IconButton(onClick = open, modifier = modifier) {
         Icon(
             Icons.Rounded.MoreVert,
-            contentDescription = "More Options",
+            contentDescription = stringResource(R.string.more),
             tint = MaterialTheme.colorScheme.onSurface,
         )
     }
+}
+
+private fun androidx.compose.ui.layout.LayoutCoordinates?.boundsOnScreen(): IntRect {
+    val at = this?.takeIf { it.isAttached } ?: return IntRect.Zero
+    val corner = at.positionInRoot()
+    return IntRect(
+        corner.x.toInt(),
+        corner.y.toInt(),
+        corner.x.toInt() + at.size.width,
+        corner.y.toInt() + at.size.height,
+    )
 }
 
 /**

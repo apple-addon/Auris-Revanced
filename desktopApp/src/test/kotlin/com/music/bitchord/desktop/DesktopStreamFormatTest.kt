@@ -23,12 +23,13 @@ class DesktopStreamFormatTest {
     }
 
     @Test
-    fun `hi-res is past CD, not merely lossless`() {
+    fun `hi-res is past 48 kHz, not merely lossless`() {
         val cd = DesktopStreamFormat("flac", sampleRateHz = 44_100, bitDepth = 16, channels = 2)
         val hiRes = DesktopStreamFormat("flac", sampleRateHz = 96_000, bitDepth = 24, channels = 2)
         assertTrue(cd.isLossless)
         assertFalse(cd.isHiRes)
         assertTrue(hiRes.isHiRes)
+        assertFalse(DesktopStreamFormat("flac", sampleRateHz = 48_000, bitDepth = 24, channels = 2).isHiRes)
     }
 
     @Test

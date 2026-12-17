@@ -254,8 +254,9 @@ data class AddonTrack(
      * 44.1/48 kHz.
      *
      * Read from the free-text quality label, because that is where the
-     * catalogues put it: `HI-RES LOSSLESS`, `hires`, `24-bit` and `96kHz` all
-     * mean the same thing to the player.
+     * catalogues put it: `HI-RES LOSSLESS`, `hires` and `96kHz` all mean the
+     * same thing to the player. `24-bit` alone does not: up to 48 kHz Apple
+     * calls it Lossless.
      */
     val isHiResLossless: Boolean
         get() = HI_RES_HINT.containsMatchIn(
@@ -267,7 +268,7 @@ data class AddonTrack(
  * The spellings an addon uses for a Hi-Res lossless master.
  */
 private val HI_RES_HINT = Regex(
-    """hi[-_ ]?res|hires|24[- ]?bit|\b96\s?k|\b192\s?k""",
+    """hi[-_ ]?res|hires|\b(?:88\.2|96|176\.4|192)\s?k""",
     RegexOption.IGNORE_CASE,
 )
 
@@ -325,6 +326,8 @@ data class AddonStream(
     @SerialName("bitDepth") val bitDepth: Double? = null,
     /** Bits per second, per the spec's neighbours; normalised in [kbps]. */
     @SerialName("bitrate") val bitrate: Double? = null,
+    /** Set on a stereo answer for a song that has a Dolby Atmos version too. */
+    @SerialName("atmosAvailable") val atmosAvailable: Boolean? = null,
     @SerialName("audioMode") val audioMode: String? = null,
     @SerialName("audioModes") val audioModes: List<String> = emptyList(),
     /**

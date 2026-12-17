@@ -31,6 +31,7 @@ import com.music.bitchord.ui.graphics.argbPixels
 import com.music.bitchord.ui.graphics.imageBitmapOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
@@ -305,6 +306,12 @@ private const val SLOW_FRAMES = 3
 /** Frames built before the slow-frame rule starts counting (JIT warm-up). */
 private const val WARMUP_FRAMES = 30
 
+/** Apple's fade between two backdrops: a new song's, and the player's and the lyrics' versions of one. */
+private val BACKDROP_FADE = tween<Float>(1000, easing = CubicBezierEasing(0f, 0f, 0.3f, 1f))
+
+/** A built frame and the scale it was built at: drawn at another one it is a different picture. */
+private class BackdropFrame(val image: ImageBitmap, val downscale: Float)
+
 /**
  * Draws [source] as Apple's turning backdrop. Still at its first frame when
  * the user has asked for reduced motion, and paused whenever the app is not
@@ -320,14 +327,18 @@ internal fun AppleMotionBackdrop(
 ) {
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val densityDpi = LocalDensity.current.density * 160f
-    val downscale = AppleMotionFrames.downscaleFor(densityDpi, lyrics)
-    val saturation = AppleMotionFrames.saturationFor(lyrics)
     var size by remember { mutableStateOf(IntSize.Zero) }
     // Apple's song change: the old picture stays put and the new one fades
     // in over it for 1 s on (0, 0, 0.3, 1).
-    val shown = remember { arrayOfNulls<ImageBitmap>(1) }
-    var previous by remember { mutableStateOf<ImageBitmap?>(null) }
-    var frame by remember(source) { mutableStateOf<ImageBitmap?>(null) }
+    val shown = remember { arrayOfNulls<BackdropFrame>(1) }
+    var previous by remember { mutableStateOf<BackdropFrame?>(null) }
+    // The player's coarse version and the lyrics' fine one. Opening the lyrics
+    // fades the second in over the first, and closing them fades it out; both
+    // keep turning meanwhile, so it can be reversed half way without a step.
+    var plainFrame by remember(source) { mutableStateOf<BackdropFrame?>(null) }
+    var lyricsFrame by remember(source) { mutableStateOf<BackdropFrame?>(null) }
+    val lyricsShare = remember { Animatable(if (lyrics) 1f else 0f) }
+    val ready = plainFrame != null || lyricsFrame != null
     val fadeIn = remember { Animatable(1f) }
     LaunchedEffect(source) {
         val last = shown[0]
@@ -336,9 +347,9 @@ internal fun AppleMotionBackdrop(
             fadeIn.snapTo(0f)
         }
     }
-    LaunchedEffect(source, frame != null) {
-        if (frame != null && fadeIn.value < 1f) {
-            fadeIn.animateTo(1f, tween(1000, easing = CubicBezierEasing(0f, 0f, 0.3f, 1f)))
+    LaunchedEffect(source, ready) {
+        if (ready && fadeIn.value < 1f) {
+            fadeIn.animateTo(1f, BACKDROP_FADE)
             previous = null
         }
     }
@@ -351,15 +362,34 @@ internal fun AppleMotionBackdrop(
     val still = remember(source) { booleanArrayOf(false) }
     val stillMesh = remember(source) { AppleMotionFrames.stillMeshes.random() }
 
-    LaunchedEffect(source, size, reduceAnimation, downscale, saturation) {
+    LaunchedEffect(source, size, reduceAnimation, densityDpi, lyrics) {
         if (size == IntSize.Zero) return@LaunchedEffect
-        frame = withContext(Dispatchers.Default) {
-            if (still[0]) {
-                AppleMotionFrames.frame(source, size.width, size.height, 0L, downscale, saturation, stillMesh, scrimBaked = true)
-            } else {
-                AppleMotionFrames.frame(source, size.width, size.height, clock[0], downscale, saturation, scrimBaked = true)
+
+        /** Builds and shows one version, and says how long the build alone took. */
+        suspend fun build(forLyrics: Boolean, timeMs: Long, mesh: FloatArray? = null): Long {
+            val downscale = AppleMotionFrames.downscaleFor(densityDpi, forLyrics)
+            // Timed inside the worker, around the build alone — Apple's
+            // jCurrentTimeMillis brackets only the bitmap work in onDraw,
+            // not a thread hop or a recomposition.
+            var took = 0L
+            val image = withContext(Dispatchers.Default) {
+                val begin = System.nanoTime()
+                AppleMotionFrames.frame(
+                    source, size.width, size.height, timeMs, downscale,
+                    AppleMotionFrames.saturationFor(forLyrics), mesh, scrimBaked = true,
+                ).also { took = (System.nanoTime() - begin) / 1_000_000L }
             }
+            if (image != null) {
+                val built = BackdropFrame(image, downscale)
+                if (forLyrics) lyricsFrame = built else plainFrame = built
+            }
+            return took
         }
+
+        if (still[0]) build(lyrics, 0L, stillMesh) else build(lyrics, clock[0])
+        // Only now: the version being faded to has to be there, and be of this moment.
+        val goal = if (lyrics) 1f else 0f
+        if (lyricsShare.value != goal) launch { lyricsShare.animateTo(goal, BACKDROP_FADE) }
         if (reduceAnimation || still[0]) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var slow = 0
@@ -367,15 +397,9 @@ internal fun AppleMotionBackdrop(
             while (!still[0]) {
                 val started = System.nanoTime()
                 val t = clock[0]
-                // Timed inside the worker, around the build alone — Apple's
-                // jCurrentTimeMillis brackets only the bitmap work in onDraw,
-                // not a thread hop or a recomposition.
-                var buildMs = 0L
-                frame = withContext(Dispatchers.Default) {
-                    val begin = System.nanoTime()
-                    AppleMotionFrames.frame(source, size.width, size.height, t, downscale, saturation, scrimBaked = true)
-                        .also { buildMs = (System.nanoTime() - begin) / 1_000_000L }
-                } ?: frame
+                val buildMs = build(lyrics, t)
+                // The version on its way out turns along until it is gone.
+                if (lyricsShare.isRunning) build(!lyrics, t)
                 made++
                 // Apple's rule: more than 3 frames in a row over 15 ms and
                 // the copies stop, and one still frame is warped through a
@@ -388,13 +412,7 @@ internal fun AppleMotionBackdrop(
                 if (slow > SLOW_FRAMES) {
                     println("AppleMotionBackdrop: frames over ${SLOW_FRAME_MS}ms, holding a still frame")
                     still[0] = true
-                    frame = withContext(Dispatchers.Default) {
-                        AppleMotionFrames.frame(
-                            source, size.width, size.height, 0L, downscale, saturation,
-                            mesh = stillMesh,
-                            scrimBaked = true,
-                        )
-                    } ?: frame
+                    build(lyrics, 0L, stillMesh)
                     return@repeatOnLifecycle
                 }
                 delay(FRAME_GAP_MS)
@@ -405,11 +423,15 @@ internal fun AppleMotionBackdrop(
 
     Canvas(modifier.fillMaxSize().onSizeChanged { size = it }) {
         val base = alpha()
+        val share = lyricsShare.value
+        val fine = lyricsFrame.takeIf { share > 0f || plainFrame == null }
+        val coarse = plainFrame.takeIf { share < 1f || lyricsFrame == null }
         // Until this song's first frame exists, the last one stays up.
-        val under = previous ?: if (frame == null) shown[0] else null
-        under?.let { drawAppleBackdropFrame(it, downscale, base, 0f) }
-        val image = frame ?: return@Canvas
-        shown[0] = image
-        drawAppleBackdropFrame(image, downscale, base * fadeIn.value, 0f)
+        val under = previous ?: if (fine == null && coarse == null) shown[0] else null
+        under?.let { drawAppleBackdropFrame(it.image, it.downscale, base, 0f) }
+        val fade = base * fadeIn.value
+        coarse?.let { drawAppleBackdropFrame(it.image, it.downscale, fade, 0f) }
+        fine?.let { drawAppleBackdropFrame(it.image, it.downscale, if (coarse != null) fade * share else fade, 0f) }
+        (if (share >= 0.5f) fine ?: coarse else coarse ?: fine)?.let { shown[0] = it }
     }
 }

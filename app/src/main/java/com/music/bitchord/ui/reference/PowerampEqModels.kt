@@ -60,6 +60,10 @@ data class PowerampEqBand(
     val q: Float = 1f,
     val enabled: Boolean = true,
     val shape: PowerampFilterShape = PowerampFilterShape.PEAK,
+    /** The card's own colour as 0xFFRRGGBB; 0 takes the next one of the built-in row. */
+    val colour: Int = 0,
+    /** A locked band keeps its values until it is unlocked. */
+    val locked: Boolean = false,
 )
 
 data class PowerampCompressorState(
@@ -230,6 +234,8 @@ object PowerampEqDefaults {
     const val BAND_COUNT = 10
     /** Graphic/parametric band count is selectable in [MIN_BAND_COUNT]..[MAX_BAND_COUNT]. */
     const val MIN_BAND_COUNT = 5
+    /** A parametric EQ is as long as the listener makes it. */
+    const val MIN_PARAMETRIC_BANDS = 1
     const val MAX_BAND_COUNT = 64
     /** Poweramp's graphic range: its preset values are fractions of 15 dB. */
     const val MIN_DB = -15f
@@ -313,7 +319,7 @@ enum class PowerampProcessingState(val label: String, val live: Boolean) {
 }
 
 fun PowerampEqState.normalized(): PowerampEqState = copy(
-    bands = bands.resizedTo(bands.size).map {
+    bands = bands.keptOrResized(parametricMode).map {
         it.normalized(if (extendedRange) 50f else PowerampEqDefaults.MAX_DB)
     },
     preampDb = preampDb.finiteOr(0f).coerceIn(PowerampEqDefaults.MIN_PREAMP_DB, PowerampEqDefaults.MAX_PREAMP_DB),
@@ -326,12 +332,12 @@ fun PowerampEqState.normalized(): PowerampEqState = copy(
     reverb = reverb.normalized(),
     compressor = compressor.normalized(),
     leftBands = leftBands?.let { list ->
-        list.resizedTo(list.size).map {
+        list.keptOrResized(parametricMode).map {
             it.normalized(if (extendedRange) 50f else PowerampEqDefaults.MAX_DB)
         }
     },
     rightBands = rightBands?.let { list ->
-        list.resizedTo(list.size).map {
+        list.keptOrResized(parametricMode).map {
             it.normalized(if (extendedRange) 50f else PowerampEqDefaults.MAX_DB)
         }
     },
@@ -354,6 +360,17 @@ fun List<PowerampEqBand>.resizedTo(count: Int): List<PowerampEqBand> {
         interpolateBandAt(source, PowerampEqDefaults.bandFrequency(index, target))
     }
 }
+
+/**
+ * A list that only needs its values checked. Two or three parametric bands are
+ * a whole EQ: spreading them over five regenerated centres made another one.
+ */
+private fun List<PowerampEqBand>.keptOrResized(parametric: Boolean): List<PowerampEqBand> =
+    if (parametric && size in PowerampEqDefaults.MIN_PARAMETRIC_BANDS until PowerampEqDefaults.MIN_BAND_COUNT) {
+        map { it.normalized() }
+    } else {
+        resizedTo(size)
+    }
 
 /** Interpolates the gain curve of [source] (sorted by frequency) at [frequencyHz]. */
 private fun interpolateBandAt(

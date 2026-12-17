@@ -61,6 +61,7 @@ import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
@@ -179,6 +180,8 @@ fun AppleHlsVideoPlayer(
     onLicenceRefused: (() -> Boolean)? = null,
     /** Reopen the title in another picture format, from this position. */
     onChangeFormat: ((String, Long) -> Unit)? = null,
+    /** Opens the videos that go with this one; a music video only. */
+    onMore: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
@@ -596,6 +599,11 @@ fun AppleHlsVideoPlayer(
                                 contentDescription = "Subtitles",
                                 tint = Color.White,
                             )
+                        }
+                    }
+                    onMore?.let { more ->
+                        IconButton(onClick = more) {
+                            Icon(Icons.Rounded.VideoLibrary, contentDescription = "More videos", tint = Color.White)
                         }
                     }
                     IconButton(onClick = { menu = "main"; interaction++ }) {

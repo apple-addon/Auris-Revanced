@@ -525,6 +525,27 @@ object AudioOutputStatus {
     }
 
     /**
+     * What the DAC is really being sent on the exclusive session. No AudioTrack
+     * exists there, so nothing else reports it: the rate and depth rows stayed
+     * empty, or kept the last AudioTrack's.
+     */
+    fun publishExclusiveFormat(encoding: Int, sampleRateHz: Int, channelCount: Int) {
+        val snapshot = current.value
+        if (snapshot.actualEncoding == encoding && snapshot.actualSampleRateHz == sampleRateHz &&
+            snapshot.actualChannelCount == channelCount && snapshot.bufferSize == null
+        ) {
+            return
+        }
+        current.value = snapshot.copy(
+            actualEncoding = encoding,
+            actualSampleRateHz = sampleRateHz,
+            actualChannelCount = channelCount,
+            bufferSize = null,
+            floatFallback = false,
+        )
+    }
+
+    /**
      * Where the listener's volume is applied on the path that is playing.
      *
      * Written by the sink the listener can hear: the system mixer when it is

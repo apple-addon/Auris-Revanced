@@ -220,7 +220,7 @@
     <string name="recent_search_edit">Edit “%1$s”</string>
     <string name="recent_search_remove">Remove “%1$s” from recent searches</string>
     <string name="radio">Radio</string>
-    <string name="recent_searches">Recent searches</string>
+    <string name="recent_searches">Recently Searched</string>
     <string name="radio_featured">Appix Radio</string>
     <string name="radio_featured_subtitle">Endless music picked for you</string>
     <string name="radio_recent_seeds">Recently played</string>
@@ -232,6 +232,7 @@
     <string name="retry">Retry</string>
     <string name="saved_to_youtube_music">Saved to YouTube Music</string>
     <string name="search">Search</string>
+    <string name="back">Back</string>
     <string name="see_all">See All</string>
     <string name="queue_history">History</string>
     <string name="queue_continue_playing">Continue Playing</string>

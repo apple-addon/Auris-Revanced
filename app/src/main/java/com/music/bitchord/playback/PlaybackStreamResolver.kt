@@ -251,7 +251,7 @@ internal class PlaybackStreamResolver(
                     if (directYouTube) {
                         SourceResolver.youtubeFallback(SourceResolver.targetIn(dataSpec.uri))
                     } else {
-                        SourceResolver.resolve(dataSpec.uri)
+                        SourceResolver.resolve(AudioCache.withHeldRendition(dataSpec.uri))
                     }
                 }
             }

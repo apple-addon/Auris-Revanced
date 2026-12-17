@@ -24,6 +24,10 @@ data class AppleShelf(
     @SerialName("layout") val layout: String = "",
     /** Whether Apple gives this group a See All page; null from an addon that doesn't say. */
     @SerialName("hasSeeAll") val hasSeeAll: Boolean? = null,
+    /** Where the whole row is read from, when [items] is only the start of it. */
+    @SerialName("roomId") val roomId: String = "",
+    /** Apple's own name for a row of an artist, album or playlist page ("latest-release"). */
+    @SerialName("view") val view: String = "",
     @SerialName("items") val items: List<AppleItem> = emptyList(),
 )
 
@@ -116,6 +120,11 @@ data class AppleItem(
     @SerialName("isEpisode") val isEpisode: Boolean = false,
     /** The wide editorial header photo for an opened album or playlist. */
     @SerialName("detailHeroArtworkURL") val detailHeroArtworkURL: String? = null,
+    /** When the release came out, and how many songs it holds. */
+    @SerialName("releaseDate") val releaseDate: String? = null,
+    @SerialName("trackCount") val trackCount: Int? = null,
+    /** The radio show an episode belongs to. */
+    @SerialName("showName") val showName: String = "",
 ) {
     /** The runtime in milliseconds, whichever shape the addon published. */
     val runtimeMs: Long

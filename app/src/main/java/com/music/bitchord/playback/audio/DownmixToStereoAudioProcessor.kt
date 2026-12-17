@@ -15,24 +15,27 @@ import java.nio.ByteOrder
  * twelve channels, and the DSP host only accepts up to eight — the track then
  * died in configure instead of playing.
  *
- * Front L/R and centre carry the music; LFE and the surround/height channels
- * are folded in quietly so they add space without making the mix louder than
- * the stereo master it came from. Float and 16-bit PCM are both handled,
- * because those are the two encodings [androidx.media3.exoplayer.audio.DefaultAudioSink]
+ * [PrecisionAudioSink] folds those itself, ahead of the effects; this covers
+ * what still reaches the plain path. The mix is [StereoFold]'s. Float and
+ * 16-bit PCM are both handled, because those are the two encodings [androidx.media3.exoplayer.audio.DefaultAudioSink]
  * can open.
  */
 @UnstableApi
 class DownmixToStereoAudioProcessor : BaseAudioProcessor() {
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        if (inputAudioFormat.channelCount <= 2) return inputAudioFormat
+        // NOT_SET leaves this step out of the chain. Answering with the input
+        // format made it active for stereo while [queueInput] took nothing, and
+        // the sink offered it the same buffer for ever: no song started in Bit
+        // Perfect on a 16-bit route.
+        if (inputAudioFormat.channelCount <= 2) return AudioProcessor.AudioFormat.NOT_SET
         require(
             inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT ||
                 inputAudioFormat.encoding == C.ENCODING_PCM_16BIT,
         ) { "Downmix supports float and 16-bit PCM only" }
         return AudioProcessor.AudioFormat(
             inputAudioFormat.sampleRate,
-            OUTPUT_CHANNELS,
+            StereoFold.CHANNELS,
             inputAudioFormat.encoding,
         )
     }
@@ -40,64 +43,29 @@ class DownmixToStereoAudioProcessor : BaseAudioProcessor() {
     override fun queueInput(inputBuffer: ByteBuffer) {
         val input = inputAudioFormat
         val channels = input.channelCount
-        if (channels <= 2) return
         val bytesPerSample = if (input.encoding == C.ENCODING_PCM_FLOAT) 4 else 2
-        val frameBytes = channels * bytesPerSample
-        val frames = inputBuffer.remaining() / frameBytes
-        if (frames <= 0) return
-        val source = inputBuffer.order(ByteOrder.nativeOrder())
-        val output = replaceOutputBuffer(frames * OUTPUT_CHANNELS * bytesPerSample)
+        val frames = inputBuffer.remaining() / (channels * bytesPerSample)
+        if (frames <= 0) {
+            // Less than a frame can never be mixed; left in place it would be
+            // offered again without end.
+            inputBuffer.position(inputBuffer.limit())
+            return
+        }
+        val output = replaceOutputBuffer(frames * StereoFold.CHANNELS * bytesPerSample)
             .order(ByteOrder.nativeOrder())
         val float = input.encoding == C.ENCODING_PCM_FLOAT
-        repeat(frames) {
-            var left: Float
-            var right: Float
-            var centre = 0f
-            var lfe = 0f
-            var surrounds = 0f
+        StereoFold.forEachFrame(inputBuffer, channels, input.encoding) { l, r ->
+            val left = l.coerceIn(-1f, 1f)
+            val right = r.coerceIn(-1f, 1f)
             if (float) {
-                left = source.float
-                right = source.float
-                for (channel in 2 until channels) {
-                    val sample = source.float
-                    when (channel) {
-                        2 -> centre = sample
-                        3 -> lfe = sample
-                        4, 5 -> surrounds += sample
-                        else -> surrounds += sample * 0.5f
-                    }
-                }
+                output.putFloat(left)
+                output.putFloat(right)
             } else {
-                left = source.short.toFloat() / 32768f
-                right = source.short.toFloat() / 32768f
-                for (channel in 2 until channels) {
-                    val sample = source.short.toFloat() / 32768f
-                    when (channel) {
-                        2 -> centre = sample
-                        3 -> lfe = sample
-                        4, 5 -> surrounds += sample
-                        else -> surrounds += sample * 0.5f
-                    }
-                }
-            }
-            left += CENTRE_GAIN * centre + LFE_GAIN * lfe + SURROUND_GAIN * surrounds
-            right += CENTRE_GAIN * centre + LFE_GAIN * lfe + SURROUND_GAIN * surrounds
-            if (float) {
-                output.putFloat(left.coerceIn(-1f, 1f))
-                output.putFloat(right.coerceIn(-1f, 1f))
-            } else {
-                output.putShort((left.coerceIn(-1f, 1f) * 32767f).toInt().toShort())
-                output.putShort((right.coerceIn(-1f, 1f) * 32767f).toInt().toShort())
+                output.putShort((left * 32767f).toInt().toShort())
+                output.putShort((right * 32767f).toInt().toShort())
             }
         }
         inputBuffer.position(inputBuffer.limit())
         output.flip()
-    }
-
-    private companion object {
-        const val OUTPUT_CHANNELS = 2
-        const val CENTRE_GAIN = 0.707f
-        const val LFE_GAIN = 0.5f
-        const val SURROUND_GAIN = 0.5f
     }
 }

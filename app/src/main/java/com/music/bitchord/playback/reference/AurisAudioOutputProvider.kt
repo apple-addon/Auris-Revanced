@@ -143,6 +143,17 @@ class AurisAudioOutputProvider(
             }
         }
 
+    /** Lets the equalizer shorten this output's queue while it is open. */
+    private fun AudioOutput.followed(config: AudioOutputProvider.OutputConfig): AudioOutput {
+        (this as? androidx.media3.exoplayer.audio.AudioTrackAudioOutput)
+            ?.let { com.music.bitchord.playback.audio.QuickEffects.follow(it.audioTrack) }
+        return if (com.music.bitchord.BuildConfig.DEBUG) {
+            com.music.bitchord.playback.audio.OutputMeter(this, config.encoding, Integer.bitCount(config.channelMask), config.sampleRate)
+        } else {
+            this
+        }
+    }
+
     override fun getAudioOutput(outputConfig: AudioOutputProvider.OutputConfig): AudioOutput {
         when (route()) {
             UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB,
@@ -198,14 +209,14 @@ class AurisAudioOutputProvider(
                         telemetry(outputConfig, "Decent UAC2 (usbdevfs)", "Unavailable", reason),
                     )
                     AudioOutputStatus.publishExclusiveUsb(active = false, detail = reason)
-                    return super.getAudioOutput(outputConfig).also {
+                    return super.getAudioOutput(outputConfig).followed(outputConfig).also {
                         ReferenceEngineLoader.markDriver(telemetry(outputConfig, "AudioTrack", "Shared"))
                     }
                 }
             }
             UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK -> when (selectedDriver()) {
             OutputDriver.HI_RES -> {
-                return hiRes.getAudioOutput(outputConfig).also {
+                return hiRes.getAudioOutput(outputConfig).followed(outputConfig).also {
                     ReferenceEngineLoader.markDriver(
                         telemetry(
                             outputConfig,
@@ -222,7 +233,7 @@ class AurisAudioOutputProvider(
             }
             OutputDriver.AAUDIO, OutputDriver.OPENSL_ES -> {
                 if (Integer.bitCount(outputConfig.channelMask) > 2) {
-                    return super.getAudioOutput(outputConfig)
+                    return super.getAudioOutput(outputConfig).followed(outputConfig)
                 }
                 val driver = selectedDriver()
                 nativeConfigurationProblem(outputConfig)?.let { problem ->
@@ -261,7 +272,7 @@ class AurisAudioOutputProvider(
             }
         }
 
-        return super.getAudioOutput(outputConfig).also {
+        return super.getAudioOutput(outputConfig).followed(outputConfig).also {
             ReferenceEngineLoader.markDriver(telemetry(outputConfig, "AudioTrack", "Shared"))
         }
     }

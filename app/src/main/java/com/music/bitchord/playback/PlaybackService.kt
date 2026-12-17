@@ -99,6 +99,7 @@ import com.music.bitchord.playback.audio.BitPerfectMixer
 import com.music.bitchord.playback.audio.AurisDspNative
 import com.music.bitchord.playback.audio.DspChain
 import com.music.bitchord.playback.audio.LocalBitrateReading
+import com.music.bitchord.playback.audio.LiveBitrateMeter
 import com.music.bitchord.playback.audio.MeasuredBitrateMeter
 import com.music.bitchord.playback.usb.ExclusiveUsbOutput
 import com.music.bitchord.playback.usb.UsbDacMonitor
@@ -237,7 +238,6 @@ const val ACTION_TOGGLE_FAVORITE = "com.music.bitchord.action.TOGGLE_FAVORITE"
 const val ACTION_TOGGLE_SHUFFLE = "com.music.bitchord.action.TOGGLE_SHUFFLE"
 
 /** Session actions exposed to Android Auto for the track that is playing. */
-const val ACTION_START_STATION = "com.music.bitchord.action.START_STATION"
 const val ACTION_REVERT_TO_ORIGINAL = "com.music.bitchord.action.REVERT_TO_ORIGINAL"
 const val ACTION_SWAP_TO_VERSION = "com.music.bitchord.action.SWAP_TO_VERSION"
 
@@ -303,7 +303,6 @@ const val ACTION_QUEUE_DRAG = "com.music.bitchord.action.QUEUE_DRAG"
 const val EXTRA_QUEUE_DRAG_ACTIVE = "bitchord.queueDrag.active"
 
 /** A full first page for an explicitly requested station. */
-private const val INITIAL_STATION_TRACKS = 24
 
 /**
  * How long a version switch will sit on a not-yet-downloaded opening before
@@ -338,11 +337,6 @@ private const val ALIGNMENT_MEASURE_TIMEOUT_MS = 30_000L
  * cannot spend the whole switch's patience on the copy that is not there.
  */
 private const val ALIGNMENT_RENDITION_TIMEOUT_MS = 8_000L
-
-private fun Song.canStartStation(): Boolean =
-    videoId.isNotBlank() &&
-        !videoId.startsWith("content://") &&
-        !videoId.startsWith("file://")
 
 class PlaybackService : MediaLibraryService() {
 
@@ -919,6 +913,10 @@ class PlaybackService : MediaLibraryService() {
     private var activeTrackIsDolbyAtmos = false
 
     private var activeFilter: TransitionFilterProcessor = transitionFilterA
+        set(value) {
+            field = value
+            LiveBitrateMeter.active = value.bitrate
+        }
     private var spareFilter: TransitionFilterProcessor = transitionFilterB
 
     /** Automix's DSP analyzer — see [com.music.bitchord.playback.smart.TrackAnalyzer]. */
@@ -999,6 +997,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    private val liveCovers by lazy { LiveCovers(this, scope) }
     private val localBitrateCache = ConcurrentHashMap<String, LocalBitrateReading>()
 
     /**
@@ -1042,7 +1041,6 @@ class PlaybackService : MediaLibraryService() {
     private val favoriteCommand = SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY)
     private val autoplayCommand = SessionCommand(ACTION_TOGGLE_AUTOPLAY, Bundle.EMPTY)
     private val shuffleCommand = SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY)
-    private val startStationCommand = SessionCommand(ACTION_START_STATION, Bundle.EMPTY)
     private val revertToOriginalCommand = SessionCommand(ACTION_REVERT_TO_ORIGINAL, Bundle.EMPTY)
     private val swapToVersionCommand = SessionCommand(ACTION_SWAP_TO_VERSION, Bundle.EMPTY)
     private val beginRadioQueueCommand = SessionCommand(ACTION_BEGIN_RADIO_QUEUE, Bundle.EMPTY)
@@ -1054,7 +1052,6 @@ class PlaybackService : MediaLibraryService() {
     private val queueDragCommand = SessionCommand(ACTION_QUEUE_DRAG, Bundle.EMPTY)
 
     private var favoriteActionJob: Job? = null
-    private var stationActionJob: Job? = null
     private var autoplayLoadJob: Job? = null
     /** Rate limit for listener-requested retries; automatic upgrades do not touch it. */
     private val manualUpgradeThrottle = ManualUpgradeThrottle(MANUAL_UPGRADE_COOLDOWN_MS)
@@ -1330,17 +1327,20 @@ class PlaybackService : MediaLibraryService() {
                 com.music.bitchord.data.model.RADIO_KIND_LIVE
             ) return
             liveTrackOf(item.mediaId, metadata)?.let {
-                com.music.bitchord.playback.LiveRadioNowPlaying.publish(it)
+                liveCovers.onTrack(it)
             }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            com.music.bitchord.playback.LiveRadioNowPlaying.clearUnless(mediaItem?.mediaId)
+            liveCovers.onRowChanged(mediaItem?.mediaId)
             // Everything below is the app's own work, and it all runs inside
             // Media3's event dispatch — see [guardPlaybackStep] for why a
             // throw in here used to cost the listener the whole app at the
             // one moment they can least afford it: the end of a track.
             guardPlaybackStep("track transition", mediaItem?.mediaId) {
+            AudioCache.releaseRenditions(openItems())
+            replaceOldDolbyCopy()
+            returnSwitchedToSetting()
             NerdStats.beginTiming(mediaItem?.mediaId)
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
@@ -1539,6 +1539,7 @@ class PlaybackService : MediaLibraryService() {
             )
             activeTrackIsDolbyAtmos = NerdStats.isDolbyAtmosMime(format.sampleMimeType)
             if (activeTrackIsDolbyAtmos) {
+                audioFormatFor?.let(com.music.bitchord.data.KnownAtmos::learn)
                 // The one line that proves the immersive path end to end: the
                 // decoder is being handed a Dolby bitstream, and the badge is
                 // about to say so. `adb logcat -s ATMOS:I` is enough to check
@@ -1552,6 +1553,7 @@ class PlaybackService : MediaLibraryService() {
             publishNerdStats()
             currentAudioInputFormat = format
             applyOutputRoute()
+            if (activeTrackIsDolbyAtmos) replaceOldDolbyCopy()
         }
 
         /**
@@ -2010,6 +2012,8 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun createPlayers(): Pair<ExoPlayer, ExoPlayer> {
         configuredFloatOutput = shouldEnableFloatOutput()
+        // The initial value does not go through the setter.
+        LiveBitrateMeter.active = activeFilter.bitrate
         val exoPlayer = buildPlayer(
             transitionFilterA,
             blendTrimA,
@@ -2256,6 +2260,9 @@ class PlaybackService : MediaLibraryService() {
             .setSessionActivity(sessionActivity())
             .build()
         refreshCustomLayouts()
+        scope.launch {
+            LiveRadioNowPlaying.track.drop(1).collect { (mediaSession?.player as? SessionPlayer)?.announceMetadata() }
+        }
     }
 
     /** Starts Cast and adopts a receiver that outlived the app. Last in [onCreate]. */
@@ -2282,6 +2289,9 @@ class PlaybackService : MediaLibraryService() {
         onPauseRequested = {
             silenceGapJob?.cancel()
             silenceGapJob = null
+        },
+        tailMs = {
+            if (exclusiveUsb.isActive()) com.music.bitchord.playback.usb.ExclusiveUsbOutput.RING_TAIL_MS else 0
         },
     )
 
@@ -2430,17 +2440,9 @@ class PlaybackService : MediaLibraryService() {
         return listOf(favorite, shuffle)
     }
 
-    /** Adds Radio/Revert for controllers with room for them, e.g. Android Auto. */
+    /** Adds Revert for controllers with room for them, e.g. Android Auto. */
     private fun carButtons(): List<CommandButton> {
         val current = player?.currentMediaItem?.toSong()
-        val station = current
-            ?.takeIf { it.canStartStation() }
-            ?.let {
-                CommandButton.Builder(CommandButton.ICON_RADIO)
-                    .setSessionCommand(startStationCommand)
-                    .setDisplayName(getString(R.string.start_radio))
-                    .build()
-            }
         val revert = current
             ?.takeIf {
                 it.hasYouTubeOriginal() &&
@@ -2453,7 +2455,7 @@ class PlaybackService : MediaLibraryService() {
                     .setDisplayName(getString(R.string.revert_to_original))
                     .build()
             }
-        return notificationButtons() + listOfNotNull(station, revert)
+        return notificationButtons() + listOfNotNull(revert)
     }
 
     /** Android Auto / Automotive controllers currently connected to the session. */
@@ -2477,59 +2479,6 @@ class PlaybackService : MediaLibraryService() {
         session.setCustomLayout(car)
         session.getMediaNotificationControllerInfo()?.let {
             session.setCustomLayout(it, if (carControllers.isEmpty()) notificationButtons() else car)
-        }
-    }
-
-    /**
-     * Replaces everything around the current track with its YouTube Music
-     * radio. The playing item itself is retained, so asking from Android Auto
-     * does not restart the song or lose the current position.
-     */
-    private fun startStationFromSession() {
-        val originalPlayer = player ?: return
-        val currentItem = originalPlayer.currentMediaItem ?: return
-        val seed = currentItem.toSong().takeIf { it.canStartStation() } ?: return
-        val originalManualQueue = (0 until originalPlayer.mediaItemCount)
-            .map { originalPlayer.getMediaItemAt(it) }
-            .filterNot { it.fromAutoplay }
-            .map { it.mediaId }
-
-        stationActionJob?.cancel()
-        stationActionJob = scope.launch {
-            val radioSeed = seed.copy(radioName = seed.title)
-            val related = loadAutoplayTracks(
-                existing = listOf(radioSeed),
-                seedSong = radioSeed,
-                limit = INITIAL_STATION_TRACKS,
-            ).getOrElse {
-                TrackLog.w(
-                    "BitChord",
-                    "Android Auto station failed: ${it.message}",
-                    about = seed.videoId,
-                )
-                return@launch
-            }
-            if (related.isEmpty()) return@launch
-
-            val activePlayer = player ?: return@launch
-            val activeManualQueue = (0 until activePlayer.mediaItemCount)
-                .map { activePlayer.getMediaItemAt(it) }
-                .filterNot { it.fromAutoplay }
-                .map { it.mediaId }
-            if (activePlayer.currentMediaItem?.mediaId != currentItem.mediaId ||
-                activeManualQueue != originalManualQueue
-            ) {
-                return@launch
-            }
-
-            beginRadioQueue()
-            val currentIndex = activePlayer.currentMediaItemIndex
-            if (currentIndex + 1 < activePlayer.mediaItemCount) {
-                activePlayer.removeMediaItems(currentIndex + 1, activePlayer.mediaItemCount)
-            }
-            if (currentIndex > 0) activePlayer.removeMediaItems(0, currentIndex)
-            activePlayer.addMediaItems(1, related.map { it.toMediaItem() })
-            saveQueueSnapshotImmediately(activePlayer)
         }
     }
 
@@ -5696,6 +5645,13 @@ class PlaybackService : MediaLibraryService() {
     private var renditionSwitchInFlight = false
 
     /**
+     * The lossless address a track had before it was switched to Atmos, by
+     * media id. Switching back returns to it: the bytes are cached under that
+     * address, and `rend=lossless` would fetch the same file a second time.
+     */
+    private var losslessBeforeAtmos: Pair<String, Uri>? = null
+
+    /**
      * Whether the current Atmos rendition already fell back to lossless after
      * failing. Reset on every new switch to Atmos so a later tap can retry.
      */
@@ -5958,11 +5914,18 @@ class PlaybackService : MediaLibraryService() {
         val kept = uri.encodedQuery.orEmpty()
             .split('&')
             .filterNot { it.substringBefore('=') == "rend" }
-        val switchedUri = uri.buildUpon()
-            .encodedQuery((kept + "rend=$target").joinToString("&"))
-            .build()
-        val switched = item.buildUpon().setUri(switchedUri).build()
         val mediaId = item.mediaId
+        if (target == "atmos") {
+            val mime = active.audioFormat?.sampleMimeType
+            losslessBeforeAtmos = (mediaId to uri)
+                .takeIf { mime == MimeTypes.AUDIO_FLAC || mime == MimeTypes.AUDIO_ALAC }
+        }
+        val switchedUri = losslessBeforeAtmos
+            ?.takeIf { target == "lossless" && it.first == mediaId }?.second
+            ?: uri.buildUpon()
+                .encodedQuery((kept + "rend=$target").joinToString("&"))
+                .build()
+        val switched = item.buildUpon().setUri(switchedUri).build()
         // Both pins are keyed by media id and outlive a rendition change. Left
         // alone they would hand the new item the old mix's URL.
         StreamChoice.forget(mediaId)
@@ -5977,12 +5940,52 @@ class PlaybackService : MediaLibraryService() {
                 }
                 when (crossfadeUpgradeIn(mediaId, now, switched, switchedUri.toString())) {
                     UpgradeSwap.Crossfaded, UpgradeSwap.Abandoned, UpgradeSwap.Failed -> Unit
-                    UpgradeSwap.Fallback -> swapRenditionDirect(switched)
+                    UpgradeSwap.Fallback -> {
+                        readyRendition(active, item, switched)
+                        // The queue may have moved on, or the track been
+                        // replaced, while the other rendition loaded.
+                        if (player === active && active.currentMediaItem?.mediaId == mediaId &&
+                            active.currentMediaItem?.localConfiguration?.uri == uri
+                        ) {
+                            swapRenditionDirect(switched)
+                        }
+                    }
                 }
             } finally {
                 renditionSwitchInFlight = false
             }
         }
+    }
+
+    /**
+     * Loads [switched] into the cache on a silent player while [active] plays
+     * on, until it covers where the listener is. The cut that follows then
+     * only opens a decoder: 0.13-0.19 s, where a rendition not on the phone
+     * yet left 0.7-1.3 s of silence (2026-12-16, S24 FE).
+     *
+     * Returns without an answer: a rendition that fails here is still swapped
+     * to, so the failure is handled, and said, where it always was.
+     */
+    private suspend fun readyRendition(active: ExoPlayer, item: MediaItem, switched: MediaItem) {
+        if (!active.isPlaying || castPlayback.active) return
+        val loader = buildAuditionPlayer(DefaultBandwidthMeter.getSingletonInstance(this))
+        try {
+            loader.setMediaItem(switched, active.currentPosition)
+            loader.prepare()
+            withTimeoutOrNull(RENDITION_READY_MS) {
+                while (active.isPlaying && active.currentMediaItem?.mediaId == item.mediaId) {
+                    if (loader.playerError != null || loader.playbackState == Player.STATE_ENDED) break
+                    val end = loader.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+                    val wanted = minOf(active.currentPosition + RENDITION_AHEAD_MS, end - 500)
+                    if (loader.playbackState == Player.STATE_READY && loader.bufferedPosition >= wanted) break
+                    delay(20)
+                }
+            }
+        } finally {
+            loader.release()
+        }
+        // The cache entry has one writer, and lets go of it a moment later.
+        delay(AUDITION_RELEASE_MS)
     }
 
     /** The direct half of [switchCurrentRendition]: same position, no fade. */
@@ -7963,6 +7966,60 @@ class PlaybackService : MediaLibraryService() {
         spare?.currentMediaItem?.mediaId?.let(::add)
     }
 
+    /** The songs a player has open now: the current one, the one loaded after it, and the spare's. */
+    private fun openItems(): Set<String> = buildSet {
+        val active = player ?: return@buildSet
+        active.currentMediaItem?.mediaId?.let(::add)
+        val next = active.nextMediaItemIndex
+        if (next != C.INDEX_UNSET && next < active.mediaItemCount) add(active.getMediaItemAt(next).mediaId)
+        spare?.currentMediaItem?.mediaId?.let(::add)
+    }
+
+    /**
+     * A song kept on disk in Dolby before the version was part of its name
+     * still answers a stereo listener with Dolby. When one is playing, it is
+     * moved to its lossless copy and the old one is thrown away.
+     */
+    private fun replaceOldDolbyCopy() {
+        scope.launch {
+            delay(OLD_DOLBY_CHECK_MS)
+            val active = player ?: return@launch
+            val uri = active.currentMediaItem?.localConfiguration?.uri ?: return@launch
+            if (!NerdStats.isDolbyAtmosMime(active.audioFormat?.sampleMimeType)) return@launch
+            if (!AudioCache.expectsStereo(uri)) return@launch
+            switchCurrentRendition("lossless")
+            delay(OLD_DOLBY_DROP_MS)
+            if (player?.currentMediaItem?.localConfiguration?.uri == uri) return@launch
+            withContext(Dispatchers.IO) { AudioCache.dropPlainEntry(uri) }
+        }
+    }
+
+    /**
+     * A tap on the quality badge is for the song playing then. Once the
+     * player has moved on, that place in the queue goes back to the quality
+     * chosen in Settings for the network in use, so returning to the song
+     * does not bring the tapped version back.
+     */
+    private fun returnSwitchedToSetting() {
+        scope.launch {
+            delay(SWITCHED_RETURN_MS)
+            val active = player ?: return@launch
+            val open = openItems()
+            for (index in 0 until active.mediaItemCount) {
+                if (index == active.currentMediaItemIndex) continue
+                val item = active.getMediaItemAt(index)
+                val uri = item.localConfiguration?.uri ?: continue
+                if (item.mediaId in open || !uri.isHierarchical || uri.getQueryParameter("rend") == null) continue
+                val kept = uri.encodedQuery.orEmpty().split('&')
+                    .filterNot { it.substringBefore('=') == "rend" }
+                val plain = uri.buildUpon().encodedQuery(kept.joinToString("&").ifEmpty { null }).build()
+                StreamChoice.forget(item.mediaId)
+                QualityUpgrade.forget(item.mediaId)
+                active.replaceMediaItem(index, item.buildUpon().setUri(plain).build())
+            }
+        }
+    }
+
     private fun scheduleForeignCachePurge() {
         foreignCachePurgeJob?.cancel()
         foreignCachePurgeJob = scope.launch {
@@ -8586,6 +8643,16 @@ class PlaybackService : MediaLibraryService() {
                 ) {
                     private val logged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
+                    override fun onQueueInputBuffer(buffer: androidx.media3.decoder.DecoderInputBuffer) {
+                        buffer.data?.let { transition.bitrate.onPacket(buffer.timeUs, it.limit()) }
+                        super.onQueueInputBuffer(buffer)
+                    }
+
+                    override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
+                        transition.bitrate.onPlayhead(positionUs)
+                        super.render(positionUs, elapsedRealtimeUs)
+                    }
+
                     override fun onInputFormatChanged(
                         formatHolder: androidx.media3.exoplayer.FormatHolder,
                     ): androidx.media3.exoplayer.DecoderReuseEvaluation? {
@@ -8643,6 +8710,16 @@ class PlaybackService : MediaLibraryService() {
                     eventListener,
                     audioSink,
                 ) {
+                    override fun onQueueInputBuffer(buffer: androidx.media3.decoder.DecoderInputBuffer) {
+                        buffer.data?.let { transition.bitrate.onPacket(buffer.timeUs, it.limit()) }
+                        super.onQueueInputBuffer(buffer)
+                    }
+
+                    override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
+                        transition.bitrate.onPlayhead(positionUs)
+                        super.render(positionUs, elapsedRealtimeUs)
+                    }
+
                     override fun onInputFormatChanged(
                         formatHolder: androidx.media3.exoplayer.FormatHolder,
                     ): androidx.media3.exoplayer.DecoderReuseEvaluation? {
@@ -8651,7 +8728,7 @@ class PlaybackService : MediaLibraryService() {
                     }
                 }
             }
-            out.add(FfmpegAudioRenderer(eventHandler, eventListener, audioSink))
+            out.add(FfmpegAudioRenderer(eventHandler, eventListener, audioSink).also { it.setBitrateMeter(transition.bitrate) })
         }
 
         /** The support level in [capabilities], without the adaptive/decoder flags around it. */
@@ -9481,6 +9558,23 @@ class PlaybackService : MediaLibraryService() {
                 .distinctUntilChanged()
                 .drop(1)
                 .collect { scheduleForeignCachePurge() }
+        }
+        scope.launch {
+            // Dolby on or off, from Settings or by moving between Wi-Fi and
+            // mobile data with different choices: from the next song that is
+            // not loaded yet, the new choice is what plays.
+            kotlinx.coroutines.flow.combine(
+                AppSettings.audioQualityWifi,
+                AppSettings.audioQualityCellular,
+                AppSettings.meteredConnection,
+            ) { _, _, _ -> SourceResolver.requestForNow().wantsAtmos }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    cancelPrefetch()
+                    AudioCache.releaseRenditions(openItems())
+                    player?.takeIf { it.isPlaying }?.let(::prefetchAround)
+                }
         }
         scope.launch {
             // Re-evaluate the already queued next track immediately when this
@@ -10465,9 +10559,9 @@ class PlaybackService : MediaLibraryService() {
 
         override fun getPlaybackState() = if (cast.active) cast.playbackState else super.getPlaybackState()
 
-        override fun getCurrentPosition() = if (cast.active) cast.positionMs else super.getCurrentPosition()
+        override fun getCurrentPosition() = if (cast.active) cast.positionMs else fades.seekTargetMs() ?: super.getCurrentPosition()
 
-        override fun getContentPosition() = if (cast.active) cast.positionMs else super.getContentPosition()
+        override fun getContentPosition() = if (cast.active) cast.positionMs else fades.seekTargetMs() ?: super.getContentPosition()
 
         override fun getBufferedPosition() = if (cast.active) cast.positionMs else super.getBufferedPosition()
 
@@ -10682,7 +10776,7 @@ class PlaybackService : MediaLibraryService() {
                 cast.seekTo(positionMs)
                 return
             }
-            super.seekTo(positionMs)
+            fades.seek(wrappedPlayer, positionMs)
         }
 
         override fun seekBack() {
@@ -10823,8 +10917,29 @@ class PlaybackService : MediaLibraryService() {
             super.clearMediaItems()
         }
 
+        /** On a live station, the song it is playing: what the lock screen and the notification show. */
+        private fun liveMetadata(): MediaMetadata? {
+            val track = LiveRadioNowPlaying.track.value ?: return null
+            if (track.stationMediaId != wrappedPlayer.currentMediaItem?.mediaId) return null
+            val station = wrappedPlayer.mediaMetadata
+            return station.buildUpon()
+                .setTitle(track.title)
+                .setArtist(track.artist.ifBlank { station.artist })
+                .setAlbumTitle(track.album)
+                .apply { track.artworkUrl?.let { setArtworkUri(Uri.parse(it)).setArtworkData(null, null) } }
+                .build()
+        }
+
+        /** A live station's song changed; the player itself has nothing new to say. */
+        fun announceMetadata() {
+            val shown = mediaMetadata
+            listeners.forEach { it.onMediaMetadataChanged(shown) }
+            val events = Player.Events(FlagSet.Builder().add(Player.EVENT_MEDIA_METADATA_CHANGED).build())
+            listeners.forEach { it.onEvents(this, events) }
+        }
+
         override fun getMediaMetadata(): MediaMetadata {
-            val base = wrappedPlayer.mediaMetadata
+            val base = liveMetadata() ?: wrappedPlayer.mediaMetadata
             val subtitle = getSubtitle()
             return if (!subtitle.isNullOrBlank()) {
                 base.buildUpon().setSubtitle(subtitle).build()
@@ -10842,6 +10957,10 @@ class PlaybackService : MediaLibraryService() {
             // receiver's to seek, not the paused phone's.
             if (cast.active && mediaItemIndex == wrappedPlayer.currentMediaItemIndex) {
                 cast.seekTo(positionMs)
+                return
+            }
+            if (mediaItemIndex == wrappedPlayer.currentMediaItemIndex) {
+                fades.seek(wrappedPlayer, positionMs)
                 return
             }
             val skipped = skippedByQueueJump(currentMediaItemIndex, mediaItemIndex)
@@ -10952,7 +11071,6 @@ class PlaybackService : MediaLibraryService() {
                 .add(favoriteCommand)
                 .add(autoplayCommand)
                 .add(shuffleCommand)
-                .add(startStationCommand)
                 .add(revertToOriginalCommand)
                 .add(swapToVersionCommand)
                 .add(beginRadioQueueCommand)
@@ -10989,7 +11107,6 @@ class PlaybackService : MediaLibraryService() {
             when (customCommand.customAction) {
                 ACTION_TOGGLE_AUTOPLAY -> toggleAutoplayFromNotification()
                 ACTION_TOGGLE_SHUFFLE -> toggleShuffleFromSession()
-                ACTION_START_STATION -> startStationFromSession()
                 ACTION_REVERT_TO_ORIGINAL -> revertCurrentToOriginal()
                 ACTION_SWAP_TO_VERSION -> swapCurrentToVersion(args)
                 ACTION_BEGIN_RADIO_QUEUE -> beginRadioQueue()
@@ -11808,6 +11925,7 @@ class PlaybackService : MediaLibraryService() {
                 videoId = vid,
                 title = title,
                 artist = InnertubeParser.artistFromSubtitle(subtitle),
+                albumName = albumName,
                 thumbnailUrl = thumbnailUrl,
             )
             songCache[vid] = song
@@ -11838,6 +11956,7 @@ class PlaybackService : MediaLibraryService() {
             videoId = id,
             title = title,
             artist = InnertubeParser.artistFromSubtitle(subtitle),
+            albumName = albumName,
             thumbnailUrl = thumbnailUrl,
         )
         com.music.bitchord.data.canvas.CanvasRepository.rememberSongMotion(
@@ -11901,6 +12020,13 @@ class PlaybackService : MediaLibraryService() {
         const val MEDIA_LIKED_ID = "liked"
         /** See [scheduleForeignCachePurge]: comfortably past the longest crossfade. */
         const val FOREIGN_CACHE_PURGE_DELAY_MS = 30_000L
+        /** Lets the song change settle before the queue is touched. */
+        private const val SWITCHED_RETURN_MS = 3_000L
+
+        /** See [replaceOldDolbyCopy]: long enough for the format to settle, and for the old copy to be closed. */
+        private const val OLD_DOLBY_CHECK_MS = 300L
+        private const val OLD_DOLBY_DROP_MS = 8_000L
+
         /** How many upcoming tracks [scheduleForeignCachePurge] leaves alone for read-ahead and Automix. */
         const val FOREIGN_CACHE_KEEP_AHEAD = AudioCache.QUEUE_DEPTH + AudioCache.QUEUE_OPENINGS
 
@@ -12326,6 +12452,12 @@ class PlaybackService : MediaLibraryService() {
          * and free here, because the old stream is still playing.
          */
         const val AUDITION_RELEASE_MS = 250L
+
+        /** How long the old rendition plays on for the new one; see [readyRendition]. */
+        const val RENDITION_READY_MS = 10_000L
+
+        /** What must be loaded past the listener: the release and the swap use some of it. */
+        const val RENDITION_AHEAD_MS = 3_000L
 
         /**
          * How long the second look waits for the playing track to report its

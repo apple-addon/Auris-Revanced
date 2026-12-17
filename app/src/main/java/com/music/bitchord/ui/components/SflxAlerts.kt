@@ -16,7 +16,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -89,7 +88,7 @@ fun SflxInstallDialog(
                 Text(
                     "Paste a link to an extension package, or to a store's registry — or browse " +
                         "the Mornye store below. Extensions are separate downloads; nothing is " +
-                        "bundled with Auris.",
+                        "bundled with Appix.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 OutlinedTextField(

@@ -1,5 +1,10 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
@@ -76,10 +81,11 @@ private fun cornerTint(image: ImageBitmap): androidx.compose.ui.graphics.Color? 
  * The last hold, for a menu that wants to lift the held item out of its list
  * rather than slide a sheet up from the bottom.
  *
- * Only a *hold* records anything. The ⋮ on the same row opens the same menu
- * through the same callback, and that path has to keep opening the sheet — so
- * the menu's host asks [consume] whether this particular opening came from a
- * finger held on an item, and gets null for everything else.
+ * A hold records its item itself. The ⋮ on a row opens the same menu through
+ * the same callback, and lifts the row it sits in the same way: the row under
+ * the finger notes itself on the way down ([touchedBy]), and [consume] lifts it
+ * when nothing was held. A button outside any item (a page's own ⋮) has no item
+ * to lift; its menu hangs from [touchPoint] instead.
  *
  * A single slot rather than state threaded through every list: only one item
  * can be held at a time, and the host reads it in the same call stack the hold
@@ -96,14 +102,39 @@ object LongPressOrigin {
         recordedAt = System.nanoTime()
     }
 
-    /** The item this opening was a hold on, or null when it wasn't a hold. */
+    private var lift: (() -> HeldItem?)? = null
+    private var touchedAt = 0L
+    private var touchX = -1f
+    private var touchY = -1f
+
+    /** Every finger coming down on the window, before anything in it hears of it. */
+    fun touchDown(x: Float, y: Float) {
+        lift = null
+        touchX = x
+        touchY = y
+        touchedAt = System.nanoTime()
+    }
+
+    /** The item that finger came down on; the innermost one speaks last. */
+    internal fun touchedBy(liftItem: () -> HeldItem?) {
+        lift = liftItem
+    }
+
+    /** Where the last touch was, in window pixels, or null when it is an old one. */
+    fun touchPoint(): Pair<Float, Float>? =
+        (touchX to touchY).takeIf { touchX >= 0f && System.nanoTime() - touchedAt < TOUCH_NANOS }
+
+    /** The item this opening is about: the one held, else the one the tapped ⋮ sits in. */
     fun consume(): HeldItem? {
         val item = held?.takeIf { System.nanoTime() - recordedAt < FRESH_NANOS }
+            ?: lift?.takeIf { System.nanoTime() - touchedAt < TOUCH_NANOS }?.invoke()
         held = null
+        lift = null
         return item
     }
 
     private const val FRESH_NANOS = 500_000_000L
+    private const val TOUCH_NANOS = 3_000_000_000L
 }
 
 /**
@@ -134,35 +165,39 @@ fun Modifier.longPressMenuClickable(
         animationSpec = AppMotion.tween(motionMode, fullMs = 140, reducedMs = 90),
         label = "heldItemPress",
     )
+    val liftItem: () -> HeldItem? = {
+        capture.coordinates?.takeIf { it.isAttached }?.let { coordinates ->
+            // Where it is now, whole: these coordinates sit outside the
+            // press scale below, and a place kept from when it was laid
+            // out was wrong once the page had scrolled under it.
+            val at = coordinates.positionInWindow()
+            val item = HeldItem(
+                Rect(at.x, at.y, at.x + coordinates.size.width, at.y + coordinates.size.height),
+            )
+            // A moving cover goes back to its still before the copy is
+            // taken in the coming frame; its video would leave a hole in
+            // it. The menu takes over holding it, if one opens.
+            val still = Any()
+            com.music.bitchord.ui.MotionCovers.hold(still)
+            scope.launch {
+                try {
+                    kotlinx.coroutines.delay(STILL_FOR_COPY_MS)
+                } finally {
+                    com.music.bitchord.ui.MotionCovers.release(still)
+                }
+            }
+            capture.pending = item
+            capture.requests++
+            item
+        }
+    }
     val longClick = onLongClick?.let { held ->
         {
-            capture.coordinates?.takeIf { it.isAttached }?.let { coordinates ->
-                // Where it is now, whole: these coordinates sit outside the
-                // press scale below, and a place kept from when it was laid
-                // out was wrong once the page had scrolled under it.
-                val at = coordinates.positionInWindow()
-                val item = HeldItem(
-                    Rect(at.x, at.y, at.x + coordinates.size.width, at.y + coordinates.size.height),
-                )
-                LongPressOrigin.record(item)
-                // A moving cover goes back to its still before the copy is
-                // taken in the coming frame; its video would leave a hole in
-                // it. The menu takes over holding it, if one opens.
-                val still = Any()
-                com.music.bitchord.ui.MotionCovers.hold(still)
-                scope.launch {
-                    try {
-                        kotlinx.coroutines.delay(STILL_FOR_COPY_MS)
-                    } finally {
-                        com.music.bitchord.ui.MotionCovers.release(still)
-                    }
-                }
-                capture.pending = item
-                capture.requests++
-            }
+            liftItem()?.let(LongPressOrigin::record)
             held()
         }
     }
+    val currentLift by rememberUpdatedState(liftItem)
     return this
         .onPlaced { capture.coordinates = it }
         .graphicsLayer {
@@ -170,6 +205,19 @@ fun Modifier.longPressMenuClickable(
             scaleX = scale
             scaleY = scale
         }
+        // Heard before the ⋮ inside it, and never taken from it.
+        .then(
+            if (onLongClick == null) {
+                Modifier
+            } else {
+                Modifier.pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        LongPressOrigin.touchedBy { currentLift() }
+                    }
+                }
+            },
+        )
         .combinedClickable(
             enabled = enabled,
             onClick = onClick,
