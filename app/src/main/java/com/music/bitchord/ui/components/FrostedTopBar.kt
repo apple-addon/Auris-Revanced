@@ -386,6 +386,9 @@ private fun ArtworkPageActions(
                     dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMediumLow,
                 ),
+                // The profile button stays put and the others come and go to
+                // its left; held by the start it slid through the pill.
+                alignment = Alignment.CenterEnd,
             )
             // One 48dp profile target with no inset is a true 48x48 circle.
             // Once another action exists, restore the navbar's PILL_INSET at

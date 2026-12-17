@@ -135,7 +135,13 @@ internal fun GlassPopup(
     val reduceAnimation by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val progress = remember { Animatable(0f) }
+    val usesGlass = !overPlayer && hazeState != null && heldMenuUsesGlass(reduceDynamicBlur)
+    var ready by remember { mutableStateOf(!usesGlass) }
     LaunchedEffect(Unit) {
+        if (!ready) {
+            com.music.bitchord.ui.awaitMotionCoversHeld()
+            ready = true
+        }
         progress.animateTo(
             1f,
             if (reduceAnimation) tween(140, easing = LinearEasing) else spring(dampingRatio = 0.86f, stiffness = 380f),
@@ -179,7 +185,7 @@ internal fun GlassPopup(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
+            if (ready) Box(
                 modifier
                     .widthIn(max = 440.dp)
                     .fillMaxWidth()
@@ -205,8 +211,13 @@ internal fun GlassPopup(
                         .fillMaxWidth()
                         .padding(vertical = 14.dp),
                     onGlass = !solid,
-                    content = content,
-                )
+                ) {
+                    // Bare text took the default black, unreadable on the glass.
+                    CompositionLocalProvider(
+                        androidx.compose.material3.LocalContentColor provides
+                            if (dark || (coverUrl != null && !usesGlass)) Color.White else scheme.onSurface,
+                    ) { content() }
+                }
             }
         }
     }

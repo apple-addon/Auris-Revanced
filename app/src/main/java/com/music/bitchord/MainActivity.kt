@@ -5217,7 +5217,12 @@ private fun BitChordApp(
                                 opened = nav.searchPageActive,
                             ) {
                             TopBarDownloadButton(onClick = { sheets.showDownloadManager = true })
-                            com.music.bitchord.ui.components.TopBarPageMenuButton()
+                            // Gone with the page it belongs to: the leaving page
+                            // offers its menu until its slide is over, and the dots
+                            // stood beside the next page's buttons until then.
+                            if (detail != null && !appleNonSongCategory) {
+                                com.music.bitchord.ui.components.TopBarPageMenuButton()
+                            }
                             TopBarAccountButton(
                                 account = accountState.value,
                                 onOpen = { button -> sheets.moreMenuAt = button },
@@ -6601,18 +6606,6 @@ private fun RootPage(
             )
         } else if (providerSignInNeeded(page, viewModel)) {
             ProviderSignInPage(page, viewModel, sheets, listPadding)
-        } else if (page.browseId == com.music.bitchord.ui.OTHER_PROVIDERS_LIBRARY_ID) {
-            com.music.bitchord.ui.screens.AppleLibrarySubcategoryScreen(
-                title = "Other Providers",
-                rows = listOf(
-                    com.music.bitchord.ui.screens.AppleLibrarySubcategory("apple_tv_plus", "Apple"),
-                    com.music.bitchord.ui.screens.AppleLibrarySubcategory("spotify_playlists", "Spotify", playlists = true),
-                    com.music.bitchord.ui.screens.AppleLibrarySubcategory("youtube_playlists", "YouTube Music", playlists = true),
-                ),
-                onCategoryClick = viewModel::openAppleLibrary,
-                listState = pageDetailListState,
-                contentPadding = listPadding,
-            )
         } else if (page.browseId == "apple:library:apple_tv_plus") {
             // Library > Apple TV+: the way into Apple's film and TV
             // catalogue. Saved titles are under Movies and videos.
@@ -6755,6 +6748,7 @@ private fun RootPage(
                 }
             },
             onAddLocalFolders = { sheets.addingLocalFolders = true },
+            onPlaylistProvider = viewModel::switchPlaylistProvider,
             onPlayLibraryCollection = { collection, shuffle ->
                 viewModel.appleLibrarySongs(collection) { songs ->
                     if (shuffle) pageActions.playBrowsePageShuffled(page, songs)
@@ -8194,6 +8188,7 @@ private fun RootOverlays(
         } ?: (providerAxes.source == com.music.bitchord.data.settings.MusicProvider.APPLE)
         GlassPopup(
             onDismissRequest = dismiss,
+            coverUrl = sheets.playlistPick.artwork ?: target.firstOrNull()?.thumbnailUrl,
         ) {
             PlaylistPickerSheet(
                 playlists = if (applePicker) applePlaylists else playlists,
@@ -10279,8 +10274,10 @@ private fun KeptTabsStandIn(kept: KeptTabs, settled: Boolean) {
     androidx.compose.runtime.DisposableEffect(kept) {
         kept.standIns++
         onDispose {
+            // The offset stays where the page went under. Put back to 0, the
+            // first frame of the next Back drew the tab at rest and bright
+            // before its slide had reported a position (2026-12-17).
             kept.standIns--
-            if (kept.standIns == 0) kept.offsetX.floatValue = 0f
         }
     }
     androidx.compose.runtime.SideEffect {
@@ -10628,11 +10625,13 @@ private fun AddToPlaylistSheets(
                 sheets.playlistPick.title = null
                 sheets.playlistPick.artwork = null
             },
+            coverUrl = sheets.playlistPick.artwork ?: songs.firstOrNull()?.thumbnailUrl,
         ) {
             Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
                 Text(
                     text = stringResource(R.string.add_to_folder),
                     style = MaterialTheme.typography.titleLarge,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                 )
                 if (com.music.bitchord.data.settings.MusicProvider.APPLE in offered) AddDestinationRow("Apple Music") {
@@ -10667,11 +10666,15 @@ private fun AddToPlaylistSheets(
             sheets.playlistPick.artwork = null
         }
         val state by viewModel.spotifyPlaylists.collectAsStateWithLifecycle()
-        GlassPopup(onDismissRequest = close) {
+        GlassPopup(
+            onDismissRequest = close,
+            coverUrl = sheets.playlistPick.artwork ?: songs.firstOrNull()?.thumbnailUrl,
+        ) {
             Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
                 Text(
                     text = "Spotify",
                     style = MaterialTheme.typography.titleLarge,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                 )
                 when (val s = state) {
@@ -10746,12 +10749,17 @@ private fun AddDestinationRow(label: String, onClick: () -> Unit) {
     ) {
         Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
         Spacer(Modifier.width(18.dp))
-        Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Text(
+            label,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
 
-/** Library > Other Providers > Spotify / YouTube Music, while signed out of that service. */
+/** Library > Playlists > Spotify / YouTube Music, while signed out of that service. */
 private fun providerSignInNeeded(page: DetailPage, viewModel: MainViewModel): Boolean = when (page.browseId) {
     "apple:library:spotify_playlists" -> AppSettings.spotifySpdcToken.value.isBlank()
     "apple:library:youtube_playlists" -> !viewModel.signedIn.value
@@ -10777,24 +10785,35 @@ private fun ProviderSignInPage(
     LaunchedEffect(signedIn) {
         if (signedIn) viewModel.reloadProviderPlaylists(page.browseId.removePrefix("apple:library:"))
     }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(contentPadding)
-            .padding(horizontal = 24.dp),
-    ) {
-        Text(name, style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(vertical = 16.dp))
-        Text(
-            "Sign in to $name to see your playlists here and add songs to them.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Column(Modifier.fillMaxSize().padding(bottom = contentPadding.calculateBottomPadding())) {
+        com.music.bitchord.ui.screens.AppleLibraryCategoryTitle(
+            title = page.title,
+            onAdd = null,
+            playlistProvider = page.browseId.removePrefix("apple:library:"),
+            onPlaylistProvider = viewModel::switchPlaylistProvider,
         )
-        Spacer(Modifier.height(24.dp))
-        androidx.compose.material3.Button(
-            onClick = {
-                if (spotify) sheets.showSpotify = true else sheets.webSession = WebSessionMode.SIGN_IN
-            },
-        ) { Text("Sign in to $name") }
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                "Sign in to $name to see your playlists here and add songs to them.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            Spacer(Modifier.height(24.dp))
+            androidx.compose.material3.Button(
+                onClick = {
+                    // The sign-in page itself: the Canvas page opened under this one.
+                    if (spotify) sheets.showSpotifyLogin = true else sheets.webSession = WebSessionMode.SIGN_IN
+                },
+            ) { Text("Sign in to $name") }
+        }
     }
 }
 

@@ -101,8 +101,10 @@ fun <T : Any> HeldContextMenu(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
 
     val progress = remember { Animatable(0f) }
+    val coversFirst = heldMenuUsesGlass(reduceDynamicBlur)
     LaunchedEffect(open) {
         if (open) {
+            if (coversFirst) com.music.bitchord.ui.awaitMotionCoversHeld()
             progress.animateTo(
                 1f,
                 if (reduceMotion) {

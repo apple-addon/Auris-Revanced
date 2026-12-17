@@ -101,6 +101,16 @@ object MotionCovers {
     }
 }
 
+/**
+ * Waits for the moving covers to be put away ([HoldMotionCovers]). A video's
+ * surface follows every drawing of its page, the scaled copy inside an opening
+ * glass pane included: drawn before the covers were hidden, the pane shrank
+ * and shifted them on the page for a moment (2026-12-17).
+ */
+suspend fun awaitMotionCoversHeld() {
+    repeat(4) { androidx.compose.runtime.withFrameNanos { } }
+}
+
 /** Keeps moving covers still for as long as this is composed; see [MotionCovers]. */
 @androidx.compose.runtime.Composable
 fun HoldMotionCovers() {

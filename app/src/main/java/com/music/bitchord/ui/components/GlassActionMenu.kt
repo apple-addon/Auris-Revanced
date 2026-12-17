@@ -21,6 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -93,7 +95,13 @@ fun GlassActionMenu(
     val reduceMotion = reduceAnimation || systemAnimationsOff
 
     val progress = remember { Animatable(0f) }
+    val coversFirst = overPage && heldMenuUsesGlass(reduceDynamicBlur)
+    var ready by remember { mutableStateOf(!coversFirst) }
     LaunchedEffect(Unit) {
+        if (!ready) {
+            com.music.bitchord.ui.awaitMotionCoversHeld()
+            ready = true
+        }
         progress.animateTo(
             1f,
             if (reduceMotion) {
@@ -136,7 +144,7 @@ fun GlassActionMenu(
     ) {
         // Only the pane is glass: the page around it stays as it is, neither
         // blurred nor dimmed (2026-12-17, user).
-        if (overPage && heldMenuUsesGlass(reduceDynamicBlur)) com.music.bitchord.ui.HoldMotionCovers()
+        if (coversFirst) com.music.bitchord.ui.HoldMotionCovers()
         Box(
             Modifier
                 .fillMaxSize()
@@ -147,7 +155,7 @@ fun GlassActionMenu(
                 ),
         )
 
-        Box(
+        if (ready) Box(
             Modifier
                 // Measured and placed in one pass. The side and the height cap
                 // come from the room around the button alone, so nothing here

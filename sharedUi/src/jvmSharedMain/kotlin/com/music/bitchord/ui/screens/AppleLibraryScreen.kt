@@ -42,7 +42,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -67,7 +66,7 @@ import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.radio
 import com.music.bitchord.sharedui.resources.apple_library_radio
-import com.music.bitchord.sharedui.resources.apple_library_music_videos
+import com.music.bitchord.sharedui.resources.apple_library_saved_videos
 import com.music.bitchord.sharedui.resources.apple_library_pins
 import com.music.bitchord.sharedui.resources.apple_library_playlists
 import com.music.bitchord.sharedui.resources.apple_library_artists
@@ -297,10 +296,10 @@ private fun rememberLibraryCategories(
     out += AppleLibraryCategory("radio", stringResource(Res.string.radio), Icons.Rounded.Radio, Res.drawable.apple_library_radio)
     // Every film, documentary, show, Apple TV+ title, music video and
     // video extra the listener saved, each kind in its own section.
-    out += AppleLibraryCategory("tv_and_movies", "Saved Videos", Icons.Rounded.Tv, Res.drawable.apple_library_music_videos)
-    // Other Providers: Apple TV+'s film and TV catalogue, and the
-    // listener's Spotify and YouTube Music playlists.
-    out += AppleLibraryCategory("other_providers", "Other Providers", Icons.Rounded.Apps, null)
+    out += AppleLibraryCategory("tv_and_movies", "Saved Videos", Icons.Rounded.Tv, Res.drawable.apple_library_saved_videos)
+    // Apple's film and TV catalogue. Spotify's and YouTube Music's playlists
+    // are in Playlists, under its provider menu.
+    out += AppleLibraryCategory("apple_tv_plus", "Movies and Documentaries", Icons.Rounded.Tv, Res.drawable.apple_library_tv_movies)
     // Everything on this phone: All Songs, Downloaded, the listener's own
     // playlists, and folders added as playlists.
     out += AppleLibraryCategory("local", "Local", Icons.Rounded.Folder, Res.drawable.apple_library_local)
@@ -386,8 +385,6 @@ data class AppleLibrarySubcategory(
     val id: String,
     val label: String,
     val trailing: String? = null,
-    /** The row's glyph: the TV glyph unless the row says otherwise. */
-    val playlists: Boolean = false,
 )
 
 /**
@@ -426,8 +423,8 @@ fun AppleLibrarySubcategoryScreen(
                 rows.forEach { row ->
                     AppleLibraryCategoryRow(
                         label = row.label,
-                        icon = if (row.playlists) Icons.Rounded.PlaylistPlay else Icons.Rounded.Tv,
-                        glyph = if (row.playlists) Res.drawable.apple_library_playlists else Res.drawable.apple_library_tv_movies,
+                        icon = Icons.Rounded.Tv,
+                        glyph = Res.drawable.apple_library_tv_movies,
                         trailing = row.trailing,
                         onClick = { onCategoryClick(row.id) },
                     )

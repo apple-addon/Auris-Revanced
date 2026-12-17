@@ -69,6 +69,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Shuffle
@@ -406,6 +407,8 @@ fun DetailScreen(
     onLoadMore: (() -> Unit)? = null,
     /** Library › Local's "+": choose folders on the phone to add as playlists. */
     onAddLocalFolders: (() -> Unit)? = null,
+    /** Playlists: opens another service's playlists in this page's place. */
+    onPlaylistProvider: ((String) -> Unit)? = null,
     /** A library category's Play / Shuffle: (collection, shuffle). */
     onPlayLibraryCollection: ((String, Boolean) -> Unit)? = null,
 ) {
@@ -447,6 +450,7 @@ fun DetailScreen(
             onItemClick = onSectionItemClick,
             onItemLongPress = onSectionItemLongPress,
             onAdd = onAddLocalFolders.takeIf { appleLibraryCollection == "local" },
+            onPlaylistProvider = onPlaylistProvider,
             onPlayAll = onPlayLibraryCollection?.let { play -> { shuffle -> play(appleLibraryCollection, shuffle) } },
             modifier = modifier,
         )
@@ -1837,7 +1841,13 @@ private fun AppleLibraryListRow(
  * on the phone: the "P" of Playlists 55px tall, 104px from the edge).
  */
 @Composable
-private fun AppleLibraryCategoryTitle(title: String, onAdd: (() -> Unit)?) {
+internal fun AppleLibraryCategoryTitle(
+    title: String,
+    onAdd: (() -> Unit)?,
+    /** The open collection; a playlists page offers the other services' beside its title. */
+    playlistProvider: String? = null,
+    onPlaylistProvider: ((String) -> Unit)? = null,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1854,6 +1864,40 @@ private fun AppleLibraryCategoryTitle(title: String, onAdd: (() -> Unit)?) {
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f),
         )
+        val providerName = PLAYLIST_PROVIDERS.firstOrNull { it.first == playlistProvider }?.second
+        if (providerName != null && onPlaylistProvider != null) {
+            com.music.bitchord.ui.components.MenuAnchor(
+                options = PLAYLIST_PROVIDERS.map { (id, name) ->
+                    com.music.bitchord.ui.components.AnchoredMenu.Option(
+                        label = name,
+                        selected = id == playlistProvider,
+                    ) { onPlaylistProvider(id) }
+                },
+                modifier = Modifier.padding(end = 12.dp),
+            ) { open ->
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(appleWellColor())
+                        .clickable(onClick = open)
+                        .padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = providerName,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                    )
+                    Icon(
+                        androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
         onAdd?.let { add ->
             IconButton(onClick = add) {
                 Icon(
@@ -1865,6 +1909,13 @@ private fun AppleLibraryCategoryTitle(title: String, onAdd: (() -> Unit)?) {
         }
     }
 }
+
+/** Whose playlists the Playlists page can show: its Library collection and its name. */
+private val PLAYLIST_PROVIDERS = listOf(
+    "playlists" to "Apple Music",
+    "spotify_playlists" to "Spotify",
+    "youtube_playlists" to "YouTube Music",
+)
 
 /** Apple's grey well: #1C1C1E on dark, its light counterpart otherwise. */
 @Composable
@@ -2111,6 +2162,7 @@ private fun AppleLibraryShelfCategory(
     onItemLongPress: ((ShelfItem) -> Unit)?,
     modifier: Modifier,
     /** A "+" beside the title; only Library › Local has one. */
+    onPlaylistProvider: ((String) -> Unit)? = null,
     onAdd: (() -> Unit)? = null,
     /** Albums' Play and Shuffle: every library song, shuffled or not. */
     onPlayAll: ((shuffle: Boolean) -> Unit)? = null,
@@ -2168,7 +2220,12 @@ private fun AppleLibraryShelfCategory(
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
     ) {
         item(key = "apple-library-category:title") {
-            AppleLibraryCategoryTitle(title = page.title, onAdd = onAdd)
+            AppleLibraryCategoryTitle(
+                title = page.title,
+                onAdd = onAdd,
+                playlistProvider = collection,
+                onPlaylistProvider = onPlaylistProvider,
+            )
         }
         item(key = "apple-library-category:search") {
             AppleLibrarySearchField(

@@ -7556,24 +7556,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 )
                 return
             }
-            // Other Providers: Apple TV+, and the listener's Spotify and
-            // YouTube Music playlists. Drawn as a list of rows in MainActivity.
-            "other_providers" -> {
-                if (_detailStack.value.lastOrNull()?.browseId == OTHER_PROVIDERS_LIBRARY_ID) return
-                _detailStack.value += DetailPage(
-                    browseId = OTHER_PROVIDERS_LIBRARY_ID,
-                    title = "Other Providers",
-                    subtitle = "",
-                    thumbnailUrl = null,
-                    songs = UiState.Success(emptyList()),
-                    type = BrowseType.OTHER,
-                    requestId = applePageRequests.incrementAndGet(),
-                    appleCatalogue = true,
-                )
-                return
-            }
             "spotify_playlists" -> {
-                openProviderPlaylists(collection, "Spotify") {
+                openProviderPlaylists(collection, text(R.string.playlists)) {
                     if (AppSettings.spotifySpdcToken.value.isBlank()) {
                         error("Sign in to Spotify in Settings to see your playlists")
                     }
@@ -7590,7 +7574,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return
             }
             "youtube_playlists" -> {
-                openProviderPlaylists(collection, "YouTube Music") {
+                openProviderPlaylists(collection, text(R.string.playlists)) {
                     if (!_signedIn.value) error("Sign in to YouTube Music in Settings to see your playlists")
                     YtMusicRepository.libraryPlaylists().getOrThrow()
                 }
@@ -7918,8 +7902,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         openAppleLibrary(collection)
     }
 
+    /** The Playlists page's provider menu: another service's playlists in this page's place. */
+    fun switchPlaylistProvider(collection: String) {
+        val open = _detailStack.value.lastOrNull()?.browseId?.removePrefix("apple:library:")
+        if (open == collection || open !in PLAYLIST_PROVIDER_PAGES) return
+        _detailStack.value = _detailStack.value.dropLast(1)
+        openAppleLibrary(collection)
+    }
+
     /**
-     * A page of another service's playlists (Library > Other Providers):
+     * A page of another service's playlists (Library > Playlists, its provider menu):
      * opened at once with a spinner, filled when [read] answers.
      */
     /** Spotify's and YouTube Music's playlists as last read, drawn at once on a later visit. */
@@ -10274,9 +10266,11 @@ data class AppleCollaborationUi(
 
 private val APPLE_LIBRARY_COLLECTIONS = setOf("playlists", "artists", "albums", "songs")
 
+/** The Playlists page of each service, as its provider menu switches between them. */
+private val PLAYLIST_PROVIDER_PAGES = setOf("playlists", "spotify_playlists", "youtube_playlists")
+
 private const val APPLE_RADIO_LIBRARY_ID = "apple:library:radio"
 private const val APPLE_TV_PLUS_LIBRARY_ID = "apple:library:apple_tv_plus"
-const val OTHER_PROVIDERS_LIBRARY_ID = "apple:library:other_providers"
 
 private val YOUTUBE_ID = Regex("^[A-Za-z0-9_-]{11}$")
 const val SAVED_VIDEOS_HOME_ID = "apple:library:tv_and_movies"
