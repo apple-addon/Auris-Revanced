@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -113,6 +115,275 @@ private fun AppleNewEditorialElementBody(
                 )
             }
         }
+    }
+}
+
+/**
+ * One element of Apple's multi-room destination — a room, grouping or chart
+ * opened from Search or New. Musicify's `MultiRoomEpoxyController` puts a
+ * hairline from the page gutter to the edge before every shelf, then the
+ * `header_section_a` heading: a one-lockup shelf is Apple's full-width
+ * feature card (`swiping_feature_b_catalog`, no chevron), and a multi-card
+ * shelf is the horizontal run of 152dp cards (`swiping_grid_a_catalog_only`).
+ */
+@Composable
+fun AppleRoomEditorialElement(
+    element: AppleEditorialElement,
+    onItemClick: (ShelfItem, String) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+    onShelfHeaderClick: (HomeShelf) -> Unit,
+    onLinkClick: (AppleEditorialLink) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        // multi-room-shelf-divider: start endMargin (20dp on a phone), end 0.
+        HorizontalDivider(
+            modifier = Modifier.padding(start = PAGE_GUTTER),
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = ROOM_DIVIDER_ALPHA),
+        )
+        when (element.kind) {
+            "316" -> {
+                AppleEditorialHeroes(element.items, element.title, onItemClick, onItemLongPress)
+                Spacer(Modifier.height(AppleTokens.CarouselBottom))
+            }
+            "391", "405" -> {
+                AppleEditorialLinks(element.title, element.links, onLinkClick)
+                Spacer(Modifier.height(AppleTokens.CarouselBottom))
+            }
+            "327" -> {
+                AppleRoomShelfHeading(element, showChevron = element.items.isNotEmpty(), onShelfHeaderClick)
+                AppleEditorialTrackPages(element.items, element.title, onItemClick, onItemLongPress)
+                Spacer(Modifier.height(AppleTokens.CarouselBottom))
+            }
+            else -> {
+                val feature = element.usesRoomFeatureCard()
+                AppleRoomShelfHeading(
+                    element,
+                    showChevron = !feature && element.items.isNotEmpty(),
+                    onShelfHeaderClick = onShelfHeaderClick,
+                )
+                when {
+                    element.displayStyle == "expanded" && element.isEpisodeShelf -> {
+                        AppleEpisodePages(element.items, element.title, onItemClick, onItemLongPress)
+                        Spacer(Modifier.height(AppleTokens.CarouselBottom))
+                    }
+                    element.displayStyle == "expanded" -> {
+                        AppleNewExpandedPages(element.items, element.title, onItemClick, onItemLongPress)
+                        Spacer(Modifier.height(AppleTokens.CarouselBottom))
+                    }
+                    feature -> AppleRoomFeatureCard(
+                        item = element.items.single(),
+                        shelfTitle = element.title,
+                        onItemClick = onItemClick,
+                        onItemLongPress = onItemLongPress,
+                    )
+                    else -> AppleRoomCardShelf(
+                        items = element.items,
+                        shelfTitle = element.title,
+                        onItemClick = onItemClick,
+                        onItemLongPress = onItemLongPress,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Whether a room shelf is Apple's one full-width feature card rather than a
+ * card carousel. One lockup with a destination (`Wedding Party`'s single
+ * playlist) uses `swiping_feature_b_catalog`; special elements keep their own
+ * layouts.
+ */
+internal fun AppleEditorialElement.usesRoomFeatureCard(): Boolean =
+    displayStyle != "expanded" &&
+        links.isEmpty() &&
+        kind !in ROOM_NON_CARD_KINDS &&
+        items.size == 1 &&
+        items.single().let { it.videoId == null && !it.isEpisode }
+
+private val ROOM_NON_CARD_KINDS = setOf("316", "327", "391", "405")
+
+private const val ROOM_DIVIDER_ALPHA = 0.2f
+
+/** `swiping_grid_a_catalog_only`: 428px on the 1080px reference phone (152dp). */
+private val ROOM_SHELF_CARD_WIDTH = 152.dp
+
+/** `swiping_feature_b_catalog`'s horizontalMarginOverride: default_padding 16dp. */
+private val ROOM_FEATURE_MARGIN = 16.dp
+
+/** `standard_swoosh_subtitle_margin_bottom`: 12dp under either card kind. */
+private val ROOM_CARD_BOTTOM = 12.dp
+
+/** `standard_swoosh_title_margin_top`: 7dp from art to title. */
+private val ROOM_CAPTION_GAP = 7.dp
+
+@Composable
+private fun AppleRoomShelfHeading(
+    element: AppleEditorialElement,
+    showChevron: Boolean,
+    onShelfHeaderClick: (HomeShelf) -> Unit,
+) {
+    val shelf = remember(element.id, element.title, element.items, element.roomId) {
+        HomeShelf(title = element.title, items = element.items, roomId = element.roomId)
+    }
+    AppleEditorialHeading(
+        title = element.title,
+        onSeeAll = if (showChevron) {
+            { onShelfHeaderClick(shelf) }
+        } else {
+            null
+        },
+        titleSize = AppleTokens.SectionTitleSize,
+    )
+}
+
+@Composable
+private fun AppleRoomFeatureCard(
+    item: ShelfItem,
+    shelfTitle: String,
+    onItemClick: (ShelfItem, String) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+) {
+    val video = item.editorialType.lowercase() in VIDEO_TYPES
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = ROOM_FEATURE_MARGIN, end = ROOM_FEATURE_MARGIN, bottom = ROOM_CARD_BOTTOM)
+            .longPressMenuClickable(
+                onClick = { onItemClick(item, shelfTitle) },
+                onLongClick = onItemLongPress?.let { { it(item) } },
+                enabled = item.hasDestination,
+            ),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(if (video) 16f / 9f else 1f)
+                .clip(RoundedCornerShape(AppleTokens.CornerLarge))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            AsyncImage(
+                model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            AppleMotionArtwork(
+                url = item.motionArtworkUrl,
+                previewUrl = item.motionPreviewUrl,
+                modifier = Modifier.matchParentSize(),
+                appleAnimates = item.motionInLists,
+            )
+            if (item.isLive) {
+                AppleLiveBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
+            }
+        }
+        Spacer(Modifier.height(ROOM_CAPTION_GAP))
+        AppleRoomCardText(item, subtitleMaxLines = 2)
+    }
+}
+
+@Composable
+private fun AppleRoomCardShelf(
+    items: List<ShelfItem>,
+    shelfTitle: String,
+    onItemClick: (ShelfItem, String) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+) {
+    val videoShelf = items.isNotEmpty() && items.all { it.editorialType.lowercase() in VIDEO_TYPES }
+    val cardsState = androidx.compose.foundation.lazy.rememberLazyListState()
+    Column(Modifier.fillMaxWidth()) {
+        LazyRow(
+            state = cardsState,
+            flingBehavior = com.music.bitchord.ui.components.rememberShelfFlingBehavior(
+                cardsState,
+                com.music.bitchord.ui.components.ShelfSnap.Item,
+            ),
+            modifier = Modifier.fillMaxWidth().verticalShelfPassThrough(),
+            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            horizontalArrangement = Arrangement.spacedBy(AppleTokens.ShelfCardGutter),
+        ) {
+            itemsIndexed(
+                items,
+                key = { index, item -> "room-card:$index:${item.browseId ?: item.videoId ?: item.title}" },
+            ) { _, item ->
+                AppleRoomShelfCard(
+                    item = item,
+                    shelfTitle = shelfTitle,
+                    onItemClick = onItemClick,
+                    onItemLongPress = onItemLongPress,
+                    videoCard = videoShelf,
+                    modifier = Modifier.width(if (videoShelf) AppleTokens.VideoCardWidth else ROOM_SHELF_CARD_WIDTH),
+                )
+            }
+        }
+        Spacer(Modifier.height(ROOM_CARD_BOTTOM))
+    }
+}
+
+@Composable
+private fun AppleRoomShelfCard(
+    item: ShelfItem,
+    shelfTitle: String,
+    onItemClick: (ShelfItem, String) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+    videoCard: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier.longPressMenuClickable(
+            onClick = { onItemClick(item, shelfTitle) },
+            onLongClick = onItemLongPress?.let { { it(item) } },
+            enabled = item.hasDestination,
+        ),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(if (videoCard) 16f / 9f else 1f)
+                .clip(RoundedCornerShape(AppleTokens.CornerMedium))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            AsyncImage(
+                model = item.thumbnailUrl?.artworkAt(CARD_ART_PX),
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            AppleMotionArtwork(
+                url = item.motionArtworkUrl,
+                previewUrl = item.motionPreviewUrl,
+                modifier = Modifier.matchParentSize(),
+                appleAnimates = item.motionInLists,
+            )
+            if (item.isLive) {
+                AppleLiveBadge(Modifier.align(Alignment.TopStart).padding(6.dp))
+            }
+        }
+        Spacer(Modifier.height(ROOM_CAPTION_GAP))
+        AppleRoomCardText(item, subtitleMaxLines = 1)
+    }
+}
+
+@Composable
+private fun AppleRoomCardText(item: ShelfItem, subtitleMaxLines: Int) {
+    ExplicitTitleText(
+        text = item.title,
+        explicit = item.explicit,
+        style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppleTokens.SubheadSize),
+        color = MaterialTheme.colorScheme.onBackground,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+    if (item.subtitle.isNotBlank()) {
+        Text(
+            text = item.subtitle,
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = AppleTokens.SubheadSize),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = subtitleMaxLines,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -229,6 +500,7 @@ private fun AppleEditorialHeader(
 internal fun AppleEditorialHeading(
     title: String,
     onSeeAll: (() -> Unit)? = null,
+    titleSize: TextUnit = AppleTokens.ShelfTitleSize,
 ) {
     if (title.isBlank()) return
     Row(
@@ -246,7 +518,7 @@ internal fun AppleEditorialHeading(
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge.copy(
-                fontSize = AppleTokens.ShelfTitleSize,
+                fontSize = titleSize,
                 fontWeight = FontWeight.Bold,
             ),
             color = MaterialTheme.colorScheme.onBackground,

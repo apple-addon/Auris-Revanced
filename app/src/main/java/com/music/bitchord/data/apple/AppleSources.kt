@@ -32,6 +32,10 @@ internal data class AppleDestinationContent(
     val title: String,
     val elements: List<AppleEditorialElement>,
     val concertHub: com.music.bitchord.data.model.AppleConcertHub?,
+    /** Editorial blurb for the page header, when Apple/the addon publishes one. */
+    val description: String = "",
+    val heroArtworkUrl: String? = null,
+    val heroIsEditorial: Boolean = false,
 )
 
 internal data class AppleShelfPage(
@@ -737,6 +741,10 @@ internal object AppleSources {
                 locationRequired = locationRequired,
                 geoHashLocation = geoHashLocation,
             ),
+            description = description.ifBlank { header?.description.orEmpty() },
+            heroArtworkUrl = heroArtworkURL ?: header?.heroArtworkURL,
+            heroIsEditorial = heroIsEditorial ||
+                (heroArtworkURL == null && header?.heroArtworkURL != null),
         )
 
     /** Apple's search-page genres; empty on an addon without the route. */

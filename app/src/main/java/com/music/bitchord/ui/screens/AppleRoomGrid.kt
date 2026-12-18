@@ -69,6 +69,10 @@ private const val ROOM_ART_PX = 600
 internal fun isAppleRoomGrid(page: DetailPage): Boolean {
     if (page.editorialDestination?.kind !in SINGLE_LIST_KINDS || page.concertHub != null) return false
     if (page.songs is UiState.Error) return false
+    // A room opened from a card that already carries its editorial hero is
+    // the multi-row layout from the first frame; do not draw the single-list
+    // room grid while the rows load.
+    if (page.heroArtworkUrl != null || !page.description.isNullOrBlank()) return false
     val elements = page.editorialElements
     if (elements.isNullOrEmpty()) {
         return page.songs is UiState.Loading && page.editorialDestination?.presentation != "rows"
@@ -79,6 +83,9 @@ internal fun isAppleRoomGrid(page: DetailPage): Boolean {
 
 /** Rooms, and the rows of an artist's page and Recently Played opened whole. */
 private val SINGLE_LIST_KINDS = setOf("room", "artist", "recent", "chart", "schedule")
+
+/** Any Apple multi-room destination: the floating back button is its only top-bar action. */
+internal fun isAppleEditorialRoom(page: DetailPage): Boolean = page.editorialDestination?.kind == "room"
 
 /** Apple draws an artist round, with the name under the middle of the photo. */
 internal fun ShelfItem.isArtistCard(): Boolean = browseId?.startsWith(AppleSources.ARTIST_PREFIX) == true

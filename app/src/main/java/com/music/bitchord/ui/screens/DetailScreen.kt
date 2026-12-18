@@ -1499,6 +1499,9 @@ private fun AppleEditorialDestinationDetail(
 ) {
     val destination = requireNotNull(page.editorialDestination)
     val palette = rememberArtworkPalette(imageUrl = null)
+    val isRoom = destination.kind == "room"
+    val heroUrl = page.heroArtworkUrl?.takeIf { it.isNotBlank() }
+    val description = page.description?.takeIf { it.isNotBlank() }
     LazyColumn(
         state = listState,
         modifier = modifier
@@ -1506,11 +1509,28 @@ private fun AppleEditorialDestinationDetail(
             .background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
     ) {
-        item(key = "apple-destination:title") {
-            AppleLargeTitle(
-                title = page.title,
-                topPadding = topBarContentPadding() + 12.dp,
-            )
+        if (isRoom && heroUrl != null) {
+            // header_b_artwork: full-bleed 16:9 art under the floating back
+            // button, with no large heading below it. The room's artwork
+            // carries its title (Shaadi Mubarak), as Apple's does.
+            item(key = "apple-destination:hero") {
+                AppleRoomHero(
+                    imageUrl = heroUrl,
+                    contentDescription = page.title,
+                )
+            }
+        } else {
+            item(key = "apple-destination:title") {
+                AppleLargeTitle(
+                    title = page.title,
+                    topPadding = topBarContentPadding() + 12.dp,
+                )
+            }
+        }
+        if (isRoom && description != null) {
+            item(key = "apple-destination:description") {
+                AppleRoomDescription(description = description)
+            }
         }
         when (val state = page.songs) {
             // The shape of a page of rows, not of an album.
@@ -1520,15 +1540,16 @@ private fun AppleEditorialDestinationDetail(
             }
             is UiState.Success -> {
                 val elements = page.editorialElements.orEmpty()
-                if (destination.kind == "room") {
-                    // A room of several rows, or of songs: carousels with their
-                    // own heading chevron. One that is a single list is drawn
-                    // as Apple's grid instead (AppleRoomGridPage).
+                if (isRoom) {
+                    // A room of several rows: each shelf's hairline, heading
+                    // and card shape as Apple's MultiRoom layout draws them.
+                    // A room that is one list is drawn as Apple's grid instead
+                    // (AppleRoomGridPage).
                     itemsIndexed(
                         items = elements,
                         key = { index, element -> "apple-room:${index}:${element.id}" },
                     ) { _, element ->
-                        AppleNewEditorialElement(
+                        AppleRoomEditorialElement(
                             element = element,
                             onItemClick = { item, _ -> onItemClick(item) },
                             onItemLongPress = onItemLongPress,

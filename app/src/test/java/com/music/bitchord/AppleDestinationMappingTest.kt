@@ -135,4 +135,78 @@ class AppleDestinationMappingTest {
         assertTrue(hub?.containers?.isEmpty() == true)
         assertNull(server.takeRequest().requestUrl?.queryParameter("geo"))
     }
+
+    @Test
+    fun `room destination maps optional editorial description and hero`() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{
+                      "page":"room","roomId":"1671703549","title":"Shaadi Mubarak",
+                      "description":"A great Indian wedding—of any size or scale—is only complete when the music plays.",
+                      "heroArtworkURL":"https://is1-ssl.mzstatic.com/image/thumb/Features/hero/1600x900sr.jpg",
+                      "heroIsEditorial":true,
+                      "destination":{"kind":"room","id":"1671703549","route":"browse/destination"},
+                      "elements":[
+                        {"id":"6478473654","kind":"345","title":"Wedding Party","items":[
+                          {"id":"pl.1","type":"playlists","name":"Amit Trivedi’s Shaadi Bangers","artistName":"Apple Music","artworkURL":"https://img/cover.jpg"}
+                        ]},
+                        {"id":"1671703214","kind":"345","title":"Shaadi Ceremonies","items":[
+                          {"id":"pl.2","type":"playlists","name":"Sangeet Hits","artistName":"Apple Music"},
+                          {"id":"pl.3","type":"playlists","name":"Mehndi & Haldi Hits","artistName":"Apple Music"}
+                        ]}
+                      ]
+                    }""",
+                ),
+        )
+
+        val content = AppleSources.editorialDestination(
+            handle,
+            AppleEditorialDestination(kind = "room", id = "1671703549"),
+        ).getOrThrow()
+
+        assertEquals("Shaadi Mubarak", content.title)
+        assertEquals(
+            "A great Indian wedding—of any size or scale—is only complete when the music plays.",
+            content.description,
+        )
+        assertEquals(
+            "https://is1-ssl.mzstatic.com/image/thumb/Features/hero/1600x900sr.jpg",
+            content.heroArtworkUrl,
+        )
+        assertTrue(content.heroIsEditorial)
+        assertEquals(listOf("Wedding Party", "Shaadi Ceremonies"), content.elements.map { it.title })
+        assertEquals(1, content.elements[0].items.size)
+        assertEquals("Amit Trivedi’s Shaadi Bangers", content.elements[0].items.single().title)
+        assertEquals(2, content.elements[1].items.size)
+    }
+
+    @Test
+    fun `room destination without optional editorial header leaves fields blank`() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"page":"room","roomId":"1671703549","title":"","elements":[
+                      {"id":"1","kind":"345","title":"Wedding Party","items":[
+                        {"id":"pl.1","type":"playlists","name":"Amit Trivedi’s Shaadi Bangers","artistName":"Apple Music"}
+                      ]}
+                    ]}""",
+                ),
+        )
+
+        val content = AppleSources.editorialDestination(
+            handle,
+            AppleEditorialDestination(kind = "room", id = "1671703549"),
+        ).getOrThrow()
+
+        assertEquals("", content.title)
+        assertEquals("", content.description)
+        assertNull(content.heroArtworkUrl)
+        assertFalse(content.heroIsEditorial)
+        assertEquals("Wedding Party", content.elements.single().title)
+    }
 }

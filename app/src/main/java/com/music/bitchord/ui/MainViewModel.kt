@@ -1443,10 +1443,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     .editorialDestination(handle, destination, refresh = true).getOrNull() ?: return@launch
                 if (content.elements.isEmpty() && content.concertHub == null) return@launch
                 val current = _detailStack.value.lastOrNull { it.browseId == browseId } ?: return@launch
-                if (content.elements == current.editorialElements && content.concertHub == current.concertHub) return@launch
+                val nextTitle = content.title.ifBlank { current.title }
+                val nextDescription = content.description.takeIf { it.isNotBlank() } ?: current.description
+                val nextHero = content.heroArtworkUrl?.takeIf { it.isNotBlank() } ?: current.heroArtworkUrl
+                val nextHeroEditorial = if (!content.heroArtworkUrl.isNullOrBlank()) {
+                    content.heroIsEditorial
+                } else {
+                    current.heroIsEditorial
+                }
+                if (content.elements == current.editorialElements &&
+                    content.concertHub == current.concertHub &&
+                    nextTitle == current.title &&
+                    nextDescription == current.description &&
+                    nextHero == current.heroArtworkUrl &&
+                    nextHeroEditorial == current.heroIsEditorial
+                ) return@launch
                 _detailStack.value = _detailStack.value.map {
                     if (it.browseId != browseId) it
-                    else it.copy(editorialElements = content.elements, concertHub = content.concertHub)
+                    else it.copy(
+                        title = nextTitle,
+                        editorialElements = content.elements,
+                        concertHub = content.concertHub,
+                        description = nextDescription,
+                        heroArtworkUrl = nextHero,
+                        heroIsEditorial = nextHeroEditorial,
+                    )
                 }
             } finally {
                 releaseApplePageLive(browseId)
@@ -7161,7 +7182,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (browseId.startsWith(com.music.bitchord.data.apple.APPLE_DESTINATION_BROWSE_PREFIX)) {
             val destination = com.music.bitchord.data.apple.appleDestinationFromBrowseId(browseId)
             if (destination != null) {
-                openAppleEditorialDestination(destination = destination, title = title)
+                openAppleEditorialDestination(
+                    destination = destination,
+                    title = title,
+                    heroArtworkUrl = shelfItem?.heroArtworkUrl ?: shelfItem?.thumbnailUrl,
+                    heroIsEditorial = shelfItem?.heroIsEditorial == true,
+                    description = shelfItem?.description,
+                )
                 return
             }
         }
@@ -7193,6 +7220,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ),
                 ),
                 title = title,
+                heroArtworkUrl = shelfItem?.heroArtworkUrl ?: shelfItem?.thumbnailUrl,
+                heroIsEditorial = shelfItem?.heroIsEditorial == true,
+                description = shelfItem?.description,
             )
             return
         }
@@ -8387,10 +8417,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         title: String,
         /** The first of the room's items, when a shelf already shows them: drawn until the rest are in. */
         known: List<ShelfItem> = emptyList(),
+        /** The tapped card's real editorial hero, drawn while the room's rows load. */
+        heroArtworkUrl: String? = null,
+        heroIsEditorial: Boolean = false,
+        /** Any editorial note the tapped card already carries. */
+        description: String? = null,
     ) {
         val browseId = destination.appleDestinationBrowseId()
         if (_detailStack.value.lastOrNull()?.browseId == browseId) return
         val requestId = applePageRequests.incrementAndGet()
+        val seedHero = heroArtworkUrl?.takeIf { it.isNotBlank() }
         _detailStack.value += DetailPage(
             browseId = browseId,
             title = title,
@@ -8398,6 +8434,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             thumbnailUrl = null,
             songs = if (known.isEmpty()) UiState.Loading else UiState.Success(emptyList()),
             type = BrowseType.OTHER,
+            description = description?.takeIf { it.isNotBlank() },
+            heroArtworkUrl = seedHero,
+            heroIsEditorial = heroIsEditorial && seedHero != null,
             editorialDestination = destination,
             editorialElements = known.takeIf { it.isNotEmpty() }?.let {
                 listOf(
@@ -8420,11 +8459,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             fun draw(content: com.music.bitchord.data.apple.AppleDestinationContent) {
                 _detailStack.value = _detailStack.value.updateAppleRequest(browseId, requestId) {
+                    val hero = content.heroArtworkUrl?.takeIf { url -> url.isNotBlank() }
                     it.copy(
-                        title = content.title.ifBlank { title },
+                        title = content.title.ifBlank { it.title },
                         songs = UiState.Success(emptyList()),
                         editorialElements = content.elements,
                         concertHub = content.concertHub,
+                        description = content.description.takeIf { text -> text.isNotBlank() } ?: it.description,
+                        heroArtworkUrl = hero ?: it.heroArtworkUrl,
+                        heroIsEditorial = if (hero != null) content.heroIsEditorial else it.heroIsEditorial,
                     )
                 }
                 val only = content.elements.singleOrNull()

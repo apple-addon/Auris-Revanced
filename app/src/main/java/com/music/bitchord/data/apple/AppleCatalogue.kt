@@ -2009,6 +2009,11 @@ data class AppleEditorialPage(
     @SerialName("title") val title: String = "",
     @SerialName("destination") val destination: AppleDestination? = null,
     @SerialName("updatedAt") val updatedAt: String = "",
+    /** Room/grouping editorial blurb, when the addon publishes one. */
+    @SerialName("description") val description: String = "",
+    /** Full-bleed editorial hero artwork, when the addon publishes one. */
+    @SerialName("heroArtworkURL") val heroArtworkURL: String? = null,
+    @SerialName("heroIsEditorial") val heroIsEditorial: Boolean = false,
     @SerialName("heroes") val heroes: List<AppleEditorialItem> = emptyList(),
     @SerialName("elements") val elements: List<AppleEditorialShelf> = emptyList(),
     @SerialName("shelves") val shelves: List<AppleEditorialShelf> = emptyList(),

@@ -4896,9 +4896,19 @@ private fun BitChordApp(
                 // scrolls under the top; the fade only greyed the field there.
                 val searchPageAtTop = appleLook && nav.selectedTab == TAB_SEARCH && detail == null &&
                     !overlayOverTabs(nav, sheets) && selectedMoodGenreState.value == null
-                val topFadeAlpha by remember(artistListState, tabPageAtTop, searchPageAtTop, currentListState) {
+                // A room's full-bleed hero runs under the status bar and back
+                // button as in Apple Music; the tab bars' top fade would
+                // black out its artwork.
+                val roomArtworkPage = detail != null && detail.editorialDestination?.kind == "room"
+                val topFadeAlpha by remember(
+                    artistListState,
+                    tabPageAtTop,
+                    searchPageAtTop,
+                    roomArtworkPage,
+                    currentListState,
+                ) {
                     derivedStateOf {
-                        if (searchPageAtTop) return@derivedStateOf 0f
+                        if (searchPageAtTop || roomArtworkPage) return@derivedStateOf 0f
                         if (artistListState == null && tabPageAtTop) {
                             return@derivedStateOf if (currentListState.firstVisibleItemIndex > 0) {
                                 1f
@@ -5030,8 +5040,12 @@ private fun BitChordApp(
                     // The top bar carries no second field.
                     accessory = null,
                     actions = {
-                        // Apple's single-list rooms have a back button and nothing else.
-                        if (detail != null && com.music.bitchord.ui.screens.isAppleRoomGrid(detail)) return@FrostedTopBar
+                        // Apple's rooms have a back button and nothing else.
+                        if (detail != null && (
+                                com.music.bitchord.ui.screens.isAppleRoomGrid(detail) ||
+                                    com.music.bitchord.ui.screens.isAppleEditorialRoom(detail)
+                                )
+                        ) return@FrostedTopBar
                         // This is intentionally scoped to Listen together: the
                         // round-trip time is meaningful while coordinating a
                         // party, but would be noise in the rest of the app.
@@ -5770,8 +5784,8 @@ private fun RootPage(
      * Opens an Apple URL that names one of the app's pages. Returns false for
      * a link with no page, so the caller can hand that one to the browser.
      */
-    val openAppleUrl: (String, String, String?, String?, String) -> Boolean =
-        { url, title, subtitle, thumbnail, presentation ->
+    val openAppleUrl: (String, String, String?, String?, String, String?, String?) -> Boolean =
+        { url, title, subtitle, thumbnail, presentation, heroArtworkUrl, description ->
             when (val target = parseAppleLinkTarget(url)) {
                 is AppleLinkTarget.Replay -> {
                     nav.showReplay = true
@@ -5779,8 +5793,10 @@ private fun RootPage(
                 }
                 is AppleLinkTarget.Destination -> {
                     viewModel.openAppleEditorialDestination(
-                        target.destination.copy(presentation = presentation),
-                        title,
+                        destination = target.destination.copy(presentation = presentation),
+                        title = title,
+                        heroArtworkUrl = heroArtworkUrl ?: thumbnail,
+                        description = description,
                     )
                     true
                 }
@@ -5907,7 +5923,16 @@ private fun RootPage(
                 shelfItem = item,
             )
             externalUrl != null -> {
-                if (!openAppleUrl(externalUrl, item.title, item.subtitle, item.thumbnailUrl, "new")) {
+                if (!openAppleUrl(
+                        externalUrl,
+                        item.title,
+                        item.subtitle,
+                        item.thumbnailUrl,
+                        "new",
+                        item.heroArtworkUrl ?: item.thumbnailUrl,
+                        item.description,
+                    )
+                ) {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(externalUrl)))
                 }
             }
@@ -6766,7 +6791,16 @@ private fun RootPage(
                         shelfItem = item,
                     )
                 } else if (externalUrl != null) {
-                    if (!openAppleUrl(externalUrl, item.title, item.subtitle, item.thumbnailUrl, presentation)) {
+                    if (!openAppleUrl(
+                            externalUrl,
+                            item.title,
+                            item.subtitle,
+                            item.thumbnailUrl,
+                            presentation,
+                            item.heroArtworkUrl ?: item.thumbnailUrl,
+                            item.description,
+                        )
+                    ) {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(externalUrl)))
                     }
                 }
@@ -7234,6 +7268,8 @@ private fun RootPage(
                     target is AppleLinkTarget.Destination -> viewModel.openAppleEditorialDestination(
                         destination = target.destination.copy(presentation = "rows"),
                         title = genre.name,
+                        heroArtworkUrl = genre.artworkUrl,
+                        heroIsEditorial = true,
                     )
                     genre.kind == "playlist" -> {
                         val browseId = when (target) {
@@ -7389,7 +7425,16 @@ private fun RootPage(
             onBrowseClick = { item ->
                 val external = item.externalUrl
                 if (item.browseId.isBlank() && external != null) {
-                    if (!openAppleUrl(external, item.title, item.subtitle, item.thumbnailUrl, "new")) {
+                    if (!openAppleUrl(
+                            external,
+                            item.title,
+                            item.subtitle,
+                            item.thumbnailUrl,
+                            "new",
+                            item.thumbnailUrl,
+                            null,
+                        )
+                    ) {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(external)))
                     }
                     return@SearchScreen
