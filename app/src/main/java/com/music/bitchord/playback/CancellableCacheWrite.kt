@@ -1,5 +1,6 @@
 package com.music.bitchord.playback
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -23,7 +24,10 @@ internal suspend fun runCancellableCacheWrite(
 ) {
     coroutineScope {
         val finished = AtomicBoolean(false)
-        val watcher = launch {
+        // Undispatched/unconfined: enter the try/finally before the blocking
+        // write starts, so cancelling immediately still runs cancel(), and
+        // run that finally on the cancelling thread.
+        val watcher = launch(start = CoroutineStart.UNDISPATCHED, context = Dispatchers.Unconfined) {
             try {
                 awaitCancellation()
             } finally {
