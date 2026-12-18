@@ -1,27 +1,21 @@
 package com.music.bitchord.ui.auth
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,11 +24,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,6 +72,10 @@ fun AccountGate(content: @Composable () -> Unit) {
     }
 }
 
+/**
+ * Two large logo choices only — Google and Discord — as asked. Tapping either
+ * one opens that provider's sign-in page; the rest of the screen stays quiet.
+ */
 @Composable
 private fun LoginGateScreen(
     busy: Boolean,
@@ -82,83 +83,50 @@ private fun LoginGateScreen(
     onGoogle: () -> Unit,
     onDiscord: () -> Unit,
 ) {
+    val googleDescription = stringResource(R.string.continue_with_google)
+    val discordDescription = stringResource(R.string.continue_with_discord)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .padding(horizontal = 28.dp),
+                .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(82.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.LibraryMusic,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(40.dp),
-                )
-            }
-            Spacer(Modifier.height(24.dp))
-            Text(
-                text = stringResource(R.string.login_to_continue),
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.login_to_continue_subtitle),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(34.dp))
-            Button(
-                onClick = onGoogle,
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.onSurface,
-                    contentColor = MaterialTheme.colorScheme.surface,
-                ),
-            ) {
-                Icon(Icons.Rounded.Person, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.size(10.dp))
-                Text(
-                    text = stringResource(R.string.continue_with_google),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(
-                onClick = onDiscord,
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(16.dp),
-            ) {
-                Icon(
-                    imageVector = ImageVector.vectorResource(R.drawable.ic_discord),
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                )
-                Spacer(Modifier.size(10.dp))
-                Text(
-                    text = stringResource(R.string.continue_with_discord),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                LogoChoice(
+                    background = Color.White,
+                    description = googleDescription,
+                    enabled = !busy,
+                    onClick = onGoogle,
+                ) {
+                    Icon(
+                        imageVector = ImageVector.vectorResource(R.drawable.google_logo),
+                        contentDescription = null,
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(72.dp),
+                    )
+                }
+                LogoChoice(
+                    background = Color(0xFF5865F2),
+                    description = discordDescription,
+                    enabled = !busy,
+                    onClick = onDiscord,
+                ) {
+                    Icon(
+                        imageVector = ImageVector.vectorResource(R.drawable.ic_discord),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(78.dp),
+                    )
+                }
             }
             if (busy) {
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(30.dp))
                 CircularProgressIndicator(
                     modifier = Modifier.size(26.dp),
                     strokeWidth = 2.5.dp,
@@ -166,7 +134,7 @@ private fun LoginGateScreen(
                 )
             }
             if (!error.isNullOrBlank()) {
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(22.dp))
                 Text(
                     text = error,
                     style = MaterialTheme.typography.bodyMedium,
@@ -175,5 +143,30 @@ private fun LoginGateScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun LogoChoice(
+    background: Color,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    logo: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(132.dp)
+            .clip(RoundedCornerShape(32.dp))
+            .background(background)
+            .semantics { contentDescription = description }
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        logo()
     }
 }
