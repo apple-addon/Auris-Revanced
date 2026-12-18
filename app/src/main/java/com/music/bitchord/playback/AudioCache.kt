@@ -602,9 +602,11 @@ object AudioCache {
                     // The key used to leave that out, so a song first heard in
                     // Dolby stayed Dolby after the setting went to Lossless,
                     // and the other way round (2026-12-16).
-                    val tag = QualityUpgrade.cacheTag(uri)
-                        ?: uri.getQueryParameter("rend")
-                        ?: if (renditions.isAtmos(base)) "atmos" else null
+                    val tag = sourceRenditionCacheTag(
+                        qTag = QualityUpgrade.cacheTag(uri),
+                        uriRend = uri.getQueryParameter("rend"),
+                        heldTag = renditions.tagFor(base),
+                    )
                     tag?.let { "$base#$it" } ?: base
                 } else {
                     null
@@ -614,19 +616,19 @@ object AudioCache {
             ?: spec.uri.toString()
     }
 
-    /** The version each source-backed track is being read as; part of its key. */
-    private val renditions = RenditionHold {
-        DeviceCodecs.playsDolbyAtmos && SourceResolver.requestForNow().wantsAtmos
+    /** The rendition each source-backed track is being read as; part of its key. */
+    private val renditions = RenditionTagHold {
+        SourceResolver.requestForNow().renditionTag
     }
 
     /**
-     * [uri] with the version its track is held to spelled out, when that is no
-     * longer what the setting asks for; otherwise [uri] itself.
+     * [uri] with the rendition its track is held to spelled out, when that is
+     * no longer what the setting asks for; otherwise [uri] itself.
      */
     fun withHeldRendition(uri: Uri): Uri {
         if (uri.getQueryParameter("rend") != null) return uri
         val held = sourceBaseKey(uri)?.let(renditions::differing) ?: return uri
-        return uri.buildUpon().appendQueryParameter("rend", if (held) "atmos" else "lossless").build()
+        return uri.buildUpon().appendQueryParameter("rend", held).build()
     }
 
     /**
@@ -643,7 +645,7 @@ object AudioCache {
     fun expectsStereo(uri: Uri): Boolean =
         uri.getQueryParameter("rend") == null &&
             QualityUpgrade.cacheTag(uri) == null &&
-            sourceBaseKey(uri)?.let(renditions::of) == false
+            sourceBaseKey(uri)?.let(renditions::of)?.let { it != "atmos" } == true
 
     /** Drops [uri]'s plain entry: the Dolby copy kept there before the version was part of the key. */
     fun dropPlainEntry(uri: Uri) {

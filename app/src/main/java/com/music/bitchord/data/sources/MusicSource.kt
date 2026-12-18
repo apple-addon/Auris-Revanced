@@ -131,6 +131,16 @@ sealed interface StreamRequest {
      */
     val wantsAtmos: Boolean
         get() = this is Atmos
+
+    /** The stable tag this request names in playback/cache rendition keys. */
+    val renditionTag: String
+        get() = when (this) {
+            Lossless -> "lossless"
+            Atmos -> "atmos"
+            HiRes -> "hires"
+            Best -> "best"
+            is Capped -> if (maxKbps <= 64) "low" else "capped$maxKbps"
+        }
 }
 
 /**

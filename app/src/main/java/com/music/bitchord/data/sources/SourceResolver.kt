@@ -170,18 +170,22 @@ object SourceResolver {
         // The rendition the listener asked for rides on the URI, so the
         // resolver, the disk cache and the service all agree on which file
         // this is. Absent the parameter the ordinary setting answers.
-        val request = when (uri.getQueryParameter(RENDITION_PARAM)) {
-            "atmos" -> if (DeviceCodecs.playsDolbyAtmos) StreamRequest.Atmos else StreamRequest.Lossless
-            "hires" -> StreamRequest.HiRes
-            "lossless" -> StreamRequest.Lossless
-            else -> null
-        }
         return resolve(
             configId = configId,
             trackId = trackId,
             target = targetIn(uri),
-            request = request,
+            request = renditionRequest(uri.getQueryParameter(RENDITION_PARAM)),
         )
+    }
+
+    /** The stream request named by an explicit rendition tag, or null for the setting. */
+    internal fun renditionRequest(rendition: String?): StreamRequest? = when (rendition) {
+        "atmos" -> if (DeviceCodecs.playsDolbyAtmos) StreamRequest.Atmos else StreamRequest.Lossless
+        "hires" -> StreamRequest.HiRes
+        "lossless" -> StreamRequest.Lossless
+        "best" -> StreamRequest.Best
+        "low" -> StreamRequest.Capped(AudioQuality.LOW.maxKbps)
+        else -> null
     }
 
     /**
