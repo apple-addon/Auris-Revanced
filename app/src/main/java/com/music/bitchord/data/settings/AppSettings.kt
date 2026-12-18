@@ -431,66 +431,48 @@ object AppSettings {
      */
     fun setRecommendationProvider(provider: MusicProvider) {
         if (!appleAllowed(provider)) return
-        if (provider == MusicProvider.APPLE && !providerCombination.usesApple) return
         val current = providerAxes.value
-        val updated = current.copy(recommendation = provider)
+        val updated = ProviderAxes(
+            ui = MusicProvider.APPLE,
+            recommendation = provider,
+            source = MusicProvider.APPLE,
+        )
         if (updated == current) return
         providerAxes.value = updated
         persistProviderAxes(updated)
     }
 
     /**
-     * Sets the provider combination: the look and the catalogue together.
-     *
-     * Also, in one write so a restart straight after cannot lose half of it:
-     *  - Recommendations leaves Apple when the combination keeps Apple out,
-     *    for that combination's own service;
-     *  - the older single Home setting follows the look;
-     *  - "only Apple Music tracks" is on exactly for [ProviderCombination.APPLE].
-     *
-     * The caller restarts the app afterwards: Home, the tabs, Library and
-     * Search are all built from these at start.
+     * Keeps the old entry point for the Apple-only provider model: the look
+     * and library are always Apple Music now, so a request can only adjust
+     * which service supplies recommendations (and never moves the look or
+     * library off Apple).
      */
     fun setProviderCombination(combination: ProviderCombination) {
-        // The Apple combinations (Spotify + Apple, Apple Music) are only for
-        // listeners whose Auris Apple addon the server has just confirmed
-        // (AppleManifestLocator.verifyWithServer; 2026-12-15, user).
-        if (combination.usesApple &&
-            !com.music.bitchord.data.apple.AppleManifestLocator.verifiedStillInstalled()
-        ) return
         val current = providerAxes.value
-        val recommendation = if (
-            current.recommendation == MusicProvider.APPLE && !combination.usesApple
-        ) combination.ui else current.recommendation
         val updated = ProviderAxes(
-            ui = combination.ui,
-            recommendation = recommendation,
-            source = combination.source,
+            ui = MusicProvider.APPLE,
+            recommendation = if (combination == ProviderCombination.YOUTUBE) {
+                MusicProvider.YOUTUBE
+            } else if (combination == ProviderCombination.SPOTIFY) {
+                MusicProvider.SPOTIFY
+            } else {
+                current.recommendation
+            },
+            source = MusicProvider.APPLE,
         )
-        providerAxes.value = updated
-        persistProviderAxes(updated)
-        mirrorCatalogue(combination.ui)
-        val appleOnly = combination == ProviderCombination.APPLE
-        if (appleOnlyCatalogue.value != appleOnly) {
-            appleOnlyCatalogue.value = appleOnly
-            prefs.edit().putBoolean(KEY_APPLE_ONLY_CATALOGUE, appleOnly).commit()
+        if (updated != current) {
+            providerAxes.value = updated
+            persistProviderAxes(updated)
+        }
+        if (!appleOnlyCatalogue.value) {
+            appleOnlyCatalogue.value = true
+            prefs.edit().putBoolean(KEY_APPLE_ONLY_CATALOGUE, true).commit()
         }
     }
 
-    /**
-     * Leaves an Apple combination once its addon is gone: Spotify + Apple
-     * becomes Spotify, Apple Music becomes YouTube Music (no sign-in needed).
-     * Returns whether anything changed; the caller restarts the app.
-     */
-    fun leaveAppleCombination(): Boolean {
-        val fallback = when (providerCombination) {
-            ProviderCombination.SPOTIFY_APPLE -> ProviderCombination.SPOTIFY
-            ProviderCombination.APPLE -> ProviderCombination.YOUTUBE
-            else -> return false
-        }
-        setProviderCombination(fallback)
-        return true
-    }
+    /** Kept for callers of the old model; the Apple look/library never leaves. */
+    fun leaveAppleCombination(): Boolean = false
 
     /**
      * Keeps the older single-catalogue setting in step with the look, which
@@ -913,7 +895,7 @@ object AppSettings {
      * so this is what the app reads.
      */
     val appleCatalogueOnly: Boolean
-        get() = providerCombination == ProviderCombination.APPLE
+        get() = true
 
     /**
      * How strong the [liquidGlass] material is,
@@ -1853,63 +1835,33 @@ object AppSettings {
         // An unknown name lands on YouTube rather than on nothing: the provider
         // a listener never chose is the one that works without an account.
         homeProvider.value = HomeProvider.of(prefs.getString(KEY_HOME_PROVIDER, null))
-        // The three provider axes. An install that has them keeps them; an
-        // install that only has the old single provider keeps that choice on
-        // the source and recommendation axes, and starts on the default look
-        // — the old switch chose a catalogue, and a catalogue is not a skin.
-        providerAxes.value = ProviderAxes(
-            ui = MusicProvider.of(
-                prefs.getString(KEY_PROVIDER_UI, null) ?: MusicProvider.APPLE.id,
-            ),
-            recommendation = MusicProvider.of(
-                prefs.getString(KEY_PROVIDER_RECOMMENDATION, null)
-                    ?: legacyProviderId(prefs.getString(KEY_HOME_PROVIDER, null))
-                    ?: MusicProvider.APPLE.id,
-            ),
-            source = MusicProvider.of(
-                prefs.getString(KEY_PROVIDER_SOURCE, null)
-                    ?: legacyProviderId(prefs.getString(KEY_HOME_PROVIDER, null))
-                    ?: MusicProvider.APPLE.id,
-            ),
+        // Only Apple Music is a UI look and library provider now. The
+        // recommendation axis remains a separate integration choice (which
+        // service picks Autoplay/Flow suggestions); the look and the library
+        // source are always Apple Music, whatever an older install stored.
+        val recommendation = MusicProvider.of(
+            prefs.getString(KEY_PROVIDER_RECOMMENDATION, null)
+                ?: legacyProviderId(prefs.getString(KEY_HOME_PROVIDER, null))
+                ?: MusicProvider.APPLE.id,
         )
-        // The look and the catalogue are chosen together now, as one of four
-        // provider combinations (2026-12-15, user). A pair the old separate
-        // choices allowed is put on the nearest combination once; the older
-        // Home setting follows the look, Recommendations leaves Apple when
-        // Apple is not part of the combination, and "only Apple Music tracks"
-        // is on exactly for Apple Music.
-        run {
-            val loaded = providerAxes.value
-            val combination = ProviderCombination.of(loaded)
-            val normalized = ProviderAxes(
-                ui = combination.ui,
-                recommendation = if (
-                    loaded.recommendation == MusicProvider.APPLE && !combination.usesApple
-                ) combination.ui else loaded.recommendation,
-                source = combination.source,
-            )
-            if (normalized != loaded) {
-                providerAxes.value = normalized
-                prefs.edit()
-                    .putString(KEY_PROVIDER_UI, normalized.ui.id)
-                    .putString(KEY_PROVIDER_RECOMMENDATION, normalized.recommendation.id)
-                    .putString(KEY_PROVIDER_SOURCE, normalized.source.id)
-                    .apply()
-            }
-            val wantedHome = when (combination.ui) {
-                MusicProvider.YOUTUBE -> HomeProvider.YOUTUBE
-                MusicProvider.SPOTIFY -> HomeProvider.SPOTIFY
-                MusicProvider.APPLE -> null
-            }
-            if (wantedHome != null && homeProvider.value != wantedHome) {
-                homeProvider.value = wantedHome
-                prefs.edit().putString(KEY_HOME_PROVIDER, wantedHome.name).apply()
-            }
-            val appleOnly = combination == ProviderCombination.APPLE
-            if (appleOnlyCatalogue.value != appleOnly) {
-                appleOnlyCatalogue.value = appleOnly
-                prefs.edit().putBoolean(KEY_APPLE_ONLY_CATALOGUE, appleOnly).apply()
-            }
+        val forcedAxes = ProviderAxes(
+            ui = MusicProvider.APPLE,
+            recommendation = recommendation,
+            source = MusicProvider.APPLE,
+        )
+        providerAxes.value = forcedAxes
+        if (prefs.getString(KEY_PROVIDER_UI, null) != MusicProvider.APPLE.id ||
+            prefs.getString(KEY_PROVIDER_SOURCE, null) != MusicProvider.APPLE.id
+        ) {
+            prefs.edit()
+                .putString(KEY_PROVIDER_UI, MusicProvider.APPLE.id)
+                .putString(KEY_PROVIDER_SOURCE, MusicProvider.APPLE.id)
+                .putString(KEY_PROVIDER_RECOMMENDATION, recommendation.id)
+                .apply()
+        }
+        if (!appleOnlyCatalogue.value) {
+            appleOnlyCatalogue.value = true
+            prefs.edit().putBoolean(KEY_APPLE_ONLY_CATALOGUE, true).apply()
         }
         // An install that still has the removed engine's name in its
         // preferences fails the lookup and lands on the one engine there is.
@@ -2126,9 +2078,9 @@ object AppSettings {
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
         foldingNavBar.value = prefs.getBoolean(KEY_FOLDING_NAV_BAR, true)
         podcastsEnabled.value = prefs.getBoolean(KEY_PODCASTS_ENABLED, false)
-        // "Only Apple Music tracks" has no switch of its own any more: it is
-        // what the Apple Music combination means (2026-12-15, user).
-        appleOnlyCatalogue.value = providerCombination == ProviderCombination.APPLE
+        // "Only Apple Music tracks" has no switch of its own any more: the app
+        // is Apple Music's look and library only.
+        appleOnlyCatalogue.value = true
         liquidGlassIntensity.value = prefs.getFloat(KEY_LIQUID_GLASS_INTENSITY, 1f)
             .coerceIn(MIN_LIQUID_GLASS_INTENSITY, MAX_LIQUID_GLASS_INTENSITY)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, !lowEndDevice)

@@ -1638,4 +1638,9 @@
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
     <string name="no_source_enabled">音楽ソースがオンになっていません。設定 &gt; 一般 &gt; ソースを開いてください。</string>
     <string name="refresh">更新</string>
+    <string name="login_to_continue">続行するにはサインインしてください</string>
+    <string name="login_to_continue_subtitle">Appix を続けるには Google または Discord を使用してください。</string>
+    <string name="continue_with_google">Google で続ける</string>
+    <string name="continue_with_discord">Discord で続ける</string>
+    <string name="login_method">ログイン方法</string>
 </resources>

@@ -42,7 +42,6 @@ internal class SettingsSheets {
     var pickingQuality by mutableStateOf<QualityTarget?>(null)
     var pickingDownloadQuality by mutableStateOf(false)
     var pickingAutomixPerformance by mutableStateOf(false)
-    var pickingHomeProvider by mutableStateOf(false)
     /**
      * The provider axis being pointed at a provider, or null.
      *
@@ -145,10 +144,6 @@ internal fun SettingsDialogs(
                 },
             )
         }
-    }
-
-    if (sheets.pickingHomeProvider) {
-        HomeProviderPicker(onDismiss = { sheets.pickingHomeProvider = false })
     }
 
     sheets.pickingProviderAxis?.let { axis ->

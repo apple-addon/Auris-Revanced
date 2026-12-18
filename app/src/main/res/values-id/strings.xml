@@ -1637,4 +1637,9 @@
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
     <string name="no_source_enabled">Tidak ada sumber musik yang aktif. Buka Setelan &gt; Umum &gt; Sumber.</string>
     <string name="refresh">Segarkan</string>
+    <string name="login_to_continue">Masuk untuk melanjutkan</string>
+    <string name="login_to_continue_subtitle">Gunakan Google atau Discord untuk melanjutkan ke Appix.</string>
+    <string name="continue_with_google">Lanjutkan dengan Google</string>
+    <string name="continue_with_discord">Lanjutkan dengan Discord</string>
+    <string name="login_method">Metode login</string>
 </resources>

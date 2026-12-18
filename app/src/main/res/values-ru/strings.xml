@@ -1692,4 +1692,9 @@
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
     <string name="no_source_enabled">Не включён ни один источник музыки. Откройте «Настройки &gt; Общие &gt; Источники».</string>
     <string name="refresh">Обновить</string>
+    <string name="login_to_continue">Войдите, чтобы продолжить</string>
+    <string name="login_to_continue_subtitle">Используйте Google или Discord, чтобы продолжить в Appix.</string>
+    <string name="continue_with_google">Продолжить с Google</string>
+    <string name="continue_with_discord">Продолжить с Discord</string>
+    <string name="login_method">Способ входа</string>
 </resources>

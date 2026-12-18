@@ -1700,4 +1700,9 @@
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
     <string name="no_source_enabled">Żadne źródło muzyki nie jest włączone. Przejdź do Ustawienia &gt; Ogólne &gt; Źródła.</string>
     <string name="refresh">Odśwież</string>
+    <string name="login_to_continue">Zaloguj się, aby kontynuować</string>
+    <string name="login_to_continue_subtitle">Użyj Google lub Discord, aby kontynuować w Appix.</string>
+    <string name="continue_with_google">Kontynuuj z Google</string>
+    <string name="continue_with_discord">Kontynuuj z Discord</string>
+    <string name="login_method">Metoda logowania</string>
 </resources>

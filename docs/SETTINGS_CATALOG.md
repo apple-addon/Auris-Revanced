@@ -20,7 +20,6 @@ at once.
 
 | Category | Identifier prefix | What is in it |
 |---|---|---|
-| Account & social | `account` | Sign-in, integrations, Listen Together |
 | Audio quality | `audio` | Sources, streaming ceilings, output precision, DSP |
 | Playback | `playback` | How a track plays and what follows it |
 | Downloads | `downloads` | What is kept offline, and how it is fetched |
@@ -36,10 +35,6 @@ at once.
 | Support | `support` | Donation rails |
 
 ## Every setting
-
-### Account & social
-- [x] `account.integrations` — Account & integrations
-- [x] `account.listen_together` — Listen Together
 
 ### Audio quality
 - [x] `audio.source` — Sources

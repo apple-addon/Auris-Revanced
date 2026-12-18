@@ -152,6 +152,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.music.bitchord.auth.AppAuth
 import com.music.bitchord.auth.DiscordLoginScreen
 import com.music.bitchord.auth.GoogleAccountSession
 import com.music.bitchord.auth.WebSessionMode
@@ -195,9 +196,8 @@ import com.music.bitchord.ui.components.SflxSettingsDialog
 import com.music.bitchord.ui.components.cancelArtworkFlight
 import com.music.bitchord.data.settings.LibrarySort
 import com.music.bitchord.data.settings.ThemeMode
-import com.music.bitchord.ui.components.AccountProfileSelector
 import com.music.bitchord.ui.components.SpotifyImportAlert
-import com.music.bitchord.ui.screens.AccountAndScrobblingScreen
+import com.music.bitchord.ui.screens.AccountsScreen
 import com.music.bitchord.ui.screens.DiscordDialog
 import com.music.bitchord.ui.screens.DiscordDialogHost
 import com.music.bitchord.ui.screens.DiscordScreen
@@ -494,6 +494,8 @@ class MainActivity : AppCompatActivity() {
         // the request already standing by the time BitChordApp first reads it.
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
+        // Google/Discord sign-in callback: auris://auth/callback?code=...
+        AppAuth.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
         // The window's own background sits under the app's root fill, which
@@ -567,6 +569,7 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.DARK -> true
             }
             BitChordTheme(darkTheme = darkTheme) {
+                com.music.bitchord.ui.auth.AccountGate {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for BitChord, is a page that
                 // paints no background of its own. Everywhere a page is not
@@ -672,6 +675,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 }
+                }
             }
         }
     }
@@ -724,6 +728,7 @@ class MainActivity : AppCompatActivity() {
         setIntent(intent)
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
+        AppAuth.consume(intent)
         MusicLink.consume(intent)
     }
 }
@@ -759,6 +764,25 @@ private fun AppRootBox(content: @Composable BoxScope.() -> Unit) {
     }
 }
 
+/**
+ * Reacts to a fresh app-account subscription state (login or a manual
+ * Refresh): the addon sync has already updated Sources, so invalidate the
+ * manifest lookup and reload Home once.
+ */
+@Composable
+private fun AccountSessionEffects(viewModel: MainViewModel) {
+    val revision by AppAuth.revision.collectAsStateWithLifecycle()
+    var seen by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableIntStateOf(revision)
+    }
+    LaunchedEffect(revision) {
+        if (revision == seen) return@LaunchedEffect
+        seen = revision
+        com.music.bitchord.data.apple.AppleManifestLocator.invalidate()
+        viewModel.loadHome()
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BitChordApp(
@@ -777,6 +801,7 @@ private fun BitChordApp(
     appBackdrop: LayerBackdrop,
     viewModel: MainViewModel = viewModel(),
 ) {
+    AccountSessionEffects(viewModel)
     val context = LocalContext.current
     // Podcasts can be switched off entirely — no tab, no shelves, no search
     // filter. See AppSettings.podcastsEnabled.
@@ -1155,7 +1180,7 @@ private fun BitChordApp(
         nav.showReplay = false
         nav.replayStory = null
         nav.showReplayShare = false
-        nav.showAccountScrobbling = false
+        nav.showAccounts = false
         nav.showSources = false
         sheets.showHistory = false
         sheets.showFlow = false
@@ -1267,7 +1292,7 @@ private fun BitChordApp(
     LaunchedEffect(detail?.browseId) { sheets.detailActiveShelf = null }
     LaunchedEffect(nav.showSettings) {
         if (!nav.showSettings) {
-            nav.showAccountScrobbling = false
+            nav.showAccounts = false
             sheets.showSpotify = false
         }
     }
@@ -1525,7 +1550,7 @@ private fun BitChordApp(
     }
 
     val currentFeed = when {
-        nav.showSettings || nav.showAccountScrobbling || detail != null -> null
+        nav.showSettings || nav.showAccounts || detail != null -> null
         nav.selectedTab == TAB_HOME -> MainViewModel.Feed.HOME
         nav.selectedTab == TAB_PODCASTS -> MainViewModel.Feed.PODCASTS
         nav.selectedTab == TAB_LIBRARY -> MainViewModel.Feed.LIBRARY
@@ -2901,7 +2926,7 @@ private fun BitChordApp(
                     viewModel.clearDetail()
                     viewModel.closeMoodGenre()
                     nav.showSettings = false
-                    nav.showAccountScrobbling = false
+                    nav.showAccounts = false
                     nav.showSources = false
                     nav.showListenTogether = false
                     nav.showReplay = false
@@ -3528,7 +3553,7 @@ private fun BitChordApp(
                 dismissPlayer()
                 viewModel.clearDetail()
                 nav.showSettings = false
-                nav.showAccountScrobbling = false
+                nav.showAccounts = false
                 nav.showSources = false
                 nav.showListenTogether = false
                 nav.showReplay = false
@@ -3744,7 +3769,7 @@ private fun BitChordApp(
         // back preview does, and lifting the finger lets it slide off with
         // the ordinary pop. A gesture let go of early springs back.
         androidx.activity.compose.PredictiveBackHandler(
-            enabled = detail != null && !nav.showSettings && !nav.showAccountScrobbling && !nav.showSources && !nav.showListenTogether &&
+            enabled = detail != null && !nav.showSettings && !nav.showAccounts && !nav.showSources && !nav.showListenTogether &&
                 !nav.showReplay,
         ) { events ->
             val gestureKey = viewModel.detailStack.value.lastOrNull()?.stackKey()
@@ -3780,9 +3805,9 @@ private fun BitChordApp(
         BackHandler(enabled = sheets.showSpotify && detail == null) {
             sheets.showSpotify = false
         }
-        BackHandler(enabled = nav.showAccountScrobbling && !sheets.showDiscord && !sheets.showSpotify) {
-            nav.showAccountScrobbling = false
-            if (nav.settingsSubScreen == "account_scrobbling") nav.settingsSubScreen = null
+        BackHandler(enabled = nav.showAccounts && !sheets.showDiscord && !sheets.showSpotify) {
+            nav.showAccounts = false
+            if (nav.settingsSubScreen == "accounts") nav.settingsSubScreen = null
         }
         BackHandler(enabled = nav.showSources) {
             nav.showSources = false
@@ -3817,7 +3842,7 @@ private fun BitChordApp(
         BackHandler(enabled = nav.showGenres && detail == null) {
             if (selectedMoodGenreState.value != null) viewModel.closeMoodGenre() else nav.showGenres = false
         }
-        BackHandler(enabled = nav.showSettings && !sheets.showSpotify && !nav.showAccountScrobbling && !nav.showSources && !nav.showListenTogether && !nav.showReplay) {
+        BackHandler(enabled = nav.showSettings && !sheets.showSpotify && !nav.showAccounts && !nav.showSources && !nav.showListenTogether && !nav.showReplay) {
             // Back closes the open category first, then Settings; it does not
             // throw away both at once.
             if (nav.settingsCategory != null) {
@@ -3832,7 +3857,7 @@ private fun BitChordApp(
         }
         BackHandler(
             enabled = searchVisualActive && nav.selectedTab == TAB_SEARCH && detail == null &&
-                !nav.showSettings && !nav.showAccountScrobbling && !sheets.showSpotify &&
+                !nav.showSettings && !nav.showAccounts && !sheets.showSpotify &&
                 !nav.showSources && !nav.showListenTogether && !nav.showReplay &&
                 selectedMoodGenreState.value == null && !sheets.showDiscord && !sheets.showHistory &&
                 !sheets.showFlow && !sheets.showQuickPicks && !nav.showGenres && !nav.showAudiobooks &&
@@ -3841,7 +3866,7 @@ private fun BitChordApp(
             onBack = onSearchExit,
         )
         BackHandler(
-            enabled = detail == null && !nav.showSettings && !nav.showAccountScrobbling && !sheets.showSpotify &&
+            enabled = detail == null && !nav.showSettings && !nav.showAccounts && !sheets.showSpotify &&
                 !nav.showSources && !nav.showListenTogether && !nav.showReplay && selectedMoodGenreState.value == null &&
                 !sheets.showDiscord && !sheets.showHistory && !sheets.showFlow && !sheets.showQuickPicks && !nav.showGenres &&
                 !nav.showAudiobooks && sheets.openAudiobook == null && nav.itunesPodcastId == null &&
@@ -4387,7 +4412,7 @@ private fun BitChordApp(
                 onQueueSongs = addSongsToQueue,
                 onPlayNext = playSongsNext,
                 onDownloadSong = downloadSong,
-                onOpenAccount = { nav.showAccountScrobbling = true },
+                onOpenAccount = { nav.showAccounts = true },
                 onOpenDiscord = { sheets.showDiscord = true },
                 onOpenDiscordLogin = { sheets.showDiscordLogin = true },
                 onOpenEqualizer = {
@@ -4852,7 +4877,7 @@ private fun BitChordApp(
                         detail.type == BrowseType.PLAYLIST ||
                         detail.type == BrowseType.ARTIST) &&
                     !isLocalDetail && !sheets.showDiscord && !sheets.showHistory && !sheets.showFlow && !nav.showSettings &&
-                    !nav.showAccountScrobbling && !nav.showSources && !nav.showListenTogether && !nav.showReplay
+                    !nav.showAccounts && !nav.showSources && !nav.showListenTogether && !nav.showReplay
                 // An Apple release page is filled flat with its wash, not its
                 // palette background: fading to the background drew a darker
                 // strip in another shade at the top and bottom of the page.
@@ -4885,7 +4910,7 @@ private fun BitChordApp(
                 // pure white). As in Apple Music, nothing covers the top until
                 // the page moves; the fade then ramps in over the first 48dp.
                 val tabPageAtTop = detail == null && nav.selectedTab != TAB_SEARCH &&
-                    !nav.showSettings && !nav.showAccountScrobbling && !nav.showSources &&
+                    !nav.showSettings && !nav.showAccounts && !nav.showSources &&
                     !nav.showListenTogether && !nav.showReplay &&
                     !nav.showGenres && !nav.showAudiobooks && sheets.openAudiobook == null &&
                     !sheets.showSpotify && !sheets.showDiscord && !sheets.showHistory &&
@@ -4951,7 +4976,7 @@ private fun BitChordApp(
                         sheets.showQuickPicks -> quickPicksLabel
                         podcastUi.showContinueListening -> stringResource(R.string.continue_listening)
                         sheets.libraryShowAll != null && detail == null -> sheets.libraryShowAll?.title.orEmpty()
-                        nav.showAccountScrobbling -> stringResource(R.string.account_integrations)
+                        nav.showAccounts -> stringResource(R.string.accounts)
                         nav.showSources -> stringResource(R.string.sources)
                         nav.showListenTogether -> stringResource(R.string.listen_together)
                         nav.settingsSubScreen?.startsWith("audiophile:") == true ||
@@ -4979,7 +5004,7 @@ private fun BitChordApp(
                     // Search has no large in-list header to hand the title back to —
                     // the field takes that space — so its bar title is always up.
                     scrolled = when {
-                        nav.showSettings || nav.showAccountScrobbling || nav.showSources || nav.showListenTogether ||
+                        nav.showSettings || nav.showAccounts || nav.showSources || nav.showListenTogether ||
                             sheets.showDiscord || sheets.showHistory || sheets.showFlow || sheets.showQuickPicks ||
                             podcastUi.showContinueListening ||
                             (sheets.libraryShowAll != null && detail == null) ||
@@ -5001,8 +5026,8 @@ private fun BitChordApp(
                         sheets.showQuickPicks -> ({ sheets.showQuickPicks = false })
                         podcastUi.showContinueListening -> ({ podcastUi.showContinueListening = false })
                         sheets.libraryShowAll != null && detail == null -> ({ sheets.libraryShowAll = null })
-                        nav.showAccountScrobbling -> ({
-                            nav.showAccountScrobbling = false
+                        nav.showAccounts -> ({
+                            nav.showAccounts = false
                             nav.settingsSubScreen = null
                         })
                         nav.showSources -> ({
@@ -5107,7 +5132,7 @@ private fun BitChordApp(
                         }
                         // Only worth surfacing where there's room for it and it won't
                         // be mistaken for a per-page action — Home, at rest.
-                        if (!nav.showSettings && !nav.showAccountScrobbling && !nav.showSources && !nav.showListenTogether &&
+                        if (!nav.showSettings && !nav.showAccounts && !nav.showSources && !nav.showListenTogether &&
                             detail == null && nav.selectedTab == TAB_HOME
                         ) {
                             updateNotice?.let { update ->
@@ -5127,7 +5152,7 @@ private fun BitChordApp(
                         }
                         val arranging = com.music.bitchord.ui.components.Arranging.session != null
                         if (arranging) com.music.bitchord.ui.components.ArrangeTopBarButtons()
-                        if (!arranging && !nav.showSettings && !nav.showAccountScrobbling) {
+                        if (!arranging && !nav.showSettings && !nav.showAccounts) {
                             // Left of the account photo, and only on Library itself:
                             // a history is a record of what was played, which reads
                             // as that tab's business rather than every tab's.
@@ -5301,7 +5326,7 @@ private fun BitChordApp(
                     viewModel.clearDetail()
                     viewModel.closeMoodGenre()
                     nav.showSettings = false
-                    nav.showAccountScrobbling = false
+                    nav.showAccounts = false
                     nav.showSources = false
                     nav.showListenTogether = false
                     nav.showReplay = false
@@ -5608,6 +5633,10 @@ private fun BitChordApp(
             },
             onSignedIn = { nav.selectedTab = TAB_LIBRARY },
             onOpenSettings = { nav.showSettings = true },
+            onOpenAccounts = {
+                nav.settingsCategory = null
+                nav.showAccounts = true
+            },
             onOpenSources = {
                 nav.settingsSubScreen = "sources"
                 nav.showSources = true
@@ -5758,7 +5787,7 @@ private fun RootPage(
     // as its own replacement — which then fades out from under
     // the identical copy fading in behind it.
     val live = detailStack.lastOrNull()?.takeIf {
-        it.stackKey() == key && key != "settings" && key != "account_scrobbling" &&
+        it.stackKey() == key && key != "settings" && key != "accounts" &&
             key != "discord" && key != "replay" && key != "history" && key != "flow" &&
             key != "library_show_all"
     }
@@ -6121,24 +6150,18 @@ private fun RootPage(
             onOpenDialog = { sheets.discordDialog = it },
             contentPadding = listPadding,
         )
-    } else if (key == "account_scrobbling") {
-        AccountAndScrobblingScreen(
-            signedIn = signedIn,
-            account = account,
-            channelName = selectedChannelName,
-            onSignIn = {
-                nav.showAccountScrobbling = false
-                nav.showSettings = false
-                sheets.webSession = WebSessionMode.SIGN_IN
-            },
-            onSwitchChannel = {
-                viewModel.loadChannels()
-                sheets.showAccountSelector = true
-            },
-            onSignOut = { viewModel.signOut() },
-            onOpenDiscord = { sheets.showDiscord = true },
-            onOpenSpotify = { sheets.showSpotify = true },
+    } else if (key == "accounts") {
+        AccountsScreen(
+            viewModel = viewModel,
             contentPadding = listPadding,
+            onOpenDiscord = { sheets.showDiscord = true },
+            onAddYoutubeAccount = { sheets.webSession = WebSessionMode.SIGN_IN },
+            onConnectSpotify = { sheets.showSpotifyLogin = true },
+            onOpenSpotifyToken = { sheets.showSpotifyCanvasAuth = true },
+            onSignOutApp = {
+                AppAuth.signOut(context)
+                nav.showAccounts = false
+            },
         )
     } else if (key == "sources") {
         SourcesScreen(
@@ -6320,17 +6343,6 @@ private fun RootPage(
     } else if (key == "settings") {
         SettingsScreen(
             windowWidth = inputs.windowWidth,
-            signedIn = signedIn,
-            account = account,
-            onSignIn = {
-                nav.showSettings = false
-                sheets.webSession = WebSessionMode.SIGN_IN
-            },
-            onSignOut = { viewModel.signOut() },
-            onAccountScrobbling = {
-                nav.settingsSubScreen = "account_scrobbling"
-                nav.showAccountScrobbling = true
-            },
             onAudioEditor = { target ->
                 // Keep the Settings page and category alive underneath the
                 // editor so back returns to the same page and scroll offset.
@@ -6478,15 +6490,6 @@ private fun RootPage(
             onSources = {
                 nav.settingsSubScreen = "sources"
                 nav.showSources = true
-            },
-            onListenTogether = {
-                nav.settingsSubScreen = "listen_together"
-                nav.showListenTogether = true
-            },
-            onOpenPeople = {
-                nav.showSettings = false
-                nav.settingsCategory = null
-                viewModel.openApplePeople()
             },
             onAppLanguage = { sheets.showAppLanguage = true },
             // Bringing a Spotify playlist in is a setting of the
@@ -6933,7 +6936,12 @@ private fun RootPage(
                     viewModel.openShelfPage(shelf)
                     if (shelf.roomId.isBlank()) sheets.detailActiveShelf = shelf
                 },
-                onRetry = viewModel::loadHome,
+                onRetry = {
+                    pageScope.launch {
+                        if (AppAuth.session.value?.active != true) AppAuth.refresh(context)
+                        viewModel.loadHome()
+                    }
+                },
                 refreshing = MainViewModel.Feed.HOME in refreshing,
                 onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
                 pullState = scroll.homePull,
@@ -7929,6 +7937,7 @@ private fun RootOverlays(
     onManageListenTogether: () -> Unit,
     onSignedIn: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenAccounts: () -> Unit,
     onOpenSources: () -> Unit,
     showQueueNotice: (String) -> Unit,
     tracks: TrackListActions,
@@ -9096,55 +9105,22 @@ private fun RootOverlays(
         )
     }
 
-    if (sheets.showAccountSelector) {
-        BackHandler { sheets.showAccountSelector = false }
-        AccountProfileSelector(
-            accounts = googleAccounts,
-            activeAccountId = activeAccountId,
-            activeProfileId = activeProfileId,
-            hazeState = hazeState,
-            onSelect = { selected, profile -> viewModel.selectProfile(selected.accountId, profile.profileId) },
-            onAddAccount = {
-                sheets.showAccountSelector = false
-                sheets.webSession = WebSessionMode.SIGN_IN
-            },
-            onRemoveAccount = { selected ->
-                viewModel.removeAccount(selected.accountId)
-                sheets.showAccountSelector = false
-            },
-            onOpenSettings = {
-                sheets.showAccountSelector = false
-                onOpenSettings()
-            },
-            onMusicCatalogue = {
-                sheets.showAccountSelector = false
-                sheets.pickingMusicCatalogue = true
-            },
-            onDismiss = { sheets.showAccountSelector = false },
-        )
-    }
-
     com.music.bitchord.ui.components.AnchoredMenu.Host()
 
-    // The three dots' glass menu, and the provider combinations it turns into
-    // (also what the account sheet's Music catalogue opens).
-    if (sheets.moreMenuAt != null || sheets.pickingMusicCatalogue) {
+    // The profile button's glass menu: Settings and Accounts.
+    if (sheets.moreMenuAt != null) {
         com.music.bitchord.ui.screens.MoreMenu(
             button = sheets.moreMenuAt,
-            providers = sheets.pickingMusicCatalogue,
             onSettings = {
                 sheets.moreMenuAt = null
                 onOpenSettings()
             },
-            onProviders = { sheets.pickingMusicCatalogue = true },
-            onAddAddon = {
+            onAccounts = {
                 sheets.moreMenuAt = null
-                sheets.pickingMusicCatalogue = false
-                onOpenSources()
+                onOpenAccounts()
             },
             onDismiss = {
                 sheets.moreMenuAt = null
-                sheets.pickingMusicCatalogue = false
             },
         )
     }
@@ -9580,7 +9556,7 @@ internal fun rootPageKey(
         // give way to the `detail != null` branch below it
         // rather than keep showing the grid underneath.
         sheets.libraryShowAll != null && detail == null -> "library_show_all"
-        nav.showAccountScrobbling -> "account_scrobbling"
+        nav.showAccounts -> "accounts"
         nav.showSources -> "sources"
         nav.showListenTogether -> "listen_together"
         // Above Replay, not below it. The top bar's account
@@ -9638,7 +9614,7 @@ internal class RootNav {
     // SettingsSheet mounted underneath and back navigation restores scroll.
     // null = no sub-screen overlay; non-null = that key is rendered as overlay.
     var settingsSubScreen by mutableStateOf<String?>(null)
-    var showAccountScrobbling by mutableStateOf(false)
+    var showAccounts by mutableStateOf(false)
     var showSources by mutableStateOf(false)
     var showListenTogether by mutableStateOf(false)
     var lastSearchTab by mutableIntStateOf(TAB_HOME)
@@ -9670,7 +9646,7 @@ internal class RootNav {
                     it.replayStory,
                     it.showReplayShare,
                     it.settingsSubScreen,
-                    it.showAccountScrobbling,
+                    it.showAccounts,
                     it.showSources,
                     it.showListenTogether,
                     it.lastSearchTab,
@@ -9693,7 +9669,7 @@ internal class RootNav {
                     replayStory = values[7] as ReplayStoryPage?
                     showReplayShare = values[8] as Boolean
                     settingsSubScreen = values[9] as String?
-                    showAccountScrobbling = values[10] as Boolean
+                    showAccounts = values[10] as Boolean
                     showSources = values[11] as Boolean
                     showListenTogether = values[12] as Boolean
                     lastSearchTab = values[13] as Int
@@ -9782,8 +9758,6 @@ internal class RootSheets {
     var showLyricsSources by mutableStateOf(false)
     var showAppLanguage by mutableStateOf(false)
     var showTranslationLanguage by mutableStateOf(false)
-    var showAccountSelector by mutableStateOf(false)
-    var pickingMusicCatalogue by mutableStateOf(false)
 
     /** Where the three dots are, while their menu is open. */
     var moreMenuAt by mutableStateOf<androidx.compose.ui.unit.IntRect?>(null)
@@ -10965,7 +10939,7 @@ private fun UnlessSearching(
 
 /** Whether Settings or another full page is drawn over the tabs. */
 private fun overlayOverTabs(nav: RootNav, sheets: RootSheets): Boolean =
-    nav.showSettings || nav.showAccountScrobbling || nav.showSources ||
+    nav.showSettings || nav.showAccounts || nav.showSources ||
         nav.showListenTogether || nav.showReplay ||
         nav.showAudiobooks || nav.itunesPodcastId != null || nav.showGenres ||
         sheets.showHistory || sheets.showFlow || sheets.libraryShowAll != null
@@ -10973,7 +10947,7 @@ private fun overlayOverTabs(nav: RootNav, sheets: RootSheets): Boolean =
 /** Closes every page [overlayOverTabs] looks for. */
 private fun closeOverlaysOverTabs(nav: RootNav, sheets: RootSheets) {
     nav.showSettings = false
-    nav.showAccountScrobbling = false
+    nav.showAccounts = false
     nav.showSources = false
     nav.showListenTogether = false
     nav.showReplay = false

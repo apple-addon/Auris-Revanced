@@ -41,8 +41,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AutomixPerformanceMode
-import com.music.bitchord.data.settings.HomeProvider
-import com.music.bitchord.data.settings.MusicProvider
 import com.music.bitchord.playback.AudioOutputStatus
 import kotlin.math.roundToInt
 
@@ -272,112 +270,6 @@ private fun AutomixPerformanceMode.localizedLabel(): String = stringResource(
         AutomixPerformanceMode.PERFORMANCE -> R.string.automix_mode_performance
     },
 )
-
-/** The selected content provider, as the catalogue rows show it. */
-@Composable
-internal fun HomeProvider.localizedLabel(): String = stringResource(
-    when (this) {
-        HomeProvider.YOUTUBE -> R.string.home_provider_youtube
-        HomeProvider.SPOTIFY -> R.string.spotify
-    },
-)
-
-/**
- * Catalogue picker: which service's catalogue the homepage and the search
- * come from.
- *
- * Two rows now and room for more, which is why this is a list rather than a
- * switch: a third catalogue is a row and an enum value, not a redesign.
- *
- * The note at the top says the app restarts, and it is not a warning to be
- * scrolled past — it is the mechanism. The page and the search belong to the
- * catalogue they were read from, so the change is applied by starting over
- * rather than by swapping a feed underneath a live session.
- */
-@Composable
-internal fun HomeProviderSheet(
-    selected: MusicProvider,
-    onSelect: (MusicProvider) -> Unit,
-    appleAvailable: Boolean = true,
-) {
-    val haptics = LocalHapticFeedback.current
-    Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-        Row(Modifier.padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(14.dp))
-            Column {
-                Text(
-                    text = stringResource(R.string.home_provider),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = stringResource(R.string.home_provider_restart),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        // Scrolls, so the last option stays reachable in a short window or
-        // with large text; the heading above stays put. `fill = false` keeps
-        // a short list from stretching the sheet.
-        Column(
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            MusicProvider.entries.forEach { provider ->
-                val chosen = provider == selected
-                // Apple is only offered when an Apple Music manifest is
-                // installed: without one there is no Apple catalogue to read.
-                val available = provider != MusicProvider.APPLE || appleAvailable
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = available) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelect(provider)
-                        }
-                        .padding(horizontal = 22.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = provider.localizedLabel(),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (available) {
-                                MaterialTheme.colorScheme.onBackground
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                        Text(
-                            text = stringResource(
-                                when (provider) {
-                                    MusicProvider.YOUTUBE -> R.string.home_provider_youtube_subtitle
-                                    MusicProvider.SPOTIFY -> R.string.home_provider_spotify_subtitle
-                                    MusicProvider.APPLE -> R.string.provider_apple_subtitle
-                                },
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (chosen) {
-                        Spacer(Modifier.width(12.dp))
-                        Icon(
-                            Icons.Rounded.Check,
-                            contentDescription = stringResource(R.string.selected),
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 /** CPU budget picker for the background models that prepare Automix. */
 @Composable

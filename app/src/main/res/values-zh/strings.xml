@@ -1637,4 +1637,9 @@
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
     <string name="no_source_enabled">未启用任何音乐来源。请前往“设置 &gt; 通用 &gt; 来源”。</string>
     <string name="refresh">刷新</string>
+    <string name="login_to_continue">登录以继续</string>
+    <string name="login_to_continue_subtitle">使用 Google 或 Discord 继续使用 Appix。</string>
+    <string name="continue_with_google">使用 Google 继续</string>
+    <string name="continue_with_discord">使用 Discord 继续</string>
+    <string name="login_method">登录方式</string>
 </resources>

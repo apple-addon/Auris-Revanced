@@ -113,8 +113,7 @@ class SettingsCatalogTest {
     @Test
     fun `the known settings are all present`() {
         val required = listOf(
-            "account.integrations", "account.apple_people", "account.listen_together",
-            "provider.combination", "provider.apple_player_theme",
+            "provider.apple_player_theme",
             "provider.apple_page_palette", "provider.recommendation",
             "audio.source", "audio.offline_mode", "audio.wifi", "audio.mobile_data",
             "audio.bit_perfect", "audio.prefer_usb_dac",

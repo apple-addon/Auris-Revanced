@@ -42,11 +42,11 @@ class SettingsSearchTest {
         // The catalogue switch sits on the Provider page now, so a service
         // name typed into the settings search has to reach it there.
         listOf(
-            "spotify", "youtube", "youtube music", "apple music",
-            "Spotify", "YouTube Music", "catalogue", "source",
+            "apple", "apple music", "provider", "catalogue", "library",
+            "Apple Music", "recommendation", "autoplay",
         ).forEach { query ->
             val search = SettingsSearch(query)
-            assertTrue(query, search.matches("Source", *PROVIDER_SOURCE_KEYWORDS))
+            assertTrue(query, search.matches("Apple Music", *PROVIDER_SOURCE_KEYWORDS))
         }
     }
 

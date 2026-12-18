@@ -769,27 +769,6 @@ internal fun AccountStep(
             connected = state.spotify,
             onClick = onSpotify,
         )
-
-        Spacer(Modifier.height(22.dp))
-        OnbSectionLabel("Preferred catalogue")
-        Text(
-            text = "Home, Flow and Autoplay are built from this one. Search always looks in both.",
-            color = Onb.Subtitle,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 10.dp),
-        )
-        OnbSegmented(
-            options = listOf("Apple Music", "YouTube", "Spotify"),
-            selected = if (apple) 0 else if (provider == HomeProvider.SPOTIFY) 2 else 1,
-            onSelect = {
-                when (it) {
-                    0 -> onApple()
-                    1 -> onProvider(HomeProvider.YOUTUBE)
-                    else -> onProvider(HomeProvider.SPOTIFY)
-                }
-            },
-        )
     }
 }
 
@@ -1117,7 +1096,7 @@ internal fun DoneStep(
         Spacer(Modifier.height(9.dp))
         SummaryChip("Glass", if (liquidGlass) "Liquid glass" else "Solid")
         Spacer(Modifier.height(9.dp))
-        SummaryChip("Catalogue", if (apple) "Apple Music" else if (provider == HomeProvider.SPOTIFY) "Spotify" else "YouTube Music")
+        SummaryChip("Catalogue", "Apple Music")
         Spacer(Modifier.height(9.dp))
         SummaryChip("Artists", if (artists == 0) "None yet" else "$artists picked")
         Spacer(Modifier.height(20.dp))

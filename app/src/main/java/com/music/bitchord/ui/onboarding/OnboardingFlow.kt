@@ -234,25 +234,11 @@ fun SetupWizard(
     fun finish() {
         OnboardingState.savePicks(context, picks)
         OnboardingState.saveName(context, name)
-        when {
-            apple == appleAtEntry && provider == providerAtEntry -> Unit
-            apple -> AppSettings.setProviderCombination(com.music.bitchord.data.settings.ProviderCombination.APPLE)
-            provider == com.music.bitchord.data.settings.HomeProvider.SPOTIFY ->
-                AppSettings.setProviderCombination(com.music.bitchord.data.settings.ProviderCombination.SPOTIFY)
-            else -> AppSettings.setProviderCombination(com.music.bitchord.data.settings.ProviderCombination.YOUTUBE)
-        }
+        // The look and library are Apple Music only now; connecting YouTube
+        // Music or Spotify here is an integration, not a catalogue switch.
         OnboardingState.markCompleted(context)
         leave {
             onFinished()
-            // Only when it moved, and only after the flow is gone: a catalogue
-            // that changed re-trains Flow and Autoplay, which is a restart's
-            // worth of work rather than something to attempt in place.
-            if (apple != appleAtEntry || (!apple && provider != providerAtEntry)) {
-                scope.launch {
-                    delay(RESTART_GRACE_MS)
-                    AppRelaunch.relaunch(context)
-                }
-            }
         }
     }
 

@@ -1653,4 +1653,9 @@
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
     <string name="no_source_enabled">ไม่ได้เปิดแหล่งเพลงใดไว้ ไปที่การตั้งค่า &gt; ทั่วไป &gt; แหล่งที่มา</string>
     <string name="refresh">รีเฟรช</string>
+    <string name="login_to_continue">ลงชื่อเข้าใช้เพื่อดำเนินการต่อ</string>
+    <string name="login_to_continue_subtitle">ใช้ Google หรือ Discord เพื่อดำเนินการต่อใน Appix</string>
+    <string name="continue_with_google">ดำเนินการต่อด้วย Google</string>
+    <string name="continue_with_discord">ดำเนินการต่อด้วย Discord</string>
+    <string name="login_method">วิธีการเข้าสู่ระบบ</string>
 </resources>

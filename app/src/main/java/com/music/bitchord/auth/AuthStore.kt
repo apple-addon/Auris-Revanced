@@ -91,6 +91,17 @@ class AuthStore(context: Context) {
     val isSignedIn: Boolean
         get() = activeSession?.cookie?.let { hasApiSid(it) } == true
 
+    /**
+     * The app-level account login (Google or Discord through the website).
+     * Kept in this encrypted store because it carries the backend session
+     * token and the subscription's opaque config token. The account's
+     * YouTube Music sessions and Discord presence token remain independent
+     * entries in this same store.
+     */
+    var appLoginJson: String?
+        get() = prefs.getString(KEY_APP_LOGIN, null)
+        set(value) = prefs.edit().putString(KEY_APP_LOGIN, value).apply()
+
     /** The Discord account's bearer token. See DiscordRPC for why a user token. */
     var discordToken: String?
         get() = prefs.getString(KEY_DISCORD_TOKEN, null)
@@ -220,6 +231,7 @@ class AuthStore(context: Context) {
         private const val KEY_CHANNEL_DATASYNC_ID = "channel_datasync_id"
         private const val KEY_CHANNEL_NAME = "channel_name"
         private const val KEY_CHANNEL_AUTH_USER = "channel_auth_user"
+        private const val KEY_APP_LOGIN = "app_login_session_v1"
         private const val KEY_DISCORD_TOKEN = "discord_token"
         private const val KEY_WEBDAV_PASSWORD = "webdav_password"
         private const val KEY_SMB_PASSWORD = "smb_password"

@@ -1617,4 +1617,9 @@
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
     <string name="no_source_enabled">Hiçbir müzik kaynağı açık değil. Ayarlar &gt; Genel &gt; Kaynaklar bölümüne gidin.</string>
     <string name="refresh">Yenile</string>
+    <string name="login_to_continue">Devam etmek için giriş yapın</string>
+    <string name="login_to_continue_subtitle">Devam etmek için Google veya Discord kullanın.</string>
+    <string name="continue_with_google">Google ile devam et</string>
+    <string name="continue_with_discord">Discord ile devam et</string>
+    <string name="login_method">Giriş yöntemi</string>
 </resources>

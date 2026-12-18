@@ -268,6 +268,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         }
         sessionReadyFlow.value = true
         AppSettings.init(this, authStore)
+        com.music.bitchord.auth.AppAuth.init(this, authStore)
         com.music.bitchord.data.apple.VideoCapabilities.init(this)
         // Apple's look follows Apple's margins; set before the first frame, then kept in step.
         com.music.bitchord.ui.components.AppleChrome.active =
@@ -284,21 +285,11 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         // from the phone's own list, so it needs no network and is instant.
         kotlinx.coroutines.MainScope().launch {
             SourceRegistry.ready.first { it }
+            com.music.bitchord.auth.AppAuth.syncSavedAddon(this@BitChordApplication)
             val locator = com.music.bitchord.data.apple.AppleManifestLocator
             locator.init(this@BitChordApplication)
             SourceRegistry.configs.collect { configs ->
-                // Only an addon that was here and is gone. A new install has
-                // none yet and stays on Apple Music, its default (2026-12-17,
-                // user); it used to be moved to YouTube Music at first start.
-                val gone = AppSettings.providerCombination.usesApple &&
-                    locator.verifiedBaseUrl != null && !locator.verifiedStillInstalled(configs)
-                // After the check above, which compares with the last list.
                 locator.onSourcesChanged(configs)
-                if (!gone) return@collect
-                locator.forgetRemoved()
-                if (AppSettings.leaveAppleCombination()) {
-                    com.music.bitchord.util.AppRelaunch.relaunch(this@BitChordApplication)
-                }
             }
         }
         // The song cache's database open and key scans are the slowest step

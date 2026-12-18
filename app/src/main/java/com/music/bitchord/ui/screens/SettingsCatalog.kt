@@ -26,7 +26,6 @@ enum class SettingsCategory(
     val id: String,
     @StringRes val titleRes: Int,
 ) {
-    ACCOUNT("account", R.string.settings_category_account),
     AUDIO("audio", R.string.settings_category_audio),
     PLAYBACK("playback", R.string.settings_category_playback),
     PROVIDER("provider", R.string.settings_category_provider),
@@ -76,7 +75,6 @@ enum class SettingsPage(
         R.string.settings_category_home_library,
         listOf(SettingsCategory.HOME_LIBRARY, SettingsCategory.PODCASTS),
     ),
-    ACCOUNT(R.string.settings_category_account, listOf(SettingsCategory.ACCOUNT)),
     STORAGE(R.string.settings_category_storage, listOf(SettingsCategory.STORAGE, SettingsCategory.DATA)),
     ADVANCED(R.string.settings_category_advanced, listOf(SettingsCategory.ADVANCED)),
     ;
@@ -106,11 +104,6 @@ object SettingsCatalog {
      * catalogue doubles as the shape of the settings screen.
      */
     private val byCategory: Map<SettingsCategory, List<String>> = mapOf(
-        SettingsCategory.ACCOUNT to listOf(
-            "account.integrations",
-            "account.apple_people",
-            "account.listen_together",
-        ),
         SettingsCategory.AUDIO to listOf(
             "audio.source",
             "audio.offline_mode",
@@ -125,7 +118,6 @@ object SettingsCatalog {
             "audio.equalizer",
         ),
         SettingsCategory.PROVIDER to listOf(
-            "provider.combination",
             "provider.recommendation",
             "provider.apple_player_theme",
             "provider.apple_page_palette",

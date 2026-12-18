@@ -1665,4 +1665,9 @@
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
     <string name="no_source_enabled">אף מקור מוזיקה אינו פעיל. עברו אל הגדרות &gt; כללי &gt; מקורות.</string>
     <string name="refresh">רענון</string>
+    <string name="login_to_continue">התחבר כדי להמשיך</string>
+    <string name="login_to_continue_subtitle">השתמש ב-Google או ב-Discord כדי להמשיך ל-Appix.</string>
+    <string name="continue_with_google">המשך עם Google</string>
+    <string name="continue_with_discord">המשך עם Discord</string>
+    <string name="login_method">שיטת התחברות</string>
 </resources>

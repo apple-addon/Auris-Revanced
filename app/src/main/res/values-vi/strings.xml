@@ -1576,4 +1576,9 @@
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
     <string name="no_source_enabled">Chưa bật nguồn nhạc nào. Vào Cài đặt &gt; Chung &gt; Nguồn.</string>
     <string name="refresh">Làm mới</string>
+    <string name="login_to_continue">Đăng nhập để tiếp tục</string>
+    <string name="login_to_continue_subtitle">Dùng Google hoặc Discord để tiếp tục đến Appix.</string>
+    <string name="continue_with_google">Tiếp tục với Google</string>
+    <string name="continue_with_discord">Tiếp tục với Discord</string>
+    <string name="login_method">Phương thức đăng nhập</string>
 </resources>

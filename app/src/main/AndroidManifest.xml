@@ -299,6 +299,20 @@
             </intent-filter>
 
             <!--
+              App Google/Discord sign-in callback from the website's unified
+              Web OAuth flow: auris://auth/callback?code=...&provider=...
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="auris"
+                    android:host="auth"
+                    android:path="/callback" />
+            </intent-filter>
+
+            <!--
               Share → Appix, from YT Music's own share sheet or from
               anywhere a link can be sent. The text is whatever the sending app
               wrote around the URL, so the URL is picked out of it rather than

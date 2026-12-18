@@ -1660,4 +1660,9 @@
     <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
     <string name="no_source_enabled">कोई संगीत स्रोत चालू नहीं है। सेटिंग &gt; सामान्य &gt; स्रोत पर जाएं।</string>
     <string name="refresh">रीफ़्रेश करें</string>
+    <string name="login_to_continue">जारी रखने के लिए साइन इन करें</string>
+    <string name="login_to_continue_subtitle">Appix पर जारी रखने के लिए Google या Discord का उपयोग करें।</string>
+    <string name="continue_with_google">Google के साथ जारी रखें</string>
+    <string name="continue_with_discord">Discord के साथ जारी रखें</string>
+    <string name="login_method">लॉगिन विधि</string>
 </resources>

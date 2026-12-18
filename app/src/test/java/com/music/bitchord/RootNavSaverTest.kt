@@ -26,7 +26,7 @@ class RootNavSaverTest {
         "showAudiobooks" to { it.showAudiobooks },
         "showReplay" to { it.showReplay },
         "showReplayShare" to { it.showReplayShare },
-        "showAccountScrobbling" to { it.showAccountScrobbling },
+        "showAccounts" to { it.showAccounts },
         "showSources" to { it.showSources },
         "showListenTogether" to { it.showListenTogether },
         "showListenTogetherMembers" to { it.showListenTogetherMembers },
@@ -40,7 +40,7 @@ class RootNavSaverTest {
         "showAudiobooks" -> showAudiobooks = true
         "showReplay" -> showReplay = true
         "showReplayShare" -> showReplayShare = true
-        "showAccountScrobbling" -> showAccountScrobbling = true
+        "showAccounts" -> showAccounts = true
         "showSources" -> showSources = true
         "showListenTogether" -> showListenTogether = true
         "showListenTogetherMembers" -> showListenTogetherMembers = true

@@ -1512,4 +1512,10 @@
     <string name="auris_pass_unnamed">Appix listener</string>
     <string name="update_skip_this_one">Don’t show again for this update</string>
     <string name="notes_more">MORE</string>
+    <string name="login_to_continue">Sign in to continue</string>
+    <string name="login_to_continue_subtitle">Use Google or Discord to continue to Appix.</string>
+    <string name="continue_with_google">Continue with Google</string>
+    <string name="continue_with_discord">Continue with Discord</string>
+    <string name="login_method">Login method</string>
+    <string name="google" translatable="false">Google</string>
 </resources>
