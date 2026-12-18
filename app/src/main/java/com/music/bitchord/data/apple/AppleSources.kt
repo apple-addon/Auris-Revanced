@@ -1046,8 +1046,13 @@ internal fun AppleItem.shelfItem(
             subtitle = artist,
             thumbnailUrl = artworkURL,
             videoId = null,
-            browseId = null,
-            externalUrl = url?.takeIf {
+            // A themed collection ("Shaadi Mubarak") or a curator is a page the
+            // app draws itself; as a link it left the app for Apple Music.
+            browseId = url?.let { link ->
+                ROOM_LINK.find(link)?.let { AppleSources.MULTIROOM_PREFIX + it.groupValues[1] }
+                    ?: CURATOR_LINK.find(link)?.let { AppleSources.CURATOR_PREFIX + it.groupValues[1] }
+            },
+            externalUrl = url?.takeIf { ROOM_LINK.find(it) == null && CURATOR_LINK.find(it) == null }?.takeIf {
                 it.startsWith("https://music.apple.com/") || it.startsWith(AppleSources.REPLAY_URL)
             },
         )
@@ -1620,3 +1625,7 @@ internal fun licenseUrl(
     }
     return url.toString()
 }
+
+/** An Apple link to a themed collection or a curator, which the app opens as its own page. */
+private val ROOM_LINK = Regex("""music\.apple\.com/.*?/(?:multi-room|room)/(\d+)""")
+private val CURATOR_LINK = Regex("""music\.apple\.com/.*?/curator/(?:[^/?#]+/)?(\d+)""")
