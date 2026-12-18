@@ -115,6 +115,13 @@ class HomeFeedCacheTest {
     }
 
     @Test
+    fun aPageKeptBeforeInAppAppleLinksIsNotReused() {
+        val current = HomeFeedCache.encode(snapshot, null, now)
+        val older = current.replaceFirst("\"version\":4", "\"version\":3")
+        assertNull(HomeFeedCache.decode(older, null, now))
+    }
+
+    @Test
     fun savesAndLoadsPerCatalogue() {
         val context = ApplicationProvider.getApplicationContext<Application>()
         HomeFeedCache.save(context, "SPOTIFY", null, snapshot, now)

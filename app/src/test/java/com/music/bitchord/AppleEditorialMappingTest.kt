@@ -197,8 +197,10 @@ class AppleEditorialMappingTest {
         assertEquals(true, station?.isLive)
         assertEquals("station", station?.editorialType)
         assertNull(station?.videoId)
-        assertEquals("https://music.apple.com/concerts?route=set-location", concert?.externalUrl)
-        assertNull(concert?.browseId)
+        // Apple's concerts link is a typed destination page the app draws
+        // itself, not a browser hand-off.
+        assertNull(concert?.externalUrl)
+        assertEquals("apple:destination:concerts::", concert?.browseId)
         assertNull(concert?.videoId)
     }
 

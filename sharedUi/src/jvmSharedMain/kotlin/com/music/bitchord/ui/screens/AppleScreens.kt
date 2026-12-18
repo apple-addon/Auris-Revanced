@@ -792,7 +792,7 @@ private fun AppleConcertShelf(
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(percent = 50))
                                 .background(com.music.bitchord.ui.components.LocalAppleKeyColor.current)
-                                .clickable(enabled = item.externalUrl != null) { onItemClick(item, shelf.title) },
+                                .clickable(enabled = item.hasDestination) { onItemClick(item, shelf.title) },
                         ) {
                             Text(
                                 text = item.badge,

@@ -47,7 +47,7 @@ object HomeFeedCache {
      * that lacks the new editorial hero would reopen a page on the old
      * printed square until the network answered.
      */
-    private const val CACHE_VERSION = 3
+    private const val CACHE_VERSION = 4
 
     private fun file(context: Context, catalogue: String) =
         File(context.filesDir, "bitchord_home_${catalogue.lowercase()}.json")

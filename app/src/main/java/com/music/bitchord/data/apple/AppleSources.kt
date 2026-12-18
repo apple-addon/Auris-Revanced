@@ -1041,21 +1041,22 @@ internal fun AppleItem.shelfItem(
             videoId = null,
             browseId = albumBrowsePrefix + id,
         )
-        "external" -> ShelfItem(
-            title = title,
-            subtitle = artist,
-            thumbnailUrl = artworkURL,
-            videoId = null,
-            // A themed collection ("Shaadi Mubarak") or a curator is a page the
-            // app draws itself; as a link it left the app for Apple Music.
-            browseId = url?.let { link ->
-                ROOM_LINK.find(link)?.let { AppleSources.MULTIROOM_PREFIX + it.groupValues[1] }
-                    ?: CURATOR_LINK.find(link)?.let { AppleSources.CURATOR_PREFIX + it.groupValues[1] }
-            },
-            externalUrl = url?.takeIf { ROOM_LINK.find(it) == null && CURATOR_LINK.find(it) == null }?.takeIf {
+        "external" -> {
+            // Themed collections, curators, playlists and Apple's editorial
+            // destinations are pages this app draws itself; only links with
+            // no in-app page stay external.
+            val (linkBrowseId, externalUrl) = appleLinkRoute(url) {
                 it.startsWith("https://music.apple.com/") || it.startsWith(AppleSources.REPLAY_URL)
-            },
-        )
+            }
+            ShelfItem(
+                title = title,
+                subtitle = artist,
+                thumbnailUrl = artworkURL,
+                videoId = null,
+                browseId = linkBrowseId,
+                externalUrl = externalUrl,
+            )
+        }
         "music-video" -> ShelfItem(
             title = title,
             subtitle = artist.ifBlank { album },
@@ -1298,14 +1299,19 @@ internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfI
             // stays visible but deliberately has no action.
             externalUrl = url?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
         )
-        "external" -> ShelfItem(
-            title = name,
-            subtitle = artistName,
-            thumbnailUrl = artworkURL,
-            videoId = null,
-            browseId = null,
-            externalUrl = url?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
-        )
+        "external" -> {
+            val (linkBrowseId, externalUrl) = appleLinkRoute(url) {
+                it.startsWith("https://") || it.startsWith("http://")
+            }
+            ShelfItem(
+                title = name,
+                subtitle = artistName,
+                thumbnailUrl = artworkURL,
+                videoId = null,
+                browseId = linkBrowseId,
+                externalUrl = externalUrl,
+            )
+        }
         else -> null
     }
     // Apple's On Air eyebrow: "Apple Music 1 • 1:30 – 3:30 pm", in the
@@ -1452,26 +1458,30 @@ private fun kotlinx.serialization.json.JsonObject?.displayAddress(): String {
 }
 
 /** The page this row opens, as the model the detail stack holds. */
-internal fun AppleItem.browseItem(): BrowseItem = BrowseItem(
-    browseId = (browseIdOf() ?: "").also(::rememberLook),
-    title = title,
-    subtitle = artist.ifBlank { album },
-    thumbnailUrl = artworkURL,
-    type = when (type.lowercase()) {
-        "album" -> BrowseType.ALBUM
-        "playlist" -> BrowseType.PLAYLIST
-        "artist" -> BrowseType.ARTIST
-        else -> BrowseType.OTHER
-    },
-    externalUrl = if (
-        type.equals("tv-show", true) || type.equals("movie", true)
-    ) {
-        url?.takeIf { it.startsWith("https://music.apple.com/") }
-    } else {
-        null
-    },
-    isExplicit = explicit ?: contentRating?.equals("explicit", ignoreCase = true) ?: false,
-)
+internal fun AppleItem.browseItem(): BrowseItem {
+    val directBrowseId = browseIdOf()
+    val (linkBrowseId, linkExternalUrl) = appleLinkRoute(url) {
+        it.startsWith("https://") || it.startsWith("http://")
+    }
+    val browseId = directBrowseId ?: linkBrowseId
+    return BrowseItem(
+        browseId = (browseId ?: "").also(::rememberLook),
+        title = title,
+        subtitle = artist.ifBlank { album },
+        thumbnailUrl = artworkURL,
+        type = when (type.lowercase()) {
+            "album" -> BrowseType.ALBUM
+            "playlist" -> BrowseType.PLAYLIST
+            "artist" -> BrowseType.ARTIST
+            else -> BrowseType.OTHER
+        },
+        // A page this app opens in-app never carries an external link that
+        // could take precedence over its own browse id. tv-show and movie
+        // rows in particular open their in-app show/movie page.
+        externalUrl = if (browseId != null) null else linkExternalUrl,
+        isExplicit = explicit ?: contentRating?.equals("explicit", ignoreCase = true) ?: false,
+    )
+}
 
 /** Apple's broadcast time and runtime, as a card row can show it. */
 /** "1:30 – 3:30 pm" for a live show, as Apple's On Air tile writes it. */
@@ -1626,6 +1636,3 @@ internal fun licenseUrl(
     return url.toString()
 }
 
-/** An Apple link to a themed collection or a curator, which the app opens as its own page. */
-private val ROOM_LINK = Regex("""music\.apple\.com/.*?/(?:multi-room|room)/(\d+)""")
-private val CURATOR_LINK = Regex("""music\.apple\.com/.*?/curator/(?:[^/?#]+/)?(\d+)""")

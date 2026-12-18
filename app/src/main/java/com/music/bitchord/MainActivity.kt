@@ -226,6 +226,8 @@ import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.playback.LastPlayed
 import com.music.bitchord.playback.LinkRequest
 import com.music.bitchord.playback.MusicLink
+import com.music.bitchord.data.apple.AppleLinkTarget
+import com.music.bitchord.data.apple.parseAppleLinkTarget
 import com.music.bitchord.playback.OriginalVersion
 import com.music.bitchord.playback.RecentlyPlayed
 import com.music.bitchord.playback.PlayerDeepLink
@@ -1107,8 +1109,14 @@ private fun BitChordApp(
             while (true) {
                 val wait = LiveReads.pageDueIn(livePageId)
                 if (wait > 0) kotlinx.coroutines.delay(wait)
-                viewModel.refreshOpenApplePageLive()
-                LiveReads.done(livePageId)
+                if (viewModel.refreshOpenApplePageLive()) {
+                    LiveReads.done(livePageId)
+                } else {
+                    // This page is still being re-read (e.g. after the page
+                    // under a "see all" grid was live-read): retry shortly
+                    // instead of marking it done for the next three hours.
+                    kotlinx.coroutines.delay(LIVE_RETRY_MS)
+                }
             }
         }
     }
@@ -5759,6 +5767,37 @@ private fun RootPage(
         inputs.detailListStates.forPage(key)
     }
     /**
+     * Opens an Apple URL that names one of the app's pages. Returns false for
+     * a link with no page, so the caller can hand that one to the browser.
+     */
+    val openAppleUrl: (String, String, String?, String?, String) -> Boolean =
+        { url, title, subtitle, thumbnail, presentation ->
+            when (val target = parseAppleLinkTarget(url)) {
+                is AppleLinkTarget.Replay -> {
+                    nav.showReplay = true
+                    true
+                }
+                is AppleLinkTarget.Destination -> {
+                    viewModel.openAppleEditorialDestination(
+                        target.destination.copy(presentation = presentation),
+                        title,
+                    )
+                    true
+                }
+                is AppleLinkTarget.Page -> {
+                    viewModel.openDetail(
+                        browseId = target.browseId,
+                        title = title,
+                        subtitle = subtitle.orEmpty(),
+                        thumbnailUrl = thumbnail,
+                    )
+                    true
+                }
+                null -> false
+            }
+        }
+
+    /**
      * A row on the home page was tapped.
      *
      * Shared by Apple's own page and the ordinary one: the rows are the same
@@ -5833,11 +5872,10 @@ private fun RootPage(
             browseId?.startsWith(
                 com.music.bitchord.data.apple.AppleSources.TV_MOVIE_PREFIX,
             ) == true -> sheets.appleMovie = item
-            externalUrl?.startsWith(com.music.bitchord.data.apple.AppleSources.REPLAY_URL) == true ->
-                nav.showReplay = true
-            externalUrl != null -> context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(externalUrl)),
-            )
+            externalUrl != null && (
+                parseAppleLinkTarget(externalUrl) == AppleLinkTarget.Replay ||
+                    externalUrl.startsWith(com.music.bitchord.data.apple.AppleSources.REPLAY_URL)
+                ) -> nav.showReplay = true
             browseId == com.music.bitchord.data.flow.FlowRules.FLOW_BROWSE_ID -> {
                 // Flow tap only opens the page — never
                 // rebuilds, never plays. BACK + tap
@@ -5868,6 +5906,11 @@ private fun RootPage(
                 thumbnailUrl = item.thumbnailUrl,
                 shelfItem = item,
             )
+            externalUrl != null -> {
+                if (!openAppleUrl(externalUrl, item.title, item.subtitle, item.thumbnailUrl, "new")) {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(externalUrl)))
+                }
+            }
         }
     }
 
@@ -6692,36 +6735,39 @@ private fun RootPage(
             },
             onSectionItemClick = { item ->
                 val externalUrl = item.externalUrl
+                val browseId = item.browseId
                 val song = pageActions.shelfSong(item)
+                val presentation = page.editorialDestination?.presentation ?: "new"
                 if (item.playableStationId() != null) {
                     // A station or an episode plays, wherever it is listed.
                     onHomeItemClick(item, page.title)
-                } else if (externalUrl != null) {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(externalUrl)))
                 } else if (song != null) {
                     pageActions.playRadio(
                         song,
                         QueueSource(page.title, PlaybackSourceType.BROWSE, page.browseId),
                     )
-                } else {
-                    item.browseId?.let { id ->
-                        viewModel.openDetail(
-                            browseId = id,
-                            title = item.title,
-                            subtitle = item.subtitle,
-                            thumbnailUrl = item.thumbnailUrl,
-                            // Library › Local's rows: the phone's own
-                            // playlists are playlists, and All Songs,
-                            // Downloaded and folders are device folders.
-                            type = when {
-                                id.startsWith(Downloads.PLAYLIST_PREFIX) -> BrowseType.PLAYLIST
-                                id.startsWith("local:") -> BrowseType.OTHER
-                                else -> BrowseType.ALBUM
-                            },
-                            // The card as drawn: its 2x2 cover grid opens
-                            // with the page instead of after the tracks.
-                            shelfItem = item,
-                        )
+                } else if (browseId != null) {
+                    val id = browseId
+                    viewModel.openDetail(
+                        browseId = id,
+                        title = item.title,
+                        subtitle = item.subtitle,
+                        thumbnailUrl = item.thumbnailUrl,
+                        // Library › Local's rows: the phone's own
+                        // playlists are playlists, and All Songs,
+                        // Downloaded and folders are device folders.
+                        type = when {
+                            id.startsWith(Downloads.PLAYLIST_PREFIX) -> BrowseType.PLAYLIST
+                            id.startsWith("local:") -> BrowseType.OTHER
+                            else -> BrowseType.ALBUM
+                        },
+                        // The card as drawn: its 2x2 cover grid opens
+                        // with the page instead of after the tracks.
+                        shelfItem = item,
+                    )
+                } else if (externalUrl != null) {
+                    if (!openAppleUrl(externalUrl, item.title, item.subtitle, item.thumbnailUrl, presentation)) {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(externalUrl)))
                     }
                 }
             },
@@ -7174,7 +7220,7 @@ private fun RootPage(
             },
             onGenreClick = { genre ->
                 val url = genre.url
-                val room = url?.let { Regex("/multi-room/(\\d+)").find(it) }
+                val target = parseAppleLinkTarget(url)
                 when {
                     // Apple's film and TV catalogue, browsed from Search and
                     // over it: Back comes back here. Library's TV & Movies
@@ -7182,22 +7228,37 @@ private fun RootPage(
                     genre.kind == "library" -> viewModel.openAppleLibrary(genre.id)
                     genre.kind == "curator" && genre.id.isNotBlank() ->
                         viewModel.openAppleGenre(genre.id, genre.name, genre.artworkUrl)
-                    room != null -> viewModel.openAppleEditorialDestination(
-                        destination = com.music.bitchord.data.model.AppleEditorialDestination(
-                            kind = "room",
-                            id = room.groupValues[1],
-                            presentation = "rows",
-                        ),
-                        title = genre.name,
-                    )
-                    genre.kind == "editorial" && url != null &&
-                        url.contains("/concerts") -> viewModel.openAppleEditorialDestination(
-                        destination = com.music.bitchord.data.model.AppleEditorialDestination(
-                            kind = "concerts",
-                        ),
-                        title = genre.name,
-                    )
+                    genre.kind == "replay" || target == AppleLinkTarget.Replay ->
+                        nav.showReplay = true
                     genre.name.equals("Charts", ignoreCase = true) -> viewModel.openAppleCharts()
+                    target is AppleLinkTarget.Destination -> viewModel.openAppleEditorialDestination(
+                        destination = target.destination.copy(presentation = "rows"),
+                        title = genre.name,
+                    )
+                    genre.kind == "playlist" -> {
+                        val browseId = when (target) {
+                            is AppleLinkTarget.Page -> target.browseId
+                            else -> genre.id.takeIf { it.startsWith("pl.") }?.let {
+                                com.music.bitchord.data.apple.AppleSources.CPAGE_PREFIX + it
+                            }
+                        }
+                        if (browseId != null) {
+                            viewModel.openDetail(
+                                browseId = browseId,
+                                title = genre.name,
+                                subtitle = "",
+                                thumbnailUrl = genre.artworkUrl,
+                            )
+                        } else if (url != null) {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }
+                    }
+                    target is AppleLinkTarget.Page -> viewModel.openDetail(
+                        browseId = target.browseId,
+                        title = genre.name,
+                        subtitle = "",
+                        thumbnailUrl = genre.artworkUrl,
+                    )
                     url != null -> context.startActivity(
                         Intent(Intent.ACTION_VIEW, Uri.parse(url)),
                     )
@@ -7327,8 +7388,10 @@ private fun RootPage(
             },
             onBrowseClick = { item ->
                 val external = item.externalUrl
-                if (external != null) {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(external)))
+                if (item.browseId.isBlank() && external != null) {
+                    if (!openAppleUrl(external, item.title, item.subtitle, item.thumbnailUrl, "new")) {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(external)))
+                    }
                     return@SearchScreen
                 }
                 if (item.browseId.startsWith("itunes:")) {

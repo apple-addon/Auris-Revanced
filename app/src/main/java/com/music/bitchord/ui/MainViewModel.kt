@@ -42,6 +42,7 @@ import com.music.bitchord.data.apple.AppleTvPlayback
 import com.music.bitchord.data.apple.AppleTvPlusPage
 import com.music.bitchord.data.apple.AppleTvShow
 import com.music.bitchord.data.apple.song
+import com.music.bitchord.data.apple.browseId as appleDestinationBrowseId
 import com.music.bitchord.data.apple.pageShelf
 import com.music.bitchord.data.apple.shelfItem
 import com.music.bitchord.data.apple.station
@@ -687,10 +688,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * [live]: the open charts page's live re-read (see refreshOpenApplePageLive):
      * straight from Apple, no spinner, and published only if the charts moved.
      */
-    fun loadAppleCharts(genre: String, live: Boolean = false) {
+    fun loadAppleCharts(genre: String, live: Boolean = false): Boolean {
         val id = if (genre.isBlank()) "apple:charts" else "apple:charts:$genre"
+        val liveKey = if (live) "charts:$id" else null
+        if (liveKey != null && !claimApplePageLive(liveKey)) return false
         if (!live) _appleCharts.value = UiState.Loading
         viewModelScope.launch {
+          try {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
                 _appleCharts.value = UiState.Error(text(R.string.provider_apple_addon_needed))
@@ -745,7 +749,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Another genre's charts were opened meanwhile.
             if (kept != null && _detailStack.value.lastOrNull()?.browseId != id) return@launch
             draw(charts)
+          } finally {
+            if (liveKey != null) releaseApplePageLive(liveKey)
+          }
         }
+        return true
     }
 
     /** Apple's charts are 200 deep. */
@@ -1405,15 +1413,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The Home load a live read has already answered: its own, older answer is not drawn over it. */
     private var appleHomeLiveGeneration = -1L
-    private var applePageLiveRunning = false
+
+    /**
+     * The pages currently being re-read live, by page key. A page's own
+     * in-flight read never blocks another page's read; the same page is
+     * claimed only once.
+     */
+    private val applePageLiveRunning = mutableSetOf<String>()
+
+    private fun claimApplePageLive(key: String): Boolean =
+        synchronized(applePageLiveRunning) { applePageLiveRunning.add(key) }
+
+    private fun releaseApplePageLive(key: String) {
+        synchronized(applePageLiveRunning) { applePageLiveRunning.remove(key) }
+    }
 
     /** An open room, grouping or chart, live: only changed rows are published. */
     private fun refreshOpenAppleRoomLive(
         browseId: String,
         destination: com.music.bitchord.data.model.AppleEditorialDestination,
-    ) {
-        if (_detailStack.value.lastOrNull()?.editorialElements == null) return
-        applePageLiveRunning = true
+    ): Boolean {
+        val open = _detailStack.value.lastOrNull { it.browseId == browseId } ?: return true
+        if (open.editorialElements == null) return true
+        if (!claimApplePageLive(browseId)) return false
         viewModelScope.launch {
             try {
                 val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@launch
@@ -1427,9 +1449,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     else it.copy(editorialElements = content.elements, concertHub = content.concertHub)
                 }
             } finally {
-                applePageLiveRunning = false
+                releaseApplePageLive(browseId)
             }
         }
+        return true
     }
 
     /**
@@ -1438,11 +1461,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * more than 20 s old on the addon), live: only a changed track list is
      * published; the rest of the page stays as it is.
      */
-    private fun refreshOpenAppleTracksLive(page: DetailPage) {
-        val shown = (page.songs as? UiState.Success)?.data ?: return
+    private fun refreshOpenAppleTracksLive(page: DetailPage): Boolean {
+        val shown = (page.songs as? UiState.Success)?.data ?: return true
         val src = com.music.bitchord.data.apple.AppleSources
         val browseId = page.browseId
-        applePageLiveRunning = true
+        if (!claimApplePageLive(browseId)) return false
         viewModelScope.launch {
             try {
                 val handle = src.handle() ?: return@launch
@@ -1465,9 +1488,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (it.browseId != browseId) it else it.copy(songs = UiState.Success(songs))
                 }
             } finally {
-                applePageLiveRunning = false
+                releaseApplePageLive(browseId)
             }
         }
+        return true
     }
 
     /**
@@ -1498,49 +1522,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }.await()
     }
 
-    /**
-     * The open Apple album or catalogue playlist, read live: republished only
-     * when its tracks, shelves or details changed, so an unchanged read
-     * redraws nothing and asks nothing else.
-     */
-    fun refreshOpenApplePageLive() {
+    fun refreshOpenApplePageLive(): Boolean {
         val stack = _detailStack.value
-        var page = stack.lastOrNull() ?: return
+        var page = stack.lastOrNull() ?: return true
         // A shelf's "see all" grid is a copy of one shelf: the page under it
         // is what is re-read (a tab under it is kept live by its own loop),
         // and syncOpenShelfPages carries the shelf up.
-        if (page.browseId.startsWith(SHELF_PAGE_PREFIX)) page = stack.getOrNull(stack.size - 2) ?: return
-        if (applePageLiveRunning) return
+        if (page.browseId.startsWith(SHELF_PAGE_PREFIX)) page = stack.getOrNull(stack.size - 2) ?: return true
         val src = com.music.bitchord.data.apple.AppleSources
         val browseId = page.browseId
         val destination = page.editorialDestination
         if (destination != null) {
-            refreshOpenAppleRoomLive(browseId, destination)
-            return
+            return refreshOpenAppleRoomLive(browseId, destination)
         }
         // The Top Charts page (and a genre's charts on it).
         if (browseId == "apple:charts" || browseId.startsWith("apple:charts:")) {
-            loadAppleCharts(browseId.removePrefix("apple:charts").removePrefix(":"), live = true)
-            return
+            return loadAppleCharts(browseId.removePrefix("apple:charts").removePrefix(":"), live = true)
         }
         // A genre's or a curator's page: its shelves and top cards.
         val genre = browseId.startsWith(src.GENRE_PREFIX)
         if (genre || browseId.startsWith(src.CURATOR_PREFIX)) {
-            refreshOpenAppleEditorialLive(page, genre)
-            return
+            return refreshOpenAppleEditorialLive(page, genre)
         }
-        if (!page.appleCatalogue) return
+        if (!page.appleCatalogue) return true
         if (browseId.startsWith(src.ARTIST_PREFIX) || browseId.startsWith(src.LIB_ALBUM_PREFIX) ||
             browseId.startsWith(src.PAGE_PREFIX)
         ) {
-            refreshOpenAppleTracksLive(page)
-            return
+            return refreshOpenAppleTracksLive(page)
         }
         val isAlbum = browseId.startsWith(src.ALBUM_PREFIX)
         val isPlaylist = browseId.startsWith(src.CPAGE_PREFIX)
-        if (!isAlbum && !isPlaylist) return
-        val shown = (page.songs as? UiState.Success)?.data ?: return
-        applePageLiveRunning = true
+        if (!isAlbum && !isPlaylist) return true
+        val shown = (page.songs as? UiState.Success)?.data ?: return true
+        if (!claimApplePageLive(browseId)) return false
         viewModelScope.launch {
             try {
                 val handle = src.handle() ?: return@launch
@@ -1550,19 +1564,54 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (fresh.tracks.isEmpty()) return@launch
                 val current = _detailStack.value.lastOrNull { it.browseId == browseId } ?: return@launch
                 val sameTracks = fresh.tracks.map { it.song(handle.configId).videoId } == shown.map { it.videoId }
-                val sameShelves = fresh.related.map { shelf -> shelf.title to shelf.items.size } ==
-                    current.sections.map { it.title to it.items.size }
+                fun shelfSignature(shelves: List<HomeShelf>) = shelves.map { shelf ->
+                    Triple(
+                        shelf.title,
+                        shelf.subtitle,
+                        shelf.items.map {
+                            listOf(it.title, it.subtitle, it.browseId, it.videoId, it.thumbnailUrl, it.externalUrl)
+                        },
+                    )
+                }
+                val freshSections = fresh.related.mapNotNull { it.pageShelf(handle.configId) }
+                val sameShelves = shelfSignature(freshSections) == shelfSignature(current.sections)
                 val meta = fresh.meta
-                val sameMeta = meta == null ||
+                val sameMeta = meta == null || (
                     (meta.heroArtworkURL ?: current.heroArtworkUrl) == current.heroArtworkUrl &&
-                    (meta.motionArtworkURL ?: current.motionArtworkUrl) == current.motionArtworkUrl &&
-                    (meta.motionTallURL ?: current.motionTallUrl) == current.motionTallUrl
+                        meta.heroIsEditorial == current.heroIsEditorial &&
+                        (meta.pageBackgroundColor ?: current.pageBackgroundColor) == current.pageBackgroundColor &&
+                        (meta.artworkBgColor ?: current.artworkBgColor) == current.artworkBgColor &&
+                        (meta.motionArtworkURL ?: current.motionArtworkUrl) == current.motionArtworkUrl &&
+                        (meta.motionTallURL ?: current.motionTallUrl) == current.motionTallUrl &&
+                        (meta.motionPreviewURL ?: current.motionPreviewUrl) == current.motionPreviewUrl &&
+                        (meta.motionTallPreviewURL ?: current.motionTallPreviewUrl) == current.motionTallPreviewUrl &&
+                        (meta.description.ifBlank { meta.subtitle }.takeIf { it.isNotBlank() } ?: current.description)
+                            == current.description &&
+                        (meta.genre ?: current.genre) == current.genre &&
+                        (meta.releaseDate ?: current.releaseDate) == current.releaseDate &&
+                        (meta.copyright ?: current.copyright) == current.copyright &&
+                        (meta.recordLabel ?: current.recordLabel) == current.recordLabel &&
+                        (meta.trackCount ?: current.trackCount) == current.trackCount &&
+                        (meta.durationMs ?: current.durationMs) == current.durationMs &&
+                        (meta.curator ?: current.curator) == current.curator &&
+                        (meta.curatorId?.takeIf { it.isNotBlank() }?.let { id ->
+                            when (meta.curatorType) {
+                                "apple-curators" -> src.GENRE_PREFIX + id
+                                "curators" -> src.CURATOR_PREFIX + id
+                                else -> null
+                            }
+                        } ?: current.curatorBrowseId) == current.curatorBrowseId &&
+                        meta.lastModified.orEmpty().ifBlank { current.lastUpdated.orEmpty() } == current.lastUpdated.orEmpty() &&
+                        meta.audioBadges.ifEmpty { current.qualityBadges } == current.qualityBadges &&
+                        meta.digitalMaster == current.digitalMaster
+                    )
                 if (sameTracks && sameShelves && sameMeta) return@launch
                 publishAppleCatalogueRow(browseId, isAlbum, handle, Result.success(fresh))
             } finally {
-                applePageLiveRunning = false
+                releaseApplePageLive(browseId)
             }
         }
+        return true
     }
 
     /**
@@ -1624,12 +1673,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (changed) _detailStack.value = next
     }
 
-    private fun refreshOpenAppleEditorialLive(page: DetailPage, genre: Boolean) {
-        if (applePageLiveRunning) return
+    private fun refreshOpenAppleEditorialLive(page: DetailPage, genre: Boolean): Boolean {
         val src = com.music.bitchord.data.apple.AppleSources
         val browseId = page.browseId
         val curatorId = browseId.removePrefix(if (genre) src.GENRE_PREFIX else src.CURATOR_PREFIX)
-        applePageLiveRunning = true
+        if (!claimApplePageLive(browseId)) return false
         viewModelScope.launch {
             try {
                 val handle = src.handle() ?: return@launch
@@ -1639,18 +1687,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ).getOrNull() ?: return@launch
                 if (fresh.heroes.isEmpty() && fresh.shelves.isEmpty()) return@launch
                 val current = _detailStack.value.lastOrNull { it.browseId == browseId } ?: return@launch
-                val sameShelves = current.sections.map { shelf -> shelf.title to shelf.items.map { it.browseId } } ==
-                    fresh.shelves.map { shelf -> shelf.title to shelf.items.map { it.browseId } }
+                fun shelvesSignature(shelves: List<HomeShelf>) = shelves.map { shelf ->
+                    Triple(shelf.title, shelf.subtitle, shelf.items.map { it.browseId to it.title })
+                }
+                val sameShelves = shelvesSignature(current.sections) == shelvesSignature(fresh.shelves)
                 val sameHeroes = current.editorialHeroes == fresh.heroes
-                val sameHeader = fresh.header == null ||
-                    (fresh.header.heroArtworkURL ?: current.heroArtworkUrl) == current.heroArtworkUrl &&
-                    fresh.header.name.ifBlank { current.title } == current.title
+                val header = fresh.header
+                val sameHeader = header == null || (
+                    (header.heroArtworkURL ?: current.heroArtworkUrl) == current.heroArtworkUrl &&
+                        header.name.ifBlank { current.title } == current.title &&
+                        header.description == current.description &&
+                        (header.logoURL ?: current.curatorLogoUrl) == current.curatorLogoUrl &&
+                        (header.logoBackgroundColor ?: current.curatorLogoColor) == current.curatorLogoColor
+                    )
                 if (sameShelves && sameHeroes && sameHeader) return@launch
                 applyAppleEditorial(browseId, fresh)
             } finally {
-                applePageLiveRunning = false
+                releaseApplePageLive(browseId)
             }
         }
+        return true
     }
 
     suspend fun refreshAppleRadioLive(): Boolean {
@@ -1832,17 +1888,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .onSuccess {
                     _appleGenres.value = it
                     appleGenresLoadedAt = System.currentTimeMillis()
-                    val room = Regex("/multi-room/(\\d+)")
                     readPagesAhead(
                         handle,
                         genres = it.filter { tile -> tile.kind == "curator" }.map { tile -> tile.id },
                         destinations = it.mapNotNull { tile ->
-                            tile.url?.let(room::find)?.let { match ->
-                                com.music.bitchord.data.model.AppleEditorialDestination(
-                                    kind = "room",
-                                    id = match.groupValues[1],
-                                )
-                            }
+                            (com.music.bitchord.data.apple.parseAppleLinkTarget(tile.url)
+                                as? com.music.bitchord.data.apple.AppleLinkTarget.Destination)
+                                ?.destination
                         },
                     )
                 }
@@ -7106,6 +7158,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             openSpotifyPage(browseId, title, subtitle, thumbnailUrl)
             return
         }
+        if (browseId.startsWith(com.music.bitchord.data.apple.APPLE_DESTINATION_BROWSE_PREFIX)) {
+            val destination = com.music.bitchord.data.apple.appleDestinationFromBrowseId(browseId)
+            if (destination != null) {
+                openAppleEditorialDestination(destination = destination, title = title)
+                return
+            }
+        }
         // An album, an artist or a category from Spotify's home. Each of them
         // is a card on that page, and a card that opens nothing is a dead end,
         // so each has a page of its own — read through Spotify's own
@@ -8299,21 +8358,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /**
+     * Opens a parsed Apple web link inside the app when it names a page the
+     * app draws, and reports whether it did. Replay is the caller's own UI
+     * state, so it is left to the screen to open.
+     */
+    fun openAppleLink(
+        url: String?,
+        title: String = "",
+        presentation: String = "new",
+    ): Boolean = when (val target = com.music.bitchord.data.apple.parseAppleLinkTarget(url)) {
+        is com.music.bitchord.data.apple.AppleLinkTarget.Destination -> {
+            openAppleEditorialDestination(
+                destination = target.destination.copy(presentation = presentation),
+                title = title,
+            )
+            true
+        }
+        is com.music.bitchord.data.apple.AppleLinkTarget.Page -> {
+            openDetail(browseId = target.browseId, title = title)
+            true
+        }
+        com.music.bitchord.data.apple.AppleLinkTarget.Replay, null -> false
+    }
+
     fun openAppleEditorialDestination(
         destination: com.music.bitchord.data.model.AppleEditorialDestination,
         title: String,
         /** The first of the room's items, when a shelf already shows them: drawn until the rest are in. */
         known: List<ShelfItem> = emptyList(),
     ) {
-        val browseId = buildString {
-            append("apple:destination:")
-            append(destination.kind)
-            append(':')
-            append(destination.id)
-            append(':')
-            append(destination.popId)
-            if (destination.geo.isNotBlank()) append(':').append(destination.geo)
-        }
+        val browseId = destination.appleDestinationBrowseId()
         if (_detailStack.value.lastOrNull()?.browseId == browseId) return
         val requestId = applePageRequests.incrementAndGet()
         _detailStack.value += DetailPage(
