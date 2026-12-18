@@ -4150,16 +4150,14 @@ object AudioCache {
         val writer = CacheWriter(source, spec, /* temporaryBuffer = */ null, /* listener = */ null)
 
         runCatching {
-            withContext(Dispatchers.IO) {
-                // CacheWriter blocks in a read loop and checks this flag between
-                // reads; cancelling the coroutine alone would leave it running.
-                val handle = coroutineContext.job.invokeOnCompletion { writer.cancel() }
-                try {
-                    writer.cache()
-                } finally {
-                    handle.dispose()
-                }
-            }
+            // CacheWriter blocks in a read loop and checks this flag between
+            // reads; cancelling the coroutine alone would leave it running.
+            // The sibling watcher runs cancel() as soon as the job is
+            // cancelled, while cache() is still blocked.
+            runCancellableCacheWrite(
+                write = { writer.cache() },
+                cancel = { writer.cancel() },
+            )
         }.onFailure {
             // Expected on a skip, and never worth failing playback over — see
             // [readAheadCacheFactory] for why this is now also the ordinary
