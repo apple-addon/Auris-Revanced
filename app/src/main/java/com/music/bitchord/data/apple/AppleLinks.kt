@@ -61,7 +61,9 @@ internal fun AppleLinkTarget.browseId(): String? = when (this) {
  *
  * Uses the same link shapes as the addon's `_editorial_destination`: the
  * concerts hub, collection rooms (`?fcId=`), groupings, chart links, plus the
- * app's own multi-room, curator and playlist pages and its Replay page.
+ * app's own multi-room, curator and playlist pages, its Replay page and the
+ * legacy WebObjects `viewMultiRoom?fcId=` room links Apple still publishes on
+ * editorial heroes.
  */
 internal fun appleLinkRoute(
     url: String?,
@@ -103,6 +105,14 @@ internal fun parseAppleLinkTarget(url: String?): AppleLinkTarget? {
         return AppleLinkTarget.Destination(
             AppleEditorialDestination(kind = "room", id = match.groupValues[1]),
         )
+    }
+    if (trimmedLower.endsWith("/viewmultiroom")) {
+        val roomId = param("fcId")
+        if (DIGITS.matches(roomId)) {
+            return AppleLinkTarget.Destination(
+                AppleEditorialDestination(kind = "room", id = roomId),
+            )
+        }
     }
     CURATOR_PATH.find(path)?.let { match ->
         return AppleLinkTarget.Page(AppleSources.CURATOR_PREFIX + match.groupValues[1])

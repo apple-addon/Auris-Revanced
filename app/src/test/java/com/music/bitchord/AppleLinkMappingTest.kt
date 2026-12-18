@@ -13,6 +13,7 @@ import com.music.bitchord.data.apple.toShelfItem
 import com.music.bitchord.data.sources.addon.AddonManifest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Same-class Apple links: external links that name pages the app draws itself. */
@@ -49,6 +50,82 @@ class AppleLinkMappingTest {
             assertEquals(url, AppleSources.MULTIROOM_PREFIX + "6456176470", editorial?.browseId)
             assertNull(url, home?.externalUrl)
             assertNull(url, editorial?.externalUrl)
+        }
+    }
+
+    @Test
+    fun `legacy WebObjects multi-room links open the in-app room`() {
+        val urls = listOf(
+            "https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewMultiRoom?cc=in&fcId=1671703549&mt=1",
+            "https://music.apple.com/WebObjects/MZStore.woa/wa/viewMultiRoom?fcId=1671703549",
+            "https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewMultiRoom?FcId=1671703549&cc=in",
+        )
+        urls.forEach { url ->
+            val home = externalHome(url)
+            val editorial = externalEditorial(url)
+            val target = parseAppleLinkTarget(url)
+
+            assertTrue(url, target is AppleLinkTarget.Destination)
+            val destination = (target as? AppleLinkTarget.Destination)?.destination
+            assertEquals("room", destination?.kind)
+            assertEquals("1671703549", destination?.id)
+            assertEquals(url, AppleSources.MULTIROOM_PREFIX + "1671703549", home?.browseId)
+            assertEquals(url, AppleSources.MULTIROOM_PREFIX + "1671703549", editorial?.browseId)
+            assertNull(url, home?.videoId)
+            assertNull(url, editorial?.videoId)
+            assertNull(url, home?.externalUrl)
+            assertNull(url, editorial?.externalUrl)
+        }
+    }
+
+    @Test
+    fun `legacy WebObjects grouping charts and collection forms stay in-app`() {
+        listOf(
+            "https://music.apple.com/WebObjects/MZStore.woa/wa/viewGrouping?cc=in&id=134579",
+            "https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewGenre?id=188744&cc=in",
+            "https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewTop?genreId=34&popId=11&cc=in",
+            "https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewTopTensList?genreId=34&popId=11",
+            "https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewTopFifty?genreId=34",
+            "https://itunes.apple.com/in/collection/dance/id171952?fcId=6737578221&mt=14",
+        ).forEach { url ->
+            val home = externalHome(url)
+            val editorial = externalEditorial(url)
+            assertNull(url, home?.externalUrl)
+            assertNull(url, editorial?.externalUrl)
+            assertNull(url, home?.videoId)
+            assertNull(url, editorial?.videoId)
+            assertEquals(url, home?.browseId, editorial?.browseId)
+            assertTrue(url, home?.browseId?.startsWith(APPLE_DESTINATION_BROWSE_PREFIX) == true ||
+                home?.browseId?.startsWith(AppleSources.MULTIROOM_PREFIX) == true)
+        }
+        assertEquals(
+            AppleSources.MULTIROOM_PREFIX + "6737578221",
+            externalHome("https://itunes.apple.com/in/collection/dance/id171952?fcId=6737578221&mt=14")?.browseId,
+        )
+        assertEquals(
+            APPLE_DESTINATION_BROWSE_PREFIX + "charts:34:11",
+            externalHome("https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewTopTensList?genreId=34&popId=11")?.browseId,
+        )
+        assertEquals(
+            APPLE_DESTINATION_BROWSE_PREFIX + "charts:34:",
+            externalHome("https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewTopFifty?genreId=34")?.browseId,
+        )
+        assertEquals(
+            APPLE_DESTINATION_BROWSE_PREFIX + "grouping:188744:",
+            externalHome("https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewGenre?id=188744&cc=in")?.browseId,
+        )
+    }
+
+    @Test
+    fun `legacy multi-room without numeric fcId stays unsupported`() {
+        listOf(
+            "https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewMultiRoom?cc=in&mt=1",
+            "https://itunes.apple.com/WebObjects/MZStore.woa/wa/viewMultiRoom?fcId=not-an-id",
+        ).forEach { url ->
+            assertNull(url, parseAppleLinkTarget(url))
+            assertNull(url, externalHome(url)?.browseId)
+            assertNull(url, externalEditorial(url)?.browseId)
+            assertEquals(url, externalEditorial(url)?.externalUrl)
         }
     }
 
