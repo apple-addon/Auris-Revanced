@@ -1239,15 +1239,10 @@ object AppleCatalogue {
     private fun keep(baseUrl: String, name: String, text: String) {
         val target = keptFile(baseUrl, name) ?: return
         runCatching {
-            target.parentFile?.mkdirs()
-            // Aside and then into place: a process killed halfway leaves the
-            // old copy, never half of a new one.
-            val temp = java.io.File(target.parentFile, "${target.name}.tmp")
-            temp.writeText(text)
-            if (!temp.renameTo(target)) {
-                target.writeText(text)
-                temp.delete()
-            }
+            // A unique temp name and atomic replace: two writers for the same
+            // target can no longer interleave on one .tmp or see a truncated
+            // file, and a failed replace never writes into the target itself.
+            com.music.bitchord.data.writeTextAtomically(target, text)
             if (name.startsWith("page~") && keepWrites.incrementAndGet() % 25 == 0) {
                 target.parentFile?.let(::prunePages)
             }

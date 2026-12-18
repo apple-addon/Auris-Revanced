@@ -85,14 +85,10 @@ object HomeFeedCache {
     private fun write(context: Context, catalogue: String, listener: String?, snapshot: Snapshot, now: Long) {
         runCatching {
             val target = file(context, catalogue)
-            // Written aside and moved into place, so a process that dies
-            // halfway through cannot leave a half page for the next launch.
-            val temp = File(target.parentFile, "${target.name}.tmp")
-            temp.writeText(encode(snapshot, listener, now))
-            if (!temp.renameTo(target)) {
-                target.writeText(temp.readText())
-                temp.delete()
-            }
+            // Written aside under a unique name and moved into place, so a
+            // process that dies halfway through cannot leave a half page for
+            // the next launch and overlapping writers cannot share a temp file.
+            writeTextAtomically(target, encode(snapshot, listener, now))
         }
     }
 
