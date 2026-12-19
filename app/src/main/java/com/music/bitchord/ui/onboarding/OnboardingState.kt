@@ -43,38 +43,6 @@ object OnboardingState {
         // read is not a reason to make somebody sit through setup again.
             .getOrDefault(true)
 
-    /**
-     * Whether this launch should raise the flow.
-     *
-     * A new install gets it. An install being *updated* into this version does
-     * not — the flow is a first run, and somebody who has been using the app
-     * for months does not want to be asked what to call themselves. The
-     * developer row is where an existing listener sees it, deliberately.
-     *
-     * "Has been launched before" is read off the app's own version marker
-     * rather than a new one: `AppSettings.consumeVersionUpdate` writes
-     * `last_version_code` only when it *differs* from the running build, so the
-     * key is absent on a fresh install and present on every upgrade.
-     */
-    fun shouldShow(context: Context): Boolean {
-        val onboarding = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        if (onboarding.contains(KEY_COMPLETED)) {
-            return !onboarding.getBoolean(KEY_COMPLETED, false)
-        }
-        return !hasLaunchedBefore(context)
-    }
-
-    private fun hasLaunchedBefore(context: Context): Boolean =
-        runCatching {
-            context.getSharedPreferences(SETTINGS_FILE, Context.MODE_PRIVATE)
-                .contains(KEY_LAST_VERSION_CODE)
-        }
-        // Fail closed in the direction that does not surprise anybody: an
-        // unreadable store is treated as a used install, not a new one.
-            .getOrDefault(true)
-
-    /** The settings store's own file and key; see [AppSettings][com.music.bitchord.data.settings.AppSettings]. */
-    private const val SETTINGS_FILE = "bitchord_settings"
     private const val KEY_LAST_VERSION_CODE = "last_version_code"
 
     fun markCompleted(context: Context) {

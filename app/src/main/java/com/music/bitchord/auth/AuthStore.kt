@@ -183,15 +183,6 @@ class AuthStore(context: Context) {
         .apply()
 
     /**
-     * A fresh login lands here. The cookie is new, so any channel chosen under
-     * the old one names an identity this session cannot act as.
-     */
-    fun onNewSession(cookie: String) {
-        this.cookie = cookie
-        clearChannel()
-    }
-
-    /**
      * Signs out of YouTube Music only — the Discord login is a separate account.
      */
     fun signOut() {

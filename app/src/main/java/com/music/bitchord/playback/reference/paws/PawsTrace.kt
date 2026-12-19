@@ -17,7 +17,6 @@ object PawsTrace {
 
     private val bootMs = SystemClock.elapsedRealtime()
     private val sequence = AtomicLong(0)
-    private val lastThrottle = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     fun event(area: String, message: String) {
         Log.i(TAG, line(area, message))
@@ -33,16 +32,6 @@ object PawsTrace {
         } else {
             Log.e(TAG, line(area, message), throwable)
         }
-    }
-
-    /**
-     * Emits at most one line per [intervalMs] for [key]. Returns true when the
-     * caller should also emit a normal event (the first call always does).
-     */
-    fun throttled(key: String, intervalMs: Long): Boolean {
-        val now = SystemClock.elapsedRealtime()
-        val previous = lastThrottle.put(key, now) ?: return true
-        return now - previous >= intervalMs
     }
 
     /** First [limit] bytes as lowercase hex, without changing the buffer position. */

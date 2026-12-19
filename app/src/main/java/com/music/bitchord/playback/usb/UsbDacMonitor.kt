@@ -93,10 +93,6 @@ class UsbDacMonitor(
         applicationScope.launch { refresh() }
     }
 
-    fun setRouteRequested(requested: Boolean) {
-        _state.update { if (it.routeRequested == requested) it else it.copy(routeRequested = requested) }
-    }
-
     /** Detaches the monitors. The service owns one per lifetime. */
     fun release() {
         runCatching { context.unregisterReceiver(receiver) }

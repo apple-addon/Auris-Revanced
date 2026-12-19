@@ -32,18 +32,6 @@ fun BackdropEffectScope.colorFilter(colorFilter: ColorFilter) {
     renderEffect = ColorFilterEffect(renderEffect, colorFilter)
 }
 
-fun BackdropEffectScope.opacity(@FloatRange(from = 0.0, to = 1.0) alpha: Float) {
-    val colorMatrix = ColorMatrix(
-        floatArrayOf(
-            1f, 0f, 0f, 0f, 0f,
-            0f, 1f, 0f, 0f, 0f,
-            0f, 0f, 1f, 0f, 0f,
-            0f, 0f, 0f, alpha, 0f
-        )
-    )
-    colorFilter(ColorMatrixColorFilter(colorMatrix))
-}
-
 fun BackdropEffectScope.colorControls(
     brightness: Float = 0f,
     contrast: Float = 1f,

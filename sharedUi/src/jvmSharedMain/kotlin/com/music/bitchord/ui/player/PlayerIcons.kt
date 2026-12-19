@@ -109,15 +109,6 @@ object PlayerIcons {
     /** The queue, in the player's bottom row. */
     val Queue = PlayerIcon.Vector(BitChordIcons.PlayerQueue)
 
-    /**
-     * The dismiss chevron at the top of the player.
-     *
-     * Its own role rather than a Material icon: the player's chrome is drawn at
-     * one stroke weight, and two strokes that meet at a rounded point are the
-     * whole of it.
-     */
-    val ChevronDown = PlayerIcon.Vector(BitChordIcons.PlayerChevronDown)
-
     /** Lyrics, in the player's bottom row. */
     val Lyrics = PlayerIcon.Vector(BitChordIcons.PlayerLyrics)
 
@@ -216,13 +207,6 @@ object PlayerIcons {
      */
     val Translate = PlayerIcon.Drawable(Res.drawable.translate)
 
-    /**
-     * The sing-along microphone on the lyrics panel. `mic`.
-     *
-     * As [Translate]: drawn from `PlayerLyrics.kt`, so reachable but not yet
-     * reached.
-     */
-    val Microphone = PlayerIcon.Drawable(Res.drawable.mic)
 }
 private val EqHubGlyph: androidx.compose.ui.graphics.vector.ImageVector by lazy {
     androidx.compose.ui.graphics.vector.ImageVector.Builder(

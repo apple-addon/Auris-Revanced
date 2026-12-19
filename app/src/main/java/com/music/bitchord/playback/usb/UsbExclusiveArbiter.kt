@@ -151,20 +151,6 @@ class UsbExclusiveArbiter(
         return ok
     }
 
-    /**
-     * Ask the platform audio policy for urgent audio while an exclusive USB
-     * session runs (the SCHED_FIFO/nice fallback path when the thread cannot
-     * be raised). Uses only the public [AudioManager.setParameters] entry
-     * point; any refusal is swallowed to false — never a hidden API.
-     */
-    fun requestUrgentAudio(enabled: Boolean, audioManager: AudioManager?): Boolean {
-        val mgr = audioManager ?: return false
-        return runCatching {
-            mgr.setParameters(if (enabled) "urgent_audio=true" else "urgent_audio=false")
-            true
-        }.getOrDefault(false)
-    }
-
     /** Snapshot for the diagnostics surface. */
     fun diagnostics(): Diagnostics = synchronized(lock) {
         Diagnostics(

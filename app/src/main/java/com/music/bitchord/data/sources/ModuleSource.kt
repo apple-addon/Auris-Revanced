@@ -396,19 +396,6 @@ class ModuleSource(
         const val TAG = "BitChord"
 
         /**
-         * The line a failure is reported on.
-         *
-         * Ordinary failures are reported against the source that had them:
-         * "Tidal: the extension returned no stream URL". One kind is not — a
-         * failure that says what to *do* about it, which is what a signed
-         * session that is not in order is: "Tidal needs verification — Sources
-         * → Tidal → Verify". Prefixing that with the source's name would say
-         * "Tidal: Tidal needs verification…", so it is reported on its own.
-         */
-        internal fun whyFor(displayName: String, error: Throwable): String =
-            "$displayName: ${error.message}"
-
-        /**
          * Whether a module's stream URL is one no server could answer, decided
          * without asking one.
          *

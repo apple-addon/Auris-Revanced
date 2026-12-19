@@ -116,21 +116,6 @@ object NerdStats {
         /** Backend inside a multi-backend source that served this stream, if it says. */
         val backendName: String? = null,
     ) {
-        /**
-         * Whether what arrived is measurably worse than what was promised.
-         *
-         * Only ever true when both figures are known — an absent measurement is
-         * not evidence of a downgrade, and reporting one on that basis would
-         * make the warning worthless the moment it fired on a container that
-         * simply doesn't state its rate.
-         */
-        val downgraded: Boolean
-            get() {
-                val wantedRate = claimed?.sampleRateHz
-                val wantedDepth = claimed?.bitDepth
-                return (wantedRate != null && sampleRateHz != null && sampleRateHz < wantedRate) ||
-                    (wantedDepth != null && bitDepth != null && bitDepth < wantedDepth)
-            }
 
         /**
          * Whether the decoder is genuinely being fed a lossless codec — the
@@ -374,46 +359,6 @@ object NerdStats {
     /** Backend inside a multi-backend source that served the stream, same keys. */
     private val backends = ConcurrentHashMap<String, String>()
 
-    /**
-     * The last refusal each stream host served, keyed by host. A 403 on a
-     * stream URL is where upgrades actually die — the catalogue answered,
-     * the match was made, and then the bytes were refused — and the status
-     * code alone never says why. The body usually does ("Addon is inactive",
-     * "Token inválido"), so it is kept here, briefly, for the Sources
-     * screen to report instead of failing silently into a revert.
-     */
-    private val refusals = ConcurrentHashMap<String, Pair<String, Long>>()
-
-    /** How long a recorded refusal stays reportable. */
-    const val REFUSAL_TTL_MS = 15 * 60 * 1000L
-
-    fun noteRefusal(host: String?, message: String?) {
-        if (host.isNullOrBlank() || message.isNullOrBlank()) return
-        if (refusals.size >= MAX_REMEMBERED) refusals.clear()
-        refusals[host.lowercase()] = message.take(160) to System.currentTimeMillis()
-    }
-
-    /** The recorded refusal for [host], or null when none is fresh. */
-    fun refusalFor(host: String?): String? {
-        if (host.isNullOrBlank()) return null
-        val (message, at) = refusals[host.lowercase()] ?: return null
-        if (System.currentTimeMillis() - at > REFUSAL_TTL_MS) {
-            refusals.remove(host.lowercase())
-            return null
-        }
-        return message
-    }
-
-    /** Drop all recorded refusals — a manual retry asks everything again. */
-    fun clearRefusals() {
-        refusals.clear()
-    }
-
-    /** Test-only alias. Public because app-module tests need it. */
-    fun clearRefusalsForTests() {
-        clearRefusals()
-    }
-
     fun onStreamPicked(videoId: String, kbps: Int, source: String? = null) {
         if (kbps > 0) {
             // Enough for the queue in hand; this is a lookup, not a store.
@@ -458,13 +403,6 @@ object NerdStats {
         val key = mediaId ?: return null
         return sources[key]
             ?: SourceTrackKeys.parse(key)?.second?.let { sources[it] }
-    }
-
-    /** Backend that served [mediaId], same lookup shape as [sourceFor]. */
-    fun backendFor(mediaId: String?): String? {
-        val key = mediaId ?: return null
-        return backends[key]
-            ?: SourceTrackKeys.parse(key)?.second?.let { backends[it] }
     }
 
     fun pickedBitrateKbps(videoId: String?): Int? = videoId?.let { picked[it] }

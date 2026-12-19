@@ -39,4 +39,3 @@ data class NavSearchState(
     val focusRequester: FocusRequester = FocusRequester(),
 )
 
-val LocalNavSearchState = staticCompositionLocalOf { NavSearchState() }

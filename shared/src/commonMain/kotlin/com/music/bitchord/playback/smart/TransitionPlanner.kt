@@ -514,7 +514,6 @@ private fun incomingStartPoint(analysis: TrackAnalysis): Double =
 // bars is the floor and thirty-two the ceiling. The beat constants below are
 // only the renderer's vocabulary; every choice is made in bars.
 private const val MIN_FADE_BEATS = MIN_TRANSITION_BARS * BEATS_PER_BAR
-private const val MAX_FADE_BEATS = MAX_TRANSITION_BARS * BEATS_PER_BAR
 
 // A safety ceiling on the whole overlap regardless of how long the incoming
 // intro is. Duration and runway limits normally bite long before this does.
@@ -1389,18 +1388,6 @@ internal fun recommendedTransitionBars(
     if (!vocalConflict) bars += 4
     if (calm) bars += 8
     return bars.coerceIn(MIN_TRANSITION_BARS, MAX_TRANSITION_BARS)
-}
-
-/**
- * [seconds] rounded to the nearest whole bar, or down to one when the nearest
- * would pass [maximum]; unchanged when not even one bar fits.
- */
-private fun wholeBars(seconds: Double, beatSeconds: Double, maximum: Double): Double {
-    if (beatSeconds <= 0) return seconds
-    val bar = 4 * beatSeconds
-    var bars = round(seconds / bar)
-    if (bars * bar > maximum + 1e-6) bars = floor(maximum / bar + 1e-6)
-    return if (bars >= 1) bars * bar else seconds
 }
 
 /** The outgoing downbeat at or up to [tolerance] before [time], so an exit lands on the one. */

@@ -103,24 +103,9 @@ val TopBarContentHeight = 52.dp
  */
 val TopBarContentGap = 12.dp
 
-/**
- * How much of each end of the bar is spoken for, so a long title truncates
- * instead of running under what sits there.
- *
- * Only ever consumed through the larger of the two — see the title's padding.
- * They are kept apart rather than collapsed into one number because they
- * describe two different things, and the wordmark is the one that changes when
- * the logo or the Dev badge does.
- */
-private val BackInset = 54.dp
-private val WordmarkInset = 96.dp
-private val ActionsInset = 56.dp
 
 /** Between a filling accessory and the actions pill. */
 private val ACCESSORY_GAP = 8.dp
-
-/** What the leading end of the bar needs: a back button, or the wordmark. */
-private fun leadingInset(hasBack: Boolean): Dp = if (hasBack) BackInset else WordmarkInset
 
 /**
  * How far down the window the bar actually ends: the status bar inset it is

@@ -790,16 +790,6 @@ object YtMusicRepository {
         return entry.page
     }
 
-    /** Forgets one playlist's cached page, or all of them. */
-    fun invalidateBrowseSongs(browseId: String? = null) {
-        if (browseId == null) browseCache.clear() else browseCache.remove(browseId)
-    }
-
-    /** Forgets cached artist pages, whose subscription state is the account's. */
-    fun invalidateArtistPages() {
-        artistCache.clear()
-    }
-
     private fun rememberBrowseSongs(browseId: String, page: SongPage) {
         if (!browseId.startsWith("VL") || browseId == LIKED_MUSIC || page.songs.isEmpty()) return
         val now = System.currentTimeMillis()

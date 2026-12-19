@@ -41,9 +41,4 @@ object AudioModePolicy {
         )
     }
 
-    /** What the 2-mode schema implies for the legacy Quality Options gate readers. */
-    fun qualityOptionsFor(mode: AudioEngineMode): Boolean = mode == AudioEngineMode.UNIFIED_MASTER
-
-    /** What the 2-mode schema implies for the legacy Bit-Perfect readers. */
-    fun bitPerfectFor(mode: AudioEngineMode): Boolean = mode == AudioEngineMode.PURE_BIT_PERFECT
 }

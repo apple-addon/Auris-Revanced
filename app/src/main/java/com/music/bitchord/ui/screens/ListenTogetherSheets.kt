@@ -727,6 +727,3 @@ internal fun InviteSheet(
     }
 }
 
-/** @see ListenTogether.myAvatarUrl */
-@Composable
-internal fun rememberMyAvatar(): String? = ListenTogether.myAvatarUrl()

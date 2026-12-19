@@ -155,7 +155,6 @@ internal class PlayerCollapse(panels: PlayerPanelState, animated: State<Float>) 
     val atRest by derivedStateOf { p() == 0f }
     val pastSettling by derivedStateOf { p() >= 0.01f }
     val pastHalf by derivedStateOf { p() >= 0.5f }
-    val almostDone by derivedStateOf { p() >= 0.999f }
     val done by derivedStateOf { p() >= 1f }
     val queueShowing by derivedStateOf { panels.queueSlide.floatValue > 0.01f }
 }

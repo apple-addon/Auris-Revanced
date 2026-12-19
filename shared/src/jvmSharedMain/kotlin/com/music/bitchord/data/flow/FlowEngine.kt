@@ -315,16 +315,6 @@ object FlowEngine {
         return tagFlow(final)
     }
 
-    /** Rotating seed for endless top-ups: least-recently-seeded favorite first. */
-    fun nextSeed(
-        queue: List<Song>,
-        favorites: List<Song>,
-        seedCursor: Int,
-    ): Song? {
-        if (favorites.isNotEmpty()) return favorites[seedCursor % favorites.size]
-        return queue.lastOrNull()
-    }
-
     /**
      * The tracks the catalogue is asked for more of.
      *

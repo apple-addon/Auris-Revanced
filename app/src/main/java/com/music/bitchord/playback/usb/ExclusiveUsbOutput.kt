@@ -266,8 +266,6 @@ class ExclusiveUsbOutput(
         }
     }
 
-    fun isWanted(): Boolean = wanted
-
     /**
      * True when an exclusive open has something to try right now: a DAC is
      * attached, it has granted access, and a failed test has not disabled it.
@@ -313,18 +311,11 @@ class ExclusiveUsbOutput(
         }
     }
 
-    fun isForceSoftwareVolume(): Boolean = forceSoftwareVolume
-
     /** Optional silent USB traffic to keep DACs with aggressive auto-sleep awake. */
     fun setKeepAlive(value: Boolean) {
         keepAliveRequested = value
         keepAliveEnabled = value
     }
-
-    fun isKeepAliveEnabled(): Boolean = keepAliveEnabled
-
-    /** True when the attached DAC exposes a usable hardware volume (even if not used). */
-    fun hasHardwareVolumeControl(): Boolean = active && featureVolume != null && (hardwareVolume || featureVolumeAttached)
 
     @Volatile private var featureVolumeAttached = false
 
@@ -384,10 +375,6 @@ class ExclusiveUsbOutput(
 
     fun isDsdActive(): Boolean = active && activeDsd
 
-    fun currentDsdMode(): DsdOutputMode = activeDsdMode
-
-    fun isClockMatched(): Boolean = active && clockMatched
-
     /** Whether the last open failure is worth retrying at the next track. */
     fun failureIsRetryable(): Boolean = lastFailureRetryable
 
@@ -427,8 +414,6 @@ class ExclusiveUsbOutput(
     fun currentRateHz(): Int = if (isActive()) configuredRateHz else 0
 
     fun activeWireBits(): Int = if (isActive()) activeWireBits else 0
-
-    fun lastHardwareRateHz(): Int = lastHardwareRate
 
     fun supportedHardwareRatesHz(): List<Int> = usbAudio.querySupportedSampleRates()
 
@@ -493,35 +478,6 @@ class ExclusiveUsbOutput(
     /** True while the isochronous stream is still accepting PCM. */
     fun isStreamAlive(): Boolean =
         active && stream?.isAlive == true && stream?.isDetached != true
-
-    /**
-     * True while PCM is actively queued/writing to the DAC or a USB write
-     * completed within the last 750 ms. Prevents the UI seekbar from advancing
-     * on wall-clock time when the USB pipeline is starved.
-     */
-    fun isStreamingAudio(): Boolean {
-        if (!isStreamAlive() || paused) return false
-        if (writingInProgress || queuedBytes > 0) return true
-        val last = lastWriteElapsedMs
-        return last > 0L && (SystemClock.elapsedRealtime() - last) in 0L..750L
-    }
-
-    /** Re-anchor the Media3 clock after an explicit seek. */
-    fun noteSeek(positionUs: Long) {
-        val timeUs = positionUs.coerceAtLeast(0L)
-        val rate = configuredRateHz.coerceAtLeast(1)
-        val targetFrames = timeUs * rate / C.MICROS_PER_SECOND
-        Log.i(
-            TAG,
-            "seek timeUs=$timeUs targetFrames=$targetFrames rate=$rate " +
-                "clock=${stream?.framesWritten} alive=${stream?.isAlive}",
-        )
-        synchronized(pcmLock) {
-            mediaTimeBaseFrames = stream?.framesWritten ?: 0L
-            startMediaTimeNeedsInit = true
-            lastWriteElapsedMs = 0L
-        }
-    }
 
     /** The last media-volume reading [syncSystemVolume] saw; negative before the first. */
     @Volatile private var lastSystemLevel = -1f
@@ -1642,13 +1598,6 @@ class ExclusiveUsbOutput(
             val extra = (raw shr 11) and 0x3
             val size = raw and 0x7FF
             return if (extra > 0) size * (1 + extra) else raw
-        }
-
-        fun minIsoPacketBytes(rateHz: Int, channels: Int, bitDepth: Int, interval: Int = 1): Int {
-            val bpf = ((bitDepth + 7) / 8).coerceAtLeast(1) * channels.coerceIn(1, 8)
-            val microframes = if (interval > 1) 1 shl (interval - 1).coerceAtMost(4) else 1
-            val frames = ((rateHz + 7999) / 8000) * microframes + 1
-            return frames * bpf
         }
 
         fun sourceBitDepth(encoding: Int): Int = when (encoding) {

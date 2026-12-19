@@ -82,7 +82,6 @@ internal object PawsColors {
     val Page = Color(0xFF000000)
     val Bar = Color(0xFF1B1B1B)
     val Panel = Color(0xFF151515)
-    val PillOn = Color(0xFF262626)
     val PillOff = Color(0xFF101010)
     val Outline = Color(0xFFE6E6E6)
     val Text = Color(0xFFFFFFFF)
@@ -110,10 +109,6 @@ internal fun pawsArcColour(fraction: Float): Color = pawsSpectrum(fraction)
  * range, teal, green in the middle, then yellow, orange and red at the top.
  */
 internal fun pawsSpectrum(fraction: Float): Color = pawsHiliteColour(fraction)
-
-/** A band's colour for its gain: green at 0 dB, warm for boosts, cool for cuts. */
-internal fun pawsGainColour(db: Float, maxDb: Float): Color =
-    pawsSpectrum(0.5f + 0.5f * (db / maxDb.coerceAtLeast(0.1f)))
 
 /** How long a control takes to reach a value it was not dragged to: a reset, a preset, an undo. */
 internal const val PAWS_GLIDE_MS = 300
@@ -476,7 +471,6 @@ private class PawsFaderGeometry(height: Float, density: androidx.compose.ui.unit
 /** Poweramp's Black theme colours for the EQ faders (styles.xml, ActivityTheme_Black). */
 private object PawsFaderColours {
     val Lines13 = Color(0xFF5A5A5A)
-    val Lines2 = Color(0xFF333333)
     val Hole = Color(0xFF3A3A3A)
     val HolePressed = Color(0xFFCCCCCC)
     val HoleDisabled = Color(0x77444444)

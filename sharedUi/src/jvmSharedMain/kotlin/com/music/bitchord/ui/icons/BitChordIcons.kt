@@ -1205,33 +1205,6 @@ object BitChordIcons {
         close()
     }
 
-    /**
-     * The queue's three rows, shortened at the top so a badge can sit in the
-     * corner without touching them.
-     *
-     * Shared by every badged variant, so repeat, shuffle and autoplay all draw
-     * the same queue under them.
-     */
-    private fun ImageVector.Builder.queueRowsWithBadge() {
-        path(
-            stroke = stroke,
-            strokeLineWidth = 1.35f,
-            strokeLineCap = StrokeCap.Round,
-        ) {
-            moveTo(6.2f, 10f)
-            horizontalLineTo(14.6f)
-            moveTo(6.2f, 14f)
-            horizontalLineTo(16.9f)
-            moveTo(6.2f, 18f)
-            horizontalLineTo(16.9f)
-        }
-        path(fill = stroke) {
-            for (y in listOf(10f, 14f, 18f)) {
-                circle(3.2f, y, 1.0f)
-            }
-        }
-    }
-
     private fun PathBuilder.star() {
         val cx = 12f
         val cy = 12.3f

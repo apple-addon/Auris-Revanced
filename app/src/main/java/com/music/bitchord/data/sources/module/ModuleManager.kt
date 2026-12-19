@@ -379,11 +379,6 @@ class ModuleManager {
 
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
-    fun unloadModule(moduleId: String) {
-        loadedModules.remove(moduleId)
-        QuickJsExecutor.unload(moduleId)
-    }
-
     /**
      * Everything this manager is holding, dropped.
      *
@@ -438,11 +433,5 @@ class ModuleManager {
          */
         const val STREAM_TTL_MS = 5 * 60 * 1000L
 
-        /**
-         * How many shared answers to keep. A queue's worth of tracks at two
-         * queries and a stream call each, several times over, with room to
-         * spare — the point is a bound, not a budget.
-         */
-        const val MAX_SHARED = 128
     }
 }

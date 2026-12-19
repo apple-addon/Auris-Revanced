@@ -21,10 +21,8 @@ import com.music.bitchord.ui.player.PlayerSettings
 object AppMotion {
     const val QUICK_MS = 150
     const val STANDARD_MS = 240
-    const val SLOW_MS = 340
 
     const val PRESS_SCALE = 0.975f
-    const val PAGE_OFFSET_FRACTION = 0.035f
 
     val EaseOut: Easing = FastOutSlowInEasing
 
@@ -136,12 +134,6 @@ val LocalDecorativeMotionEnabled = staticCompositionLocalOf { true }
 /** True only while decorative motion is visible and allowed to schedule frames. */
 @Composable
 fun rememberDecorativeMotionEnabled(): Boolean = LocalDecorativeMotionEnabled.current
-
-/** Physics defaults shared by small spring-driven surfaces. */
-object MotionSprings {
-    const val Damping = Spring.DampingRatioNoBouncy
-    const val Stiffness = 420f
-}
 
 /**
  * The press feel shared by transport buttons and other tap targets: the

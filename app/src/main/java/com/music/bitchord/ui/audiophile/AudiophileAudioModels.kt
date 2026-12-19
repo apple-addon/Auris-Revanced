@@ -180,9 +180,6 @@ enum class EqValueLabels(val label: String) {
     PERCENT("%"),
 }
 
-val EqualizerSettingsState.effectiveBandCount: Int
-    get() = if (customBandsEnabled) customBandCount else bandCount
-
 enum class AudiophileEqualizerMode(val label: String) {
     GRAPHIC("Graphic"),
     PARAMETRIC("Parametric"),
@@ -444,14 +441,6 @@ enum class OutputBufferPreset(val label: String) {
 }
 
 object AudiophileAudioDefaults {
-    const val CROSSFADE_LENGTH_MS = 5_000
-    const val SHORT_MANUAL_CROSSFADE_LENGTH_MS = 400
-    const val PLAY_PAUSE_STOP_FADE_LENGTH_MS = 400
-    const val SEEK_FADE_LENGTH_MS = 100
-    const val PRELOAD_GAPLESS_TRACKS_MS = 0
-    const val RESAMPLER_CUTOFF_PERCENT = 97f
-    const val NO_DVC_HEADROOM_GAIN_DB = -6f
-    const val DSD_REMASTER_GAIN_DB = -2f
 
     /** Poweramp's Number of Bands choices (10, 15 and 31 are the ISO layouts). */
     val fixedBandCounts: List<Int> = listOf(5, 10, 12, 15, 16, 24, 31, 32)

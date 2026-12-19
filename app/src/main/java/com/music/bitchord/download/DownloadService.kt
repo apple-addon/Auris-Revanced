@@ -351,15 +351,6 @@ class DownloadService : Service() {
         const val WORKERS = 4
 
         /**
-         * The widest queue the setting allows.
-         *
-         * Past this the phone is the limit rather than the setting: six
-         * lookups in flight is already more than a mid-range device keeps
-         * comfortably in memory, and the rows on screen stop being readable.
-         */
-        const val MAX_WORKERS = 6
-
-        /**
          * How long a worker keeps looking at an empty queue before it accepts
          * the queue is empty.
          *

@@ -147,12 +147,8 @@ object ClassipodTheme {
         androidx.compose.ui.text.font.Font(R.font.classipod_sans_bold, FontWeight.Bold),
     )
 
-    // Type scale, verbatim from Classipod's IpodTypography.
-    val TITLE_SIZE = 18.sp
     val ROW_SIZE = 16.sp
     val SMALL_SIZE = 12.sp
-    val METADATA_SIZE = 14.sp
-    val TITLE_WEIGHT = FontWeight.Bold
 
     // Selection: blue gradient w/ hairline borders, white bold text.
     // Verbatim from Classipod's IpodGradients.selection + AppPalette.
@@ -160,7 +156,6 @@ object ClassipodTheme {
     val SELECT_GRAD_MID = Color(0xFF339CDD)
     val SELECT_GRAD_BOTTOM = Color(0xFF1584D3)
     val SELECT_BORDER_TOP = Color(0xFF9ADEF8)
-    val SELECT_BORDER_BOTTOM = Color(0xFF154E83)
 
     // Header status-bar gradient, verbatim.
     val STATUS_GRAD_TOP = Color(0xFFFAFAFA)
@@ -173,9 +168,6 @@ object ClassipodTheme {
         Color(0xFF3D89EB), Color(0xFF32A3FF), Color(0xFF5CBBFF),
         Color(0xFF5C9ED0),
     )
-
-    // Rating stars + secondary metadata gray, verbatim.
-    val RATING_GRAY = Color(0xFF606060)
 
     // Now Playing status header, verbatim from Classipod's StatusBar:
     // light silver 3-stop + hairline, dark 2-stop + hairline.

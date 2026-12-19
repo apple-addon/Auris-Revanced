@@ -407,44 +407,6 @@ fun AudioLeftBarCallout(
 }
 
 @Composable
-fun AudioOutlinedAlertBox(
-    title: String,
-    body: String,
-    actionText: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = AudioSettingsTokens.screenPadding, vertical = 8.dp)
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                shape = RoundedCornerShape(12.dp),
-            )
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(text = title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        Text(
-            text = body,
-            fontSize = 13.5.sp,
-            lineHeight = 18.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = actionText,
-            modifier = Modifier.clickable(onClick = onClick),
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.primary,
-            textDecoration = TextDecoration.Underline,
-        )
-    }
-}
-
-@Composable
 fun AudioTelemetryRow(
     icon: ImageVector,
     label: String,

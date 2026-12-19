@@ -387,23 +387,5 @@ internal fun panelWideEase(t: Float): Float {
     return 1f - (1f - x) * (1f - x)
 }
 
-/**
- * Leaves the page undrawn while the portrait player fully covers it: its own
- * background is opaque, so everything drawn under it (glass bars, blur, lists)
- * would be paid for every frame for nobody to see. Layout, composition and
- * input are untouched; only drawing stops.
- *
- * Put on the page, never on a parent of the player panel, or the panel would
- * be skipped with it. The flag is derived, so the draw is invalidated twice
- * per open or close — when it flips — and not on every frame of the travel.
- */
-@Composable
-fun Modifier.skipDrawWhenPlayerCovers(dock: PlayerDock?): Modifier {
-    val covered = remember(dock) {
-        derivedStateOf { dock != null && dock.attached && dock.openFraction() >= 1f }
-    }
-    return drawWithContent { if (!covered.value) drawContent() }
-}
-
 /** The [PlayerDock] around the player, if its host has a mini player to dock into. */
 val LocalPlayerDock = staticCompositionLocalOf<PlayerDock?> { null }

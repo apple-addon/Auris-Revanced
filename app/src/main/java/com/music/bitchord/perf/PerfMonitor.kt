@@ -84,7 +84,6 @@ object PerfMonitor {
 
     /** Every counted event, per second, the newest sample. */
     private val _eventsPerSecond = MutableStateFlow(0f)
-    val eventsPerSecond: StateFlow<Float> = _eventsPerSecond.asStateFlow()
 
     /** One thread's share of one core, over a sample. */
     internal data class ThreadShare(val name: String, val percentOfCore: Float)

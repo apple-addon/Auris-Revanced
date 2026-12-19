@@ -417,22 +417,6 @@ internal fun AudiophileRestoreButton(
     AudioRestoreDefaultsRow(onClick = onClick, modifier = modifier, label = label)
 }
 
-/** Kept for call sites that render a left-bar note rather than a card. */
-@Composable
-internal fun AudiophileCallout(
-    paragraphs: List<String>,
-    modifier: Modifier = Modifier,
-    title: String? = null,
-    isWarning: Boolean = false,
-) {
-    AudioLeftBarCallout(
-        paragraphs = paragraphs,
-        modifier = modifier,
-        title = title,
-        isWarning = isWarning,
-    )
-}
-
 internal fun formatMilliseconds(value: Int): String = when {
     value >= 1_000 && value % 1_000 == 0 -> "${value / 1_000} s"
     else -> "$value ms"

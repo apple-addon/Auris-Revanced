@@ -118,15 +118,6 @@ object QueueSearch {
         songs.filter { matches(it, query) }.take(MAX_RESULTS)
 
     /**
-     * The catalogue's songs that [query] is asking for.
-     *
-     * The catalogue is not filtered by title here — it has already searched,
-     * and it answers with what it thinks the name means, which is often a
-     * better answer than a substring test would give. It is only trimmed.
-     */
-    fun onlineMatches(songs: List<Song>): List<Song> = songs.take(MAX_RESULTS)
-
-    /**
      * The device's answers and the catalogue's, in one list.
      *
      * Local first, and each recording once: the copy that is already on the

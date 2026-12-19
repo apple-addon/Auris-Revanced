@@ -137,7 +137,6 @@ internal object NativeFailure {
     const val INVALID_ARGUMENT = -12001
     const val RELEASED = -12002
     const val BACKEND_PROTOCOL = -12003
-    const val INVALID_BUFFER = -12004
 
     /** Only transport/loss errors are recoverable by constructing a new output. */
     fun isRecoverable(errorCode: Int): Boolean = when (errorCode) {

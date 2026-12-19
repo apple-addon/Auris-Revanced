@@ -707,16 +707,6 @@ private fun ReferenceLauncherTile(
     }
 }
 
-@Composable
-private fun EditorStatus(text: String) {
-    Text(
-        text = text,
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
 private fun PowerampEqState.toPeqPreset(name: String) = PeqPreset(
     name = name,
     description = "Equalizer export. Balance, tempo, volume and reverb are not PEQ fields.",

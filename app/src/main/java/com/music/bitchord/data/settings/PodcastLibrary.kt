@@ -132,10 +132,6 @@ object PodcastLibrary {
         save()
     }
     fun isEpisodeLiked(url: String): Boolean = likedEps.containsKey(url)
-    fun likedEpisodes(): List<Song> = likedEps.values.map {
-        Song(videoId = it.optString("url"), title = it.optString("title"),
-            artist = it.optString("show"), thumbnailUrl = it.optString("artwork").takeIf { s -> s.isNotBlank() })
-    }
 
     private fun episodeRecord(song: Song) = JSONObject()
         .put("url", song.videoId).put("title", song.title)
@@ -155,7 +151,6 @@ object PodcastLibrary {
         }
         save()
     }
-    fun recentShows(): List<JSONObject> = recent.values.sortedByDescending { it.optLong("lastPlayedMs") }
 
     // --- recent episodes (Continue listening = resume the exact episode) ---
     private val KEY_RECENT_EP = "recent_episodes"

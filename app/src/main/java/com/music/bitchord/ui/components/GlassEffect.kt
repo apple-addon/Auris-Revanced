@@ -120,9 +120,6 @@ enum class GlassComponent {
 }
 
 
-/** Extra blur applied to the full-screen player's background. */
-internal const val PLAYER_BLUR_MULTIPLIER = 4f
-
 /** Minimum backdrop resolution used for heavily blurred surfaces. */
 internal const val MIN_GLASS_RESOLUTION_SCALE = 0.30f
 
@@ -160,17 +157,6 @@ fun isGlassAllowed(): Boolean = isGlassSupported() && !isLowRamDevice()
 /** Maps the 0..2 vibrancy preference to a saturation multiplier. */
 fun glassSaturation(vibrancy: Float): Float = 1f + 0.5f * vibrancy.coerceIn(0f, 2f)
 
-/** Picks readable content color from the glass tint composited over [behind]. */
-fun glassContentColorFor(behind: Color, tint: Color, opacity: Float): Color {
-    val effective = if (tint.isSpecified) {
-        lerp(behind, tint, opacity.coerceIn(0f, 1f))
-    } else {
-        behind
-    }
-    // Match the app's standard on-surface text colors.
-    return if (effective.luminance() > 0.5f) Color(0xFF1A1A1A) else Color.White
-}
-
 /** Width of the subtle top-edge highlight. */
 internal val EdgeHighlightWidth = 0.8f.dp
 private const val EdgeHighlightAlpha = 0.55f
@@ -178,7 +164,6 @@ private const val EdgeHighlightAlpha = 0.55f
 /** Range and timing for the highlight's slow angle drift. */
 private const val HighlightAngleMin = 25f
 private const val HighlightAngleMax = 65f
-private const val HighlightDriftMillis = 7000
 
 /** Midpoint of the [HighlightAngleMin]..[HighlightAngleMax] sweep — see the use site. */
 internal const val HighlightAngleFrozen = (HighlightAngleMin + HighlightAngleMax) / 2f
@@ -195,46 +180,11 @@ fun glassUsesDarkAppearance(): Boolean =
         ?: (LocalAmbientDarkChrome.current.value ||
             MaterialTheme.colorScheme.surface.luminance() <= 0.5f)
 
-/** Forces glass on for fixed controls such as floating buttons. */
-fun GlassEffectConfig.withFixedStyle(): GlassEffectConfig = copy(globalEnabled = true)
-
-/** Resolves configured or adaptive monochromatic text color for glass chrome. */
-@Composable
-fun GlassEffectConfig.resolvedTextColor(
-    activeTint: Color = Color.Unspecified,
-    isSelected: Boolean = false,
-    isTitle: Boolean = false,
-    isUnselectedTabLabel: Boolean = false,
-): Color {
-    if (textColor.isSpecified) return textColor
-    val isDark = glassUsesDarkAppearance()
-    val ambient = if (activeTint.isSpecified) activeTint else LocalAmbientBackgroundColor.current.value
-    // Use sampled backdrop appearance when available; otherwise account for artwork tint.
-    val effectiveDark = LocalSampledChromeDark.current ?: (isDark || (ambient.isSpecified && !ambient.isHueless()))
-    return com.music.bitchord.ui.theme.GlassTintTokens.glassContentColor(
-        isDark = effectiveDark,
-        activeTint = ambient,
-        isSelected = isSelected,
-        isTitle = isTitle,
-        isUnselectedTabLabel = isUnselectedTabLabel,
-    )
-}
-
 /** The backdrop content (app UI) that glass surfaces sample from. */
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdrop provided") }
 
 /** True while app-level motion is active. Freeze nested captures too, since recording them each frame redraws their full subtree. */
 val LocalAppBackdropFrozen = staticCompositionLocalOf<() -> Boolean> { { false } }
-
-/** Reactive state mirror used to pause animations when backdrop capture is frozen. */
-val LocalAppMotionFrozen = staticCompositionLocalOf<State<Boolean>> {
-    object : State<Boolean> {
-        override val value: Boolean get() = false
-    }
-}
-
-/** Whether the Apple Music style is active, used to select its matching icons. */
-val LocalAppleMusicUi = staticCompositionLocalOf { false }
 
 /**
  * Draws a glass surface from [LocalAppBackdrop], applying configured blur,

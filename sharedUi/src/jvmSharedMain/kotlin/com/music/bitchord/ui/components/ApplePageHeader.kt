@@ -558,13 +558,6 @@ fun AppleLiveBadge(modifier: Modifier = Modifier) {
     )
 }
 
-/** Whether [AppleMotionArtwork] would play [url] here, under the current setting. */
-@Composable
-fun appleMotionPlays(url: String?, prominent: Boolean = false, appleAnimates: Boolean = false): Boolean {
-    val mode by PlayerPlatform.host.settings.animatedArtwork.collectAsStateWithLifecycle()
-    return !url.isNullOrBlank() && mode.playsInList(prominent, appleAnimates)
-}
-
 /** The chevron after a shelf's title: 6dp from the last letter and as tall as its capitals. */
 @Composable
 internal fun ShelfChevron() {

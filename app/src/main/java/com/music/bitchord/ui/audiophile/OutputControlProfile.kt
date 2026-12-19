@@ -61,15 +61,7 @@ val OutputControlProfile.showsSampleFormat: Boolean
     get() = this == OutputControlProfile.WIRED_HEADSET ||
         this == OutputControlProfile.USB_DAC
 
-val OutputControlProfile.showsFloat32Switch: Boolean
-    get() = this == OutputControlProfile.SPEAKER ||
-        this == OutputControlProfile.BLUETOOTH ||
-        this == OutputControlProfile.OTHER
-
 val OutputControlProfile.showsBufferAndDelay: Boolean
-    get() = this != OutputControlProfile.CHROMECAST
-
-val OutputControlProfile.showsProcessing: Boolean
     get() = this != OutputControlProfile.CHROMECAST
 
 val OutputControlProfile.showsEqualizerPreset: Boolean
@@ -83,10 +75,6 @@ val OutputControlProfile.showsUsbHardware: Boolean
 
 val OutputControlProfile.showsDsdControls: Boolean
     get() = this == OutputControlProfile.USB_DAC
-
-/** The set of drivers that must never appear on this page. */
-fun OutputControlProfile.forbiddenDrivers(): Set<OutputDriver> =
-    OutputDriver.entries.toSet() - allowedDrivers.toSet()
 
 fun OutputControlProfile.allowsDriver(driver: OutputDriver): Boolean =
     driver in allowedDrivers

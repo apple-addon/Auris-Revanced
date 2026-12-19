@@ -16,9 +16,6 @@ object AppleTokens {
     /** `dynamic_grid_item_spacing_gutter` — the gap between grid cells. */
     val GridGutter = 10.dp
 
-    /** `dynamic_grid_peek` — how much of the next cell shows at the edge. */
-    val GridPeek = 36.dp
-
     /** `grid_bottom_padding` — the breathing room under a grid. */
     val GridBottomPadding = 12.dp
 
@@ -30,9 +27,6 @@ object AppleTokens {
 
     /** `corner_radius_l` — sheets and large surfaces. */
     val CornerLarge = 10.dp
-
-    /** `corner_radius_xl` — hero art. */
-    val CornerHero = 14.dp
 
     /** `radio_live_tile_corner_radius` — live station tiles. */
     val LiveTileRadius = 20.dp
@@ -141,9 +135,4 @@ object AppleTokens {
     /** `Headline` — the size Apple labels a tile with. */
     val TileLabelSize = 17.sp
 
-    /** `search_filter_height` — the filter pills above results. */
-    val SearchFilterHeight = 42.dp
-
-    /** `search_filter_margin_bottom`. */
-    val SearchFilterGap = 6.dp
 }

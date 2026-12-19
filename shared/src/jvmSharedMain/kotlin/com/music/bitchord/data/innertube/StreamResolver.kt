@@ -286,19 +286,6 @@ object StreamResolver {
     private val loudness = ConcurrentHashMap<String, Double>()
 
     /**
-     * YouTube's own normalization figure for [videoId], or null when it has
-     * never resolved or never carried one.
-     *
-     * Populated by [resolve] the first time a track's stream is asked for —
-     * which happens for every YouTube-queued track whether or not another
-     * source ends up serving its bytes, since the YouTube walk always runs
-     * alongside a substitute lookup rather than only when one fails. So a
-     * track substituted to an addon still carries the figure its
-     * YouTube counterpart resolved.
-     */
-    fun loudnessDbFor(videoId: String): Double? = loudness[videoId]
-
-    /**
      * A track this app cannot play, for a reason that will read the same in ten
      * seconds — an age gate no session gets past, a takedown, a region block.
      *
@@ -672,14 +659,6 @@ object StreamResolver {
         }
 
     // ---- Format selection ---------------------------------------------------
-
-    /**
-     * Highest stream at or under the ceiling set for the connection in use; if
-     * everything is above it (e.g. Low on a track that only has 130kbps+), take
-     * the cheapest available rather than failing.
-     */
-    private fun <T> pickForQuality(candidates: List<Pair<Int, T>>): T? =
-        underCeiling(candidates, maxKbps())
 
     /**
      * Highest of [candidates] at or under [maxKbps]; if everything is above it

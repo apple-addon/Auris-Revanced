@@ -56,8 +56,6 @@ data class AppLoginSession(
     val sessionToken: String = "",
     val lastCheckedAt: Long = 0L,
 ) {
-    val loginProvider: LoginProvider
-        get() = LoginProvider.fromId(provider) ?: LoginProvider.GOOGLE
 }
 
 /** A parsed `auris://auth/callback?...` result waiting for exchange. */

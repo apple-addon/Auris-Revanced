@@ -30,11 +30,4 @@ enum class PcmEncoding(
         return bytesPerSample * channelCount
     }
 
-    /**
-     * Number of bytes required to store [frames] audio frames across [channelCount] channels.
-     */
-    fun totalBytes(frames: Int, channelCount: Int): Int {
-        require(frames >= 0) { "frames must be non-negative: $frames" }
-        return frames * bytesPerFrame(channelCount)
-    }
 }

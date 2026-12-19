@@ -94,9 +94,6 @@ private const val DESTINATION_TIMEOUT_MS = 600L
 /** How long a landed picture takes to dissolve into the page's own sleeve underneath it. */
 private const val LAND_DISSOLVE_MS = 160
 
-/** How long the card's own cover takes to come back when the flight returns. */
-private const val RETURN_DISSOLVE_MS = 140
-
 /** Peak drop shadow on the travelling picture, reached at the middle of the flight. */
 private const val LIFT_SHADOW_DP = 22
 
@@ -215,13 +212,6 @@ private object ArtworkFlight {
         if (current.destination != destination) return 1f
         if (current.returning) return if (airborne) 0f else 1f
         return if (current.token != null && current.destinationRect != null) 0f else 1f
-    }
-
-    fun visibleShare(rect: Rect): Float {
-        if (rect.isEmpty || host.isEmpty) return 1f
-        val overlap = rect.intersect(host)
-        if (overlap.isEmpty) return 0f
-        return (overlap.width * overlap.height) / (rect.width * rect.height)
     }
 
     fun start(destination: String?, token: Any) {
@@ -374,18 +364,6 @@ fun Modifier.artworkArrival(
                 current.destinationWash = wash
             }
         }
-}
-
-/** The area the flight happens in, with the travelling picture over it. */
-@Composable
-fun ArtworkFlightHost(
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    Box(modifier) {
-        content()
-        ArtworkFlightLayer()
-    }
 }
 
 /**

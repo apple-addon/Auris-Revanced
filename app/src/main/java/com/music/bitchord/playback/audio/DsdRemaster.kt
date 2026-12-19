@@ -37,7 +37,6 @@ data class DsdRemasterPlan(
     fun lower(): DsdRemasterPlan? = if (multiple > 64) copy(multiple = multiple / 2) else null
 
     companion object {
-        val MULTIPLES = listOf(64, 128, 256, 512)
 
         fun is48kFamily(rateHz: Int): Boolean = rateHz % 8_000 == 0 && rateHz % 11_025 != 0
 
@@ -81,7 +80,6 @@ internal class DsdRemasterStage(val plan: DsdRemasterPlan, private val channels:
     private var dsdBytes = ByteArray(0)
 
     val ok: Boolean get() = handle != 0L
-    val loopResets: Long get() = if (handle != 0L) AurisDspNative.nativeDsdLoopResets(handle) else 0L
 
     fun reset() {
         if (handle != 0L) AurisDspNative.nativeDsdReset(handle)

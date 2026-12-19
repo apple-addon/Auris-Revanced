@@ -274,51 +274,6 @@ private fun activeLine(profile: OutputDeviceProfile): String? {
 }
 
 @Composable
-private fun AudioOutputRouteSummary(
-    route: AudioOutputRouteState,
-    selectedDriver: OutputDriver,
-    navigation: AudiophileNavigationCallbacks,
-    callbacks: OutputSettingsCallbacks,
-) {
-    AudiophileSection(
-        title = if (route.id == AudioOutputRouteId.CHROMECAST) {
-            route.id.label
-        } else {
-            outputRouteDriverLabel(route, selectedDriver)
-        },
-    ) {
-        if (route.id == AudioOutputRouteId.CHROMECAST) {
-            AudiophileSwitchRow(
-                label = "Use ${route.id.label}",
-                subtitle = "Independent Cast route; does not change the local output driver.",
-                checked = route.enabled,
-                enabled = route.available,
-                onCheckedChange = callbacks.onChromecastEnabledChange,
-            )
-        } else {
-            AudiophileSelectionRow(
-                label = "Use ${outputRouteDriverLabel(route, selectedDriver)}",
-                subtitle = outputRouteDriverDescription(route, selectedDriver),
-                selected = route.enabled,
-                enabled = route.available,
-                onSelect = { callbacks.onRouteSelected(route.id) },
-            )
-        }
-        AudiophileBadges(listOf(outputStatusBadge(route.status)))
-        if (route.statusDetail.isNotBlank()) {
-            AudiophileValueRow(label = "Status", value = route.statusDetail)
-        }
-        AudiophileNavigationRow(
-            title = "Configure ${route.id.label}",
-            subtitle = "Independent settings for every output device",
-            value = "${route.pageProfiles.count(OutputDeviceProfile::enabled)} of ${route.pageProfiles.size} devices",
-            enabled = route.available,
-            onClick = { navigation.onOpenOutputRoute(route.id) },
-        )
-    }
-}
-
-@Composable
 fun AudioOutputRouteSettingsPage(
     route: AudioOutputRouteState,
     selectedDriver: OutputDriver,
@@ -442,19 +397,6 @@ private fun outputRouteDriverLabel(
     selectedDriver.label
 } else {
     route.id.label
-}
-
-private fun outputRouteDriverDescription(
-    route: AudioOutputRouteState,
-    selectedDriver: OutputDriver,
-): String = if (
-    route.id == AudioOutputRouteId.USB_EXCLUSIVE &&
-    route.enabled &&
-    selectedDriver == OutputDriver.USB_SYSTEM_BIT_PERFECT
-) {
-    "Android system direct USB output; userspace USB Exclusive is not active."
-} else {
-    route.id.description
 }
 
 internal fun outputStatusBadge(status: OutputConnectionStatus): AudioStatusBadge = AudioStatusBadge(

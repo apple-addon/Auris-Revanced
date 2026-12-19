@@ -3481,37 +3481,6 @@ object AudioCache {
     }
 
     /**
-     * True once every byte of [uri]'s rendition is on disk.
-     *
-     * Automix's analyzer needs this before it can safely decode a track: a
-     * partially fetched file may not even have a parsable container, and
-     * analysing the head of a track whose tail hasn't arrived would produce a
-     * grid for audio the listener will never reach through that transition.
-     *
-     * Reads the content length Media3 already recorded against this cache key
-     * (from the upstream response, the first time anything read this rendition)
-     * rather than re-deriving it per source type — unlike [cacheWholeOnce],
-     * which only knows how to ask [StreamResolver] for a YouTube videoId's
-     * length, this works for anything that has ever been opened through
-     * [cacheFactory], YouTube or not.
-     */
-    fun isFullyCached(uri: Uri): Boolean {
-        val contentLength = contentLengthOf(uri)
-        if (contentLength <= 0) return false
-        // [Cache.getCachedLength], not [Cache.getCachedBytes]. The latter counts
-        // every cached byte in the span *however it is scattered*, so a
-        // rendition with holes in it — which is the normal result of seeking
-        // around a track while read-ahead fills the rest in behind you — reports
-        // the same total as a complete one. The decoder does not skip holes: it
-        // stops at the first, and the analyzer then reads the entire missing
-        // remainder as trailing silence and places the mix-out anchor there.
-        // That is how a four-minute track came to be analysed as ending at
-        // 61 seconds and transitioned out of at 56. Contiguous-from-zero is what
-        // "fully cached" was always meant to mean.
-        return cachedPrefixBytes(uri) >= contentLength
-    }
-
-    /**
      * The full size of [uri]'s rendition in bytes, or 0 when it isn't known yet.
      *
      * Read from the content metadata Media3 recorded from the upstream response
@@ -3727,42 +3696,6 @@ object AudioCache {
      */
     fun dataSourceForKey(uri: Uri, cacheKey: String): MediaDataSource =
         renditionDataSource(uri, Rendition(cacheKey, contentLength = 0L, cachedPrefix = 0L))
-
-    /**
-     * A random-access reader over [uri]'s cached bytes, for the analyzer to hand
-     * to [android.media.MediaExtractor]. Null when the rendition isn't fully
-     * cached yet — analysis always treats that as "not ready" rather than
-     * reading a partial file.
-     *
-     * The returned source only ever reads from disk: its upstream throws if
-     * touched at all, which should never happen once [isFullyCached] is true.
-     * Callers must [MediaDataSource.close] it.
-     */
-    fun mediaDataSource(uri: Uri): MediaDataSource? {
-        if (!isFullyCached(uri)) return null
-        return CacheMediaDataSource(cacheFactory(NoUpstream).createDataSource(), uri)
-    }
-
-    /**
-     * The same reader over a rendition that is still downloading, for Smart
-     * Fade's head-only pass.
-     *
-     * Nothing here truncates explicitly: a read into a region that hasn't
-     * arrived reaches [NoUpstream], which throws, and [CacheMediaDataSource]
-     * turns that into an end-of-stream. So a partially cached rendition presents
-     * itself to [android.media.MediaExtractor] as a short file that stops where
-     * the cache does, which is exactly what a head-only decode wants. Its
-     * declared size is still the real one, so a container whose header describes
-     * the whole track parses normally.
-     *
-     * Callers must check [cachedPrefixBytes] first — this only refuses the case
-     * where the rendition has no beginning on disk at all. Callers must
-     * [MediaDataSource.close] it.
-     */
-    fun headMediaDataSource(uri: Uri): MediaDataSource? {
-        if (cachedPrefixBytes(uri) <= 0L) return null
-        return CacheMediaDataSource(cacheFactory(NoUpstream).createDataSource(), uri)
-    }
 
     /**
      * Never fetches. For a fully cached rendition nothing should reach this; for

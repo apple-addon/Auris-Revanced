@@ -31,9 +31,4 @@ data class ProviderAxes(
             ProviderAxis.SOURCE -> copy(source = provider)
         }
 
-    /** Whether every axis points at Apple Music. */
-    val allApple: Boolean
-        get() = ui == MusicProvider.APPLE &&
-            recommendation == MusicProvider.APPLE &&
-            source == MusicProvider.APPLE
 }

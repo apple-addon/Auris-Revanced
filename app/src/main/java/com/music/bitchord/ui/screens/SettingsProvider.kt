@@ -180,67 +180,6 @@ internal fun openAppleAddonWebsite(context: android.content.Context) {
 }
 
 /**
- * The note under a missing Apple addon prompt, with "click here" as a link to
- * the website. Only those words react to a tap.
- */
-@Composable
-internal fun AppleAddonNeededNote(
-    modifier: Modifier = Modifier,
-    text: String = stringResource(R.string.provider_apple_addon_needed),
-) {
-    val link = stringResource(R.string.provider_apple_addon_needed_link)
-    val linkColor = MaterialTheme.colorScheme.primary
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val styled = androidx.compose.runtime.remember(text, link, linkColor, context) {
-        buildAnnotatedString {
-            val at = text.indexOf(link)
-            if (at < 0) {
-                append(text)
-            } else {
-                append(text.substring(0, at))
-                pushLink(
-                    LinkAnnotation.Clickable(
-                        tag = "apple-addon",
-                        styles = TextLinkStyles(
-                            SpanStyle(
-                                color = linkColor,
-                                textDecoration = TextDecoration.Underline,
-                            ),
-                        ),
-                        linkInteractionListener = { openAppleAddonWebsite(context) },
-                    ),
-                )
-                append(link)
-                pop()
-                append(text.substring(at + link.length))
-            }
-        }
-    }
-    Text(
-        text = styled,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier,
-    )
-}
-
-/** Beside a locked Apple option: opens Sources, where an addon is added. */
-@Composable
-internal fun AddAddonButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Text(
-        text = stringResource(R.string.provider_add_addon),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
-        modifier = modifier
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-    )
-}
-
-/**
  * One axis's row: the provider it points at, and a tap that changes it.
  *
  * The picker is a sheet rather than a dropdown because the three providers

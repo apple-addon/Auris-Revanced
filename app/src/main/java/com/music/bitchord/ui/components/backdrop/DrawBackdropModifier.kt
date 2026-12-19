@@ -57,47 +57,6 @@ private val DefaultShadow = { Shadow.Default }
 private val DefaultOnDrawBackdrop: DrawScope.(DrawScope.() -> Unit) -> Unit = { it() }
 private val NeverFrozen: () -> Boolean = { false }
 
-fun Modifier.drawPlainBackdrop(
-    backdrop: Backdrop,
-    shape: () -> Shape,
-    effects: BackdropEffectScope.() -> Unit,
-    layerBlock: (GraphicsLayerScope.() -> Unit)? = null,
-    exportedBackdrop: LayerBackdrop? = null,
-    onDrawBehind: (DrawScope.() -> Unit)? = null,
-    onDrawBackdrop: DrawScope.(drawBackdrop: DrawScope.() -> Unit) -> Unit = DefaultOnDrawBackdrop,
-    onDrawSurface: (DrawScope.() -> Unit)? = null,
-    onDrawFront: (DrawScope.() -> Unit)? = null,
-    // Capture at a lower resolution to reduce effect cost; scale pixel-sized effects by the same factor.
-    backdropScale: Float = 1f,
-    // Reuse the last capture while the surface moves during a transition.
-    frozen: () -> Boolean = NeverFrozen
-): Modifier {
-    val shapeProvider = ShapeProvider(shape)
-    return this
-        .then(
-            if (layerBlock != null) {
-                Modifier.graphicsLayer(layerBlock)
-            } else {
-                Modifier
-            }
-        )
-        .then(
-            DrawBackdropElement(
-                backdrop = backdrop,
-                shapeProvider = shapeProvider,
-                effects = effects,
-                layerBlock = layerBlock,
-                exportedBackdrop = exportedBackdrop,
-                onDrawBehind = onDrawBehind,
-                onDrawBackdrop = onDrawBackdrop,
-                onDrawSurface = onDrawSurface,
-                onDrawFront = onDrawFront,
-                backdropScale = backdropScale.coerceIn(0.05f, 1f),
-                frozen = frozen
-            )
-        )
-}
-
 fun Modifier.drawBackdrop(
     backdrop: Backdrop,
     shape: () -> Shape,

@@ -81,15 +81,4 @@ object ReferenceEngineLoader {
         }
     }
 
-    /** One line for the playback log: the driver actually carrying audio. */
-    fun telemetrySummary(): String {
-        val driver = mutableStatus.value.driverTelemetry
-        val mode = if (AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT) {
-            "BIT PERFECT"
-        } else {
-            "APP DSP"
-        }
-        return if (driver == null) mode else "$mode · ${driver.driver} ${driver.sharing}" +
-            (driver.detail?.let { " · $it" } ?: "")
-    }
 }

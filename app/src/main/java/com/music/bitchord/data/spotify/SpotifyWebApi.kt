@@ -62,10 +62,6 @@ internal object SpotifyWebApi {
 
     // -- catalogue, signed in or out ---------------------------------------
 
-    /** Spotify's own "Made for you"-style editorial list, newest first. */
-    suspend fun featuredPlaylists(limit: Int = 20): List<SpotifyCollection> =
-        playlistsFrom("browse/featured-playlists", limit).orEmpty()
-
     /** New albums and singles. */
     suspend fun newReleases(limit: Int = 20): List<SpotifyCollection> {
         val body = get("browse/new-releases", listOf("limit" to limit.toString()), Identity.ANY) ?: return emptyList()
@@ -91,17 +87,9 @@ internal object SpotifyWebApi {
         }
     }
 
-    /** A category's playlists — the row a category tile opens. */
-    suspend fun categoryPlaylists(categoryId: String, limit: Int = 20): List<SpotifyCollection> =
-        playlistsFrom("browse/categories/$categoryId/playlists", limit).orEmpty()
-
     /** A playlist's tracks, however many the caller asks for. */
     suspend fun playlistTracks(playlistId: String, limit: Int = 50): List<SpotifyTrack> =
         tracksFrom("playlists/$playlistId/tracks", limit)
-
-    /** An album's tracks. */
-    suspend fun albumTracks(albumId: String, limit: Int = 50): List<SpotifyTrack> =
-        tracksFrom("albums/$albumId/tracks", limit)
 
     /** Track search, for a provider-scoped search screen. */
     suspend fun searchTracks(query: String, limit: Int = 20): List<SpotifyTrack> {
@@ -165,10 +153,6 @@ internal object SpotifyWebApi {
         false
     }
 
-    /** The listener's own playlists. Null when nobody is signed in. */
-    suspend fun myPlaylists(limit: Int = 20): List<SpotifyCollection>? =
-        playlistsFrom("me/playlists", limit, Identity.USER)
-
     /** What the listener has played lately, most recent first. */
     suspend fun recentlyPlayed(limit: Int = 20): List<SpotifyTrack>? {
         val body = get("me/player/recently-played", listOf("limit" to limit.toString()), Identity.USER)
@@ -195,15 +179,6 @@ internal object SpotifyWebApi {
     }
 
     // -- plumbing ----------------------------------------------------------
-
-    private suspend fun playlistsFrom(
-        path: String,
-        limit: Int,
-        identity: Identity = Identity.ANY,
-    ): List<SpotifyCollection>? {
-        val body = get(path, listOf("limit" to limit.toString()), identity) ?: return null
-        return albums(body["playlists"]?.jsonObject ?: return emptyList())
-    }
 
     private fun albums(container: JsonObject): List<SpotifyCollection> {
         val items = container["items"]?.jsonArray ?: return emptyList()

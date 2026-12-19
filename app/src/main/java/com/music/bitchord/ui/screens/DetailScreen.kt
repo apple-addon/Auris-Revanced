@@ -231,10 +231,6 @@ private const val SLEEVE_RATIO = 0.92f
 /** Apple's wide 1.56 editorial header for an opened album or playlist. */
 private const val COLLECTION_HERO_RATIO = 1.56f
 
-/** The sleeve on a release page, as a fraction of the page width. */
-private const val SLEEVE_FRACTION = 0.80f
-
-private val SLEEVE_SHAPE = RoundedCornerShape(12.dp)
 private val PILL_SHAPE = RoundedCornerShape(12.dp)
 
 /**

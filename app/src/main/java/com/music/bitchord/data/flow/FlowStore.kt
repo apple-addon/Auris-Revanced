@@ -214,13 +214,6 @@ object FlowStore {
         if (this::prefs.isInitialized) prefs.edit().putStringSet(KEY_BANNED, _bannedIds.value).apply()
     }
 
-    fun isBanned(videoId: String): Boolean = videoId in _bannedIds.value
-
-    fun clearBans() {
-        _bannedIds.value = emptySet()
-        if (this::prefs.isInitialized) prefs.edit().remove(KEY_BANNED).apply()
-    }
-
     /**
      * Record a skip: counts toward demotion/exclusion in [FlowEngine].
      * Call only for user-initiated skips (<30s into the track or Next tap),

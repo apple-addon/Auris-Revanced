@@ -439,7 +439,6 @@ class UacFeatureVolume(
         const val MUTE_WVALUE = 0x0100
         const val TIMEOUT_MS = 80
         const val VERIFY_SLEEP_MS = 8L
-        const val MUTE = 0x8000
         /** The mute sentinel as it reads back: a signed 16-bit value. */
         private const val MUTE_RAW = -32768
         const val DEFAULT_MIN_RAW = -15872 // -62.0 dB in 1/256 dB units

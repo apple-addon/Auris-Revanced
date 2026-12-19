@@ -413,7 +413,6 @@ fun SetupWizard(
 private enum class SignIn { YOUTUBE, SPOTIFY }
 
 private const val SHEET_AFTER_BONES_MS = 220L
-private const val RESTART_GRACE_MS = 350L
 private const val DEMO_QUERY = "hits"
 
 private const val NAME_STEP = 0

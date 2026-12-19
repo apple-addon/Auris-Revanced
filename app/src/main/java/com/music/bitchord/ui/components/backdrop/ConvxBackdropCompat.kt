@@ -27,25 +27,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.compositionLocalOf
 
 /**
- * Mirrors Convx's `ui.utils.isMorphClosing` flag.
- *
- * Set true while a navigation transition is *closing* (popping) rather than
- * pushing, so backdrop layers captured during the transition are frozen in the
- * right state. Convx drives this from its nav host; BitChord's shells do not
- * currently drive it, so it simply stays false and the engine degrades to
- * live sampling.
- */
-private var isMorphClosing by mutableStateOf(false)
-
-/** See [lastNavWasPop]. Call with `true` from a nav transition's pop path. */
-fun markNavTransitionIsPop(isPop: Boolean) {
-    isMorphClosing = isPop
-}
-
-/** See [markNavTransitionIsPop]. Mirrors Convx's `ui.utils.lastNavWasPop`. */
-fun lastNavWasPop(): Boolean = isMorphClosing
-
-/**
  * Background colour of whatever sits behind the glass, used by the engine to
  * derive a plausible ambient tint when no artwork-derived tint is available.
  *

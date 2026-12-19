@@ -45,39 +45,14 @@ object GlassTintTokens {
     const val PluckAlphaHeroDark = 0.48f
     const val PluckAlphaHeroLight = 0.55f
 
-    // §2 & §5B. Border / Stroke Tokens
-    val BorderDark = Color(0xFFFFFFFF).copy(alpha = 0.12f) // rgba(255, 255, 255, 0.12), 1pt hairline
-    val BorderLight = Color(0xFF000000).copy(alpha = 0.08f) // rgba(0, 0, 0, 0.08), 1pt hairline
 
     // §4.1 & §5B. Dim Opacity Values (Used in dark mode)
     const val IconDimOpacity = 0.85f
     const val TitleDimOpacity = 0.92f
     const val UnselectedTabLabelOpacity = 0.75f
     const val SelectedTabLabelOpacity = 0.92f
-    const val DragHandleOpacity = 0.30f
-    const val SecondaryLabelAlpha = 0.60f
 
-    // Per-theme glass defaults.
-    val DefaultSurfaceDark = Color(0xFF171717)
-    const val DefaultSurfaceOpacityDark = 0.50f
-    val DefaultPuckDark = Color(0xFF2E2E2E)
-    const val DefaultPuckOpacityDark = 0.80f
-    val DefaultHighlightDark = Color(0xFFE8E8E8)
-    const val DefaultHighlightOpacityDark = 0.33f
-    val DefaultSurfaceLight = Color(0xFFFBFBFB)
-    const val DefaultSurfaceOpacityLight = 0.40f
-    val DefaultPuckLight = Color(0xFFD1D1D1)
-    const val DefaultPuckOpacityLight = 0.67f
-    val DefaultHighlightLight = Color.White
-    const val DefaultHighlightOpacityLight = 0.60f
 
-    // Nav-bar glass physics (Q16) vs all other glass (Q17).
-    const val NavVibrancy = 2.0f
-    const val NavBlurDp = 3f
-    const val NavLensHeight = 0.60f
-    const val NavLensAmount = 0.69f
-    const val OtherLensHeight = 0.35f
-    const val OtherLensAmount = 0.40f
 
     // §2 & §5B. Base Surface Opacities
     /**
@@ -91,30 +66,11 @@ object GlassTintTokens {
     const val BaseSurfaceOpacityDark = 0.60f
     const val BaseSurfaceOpacityLight = 0.40f // spec default
 
-    const val NavPillFillOpacityDark = 0.55f
-    const val NavPillFillOpacityLight = 0.68f
 
-    const val SearchFieldFillOpacityDark = 0.60f
-    const val SearchFieldFillOpacityLight = 0.72f
 
-    const val PillSelectedFillOpacityDark = 0.70f
-    const val PillSelectedFillOpacityLight = 0.80f
 
-    // §2 & §5B. Blur Radii
-    val NavBarBlurDark: Dp = 3.dp
-    val NavBarBlurLight: Dp = 3.dp
-    val TabBarBlurDark: Dp = 3.dp
-    val TabBarBlurLight: Dp = 3.dp
-    val SheetBlurDark: Dp = 14.dp
-    val SheetBlurLight: Dp = 12.dp
 
-    // §2 & §5B. Saturation Boost Multipliers
-    const val NavBarSaturationDark = 1.70f // 170%
-    const val NavBarSaturationLight = 1.50f // 150%
 
-    // §2 & §5B. Shadow Colors
-    val ShadowColorDark = Color(0x59000000)  // 0 8px 24px rgba(0,0,0,0.35)
-    val ShadowColorLight = Color(0x1F000000) // 0 4px 16px rgba(0,0,0,0.12)
 
     /** Base of a live liquid-glass surface: white lift in dark (see [BaseSurfaceOpacityDark]), #F5F5F7 in light. */
     fun glassBaseColor(isDark: Boolean): Color = if (isDark) Color(0xFF0A0A0C) else SurfaceBaseLight
@@ -130,18 +86,6 @@ object GlassTintTokens {
 
     fun selectedRedColor(isDark: Boolean): Color =
         if (isDark) AccentSelectedRedDark else AccentSelectedRedLight
-
-    fun borderColor(isDark: Boolean): Color =
-        if (isDark) BorderDark else BorderLight
-
-    fun navBarBlur(isDark: Boolean): Dp =
-        if (isDark) NavBarBlurDark else NavBarBlurLight
-
-    fun tabBarBlur(isDark: Boolean): Dp =
-        if (isDark) TabBarBlurDark else TabBarBlurLight
-
-    fun navBarSaturation(isDark: Boolean): Float =
-        if (isDark) NavBarSaturationDark else NavBarSaturationLight
 
     /** Returns the specular highlight ("pluck") rim color adapted to the theme and artwork. */
     fun pluckColor(

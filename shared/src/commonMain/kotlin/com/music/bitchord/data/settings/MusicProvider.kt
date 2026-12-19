@@ -78,16 +78,6 @@ enum class MusicProvider(
     /** Whether this provider can only be read by a signed-in listener. */
     val needsSignIn: Boolean get() = this == SPOTIFY
 
-    /**
-     * Whether this provider needs an Apple Music manifest installed before it
-     * can answer anything.
-     *
-     * Apple's catalogue is not read from inside the app: it is read from an
-     * addon the listener installs, which holds the account. So "Apple" on any
-     * axis is only real once that manifest is installed and configured.
-     */
-    val needsAppleManifest: Boolean get() = this == APPLE
-
     companion object {
         /** The provider named [id], or null when it names none known. */
         fun fromId(id: String?): MusicProvider? =

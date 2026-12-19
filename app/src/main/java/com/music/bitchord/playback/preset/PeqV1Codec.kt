@@ -50,7 +50,6 @@ data class PeqPreset(
         PeqV1Codec.requireFiniteFloat(preampDb, "preamp")
     }
 
-    val preAmp: Double get() = preampDb
 }
 
 /**

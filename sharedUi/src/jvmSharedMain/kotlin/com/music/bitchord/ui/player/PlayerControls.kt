@@ -516,9 +516,6 @@ internal val QUALITY_BADGE_PAD_BELOW = 3.dp
 /** The volume bar's drawn track below the top of its touch box: (3 + 22 - 2) / 2. */
 internal val VOLUME_TRACK_INSET = 11.5.dp
 
-/** Space either side of the quality badge's word, inside its tap target. */
-internal val QUALITY_BADGE_TAP_PADDING = 16.dp
-
 /** The colour the panel draws the handoff's effect in: violet for tone, amber for a filter ride. */
 private val AUTOMIX_EQ_ACCENT = Color(0xFFC084FC)
 private val AUTOMIX_FILTER_ACCENT = Color(0xFFF5A524)
@@ -717,59 +714,8 @@ internal fun PlaybackQualityLabel(
     }
 }
 
-/**
- * How long the quality badge has to be held for the stats to open.
- *
- * A second, so that a tap — which switches the rendition — is never mistaken
- * for a hold, and so that a hold is deliberate rather than a brush on the way
- * past the badge.
- */
-private const val QUALITY_STATS_HOLD_MS = 1_000L
-
 /** The longest the badge stays dimmed for a switch that never lands. */
 private const val SWITCHING_HINT_MS = 11_000L
-
-/**
- * The badge's two gestures: a tap switches the rendition, a hold opens the
- * stats.
- *
- * Written by hand rather than with `combinedClickable`, because the platform's
- * long-press threshold is half a second — too short to tell a hold from a
- * slow tap, and the badge now has two meanings to tell apart.
- */
-@Composable
-private fun Modifier.qualityBadgeGestures(
-    onHold: () -> Unit,
-    onTap: () -> Unit,
-): Modifier {
-    // The gestures are read through remembered state, so a recomposition
-    // mid-gesture cannot leave the player answering an older question.
-    val hold by rememberUpdatedState(onHold)
-    val tap by rememberUpdatedState(onTap)
-    return pointerInput(Unit) {
-        awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false)
-            // Wait for the finger to come up.  A timeout means it was held
-            // for the whole second, which is the hold; an early release is a
-            // tap.
-            var released = false
-            try {
-                withTimeout(QUALITY_STATS_HOLD_MS) {
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Main)
-                        if (event.changes.any { it.changedToUpIgnoreConsumed() }) {
-                            released = true
-                            break
-                        }
-                    }
-                }
-            } catch (timeout: TimeoutCancellationException) {
-                released = false
-            }
-            if (released) tap() else hold()
-        }
-    }
-}
 
 
 

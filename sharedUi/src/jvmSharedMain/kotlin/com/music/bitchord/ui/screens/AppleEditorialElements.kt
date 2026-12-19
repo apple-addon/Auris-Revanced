@@ -447,44 +447,6 @@ private fun AppleRadioEditorialElementBody(
     }
 }
 
-/** A complete editorial room, kept lazy even when Apple supplies hundreds of rows. */
-fun LazyListScope.appleRoomEditorialRows(
-    element: AppleEditorialElement,
-    onItemClick: (ShelfItem, String) -> Unit,
-    onItemLongPress: ((ShelfItem) -> Unit)?,
-) {
-    item(key = "room:header:${element.id}") {
-        AppleEditorialHeading(element.title)
-    }
-    val videoRow = element.items.isNotEmpty() &&
-        element.items.all { it.editorialType.lowercase() in VIDEO_TYPES }
-    itemsIndexed(
-        items = element.items.chunked(2),
-        key = { index, row -> "room:row:${element.id}:$index:${row.first().browseId ?: row.first().title}" },
-    ) { _, row ->
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = PAGE_GUTTER, vertical = 7.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            row.forEach { item ->
-                AppleEditorialCard(
-                    item = item,
-                    shelfTitle = element.title,
-                    onItemClick = onItemClick,
-                    onItemLongPress = onItemLongPress,
-                    // Rooms mix square albums/playlists with 16:9 videos and
-                    // interviews; only the video row gets the wide crop.
-                    videoCard = videoRow,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            if (row.size == 1) Spacer(Modifier.weight(1f))
-        }
-    }
-}
-
 @Composable
 private fun AppleEditorialHeader(
     element: AppleEditorialElement,

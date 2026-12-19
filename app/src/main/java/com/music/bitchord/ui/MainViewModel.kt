@@ -2715,7 +2715,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val channels: StateFlow<List<AccountChannel>> = _channels.asStateFlow()
 
     private val _channelsLoading = MutableStateFlow(false)
-    val channelsLoading: StateFlow<Boolean> = _channelsLoading.asStateFlow()
 
     /**
      * The chosen channel's [AccountChannel.key], or null while the app is
@@ -2724,7 +2723,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _selectedChannelKey = MutableStateFlow(
         authStore.activeSession?.activeProfileId ?: authStore.channelPageId ?: authStore.channelDataSyncId,
     )
-    val selectedChannelKey: StateFlow<String?> = _selectedChannelKey.asStateFlow()
 
     private val _selectedChannelName = MutableStateFlow(
         authStore.activeSession?.profiles?.firstOrNull { it.profileId == authStore.activeProfileId }?.name
@@ -5019,16 +5017,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
     )
 
-    /**
-     * Fetches Explore once, the first time a tab that shows it becomes
-     * visible. A later failure is left to the page's own Retry rather than
-     * re-fetched on every tab switch.
-     */
-    fun ensureExploreLoaded() {
-        if (exploreRequested) return
-        loadExplore()
-    }
-
     private var exploreRequested = false
 
     private suspend fun fetchExplore() {
@@ -5831,71 +5819,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * real artwork and metadata instead of raw text.
      */
     fun recordEntity(entity: SearchHistoryEntity) = SearchHistory.record(entity)
-
-    /**
-     * Records a track entity from a search hit.
-     * Checks _typeaheadResults first (live media while typing), then _results
-     * (committed search). Falls back to recording the raw query if no song data
-     * is available.
-     */
-    fun recordSearch() {
-        val q = _query.value.trim()
-        if (q.isEmpty()) return
-        // Prefer typeahead results — they are live and always available while typing.
-        val fromTypeahead = _typeaheadResults.value.firstOrNull {
-            it is SearchResult.TopTrack || it is SearchResult.Track
-        }
-        if (fromTypeahead is SearchResult.Track) {
-            recordEntity(SearchHistoryEntity(
-                id = fromTypeahead.song.videoId,
-                title = fromTypeahead.song.title,
-                subtitle = listOfNotNull(fromTypeahead.song.artist).joinToString(" · "),
-                artworkUrl = fromTypeahead.song.thumbnailUrl,
-                entityType = EntityType.TRACK,
-            ))
-            return
-        }
-        if (fromTypeahead is SearchResult.TopTrack) {
-            recordEntity(SearchHistoryEntity(
-                id = fromTypeahead.song.videoId,
-                title = fromTypeahead.song.title,
-                subtitle = listOfNotNull(fromTypeahead.song.artist).joinToString(" · "),
-                artworkUrl = fromTypeahead.song.thumbnailUrl,
-                entityType = EntityType.TRACK,
-            ))
-            return
-        }
-        // Fall back to committed search results.
-        val topResult = (_results.value as? UiState.Success)?.data?.firstOrNull {
-            it is SearchResult.TopTrack || it is SearchResult.Track
-        }
-        if (topResult is SearchResult.Track) {
-            recordEntity(SearchHistoryEntity(
-                id = topResult.song.videoId,
-                title = topResult.song.title,
-                subtitle = listOfNotNull(topResult.song.artist).joinToString(" · "),
-                artworkUrl = topResult.song.thumbnailUrl,
-                entityType = EntityType.TRACK,
-            ))
-        } else if (topResult is SearchResult.TopTrack) {
-            recordEntity(SearchHistoryEntity(
-                id = topResult.song.videoId,
-                title = topResult.song.title,
-                subtitle = listOfNotNull(topResult.song.artist).joinToString(" · "),
-                artworkUrl = topResult.song.thumbnailUrl,
-                entityType = EntityType.TRACK,
-            ))
-        } else {
-            // Fallback: record as a raw-text entity for backwards compatibility
-            recordEntity(SearchHistoryEntity(
-                id = "q:$q",
-                title = q,
-                subtitle = "",
-                artworkUrl = null,
-                entityType = EntityType.QUERY,
-            ))
-        }
-    }
 
     /**
      * Runs a term the user picked out of a list rather than typed — a recent
@@ -6911,63 +6834,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * The enabled non-YouTube sources, asked at the same time and returned
-     * split at YouTube's own place in the order.
-     *
-     * The split is what makes the Sources screen's ordering visible where it
-     * matters most. A library server ranked above YouTube puts its own copies
-     * at the top of the results — which is the whole point of ranking it there —
-     * and one ranked below appears under them instead.
-     *
-     * Only the Songs filter fans out: albums, artists and playlists are
-     * browse-shaped, and [MusicSource] deliberately answers for tracks only.
-     *
-     * Asked of the playback list rather than every enabled source, so a result
-     * offered here is one this connection's ceiling would actually let play —
-     * a row that can only be tapped into a YouTube stream is a lie about where
-     * the track is coming from.
-     */
-    private suspend fun sourceResults(
-        query: String,
-        filter: SearchFilter,
-    ): Pair<List<SearchResult>, List<SearchResult>> = coroutineScope {
-        if (filter != SearchFilter.SONGS) return@coroutineScope emptyList<SearchResult>() to emptyList()
-        val active = SourceRegistry.activeForPlayback()
-        val youtubeRank = active.indexOfFirst { it.kind == SourceKind.YOUTUBE }
-            .let { if (it < 0) active.size else it }
-
-        // The Apple Music addon's rows belong to Apple's catalogue, which is
-        // only part of the Spotify + Apple and Apple Music combinations; in
-        // the others it only plays songs found elsewhere (2026-12-15, user).
-        val appleAllowedHere = AppSettings.appleSourceSelected
-        val answers = active
-            .filter { it.kind != SourceKind.YOUTUBE }
-            .filter { source ->
-                appleAllowedHere ||
-                    com.music.bitchord.data.apple.AppleManifestLocator.isAppleConfig(source.configId).not()
-            }
-            .map { source ->
-                source to async {
-                    // Per-source, so one slow or unreachable server delays the
-                    // results by at most this much rather than for as long as
-                    // its socket takes to give up.
-                    runCatching {
-                        withTimeout(SOURCE_SEARCH_TIMEOUT_MS) { source.search(query, SOURCE_SEARCH_LIMIT) }
-                    }.getOrDefault(emptyList())
-                }
-            }
-
-        val above = mutableListOf<SearchResult>()
-        val below = mutableListOf<SearchResult>()
-        answers.forEach { (source, job) ->
-            val rows = job.await().map { SearchResult.Track(it) }
-            val rank = active.indexOfFirst { it.configId == source.configId }
-            if (rank in 0 until youtubeRank) above += rows else below += rows
-        }
-        above to below
-    }
-
-    /**
      * Warms the stream URL for the top song result the instant results land,
      * not when it's tapped. [AudioCache] gives a head start to whatever's
      * already queued; a fresh search has nothing queued yet, and the top
@@ -7083,20 +6949,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
         const val SEARCH_CACHE_ENTRIES = 100
         const val SEARCH_CACHE_TRIMMED = 8
-
-        /**
-         * How long any one source gets to answer a search.
-         *
-         * Short on purpose: these run alongside the YouTube search, and their
-         * only job is to be *there* when it lands. A home server reached over
-         * a VPN that takes eight seconds has effectively not answered, and
-         * holding the whole result list for it would make search feel worse
-         * for the sake of results the user can still get by searching again.
-         */
-        const val SOURCE_SEARCH_TIMEOUT_MS = 4000L
-
-        /** Enough to be worth scrolling, short enough not to bury YouTube's own rows. */
-        const val SOURCE_SEARCH_LIMIT = 12
 
         /**
          * What a page with an empty listing says.
@@ -8397,30 +8249,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    /**
-     * Opens a parsed Apple web link inside the app when it names a page the
-     * app draws, and reports whether it did. Replay is the caller's own UI
-     * state, so it is left to the screen to open.
-     */
-    fun openAppleLink(
-        url: String?,
-        title: String = "",
-        presentation: String = "new",
-    ): Boolean = when (val target = com.music.bitchord.data.apple.parseAppleLinkTarget(url)) {
-        is com.music.bitchord.data.apple.AppleLinkTarget.Destination -> {
-            openAppleEditorialDestination(
-                destination = target.destination.copy(presentation = presentation),
-                title = title,
-            )
-            true
-        }
-        is com.music.bitchord.data.apple.AppleLinkTarget.Page -> {
-            openDetail(browseId = target.browseId, title = title)
-            true
-        }
-        com.music.bitchord.data.apple.AppleLinkTarget.Replay, null -> false
-    }
-
     fun openAppleEditorialDestination(
         destination: com.music.bitchord.data.model.AppleEditorialDestination,
         title: String,
@@ -9077,26 +8905,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             matchSpotifyTracks(browseId, tracks, ::setSongs)
         }
         spotifyPageJobs[browseId] = job
-    }
-
-    /**
-     * The songs of a Spotify page that this app can actually play.
-     *
-     * The rows that have been matched keep the id they were matched to. The
-     * rows that have not are left out: they carry no playable id of their
-     * own, and a queue that holds them is a queue that stops early.
-     *
-     * The page's own matching job is *not* waited for. It used to be, and a
-     * Play pressed in the middle of it sat silent for as long as the matcher
-     * took — half a minute on a slow connection — before the first song
-     * started. A row that has not been matched yet is queued as its own
-     * Spotify catalogue entry instead, and the player resolves it by name
-     * when it plays.
-     */
-    fun resolvedSpotifySongs(browseId: String): List<Song> {
-        val list = (_detailStack.value.firstOrNull { it.browseId == browseId }?.songs as? UiState.Success<List<Song>>)
-            ?.data.orEmpty()
-        return list.filterNot { it.isUnresolvedSpotify }
     }
 
     private fun SpotifyTrack.asPendingSong() = Song(
@@ -10026,11 +9834,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _flowLoading = MutableStateFlow(false)
     val flowLoading: StateFlow<Boolean> = _flowLoading.asStateFlow()
 
-    fun setFlowMood(mood: FlowMood) = FlowStore.setMood(mood)
-    fun setFlowDiscovery(value: Float) = FlowStore.setDiscovery(value)
-    fun setFlowMemory(value: Float) = FlowStore.setMemory(value)
-    fun toggleFlowGenre(genre: String, enabled: Boolean) = FlowStore.toggleGenre(genre, enabled)
-    fun setFlowExcludedGenres(genres: Set<String>) = FlowStore.setExcludedGenres(genres)
 
     /** Commits a batched tuner edit (mood + sliders + genres) and rebuilds once. */
     fun applyFlowConfig(

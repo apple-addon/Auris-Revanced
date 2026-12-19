@@ -404,19 +404,6 @@ object AppSettings {
         ),
     )
 
-    /**
-     * The provider on one axis.
-     *
-     * Read through this rather than through [providerAxes] where a single
-     * axis is meant: it is the only place the three are kept in step.
-     */
-    fun providerOn(axis: ProviderAxis): MusicProvider =
-        when (axis) {
-            ProviderAxis.UI -> providerAxes.value.ui
-            ProviderAxis.RECOMMENDATION -> providerAxes.value.recommendation
-            ProviderAxis.SOURCE -> providerAxes.value.source
-        }
-
     /** The provider combination the app is set to (Settings > Providers). */
     val providerCombination: ProviderCombination
         get() = ProviderCombination.of(providerAxes.value)
@@ -443,56 +430,6 @@ object AppSettings {
     }
 
     /**
-     * Keeps the old entry point for the Apple-only provider model: the look
-     * and library are always Apple Music now, so a request can only adjust
-     * which service supplies recommendations (and never moves the look or
-     * library off Apple).
-     */
-    fun setProviderCombination(combination: ProviderCombination) {
-        val current = providerAxes.value
-        val updated = ProviderAxes(
-            ui = MusicProvider.APPLE,
-            recommendation = if (combination == ProviderCombination.YOUTUBE) {
-                MusicProvider.YOUTUBE
-            } else if (combination == ProviderCombination.SPOTIFY) {
-                MusicProvider.SPOTIFY
-            } else {
-                current.recommendation
-            },
-            source = MusicProvider.APPLE,
-        )
-        if (updated != current) {
-            providerAxes.value = updated
-            persistProviderAxes(updated)
-        }
-        if (!appleOnlyCatalogue.value) {
-            appleOnlyCatalogue.value = true
-            prefs.edit().putBoolean(KEY_APPLE_ONLY_CATALOGUE, true).commit()
-        }
-    }
-
-    /** Kept for callers of the old model; the Apple look/library never leaves. */
-    fun leaveAppleCombination(): Boolean = false
-
-    /**
-     * Keeps the older single-catalogue setting in step with the look, which
-     * is what Home is drawn from.
-     *
-     * Apple is left alone: Apple's Home is read through the axes themselves.
-     */
-    private fun mirrorCatalogue(provider: MusicProvider) {
-        when (provider) {
-            MusicProvider.YOUTUBE -> if (homeProvider.value != HomeProvider.YOUTUBE) {
-                setHomeProvider(HomeProvider.YOUTUBE)
-            }
-            MusicProvider.SPOTIFY -> if (homeProvider.value != HomeProvider.SPOTIFY) {
-                setHomeProvider(HomeProvider.SPOTIFY)
-            }
-            MusicProvider.APPLE -> Unit
-        }
-    }
-
-    /**
      * Whether a choice may point at this provider.
      *
      * Apple is read through an installed Apple Music manifest, so it is only
@@ -505,14 +442,6 @@ object AppSettings {
         if (provider != MusicProvider.APPLE) return true
         return com.music.bitchord.data.apple.AppleManifestLocator.isInstalledKnown() != false
     }
-
-    /** Whether the screens wear Apple's look (the Apple Music combination). */
-    val appleUiSelected: Boolean
-        get() = providerAxes.value.ui == MusicProvider.APPLE
-
-    /** Whether Autoplay's suggestions come from Apple. */
-    val appleRecommendationSelected: Boolean
-        get() = providerAxes.value.recommendation == MusicProvider.APPLE
 
     /**
      * Whether Apple's catalogue is part of the combination: Apple search,
@@ -1452,9 +1381,6 @@ object AppSettings {
      */
     val pinnedPlaylists = MutableStateFlow<List<String>>(emptyList())
 
-    /** How many playlists [pinnedPlaylists] can hold at once. */
-    const val MAX_PINNED_PLAYLISTS = 5
-
     /**
      * Apple's Library pins: up to six pieces of music the listener keeps at
      * the top of the Library page. The reference lets any album, artist,
@@ -1483,9 +1409,6 @@ object AppSettings {
     private val applePinSerializer = ListSerializer(ShelfItem.serializer())
 
     // ── Scrobbling ──────────────────────────────────────────────────────
-
-    /** One release gate shared by the settings UI and the playback service. */
-    val scrobblingAvailable = true
 
     val lastfmEnabled = MutableStateFlow(false)
     val lastfmUsername = MutableStateFlow("")
@@ -1692,7 +1615,6 @@ object AppSettings {
         offlineModeFlow.value = value
         if (::prefs.isInitialized) prefs.edit().putBoolean(KEY_OFFLINE_MODE, value).apply()
     }
-    val streamingAvailable: StateFlow<Boolean> = streamingAvailableFlow.asStateFlow()
 
     /**
      * Fires each time a network with working internet appears after none did:
@@ -2682,33 +2604,6 @@ object AppSettings {
         prefs.edit().putString(KEY_AUTOMIX_PERFORMANCE_MODE, value.name).apply()
     }
 
-    /**
-     * Records the selected content provider.
-     *
-     * The restart that makes the change take effect is the caller's — see
-     * [com.music.bitchord.util.AppRelaunch] — because a settings write has no
-     * business killing the process behind the screen that called it.
-     */
-    fun setHomeProvider(value: HomeProvider) {
-        homeProvider.value = value
-        // Committed, not applied: the caller restarts the process as soon as
-        // this returns, and an async write that has not reached disk when the
-        // process dies is a switch that reports success and comes back on the
-        // old provider — which is exactly what it did.
-        prefs.edit().putString(KEY_HOME_PROVIDER, value.name).commit()
-    }
-
-    /**
-     * Records the engine in the preferences.
-     *
-     * The only engine is the phrase-aware one, so this writes what it is
-     * given and nothing can be moved off it.
-     */
-    fun setAutomixEngine(value: AutomixEngine) {
-        automixEngine.value = value
-        prefs.edit().putString(KEY_AUTOMIX_ENGINE, value.name).apply()
-    }
-
     fun setSeekStepSeconds(value: Int) {
         val seconds = value.coerceIn(MIN_SEEK_STEP_SECONDS, MAX_SEEK_STEP_SECONDS)
         seekStepSeconds.value = seconds
@@ -3028,24 +2923,9 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SHOW_NOW_PLAYING_LYRICS, value).apply()
     }
 
-    fun setShowNextTrackStatus(value: Boolean) {
-        showNextTrackStatus.value = value
-        prefs.edit().putBoolean(KEY_SHOW_NEXT_TRACK_STATUS, value).apply()
-    }
-
     fun setShowUpgradeBadge(value: Boolean) {
         showUpgradeBadge.value = value
         prefs.edit().putBoolean(KEY_SHOW_UPGRADE_BADGE, value).apply()
-    }
-
-    fun setShowLosslessBadge(value: Boolean) {
-        showLosslessBadge.value = value
-        prefs.edit().putBoolean(KEY_SHOW_LOSSLESS_BADGE, value).apply()
-    }
-
-    fun setShowHiResBadge(value: Boolean) {
-        showHiResBadge.value = value
-        prefs.edit().putBoolean(KEY_SHOW_HI_RES_BADGE, value).apply()
     }
 
     fun setLyricsOffsetMs(value: Int) {
@@ -3169,12 +3049,6 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_REDUCE_PLAYER_MOTION, value).apply()
     }
 
-    fun setAnimatedCanvas(value: Boolean) {
-        setAnimatedArtwork(
-            if (value) com.music.bitchord.ui.player.AnimatedArtwork.APPLE else com.music.bitchord.ui.player.AnimatedArtwork.OFF,
-        )
-    }
-
     fun setAnimatedArtwork(value: com.music.bitchord.ui.player.AnimatedArtwork) {
         animatedArtwork.value = value
         animatedCanvas.value = value != com.music.bitchord.ui.player.AnimatedArtwork.OFF
@@ -3197,11 +3071,6 @@ object AppSettings {
     fun setMotionPrefetchOverCellular(value: Boolean) {
         motionPrefetchOverCellular.value = value
         prefs.edit().putBoolean(KEY_MOTION_PREFETCH_OVER_CELLULAR, value).apply()
-    }
-
-    fun setSpotifyCanvasAutoHide(value: Boolean) {
-        spotifyCanvasAutoHide.value = value
-        prefs.edit().putBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, value).apply()
     }
 
     fun setPrioritizeSpotifyCanvas(value: Boolean) {
@@ -3229,11 +3098,6 @@ object AppSettings {
     fun setZoomOutAlbumArt(value: Boolean) {
         zoomOutAlbumArt.value = value
         prefs.edit().putBoolean(KEY_ZOOM_OUT_ALBUM_ART, value).apply()
-    }
-
-    fun setLegacyMeshGradient(value: Boolean) {
-        legacyMeshGradient.value = value
-        prefs.edit().putBoolean(KEY_LEGACY_MESH_GRADIENT, value).apply()
     }
 
     fun setApplePlayerTheme(value: Boolean) {
@@ -3276,31 +3140,6 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LASTFM_ENABLED, value).apply()
     }
 
-    fun setLastfmUsername(value: String) {
-        lastfmUsername.value = value
-        prefs.edit().putString(KEY_LASTFM_USERNAME, value).apply()
-    }
-
-    fun setLastfmSessionKey(value: String) {
-        lastfmSessionKey.value = value
-        prefs.edit().putString(KEY_LASTFM_SESSION_KEY, value).apply()
-    }
-
-    fun setLastfmApiKey(value: String) {
-        lastfmApiKey.value = value
-        prefs.edit().putString(KEY_LASTFM_API_KEY, value).apply()
-    }
-
-    fun setLastfmSecret(value: String) {
-        lastfmSecret.value = value
-        prefs.edit().putString(KEY_LASTFM_SECRET, value).apply()
-    }
-
-    fun setLastfmEndpoint(value: String) {
-        lastfmEndpoint.value = value
-        prefs.edit().putString(KEY_LASTFM_ENDPOINT, value).apply()
-    }
-
     fun setPlaylistSource(value: String) {
         playlistSource.value = value
         prefs.edit().putString(KEY_PLAYLIST_SOURCE, value).apply()
@@ -3312,26 +3151,10 @@ object AppSettings {
         SpotifyToken.invalidate()
     }
 
-    fun setLastfmScrobbleEnabled(value: Boolean) {
-        lastfmScrobbleEnabled.value = value
-        if (!value) lastfmNowPlaying.value = false
-        prefs.edit()
-            .putBoolean(KEY_LASTFM_SCROBBLE_ENABLED, value)
-            .putBoolean(KEY_LASTFM_NOW_PLAYING, if (value) lastfmNowPlaying.value else false)
-            .apply()
-    }
-
     fun setLastfmNowPlaying(value: Boolean) {
         if (!lastfmScrobbleEnabled.value && value) return
         lastfmNowPlaying.value = value
         prefs.edit().putBoolean(KEY_LASTFM_NOW_PLAYING, value).apply()
-    }
-
-    /** 32-bit float is the only precision; anything else asked for is float. */
-    @Suppress("UNUSED_PARAMETER")
-    fun setOutputPcmMode(value: OutputPcmMode) {
-        outputPcmMode.value = OutputPcmMode.FLOAT_32
-        prefs.edit().putString(KEY_OUTPUT_PCM_MODE, OutputPcmMode.FLOAT_32.name).apply()
     }
 
     /**
@@ -3649,23 +3472,6 @@ object AppSettings {
         dsdOutputMode.value = value
     }
 
-    fun setHibyFixedOutputRateHz(value: Int) {
-        val clamped = value.coerceIn(0, 768000)
-        if (::prefs.isInitialized && !prefs.edit().putInt(KEY_HIBY_FIXED_OUTPUT_RATE, clamped).commit()) return
-        hibyFixedOutputRateHz.value = clamped
-    }
-
-    fun setHibyUsbVolumeLock(value: Boolean) {
-        if (::prefs.isInitialized && !prefs.edit().putBoolean(KEY_HIBY_USB_VOLUME_LOCK, value).commit()) return
-        hibyUsbVolumeLock.value = value
-    }
-
-    fun setHibyGainCompensationDb(value: Int) {
-        val clamped = value.coerceIn(-24, 24)
-        if (::prefs.isInitialized && !prefs.edit().putInt(KEY_HIBY_GAIN_COMPENSATION, clamped).commit()) return
-        hibyGainCompensationDb.value = clamped
-    }
-
     fun setShowForUsbDacs(value: Boolean) {
         if (::prefs.isInitialized && !prefs.edit().putBoolean(KEY_SHOW_FOR_USB_DACS, value).commit()) return
         showForUsbDacs.value = value
@@ -3708,21 +3514,6 @@ object AppSettings {
     fun setLastfmPrimaryArtistOnly(value: Boolean) {
         lastfmPrimaryArtistOnly.value = value
         prefs.edit().putBoolean(KEY_LASTFM_PRIMARY_ARTIST_ONLY, value).apply()
-    }
-
-    fun setScrobbleMinDuration(value: Int) {
-        scrobbleMinDuration.value = value
-        prefs.edit().putInt(KEY_SCROBBLE_MIN_DURATION, value).apply()
-    }
-
-    fun setScrobbleDelayPercent(value: Float) {
-        scrobbleDelayPercent.value = value
-        prefs.edit().putFloat(KEY_SCROBBLE_DELAY_PERCENT, value).apply()
-    }
-
-    fun setScrobbleDelaySeconds(value: Int) {
-        scrobbleDelaySeconds.value = value
-        prefs.edit().putInt(KEY_SCROBBLE_DELAY_SECONDS, value).apply()
     }
 
     fun setListenBrainzEnabled(value: Boolean) {
@@ -4005,26 +3796,6 @@ object AppSettings {
             ?.let { saved -> LibraryViewType.entries.firstOrNull { it.name == saved } }
             ?: fallback
 
-    /**
-     * Pins or unpins [browseId], returning whether it is pinned afterwards.
-     *
-     * Pinning past [MAX_PINNED_PLAYLISTS] is refused rather than evicting the
-     * oldest pin: a silent swap would mean a playlist someone pinned on purpose
-     * disappears from the row without them ever having touched it, the moment
-     * they pin a sixth. Unpinning always succeeds.
-     */
-    fun togglePinnedPlaylist(browseId: String): Boolean {
-        val current = pinnedPlaylists.value
-        val updated = when {
-            browseId in current -> current - browseId
-            current.size >= MAX_PINNED_PLAYLISTS -> return false
-            else -> current + browseId
-        }
-        pinnedPlaylists.value = updated
-        prefs.edit().putString(KEY_PINNED_PLAYLISTS, updated.joinToString(",")).apply()
-        return browseId in updated
-    }
-
     private fun readDetailSongSorts(): Map<String, SongSort> =
         prefs.getString(KEY_DETAIL_SONG_SORTS, null)
             ?.split(",")
@@ -4092,17 +3863,11 @@ object AppSettings {
         return updated.any { it.stationId == key }
     }
 
-    fun isAppleSavedRadio(stationId: String?): Boolean =
-        stationId != null && appleSavedRadio.value.any { it.stationId == stationId }
-
     private fun readAppleSavedRadio(): List<ShelfItem> {
         val raw = prefs.getString(KEY_APPLE_SAVED_RADIO, null) ?: return emptyList()
         return runCatching { applePinJson.decodeFromString(applePinSerializer, raw) }
             .getOrDefault(emptyList())
     }
-
-    fun isAppleSavedVideo(browseId: String?): Boolean =
-        browseId != null && appleSavedVideos.value.any { it.applePinKey() == browseId }
 
     private fun readAppleSavedVideos(): List<ShelfItem> {
         val raw = prefs.getString(KEY_APPLE_SAVED_VIDEOS, null) ?: return emptyList()
@@ -4261,7 +4026,6 @@ object AppSettings {
     private const val KEY_QUALITY_DOWNLOAD = "audio_quality_download"
     private const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
     private const val KEY_EXPORT_DOWNLOADS = "export_downloads"
-    private const val KEY_LOSSLESS = "lossless_audio"
     private const val KEY_CROSSFADE = "crossfade_seconds"
     private const val KEY_SMART_FADE = "smart_fade_enabled"
     private const val KEY_SEAMLESS_QUALITY_UPGRADE = "seamless_quality_upgrade"

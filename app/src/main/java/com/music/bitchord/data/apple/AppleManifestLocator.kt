@@ -149,13 +149,6 @@ object AppleManifestLocator {
     fun isOwnHost(baseUrl: String): Boolean =
         runCatching { java.net.URI(baseUrl.trim()).host?.lowercase() }.getOrNull() in OWN_HOSTS
 
-    /**
-     * Whether an Auris addon is in the phone's list and switched on — no
-     * network, so it answers the moment one is removed.
-     */
-    fun ownAddonInstalled(configs: List<com.music.bitchord.data.sources.SourceConfig> = SourceRegistry.configs.value): Boolean =
-        configs.any { it.kind == SourceKind.ADDON && it.enabled && isOwnHost(it.baseUrl) }
-
     /** What the Apple choices may show. */
     enum class Access {
         /** No Auris addon switched on, or its server said no. Locked. */
@@ -331,25 +324,6 @@ object AppleManifestLocator {
             publish(SourceRegistry.configs.value)
             access.value == Access.READY
         }
-    }
-
-    /**
-     * Whether the addon the server confirmed is still installed and switched
-     * on — answered from the phone's own list, with no network, so a removal
-     * is seen the moment it happens.
-     */
-    fun verifiedStillInstalled(configs: List<com.music.bitchord.data.sources.SourceConfig> = SourceRegistry.configs.value): Boolean {
-        val base = verifiedBaseUrl ?: return false
-        return configs.any { it.kind == SourceKind.ADDON && it.enabled && it.baseUrl == base }
-    }
-
-    /** Called when the confirmed addon is removed or switched off. */
-    fun forgetRemoved() {
-        verifiedBaseUrl = null
-        cachedBaseUrl = null
-        cachedAt = 0L
-        lastInstalled = false
-        installed.value = false
     }
 
     /** Forgets the cached answer, so the next question asks the addons again. */
