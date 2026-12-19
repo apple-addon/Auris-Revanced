@@ -1967,11 +1967,15 @@ class PlaybackService : MediaLibraryService() {
         // server answered in 60 ms.
         val readAheadClient = Http.client.newBuilder()
             .connectionPool(okhttp3.ConnectionPool(4, 5, java.util.concurrent.TimeUnit.MINUTES))
+            .addInterceptor(ReadAheadMark)
             .build()
         val readAheadResolvingFactory = ResolvingDataSource.Factory(
             ChunkedDataSource.Factory(
                 OkHttpDataSource.Factory(com.music.bitchord.data.Rescue.over(readAheadClient)),
-                STREAM_CHUNK_BYTES,
+                // Whole, not halved: the addon takes about as long to answer
+                // 4 MiB as 2. The player keeps the small size, since a seek
+                // waits behind whatever its own connection still has coming.
+                AudioCache.CHUNK_BYTES,
             ),
             resolveStream,
         )
@@ -10745,6 +10749,12 @@ class PlaybackService : MediaLibraryService() {
             fades.seek(wrappedPlayer, positionMs)
         }
 
+        /** A step inside the playing item, through Fade on Seek like any other seek. */
+        private fun seekWithinItem(positionMs: Long) {
+            val end = wrappedPlayer.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+            fades.seek(wrappedPlayer, positionMs.coerceIn(0L, end))
+        }
+
         override fun seekBack() {
             if (locked()) return
             onUserIntent()
@@ -10752,7 +10762,7 @@ class PlaybackService : MediaLibraryService() {
                 cast.seekTo(cast.positionMs - seekBackIncrement)
                 return
             }
-            super.seekBack()
+            seekWithinItem(currentPosition - seekBackIncrement)
         }
 
         override fun seekForward() {
@@ -10762,7 +10772,7 @@ class PlaybackService : MediaLibraryService() {
                 cast.seekTo(cast.positionMs + seekForwardIncrement)
                 return
             }
-            super.seekForward()
+            seekWithinItem(currentPosition + seekForwardIncrement)
         }
 
         override fun seekToPrevious() {
@@ -10788,7 +10798,7 @@ class PlaybackService : MediaLibraryService() {
             ) return false
             val step = AppSettings.seekStepSeconds.value * 1000L
             val end = wrappedPlayer.duration.takeIf { it > 0L }?.minus(1_000L)?.coerceAtLeast(0L) ?: Long.MAX_VALUE
-            wrappedPlayer.seekTo((wrappedPlayer.currentPosition + direction * step).coerceIn(0L, end))
+            fades.seek(wrappedPlayer, (currentPosition + direction * step).coerceIn(0L, end))
             return true
         }
 

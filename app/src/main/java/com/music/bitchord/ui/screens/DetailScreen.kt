@@ -1517,6 +1517,7 @@ private fun AppleEditorialDestinationDetail(
                 AppleRoomHero(
                     imageUrl = heroUrl,
                     contentDescription = page.title,
+                    ownBanner = page.heroIsEditorial,
                 )
             }
         } else {

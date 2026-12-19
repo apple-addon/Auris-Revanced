@@ -1626,5 +1626,6 @@
     <string name="sign_in_with_google">Google ile giriş yap</string>
     <string name="sign_in_with_discord">Discord ile giriş yap</string>
     <string name="apple_addon_dashboard">Apple Eklenti Paneli</string>
+    <string name="sign_in_and_addon_dashboard">Giriş ve Eklenti Paneli</string>
     <string name="apple_addon_dashboard_summary">Üyelik, Apple Music bağlantısı, manifest, faturalandırma ve slotlar</string>
 </resources>

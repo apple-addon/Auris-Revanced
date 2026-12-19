@@ -906,6 +906,7 @@ fun AppleAddonDashboardScreen(
                             )
                         } else {
                             PurchaseClosedCard(
+                                planDays = state?.planDays ?: 30,
                                 onFaq = { openExternal("${AppleAddonDashboard.BASE_URL}/faq") },
                                 onContact = { openExternal("${AppleAddonDashboard.BASE_URL}/contact") },
                             )
@@ -1413,6 +1414,7 @@ private fun ActivateCard(
 
 @Composable
 private fun PurchaseClosedCard(
+    planDays: Int,
     onFaq: () -> Unit,
     onContact: () -> Unit,
 ) {
@@ -1436,7 +1438,7 @@ private fun PurchaseClosedCard(
         }
         Spacer(Modifier.height(14.dp))
         StatusBox(
-            "Existing 30-day addon periods remain active until their expiry date. Your account, " +
+            "Existing ${if (planDays == 30) "30-day " else ""}addon periods remain active until their expiry date. Your account, " +
                 "manifest and playback are unaffected.",
             "warn",
         )

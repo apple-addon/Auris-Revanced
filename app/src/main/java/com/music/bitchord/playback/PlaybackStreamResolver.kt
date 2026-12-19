@@ -40,6 +40,15 @@ import kotlin.coroutines.CoroutineContext
 private const val RESOLVE_TIMEOUT_MS = 120_000L
 
 /**
+ * Cap on the listener's own sources answering for one song.
+ *
+ * None of the slow YouTube walk above is in this wait. The addon's slowest
+ * answer over two days of listening was 12 s, so past this nothing is coming
+ * and the listener should hear the next song or see the error.
+ */
+private const val SOURCES_TIMEOUT_MS = 45_000L
+
+/**
  * Cap on YouTube standing in for a Spotify row no other source holds.
  *
  * A song recommended by Spotify that Apple does not have sat loading for 108 s
@@ -247,7 +256,7 @@ internal class PlaybackStreamResolver(
         // something Media3 doesn't expect, which is fatal and never retried.
         val stream = try {
             runBlocking(about) {
-                withTimeout(RESOLVE_TIMEOUT_MS) {
+                withTimeout(if (directYouTube) RESOLVE_TIMEOUT_MS else SOURCES_TIMEOUT_MS) {
                     if (directYouTube) {
                         SourceResolver.youtubeFallback(SourceResolver.targetIn(dataSpec.uri))
                     } else {

@@ -11,7 +11,12 @@ import kotlinx.coroutines.flow.asStateFlow
  * button is on the first frame the app draws.
  */
 object AppleFace {
-    data class Face(val name: String, val photoUrl: String?)
+    data class Face(
+        val name: String,
+        val photoUrl: String?,
+        /** Apple Music's user name, without the @. */
+        val handle: String = "",
+    )
 
     private val state = MutableStateFlow<Face?>(null)
     val face: StateFlow<Face?> = state.asStateFlow()
@@ -24,7 +29,7 @@ object AppleFace {
         loaded = true
         val prefs = prefs(context)
         val name = prefs.getString(NAME, null) ?: return
-        state.value = Face(name, prefs.getString(PHOTO, null))
+        state.value = Face(name, prefs.getString(PHOTO, null), prefs.getString(HANDLE, null).orEmpty())
     }
 
     private var askedFor: String? = null
@@ -46,13 +51,14 @@ object AppleFace {
                 name = profile.name.ifBlank { profile.handle.removePrefix("@") },
                 photoUrl = profile.artworkURL?.takeIf { it.isNotBlank() }
                     ?.replace("{w}", "160")?.replace("{h}", "160")?.replace("{c}", "bb")?.replace("{f}", "jpg"),
+                handle = profile.handle.removePrefix("@"),
             ).takeIf { it.name.isNotBlank() || it.photoUrl != null }
         }
         askedFor = asking
         loaded = true
         state.value = fresh
         prefs(context).edit().apply {
-            if (fresh == null) clear() else putString(NAME, fresh.name).putString(PHOTO, fresh.photoUrl)
+            if (fresh == null) clear() else putString(NAME, fresh.name).putString(PHOTO, fresh.photoUrl).putString(HANDLE, fresh.handle)
         }.apply()
     }
 
@@ -60,4 +66,5 @@ object AppleFace {
 
     private const val NAME = "name"
     private const val PHOTO = "photo"
+    private const val HANDLE = "handle"
 }

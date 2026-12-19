@@ -1674,5 +1674,6 @@
     <string name="sign_in_with_google">Iniciar sessão com o Google</string>
     <string name="sign_in_with_discord">Iniciar sessão com o Discord</string>
     <string name="apple_addon_dashboard">Painel do addon da Apple</string>
+    <string name="sign_in_and_addon_dashboard">Login e painel do addon</string>
     <string name="apple_addon_dashboard_summary">Assinatura, vínculo com o Apple Music, manifesto, cobrança e slots</string>
 </resources>

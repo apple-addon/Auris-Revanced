@@ -1608,5 +1608,6 @@
     <string name="sign_in_with_google">Accedi con Google</string>
     <string name="sign_in_with_discord">Accedi con Discord</string>
     <string name="apple_addon_dashboard">Pannello dell’addon Apple</string>
+    <string name="sign_in_and_addon_dashboard">Accesso e pannello dell’addon</string>
     <string name="apple_addon_dashboard_summary">Abbonamento, collegamento ad Apple Music, manifest, fatturazione e slot</string>
 </resources>

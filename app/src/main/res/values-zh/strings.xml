@@ -1646,5 +1646,6 @@
     <string name="sign_in_with_google">使用 Google 登录</string>
     <string name="sign_in_with_discord">使用 Discord 登录</string>
     <string name="apple_addon_dashboard">Apple 插件面板</string>
+    <string name="sign_in_and_addon_dashboard">登录与插件面板</string>
     <string name="apple_addon_dashboard_summary">会员、Apple Music 关联、清单、账单和席位</string>
 </resources>

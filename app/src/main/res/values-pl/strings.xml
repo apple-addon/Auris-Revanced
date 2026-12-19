@@ -1709,5 +1709,6 @@
     <string name="sign_in_with_google">Zaloguj się przez Google</string>
     <string name="sign_in_with_discord">Zaloguj się przez Discord</string>
     <string name="apple_addon_dashboard">Panel dodatku Apple</string>
+    <string name="sign_in_and_addon_dashboard">Logowanie i panel dodatku</string>
     <string name="apple_addon_dashboard_summary">Członkostwo, połączenie z Apple Music, manifest, płatności i sloty</string>
 </resources>

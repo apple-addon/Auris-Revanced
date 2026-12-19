@@ -1434,5 +1434,6 @@
     <string name="sign_in_with_google">Google سے سائن ان کریں</string>
     <string name="sign_in_with_discord">Discord سے سائن ان کریں</string>
     <string name="apple_addon_dashboard">Apple ایڈ آن ڈیش بورڈ</string>
+    <string name="sign_in_and_addon_dashboard">سائن ان اور ایڈ آن ڈیش بورڈ</string>
     <string name="apple_addon_dashboard_summary">رکنیت، Apple Music لنک، مینی فیسٹ، بلنگ اور سلاٹس</string>
 </resources>

@@ -1662,5 +1662,6 @@
     <string name="sign_in_with_google">ลงชื่อเข้าใช้ด้วย Google</string>
     <string name="sign_in_with_discord">ลงชื่อเข้าใช้ด้วย Discord</string>
     <string name="apple_addon_dashboard">แดชบอร์ดแอดออน Apple</string>
+    <string name="sign_in_and_addon_dashboard">การลงชื่อเข้าใช้และแดชบอร์ดแอดออน</string>
     <string name="apple_addon_dashboard_summary">สมาชิก การเชื่อมต่อ Apple Music แมนิเฟสต์ การเรียกเก็บเงิน และสล็อต</string>
 </resources>

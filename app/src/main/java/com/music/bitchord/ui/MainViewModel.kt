@@ -211,6 +211,9 @@ enum class SearchSource {
     }
 }
 
+/** How long YouTube's library and account wait at startup while Apple is the source. */
+private const val YOUTUBE_SIDE_LOADS_DELAY_MS = 4_000L
+
 /** The result of saving or resetting one playlist cover. */
 data class AppleCoverUpdate(
     val playlistId: String,
@@ -4579,9 +4582,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // network page and its artwork lookups on the wire before the home
         // feed had landed — for a page the listener might never open.
         if (_signedIn.value) {
-            loadLibrary()
-            loadAccount()
-            loadPlaylists()
+            viewModelScope.launch {
+                // With Apple as the source these YouTube reads are not what is
+                // on screen, so Home and the first song go first.
+                if (AppSettings.appleSourceSelected) delay(YOUTUBE_SIDE_LOADS_DELAY_MS)
+                if (!_signedIn.value) return@launch
+                loadLibrary()
+                loadAccount()
+                loadPlaylists()
+            }
         }
         viewModelScope.launch {
             // drop(1): the current value is just the count so far, not a play.
@@ -8436,7 +8445,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             type = BrowseType.OTHER,
             description = description?.takeIf { it.isNotBlank() },
             heroArtworkUrl = seedHero,
-            heroIsEditorial = heroIsEditorial && seedHero != null,
+            // A room's own banner is only what the room itself answers with.
+            heroIsEditorial = heroIsEditorial && seedHero != null && destination.kind != "room",
             editorialDestination = destination,
             editorialElements = known.takeIf { it.isNotEmpty() }?.let {
                 listOf(

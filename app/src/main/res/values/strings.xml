@@ -1521,6 +1521,7 @@
     <string name="continue_with_discord">Continue with Discord</string>
     <string name="login_method">Login method</string>
     <string name="apple_addon_dashboard">Apple Addon Dashboard</string>
+    <string name="sign_in_and_addon_dashboard">Sign-in and Addon Dashboard</string>
     <string name="apple_addon_dashboard_summary">Membership, Apple Music link, manifest, billing and slots</string>
     <string name="google" translatable="false">Google</string>
 </resources>

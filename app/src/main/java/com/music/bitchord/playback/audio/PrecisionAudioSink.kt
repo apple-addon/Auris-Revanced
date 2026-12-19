@@ -1871,21 +1871,14 @@ class PrecisionAudioSink(
         }
         if (isPrecisionActive && playing && !exclusiveActive && lastEffectiveVolume > 0f) {
             // A seek/next stops the delegate mid-waveform. Ramp the level
-            // before the flush so the cut is not a step (click/pop). The
-            // audiophile seek fade controls the length; 4 ms is the anti-click
-            // floor when the setting is off.
-            val fade = AppSettings.audiophileAudioState.value.crossfadeFadeGapless
-            val fadeMs = if (fade.fadeOnSeek) {
-                fade.seekFadeLengthMs.coerceIn(4, 1_000)
-            } else {
-                4
-            }
-            val steps = (fadeMs / 2).coerceIn(4, 50)
+            // before the flush so the cut is not a step (click/pop). Only the
+            // anti-click floor: this blocks the playback thread, and Fade on
+            // Seek has already run in TransportFades, off this thread.
             val level = lastEffectiveVolume
             try {
-                for (step in steps downTo 0) {
-                    super.setVolume(level * step / steps.toFloat())
-                    Thread.sleep((fadeMs / steps).coerceAtLeast(1).toLong())
+                for (step in CUT_FADE_STEPS downTo 0) {
+                    super.setVolume(level * step / CUT_FADE_STEPS.toFloat())
+                    Thread.sleep(1L)
                 }
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
@@ -2456,6 +2449,9 @@ class PrecisionAudioSink(
         // block in roughly 23 ms at 44.1 kHz instead of waiting for a 93 ms
         // decode buffer. CPU cost stays negligible for the 64-bit cascade.
         const val DEFAULT_CAPACITY_FRAMES: Int = 1024
+
+        /** Level steps, 1 ms apart, in the anti-click cut before a flush. */
+        private const val CUT_FADE_STEPS = 4
 
         /** How often an unclaimed exclusive session is retried mid-track. */
         private const val EXCLUSIVE_RETRY_MS = 5_000L

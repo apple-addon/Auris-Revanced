@@ -452,9 +452,8 @@ private fun artworkPageSurface(
 }
 
 /**
- * The profile button at the right end of every page's bar: the Apple account's
- * own picture, else the first letter of its name, else the signed-in account's
- * picture or letter. It opens the glass menu with Settings and Providers.
+ * The profile button at the right end of every page's bar, with the picture
+ * [AppleAccountAvatar] chooses. It opens the glass menu with Settings and Providers.
  */
 @Composable
 fun TopBarAccountButton(

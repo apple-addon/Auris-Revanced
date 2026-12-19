@@ -49,12 +49,33 @@ class AurisDspProcessor {
         lastMseb = null
         lastTone = null
         lastConfig = null
+        ahead.forget()
     }
 
     /** Settings › Equalizer › Tone (shelf frequencies and Q) last sent to native. */
     private var lastTone: com.music.bitchord.ui.audiophile.EqualizerSettingsState? = null
 
     private var lastOptions: EngineOptions? = null
+
+    /** Everything one config is made from. The states are immutable, so identity says changed. */
+    private class Wanted(
+        val eq: PowerampEqState,
+        val mseb: MsebState,
+        val tone: com.music.bitchord.ui.audiophile.EqualizerSettingsState,
+        val options: EngineOptions,
+        val sampleRate: Int,
+        val channels: Int,
+    ) {
+        override fun equals(other: Any?) = other is Wanted && eq === other.eq && mseb === other.mseb &&
+            tone === other.tone && options == other.options && sampleRate == other.sampleRate && channels == other.channels
+
+        override fun hashCode() = System.identityHashCode(eq)
+    }
+
+    // Up to 128 filters and the loudness sum: not work for the audio thread.
+    private val ahead = BuiltAhead<Wanted, DoubleArray>(CONFIG_BUILDER) {
+        buildConfig(it.eq, it.mseb, it.sampleRate, it.channels, it.options)
+    }
 
     fun process(block: AudioBlock, eq: PowerampEqState, mseb: MsebState) {
         if (!AurisDspNative.available) {
@@ -64,35 +85,53 @@ class AurisDspProcessor {
         if (handle == 0L || block.frameCount == 0) return
         val tone = AppSettings.audiophileAudioState.value.equalizer
         val options = EngineOptions.current()
-        if (eq !== lastEq || mseb !== lastMseb || tone !== lastTone || options != lastOptions || lastConfig == null) {
+        if (lastConfig == null) {
+            // The first block has to be right already, so this one is built here.
             val config = buildConfig(eq, mseb, sampleRate, channels, options)
-            // The native side owns a four-entry SPSC control queue. A fast
-            // knob drag can fill it, and the old code still marked the
-            // rejected snapshot as applied, so the final value of the drag
-            // was lost. Keep the last accepted snapshot as the identity and
-            // retry on the next audio buffer until native accepts it.
-            if (AurisDspNative.nativeSetConfig(handle, config)) {
-                lastConfig = config
-                lastEq = eq
-                lastMseb = mseb
-                lastTone = tone
-                lastOptions = options
-                lastConfigAppliedAtMs = android.os.SystemClock.elapsedRealtime()
-                if (BuildConfig.DEBUG) {
-                    Log.d(
-                        "AurisDsp",
-                        "config equ=${eq.equEnabled} tone=${eq.toneEnabled} " +
-                            "bass=${eq.bassGain} treble=${eq.trebleGain} " +
-                            "reverb=${eq.reverb.enabled}/${eq.reverb.mix} " +
-                            "comp=${eq.compressor.enabled} limiter=${eq.limiterEnabled} " +
-                            "width=${eq.stereoWidth} balance=${eq.balance} mono=${eq.monoEnabled} " +
-                            "bands=${eq.bands.count { it.enabled && it.gainDb != 0f }} " +
-                            "mseb=${mseb.enabled}/${mseb.values.joinToString(",")}",
-                    )
+            if (AurisDspNative.nativeSetConfig(handle, config)) applied(config, eq, mseb, tone, options)
+        } else {
+            // The native side owns a four-entry SPSC control queue, which a
+            // fast knob drag can fill. A config it refuses is offered again
+            // with the next block, so the last value of a drag is never lost.
+            ahead.take()?.let { built ->
+                val from = built.key
+                if (AurisDspNative.nativeSetConfig(handle, built.value)) {
+                    ahead.done(built)
+                    applied(built.value, from.eq, from.mseb, from.tone, from.options)
                 }
+            }
+            if (eq !== lastEq || mseb !== lastMseb || tone !== lastTone || options != lastOptions) {
+                ahead.ask(Wanted(eq, mseb, tone, options, sampleRate, channels))
             }
         }
         AurisDspNative.nativeProcess(handle, block.samples, block.frameCount)
+    }
+
+    private fun applied(
+        config: DoubleArray,
+        eq: PowerampEqState,
+        mseb: MsebState,
+        tone: com.music.bitchord.ui.audiophile.EqualizerSettingsState,
+        options: EngineOptions,
+    ) {
+        lastConfig = config
+        lastEq = eq
+        lastMseb = mseb
+        lastTone = tone
+        lastOptions = options
+        lastConfigAppliedAtMs = android.os.SystemClock.elapsedRealtime()
+        if (BuildConfig.DEBUG) {
+            Log.d(
+                "AurisDsp",
+                "config equ=${eq.equEnabled} tone=${eq.toneEnabled} " +
+                    "bass=${eq.bassGain} treble=${eq.trebleGain} " +
+                    "reverb=${eq.reverb.enabled}/${eq.reverb.mix} " +
+                    "comp=${eq.compressor.enabled} limiter=${eq.limiterEnabled} " +
+                    "width=${eq.stereoWidth} balance=${eq.balance} mono=${eq.monoEnabled} " +
+                    "bands=${eq.bands.count { it.enabled && it.gainDb != 0f }} " +
+                    "mseb=${mseb.enabled}/${mseb.values.joinToString(",")}",
+            )
+        }
     }
 
     fun reset() {
@@ -250,6 +289,10 @@ class AurisDspProcessor {
     }
 
     private companion object {
+        val CONFIG_BUILDER: java.util.concurrent.Executor by lazy {
+            java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "AurisDspConfig").apply { isDaemon = true } }
+        }
+
         const val TONE_BASS_MAX_DB = 22.5f
         const val TONE_TREBLE_MAX_DB = 15f
 

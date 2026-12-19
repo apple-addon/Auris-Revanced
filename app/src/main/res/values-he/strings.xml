@@ -1674,5 +1674,6 @@
     <string name="sign_in_with_google">התחברות עם Google</string>
     <string name="sign_in_with_discord">התחברות עם Discord</string>
     <string name="apple_addon_dashboard">לוח הבקרה של תוסף Apple</string>
+    <string name="sign_in_and_addon_dashboard">התחברות ולוח הבקרה של התוסף</string>
     <string name="apple_addon_dashboard_summary">מנוי, קישור ל-Apple Music, מניפסט, חיוב ומשבצות</string>
 </resources>

@@ -1646,5 +1646,6 @@
     <string name="sign_in_with_google">Masuk dengan Google</string>
     <string name="sign_in_with_discord">Masuk dengan Discord</string>
     <string name="apple_addon_dashboard">Dasbor Addon Apple</string>
+    <string name="sign_in_and_addon_dashboard">Login dan Dasbor Addon</string>
     <string name="apple_addon_dashboard_summary">Keanggotaan, tautan Apple Music, manifes, penagihan, dan slot</string>
 </resources>

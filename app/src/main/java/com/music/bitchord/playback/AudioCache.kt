@@ -126,7 +126,7 @@ object AudioCache {
      * ranges are served at line rate: two megabytes lands in about a third of a
      * second on this connection, against seventy seconds streamed.
      */
-    private const val CHUNK_BYTES = 4L * 1024 * 1024
+    internal const val CHUNK_BYTES = 4L * 1024 * 1024
 
     /**
      * What [cacheWholeOnce] risks before committing to a whole [CHUNK_BYTES].

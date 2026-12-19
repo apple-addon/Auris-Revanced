@@ -1647,5 +1647,6 @@
     <string name="sign_in_with_google">Googleでサインイン</string>
     <string name="sign_in_with_discord">Discordでサインイン</string>
     <string name="apple_addon_dashboard">Appleアドオン ダッシュボード</string>
+    <string name="sign_in_and_addon_dashboard">ログインとアドオン ダッシュボード</string>
     <string name="apple_addon_dashboard_summary">メンバーシップ、Apple Musicの連携、マニフェスト、請求、スロット</string>
 </resources>

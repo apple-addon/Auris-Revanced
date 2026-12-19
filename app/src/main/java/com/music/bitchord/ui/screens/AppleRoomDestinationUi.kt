@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,8 +18,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -47,33 +49,46 @@ import com.music.bitchord.ui.components.PAGE_GUTTER
  * - `header_b_artwork`: the hero photograph edge to edge from the top of the
  *   page, 16:9 (1080×600), under the floating back button; no large title
  *   text over or below it — the editorial artwork carries the room name.
- * - `paragraph_b_layout_multiroom`: a hairline inside the 20dp gutters, then
- *   the 15sp editorial description, collapsed to six lines with a blue MORE.
+ * - `paragraph_b_layout_multiroom`: the 15sp editorial description straight
+ *   under the artwork, collapsed to six lines with a blue MORE. The hairline
+ *   after it is the first shelf's own.
  */
 internal const val ROOM_HERO_ASPECT = 16f / 9f
 
 private const val ROOM_DESCRIPTION_MAX_LINES = 6
 private val ROOM_DESCRIPTION_TOP = 14.dp
-private val ROOM_DIVIDER_THICKNESS = 0.5.dp
-private const val ROOM_DIVIDER_ALPHA = 0.2f
+private val ROOM_DESCRIPTION_BOTTOM = 4.dp
+
+/** Apple draws a room's own banner this much larger, resting on its bottom edge. */
+private const val ROOM_BANNER_ZOOM = 1.13f
 
 @Composable
 internal fun AppleRoomHero(
     imageUrl: String,
     contentDescription: String,
+    /** Whether this is the room's own banner, not the art of the card that opened it. */
+    ownBanner: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Box(
         modifier
             .fillMaxWidth()
             .aspectRatio(ROOM_HERO_ASPECT)
+            .clipToBounds()
             .background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
         AsyncImage(
             model = imageUrl,
             contentDescription = contentDescription,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val zoom = if (ownBanner) ROOM_BANNER_ZOOM else 1f
+                    scaleX = zoom
+                    scaleY = zoom
+                    transformOrigin = TransformOrigin(0.5f, 1f)
+                },
         )
         // shadow_black_gradient over header_b_artwork: 25 % black at the very
         // top, fading out before the middle so the image itself stays bright.
@@ -97,15 +112,10 @@ internal fun AppleRoomDescription(
 ) {
     var expanded by rememberSaveable(description) { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
-        HorizontalDivider(
-            modifier = Modifier.padding(horizontal = PAGE_GUTTER),
-            thickness = ROOM_DIVIDER_THICKNESS,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = ROOM_DIVIDER_ALPHA),
-        )
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
-                .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = ROOM_DESCRIPTION_TOP),
+                .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = ROOM_DESCRIPTION_TOP, bottom = ROOM_DESCRIPTION_BOTTOM),
         ) {
             val style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppleTokens.SubheadSize)
             val moreLabel = stringResource(R.string.notes_more)

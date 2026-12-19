@@ -1669,5 +1669,6 @@
     <string name="sign_in_with_google">Google से साइन इन करें</string>
     <string name="sign_in_with_discord">Discord से साइन इन करें</string>
     <string name="apple_addon_dashboard">Apple ऐडऑन डैशबोर्ड</string>
+    <string name="sign_in_and_addon_dashboard">साइन इन और ऐडऑन डैशबोर्ड</string>
     <string name="apple_addon_dashboard_summary">सदस्यता, Apple Music लिंक, मैनिफ़ेस्ट, बिलिंग और स्लॉट</string>
 </resources>

@@ -35,6 +35,8 @@ class PrecisionAudioSinkTest {
         var configuredConfig: AudioSink.AudioSinkConfig? = null
         private var sinkListener: AudioSink.Listener? = null
         var flushed: Boolean = false
+        val volumes = mutableListOf<Float>()
+        var volumesAtFlush: List<Float> = emptyList()
         var resetCount: Int = 0
         var discontinuityHandled: Boolean = false
         var playedToEndOfStream: Boolean = false
@@ -129,11 +131,14 @@ class PrecisionAudioSinkTest {
 
         override fun disableTunneling() {}
 
-        override fun setVolume(volume: Float) {}
+        override fun setVolume(volume: Float) {
+            volumes += volume
+        }
 
         override fun pause() {}
 
         override fun flush() {
+            volumesAtFlush = volumes.toList()
             flushed = true
         }
 
@@ -1135,6 +1140,25 @@ class PrecisionAudioSinkTest {
         val handled = sink.handleBuffer(inputBuffer, 5000L, 0)
         assertTrue(handled)
         assertSame("Fallback mode forwards inputBuffer directly without copy", inputBuffer, fakeDelegate.lastHandledBuffer)
+    }
+
+    @Test
+    fun `a playing flush cuts to silence in a few steps whatever the seek fade length`() {
+        // Each step sleeps on the playback thread, so their number is the block.
+        val fade = AppSettings.audiophileAudioState.value.crossfadeFadeGapless
+        assertTrue(fade.fadeOnSeek && fade.seekFadeLengthMs >= 100)
+        val fakeDelegate = FakeAudioSink()
+        val sink = createSink(fakeDelegate, enableFloatOutput = true)
+        sink.configure(AudioSink.AudioSinkConfig.Builder(rawFormat(C.ENCODING_PCM_16BIT)).build())
+        sink.setVolume(0.8f)
+        sink.play()
+        fakeDelegate.volumes.clear()
+
+        sink.flush()
+
+        assertEquals(5, fakeDelegate.volumesAtFlush.size)
+        assertEquals(0f, fakeDelegate.volumesAtFlush.last(), 0f)
+        assertEquals(0.8f, fakeDelegate.volumes.last(), 0f)
     }
 
     @Test

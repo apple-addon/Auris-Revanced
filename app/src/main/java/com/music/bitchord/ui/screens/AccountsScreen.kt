@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -111,7 +112,6 @@ fun AccountsScreen(
         "discord" -> stringResource(R.string.discord)
         else -> stringResource(R.string.google)
     }
-    val isDiscordLogin = session?.provider == "discord"
 
     Column(
         modifier = modifier
@@ -132,16 +132,19 @@ fun AccountsScreen(
                     name = appleFace?.name?.takeIf { it.isNotBlank() }
                         ?: session?.name?.takeIf { it.isNotBlank() }
                         ?: stringResource(R.string.provider_apple),
+                    handle = appleFace?.handle.orEmpty(),
                 )
             }
         }
 
-        SettingsGroup(header = stringResource(R.string.accounts)) {
+        SettingsGroup(header = stringResource(R.string.sign_in_and_addon_dashboard)) {
             val loginSubtitle = listOf(providerLabel, session?.email.orEmpty())
                 .filter { it.isNotBlank() }
                 .joinToString(" · ")
             SettingsRow(
-                icon = Icons.Rounded.Person,
+                iconPainter = painterResource(
+                    if (session?.provider == "discord") R.drawable.ic_discord else R.drawable.google_logo,
+                ),
                 title = stringResource(R.string.login_method),
                 subtitle = loginSubtitle,
                 trailing = {
@@ -160,15 +163,6 @@ fun AccountsScreen(
                 subtitle = stringResource(R.string.apple_addon_dashboard_summary),
                 onClick = onOpenAddonDashboard,
             )
-            if (isDiscordLogin) {
-                RowDivider()
-                DiscordConnectionRow(
-                    discordToken = discordToken,
-                    discordUsername = discordUsername,
-                    discordRpcEnabled = discordRpcEnabled,
-                    onClick = onOpenDiscord,
-                )
-            }
         }
 
         SettingsGroup(
@@ -237,21 +231,12 @@ fun AccountsScreen(
             }
         }
 
-        if (!isDiscordLogin) {
-            SettingsGroup(header = stringResource(R.string.rich_presence)) {
-                DiscordConnectionRow(
-                    discordToken = discordToken,
-                    discordUsername = discordUsername,
-                    discordRpcEnabled = discordRpcEnabled,
-                    onClick = onOpenDiscord,
-                )
-            }
-        }
-
-        SettingsGroup {
-            DestructiveRow(
-                label = stringResource(R.string.sign_out),
-                onClick = onSignOutApp,
+        SettingsGroup(header = stringResource(R.string.rich_presence)) {
+            DiscordConnectionRow(
+                discordToken = discordToken,
+                discordUsername = discordUsername,
+                discordRpcEnabled = discordRpcEnabled,
+                onClick = onOpenDiscord,
             )
         }
 
@@ -260,7 +245,7 @@ fun AccountsScreen(
 }
 
 @Composable
-private fun AppleProfileHeader(name: String) {
+private fun AppleProfileHeader(name: String, handle: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -278,10 +263,13 @@ private fun AppleProfileHeader(name: String) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = stringResource(R.string.provider_apple),
+                text = listOf(stringResource(R.string.provider_apple), handle)
+                    .filter { it.isNotBlank() }
+                    .joinToString(" - "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
