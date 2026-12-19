@@ -1,0 +1,421 @@
+package com.music.bitchord.ui.screens
+
+import android.media.AudioFormat
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MusicOff
+import androidx.compose.material.icons.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.Waves
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.R
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.AutomixPerformanceMode
+import com.music.bitchord.playback.AudioOutputStatus
+import kotlin.math.roundToInt
+
+/** The Playback category: crossfade and Automix, the home provider, and how the queue behaves. */
+@Composable
+internal fun PlaybackSettings(
+    search: SettingsSearch,
+    sheets: SettingsSheets,
+) {
+    val crossfade by AppSettings.crossfadeSeconds.collectAsStateWithLifecycle()
+    val smartFade by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
+    val automixPerformance by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
+    val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
+    val showUpgradeBadge by AppSettings.showUpgradeBadge.collectAsStateWithLifecycle()
+    val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
+    val stopOnTaskRemoved by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
+    val swipeToPlayNext by AppSettings.swipeToPlayNext.collectAsStateWithLifecycle()
+    val dontRepeatSuggestions by AppSettings.dontRepeatSuggestions.collectAsStateWithLifecycle()
+    val preferMusicOnly by AppSettings.preferMusicOnly.collectAsStateWithLifecycle()
+    val smartVersionAlignment by AppSettings.smartVersionAlignment.collectAsStateWithLifecycle()
+    SearchableSettingsGroup(search, SettingsCategory.PLAYBACK, header = "Between songs") {
+        // Most-used first: how songs join, then sound, then the queue.
+        // Automix decides its own length from each pair of tracks —
+        // tempo, key, structure — so it replaces the manual slider rather
+        // than needing it set to anything first.
+        if (!smartFade) {
+            val crossfadeTitle = stringResource(R.string.crossfade)
+            row(crossfadeTitle, "fade", "gapless") {
+                SliderRow(
+                    icon = Icons.Rounded.Waves,
+                    title = crossfadeTitle,
+                    subtitle = stringResource(R.string.crossfade_subtitle),
+                    value = if (crossfade == 0) stringResource(R.string.off) else "${crossfade}s",
+                    sliderValue = crossfade.toFloat(),
+                    onSliderValue = { AppSettings.setCrossfadeSeconds(it.roundToInt()) },
+                    valueRange = 0f..12f,
+                    steps = 11,
+                )
+            }
+        }
+        val automixTitle = stringResource(R.string.automix)
+        row(automixTitle, "crossfade", "smart fade", "mix") {
+            SettingsRow(
+                icon = Icons.Rounded.AutoAwesome,
+                title = automixTitle,
+                subtitle = if (smartFade) {
+                    stringResource(R.string.automix_enabled_subtitle)
+                } else {
+                    stringResource(R.string.automix_disabled_subtitle)
+                },
+                trailing = {
+                    SettingsSwitch(
+                        checked = smartFade,
+                        onCheckedChange = AppSettings::setSmartFadeEnabled,
+                    )
+                },
+                onClick = { AppSettings.setSmartFadeEnabled(!smartFade) },
+            )
+        }
+        if (smartFade) {
+            val automixPerformanceTitle = stringResource(R.string.automix_performance)
+            row(automixPerformanceTitle, "cpu", "battery") {
+                SettingsRow(
+                    icon = Icons.Rounded.Tune,
+                    title = automixPerformanceTitle,
+                    subtitle = stringResource(R.string.automix_performance_subtitle),
+                    value = automixPerformance.localizedLabel(),
+                    onClick = { sheets.pickingAutomixPerformance = true },
+                )
+            }
+        }
+        val skipSilenceTitle = stringResource(R.string.skip_silence)
+        row(skipSilenceTitle, "silence") {
+            SettingsRow(
+                icon = Icons.AutoMirrored.Rounded.VolumeOff,
+                title = skipSilenceTitle,
+                // Silence skipping is Media3's own processor, and
+                // `DefaultAudioSink.configure` appends that processor list
+                // only on its 16-bit branch — the float branch gets the
+                // format converter and nothing else. So on a float track
+                // this switch really does nothing, and the row says so
+                // rather than letting someone toggle it and wonder. The
+                // equaliser is unaffected: it runs upstream of that sink.
+                subtitle = if (outputStatus.actualEncoding == AudioFormat.ENCODING_PCM_FLOAT) {
+                    stringResource(R.string.skip_silence_float_subtitle)
+                } else {
+                    stringResource(R.string.skip_silence_subtitle)
+                },
+                trailing = {
+                    SettingsSwitch(
+                        checked = skipSilence,
+                        onCheckedChange = AppSettings::setSkipSilence,
+                    )
+                },
+                onClick = { AppSettings.setSkipSilence(!skipSilence) },
+            )
+        }
+        val upgradeBadgeTitle = stringResource(R.string.custom_upgrade_badge)
+        row(upgradeBadgeTitle, "upgrade", "badge", "indicator") {
+            SettingsRow(
+                icon = Icons.Rounded.AutoAwesome,
+                title = upgradeBadgeTitle,
+                subtitle = stringResource(R.string.custom_upgrade_badge_help),
+                trailing = {
+                    SettingsSwitch(
+                        checked = showUpgradeBadge,
+                        onCheckedChange = AppSettings::setShowUpgradeBadge,
+                    )
+                },
+                onClick = { AppSettings.setShowUpgradeBadge(!showUpgradeBadge) },
+            )
+        }
+    }
+    SearchableSettingsGroup(search, SettingsCategory.PLAYBACK, header = "Buttons & gestures") {
+        val skipStepTitle = "Skip buttons"
+        row(skipStepTitle, "skip", "seconds", "podcast", "episode", "interview", "video", "forward", "back") {
+            val seekStep by AppSettings.seekStepSeconds.collectAsStateWithLifecycle()
+            var picking by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            SettingsRow(
+                icon = Icons.Rounded.Forward10,
+                title = skipStepTitle,
+                subtitle = "Back and forward by $seekStep seconds in episodes, interviews and videos",
+                onClick = { picking = true },
+            )
+            if (picking) {
+                SeekStepDialog(
+                    current = seekStep,
+                    onPick = {
+                        AppSettings.setSeekStepSeconds(it)
+                        picking = false
+                    },
+                    onDismiss = { picking = false },
+                )
+            }
+        }
+        val playNextOnSwipeTitle = stringResource(R.string.play_next_on_swipe)
+        row(playNextOnSwipeTitle, "swipe", "queue") {
+            SettingsRow(
+                icon = Icons.Rounded.PlaylistPlay,
+                title = playNextOnSwipeTitle,
+                subtitle = if (swipeToPlayNext) {
+                    stringResource(R.string.swipe_plays_next)
+                } else {
+                    stringResource(R.string.swipe_adds_to_queue)
+                },
+                trailing = {
+                    SettingsSwitch(
+                        checked = swipeToPlayNext,
+                        onCheckedChange = AppSettings::setSwipeToPlayNext,
+                    )
+                },
+                onClick = { AppSettings.setSwipeToPlayNext(!swipeToPlayNext) },
+            )
+        }
+    }
+    SearchableSettingsGroup(search, SettingsCategory.PLAYBACK, header = "What plays next") {
+        val dontRepeatSongsTitle = stringResource(R.string.dont_repeat_songs)
+        row(dontRepeatSongsTitle, "radio", "suggestions") {
+            SettingsRow(
+                icon = Icons.Rounded.History,
+                title = dontRepeatSongsTitle,
+                subtitle = stringResource(R.string.dont_repeat_songs_subtitle),
+                trailing = {
+                    SettingsSwitch(
+                        checked = dontRepeatSuggestions,
+                        onCheckedChange = AppSettings::setDontRepeatSuggestions,
+                    )
+                },
+                onClick = { AppSettings.setDontRepeatSuggestions(!dontRepeatSuggestions) },
+            )
+        }
+        val preferMusicOnlyTitle = stringResource(R.string.prefer_music_only)
+        row(preferMusicOnlyTitle, "video", "audio", "music video") {
+            SettingsRow(
+                icon = Icons.Rounded.SmartDisplay,
+                title = preferMusicOnlyTitle,
+                subtitle = stringResource(R.string.prefer_music_only_subtitle),
+                trailing = {
+                    SettingsSwitch(
+                        checked = preferMusicOnly,
+                        onCheckedChange = AppSettings::setPreferMusicOnly,
+                    )
+                },
+                onClick = { AppSettings.setPreferMusicOnly(!preferMusicOnly) },
+            )
+        }
+        val smartAlignmentTitle = stringResource(R.string.smart_version_alignment)
+        row(smartAlignmentTitle, "alignment", "sync", "waveform", "video", "audio", "skit", "intro") {
+            SettingsRow(
+                icon = Icons.Rounded.GraphicEq,
+                title = smartAlignmentTitle,
+                subtitle = stringResource(R.string.smart_version_alignment_subtitle),
+                trailing = {
+                    SettingsSwitch(
+                        checked = smartVersionAlignment,
+                        onCheckedChange = AppSettings::setSmartVersionAlignment,
+                    )
+                },
+                onClick = { AppSettings.setSmartVersionAlignment(!smartVersionAlignment) },
+            )
+        }
+    }
+    SearchableSettingsGroup(search, SettingsCategory.PLAYBACK, header = "Closing the app") {
+        val stopMusicOnCloseTitle = stringResource(R.string.stop_music_on_close)
+        row(stopMusicOnCloseTitle, "notification", "background") {
+            SettingsRow(
+                icon = Icons.Rounded.MusicOff,
+                title = stopMusicOnCloseTitle,
+                subtitle = stringResource(R.string.stop_music_on_close_subtitle),
+                trailing = {
+                    SettingsSwitch(
+                        checked = stopOnTaskRemoved,
+                        onCheckedChange = AppSettings::setStopOnTaskRemoved,
+                    )
+                },
+                onClick = { AppSettings.setStopOnTaskRemoved(!stopOnTaskRemoved) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AutomixPerformanceMode.localizedLabel(): String = stringResource(
+    when (this) {
+        AutomixPerformanceMode.EFFICIENT -> R.string.automix_mode_efficient
+        AutomixPerformanceMode.BALANCED -> R.string.automix_mode_balanced
+        AutomixPerformanceMode.PERFORMANCE -> R.string.automix_mode_performance
+    },
+)
+
+/** CPU budget picker for the background models that prepare Automix. */
+@Composable
+internal fun AutomixPerformanceSheet(
+    selected: AutomixPerformanceMode,
+    onSelect: (AutomixPerformanceMode) -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+        Row(
+            modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Tune,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(
+                    text = stringResource(R.string.automix_performance),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = stringResource(R.string.automix_performance_warning),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+        // Scrolls, so the last option stays reachable in a short window or
+        // with large text; the heading above stays put. `fill = false` keeps
+        // a short list from stretching the sheet.
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            AutomixPerformanceMode.entries.forEach { mode ->
+                val chosen = mode == selected
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(mode)
+                        }
+                        .padding(horizontal = 22.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = mode.localizedLabel(),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = stringResource(
+                                when (mode) {
+                                    AutomixPerformanceMode.EFFICIENT -> R.string.automix_mode_efficient_subtitle
+                                    AutomixPerformanceMode.BALANCED -> R.string.automix_mode_balanced_subtitle
+                                    AutomixPerformanceMode.PERFORMANCE -> R.string.automix_mode_performance_subtitle
+                                },
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (chosen) {
+                        Spacer(Modifier.width(12.dp))
+                        Icon(
+                            Icons.Rounded.Check,
+                            contentDescription = stringResource(R.string.selected),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The skip step: 5, 10, 20, 30 or 60 seconds, or a number of the
+ * listener's own (1-600).
+ */
+@Composable
+private fun SeekStepDialog(
+    current: Int,
+    onPick: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val choices = AppSettings.SEEK_STEP_CHOICES
+    var custom by androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableStateOf(if (current in choices) "" else current.toString())
+    }
+    val customSeconds = custom.trim().toIntOrNull()
+        ?.takeIf { it in AppSettings.MIN_SEEK_STEP_SECONDS..AppSettings.MAX_SEEK_STEP_SECONDS }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { androidx.compose.material3.Text("Skip buttons") },
+        text = {
+            androidx.compose.foundation.layout.Column {
+                choices.forEach { seconds ->
+                    androidx.compose.foundation.layout.Row(
+                        modifier = androidx.compose.ui.Modifier
+                            .fillMaxWidth()
+                            .clickable { onPick(seconds) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.RadioButton(
+                            selected = current == seconds && custom.isBlank(),
+                            onClick = { onPick(seconds) },
+                        )
+                        androidx.compose.material3.Text("$seconds seconds")
+                    }
+                }
+                androidx.compose.material3.OutlinedTextField(
+                    value = custom,
+                    onValueChange = { value -> custom = value.filter { it.isDigit() }.take(3) },
+                    label = { androidx.compose.material3.Text("Your own (1-600 seconds)") },
+                    singleLine = true,
+                    isError = custom.isNotBlank() && customSeconds == null,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                    ),
+                    modifier = androidx.compose.ui.Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(
+                onClick = { customSeconds?.let(onPick) },
+                enabled = customSeconds != null,
+            ) { androidx.compose.material3.Text("Use") }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { androidx.compose.material3.Text("Cancel") }
+        },
+    )
+}

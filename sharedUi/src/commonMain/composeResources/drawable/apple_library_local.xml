@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Library › Local: an outline folder in the weight of the other Library glyphs. -->
+<vector android:height="40.0dp" android:width="40.0dp" android:viewportWidth="40.0" android:viewportHeight="40.0"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <path android:fillColor="#00000000" android:strokeColor="#ff000000" android:strokeWidth="1.47"
+        android:strokeLineJoin="round" android:strokeLineCap="round"
+        android:pathData="M9.45,10.3L15.55,10.3C16.25,10.3 16.75,10.55 17.2,11.1L18.65,12.85L30.55,12.85C32.25,12.85 33.15,13.7 33.15,15.45L33.15,27.4C33.15,29.15 32.25,30 30.55,30L9.45,30C7.75,30 6.85,29.15 6.85,27.4L6.85,12.9C6.85,11.15 7.75,10.3 9.45,10.3Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#ff000000" android:strokeWidth="1.47"
+        android:strokeLineCap="round" android:pathData="M6.85,16.6L33.15,16.6" />
+</vector>

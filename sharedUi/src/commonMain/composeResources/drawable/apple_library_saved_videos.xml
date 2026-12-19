@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A screen with a play mark, for Saved Videos (user's picture, 2026-12-17). -->
+<vector android:height="40.0dp" android:width="40.0dp" android:viewportWidth="40.0" android:viewportHeight="40.0"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <path android:strokeColor="#ff000000" android:strokeWidth="2.3" android:pathData="M10.2,11H29.8A2.9,2.9 0 0 1 32.7,13.9V26.1A2.9,2.9 0 0 1 29.8,29H10.2A2.9,2.9 0 0 1 7.3,26.1V13.9A2.9,2.9 0 0 1 10.2,11Z" />
+    <path android:fillColor="#ff000000" android:strokeColor="#ff000000" android:strokeWidth="1" android:strokeLineJoin="round" android:pathData="M17.9,16.1L24.4,20L17.9,23.9Z" />
+</vector>

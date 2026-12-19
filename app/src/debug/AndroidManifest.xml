@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug-only measurement entry point; never present in release builds. -->
+        <receiver
+            android:name="com.music.bitchord.playback.audio.DsdRemasterSelfTest"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.music.bitchord.DSD_SELFTEST" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name="com.music.bitchord.playback.audio.AudioLabReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.music.bitchord.AUDIO_LAB" />
+            </intent-filter>
+        </receiver>
+        <!-- Debug only: export/import user-added addons for a clean reinstall. -->
+        <receiver
+            android:name="com.music.bitchord.debugtools.SourcesTransferReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.music.bitchord.SOURCES_EXPORT" />
+                <action android:name="com.music.bitchord.SOURCES_IMPORT" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
