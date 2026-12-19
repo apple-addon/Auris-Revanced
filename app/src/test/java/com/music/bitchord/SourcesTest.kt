@@ -565,16 +565,11 @@ class SourcesTest {
     }
 
     /**
-     * An extension switched off by the listener stays off across launches.
-     *
-     * An extension's row is a `MODULE` row — the same protocol, the same
-     * source implementation — and the retired built-in module used to take
-     * every `MODULE` row with it at launch. The row was then rebuilt from the
-     * installed package, and a rebuilt row arrives *on*: every extension
-     * turned itself back on after every restart.
+     * Mornye extension rows belong to the removed extension integration and
+     * are dropped at launch with the retired module kind.
      */
     @Test
-    fun `an extension switched off by the user stays off across launches`() {
+    fun `a removed extension row is dropped across launches`() {
         val extension = SourceConfig(
             id = "sflx:apple-music",
             kind = SourceKind.MODULE,
@@ -587,18 +582,11 @@ class SourcesTest {
             listOf(extension),
         )
 
-        val kept = nextLaunch.singleOrNull { it.id == extension.id }
-        assertNotNull("the extension's row was dropped at launch", kept)
-        assertFalse("the extension turned itself back on", kept!!.enabled)
-        assertEquals("Apple Music", kept.label)
+        assertNull(nextLaunch.singleOrNull { it.id == extension.id })
     }
 
     /**
      * The retired built-in module index is still retired.
-     *
-     * The exception above is for extensions, which point at `sflx://`. A row
-     * pointing at an ordinary URL is the built-in index this build no longer
-     * carries, and it goes.
      */
     @Test
     fun `the retired built-in module index is still dropped`() {

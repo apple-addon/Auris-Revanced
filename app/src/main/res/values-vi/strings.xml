@@ -1581,4 +1581,9 @@
     <string name="continue_with_google">Tiếp tục với Google</string>
     <string name="continue_with_discord">Tiếp tục với Discord</string>
     <string name="login_method">Phương thức đăng nhập</string>
+    <string name="welcome_to_appix">Chào mừng bạn đến với Appix</string>
+    <string name="sign_in_with_google">Đăng nhập bằng Google</string>
+    <string name="sign_in_with_discord">Đăng nhập bằng Discord</string>
+    <string name="apple_addon_dashboard">Bảng điều khiển tiện ích Apple</string>
+    <string name="apple_addon_dashboard_summary">Gói thành viên, liên kết Apple Music, manifest, thanh toán và slot</string>
 </resources>

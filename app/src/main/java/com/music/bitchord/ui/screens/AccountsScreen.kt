@@ -17,8 +17,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -44,6 +45,7 @@ import com.music.bitchord.auth.AppAuth
 import com.music.bitchord.auth.GoogleAccountSession
 import com.music.bitchord.auth.clearSpotifyWebSession
 import com.music.bitchord.data.apple.AppleFace
+import com.music.bitchord.ui.components.AppleAccountAvatar
 import com.music.bitchord.data.apple.AppleManifestLocator
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.sources.SourceKind
@@ -77,10 +79,12 @@ fun AccountsScreen(
     onAddYoutubeAccount: () -> Unit,
     onConnectSpotify: () -> Unit,
     onOpenSpotifyToken: () -> Unit,
+    onOpenAddonDashboard: () -> Unit,
     onSignOutApp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+
     val session by AppAuth.session.collectAsStateWithLifecycle()
     val accounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
     val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
@@ -91,12 +95,15 @@ fun AccountsScreen(
     val spotifyToken by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
     val appleFace by AppleFace.face.collectAsStateWithLifecycle()
     val appleInstalled by AppleManifestLocator.installed.collectAsStateWithLifecycle()
+    val appleAccess by AppleManifestLocator.access.collectAsStateWithLifecycle()
     val configs by SourceRegistry.configs.collectAsStateWithLifecycle()
     val hasAppleAddon = appleInstalled == true || configs.any {
         it.kind == SourceKind.ADDON && it.enabled && AppleManifestLocator.isOwnHost(it.baseUrl)
     }
-    LaunchedEffect(hasAppleAddon) {
+    LaunchedEffect(hasAppleAddon, appleAccess) {
         AppleFace.load(context)
+        // Retry after the addon finishes verifying: an early refresh that ran
+        // before the manifest was ready used to leave the card on its fallback.
         if (hasAppleAddon) AppleFace.refresh(context)
     }
 
@@ -125,18 +132,33 @@ fun AccountsScreen(
                     name = appleFace?.name?.takeIf { it.isNotBlank() }
                         ?: session?.name?.takeIf { it.isNotBlank() }
                         ?: stringResource(R.string.provider_apple),
-                    photoUrl = appleFace?.photoUrl,
                 )
             }
         }
 
         SettingsGroup(header = stringResource(R.string.accounts)) {
+            val loginSubtitle = listOf(providerLabel, session?.email.orEmpty())
+                .filter { it.isNotBlank() }
+                .joinToString(" · ")
             SettingsRow(
                 icon = Icons.Rounded.Person,
                 title = stringResource(R.string.login_method),
-                subtitle = providerLabel,
-                value = session?.email?.takeIf { it.isNotBlank() }
-                    ?: session?.name?.takeIf { it.isNotBlank() },
+                subtitle = loginSubtitle,
+                trailing = {
+                    TextButton(onClick = onSignOutApp) {
+                        Text(
+                            text = stringResource(R.string.sign_out),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                },
+            )
+            RowDivider()
+            SettingsRow(
+                icon = Icons.Rounded.MusicNote,
+                title = stringResource(R.string.apple_addon_dashboard),
+                subtitle = stringResource(R.string.apple_addon_dashboard_summary),
+                onClick = onOpenAddonDashboard,
             )
             if (isDiscordLogin) {
                 RowDivider()
@@ -238,32 +260,14 @@ fun AccountsScreen(
 }
 
 @Composable
-private fun AppleProfileHeader(name: String, photoUrl: String?) {
+private fun AppleProfileHeader(name: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!photoUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = photoUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(52.dp).clip(CircleShape).thumbnailBorder(CircleShape),
-            )
-        } else {
-            Icon(
-                imageVector = Icons.Rounded.Person,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.outline)
-                    .padding(13.dp),
-            )
-        }
+        AppleAccountAvatar(size = 52.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -280,12 +284,6 @@ private fun AppleProfileHeader(name: String, photoUrl: String?) {
                 maxLines = 1,
             )
         }
-        Icon(
-            imageVector = Icons.Rounded.LibraryMusic,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(22.dp),
-        )
     }
 }
 

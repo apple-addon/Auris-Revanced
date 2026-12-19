@@ -65,4 +65,28 @@ class RenditionTagHoldTest {
                 sourceRenditionCacheTag(null, null, "lossless"),
         )
     }
+
+    @Test
+    fun `a finished lossless copy is played on mobile data instead of fetching a lossy one`() {
+        val kept = { tag: String -> tag == "lossless" }
+        assertEquals("lossless", keptRenditionTag("best", offline = false, isComplete = kept))
+        assertEquals("lossless", keptRenditionTag("low", offline = false, isComplete = kept))
+        assertNull(keptRenditionTag("atmos", offline = false, isComplete = kept))
+        assertNull(keptRenditionTag("best", offline = false) { true })
+    }
+
+    @Test
+    fun `without a connection any finished copy is played, and online lossless never falls to lossy`() {
+        val kept = { tag: String -> tag == "best" }
+        assertEquals("best", keptRenditionTag("lossless", offline = true, isComplete = kept))
+        assertNull(keptRenditionTag("lossless", offline = false, isComplete = kept))
+        assertNull(keptRenditionTag("lossless", offline = true) { false })
+    }
+
+    @Test
+    fun `the kept copy is held and spelled out for the resolver`() {
+        val hold = RenditionTagHold(keptTag = { _, _ -> "lossless" }) { "best" }
+        assertEquals("lossless", hold.tagFor("src|1"))
+        assertEquals("lossless", hold.differing("src|1"))
+    }
 }

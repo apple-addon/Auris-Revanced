@@ -50,17 +50,6 @@ enum class LyricsSource(
         baseDetail = "Apple timings by recording, syllable by syllable",
         wordSynced = true,
     ),
-    // An installed `.sflx` extension that can answer lyrics — Apple's own
-    // timings, through the listener's own subscription. Ahead of the hosts
-    // that ask Apple for the same timings without being asked, because it is
-    // the one that can also answer for a track the others have never heard of.
-    // It costs nothing when no such extension is installed: the host says so
-    // without reaching the network.
-    EXTENSION(
-        baseLabel = "Mornye extension",
-        baseDetail = "Apple timings from an installed .sflx extension",
-        wordSynced = true,
-    ),
     BINI_LYRICS(
         baseLabel = "BiniLyrics",
         baseDetail = "The same Apple timings, matched on the recording itself",
@@ -145,43 +134,9 @@ enum class LyricsSource(
     ),
     ;
 
-    /**
-     * The name this source is known by.
-     *
-     * For every source but one, that is written in the enum. The exception is
-     * [EXTENSION]: it is not a service but a *package* on this device, and the
-     * package has a name — "Apple Music", for the one in the store. Showing
-     * "Mornye extension" instead was naming a kind of thing where the
-     * listener had a particular thing in mind, and it left them unable to
-     * tell which package the row referred to. The host publishes the
-     * installed package's own name; this shows it.
-     */
-    val label: String
-        get() = if (this == EXTENSION) LyricsRepository.extensionLabel ?: baseLabel else baseLabel
+    val label: String get() = baseLabel
 
-    /**
-     * The one line under the name.
-     *
-     * For [EXTENSION] it says what is missing when the package is installed
-     * and cannot answer yet — Apple's asks the listener for their MusicKit
-     * token, and answers nothing at all until it has one. Without that, the
-     * player says "no lyrics found" for every song and nobody is told why.
-     */
-    val detail: String
-        get() {
-            if (this != EXTENSION) return baseDetail
-            val setup = LyricsRepository.extensionSetup ?: return baseDetail
-            return "Needs ${setup.settingLabel} — open ${setup.extensionName} settings"
-        }
-
-    /**
-     * What this source is waiting for, when it is waiting for something.
-     *
-     * Null for every source but [EXTENSION], and null for that one too when
-     * its package is installed and ready.
-     */
-    val setupRequirement: LyricsRepository.ExtensionSetup?
-        get() = if (this == EXTENSION) LyricsRepository.extensionSetup else null
+    val detail: String get() = baseDetail
 
     companion object {
         /** Every source a listener can see and choose, in default priority. */

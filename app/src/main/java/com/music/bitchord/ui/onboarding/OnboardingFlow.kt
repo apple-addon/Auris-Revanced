@@ -66,10 +66,7 @@ import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.data.sources.SourceKind
-import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.ui.MainViewModel
-import com.music.bitchord.ui.components.SflxInstallDialog
 import com.music.bitchord.ui.player.MeshGradientBackground
 import com.music.bitchord.ui.player.rememberArtworkColors
 import com.music.bitchord.util.AppRelaunch
@@ -144,13 +141,9 @@ fun SetupWizard(
     var ytSignedIn by remember { mutableStateOf(BitChordApplication.authStore.isSignedIn) }
     var ytName by remember { mutableStateOf(BitChordApplication.authStore.activeSession?.name) }
     var spotifyConnected by remember { mutableStateOf(AppSettings.spotifySpdcToken.value.isNotBlank()) }
-    var installing by remember { mutableStateOf(false) }
     var signIn by remember { mutableStateOf<SignIn?>(null) }
 
     val pace = rememberFramePace(key = step)
-    val sourceConfigs by SourceRegistry.configs.collectAsStateWithLifecycle()
-    val addonCount = sourceConfigs.count { it.kind == SourceKind.ADDON || it.kind == SourceKind.MODULE }
-
     // The demo record's palette, read once.
     //
     // The flow's own backdrop and the player's miniature both want the
@@ -342,8 +335,6 @@ fun SetupWizard(
                             onWifiChange = { wifi = it; AppSettings.setAudioQualityWifi(it) },
                             onCellularChange = { cellular = it; AppSettings.setAudioQualityCellular(it) },
                             onDownloadChange = { download = it; AppSettings.setDownloadQuality(it) },
-                            onInstallAddon = { installing = true },
-                            addonCount = addonCount,
                             footer = footer,
                         )
                         FEEL_STEP -> FeelStep(
@@ -415,12 +406,6 @@ fun SetupWizard(
             null -> Unit
         }
 
-        if (installing) {
-            SflxInstallDialog(
-                onDismiss = { installing = false },
-                onInstalled = { installing = false },
-            )
-        }
     }
 }
 

@@ -1514,8 +1514,13 @@
     <string name="notes_more">MORE</string>
     <string name="login_to_continue">Sign in to continue</string>
     <string name="login_to_continue_subtitle">Use Google or Discord to continue to Appix.</string>
+    <string name="welcome_to_appix">Welcome to Appix</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="sign_in_with_discord">Sign in with Discord</string>
     <string name="continue_with_google">Continue with Google</string>
     <string name="continue_with_discord">Continue with Discord</string>
     <string name="login_method">Login method</string>
+    <string name="apple_addon_dashboard">Apple Addon Dashboard</string>
+    <string name="apple_addon_dashboard_summary">Membership, Apple Music link, manifest, billing and slots</string>
     <string name="google" translatable="false">Google</string>
 </resources>

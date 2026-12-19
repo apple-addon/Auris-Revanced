@@ -1642,4 +1642,9 @@
     <string name="continue_with_google">使用 Google 继续</string>
     <string name="continue_with_discord">使用 Discord 继续</string>
     <string name="login_method">登录方式</string>
+    <string name="welcome_to_appix">欢迎使用 Appix</string>
+    <string name="sign_in_with_google">使用 Google 登录</string>
+    <string name="sign_in_with_discord">使用 Discord 登录</string>
+    <string name="apple_addon_dashboard">Apple 插件面板</string>
+    <string name="apple_addon_dashboard_summary">会员、Apple Music 关联、清单、账单和席位</string>
 </resources>

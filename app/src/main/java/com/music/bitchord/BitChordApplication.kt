@@ -13,7 +13,6 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.CrashLog
-import com.music.bitchord.data.sources.mornye.SflxCatalog
 import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.flow.FlowStore
 import com.music.bitchord.data.liked.LikedCache
@@ -200,11 +199,6 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         // to streaming uncached if the player somehow opens that early.
         thread(name = "startup-init") {
             SourceRegistry.init(this)
-            // The extension host, next to the source registry it adds rows to:
-            // installed packages are registered as sources here, which is what
-            // makes them take part in the ranking rather than being a list of
-            // their own that nothing consults.
-            SflxCatalog.init(this, BuildConfig.VERSION_NAME)
             // Spotify's operation table, read off the disk first so a request
             // made in the first seconds uses the current hashes rather than
             // the ones the app shipped with.
@@ -286,6 +280,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         kotlinx.coroutines.MainScope().launch {
             SourceRegistry.ready.first { it }
             com.music.bitchord.auth.AppAuth.syncSavedAddon(this@BitChordApplication)
+            // On its own: a slow server must not hold up the addon check below.
+            launch { com.music.bitchord.auth.AppAuth.recheckIfStale(this@BitChordApplication) }
             val locator = com.music.bitchord.data.apple.AppleManifestLocator
             locator.init(this@BitChordApplication)
             SourceRegistry.configs.collect { configs ->

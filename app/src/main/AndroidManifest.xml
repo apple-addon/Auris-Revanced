@@ -124,36 +124,6 @@
           one the bar is already written against.
         -->
         <!--
-          The extension verification page. Opened by the extension host when a
-          gateway asks for a captcha; it hosts the WebView that receives the
-          grant callback, which is why it lives in this app and not in the
-          system browser — the challenge cookies have to come back to us.
-        -->
-        <activity
-            android:name=".data.sources.mornye.SflxVerifyActivity"
-            android:exported="true"
-            android:excludeFromRecents="true"
-            android:launchMode="singleTop"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.BitChord.Verify">
-            <!--
-              The grant callback. The verification page ends by redirecting to
-              `mornye://session-grant?grant=…&state=…`, and when it does that
-              inside a browser rather than inside this app's WebView the system
-              is the one that routes it. Without this filter the link went
-              nowhere ("open in app" offered nothing), the grant was lost, and
-              the extension kept saying it needed verification.
-            -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="mornye" android:host="session-grant" />
-            </intent-filter>
-        </activity>
-
-        <!--
           Audio-class USB devices. Android grants access to whichever app it
           launches for USB_DEVICE_ATTACHED, so a DAC the listener has told it to
           "always" open with Auris needs no permission dialog when re-plugged.

@@ -1658,4 +1658,9 @@
     <string name="continue_with_google">ดำเนินการต่อด้วย Google</string>
     <string name="continue_with_discord">ดำเนินการต่อด้วย Discord</string>
     <string name="login_method">วิธีการเข้าสู่ระบบ</string>
+    <string name="welcome_to_appix">ยินดีต้อนรับสู่ Appix</string>
+    <string name="sign_in_with_google">ลงชื่อเข้าใช้ด้วย Google</string>
+    <string name="sign_in_with_discord">ลงชื่อเข้าใช้ด้วย Discord</string>
+    <string name="apple_addon_dashboard">แดชบอร์ดแอดออน Apple</string>
+    <string name="apple_addon_dashboard_summary">สมาชิก การเชื่อมต่อ Apple Music แมนิเฟสต์ การเรียกเก็บเงิน และสล็อต</string>
 </resources>

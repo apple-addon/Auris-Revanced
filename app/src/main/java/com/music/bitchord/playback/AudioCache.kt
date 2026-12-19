@@ -617,8 +617,24 @@ object AudioCache {
     }
 
     /** The rendition each source-backed track is being read as; part of its key. */
-    private val renditions = RenditionTagHold {
+    private val renditions = RenditionTagHold(
+        keptTag = { base, wanted ->
+            keptRenditionTag(
+                wanted = wanted,
+                offline = AppSettings.effectiveOffline.value || AppSettings.meteredConnection.value == null,
+                isComplete = { tag -> (tag != "atmos" || DeviceCodecs.playsDolbyAtmos) && isCompleteEntry(base, tag) },
+            )
+        },
+    ) {
         SourceResolver.requestForNow().renditionTag
+    }
+
+    /** Whether the [tag] copy of source track [base] is on disk from its first byte to its last. */
+    private fun isCompleteEntry(base: String, tag: String): Boolean {
+        if (!::cache.isInitialized) return false
+        val key = sourceRenditionCacheTag(null, null, tag)?.let { "$base#$it" } ?: base
+        val length = ContentMetadata.getContentLength(cache.getContentMetadata(key))
+        return length > 0 && cache.getCachedLength(key, 0, length) >= length
     }
 
     /**

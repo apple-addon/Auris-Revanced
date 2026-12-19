@@ -472,46 +472,12 @@ fun TopBarAccountButton(
         kotlinx.coroutines.delay(2_500)
         com.music.bitchord.data.apple.AppleFace.refresh(context)
     }
-    val photo = if (apple != null) apple?.photoUrl else account?.thumbnailUrl
-    val letter = (apple?.name ?: account?.name)
-        ?.firstOrNull { it.isLetterOrDigit() }
-        ?.uppercaseChar()
     val place = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     IconButton(
         onClick = { onOpen(place[0].boundsOnScreen()) },
         modifier = modifier.onGloballyPositioned { place[0] = it },
     ) {
-        Box(
-            modifier = Modifier
-                .size(AVATAR_SIZE)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .thumbnailBorder(CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (letter != null) {
-                Text(
-                    text = letter.toString(),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, lineHeight = 15.sp),
-                    fontWeight = FontWeight.SemiBold,
-                )
-            } else if (photo == null) {
-                Icon(
-                    Icons.Rounded.Person,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            // Over the letter, which stands in until the picture is there.
-            AsyncImage(
-                model = photo,
-                contentDescription = "Account",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(AVATAR_SIZE),
-            )
-        }
+        AppleAccountAvatar(size = AVATAR_SIZE)
     }
 }
 

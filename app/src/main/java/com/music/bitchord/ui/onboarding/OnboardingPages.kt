@@ -37,10 +37,8 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -154,8 +152,6 @@ internal fun SoundStep(
     onWifiChange: (AudioQuality) -> Unit,
     onCellularChange: (AudioQuality) -> Unit,
     onDownloadChange: (DownloadQuality) -> Unit,
-    onInstallAddon: () -> Unit,
-    addonCount: Int,
     footer: @Composable ColumnScope.() -> Unit,
 ) {
     val rungs = remember { AudioQuality.entries.reversed() }
@@ -271,57 +267,6 @@ internal fun SoundStep(
             }
         }
 
-        Spacer(Modifier.height(20.dp))
-        OnbSectionLabel("More sources")
-        OnbCard(Modifier.fillMaxWidth(), onClick = onInstallAddon) {
-            Row(
-                modifier = Modifier.padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(Onb.SurfaceHigh.copy(alpha = 0.85f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.Extension,
-                        contentDescription = null,
-                        tint = Onb.Title,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Add a source", color = Onb.Title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = if (addonCount > 0) {
-                            "$addonCount installed · paste a link to add another"
-                        } else {
-                            "YouTube works out of the box. A link adds lossless."
-                        },
-                        color = Onb.Subtitle,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                    )
-                }
-                Icon(
-                    Icons.Rounded.HighQuality,
-                    contentDescription = null,
-                    tint = Onb.Faint,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = "You can add or remove sources any time in Settings › Sources.",
-            color = Onb.Faint,
-            fontSize = 11.sp,
-            modifier = Modifier.padding(start = 4.dp),
-        )
     }
 }
 

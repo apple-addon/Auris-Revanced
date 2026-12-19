@@ -1137,7 +1137,7 @@ internal fun DestructiveRow(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.error,
         )
     }
 }

@@ -1670,4 +1670,9 @@
     <string name="continue_with_google">המשך עם Google</string>
     <string name="continue_with_discord">המשך עם Discord</string>
     <string name="login_method">שיטת התחברות</string>
+    <string name="welcome_to_appix">ברוכים הבאים ל-Appix</string>
+    <string name="sign_in_with_google">התחברות עם Google</string>
+    <string name="sign_in_with_discord">התחברות עם Discord</string>
+    <string name="apple_addon_dashboard">לוח הבקרה של תוסף Apple</string>
+    <string name="apple_addon_dashboard_summary">מנוי, קישור ל-Apple Music, מניפסט, חיוב ומשבצות</string>
 </resources>

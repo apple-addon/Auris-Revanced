@@ -182,8 +182,6 @@ import com.music.bitchord.data.sources.SourceResolver
 import com.music.bitchord.data.sources.SourceStream
 import com.music.bitchord.data.sources.StreamFormat
 import com.music.bitchord.data.sources.TrackMatcher
-import com.music.bitchord.data.sources.mornye.SflxCatalog
-import com.music.bitchord.data.sources.mornye.SflxHost
 import com.music.bitchord.playback.smart.AutomixAnalysisSource
 import com.music.bitchord.playback.smart.VersionAudioAligner
 import com.music.bitchord.widget.MediaWidget
@@ -4802,23 +4800,6 @@ class PlaybackService : MediaLibraryService() {
     }
 
     /**
-     * What to tell the listener when the source serving [uri] could not answer
-     * because its signed session is not in order, or null when there is
-     * nothing to say.
-     *
-     * The extension is found through the source the track was queued from: the
-     * URI names the config, the config names the package, and the package
-     * knows whether its session is in order. An addon or a built-in source has
-     * no package behind it, and says nothing.
-     */
-    private fun verificationAdviceFor(uri: Uri?): String? {
-        val configId = uri?.getQueryParameter("s") ?: return null
-        val config = SourceRegistry.config(configId) ?: return null
-        val extensionId = SflxHost.extensionIdOf(config.baseUrl) ?: return null
-        return SflxCatalog.host?.verificationAdvice(extensionId)
-    }
-
-    /**
      * Puts a track that died mid-read back on its feet.
      *
      * Two things get thrown away before trying again, because both have been
@@ -4874,21 +4855,6 @@ class PlaybackService : MediaLibraryService() {
                 "$mediaId failed while decoding the Dolby stream (${error.errorCodeName}); recovering",
                 about = mediaId,
             )
-        }
-        // The source that was serving this track could not answer because its
-        // signed session is not in order, and the listener is the only one who
-        // can put that right.
-        //
-        // Said once per track: the advice is a fact about the extension rather
-        // than about this attempt, so repeating it on every retry would be
-        // noise, and the recovery below may well succeed on a different source
-        // — in which case the listener has been told something that is still
-        // true and still worth knowing.
-        if (attempts == 1) {
-            verificationAdviceFor(uri)?.let { advice ->
-                TrackLog.w("BitChord", advice, about = mediaId)
-                announce(advice)
-            }
         }
         // A decoder that was taken away is not a broken stream.
         //

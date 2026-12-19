@@ -1697,4 +1697,9 @@
     <string name="continue_with_google">Продолжить с Google</string>
     <string name="continue_with_discord">Продолжить с Discord</string>
     <string name="login_method">Способ входа</string>
+    <string name="welcome_to_appix">Добро пожаловать в Appix</string>
+    <string name="sign_in_with_google">Войти через Google</string>
+    <string name="sign_in_with_discord">Войти через Discord</string>
+    <string name="apple_addon_dashboard">Панель аддона Apple</string>
+    <string name="apple_addon_dashboard_summary">Подписка, привязка Apple Music, манифест, оплата и слоты</string>
 </resources>

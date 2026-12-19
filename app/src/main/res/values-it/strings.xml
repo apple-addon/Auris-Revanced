@@ -1604,4 +1604,9 @@
     <string name="continue_with_google">Continua con Google</string>
     <string name="continue_with_discord">Continua con Discord</string>
     <string name="login_method">Metodo di accesso</string>
+    <string name="welcome_to_appix">Ti diamo il benvenuto in Appix</string>
+    <string name="sign_in_with_google">Accedi con Google</string>
+    <string name="sign_in_with_discord">Accedi con Discord</string>
+    <string name="apple_addon_dashboard">Pannello dell’addon Apple</string>
+    <string name="apple_addon_dashboard_summary">Abbonamento, collegamento ad Apple Music, manifest, fatturazione e slot</string>
 </resources>

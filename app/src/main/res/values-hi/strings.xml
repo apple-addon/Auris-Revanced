@@ -1665,4 +1665,9 @@
     <string name="continue_with_google">Google के साथ जारी रखें</string>
     <string name="continue_with_discord">Discord के साथ जारी रखें</string>
     <string name="login_method">लॉगिन विधि</string>
+    <string name="welcome_to_appix">Appix में आपका स्वागत है</string>
+    <string name="sign_in_with_google">Google से साइन इन करें</string>
+    <string name="sign_in_with_discord">Discord से साइन इन करें</string>
+    <string name="apple_addon_dashboard">Apple ऐडऑन डैशबोर्ड</string>
+    <string name="apple_addon_dashboard_summary">सदस्यता, Apple Music लिंक, मैनिफ़ेस्ट, बिलिंग और स्लॉट</string>
 </resources>

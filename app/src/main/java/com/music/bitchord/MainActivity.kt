@@ -160,8 +160,6 @@ import com.music.bitchord.auth.YtMusicLoginScreen
 import com.music.bitchord.data.AppAnnouncements
 import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.LocalMediaRepository
-import com.music.bitchord.data.sources.mornye.InstalledSflx
-import com.music.bitchord.data.sources.mornye.SflxCatalog
 import com.music.bitchord.data.listentogether.JamInviteLink
 import com.music.bitchord.data.listentogether.ListenTogether
 import com.music.bitchord.data.listentogether.partyQueueIndexOf
@@ -191,13 +189,12 @@ import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.HomeProvider
 import com.music.bitchord.ui.components.ArtworkFlightLayer
-import com.music.bitchord.ui.components.SflxInstallDialog
-import com.music.bitchord.ui.components.SflxSettingsDialog
 import com.music.bitchord.ui.components.cancelArtworkFlight
 import com.music.bitchord.data.settings.LibrarySort
 import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.ui.components.SpotifyImportAlert
 import com.music.bitchord.ui.screens.AccountsScreen
+import com.music.bitchord.ui.screens.AppleAddonDashboardScreen
 import com.music.bitchord.ui.screens.DiscordDialog
 import com.music.bitchord.ui.screens.DiscordDialogHost
 import com.music.bitchord.ui.screens.DiscordScreen
@@ -3809,6 +3806,12 @@ private fun BitChordApp(
             nav.showAccounts = false
             if (nav.settingsSubScreen == "accounts") nav.settingsSubScreen = null
         }
+        BackHandler(
+            enabled = nav.showAccounts && nav.settingsSubScreen == "addon_dashboard" &&
+                !sheets.showDiscord && !sheets.showSpotify,
+        ) {
+            nav.settingsSubScreen = null
+        }
         BackHandler(enabled = nav.showSources) {
             nav.showSources = false
             if (nav.settingsSubScreen == "sources") nav.settingsSubScreen = null
@@ -4976,6 +4979,8 @@ private fun BitChordApp(
                         sheets.showQuickPicks -> quickPicksLabel
                         podcastUi.showContinueListening -> stringResource(R.string.continue_listening)
                         sheets.libraryShowAll != null && detail == null -> sheets.libraryShowAll?.title.orEmpty()
+                        nav.showAccounts && nav.settingsSubScreen == "addon_dashboard" ->
+                            stringResource(R.string.apple_addon_dashboard)
                         nav.showAccounts -> stringResource(R.string.accounts)
                         nav.showSources -> stringResource(R.string.sources)
                         nav.showListenTogether -> stringResource(R.string.listen_together)
@@ -5027,8 +5032,12 @@ private fun BitChordApp(
                         podcastUi.showContinueListening -> ({ podcastUi.showContinueListening = false })
                         sheets.libraryShowAll != null && detail == null -> ({ sheets.libraryShowAll = null })
                         nav.showAccounts -> ({
-                            nav.showAccounts = false
-                            nav.settingsSubScreen = null
+                            if (nav.settingsSubScreen == "addon_dashboard") {
+                                nav.settingsSubScreen = null
+                            } else {
+                                nav.showAccounts = false
+                                nav.settingsSubScreen = null
+                            }
                         })
                         nav.showSources -> ({
                             nav.showSources = false
@@ -6158,9 +6167,20 @@ private fun RootPage(
             onAddYoutubeAccount = { sheets.webSession = WebSessionMode.SIGN_IN },
             onConnectSpotify = { sheets.showSpotifyLogin = true },
             onOpenSpotifyToken = { sheets.showSpotifyCanvasAuth = true },
+            onOpenAddonDashboard = { nav.settingsSubScreen = "addon_dashboard" },
             onSignOutApp = {
                 AppAuth.signOut(context)
                 nav.showAccounts = false
+                nav.settingsSubScreen = null
+            },
+        )
+    } else if (key == "addon_dashboard") {
+        AppleAddonDashboardScreen(
+            contentPadding = listPadding,
+            onSignOutApp = {
+                AppAuth.signOut(context)
+                nav.showAccounts = false
+                nav.settingsSubScreen = null
             },
         )
     } else if (key == "sources") {
@@ -6169,35 +6189,6 @@ private fun RootPage(
             onEditSource = { sheets.editingSource = it },
             onEditWebDav = { sheets.showWebDavEditor = true },
             onEditSmb = { sheets.showSmbEditor = true },
-            onInstallExtension = { sheets.installingExtension = true },
-            onEditExtension = { id ->
-                sheets.editingExtension = SflxCatalog.installed.value.firstOrNull { it.id == id }
-            },
-            // A tap is the extension's door, and which door
-            // depends on the extension: one that signs its
-            // requests gets its verification page, and one
-            // that does not has nothing to verify — so a tap
-            // opens its settings, which is the only thing it
-            // has to show. Hold always opens the settings.
-            onVerifyExtension = { id ->
-                val installed = SflxCatalog.installed.value.firstOrNull { it.id == id }
-                if (installed != null && SflxCatalog.host?.sessionStatus(id) != null) {
-                    inputs.scope.launch {
-                        val url = withContext(Dispatchers.IO) {
-                            SflxCatalog.beginVerification(id)
-                        }
-                        if (url == null && sheets.editingExtension == null) {
-                            // Nothing to open: the gateway
-                            // already knows this install, or it
-                            // refused. The settings sheet says
-                            // which, and holds Verify.
-                            sheets.editingExtension = installed
-                        }
-                    }
-                } else {
-                    sheets.editingExtension = installed
-                }
-            },
         )
     } else if (key == "listen_together") {
         ListenTogetherScreen(
@@ -9053,12 +9044,6 @@ private fun RootOverlays(
         LyricsSourcesDialog(
             hazeState = hazeState,
             onDismiss = { sheets.showLyricsSources = false },
-            // The extension that answers lyrics has its own settings, and
-            // one of them is what makes it answer at all. The dialog's
-            // door opens the same sheet the sources screen opens.
-            onOpenExtensionSettings = { id ->
-                sheets.editingExtension = SflxCatalog.installed.value.firstOrNull { it.id == id }
-            },
         )
     }
 
@@ -9311,26 +9296,6 @@ private fun RootOverlays(
         )
     }
 
-    if (sheets.installingExtension) {
-        SflxInstallDialog(
-            onDismiss = {
-                sheets.installingExtension = false
-                SflxCatalog.clearInstallState()
-            },
-            onInstalled = {
-                sheets.installingExtension = false
-                SflxCatalog.clearInstallState()
-            },
-        )
-    }
-
-    sheets.editingExtension?.let { installed ->
-        SflxSettingsDialog(
-            installed = installed,
-            onDismiss = { sheets.editingExtension = null },
-        )
-    }
-
     sheets.editingSource?.let { config ->
         SourceEditorAlert(
             hazeState = hazeState,
@@ -9556,6 +9521,7 @@ internal fun rootPageKey(
         // give way to the `detail != null` branch below it
         // rather than keep showing the grid underneath.
         sheets.libraryShowAll != null && detail == null -> "library_show_all"
+        nav.showAccounts && nav.settingsSubScreen == "addon_dashboard" -> "addon_dashboard"
         nav.showAccounts -> "accounts"
         nav.showSources -> "sources"
         nav.showListenTogether -> "listen_together"
@@ -9745,8 +9711,6 @@ internal class RootSheets {
      * `hazeSource`, so a frosted card drawn from within it comes out with no
      * background. See [SourcesScreen]'s note on `onEditSource`.
      */
-    var installingExtension by mutableStateOf(false)
-    var editingExtension by mutableStateOf<InstalledSflx?>(null)
     var editingPartyServer by mutableStateOf(false)
     var showHistory by mutableStateOf(false)
     // A Library shelf's "Show all" — the shelf it was opened from, so its own

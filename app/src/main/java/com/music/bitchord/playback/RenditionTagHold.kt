@@ -11,11 +11,18 @@ import java.util.concurrent.ConcurrentHashMap
  * beginning came from, so the first open decides and [release] lets go once
  * the track is no longer open.
  */
-internal class RenditionTagHold(private val currentTag: () -> String) {
+internal class RenditionTagHold(
+    /** A complete copy already on the phone that should be played instead of [currentTag]'s, if any. */
+    private val keptTag: (base: String, wanted: String) -> String? = { _, _ -> null },
+    private val currentTag: () -> String,
+) {
     private val held = ConcurrentHashMap<String, String>()
 
     /** The tag [base] is being read as; the first call takes the setting's word. */
-    fun tagFor(base: String): String = held.getOrPut(base, currentTag)
+    fun tagFor(base: String): String = held.getOrPut(base) {
+        val wanted = currentTag()
+        keptTag(base, wanted) ?: wanted
+    }
 
     /** The tag [base] was opened as, or null if it has not been. */
     fun of(base: String): String? = held[base]
@@ -31,4 +38,24 @@ internal class RenditionTagHold(private val currentTag: () -> String) {
         held.keys.removeAll(stale)
         return stale
     }
+}
+
+/**
+ * Which complete copy on the phone to play instead of fetching [wanted].
+ *
+ * A finished lossless copy beats fetching a lossy one, so a song kept on Wi-Fi
+ * costs no mobile data. With no connection, any finished copy beats silence.
+ */
+internal fun keptRenditionTag(
+    wanted: String,
+    offline: Boolean,
+    isComplete: (tag: String) -> Boolean,
+): String? {
+    val usable = when {
+        offline -> listOf("lossless", "hires", "best", "atmos", "low")
+        wanted == "best" || wanted == "low" -> listOf("lossless")
+        else -> return null
+    }
+    if (isComplete(wanted)) return null
+    return usable.firstOrNull { it != wanted && isComplete(it) }
 }

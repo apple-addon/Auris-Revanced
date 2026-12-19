@@ -1717,7 +1717,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val sameHeader = header == null || (
                     (header.heroArtworkURL ?: current.heroArtworkUrl) == current.heroArtworkUrl &&
                         header.name.ifBlank { current.title } == current.title &&
-                        header.description == current.description &&
+                        header.description.ifBlank { current.description.orEmpty() } == current.description.orEmpty() &&
                         (header.logoURL ?: current.curatorLogoUrl) == current.curatorLogoUrl &&
                         (header.logoBackgroundColor ?: current.curatorLogoColor) == current.curatorLogoColor
                     )

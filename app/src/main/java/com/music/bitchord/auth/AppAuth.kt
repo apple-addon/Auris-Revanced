@@ -80,6 +80,8 @@ object AppAuth {
     private const val WEBSITE = AurisModuleIdentity.WEBSITE
     private const val EXCHANGE_PATH = "/portal/auth/exchange"
     private const val REFRESH_PATH = "/portal/auth/refresh"
+    private const val LOGIN_WINDOW_MS = 15 * 60_000L
+    private const val RECHECK_MS = 24 * 60 * 60_000L
 
     private lateinit var appContext: Context
     private lateinit var store: AuthStore
@@ -115,10 +117,15 @@ object AppAuth {
         val code = data.getQueryParameter("code")?.takeIf { it.isNotBlank() }
         val provider = data.getQueryParameter("provider")?.takeIf { it.isNotBlank() }
         val error = data.getQueryParameter("error")?.takeIf { it.isNotBlank() }
-        _pendingLink.value = AuthCallback(code = code, provider = provider, error = error)
-        _error.value = null
         // Consume the intent data so reusing the activity does not replay it.
         intent.data = null
+        // Only the answer to a sign-in this app started: any web page can open
+        // this link, and one nobody asked for must not swap the account.
+        val startedAt = store.appLoginStartedAt
+        store.appLoginStartedAt = 0L
+        if (System.currentTimeMillis() - startedAt !in 0..LOGIN_WINDOW_MS) return
+        _pendingLink.value = AuthCallback(code = code, provider = provider, error = error)
+        _error.value = null
     }
 
     /** Opens Chrome Custom Tabs for the chosen provider's website login. */
@@ -128,6 +135,7 @@ object AppAuth {
             LoginProvider.GOOGLE -> "$WEBSITE/portal/auth/google?client=android"
             LoginProvider.DISCORD -> "$WEBSITE/login?client=android"
         }
+        store.appLoginStartedAt = System.currentTimeMillis()
         runCatching { openAuthTab(context, Uri.parse(url)) }
             .onFailure { _error.value = it.message ?: "Could not open the sign-in page" }
     }
@@ -183,10 +191,19 @@ object AppAuth {
                     parseSession(JSONObject(text), previous = _session.value)
                 }
             }
+            // Put the addon into Sources before the session is published, so
+            // the first frame after login already sees the Apple source.
+            val readyNow = session.active && SourceRegistry.ready.value
+            if (readyNow) installAddon(session)
             storeSession(session)
-            syncAddon(context, session)
+            if (readyNow) {
+                finishAddonInstall(session)
+            } else if (session.active) {
+                syncAddon(session)
+            }
             _revision.value += 1
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             _error.value = e.message ?: "Sign in failed"
         } finally {
             _busy.value = false
@@ -195,7 +212,7 @@ object AppAuth {
     }
 
     /** Re-checks the subscription/addon state with the stored session token. */
-    suspend fun refresh(context: Context) {
+    suspend fun refresh(context: Context, quiet: Boolean = false) {
         val current = _session.value ?: return
         if (current.sessionToken.isBlank()) return
         try {
@@ -213,24 +230,35 @@ object AppAuth {
                     parseSession(JSONObject(text), previous = current)
                 }
             }
+            // Signed out, or into another account, while the server answered.
+            if (_session.value !== current) return
             _error.value = null
             if (current.active && !updated.active) removeAutoAddon(current)
+            val readyNow = updated.active && SourceRegistry.ready.value
+            if (readyNow) installAddon(updated, reEnable = !quiet)
             storeSession(updated)
-            syncAddon(context, updated)
+            if (readyNow) {
+                finishAddonInstall(updated)
+            } else if (updated.active) {
+                syncAddon(updated, reEnable = !quiet)
+            }
             _revision.value += 1
         } catch (e: Exception) {
-            _error.value = e.message ?: "Could not refresh your account"
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            if (!quiet) _error.value = e.message ?: "Could not refresh your account"
         }
     }
 
     /** Clears the app login and returns to the login gate. */
     fun signOut(context: Context) {
         val old = _session.value
-        removeAutoAddon(old)
+        // Drop the session before any addon cleanup: signing out must always
+        // close the gate even if the source list is mid-mutation.
         _session.value = null
         store.appLoginJson = null
         _error.value = null
         _pendingLink.value = null
+        runCatching { removeAutoAddon(old) }
         _revision.value += 1
     }
 
@@ -245,15 +273,40 @@ object AppAuth {
      */
     suspend fun syncSavedAddon(context: Context) {
         val session = _session.value ?: return
-        syncAddon(context, session)
+        // A start is not a sign-in: an addon switched off in Sources stays off.
+        syncAddon(session, reEnable = false)
     }
 
-    private suspend fun syncAddon(context: Context, session: AppLoginSession) {
+    /**
+     * Re-reads the subscription once a day at startup, so a renewal or a new
+     * addon address arrives by itself and the 180-day sign-in keeps renewing.
+     */
+    suspend fun recheckIfStale(context: Context) {
+        val session = _session.value ?: return
+        val stale = System.currentTimeMillis() - session.lastCheckedAt !in 0..RECHECK_MS
+        val expired = session.active && session.expiry * 1000 <= System.currentTimeMillis()
+        if (stale || expired) refresh(context, quiet = true)
+    }
+
+    private suspend fun syncAddon(session: AppLoginSession, reEnable: Boolean = true) {
         if (!session.active) return
-        val base = addonBase(session) ?: return
+        if (addonBase(session) == null) return
         if (!SourceRegistry.ready.value) {
             withTimeoutOrNull(10_000L) { SourceRegistry.ready.first { it } } ?: return
         }
+        installAddon(session, reEnable)
+        finishAddonInstall(session)
+    }
+
+    /**
+     * Adds or re-enables the paid addon in the in-memory source list. Kept
+     * synchronous and waiter-free and called before the session is published
+     * on the hot login path, so Home's first load sees the Apple source.
+     */
+    private fun installAddon(session: AppLoginSession, reEnable: Boolean = true): Boolean {
+        if (!session.active) return false
+        val base = addonBase(session) ?: return false
+        if (!SourceRegistry.ready.value) return false
         val normalized = AddonClient.normalizeBase(base)
         val configs = SourceRegistry.configs.value
         val existing = configs.firstOrNull {
@@ -273,22 +326,31 @@ object AppAuth {
                     enabled = true,
                 ),
             )
-        } else {
-            if (AddonClient.normalizeBase(existing.baseUrl) != normalized || !existing.enabled) {
-                SourceRegistry.update(
-                    existing.copy(
-                        baseUrl = normalized,
-                        enabled = true,
-                        label = existing.label.ifBlank { "Apple Music" },
-                    ),
-                )
-            }
+            return true
         }
+        if (AddonClient.normalizeBase(existing.baseUrl) != normalized || (reEnable && !existing.enabled)) {
+            SourceRegistry.update(
+                existing.copy(
+                    baseUrl = normalized,
+                    enabled = existing.enabled || reEnable,
+                    label = existing.label.ifBlank { "Apple Music" },
+                ),
+            )
+            return true
+        }
+        return false
+    }
+
+    /**
+     * Invalidates the cached manifest immediately so Home can reload, and
+     * refreshes the face off the main thread. Server verification is already
+     * started by the SourceRegistry collector when the source list changes,
+     * so it is not requested a second time here.
+     */
+    private fun finishAddonInstall(session: AppLoginSession) {
+        if (!session.active || addonBase(session) == null) return
         com.music.bitchord.data.apple.AppleManifestLocator.invalidate()
-        // Verify in the background so the login screen is not held up by the
-        // addon manifest request.
         kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-            com.music.bitchord.data.apple.AppleManifestLocator.verifyWithServer()
             runCatching {
                 com.music.bitchord.data.apple.AppleFace.refresh(appContext)
             }

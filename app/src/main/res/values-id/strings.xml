@@ -1642,4 +1642,9 @@
     <string name="continue_with_google">Lanjutkan dengan Google</string>
     <string name="continue_with_discord">Lanjutkan dengan Discord</string>
     <string name="login_method">Metode login</string>
+    <string name="welcome_to_appix">Selamat datang di Appix</string>
+    <string name="sign_in_with_google">Masuk dengan Google</string>
+    <string name="sign_in_with_discord">Masuk dengan Discord</string>
+    <string name="apple_addon_dashboard">Dasbor Addon Apple</string>
+    <string name="apple_addon_dashboard_summary">Keanggotaan, tautan Apple Music, manifes, penagihan, dan slot</string>
 </resources>

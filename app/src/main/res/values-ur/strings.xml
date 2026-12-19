@@ -1430,4 +1430,9 @@
     <string name="continue_with_google">Google کے ساتھ جاری رکھیں</string>
     <string name="continue_with_discord">Discord کے ساتھ جاری رکھیں</string>
     <string name="login_method">لاگ ان کا طریقہ</string>
+    <string name="welcome_to_appix">Appix میں خوش آمدید</string>
+    <string name="sign_in_with_google">Google سے سائن ان کریں</string>
+    <string name="sign_in_with_discord">Discord سے سائن ان کریں</string>
+    <string name="apple_addon_dashboard">Apple ایڈ آن ڈیش بورڈ</string>
+    <string name="apple_addon_dashboard_summary">رکنیت، Apple Music لنک، مینی فیسٹ، بلنگ اور سلاٹس</string>
 </resources>

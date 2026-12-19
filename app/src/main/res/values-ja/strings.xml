@@ -1643,4 +1643,9 @@
     <string name="continue_with_google">Google で続ける</string>
     <string name="continue_with_discord">Discord で続ける</string>
     <string name="login_method">ログイン方法</string>
+    <string name="welcome_to_appix">Appixへようこそ</string>
+    <string name="sign_in_with_google">Googleでサインイン</string>
+    <string name="sign_in_with_discord">Discordでサインイン</string>
+    <string name="apple_addon_dashboard">Appleアドオン ダッシュボード</string>
+    <string name="apple_addon_dashboard_summary">メンバーシップ、Apple Musicの連携、マニフェスト、請求、スロット</string>
 </resources>

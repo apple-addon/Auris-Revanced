@@ -1637,4 +1637,9 @@
     <string name="continue_with_google">Continuar con Google</string>
     <string name="continue_with_discord">Continuar con Discord</string>
     <string name="login_method">Método de inicio de sesión</string>
+    <string name="welcome_to_appix">Te damos la bienvenida a Appix</string>
+    <string name="sign_in_with_google">Iniciar sesión con Google</string>
+    <string name="sign_in_with_discord">Iniciar sesión con Discord</string>
+    <string name="apple_addon_dashboard">Panel del addon de Apple</string>
+    <string name="apple_addon_dashboard_summary">Suscripción, vínculo con Apple Music, manifiesto, facturación y slots</string>
 </resources>
