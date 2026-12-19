@@ -2298,9 +2298,18 @@ object AppSettings {
         // while the detector insists it is fine. The system's own probe is the
         // answer: VALIDATED is set only after it got an answer from the
         // internet, so a captive portal and a dead line both read as offline.
+        //
+        // One null is not an answer at all: with another app in front (the
+        // browser, for a sign-in) Android bars this one from the network after
+        // a few seconds and `activeNetwork` reads null, though the network is
+        // fine. Called offline, the first request on coming back was refused
+        // by the app itself: the sign-in's own exchange (2026-12-19). While
+        // barred, the last network that worked still counts until it is lost.
+        val barred = java.util.concurrent.atomic.AtomicBoolean(false)
         val actuallyUp = {
             runCatching {
-                val network = manager.activeNetwork ?: return@runCatching false
+                val network = manager.activeNetwork
+                    ?: return@runCatching barred.get() && lastValidatedNetwork != null
                 val capabilities = manager.getNetworkCapabilities(network)
                     ?: return@runCatching false
                 capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
@@ -2357,6 +2366,11 @@ object AppSettings {
                     override fun onLost(network: Network) {
                         android.util.Log.i(networkTag, "network lost=$network")
                         if (lastValidatedNetwork == network) lastValidatedNetwork = null
+                        refresh()
+                    }
+                    override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
+                        android.util.Log.i(networkTag, "network blocked=$blocked")
+                        barred.set(blocked)
                         refresh()
                     }
                     override fun onCapabilitiesChanged(

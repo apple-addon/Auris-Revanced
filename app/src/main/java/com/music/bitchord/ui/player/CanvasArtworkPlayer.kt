@@ -1469,6 +1469,8 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
             )
             // A list clip's release is not waited for: see [ListClipReleases].
             .setReleaseTimeoutMs(LIST_CLIP_RELEASE_WAIT_MS)
+            // Wake for the next frame, not a hundred times a second.
+            .experimentalSetDynamicSchedulingEnabled(true)
             .build()
             .apply {
                 volume = 0f
@@ -1512,12 +1514,16 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
     val pageSettled = com.music.bitchord.ui.LocalPageSettled.current
     // A glass menu over the page: the still shows, and blurs with the page.
     val covered = com.music.bitchord.ui.MotionCovers.covered
-    LaunchedEffect(player, foreground, isPlaying, pageAnimationActive, pageSettled, covered) {
-        player.playWhenReady = foreground && isPlaying && pageAnimationActive && pageSettled && !covered
-    }
     // Clear of the glass bars, top and bottom. Under one, the surface is
     // hidden and its hole closed, so the bar blurs the still art as before.
     var clear by remember { mutableStateOf(false) }
+    // Not clear means not shown, so nothing is decoded for it either: cards
+    // beside and below the screen were costing a tenth of a core each
+    // (2026-12-19). The frame it stopped on stays in the surface.
+    LaunchedEffect(player, foreground, isPlaying, pageAnimationActive, pageSettled, covered, clear) {
+        player.playWhenReady =
+            foreground && isPlaying && pageAnimationActive && pageSettled && !covered && clear
+    }
     val holeKey = remember { Any() }
     val surface = remember { arrayOfNulls<android.view.SurfaceView>(1) }
     val placed = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
