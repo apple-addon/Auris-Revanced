@@ -9,7 +9,6 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Sort
-import androidx.compose.material.icons.rounded.ViewList
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,38 +29,9 @@ internal fun HomeLibrarySettings(
     onOpenReplay: () -> Unit,
 ) {
     val replayGenres by AppSettings.replayGenres.collectAsStateWithLifecycle()
-    val homeFlowVisible by AppSettings.homeFlowVisible.collectAsStateWithLifecycle()
-    val homeReplayVisible by AppSettings.homeReplayVisible.collectAsStateWithLifecycle()
     val blockedArtists by AppSettings.blockedArtists.collectAsStateWithLifecycle()
     val blockAi by AppSettings.blockAiMusic.collectAsStateWithLifecycle()
     val librarySort by AppSettings.librarySort.collectAsStateWithLifecycle()
-    val libraryReplayVisible by AppSettings.libraryReplayVisible.collectAsStateWithLifecycle()
-    SearchableSettingsGroup(search, SettingsCategory.HOME_LIBRARY, header = "Home") {
-        val shelfOrderTitle = stringResource(R.string.settings_home_order)
-        row(shelfOrderTitle, "shelf", "shelves", "order", "reorder", "arrange", "home") {
-            SettingsRow(
-                icon = Icons.Rounded.ViewList,
-                title = shelfOrderTitle,
-                subtitle = stringResource(R.string.custom_home_help),
-                onClick = { sheets.showShelfOrder = true },
-            )
-        }
-        val homeFlowVisibleTitle = stringResource(R.string.show_flow_on_home)
-        row(homeFlowVisibleTitle, "flow", "home", "hide") {
-            SettingsRow(
-                icon = Icons.Rounded.Home,
-                title = homeFlowVisibleTitle,
-                subtitle = stringResource(R.string.show_flow_on_home_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = homeFlowVisible,
-                        onCheckedChange = AppSettings::setHomeFlowVisible,
-                    )
-                },
-                onClick = { AppSettings.setHomeFlowVisible(!homeFlowVisible) },
-            )
-        }
-    }
     SearchableSettingsGroup(search, SettingsCategory.HOME_LIBRARY, header = "Library") {
         val librarySortTitle = stringResource(R.string.custom_library_sort)
         row(librarySortTitle, "sort", "library", "order", "a-z") {
@@ -95,36 +65,6 @@ internal fun HomeLibrarySettings(
                 title = replayTitle,
                 subtitle = stringResource(R.string.replay_subtitle),
                 onClick = onOpenReplay,
-            )
-        }
-        val homeReplayVisibleTitle = stringResource(R.string.show_replay_on_home)
-        row(homeReplayVisibleTitle, "replay", "home", "hide", "card") {
-            SettingsRow(
-                icon = Icons.Rounded.Replay,
-                title = homeReplayVisibleTitle,
-                subtitle = stringResource(R.string.show_replay_on_home_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = homeReplayVisible,
-                        onCheckedChange = AppSettings::setHomeReplayVisible,
-                    )
-                },
-                onClick = { AppSettings.setHomeReplayVisible(!homeReplayVisible) },
-            )
-        }
-        val showReplayTitle = stringResource(R.string.custom_show_replay)
-        row(showReplayTitle, "replay", "library", "stats") {
-            SettingsRow(
-                icon = Icons.Rounded.BarChart,
-                title = showReplayTitle,
-                subtitle = stringResource(R.string.custom_show_replay_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = libraryReplayVisible,
-                        onCheckedChange = AppSettings::setLibraryReplayVisible,
-                    )
-                },
-                onClick = { AppSettings.setLibraryReplayVisible(!libraryReplayVisible) },
             )
         }
         val workOutGenresTitle = stringResource(R.string.work_out_genres)

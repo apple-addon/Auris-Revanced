@@ -3,10 +3,8 @@
     <string name="automix_analysis_menu">Automix-Analyse</string>
     <string name="playback_channel_name">Wird wiedergegeben</string>
     <string name="download_channel_name">Downloads</string>
-    <string name="download_channel_description">Songs, die in deinem Musikordner gespeichert werden</string>
     <string name="download_notification_title">Wird heruntergeladen</string>
     <string name="download_notification_starting">Wird gestartet</string>
-    <string name="download_notification_queued">%1$s · %2$d weitere in Warteschlange</string>
     <string name="upload_channel_name">Uploads</string>
     <string name="upload_channel_description">Songs, die an deinen WebDAV-Server gesendet werden</string>
     <string name="upload_notification_title">Wird hochgeladen</string>
@@ -27,18 +25,14 @@
     <string name="radio">Radio</string>
     <string name="play">Wiedergabe</string>
     <string name="explore">Entdecken</string>
-    <string name="listen_now">Jetzt hören</string>
     <string name="downloads">Downloads</string>
     <string name="downloaded_songs">Heruntergeladene Songs</string>
     <string name="local_music">Lokale Musik</string>
     <string name="audio_files_on_device">Audiodateien auf dem Gerät</string>
-    <string name="on_device">Auf dem Gerät</string>
     <string name="playlists">Playlists</string>
     <string name="new_playlist">Neue Playlist</string>
-    <string name="saved_to_youtube_music">In YouTube Music gespeichert</string>
     <string name="sign_in">Anmelden</string>
     <string name="sign_out">Abmelden</string>
-    <string name="signed_in">Angemeldet</string>
     <string name="not_signed_in">Nicht angemeldet</string>
     <string name="retry">Erneut versuchen</string>
     <string name="shuffle">Zufallswiedergabe</string>
@@ -49,7 +43,6 @@
     <string name="download_all">Alle herunterladen</string>
     <string name="top_songs">Meistgehörte Songs</string>
     <string name="suggested">Vorschläge</string>
-    <string name="song_count">%1$d Song</string>
     <plurals name="song_count_plural">
         <item quantity="one">%1$d Song</item>
         <item quantity="other">%1$d Songs</item>
@@ -65,45 +58,27 @@
     <string name="songs">Songs</string>
     <string name="artists">Künstler</string>
     <string name="albums">Alben</string>
-    <string name="no_album_metadata">Keiner dieser Titel gibt an, zu welchem Album er gehört.</string>
-    <string name="search_empty">Durchsuche Millionen Songs auf YouTube Music.</string>
-    <string name="recent_searches">Letzte Suchanfragen</string>
     <string name="clear">Löschen</string>
-    <string name="search_hint">Künstler, Songs, Songtexte und mehr</string>
-    <string name="recent_search_edit">„%1$s“ bearbeiten</string>
-    <string name="recent_search_remove">„%1$s“ aus letzten Suchanfragen entfernen</string>
     <string name="storage_required_save">Speicherzugriff ist erforderlich, um Songs zu speichern</string>
     <string name="storage_required_read">Speicherberechtigung ist erforderlich, um lokale Audiodateien zu lesen</string>
-    <string name="sharing_coming_soon">Teilen ist bald verfügbar</string>
     <string name="already_downloaded">Bereits heruntergeladen</string>
     <plurals name="downloading_song_count">
         <item quantity="one">%1$d Song wird heruntergeladen</item>
         <item quantity="other">%1$d Songs werden heruntergeladen</item>
     </plurals>
     <string name="source">Quellen</string>
-    <string name="lossless_audio">Verlustfreies Audio</string>
-    <string name="prefer_lossless">Verlustfrei bevorzugen</string>
-    <string name="lossless_source_subtitle">FLAC und ALAC direkt von der Quelle</string>
-    <string name="overridden">Überschrieben</string>
-    <string name="add_module_source">Modulquelle hinzufügen</string>
     <string name="remove_source">Diese Quelle entfernen</string>
     <string name="test">Testen</string>
     <string name="testing">Wird getestet…</string>
     <string name="connected">Verbunden</string>
     <string name="account_integrations">Konto &amp; Integrationen</string>
-    <string name="account_scrobbling">Konto &amp; Scrobbling</string>
     <string name="rich_presence">Rich Presence</string>
-    <string name="scrobbling">Scrobbling</string>
     <string name="now_playing">Wird wiedergegeben</string>
     <string name="selected">Ausgewählt</string>
     <string name="password">Passwort</string>
     <string name="username">Benutzername</string>
-    <string name="login_failed">Anmeldung fehlgeschlagen</string>
     <string name="song_cache_cleared">Song-Cache geleert</string>
     <string name="image_cache_cleared">Bild-Cache geleert</string>
-    <string name="no_equalizer">Kein System-Equalizer auf diesem Gerät</string>
-    <string name="no_dolby_atmos">Kein Dolby-Atmos-Panel auf diesem Gerät</string>
-    <string name="dolby_atmos_open_failed">Dolby-Atmos-Einstellungen konnten nicht geöffnet werden</string>
     <string name="update_available">Update verfügbar: v%1$s</string>
     <string name="software_update">Softwareupdate</string>
     <string name="update_available_body">Appix %1$s steht zum Download bereit.</string>
@@ -113,14 +88,10 @@
     <string name="download_now">Jetzt herunterladen</string>
     <string name="install_now">Jetzt installieren</string>
     <string name="later">Später</string>
-    <string name="remind_me_later">Später erinnern</string>
     <string name="try_again">Erneut versuchen</string>
     <string name="open_releases_page">Release-Seite öffnen</string>
     <string name="whats_new">Neuerungen</string>
-    <string name="log_copied">Protokoll kopiert · %1$d Zeilen</string>
     <string name="sign_in_youtube_music">Bei YouTube Music anmelden</string>
-    <string name="sign_in_discord">Bei Discord anmelden</string>
-    <string name="personalized_recommendations">Erhalte personalisierte Empfehlungen</string>
     <string name="play_next">Als Nächstes wiedergeben</string>
     <string name="queue">Warteschlange</string>
     <string name="source_setup_required">Tippen, um die Einrichtung abzuschließen</string>
@@ -182,17 +153,13 @@
     <string name="turkish">Türkisch</string>
     <string name="thai">Thailändisch</string>
     <string name="show_all">Alle anzeigen</string>
-    <string name="grid_view">Raster</string>
-    <string name="list_view">Liste</string>
     <string name="switch_to_grid_view">Zur Rasteransicht wechseln</string>
     <string name="switch_to_list_view">Zur Listenansicht wechseln</string>
     <string name="audio_quality">Audioqualität</string>
     <string name="playback">Wiedergabe</string>
     <string name="appearance">Erscheinungsbild</string>
     <string name="storage">Speicher</string>
-    <string name="your_data">Deine Daten</string>
     <string name="miscellaneous">Sonstiges</string>
-    <string name="lossless_hq_audio">Verlustfrei / HQ-Audio</string>
     <string name="on_wifi">Bei WLAN</string>
     <string name="on_mobile_data">Bei mobilen Daten</string>
     <string name="in_use">In Verwendung</string>
@@ -213,7 +180,6 @@
     <string name="accent_blue">Blau</string>
     <string name="accent_red">Rot</string>
     <string name="reduce_animation">Animationen reduzieren</string>
-    <string name="reduce_animation_subtitle">Friert den Farbverlauf des Hauptplayers ein, statt ihn treiben zu lassen</string>
     <string name="reduce_dynamic_blur">Dynamische Unschärfe reduzieren</string>
     <string name="reduce_dynamic_blur_subtitle">Ersetzt Milchglas-Effekte durch einfarbige Flächen in der ganzen App</string>
     <string name="full_screen_cover_art">Vollbild-Cover</string>
@@ -245,8 +211,6 @@
     <string name="dark">Dunkel</string>
     <string name="full_screen_cover_art_subtitle">Zieht das Cover bis an die Ränder des Players statt es quadratisch darzustellen</string>
     <string name="zoom_out_album_art">Cover herauszoomen</string>
-    <string name="zoom_out_album_art_subtitle">Zeichnet das Bild etwas kleiner in seiner Karte, sodass etwas mehr davon zu sehen ist</string>
-    <string name="animated_cover_art_subtitle">Spielt das Endlosvideo ab, das manche Veröffentlichungen anstelle eines Standbilds mitbringen</string>
     <string name="dont_repeat_songs_subtitle">Die automatische Wiedergabe schlägt in dieser Sitzung keinen bereits gespielten oder vorgeschlagenen Song erneut vor</string>
     <string name="download_quality_subtitle">%1$s pro Track, unabhängig von der Verbindung</string>
     <string name="filter_non_music_audio">Nicht-Musik-Audio filtern</string>
@@ -255,7 +219,6 @@
     <string name="high_performance_mode">Hochleistungsmodus</string>
     <string name="high_performance_subtitle">Verwendet vollständige Animationen und Unschärfe und fordert eine höhere Bildwiederholrate an</string>
     <string name="high_performance_active">%1$d Hz angefordert. Android kann die Rate bei Bedarf verringern.</string>
-    <string name="beta">Beta</string>
     <string name="refresh_rate">Bildwiederholrate</string>
     <string name="high_performance_before_enabling">Vor der Aktivierung</string>
     <string name="high_performance_battery_warning">Stelle zuerst den Akkuverbrauch von Appix auf Uneingeschränkt. Höhere Bildwiederholraten verbrauchen mehr Akku, CPU und GPU und können dein Gerät erwärmen.</string>
@@ -275,7 +238,6 @@
     <string name="after_this_song">Nach diesem Song</string>
     <string name="api_token">API-Token</string>
     <string name="audio_quality_connection">Bei %1$s</string>
-    <string name="back_in_future_version">Kommt in einer zukünftigen Version zurück</string>
     <string name="buttons">Schaltflächen</string>
     <string name="clear_name">Namen löschen</string>
     <string name="connect_account_first">Verbinde zuerst ein Konto</string>
@@ -309,7 +271,6 @@
     <string name="enabled">Aktiviert</string>
     <string name="enter_token_instead">Stattdessen einen Token eingeben</string>
     <string name="enter_token_instead_subtitle">Nutze dies, wenn die Anmeldeseite nicht lädt</string>
-    <string name="enter_token_to_enable">Token eingeben, um zu aktivieren</string>
     <string name="first_button">Erste Schaltfläche</string>
     <string name="got_it">Verstanden</string>
     <string name="pause">Pause</string>
@@ -323,9 +284,7 @@
     <string name="mobile_data">Mobile Daten</string>
     <string name="couldnt_load_tracks">Diese Titel konnten nicht geladen werden</string>
     <string name="wifi_only_download_refusal">Downloads sind auf WLAN beschränkt. Schalte das in den Einstellungen aus, um mobile Daten zu nutzen.</string>
-    <string name="pinned_playlist_limit">Es können nur %1$d Playlists angeheftet werden</string>
     <string name="downloaded_playlist">Heruntergeladene Playlist</string>
-    <string name="library_sign_in_description">Melde dich mit deinem Google-Konto an, um deine gelikten Songs, Playlists und den YouTube-Music-Verlauf zu sehen.</string>
     <string name="downloads_progress">Downloads · %1$d%%</string>
     <string name="downloads_finished">Downloads · fertig</string>
     <string name="downloading_progress">Wird heruntergeladen · %1$d%%</string>
@@ -333,7 +292,6 @@
     <string name="saved_to_bitchord_folder">In Music/Appix gespeichert</string>
     <string name="nothing_downloading">Nichts wird heruntergeladen</string>
     <string name="nothing_to_explore">Gerade nichts zu entdecken</string>
-    <string name="no_youtube_music_results">Keine Ergebnisse von YouTube Music</string>
     <string name="library_empty">Noch nichts in deiner Bibliothek</string>
     <string name="history_sign_in_required">Melde dich an, um zu sehen, was du gehört hast</string>
     <string name="history_empty">Noch nichts gespielt</string>
@@ -377,13 +335,6 @@
     <string name="nothing_matches">Hier passt nichts zu „%1$s“</string>
     <string name="close_search">Suche schließen</string>
     <string name="less">Weniger</string>
-    <string name="song_count_with_minutes">%1$s, %2$d Minuten</string>
-    <string name="song_count_with_duration">%1$s, %2$s</string>
-    <string name="song_count_with_hours_minutes">%1$s, %2$s %3$d Minuten</string>
-    <plurals name="hour_count">
-        <item quantity="one">%1$d Stunde</item>
-        <item quantity="other">%1$d Stunden</item>
-    </plurals>
     <plurals name="songs_will_play_next">
         <item quantity="one">%1$d Song wird als Nächstes gespielt</item>
         <item quantity="other">%1$d Songs werden als Nächstes gespielt</item>
@@ -396,21 +347,13 @@
         <item quantity="one">Protokoll kopiert · %1$d Zeile</item>
         <item quantity="other">Protokoll kopiert · %1$d Zeilen</item>
     </plurals>
-    <string name="integrate_spotify_canvas">Spotify Canvas einrichten</string>
-    <string name="lastfm_login">Last.fm-Anmeldung</string>
-    <string name="lastfm_login_description">Melde dich mit deinem Last.fm-Konto an, um Scrobbling zu aktivieren.</string>
     <string name="lastfm_now_playing_subtitle">Aktualisiert Last.fm mit dem, was du gerade hörst</string>
     <string name="lead_with_song">Mit dem Song beginnen</string>
     <string name="lead_with_song_subtitle">Setzt den Titel statt des Künstlers in die fett gedruckte Zeile</string>
     <string name="like">Gefällt mir</string>
     <string name="listenbrainz_token">ListenBrainz-Token</string>
-    <string name="listenbrainz_token_description">Füge deinen ListenBrainz-Benutzer-Token ein, um Scrobbling zu aktivieren.</string>
     <string name="listening_history">Hörverlauf</string>
     <string name="lyrics_sources_order">Die Quellen werden in dieser Reihenfolge ausprobiert. Ziehe, um sie neu anzuordnen. Die erste Quelle mit Songtexten gewinnt, sofern nicht Silben-Songtexte priorisiert werden.</string>
-    <string name="max_delay">Maximale Verzögerung</string>
-    <string name="max_delay_subtitle">Maximale Scrobble-Verzögerung in Sekunden</string>
-    <string name="min_song_duration">Mindestdauer des Songs</string>
-    <string name="min_song_duration_subtitle">Kürzere Songs werden nicht gescrobbelt</string>
     <string name="monthly_listeners">%1$s monatliche Hörer</string>
     <string name="name">Name</string>
     <string name="no_playlists_yet">Noch keine Playlists. Nutze die Zeile oben, um eine zu erstellen.</string>
@@ -440,17 +383,11 @@
     <string name="playlist_reordered">Reihenfolge der Playlist gespeichert</string>
     <string name="save_order">Speichern</string>
     <string name="reset_to_default">Auf Standard zurücksetzen</string>
-    <string name="rich_presence_footer">Zeige, was du gerade hörst, auf deinem Discord-Profil.</string>
     <string name="save_name">Namen speichern</string>
     <string name="saved_to_downloads">In Downloads gespeichert</string>
     <string name="saved_to_youtube_music_account">In deinem YouTube-Music-Konto gespeichert</string>
-    <string name="scrobble_delay">Scrobble-Verzögerung</string>
-    <string name="scrobble_delay_subtitle">Wie weit in einen Song hinein gescrobbelt wird</string>
-    <string name="scrobble_timing">Scrobble-Zeitpunkt</string>
     <string name="scrobble_tracks">Titel scrobbeln</string>
     <string name="scrobble_tracks_subtitle">Zeichnet Wiedergaben in deiner Last.fm-Timeline auf</string>
-    <string name="scrobbling_footer">Scrobble deine Wiedergaben zu Last.fm und ListenBrainz.</string>
-    <string name="scrobbling_paused_footer">Last.fm und ListenBrainz sind für diese Version pausiert und kehren später zurück. Bestehende Verbindungen bleiben gespeichert.</string>
     <string name="search_this_folder">Diesen Ordner durchsuchen</string>
     <string name="search_this_list">Diese Liste durchsuchen</string>
     <string name="second_button">Zweite Schaltfläche</string>
@@ -458,8 +395,6 @@
     <string name="sharing_as">Teilen als @%1$s</string>
     <string name="sharing_listens">Deine Wiedergaben werden geteilt</string>
     <string name="show_what_playing">Zeigen, was ich gerade höre</string>
-    <string name="signed_in_as">Angemeldet als %1$s</string>
-    <string name="signing_in">Wird angemeldet…</string>
     <string name="sleep_timer">Sleep-Timer</string>
     <string name="sources_no_lossless">Keine aktivierte Quelle kann verlustfreies Audio liefern. Füge ein eigenes Modul hinzu, um verfügbare verlustfreie Dateien ohne Transkodierung abzuspielen.</string>
     <string name="sources_order_footer">Wenn eine Quelle einen Titel nicht hat oder nicht erreichbar ist, versucht Appix die nächste. Quellen über YouTube können dessen Aufnahme ersetzen, wenn sie eine bessere Version liefern.</string>
@@ -477,11 +412,8 @@
     <string name="spotify_canvas_setup_description">Um Spotify Canvas zu nutzen, gib dein Spotify-sp_dc-Cookie an.</string>
     <string name="spotify_canvas_setup_steps">1. Melde dich in einem Browser bei open.spotify.com an.\n2. Öffne die Entwicklertools, dann Anwendung und Cookies.\n3. Kopiere den Wert des sp_dc-Cookies.\n4. Füge ihn unten ein.</string>
     <string name="spotify_canvas_auto_hide">Player-Steuerung automatisch ausblenden</string>
-    <string name="spotify_canvas_auto_hide_subtitle">Klappt den halben Player nach 5 Sekunden ein, während Spotify Canvas läuft</string>
     <string name="prioritize_spotify_canvas">Spotify Canvas bevorzugen</string>
-    <string name="prioritize_spotify_canvas_subtitle">Spotify vor Apple Music und anderen Anbietern animierter Cover versuchen</string>
     <string name="spotify_canvas_enabled">Spotify Canvas</string>
-    <string name="spotify_canvas_enabled_subtitle">Ausgeschaltet bleibt Spotify verbunden, aber sein Canvas wird nie gesucht. Animierte Cover von Apple Music, Tidal und der Community werden weiterhin abgespielt.</string>
     <string name="status">Status</string>
     <string name="status_dialog_message">Was dein Konto anzeigt, während Presence aktiv ist.</string>
     <string name="status_dnd">Nicht stören</string>
@@ -492,7 +424,6 @@
     <string name="status_online_detail">Grüner Punkt</string>
     <string name="subscribers">%1$s Abonnenten</string>
     <string name="tap_to_connect">Tippen, um zu verbinden</string>
-    <string name="tap_to_sign_in">Tippen, um sich anzumelden</string>
     <string name="tap_to_sign_in_discord">Tippen, um sich mit Discord anzumelden</string>
     <string name="token">Token</string>
     <string name="turn_off_timer">Timer ausschalten</string>
@@ -520,7 +451,6 @@
     <string name="lyrics_share_story">Als Story formatieren</string>
     <string name="lyrics_share_story_revert">Zurück zur Karte</string>
     <string name="listening_shape">Dein Hörmuster</string>
-    <string name="member_since">Mitglied seit</string>
     <string name="member_since_value">Mitglied seit %1$s</string>
     <string name="midday">mittags</string>
     <string name="midnight">Mitternacht</string>
@@ -549,12 +479,10 @@
     <string name="replay_intro_start">Dein </string>
     <string name="replay_minutes_end"> mit Musik verbracht.</string>
     <string name="replay_minutes_start">Du hast </string>
-    <string name="replay_minutes_value">%1$s</string>
     <plurals name="replay_minutes_unit">
         <item quantity="one">%1$s Minute</item>
         <item quantity="other">%1$s Minuten</item>
     </plurals>
-    <string name="replay_mostly_around">, meist gegen %1$s.</string>
     <string name="replay_private_counting">Privat aus deinem Hörverlauf auf diesem Gerät erstellt</string>
     <string name="replay_share_card_description">Eine übersichtliche Karte mit deinen wichtigsten Höhepunkten.</string>
     <string name="replay_share_summary_description">Ein vollständiges Bild mit Songs, Künstlern, Alben, Genres und Gewohnheiten.</string>
@@ -573,7 +501,6 @@
     <string name="top_song">Top-Song</string>
     <string name="when_you_listen_the_most">Wann du am meisten hörst</string>
     <string name="your_biggest_day">Dein größter Tag: %1$s</string>
-    <string name="your_listening_experience">Dein Hörerlebnis</string>
     <string name="your_lyrics_card">Deine Textkarte</string>
     <string name="your_replay">Dein Replay</string>
     <plurals name="replay_artist_count">
@@ -604,7 +531,6 @@
     <string name="webdav_not_configured">Verbinde unter „Quellen“ einen Server</string>
     <string name="webdav_empty">Keine Audiodateien auf dem WebDAV-Server gefunden. Prüfe die URL in den Einstellungen.</string>
     <string name="webdav_description">Verbinde Appix mit einem WebDAV-Musikordner – deinem Nextcloud-Musikverzeichnis oder einem beliebigen WebDAV-Server.</string>
-    <string name="webdav_server_url">Server-URL</string>
     <string name="webdav_server_url_hint">https://cloud.example.com/remote.php/dav/files/user/Music</string>
     <string name="webdav_disconnect">Trennen</string>
     <string name="webdav_test_failed">Nicht erreichbar: %1$s</string>
@@ -639,15 +565,8 @@
     <string name="delete_playlist_confirmation">„%1$s“ löschen? Erneut tippen, um zu bestätigen.</string>
     <string name="delete_download_confirmation">„%1$s“ von diesem Gerät entfernen? Erneut tippen, um zu bestätigen.</string>
     <string name="running">Läuft</string>
-    <string name="version_alignment_status">%1$s · %2$s</string>
-    <string name="version_cut_not_fetched">nicht geladen</string>
-    <string name="version_cut_fetching">wird geladen</string>
-    <string name="version_cut_measuring">wird analysiert</string>
-    <string name="version_cut_aligned">ausgerichtet</string>
     <string name="automix_enabled_subtitle">Timing und Überblendung jedes Übergangs werden direkt aus den Titeln bestimmt. Schalte dies aus, wenn das Telefon heiß wird oder die Wiedergabe stockt.</string>
     <string name="automix_disabled_subtitle">Timing und Überblendung von Übergängen erfolgen automatisch, ohne Regler. Die Leistung kann auf langsameren Geräten variieren.</string>
-    <string name="advanced_automix">Erweiterter Automix</string>
-    <string name="advanced_automix_subtitle">Mischt wie ein DJ: hält die Beats synchron, setzt jeden Übergang auf den Beat und schneidet zwischen Songs, die nicht zusammenpassen. Keine zusätzliche Verarbeitung.</string>
     <string name="no_lyrics_sources_enabled">Keine. Songtexte werden nicht abgerufen.</string>
     <string name="song_cache_large_subtitle">Behält bis zu %1$s heruntergeladenes Audio auf dem Speicher. Das kann einen spürbaren Teil deines freien Speicherplatzes beanspruchen.</string>
     <string name="song_cache_limit_subtitle">Behält heruntergeladenes Audio auf dem Speicher für sofortiges Springen und Wiederholen</string>
@@ -677,25 +596,18 @@
 
     <!-- Listen together -->
     <string name="listen_together">Gemeinsam hören</string>
-    <string name="listen_together_subtitle">Teile einen Code und hört dieselbe Musik, synchron</string>
-    <string name="listen_together_in_party">In einer Party · %1$s</string>
     <string name="listen_together_sign_in_footer">Gemeinsames Hören braucht ein Konto, damit jeder in der Party sieht, wer sonst dabei ist.</string>
     <string name="listen_together_server">Party-Server</string>
     <string name="listen_together_server_online">Online · %1$d ms</string>
-    <string name="listen_together_server_online_fallback">Online (Standard-Fallback) · %1$d ms</string>
     <string name="listen_together_server_offline">Momentan nicht erreichbar</string>
     <string name="listen_together_server_checking">Wird geprüft…</string>
-    <string name="listen_together_server_unknown">Zum Prüfen tippen</string>
     <string name="listen_together_custom_server">Eigenen Server nutzen</string>
     <string name="listen_together_custom_server_footer">Leer lassen, um den eingebauten Server zu nutzen. Wenn du eine eigene Kopie betreibst, müssen alle in der Party auf denselben Server zeigen.</string>
     <string name="listen_together_using_default">Eingebauter Server wird genutzt</string>
     <string name="listen_together_remove_server">Server entfernen</string>
     <string name="listen_together_switched_to_default">Zum Standardserver gewechselt</string>
-    <string name="listen_together_custom_server_saved">Eigener Server gespeichert</string>
     <string name="listen_together_create">Party erstellen</string>
     <string name="listen_together_create_subtitle">Code holen und mit Freunden teilen</string>
-    <string name="listen_together_create_footer">Du bekommst einen sechsstelligen Code. Jeder, der ihn hat, kann beitreten – bis zu %1$d Geräte, dein eigenes eingeschlossen.</string>
-    <string name="listen_together_profile">Dein Party-Profil</string>
     <string name="listen_together_nickname_hint">Spitzname für diese Party</string>
     <string name="listen_together_party_size">Partygröße</string>
     <string name="listen_together_party_size_subtitle">2–10 Zuhörer auswählen</string>
@@ -703,18 +615,6 @@
     <string name="listen_together_remove">Entfernen</string>
     <string name="listen_together_activity">Letzte Aktivitäten</string>
     <string name="listen_together_activity_footer">Nur diese Sitzung · neueste zuerst · bis zu 100 Aktionen</string>
-    <string name="listen_together_activity_played">Wiedergabe gestartet</string>
-    <string name="listen_together_activity_paused">Wiedergabe pausiert</string>
-    <string name="listen_together_activity_seeked">Im Titel gespult</string>
-    <string name="listen_together_activity_skipped">Weitergesprungen</string>
-    <string name="listen_together_activity_went_back">Zurückgesprungen</string>
-    <string name="listen_together_activity_added">Zur Warteschlange hinzugefügt</string>
-    <string name="listen_together_activity_removed_track">Einen Titel aus der Warteschlange entfernt</string>
-    <string name="listen_together_activity_cleared">Kommende Titel geleert</string>
-    <string name="listen_together_activity_reordered">Warteschlange neu sortiert</string>
-    <string name="listen_together_activity_removed_member">Einen Zuhörer entfernt</string>
-    <string name="listen_together_activity_changed_size">Partygröße geändert</string>
-    <string name="listen_together_activity_updated">Party aktualisiert</string>
     <string name="listen_together_join">Party beitreten</string>
     <string name="listen_together_join_action">Beitreten</string>
     <string name="listen_together_code_hint">Sechs Buchstaben oder Zahlen</string>
@@ -745,7 +645,6 @@
     <string name="listen_together_share_link">Link teilen</string>
     <string name="listen_together_scan_qr">QR-Code scannen</string>
     <string name="listen_together_scan_qr_subtitle">Freunde können diesen Code scannen, um beizutreten.</string>
-    <string name="listen_together_invite">Einladen</string>
     <string name="listen_together_host_only">Nur ich steuere die Musik</string>
     <string name="listen_together_host_only_subtitle">Alle anderen hören mit und können auf ihrem eigenen Gerät pausieren</string>
     <string name="listen_together_host_only_notice">Nur der Host kann die Musik steuern</string>
@@ -759,8 +658,6 @@
     <string name="listen_together_custom_server_switch_and_join">Wechseln &amp; beitreten</string>
     <string name="listen_together_official_server_dialog_title">Zum offiziellen Server wechseln?</string>
     <string name="listen_together_official_server_dialog_message">Diese Party läuft auf dem offiziellen Appix-Server.\n\nMöchtest du zurück zum offiziellen Server wechseln und der Party %1$s beitreten?</string>
-    <string name="listen_together_switch_failed_stayed_in_party">Party-Beitritt fehlgeschlagen: %1$s. Du bleibst in der Party %2$s.</string>
-    <string name="listen_together_switch_failed">Party-Beitritt fehlgeschlagen: %1$s.</string>
     <string name="listen_together_ping">%1$d ms</string>
     <string name="listen_together_server_offline_dash">—</string>
     <string name="listen_together_invalid_server_url">Ungültige Server-URL. Bitte gib eine gültige Adresse ein (z. B. https://your-server.com)</string>
@@ -781,7 +678,6 @@
 
     <string name="urdu">Urdu</string>
 
-    <string name="miscellaneous_footer">Wenn aktiviert, stoppt das Schließen der App aus den letzten Apps auch die Musikwiedergabe.</string>
 
 
     <plurals name="track_count_plural">
@@ -795,7 +691,6 @@
 
     <string name="add_account">Konto hinzufügen</string>
 
-    <string name="add_source">Add source</string>
     <string name="provider_add_addon">Add-on hinzufügen</string>
     <string name="add_addon">Add-on hinzufügen</string>
 
@@ -828,36 +723,24 @@
 
     <string name="blur_unfocused_lyrics_subtitle">Hält den Fokus auf der aktuellen Zeile</string>
 
-    <string name="brand_account">Markenkonto</string>
 
-    <string name="card_plays_format">%1$s Wiedergaben</string>
 
-    <string name="card_songs_format">%1$s Titel</string>
 
-    <string name="card_views_format">%1$s Aufrufe</string>
 
-    <string name="channel_session_unavailable">Noch keine Sitzung — bitte zuerst YouTube Music öffnen</string>
 
-    <string name="channel_switch_instructions">Mit Avatar wechseln, dann \'Diesen Kanal nutzen\' tippen</string>
 
-    <string name="choose_a_channel">Kanal wählen</string>
 
     <string name="choose_profile">Profil wählen</string>
 
     <string name="convert_to_audio">In Audio umwandeln</string>
     <string name="convert_to_video">In Video umwandeln</string>
 
-    <string name="converting_to_audio">Wandle in Audio um…</string>
 
-    <string name="current_account">Aktuelles Konto</string>
 
-    <string name="current_profile">Aktuelles Profil</string>
 
-    <string name="default_youtube_profile">Standard-YouTube Music-Profil</string>
 
     <string name="dolby_atmos">Dolby Atmos</string>
 
-    <string name="dolby_atmos_subtitle">Spielt immersiven Surround-Sound, falls verfügbar.</string>
 
     <string name="dolby_atmos_unavailable">Dieses Gerät unterstützt kein Atmos, Wiedergabe in normaler Version</string>
 
@@ -865,7 +748,6 @@
 
     <string name="legacy_mesh_gradient">Klassischer Netzverlauf</string>
 
-    <string name="legacy_mesh_gradient_subtitle">Bringt die sanft fließenden Farbflecken aus v1.5 zurück</string>
 
     <string name="liquid_glass">Flüssiges Glas</string>
 
@@ -875,22 +757,16 @@
     <string name="liquid_glass_intensity">Intensität des flüssigen Glases</string>
     <string name="liquid_glass_intensity_subtitle">Skaliert Unschärfe und Brechung; schwächer ist günstiger zu rendern und behebt das Glas-Ruckeln auf schwächeren Geräten</string>
 
-    <string name="listen_as">Hören als</string>
 
-    <string name="lyrics_debug_logs">Songtext-Debug-Protokolle</string>
 
-    <string name="lyrics_debug_logs_subtitle">Live-API-Anfragen im Songtext-Bereich anzeigen</string>
 
-    <string name="manage_accounts">Konten verwalten</string>
 
     <string name="output_precision">Ausgabegenauigkeit</string>
     <string name="bit_perfect">Bitgenaue Ausgabe</string>
-    <string name="bit_perfect_subtitle">Gibt dekodierte Samples unverändert aus: kein DSP, keine Pegelanpassung, kein Crossfade. Die Ausgaberoute muss das Quellformat übertragen können.</string>
 
     <string name="personal">Persönlich</string>
 
 
-    <string name="playlist_action">Playlist</string>
 
     <string name="prefer_usb_dac">USB-DAC bevorzugen</string>
     <string name="pipeline_bit_exact">Bit-genau</string>
@@ -910,79 +786,43 @@
 
     <string name="selected_account">Ausgewähltes Konto</string>
 
-    <string name="shelf_100_on_repeat">In Dauerschleife</string>
 
-    <string name="shelf_artists_on_the_rise">Aufstrebende Künstler</string>
 
-    <string name="shelf_chart">Charts</string>
 
-    <string name="shelf_charts">Charts</string>
 
-    <string name="shelf_commute">Unterwegs</string>
 
-    <string name="shelf_concerts">Konzerte</string>
 
-    <string name="shelf_energy_boosters">Energiebündel</string>
 
-    <string name="shelf_featured_playlists_for_you">Empfohlene Playlists für dich</string>
 
-    <string name="shelf_feel_good">Gute Laune</string>
 
-    <string name="shelf_focus">Fokus</string>
 
-    <string name="shelf_for_you">Für dich</string>
 
-    <string name="shelf_forgotten_favorites">Vergessene Favoriten</string>
 
-    <string name="shelf_from_the_community">Aus der Community</string>
 
-    <string name="shelf_from_your_library">Aus deiner Mediathek</string>
 
-    <string name="shelf_hits_today">Heutige Hits</string>
 
-    <string name="shelf_listen_again">Erneut anhören</string>
 
-    <string name="shelf_mixed_for_you">Für dich gemixt</string>
 
-    <string name="shelf_new_albums_singles">Neue Alben &amp; Singles</string>
 
-    <string name="shelf_new_releases">Neuerscheinungen</string>
 
-    <string name="shelf_party">Party</string>
 
     <string name="shelf_quick_picks">Schnellauswahl</string>
 
-    <string name="shelf_recents">Zuletzt gehört</string>
 
-    <string name="shelf_recommended_music_videos">Empfohlene Musikvideos</string>
 
-    <string name="shelf_relax">Entspannung</string>
 
-    <string name="shelf_romance">Romantik</string>
 
-    <string name="shelf_sad">Melancholisch</string>
 
-    <string name="shelf_shorts">Shorts</string>
 
-    <string name="shelf_similar_to">Ähnlich wie %1$s</string>
 
-    <string name="shelf_single">Single</string>
 
-    <string name="shelf_sleep">Schlafen</string>
 
-    <string name="shelf_song_item">Titel</string>
 
-    <string name="shelf_top_music_videos">Top-Musikvideos</string>
 
-    <string name="shelf_top_tunes_right_now">Angesagte Titel</string>
 
-    <string name="shelf_trending">Trends</string>
 
-    <string name="shelf_trending_community_playlists">Beliebte Community-Playlists</string>
 
-    <string name="shelf_workout">Training</string>
 
-    <string name="shelf_youtube_charts">YouTube-Charts</string>
 
     <string name="sort_date_added_oldest">Hinzugefügt am (älteste zuerst)</string>
 
@@ -1004,9 +844,7 @@
 
     <string name="subscribe">Abonnieren</string>
 
-    <string name="subscriptions">Abos</string>
 
-    <string name="switch_account">Konto wechseln</string>
 
     <string name="switch_profile_hint">Über den Avatar wechseln und dieses Profil nutzen.</string>
 
@@ -1014,7 +852,6 @@
 
     <string name="upgrade_quality">Qualität verbessern</string>
 
-    <string name="use_this_channel">Diesen Kanal nutzen</string>
 
     <string name="use_this_profile">Dieses Profil nutzen</string>
 
@@ -1089,7 +926,6 @@
 
     <string name="equalizer_focused_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Focused works on narrower stretches, so it changes less around what it moves.</string>
 
-    <string name="equalizer_preset">Preset</string>
 
     <string name="equalizer_bands">Bands</string>
 
@@ -1104,15 +940,9 @@
     <string name="equalizer_balance_right">R</string>
 
     <string name="equalizer_balance_footer">Shifts the sound towards one ear by quietening the other.</string>
-    <string name="equalizer_bitstream_title">Gerade nicht aktiv</string>
-    <string name="equalizer_bitstream_subtitle">Dieser Titel wird undekodiert an die Ausgabe gesendet</string>
-    <string name="equalizer_bitstream_footer">Der Equalizer arbeitet mit dekodiertem Audio. Dieser Titel wird als Bitstream durchgereicht, den dein Gerät selbst dekodiert – hier gibt es also keine Samples zum Filtern.</string>
 
-    <string name="system_equalizer">System equalizer</string>
 
-    <string name="system_equalizer_subtitle">Your device\'s own panel</string>
 
-    <string name="system_equalizer_footer">Runs after Appix\'s, on the whole audio session. Using both applies both.</string>
 
     <string name="eq_preset_flat">Flat</string>
 
@@ -1277,9 +1107,6 @@
     <string name="recent_ep">Neue EP</string>
     <string name="recent_single">Neue Single</string>
     <string name="spotify">Spotify</string>
-    <string name="spotify_connect_subtitle">Melde dich an, um deine Playlists zu laden. Die Wiedergabe nutzt YouTube Music.</string>
-    <string name="spotify_disconnect">Trennen</string>
-    <string name="spotify_empty_playlists">Keine Playlists auf diesem Konto</string>
     <string name="spotify_empty_tracks">Diese Playlist enthält keine Titel</string>
     <string name="spotify_import_button">Importieren</string>
     <string name="spotify_import_description">Füge einen öffentlichen Playlist-Link ein. Titel werden auf YouTube Music abgeglichen.</string>
@@ -1296,8 +1123,6 @@
     <string name="spotify_import_title">Spotify-Playlist importieren</string>
     <string name="spotify_import_unmatched">%1$d Titel wurden auf YouTube Music nicht gefunden</string>
     <string name="spotify_library_subtitle">Deine Spotify-Playlists</string>
-    <string name="spotify_sign_in">Bei Spotify anmelden</string>
-    <string name="spotify_track_unavailable">Diesen Titel gab es nicht auf YouTube Music</string>
     <string name="on">On</string>
 
     <string name="ai_generated">KI-generiert</string>
@@ -1311,21 +1136,9 @@
     <string name="custom_live_blur_help">Folgt animierten Covern flüssig. Verbraucht mehr Akku.</string>
     <string name="custom_transport_smoothness">Glättung der Transport-Ecken</string>
     <string name="custom_transport_smoothness_help">Rundet die Wiedergabe-, Pause- und Skip-Tasten ab. Bei 0 bleibt die alte scharfe Kante; bei 100 ist die Form weich, aber noch ein Dreieck.</string>
-    <string name="custom_smoothness_reset">Glättung zurücksetzen</string>
-    <string name="custom_indicators">Statusanzeigen</string>
-    <string name="custom_next_track_status">Status des nächsten Titels</string>
-    <string name="custom_next_track_status_help">Die Automix-Zeile unter dem Cover, die die Analyse dieses und des nächsten Titels zeigt.</string>
     <string name="custom_upgrade_badge">Badge für Qualitäts-Upgrade</string>
     <string name="custom_upgrade_badge_help">Zeigt ein Badge, solange noch nach einer besseren Version des Titels gesucht wird.</string>
-    <string name="custom_lossless_badge">Lossless-Badge</string>
-    <string name="custom_lossless_badge_help">Zeigt ein Badge, wenn der dekodierte Stream verlustfrei ist.</string>
-    <string name="custom_hires_badge">Hi-Res-Badge</string>
-    <string name="custom_hires_badge_help">Bevorzugt bei hochauflösenden Streams Hi-Res statt nur Lossless.</string>
     <!-- Community links -->
-    <string name="community_title">Appix community</string>
-    <string name="community_subtitle">Report bugs, suggest features, get beta access — join our Discord server!</string>
-    <string name="community_join_discord">Join our Discord</string>
-    <string name="community_reddit">Reddit</string>
     <string name="add_to_folder">In Ordner hinzufügen</string>
     <string name="remove_from_folder">Aus Ordner entfernen</string>
     <string name="new_folder">Neuer Ordner</string>
@@ -1349,8 +1162,6 @@
     <string name="liquid_glass_haptics">Liquid glass haptics</string>
     <string name="liquid_glass_haptics_subtitle">Haptic buzz on glass nav, toggles, sliders and menus</string>
     <string name="settings_categories">Categories</string>
-    <string name="settings_home_order">Home shelves</string>
-    <string name="settings_category_account">Account &amp; social</string>
     <string name="settings_category_audio">Audio</string>
     <string name="settings_category_general">Allgemein</string>
     <string name="settings_category_audiophiles">Audiophiles</string>
@@ -1364,21 +1175,9 @@
     <string name="settings_category_data">Your data</string>
     <string name="settings_category_language">Language</string>
     <string name="settings_category_advanced">Advanced</string>
-    <string name="settings_category_support">Support</string>
-    <string name="settings_category_subtitle">Everything to do with this part of the app</string>
     <string name="quick_picks">Schnellauswahl</string>
-    <string name="quick_picks_subtitle">Für dich ausgewählt, täglich erneuert</string>
-    <string name="quick_picks_offline_subtitle">Wiedergabe von dem, was auf diesem Gerät ist</string>
-    <string name="quick_picks_empty">Zurzeit keine Schnellauswahl</string>
-    <string name="quick_picks_offline_empty">Noch nichts heruntergeladen</string>
-    <string name="quick_picks_play_all">Alle abspielen</string>
-    <string name="quick_picks_shuffle">Zufällig</string>
     <string name="home_provider">Katalog</string>
-    <string name="home_provider_subtitle">Woher Startseite und Suche kommen. Flow, Autoplay und \"mehr davon\" kommen in beiden Fällen von YouTube Music.</string>
     <string name="home_provider_youtube">YouTube Music</string>
-    <string name="home_provider_spotify_subtitle">Spotifys eigene Startseite und Katalog. Angemeldet nimmt Flow auch auf, was du dort hörst.</string>
-    <string name="home_provider_youtube_subtitle">YouTube Musics eigene Startseite und Katalog, und sein Feed für Flow.</string>
-    <string name="home_provider_restart">Appix will restart to apply this.</string>
     <string name="upgrade_quality_started">Suche nach einer besseren Kopie…</string>
     <string name="upgrade_quality_offline">Offline-Modus ist an – Upgrades brauchen das Netz</string>
     <string name="upgrade_quality_cooldown">Gerade versucht – kurz warten</string>
@@ -1390,22 +1189,10 @@
     <string name="sort_release_date">Veröffentlichungsdatum (neueste zuerst)</string>
     <string name="sort_chronological">Chronologisch (älteste zuerst)</string>
     <string name="sort_popularity">Beliebtheit</string>
-    <string name="auris_pass">Appix-Pass</string>
-    <string name="auris_pass_subtitle">Deine Hör-Identität — nur auf diesem Gerät gedruckt.</string>
-    <string name="auris_pass_stub">HÖRPASS</string>
-    <string name="auris_pass_pass_no">PASS-NR.</string>
-    <string name="auris_pass_tier">STUFE</string>
-    <string name="auris_pass_tier_listener">Hörer</string>
-    <string name="auris_pass_since">DABEI SEIT</string>
-    <string name="auris_pass_device">DIESES GERÄT</string>
-    <string name="auris_pass_unnamed">Appix-Hörer</string>
     <string name="custom_lyrics_buttons">Lyrics-Panel-Schaltflächen</string>
     <string name="custom_lyrics_source">Lyrics-Quellenzeile</string>
     <string name="settings_category_podcasts">Podcasts</string>
     <string name="spotify_use_spdc_token">Use an sp_dc token instead</string>
-    <string name="music_catalogue">Music catalogue</string>
-    <string name="music_catalogue_row">Spotify or YouTube Music</string>
-    <string name="music_catalogue_row_subtitle">Where Home and Search come from</string>
     <string name="image_cache_clear_failed">Couldn’t clear the image cache: %1$s</string>
     <string name="announcement_ok">OK</string>
     <string name="announcement_learn_more">Learn More</string>
@@ -1418,9 +1205,6 @@
     <string name="enable_seamless_upgrades_confirmation">Appix will start the better copy on a second decoder and blend the last two seconds instead of briefly pausing. If the two recordings come from different masters, the overlap can sound doubled or phased. The extra decoder also costs a little CPU for those two seconds. This is off by default; leave it off if you would rather keep the plain, silent swap.</string>
     <string name="folding_nav_bar">Folding nav bar</string>
     <string name="folding_nav_bar_subtitle">Convx-style bar that folds into a single row and searches inline. Off restores the previous glass bar.</string>
-    <string name="show_flow_on_home">Show Flow on Home</string>
-    <string name="show_flow_on_home_subtitle">Adds the Flow card to the top of Home. Quick Picks and the rest of the feed stay put.</string>
-    <string name="high_performance_mode_subtitle">Asks for the screen\'s own refresh rate and keeps the glass cheap</string>
     <string name="discord_button_link">Link (empty keeps the default page)</string>
     <string name="discord_button_link_placeholder">https://…</string>
     <string name="offline_download_refusal">Offline mode is on, so nothing can be downloaded. Turn it off in Settings.</string>
@@ -1444,21 +1228,16 @@
     <string name="flow_save">Save Flow</string>
     <string name="flow_saved">Flow saved to playlists</string>
     <string name="flow_save_failed">Couldn\'t save Flow</string>
-    <string name="flow_moods">Moods</string>
     <string name="flow_tuner">Flow Tuner</string>
     <string name="flow_discovery">Discovery</string>
     <string name="flow_discovery_subtitle">More fresh finds vs favorites</string>
-    <string name="flow_favorites">Favorites</string>
-    <string name="flow_favorites_subtitle">Weight of liked tracks in the mix</string>
     <string name="flow_genres">Genres in my Flow</string>
     <string name="flow_genres_more">Show %1$d more</string>
     <string name="flow_genres_fewer">Show fewer</string>
     <string name="flow_banned">Banned from Flow</string>
-    <string name="flow_empty_banned">Nothing banned — hold a track to ban it from Flow</string>
     <string name="flow_apply">Apply &amp; rebuild</string>
     <string name="flow_save_title">Save Flow</string>
     <string name="flow_mix_title">In this mix · %1$d</string>
-    <string name="flow_temp_count">%1$d tracks · %2$s mood · temporary</string>
     <string name="flow_temp_meta">%1$d tracks · temporary</string>
     <string name="flow_new_mix">New mix</string>
     <string name="flow_memory">Memory</string>
@@ -1467,32 +1246,22 @@
     <string name="flow_similar_liked_subtitle">Use the songs you liked to find more like them</string>
     <string name="flow_alltime">All-time</string>
     <string name="flow_recent">Recent</string>
-    <string name="flow_rebuilding">Rebuilding Flow…</string>
     <string name="flow_personal">Personal</string>
     <string name="flow_adventurous">Adventurous</string>
-    <string name="support">Support</string>
-    <string name="support_popup_title">Appix is free</string>
-    <string name="copy_address">Copy address</string>
-    <string name="address_copied">Address copied</string>
     <string name="app_ui">Interface</string>
     <string name="app_ui_subtitle">Appix modern UI or Classipod click-wheel UI</string>
     <string name="save_cover_art">Save cover art</string>
     <string name="cover_saved">Saved %1$s</string>
     <string name="cover_save_failed">Couldn\'t save cover art</string>
     <string name="diagnostics">Diagnostics</string>
-    <string name="diagnostics_footer">Recent source errors, newest last. Nothing leaves the device unless you copy it.</string>
-    <string name="diagnostics_empty">No errors recorded yet. Play something first — failures land here.</string>
-    <string name="diagnostics_refresh">Refresh</string>
     <string name="blocked_artists">Blocked artists</string>
     <string name="blocked_artists_subtitle">Hidden from search, Flow, Home and recommendations</string>
     <string name="blocked_artists_count">%1$d hidden</string>
     <string name="blocked_artists_search">Search blocked artists</string>
     <string name="blocked_artists_empty">No blocked artists yet. Hide an artist from the menu on its page.</string>
     <string name="unblock">Unblock</string>
-    <string name="unblocked_artist">Unblocked %1$s</string>
     <string name="hide_artist">Hide artist</string>
     <string name="singles_eps">Singles &amp; EPs</string>
-    <string name="customization">Customization</string>
     <string name="custom_preview_title">Song title</string>
     <string name="custom_preview_artist">Artist</string>
     <string name="custom_preview_lyric">The line being sung right now</string>
@@ -1503,13 +1272,7 @@
     <string name="font_serif">Serif</string>
     <string name="font_rounded">Rounded</string>
     <string name="font_custom">Your own font…</string>
-    <string name="custom_motion">Motion</string>
-    <string name="custom_motion_help">What moves, what does not, and what the glass costs.</string>
-    <string name="customization_subtitle">Colours, Home order and the interface shell</string>
     <string name="custom_now_playing">Now Playing</string>
-    <string name="custom_home">Home</string>
-    <string name="custom_library">Library</string>
-    <string name="custom_theme">Theme</string>
     <string name="custom_now_playing_help">Leave a role on Automatic to follow the artwork: ink uses the cover\'s secondary colour, nudged brighter or darker to stay legible. Colours picked here apply only to the player.</string>
     <string name="custom_buttons">Buttons, icons and controls</string>
     <string name="custom_seekbar">Seek bar and volume bar</string>
@@ -1523,18 +1286,7 @@
     <string name="custom_reset_colors">Reset all player colours</string>
     <string name="perf_save_log_failed">Couldn’t save the performance log: %1$s</string>
     <string name="custom_use_artwork">Use artwork</string>
-    <string name="custom_home_help">Move the shelves into the order you want — the feed is built in it, so a row at the top is loaded at the top. The eye takes a shelf off the page without losing it.</string>
-    <string name="custom_home_empty">More Home categories appear here once the feed has loaded.</string>
-    <string name="custom_reset_order">Reset to YouTube\'s order</string>
-    <string name="custom_library_help">How the Library presents its shelves.</string>
     <string name="custom_library_sort">Show-all order</string>
-    <string name="custom_show_replay">Replay cards in Library</string>
-    <string name="show_replay_on_home">Replay card on Home</string>
-    <string name="show_replay_on_home_subtitle">Shows the Replay card in the top row of Home. Replay itself is untouched.</string>
-    <string name="custom_hide_shelf">Hide this shelf</string>
-    <string name="custom_show_shelf">Show this shelf</string>
-    <string name="custom_show_replay_subtitle">Show your listening-history cards above the shelves</string>
-    <string name="custom_theme_help">Switch between the Appix and Classipod shells, and pick a light or dark theme.</string>
     <string name="change">Change</string>
     <string name="sort_title_asc">Title A–Z</string>
     <string name="sort_title_desc">Title Z–A</string>
@@ -1544,19 +1296,6 @@
     <string name="spotify_followers">Spotify · %1$s followers</string>
     <string name="audiobooks">Audiobooks</string>
     <string name="audiobooks_subtitle">Public-domain books, read aloud</string>
-    <string name="audiobooks_search_hint">Search books</string>
-    <string name="audiobooks_empty">No books found.</string>
-    <string name="audiobooks_loading">Loading books…</string>
-    <string name="audiobook_chapters">Chapters</string>
-    <string name="audiobook_no_chapters">No chapters found for this book.</string>
-    <string name="audiobook_chapter_count">%1$d chapters</string>
-    <string name="audiobook_read_by">Read by %1$s</string>
-    <string name="download_all_episodes">Download every episode</string>
-    <string name="download_whole_book">Download the whole book</string>
-    <string name="download_episodes_confirm">Download %1$d episodes?</string>
-    <string name="download_book_confirm">Download %1$d chapters?</string>
-    <string name="download_episodes_started">Downloading %1$d episodes</string>
-    <string name="download_book_started">Downloading %1$d chapters</string>
     <string name="download_episode">Download episode</string>
     <string name="smart_download">Smart download</string>
     <string name="smart_download_cover">This one and the next few</string>
@@ -1568,16 +1307,11 @@
     <string name="episode_options">Episode options</string>
     <string name="smart_download_started">Downloading %1$d episodes</string>
     <string name="continue_listening">Continue listening</string>
-    <string name="search_continue_listening">Search episodes or shows</string>
-    <string name="continue_listening_empty">Nothing played yet.</string>
     <string name="continue_listening_removed">Removed from Continue listening</string>
     <string name="podcasts_enabled_subtitle">Turn off the tab, the shelves and the search filter. Downloads already on the device stay.</string>
     <string name="hide_status_bar_in_player">Hide status bar in player</string>
     <string name="hide_status_bar_in_player_subtitle">Hides the clock, battery and notification icons while the main player is open</string>
     <string name="settings_category_provider">Provider</string>
-    <string name="provider_footer">The three axes are independent: any mix of them works. Apple is read through an installed Apple Music manifest, never from inside the app.</string>
-    <string name="provider_apple_master">Apple Music everywhere</string>
-    <string name="provider_apple_master_subtitle">Points the look, the recommendations and the catalogue at Apple Music in one tap.</string>
     <string name="provider_axis_ui">Appearance</string>
     <string name="provider_axis_ui_subtitle">Which catalogue\'s design the screens wear. The outer look only.</string>
     <string name="provider_axis_recommendation">Recommendations</string>
@@ -1588,14 +1322,11 @@
     <string name="provider_youtube_subtitle">YouTube Music\'s own catalogue and its feed for Home, Flow and Autoplay.</string>
     <string name="provider_spotify_subtitle">Spotify\'s own catalogue and its own discovery. Needs a Spotify sign-in.</string>
     <string name="provider_apple_subtitle">Apple Music\'s own catalogue, discovery and library, read through an installed Apple Music manifest.</string>
-    <string name="provider_apple_manifest_missing_title">No Apple Music manifest installed</string>
-    <string name="provider_apple_manifest_missing_subtitle">Install an Apple Music manifest on the Sources screen. Until one is installed, Apple cannot answer anything.</string>
     <string name="apple_home_empty">Apple Music returned nothing to show</string>
     <string name="apple_radio_empty">Apple Music returned no stations</string>
     <string name="apple_radio_unplayable">This station cannot be played right now</string>
     <string name="apple_browse_empty">Apple Music returned nothing to browse</string>
     <string name="stop">Stop</string>
-    <string name="provider_apple_only_catalogue">Only Apple Music tracks</string>
     <string name="atmos_not_supported">This device cannot play Dolby Atmos</string>
     <string name="system_log_title">System log</string>
     <string name="system_log_subtitle">A detailed report of what the app did, what it cost and what the system said — send it when something is wrong</string>
@@ -1605,7 +1336,6 @@
     <string name="system_log_without_system">With the system log</string>
     <string name="system_log_working">Gathering the report…</string>
     <string name="apple_only_catalogue_nothing">None of these are in Apple Music</string>
-    <string name="provider_apple_only_catalogue_subtitle">Play and offer only what is in Apple Music\'s catalogue</string>
     <string name="provider_apple_player_theme">Apple Music player theme</string>
     <string name="provider_apple_player_theme_subtitle">Use Apple\'s artwork-tinted player. Off uses Appix\'s mesh and colours.</string>
     <string name="provider_apple_page_palette">Apple Music page colours</string>
@@ -1625,8 +1355,6 @@
     <string name="motion_mode_subtitle">Voll, reduziert oder aus. Android-Bewegungs- und Akkueinstellungen werden berücksichtigt.</string>
     <string name="motion_system_override">Systembewegung oder Akkusparmodus begrenzt die Bewegung gerade.</string>
     <string name="favourite_songs">Lieblingssongs</string>
-    <string name="add_to_apple_music_playlist">Zu Apple Music-Playlist hinzufügen</string>
-    <string name="add_to_youtube_music_playlist">Zu YouTube Music-Playlist hinzufügen</string>
     <string name="local_library">Lokal</string>
     <string name="local_all_songs">Alle Songs</string>
     <string name="local_add_folders">Ordner hinzufügen</string>
@@ -1649,21 +1377,12 @@
     <string name="motion_prefetch_cellular_subtitle">Lädt die bewegten Cover der nächsten Songs auch über mobile Daten vor, damit sie nach einem Sprung sofort starten. Verbraucht einige MB pro Song</string>
     <string name="update_skip_this_one">Für dieses Update nicht mehr anzeigen</string>
     <string name="notes_more">MEHR</string>
-    <string name="provider_combinations">Anbieter-Kombinationen</string>
     <string name="provider_apple_addon_needed">Für diese Option muss das Apple-Add-on hinzugefügt und aktiviert sein. Hier klicken, um das Apple-Add-on zu erhalten, wenn du bereits ein aktives Apple-Music-Abo hast.</string>
     <string name="provider_apple_addon_needed_link">Hier klicken</string>
     <string name="provider_more_header">Mehr</string>
-    <string name="provider_combo_youtube_subtitle">Startseite, Seiten, Radio und Suche von YouTube Music und die Mediathek der App. Kein Apple-Music-Katalog; mit einem Apple-Music-Add-on können Titel trotzdem darüber mit Songtexten abgespielt werden.</string>
-    <string name="provider_combo_spotify_subtitle">Startseite, Seiten, Radio und Suche von Spotify und die Mediathek der App. Kein Apple-Music-Katalog; mit einem Apple-Music-Add-on können Titel trotzdem darüber mit Songtexten abgespielt werden.</string>
-    <string name="provider_combo_spotify_apple_subtitle">Startseite, Seiten und Radio von Spotify, mit der Apple-Music-Suche zuerst und der Apple-Music-Mediathek.</string>
-    <string name="provider_combo_apple_subtitle">Überall Apple Music: Startseite, Seiten, Radio, Suche und Mediathek. Spielt nur Apple-Music-Titel ab, außer was du aus Spotify- oder YouTube-Suchergebnissen auswählst.</string>
-    <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
     <string name="no_source_enabled">Keine Musikquelle ist aktiviert. Gehe zu Einstellungen &gt; Allgemein &gt; Quellen.</string>
     <string name="refresh">Aktualisieren</string>
     <string name="login_to_continue">Anmelden, um fortzufahren</string>
-    <string name="login_to_continue_subtitle">Melde dich mit Google oder Discord an, um Appix zu verwenden.</string>
-    <string name="continue_with_google">Mit Google fortfahren</string>
-    <string name="continue_with_discord">Mit Discord fortfahren</string>
     <string name="login_method">Anmeldemethode</string>
     <string name="welcome_to_appix">Willkommen bei Appix</string>
     <string name="sign_in_with_google">Mit Google anmelden</string>

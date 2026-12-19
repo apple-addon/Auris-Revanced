@@ -12,11 +12,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -60,7 +58,6 @@ internal class SettingsSheets {
     // The customisation sheets, opened from the rows that used to live on the
     // Customisation page.
     var showPlayerColors by mutableStateOf(false)
-    var showShelfOrder by mutableStateOf(false)
     var showFontSheet by mutableStateOf(false)
 }
 
@@ -73,7 +70,6 @@ internal class SettingsSheets {
 @Composable
 internal fun SettingsDialogs(
     sheets: SettingsSheets,
-    homeShelfTitles: List<String>,
     importPicker: ActivityResultLauncher<Array<String>>,
     batterySettingsLauncher: ActivityResultLauncher<Intent>,
 ) {
@@ -85,13 +81,6 @@ internal fun SettingsDialogs(
 
     if (sheets.showPlayerColors) {
         PlayerColorsSheet(onDismiss = { sheets.showPlayerColors = false })
-    }
-
-    if (sheets.showShelfOrder) {
-        HomeShelfOrderSheet(
-            homeShelfTitles = homeShelfTitles,
-            onDismiss = { sheets.showShelfOrder = false },
-        )
     }
 
     if (sheets.showFontSheet) {

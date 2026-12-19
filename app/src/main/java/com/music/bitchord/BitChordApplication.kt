@@ -264,15 +264,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         AppSettings.init(this, authStore)
         com.music.bitchord.auth.AppAuth.init(this, authStore)
         com.music.bitchord.data.apple.VideoCapabilities.init(this)
-        // Apple's look follows Apple's margins; set before the first frame, then kept in step.
-        com.music.bitchord.ui.components.AppleChrome.active =
-            AppSettings.providerAxes.value.ui == com.music.bitchord.data.settings.MusicProvider.APPLE
-        kotlinx.coroutines.MainScope().launch {
-            AppSettings.providerAxes.collect { axes ->
-                com.music.bitchord.ui.components.AppleChrome.active =
-                    axes.ui == com.music.bitchord.data.settings.MusicProvider.APPLE
-            }
-        }
+        // Apple's look follows Apple's margins; set before the first frame.
+        com.music.bitchord.ui.components.AppleChrome.active = true
         // The Apple combinations last only as long as the Auris Apple addon:
         // the moment it is removed or switched off, the app leaves them and
         // restarts on the nearest one without Apple (2026-12-15, user). Read

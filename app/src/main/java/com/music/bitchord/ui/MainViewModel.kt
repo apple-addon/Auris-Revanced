@@ -19,7 +19,6 @@ import com.music.bitchord.data.RatingTarget
 import com.music.bitchord.data.presence.AndroidPresence
 import com.music.bitchord.data.HomeFeedCache
 import com.music.bitchord.data.YtMusicRepository
-import com.music.bitchord.data.model.isUnresolvedSpotify
 import com.music.bitchord.data.model.SPOTIFY_PENDING_PREFIX
 import com.music.bitchord.data.spotify.SPOTIFY_ALBUM_PREFIX
 import com.music.bitchord.data.spotify.SPOTIFY_ARTIST_PREFIX
@@ -34,7 +33,6 @@ import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.lyrics.LyricsRepository
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.data.settings.HomeProvider
 import com.music.bitchord.data.settings.MusicProvider
 import com.music.bitchord.data.apple.ApplePlaylistCollaboration
 import com.music.bitchord.data.apple.AppleSocialProfile
@@ -49,9 +47,7 @@ import com.music.bitchord.data.apple.station
 import com.music.bitchord.data.model.RadioStation
 import com.music.bitchord.data.spotify.SpotifyHomeSource
 import com.music.bitchord.data.settings.withoutBlockedArtists
-import com.music.bitchord.data.settings.withoutBlockedRecommendations
 import com.music.bitchord.data.innertube.Innertube
-import com.music.bitchord.data.innertube.PlaybackTracker
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.auth.CapturedSession
 import com.music.bitchord.auth.WebSessionMode
@@ -65,11 +61,8 @@ import com.music.bitchord.data.model.EditorialHero
 import com.music.bitchord.data.model.HomeHeader
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.SHELF_PAGE_PREFIX
-import com.music.bitchord.data.model.isQuickPicksShelfTitle
-import com.music.bitchord.data.model.withQuickPicks
 import com.music.bitchord.data.model.orderHomeShelves
 import com.music.bitchord.data.model.isEndlessMix
-import com.music.bitchord.data.model.withoutRepeatsOf
 import com.music.bitchord.data.model.LibraryPage
 import com.music.bitchord.data.model.LibraryState
 import com.music.bitchord.data.model.LikeStatus
@@ -84,8 +77,6 @@ import com.music.bitchord.data.audiobook.AudiobookChapter
 import com.music.bitchord.data.audiobook.LibriVox
 import com.music.bitchord.data.podcast.ItunesPodcasts
 import com.music.bitchord.data.podcast.ItunesShow
-import com.music.bitchord.data.podcast.PodcastShelfCache
-import com.music.bitchord.data.podcast.PodcastShelfCache.toHomeShelves
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.SongMenu
@@ -104,7 +95,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -126,23 +116,19 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
-import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.sources.SourceResolver
 import com.music.bitchord.data.sources.TrackMatcher
 import com.music.bitchord.playback.AudioCache
-import com.music.bitchord.playback.StreamChoice
 import com.music.bitchord.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.music.bitchord.ui.screens.matchesSearch
 import com.music.bitchord.data.flow.FlowStore
 import com.music.bitchord.data.liked.LikedCache
-import com.music.bitchord.data.flow.FlowConfig
 import com.music.bitchord.data.flow.FlowMood
 import com.music.bitchord.data.flow.FlowRules
 import com.music.bitchord.data.flow.FlowStatus
 import com.music.bitchord.data.flow.FlowEngine
 import com.music.bitchord.data.stats.ArtistFacts
-import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
@@ -169,44 +155,18 @@ enum class SearchSource {
     ;
 
     companion object {
-        /**
-         * The sources in the order they are offered.
-         *
-         * The catalogue the source axis points at comes first — it is the one
-         * the listener asked for — and the device's own library comes last,
-         * because it is not a catalogue at all but the one answer that needs
-         * no network and no account.
-         *
-         * The order is not the enum's order: a segmented control that always
-         * drew YouTube first would put the chosen catalogue second, which is
-         * the one place it could not be.
-         */
+        /** The catalogues in the order they are offered; the device's own library comes last. */
         private val catalogueOrder = listOf(APPLE, SPOTIFY, YOUTUBE)
 
-        /**
-         * Apple is offered only while the Providers section points the Source
-         * axis at Apple; otherwise the app never searches Apple at all.
-         */
-        private fun catalogues(): List<SearchSource> =
-            if (AppSettings.appleSourceSelected) catalogueOrder else catalogueOrder - APPLE
-
-        /** [selected] itself when it may be searched now, else the first allowed catalogue. */
-        fun allowed(selected: SearchSource): SearchSource = when {
-            selected == LIBRARY || selected in catalogues() -> selected
-            AppSettings.providerAxes.value.source == MusicProvider.SPOTIFY -> SPOTIFY
-            else -> YOUTUBE
-        }
-
         fun ordered(selected: SearchSource): List<SearchSource> {
-            val current = allowed(selected)
-            if (current == LIBRARY) return catalogues() + LIBRARY
-            return listOf(current) + catalogues().filter { it != current } + LIBRARY
+            if (selected == LIBRARY) return catalogueOrder + LIBRARY
+            return listOf(selected) + (catalogueOrder - selected) + LIBRARY
         }
 
         /** Fixed navigation cycle; unlike the selector, it never reorders under a tap. */
         fun next(selected: SearchSource): SearchSource {
-            val cycle = catalogues() + LIBRARY
-            return cycle[(cycle.indexOf(allowed(selected)) + 1) % cycle.size]
+            val cycle = catalogueOrder + LIBRARY
+            return cycle[(cycle.indexOf(selected) + 1) % cycle.size]
         }
     }
 }
@@ -233,16 +193,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val home: StateFlow<UiState<List<HomeShelf>>> = _home.asStateFlow()
 
     /**
-     * Every shelf the feed has brought, hidden ones included.
-     *
-     * The published feed leaves out the shelves the listener has hidden, so
-     * this is what the shelf editor lists: a hidden shelf stays in the list,
-     * marked as hidden, so it can be let back onto the page.
-     */
-    private val _homeShelfTitles = MutableStateFlow<List<String>>(emptyList())
-    val homeShelfTitles: StateFlow<List<String>> = _homeShelfTitles.asStateFlow()
-
-    /**
      * The feed as it came, in the feed's own order.
      *
      * The published feed is the ordered, filtered one. This is what the
@@ -262,15 +212,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private val _homeHeader = MutableStateFlow<HomeHeader?>(null)
     val homeHeader: StateFlow<HomeHeader?> = _homeHeader.asStateFlow()
-
-    /**
-     * The chip the Spotify home is narrowed by.
-     *
-     * Kept here rather than in the screen, because the chip is part of the
-     * *request*: Spotify's feed is asked for again with the chip in force,
-     * and the answer replaces the page rather than filtering it.
-     */
-    private val homeFacet = MutableStateFlow("")
 
     /**
      * The quick-picks row's own songs, kept whether the row is on the page
@@ -1536,7 +1477,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 appleHomeLiveGeneration = generation.toLong()
                 if (shelves == _homeRaw.value) return@async true
                 _homeRaw.value = shelves
-                homeSeenTitles.clear()
                 publishHome()
                 keepHomeCache(identity, generation, homeCacheOwner(identity))
                 true
@@ -2235,28 +2175,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val itunesSearchQuery: StateFlow<String> = _itunesSearchQuery.asStateFlow()
     private val _itunesSearchResults = MutableStateFlow<UiState<List<ShelfItem>>>(UiState.Success(emptyList()))
     val itunesSearchResults: StateFlow<UiState<List<ShelfItem>>> = _itunesSearchResults.asStateFlow()
-    private var itunesSearchJob: Job? = null
-
-    fun setItunesSearchQuery(query: String) {
-        _itunesSearchQuery.value = query
-        itunesSearchJob?.cancel()
-        if (query.isBlank()) {
-            _itunesSearchResults.value = UiState.Success(emptyList())
-            return
-        }
-        itunesSearchJob = viewModelScope.launch {
-            delay(350)
-            _itunesSearchResults.value = UiState.Loading
-            val state = runCatching { ItunesPodcasts.search(query, limit = 50) }.fold(
-                onSuccess = { shows ->
-                    shows.forEach { itunesShows[it.collectionId] = it }
-                    UiState.Success(shows.map { it.toShelfItem() })
-                },
-                onFailure = { UiState.Error(it.friendly()) },
-            )
-            _itunesSearchResults.value = state
-        }
-    }
 
     /**
      * The books, from LibriVox.
@@ -2356,7 +2274,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val typeaheadResults: StateFlow<List<SearchResult>> = _typeaheadResults.asStateFlow()
 
     /** Where the Search tab looks — see [setSearchSource]. */
-    private val _searchSource = MutableStateFlow(SearchSource.YOUTUBE)
+    private val _searchSource = MutableStateFlow(SearchSource.APPLE)
     val searchSource: StateFlow<SearchSource> = _searchSource.asStateFlow()
 
     /** Every track in the Local Music folder, read when the Library source is picked. */
@@ -3078,14 +2996,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // An Apple row is rated in Apple's own ratings, through the installed
         // manifest — the source axis decides which service owns the star.
         // That needs the addon, not a Google account, so it is asked first.
-        if (AppSettings.providerAxes.value.source == MusicProvider.APPLE) {
-            viewModelScope.launch {
-                if (rateAppleRow(song)) return@launch
-                rateInYouTubeOrDevice(song)
-            }
-            return
+        viewModelScope.launch {
+            if (!rateAppleRow(song)) rateInYouTubeOrDevice(song)
         }
-        rateInYouTubeOrDevice(song)
     }
 
     /**
@@ -4481,18 +4394,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onLibraryShown() {
         // With Apple in the provider combination the page is Apple's library:
         // the listener's own playlists, read through the installed manifest.
-        if (AppSettings.appleSourceSelected) {
-            val needed = libraryStale || _appleLibrary.value !is UiState.Success
-            if (needed) {
-                libraryStale = false
-                loadAppleLibrary()
-            }
-            return
+        if (libraryStale || _appleLibrary.value !is UiState.Success) {
+            libraryStale = false
+            loadAppleLibrary()
         }
-        loadPlaylists()
-        if (!libraryStale) return
-        libraryStale = false
-        if (_library.value is UiState.Success) refresh(Feed.LIBRARY)
     }
 
     /**
@@ -4515,7 +4420,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             lastForegroundRefresh = now
             // The first start is the app opening: every page loads anyway.
             if (first) return
-            if (AppSettings.providerAxes.value.ui != MusicProvider.APPLE) return
             if (_home.value is UiState.Success) refresh(Feed.HOME)
             if (_appleBrowse.value is UiState.Success) loadAppleBrowse()
             if (_appleRadio.value is UiState.Success) refresh(Feed.EXPLORE)
@@ -4536,79 +4440,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
 
     init {
-        // A Spotify session opens on Spotify's catalogue. The listener chose
-        // that provider, and the search tab answering from another catalogue
-        // is a surprise; the switcher is still there to pick another.
-        if (AppSettings.homeProvider.value == HomeProvider.SPOTIFY) {
-            _searchSource.value = SearchSource.SPOTIFY
-        }
-        // The same for Apple: the source axis points at Apple's catalogue, so
-        // the search tab opens on Apple's too. The others stay reachable from
-        // the switcher, and Apple's own manifest decides whether it can answer
-        // at all — a manifest that is not installed says so rather than
-        // answering from somewhere else.
-        if (AppSettings.providerAxes.value.source == MusicProvider.APPLE) {
-            _searchSource.value = SearchSource.APPLE
-        }
-        // Moving Source off Apple in Providers takes the search tab off Apple
-        // with it: Apple is searched only while it is the chosen source.
-        viewModelScope.launch {
-            AppSettings.providerAxes.collect {
-                if (_searchSource.value == SearchSource.APPLE && !AppSettings.appleSourceSelected) {
-                    setSearchSource(SearchSource.APPLE)
-                }
-            }
-        }
         startSearchPipeline()
         startSuggestPipeline()
         startTypeaheadMediaPipeline()
         startLiveCataloguePipeline()
         startAppleTypingTopPipeline()
         startSearchCoversAhead()
-        watchHomeShelfSettings()
         loadHome()
-        // The podcasts page's own shelves, from the last launch, published
-        // before the tab is even opened — so the page has something on it the
-        // moment it is looked at. The catalogue is refreshed on every launch
-        // all the same; this is only what the page is drawn from until the
-        // fresh answer lands. See [PodcastShelfCache].
-        publishCachedPodcastSections()
-        // And refreshed, on every launch, whether or not the tab is opened.
-        ensurePodcastSectionsFetched()
-        // Explore is fetched when its tab (or Radio, which is built from the
-        // same mood/genre page) is first shown. Loading it here put a second
-        // network page and its artwork lookups on the wire before the home
-        // feed had landed — for a page the listener might never open.
         if (_signedIn.value) {
             viewModelScope.launch {
                 // With Apple as the source these YouTube reads are not what is
                 // on screen, so Home and the first song go first.
-                if (AppSettings.appleSourceSelected) delay(YOUTUBE_SIDE_LOADS_DELAY_MS)
+                delay(YOUTUBE_SIDE_LOADS_DELAY_MS)
                 if (!_signedIn.value) return@launch
                 loadLibrary()
                 loadAccount()
                 loadPlaylists()
-            }
-        }
-        viewModelScope.launch {
-            // drop(1): the current value is just the count so far, not a play.
-            PlaybackTracker.registeredPlays.drop(1).collect { homeStale = true }
-        }
-        viewModelScope.launch {
-            // Another Spotify session is another listener's Spotify home: the
-            // page on screen (or a cached one still being read) is the last
-            // session's, so the load is started again, which also retires any
-            // restore or request still in flight for the old one. The chip goes
-            // with it, since chips are the session's own.
-            AppSettings.spotifySpdcToken.drop(1).collect {
-                if (AppSettings.homeProvider.value == HomeProvider.SPOTIFY) {
-                    homeFacet.value = ""
-                    // loadHome keeps the header across a reload of the same
-                    // session (the chips are the way back); this is another
-                    // session, and the greeting and tiles were the last one's.
-                    _homeHeader.value = null
-                    loadHome()
-                }
             }
         }
         viewModelScope.launch {
@@ -4662,46 +4509,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /**
-     * Whether a play has been registered since the home feed was last fetched.
-     *
-     * The feed leads with listening history, so it's out of date the moment a
-     * track starts — but re-fetching there would rearrange the page under
-     * whoever is reading it, and the tab is usually in the background anyway.
-     * It's re-fetched when the tab is next opened instead.
-     */
-    private var homeStale = false
 
-    /** Call when the home tab becomes visible. */
-    fun onHomeShown() {
-        if (!homeStale) return
-        homeStale = false
-        // A first load already in flight will pick the new play up by itself.
-        if (_home.value is UiState.Success) refreshHomeRecents()
-    }
 
-    /**
-     * Re-fetches only the Recents shelf, swapping it in place.
-     *
-     * The rest of Home stays exactly as it was, so a shelf someone was eyeing
-     * doesn't vanish because a track started playing — and the whole feed
-     * isn't fetched and parsed again to move one shelf.
-     */
-    private fun refreshHomeRecents() {
-        // Apple's Recently Played shelf arrives inside Listen Now. Never prepend
-        // a YouTube shelf to Apple's page or reorder it after a playback event.
-        if (AppSettings.providerAxes.value.ui == MusicProvider.APPLE) return
-        if (!_signedIn.value) return
-        val identity = listenerKey()
-        val generation = homeLoadGeneration.get()
-        viewModelScope.launch {
-            YtMusicRepository.homeRecentlyPlayed().onSuccess { shelf ->
-                // A full load that started meanwhile fetches Recents itself.
-                if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
-                shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
-            }
-        }
-    }
 
     private fun loadAccount() {
         val identity = listenerKey()
@@ -4739,7 +4548,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * as one flag: a pull on Library while Home is still refreshing in the
      * background shouldn't leave the wrong tab showing a loader.
      */
-    enum class Feed { HOME, EXPLORE, LIBRARY, PODCASTS }
+    enum class Feed { HOME, EXPLORE, LIBRARY }
 
     private val _refreshing = MutableStateFlow(emptySet<Feed>())
     val refreshing: StateFlow<Set<Feed>> = _refreshing.asStateFlow()
@@ -4752,30 +4561,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun refresh(feed: Feed) {
         if (feed in _refreshing.value) return
-        val appleLibrary = feed == Feed.LIBRARY && AppSettings.appleSourceSelected
-        // Google auth belongs to YouTube Library, not to an Apple addon session.
-        if (feed == Feed.LIBRARY && !appleLibrary && !_signedIn.value) return
         val identity = listenerKey()
-        if (feed == Feed.EXPLORE) exploreRequested = true
         _refreshing.value = _refreshing.value + feed
         viewModelScope.launch {
             try {
                 when (feed) {
                     Feed.HOME -> refreshWholeApp(identity)
-                    Feed.EXPLORE -> if (AppSettings.providerAxes.value.ui == MusicProvider.APPLE) {
-                        fetchAppleRadio(refresh = true)
-                    } else {
-                        fetchExplore()
-                    }
-                    Feed.LIBRARY -> if (appleLibrary) {
-                        refreshAppleLibrary()
-                    } else {
-                        fetchLibrary(identity, force = true)
-                    }
-                    Feed.PODCASTS -> {
-                        fetchPodcasts()
-                        ensurePodcastSectionsFetched(force = true)
-                    }
+                    Feed.EXPLORE -> fetchAppleRadio(refresh = true)
+                    Feed.LIBRARY -> refreshAppleLibrary()
                 }
             } finally {
                 _refreshing.value = _refreshing.value - feed
@@ -4791,28 +4584,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private suspend fun refreshWholeApp(identity: String?) = kotlinx.coroutines.supervisorScope {
         searchCache.evictAll()
-        val apple = AppSettings.providerAxes.value.ui == MusicProvider.APPLE
         launch { refreshHome(identity) }
-        if (apple) {
-            launch { fetchAppleBrowse(refresh = true) }
-            launch { fetchAppleRadio(refresh = true) }
-            loadAppleGenres()
-        } else if (exploreRequested) {
-            launch { fetchExplore() }
-        }
-        if (AppSettings.appleSourceSelected) {
-            launch { refreshAppleLibrary() }
-            refreshAppleFavourites(force = true)
-        } else if (_signedIn.value) {
-            launch { fetchLibrary(identity, force = true) }
-        }
-        if (podcastsRequested) launch { fetchPodcasts() }
-    }
-
-    fun loadExplore() {
-        exploreRequested = true
-        _explore.value = UiState.Loading
-        viewModelScope.launch { fetchExplore() }
+        launch { fetchAppleBrowse(refresh = true) }
+        launch { fetchAppleRadio(refresh = true) }
+        loadAppleGenres()
+        launch { refreshAppleLibrary() }
+        refreshAppleFavourites(force = true)
     }
 
     /**
@@ -4823,11 +4600,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * be on the wire before the home feed has landed.
      */
     fun loadRadio() {
-        if (AppSettings.providerAxes.value.ui == MusicProvider.APPLE) {
-            loadAppleRadio()
-            return
-        }
-        loadExplore()
+        loadAppleRadio()
     }
 
     /**
@@ -4844,83 +4617,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var radioRequested = false
 
-    /** Loads the podcast feed, once; later failures wait for the page's Retry. */
-    fun ensurePodcastsLoaded() {
-        if (podcastsRequested) return
-        loadPodcasts()
-    }
-
-    /** Re-reads the podcast feed from scratch, dropping the old shows. */
-    fun loadPodcasts() {
-        podcastsRequested = true
-        _podcasts.value = UiState.Loading
-        viewModelScope.launch {
-            fetchPodcasts()
-        }
-        // The catalogue's own shelves, from the cache until the fresh answer
-        // lands. Fetched at launch already, so this is usually a no-op.
-        ensurePodcastSectionsFetched()
-    }
-
-    /**
-     * The discoverable shelves as they were last read, off the disk.
-     *
-     * Published before anything is fetched, so the podcasts page has its
-     * shelves from the first frame rather than after thirteen round trips to
-     * Apple's catalogue. See [PodcastShelfCache] for why they are kept.
-     */
-    private fun publishCachedPodcastSections() {
-        // Read and parsed on IO. This runs from the view model's init, which is
-        // the app's first composition, and the cache is a JSON file of every
-        // shelf and show: on the main thread it was a file read and a parse
-        // ahead of the first frame, for a tab nobody has opened yet.
-        viewModelScope.launch(Dispatchers.IO) {
-            val cached = PodcastShelfCache.load(getApplication()) ?: return@launch
-            // putIfAbsent: a show the fresh fetch has already stored is newer.
-            cached.forEach { shelf -> shelf.shows.forEach { itunesShows.putIfAbsent(it.collectionId, it) } }
-            val shelves = cached.toHomeShelves()
-            if (shelves.isEmpty()) return@launch
-            // Only into a page still waiting. The fresh fetch is started beside
-            // this and publishes as each shelf lands; last launch's copy must
-            // never overwrite one that already has.
-            _podcastSections.compareAndSet(UiState.Loading, UiState.Success(shelves))
-        }
-    }
-
-    private var podcastsRequested = false
-
-    /** Whether the catalogue has already been asked for this launch. */
-    private var podcastSectionsRequested = false
-
-    /**
-     * Reads the discoverable shelves from Apple's catalogue, once per launch
-     * unless a refresh asks for them again.
-     *
-     * Started at launch rather than when the tab is opened, so the catalogue
-     * is current by the time anybody looks at it — and so the page is never
-     * waiting on thirteen searches while it is being read.
-     */
-    private fun ensurePodcastSectionsFetched(force: Boolean = false) {
-        if (podcastSectionsRequested && !force) return
-        podcastSectionsRequested = true
-        viewModelScope.launch(Dispatchers.IO) { fetchPodcastSections() }
-    }
-
     /** The title being looked for, or null for the whole catalogue. */
     private var audiobookQuery: String? = null
-
-    /** Loads the catalogue, or narrows it to a title search. */
-    fun loadAudiobooks(query: String? = null) {
-        audiobookQuery = query?.takeIf { it.isNotBlank() }
-        _audiobooks.value = UiState.Loading
-        viewModelScope.launch {
-            val state = runCatching { LibriVox.books(title = audiobookQuery) }.fold(
-                onSuccess = { UiState.Success(it) },
-                onFailure = { UiState.Error(it.friendly()) },
-            )
-            _audiobooks.value = state
-        }
-    }
 
     /** Opens a book: its chapters, fetched from the same feed. */
     fun openAudiobook(book: Audiobook) {
@@ -4932,71 +4630,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
             _audiobookChapters.value = state
         }
-    }
-
-    /** Re-reads the chapters of the open book. */
-    fun reloadAudiobookChapters(bookId: String) {
-        openAudiobook(Audiobook(id = bookId, title = "", author = "", coverUrl = null, language = null, totalSeconds = null, sectionCount = 0, genres = emptyList()))
-    }
-
-    private suspend fun fetchPodcasts() {
-        val state = YtMusicRepository.podcastShows().fold(
-            onSuccess = { UiState.Success(it) },
-            onFailure = { UiState.Error(it.friendly()) },
-        )
-        _podcasts.value = state
-    }
-
-    /**
-     * Builds the discoverable shelves for the podcasts page: a "Recommended"
-     * shelf plus one shelf per browse category, each filled with the top
-     * shows the Apple Podcasts catalogue returns for that category.
-     *
-     * All thirteen searches run at once rather than one after another. They
-     * are independent — a category shelf does not need the recommendation
-     * shelf's answer — and running them in a line meant the last shelf waited
-     * for twelve round trips before it could be drawn, which read as a page
-     * that had nothing on it. Each shelf is published the moment its own
-     * search lands, so the page fills in as the answers arrive.
-     *
-     * What comes back is kept for the next launch: see [PodcastShelfCache].
-     */
-    private suspend fun fetchPodcastSections() {
-        // The shelves already on screen stay there until a new one replaces
-        // them. A refresh that empties the page first is worse than the stale
-        // content it replaces.
-        val searches = buildList {
-            add("Recommended podcasts" to "podcast")
-            ItunesPodcasts.CATEGORIES.forEach { (label, term) -> add(label to "$term podcast") }
-        }
-        val shelves = LinkedHashMap<String, List<ItunesShow>>()
-        val lock = Mutex()
-        coroutineScope {
-            searches.forEach { (label, term) ->
-                launch(Dispatchers.IO) {
-                    val limit = if (label == "Recommended podcasts") 30 else 20
-                    val shows = runCatching { ItunesPodcasts.search(term, limit = limit) }
-                        .getOrDefault(emptyList())
-                    if (shows.isEmpty()) return@launch
-                    shows.forEach { itunesShows[it.collectionId] = it }
-                    lock.withLock {
-                        shelves[label] = shows
-                        // Published as each shelf lands, in the order the
-                        // shelves are declared — not in the order the answers
-                        // happen to arrive.
-                        _podcastSections.value = UiState.Success(
-                            searches.mapNotNull { (name, _) ->
-                                shelves[name]?.let { PodcastShelfCache.Shelf(name, it) }
-                            }.toHomeShelves(),
-                        )
-                    }
-                }
-            }
-        }
-        PodcastShelfCache.save(
-            getApplication(),
-            shelves.map { (title, shows) -> PodcastShelfCache.Shelf(title, shows) },
-        )
     }
 
     /** A show as a card on the podcasts page. */
@@ -5016,53 +4649,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             type = BrowseType.PODCAST,
         )
     )
-
-    private var exploreRequested = false
-
-    private suspend fun fetchExplore() {
-        val state = YtMusicRepository.moodAndGenres().fold(
-            onSuccess = { sections ->
-                if (sections.isEmpty()) {
-                    UiState.Error(text(R.string.nothing_to_explore))
-                } else {
-                    UiState.Success(sections)
-                }
-            },
-            onFailure = { UiState.Error(it.friendly()) },
-        )
-        _explore.value = state
-        (state as? UiState.Success)?.data?.let(::loadMoodGenreArtwork)
-    }
-
-    /**
-     * Category buttons do not carry thumbnails themselves. Resolve a small
-     * number at a time from the shelves they open, so the grid gains real art
-     * without saturating the browse client or delaying the category list.
-     */
-    private fun loadMoodGenreArtwork(sections: List<MoodGenreSection>) {
-        viewModelScope.launch {
-            val limiter = Semaphore(4)
-            coroutineScope {
-                sections.flatMap(MoodGenreSection::items).forEach { item ->
-                    launch {
-                        val artwork = limiter.withPermit {
-                            YtMusicRepository.moodGenreArtwork(item.browseId, item.params).getOrNull()
-                        } ?: return@launch
-                        val current = (_explore.value as? UiState.Success)?.data ?: return@launch
-                        _explore.value = UiState.Success(current.map { section ->
-                            section.copy(items = section.items.map { currentItem ->
-                                if (currentItem.browseId == item.browseId && currentItem.params == item.params) {
-                                    currentItem.copy(thumbnailUrl = artwork)
-                                } else {
-                                    currentItem
-                                }
-                            })
-                        })
-                    }
-                }
-            }
-        }
-    }
 
     fun openMoodGenre(item: MoodGenre) {
         _selectedMoodGenre.value = item
@@ -5131,164 +4717,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun loadHome() {
         val identity = listenerKey()
         val generation = homeLoadGeneration.incrementAndGet()
-        val appleHome = AppSettings.providerAxes.value.ui == MusicProvider.APPLE
-        // Apple reloads are atomic: the last valid page stays visible until a
-        // nonempty replacement arrives. Other providers retain their existing
-        // progressive-loading lifecycle.
-        if (!appleHome || _home.value !is UiState.Success) _home.value = UiState.Loading
-        homeContinuation = null
-        homeSeenTitles.clear()
-        if (!appleHome) {
-            _homeShelfTitles.value = emptyList()
-            _homeQuickPicksItems.value = emptyList()
-            _homeRaw.value = emptyList()
-            homeCachedRaw = null
-            _homeShowingCached.value = false
-        }
-        // The header is *kept* while the page reloads. The chips in it are the
-        // way back to the whole feed: a page that hid them while it loaded —
-        // and again when the load failed — left a listener who had narrowed the
-        // page stuck in the narrowed page. Only a change of provider clears
-        // it, because only then is it another provider's header.
-        if (AppSettings.homeProvider.value != HomeProvider.SPOTIFY) {
-            _homeHeader.value = null
-        }
-        _homeLoadingMore.value = false
-        _homeRecentlyPlayedLoading.value = _signedIn.value
-        // The core feed plus one browse per supplement. Recently played is left
-        // out: it has its own skeleton at the head of the page rather than the
-        // one at the tail.
-        _homePendingShelves.value = 1 + YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.size
-
-        // The catalogue decides what the page *is*: Spotify's own rows when
-        // Spotify is chosen, YouTube Music's feed when it is. The YouTube
-        // fan-out below is not something to run and then discard — a Spotify
-        // home is built from Spotify's own rows, matched to playable tracks,
-        // and pages no further. The two above counters are set for requests
-        // this path never makes, so they are cleared rather than left to draw
-        // skeletons that never fill.
-        //
-        // What plays next is not decided here: Flow, AutoPlay and "more like
-        // this" are YouTube Music's whichever catalogue is chosen.
-        // Last launch's page first, while this one is fetched. Only for the
-        // whole page: a chip is a different question to Spotify, and the
-        // whole page is not its answer.
+        // Reloads are atomic: the last valid page stays visible until a
+        // nonempty replacement arrives.
+        if (_home.value !is UiState.Success) _home.value = UiState.Loading
+        // Last launch's page first, while this one is fetched.
         val cacheOwner = homeCacheOwner(identity)
-        if (homeFacet.value.isEmpty()) restoreHomeCache(identity, generation, cacheOwner)
-        // Apple's own recommendations, when the recommendation axis points at
-        // Apple. This is the *algorithm* axis: Apple's rows are what Home
-        // suggests, and they may still be played from any source — the source
-        // axis is a separate question, answered separately.
-        //
-        // It is asked first, before the older single-catalogue setting: an
-        // axis that names Apple is a newer promise than a setting that was
-        // left on Spotify, and the page must not be Spotify's while the axes
-        // say Apple's.
-        if (appleHome) {
-            _homePendingShelves.value = 0
-            _homeRecentlyPlayedLoading.value = false
-            loadAppleHome(identity, generation, cacheOwner)
-            return
-        }
-        if (AppSettings.homeProvider.value == HomeProvider.SPOTIFY) {
-            _homePendingShelves.value = 0
-            _homeRecentlyPlayedLoading.value = false
-            loadSpotifyHome(identity, generation, cacheOwner)
-            return
-        }
-        // When the cached page gives way to the fresh one: once the core feed
-        // is in, and Recents too when there is one coming, so the swap lands
-        // a page with its lead shelf rather than one waiting on a skeleton.
-        // A core feed that fails leaves the cached page up; a pull to refresh
-        // is still there to try again. All of this runs on the main thread.
-        var coreLanded = false
-        var recentPending = _signedIn.value
-        fun releaseWhenReady() {
-            if (coreLanded && !recentPending) releaseHomeCache(identity, generation)
-        }
-        // Kept for the next launch once every first-page request has settled,
-        // and only a page with the core feed in it: the supplements alone are
-        // not the page the listener would want to open on.
-        var outstanding = 1 + YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.size + (if (recentPending) 1 else 0)
-        fun settled() {
-            if (--outstanding == 0 && coreLanded) keepHomeCache(identity, generation, cacheOwner)
-        }
-        viewModelScope.launch {
-            launch {
-                try {
-                    YtMusicRepository.home()
-                        .onSuccess { feed ->
-                            if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
-                            homeContinuation = feed.continuation
-                            publishHomeShelves(feed.shelves)
-                            coreLanded = true
-                            releaseWhenReady()
-                        }
-                        .onFailure { failure ->
-                            if (isCurrentHomeLoad(identity, generation) && _home.value !is UiState.Success) {
-                                _home.value = UiState.Error(failure.friendly())
-                            }
-                        }
-                } finally {
-                    homeShelfRequestSettled(identity, generation)
-                    settled()
-                }
-            }
-            if (recentPending) {
-                launch {
-                    try {
-                        YtMusicRepository.homeRecentlyPlayed()
-                            .onSuccess { shelf ->
-                                if (isCurrentHomeLoad(identity, generation)) {
-                                    _homeRecentlyPlayedLoading.value = false
-                                    shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
-                                }
-                            }
-                            .onFailure {
-                                if (isCurrentHomeLoad(identity, generation)) _homeRecentlyPlayedLoading.value = false
-                            }
-                    } finally {
-                        recentPending = false
-                        releaseWhenReady()
-                        settled()
-                    }
-                }
-            }
-            YtMusicRepository.HOME_SUPPLEMENT_BROWSE_IDS.forEach { browseId ->
-                launch {
-                    try {
-                        YtMusicRepository.homeSupplement(browseId).onSuccess { shelves ->
-                            if (isCurrentHomeLoad(identity, generation)) publishHomeShelves(shelves)
-                        }
-                    } finally {
-                        homeShelfRequestSettled(identity, generation)
-                        settled()
-                    }
-                }
-            }
-        }
+        restoreHomeCache(identity, generation, cacheOwner)
+        loadAppleHome(identity, generation, cacheOwner)
     }
 
-    /** The catalogue's name for [HomeFeedCache]: one kept page each. */
-    private fun homeCatalogue(): String = when (AppSettings.providerAxes.value.ui) {
-        MusicProvider.APPLE -> MusicProvider.APPLE.name
-        MusicProvider.SPOTIFY -> HomeProvider.SPOTIFY.name
-        MusicProvider.YOUTUBE -> HomeProvider.YOUTUBE.name
-    }
+    /** The name [HomeFeedCache] keeps this page under. */
+    private fun homeCatalogue(): String = MusicProvider.APPLE.name
 
-    /**
-     * Whose page a kept home page is: the listener, and on Spotify the Spotify
-     * session as well, since a Spotify home is that account's whatever the
-     * Google side is. [HomeFeedCache] stores only a hash of this, so the
-     * cookie is never written down. Captured when a load starts, so a page is
-     * kept under the session it was read with.
-     */
-    private fun homeCacheOwner(identity: String?): String {
-        val listener = identity ?: "guest"
-        if (AppSettings.providerAxes.value.ui != MusicProvider.SPOTIFY) return listener
-        val spotify = AppSettings.spotifySpdcToken.value.ifBlank { "visitor" }
-        return "$listener|spotify:$spotify"
-    }
+    /** Whose page a kept home page is. Captured when a load starts. */
+    private fun homeCacheOwner(identity: String?): String = identity ?: "guest"
 
     /**
      * Draws last launch's page for this catalogue and listener, if one was kept.
@@ -5304,12 +4746,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 HomeFeedCache.load(getApplication(), catalogue, cacheOwner)
             } ?: return@launch
             if (!isCurrentHomeLoad(identity, generation)) return@launch
-            if (catalogue != homeCatalogue() || homeFacet.value.isNotEmpty()) return@launch
             // A fresh page is newer and must not be covered. Apple's valid
             // snapshot may still replace an early network error: stale content
             // is more useful than losing Home while no replacement is available.
-            val appleError = AppSettings.providerAxes.value.ui == MusicProvider.APPLE &&
-                _home.value is UiState.Error
+            val appleError = _home.value is UiState.Error
             if ((_home.value !is UiState.Loading && !appleError) || _homeRaw.value.isNotEmpty()) {
                 return@launch
             }
@@ -5317,83 +4757,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (shelves.isEmpty()) return@launch
             homeCachedRaw = shelves
             _homeShowingCached.value = true
-            if (AppSettings.homeProvider.value == HomeProvider.SPOTIFY) {
-                kept.header?.let { _homeHeader.value = it }
-            }
             publishHome()
         }
     }
 
-    /**
-     * Swaps the cached page for the fresh one, in one go.
-     *
-     * Not when nothing fresh has arrived: a page of last launch's shelves is
-     * still better than an empty one.
-     */
-    private fun releaseHomeCache(identity: String?, generation: Long) {
-        if (!isCurrentHomeLoad(identity, generation)) return
-        if (homeCachedRaw == null || _homeRaw.value.isEmpty()) return
-        homeCachedRaw = null
-        _homeShowingCached.value = false
-        publishHome()
-    }
 
     /** Keeps the fresh page for the next launch, written off the main thread. */
     private fun keepHomeCache(identity: String?, generation: Long, cacheOwner: String) {
         if (!isCurrentHomeLoad(identity, generation)) return
-        if (homeCachedRaw != null || homeFacet.value.isNotEmpty()) return
+        if (homeCachedRaw != null) return
         val shelves = _homeRaw.value.takeIf { it.isNotEmpty() } ?: return
         val catalogue = homeCatalogue()
-        val header = _homeHeader.value.takeIf { AppSettings.homeProvider.value == HomeProvider.SPOTIFY }
         viewModelScope.launch(Dispatchers.IO) {
-            HomeFeedCache.save(getApplication(), catalogue, cacheOwner, HomeFeedCache.Snapshot(shelves, header))
+            HomeFeedCache.save(getApplication(), catalogue, cacheOwner, HomeFeedCache.Snapshot(shelves, null))
         }
     }
 
-    /**
-     * [loadHome]'s Spotify half.
-     *
-     * Not a branch inside the YouTube fan-out, because the two catalogues
-     * share none of it — not a request, not a continuation, not a shelf shape.
-     * What they do share is the *page*: [publishHomeShelves] and everything
-     * under it draw both, so a Spotify home gets the same skeleton, the same
-     * blocked-artist filtering and the same cards as a YouTube one.
-     *
-     * Nothing here pages. YouTube's home is an endless continuation; Spotify's
-     * is a fixed set of rows read once, so [homeContinuation] stays null and
-     * scrolling to the bottom simply stops.
-     */
-    private fun loadSpotifyHome(identity: String?, generation: Long, cacheOwner: String) {
-        homeContinuation = null
-        val facet = homeFacet.value
-        viewModelScope.launch {
-            val outcome = runCatching { SpotifyHomeSource.page(facet) }.getOrNull()
-            if (!isCurrentHomeLoad(identity, generation)) return@launch
-            if ((outcome == null || outcome.isEmpty) && homeCachedRaw != null) {
-                // Last launch's page is up, and it stays up: it is a page of
-                // music, which the reason would not be. A pull to refresh asks
-                // again.
-                return@launch
-            }
-            if (outcome == null || outcome.isEmpty) {
-                // The catalogue's own words for it. An empty Spotify home has
-                // several unrelated causes — no token, a refused endpoint, a
-                // feed read and found to hold no cards — and they need opposite
-                // fixes, so the message names the one that happened instead of
-                // saying "nothing to show" to all of them.
-                _home.value = UiState.Error(outcome?.reason ?: "Spotify returned nothing to show")
-                return@launch
-            }
-            _homeHeader.value = outcome.header
-            // Spotify's page comes in one answer, so it replaces the cached one
-            // whole, header and all — even a page that is all header.
-            homeCachedRaw = null
-            _homeShowingCached.value = false
-            publishHomeShelves(outcome.shelves)
-            if (outcome.shelves.isEmpty()) publishHeaderOnlyHome()
-            keepHomeCache(identity, generation, cacheOwner)
-        }
-    }
 
     /**
      * Apple's own recommendations, as the home page.
@@ -5404,7 +4783,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * so rather than showing another catalogue's rows under Apple's heading.
      */
     private fun loadAppleHome(identity: String?, generation: Long, cacheOwner: String) {
-        homeContinuation = null
         viewModelScope.launch { readAppleHome(identity, generation, cacheOwner) }
     }
 
@@ -5436,13 +4814,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _homeShowingCached.value = false
                     return@onSuccess
                 }
-                _homeHeader.value = null
                 // Replacement, not append/deduplicate: Apple's response is the
                 // whole page, and two real groups may legitimately share a title.
                 _homeRaw.value = shelves
                 homeCachedRaw = null
                 _homeShowingCached.value = false
-                homeSeenTitles.clear()
                 publishHome()
                 keepHomeCache(identity, generation, cacheOwner)
             }
@@ -5455,87 +4831,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
     }
 
-    /**
-     * The chip the listener picked.
-     *
-     * Spotify's feed is asked for again with the chip in force and the answer
-     * replaces the page: the chip is not a filter over the shelves already
-     * drawn, it is a different question to Spotify.
-     *
-     * Picking the chip that is already in force does nothing. The way back to
-     * the whole page is the close button beside the chip, which is where
-     * Spotify puts it — a chip that undid itself on a second tap would make
-     * the row a toggle nobody could read the state of.
-     */
-    fun selectHomeChip(chip: String) {
-        if (AppSettings.homeProvider.value != HomeProvider.SPOTIFY) return
-        if (homeFacet.value == chip) return
-        homeFacet.value = chip
-        loadHome()
-    }
 
-    /** [refreshHome]'s Spotify half: the rows, read again rather than carried on. */
-    private suspend fun refreshSpotifyHome(identity: String?) {
-        // Captured before the request: a load that starts meanwhile is newer,
-        // and this refresh must not keep its page under that load's name.
-        val generation = homeLoadGeneration.get()
-        val cacheOwner = homeCacheOwner(identity)
-        val outcome = runCatching { SpotifyHomeSource.page(homeFacet.value) }.getOrNull() ?: return
-        // A load that started meanwhile owns the page now; this answer is older.
-        if (!isCurrentHomeLoad(identity, generation) || outcome.isEmpty) return
-        homeSeenTitles.clear()
-        _homeHeader.value = outcome.header
-        _homeRaw.value = outcome.shelves
-        homeCachedRaw = null
-        _homeShowingCached.value = false
-        publishHome()
-        if (outcome.shelves.isEmpty()) publishHeaderOnlyHome()
-        keepHomeCache(identity, generation, cacheOwner)
-    }
 
-    /**
-     * A Spotify page that came as a header and nothing under it — tiles but
-     * no shelves. [publishHome] draws nothing from an empty feed, which would
-     * leave whatever was there before (a cached page, or the skeleton) under
-     * the fresh header; the page is the header alone instead.
-     */
-    private fun publishHeaderOnlyHome() {
-        _homeShelfTitles.value = emptyList()
-        _homeQuickPicksItems.value = emptyList()
-        _home.value = UiState.Success(emptyList())
-    }
 
-    /**
-     * One of the parallel first-page requests has finished. Ignored once a newer
-     * load has taken over, which has already reset the count for its own fan-out.
-     */
-    private fun homeShelfRequestSettled(identity: String?, generation: Long) {
-        if (!isCurrentHomeLoad(identity, generation)) return
-        _homePendingShelves.value = (_homePendingShelves.value - 1).coerceAtLeast(0)
-    }
 
     private fun isCurrentHomeLoad(identity: String?, generation: Long) =
         identity == listenerKey() && generation == homeLoadGeneration.get()
 
-    private fun publishHomeShelves(shelves: List<HomeShelf>, prepend: Boolean = false) {
-        val visible = shelves.withoutBlockedArtists()
-        val existing = _homeRaw.value
-        if (prepend) {
-            // YouTube's core home can also contain a stale "Recently played"
-            // shelf. The dedicated history endpoint wins and replaces it.
-            val replacing = visible.map { it.title.lowercase(Locale.ROOT) }.toSet()
-            homeSeenTitles.addAll(replacing)
-            _homeRaw.value = visible + existing.filterNot { it.title.lowercase(Locale.ROOT) in replacing }
-            publishHome()
-            return
-        }
-        val added = visible.withoutRepeatsOf(existing)
-            .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
-        if (added.isNotEmpty()) {
-            _homeRaw.value = existing + added
-            publishHome()
-        }
-    }
 
     /**
      * Publishes the feed in the order the listener has set.
@@ -5552,21 +4854,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         CoversAhead.rows(getApplication(), ordered.map { it.items })
     }
 
-    /**
-     * The listener's order and their hidden shelves, carried out on the feed
-     * the moment they change.
-     *
-     * A shelf moved to the top is moved in the feed, not in the drawing of
-     * it: the page is the feed, and the feed is what the order says it is.
-     */
-    private fun watchHomeShelfSettings() {
-        viewModelScope.launch {
-            AppSettings.homeShelfOrder.collect { publishHome() }
-        }
-        viewModelScope.launch {
-            AppSettings.hiddenHomeShelves.collect { publishHome() }
-        }
-    }
 
     /**
      * The order the shelves are published in.
@@ -5581,27 +4868,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * carried along as a row of nothing.
      */
     private fun orderedHomeShelves(shelves: List<HomeShelf>): List<HomeShelf> {
-        if (AppSettings.providerAxes.value.ui == MusicProvider.APPLE) {
-            // Quick Picks and YouTube shelf customisation do not belong to
-            // Apple's page. Its groups stay complete and in Apple's own order.
-            _homeShelfTitles.value = shelves.map { it.title }
-            _homeQuickPicksItems.value = emptyList()
-            return shelves
-        }
-        // Exactly one quick-picks row, and it is there even when the feed
-        // came without one: a page missing the row is a page whose first
-        // load is a page without it.
-        val ensured = shelves.withQuickPicks()
-        val ordered = orderHomeShelves(ensured)
-        // The editor's list follows the page's order: what the listener sees
-        // in the editor is the page as it stands, not the feed before it.
-        _homeShelfTitles.value = ordered.map { it.title }.distinct()
-        // The row's songs are kept even when the row is hidden: hiding the
-        // row on the page says nothing about the set behind it.
-        _homeQuickPicksItems.value =
-            ensured.firstOrNull { isQuickPicksShelfTitle(it.title) }?.items.orEmpty()
-        val hidden = AppSettings.hiddenHomeShelves.value
-        return ordered.filterNot { it.title in hidden }
+        // Apple's groups stay complete and in Apple's own order.
+        return shelves
     }
 
     /**
@@ -5618,85 +4886,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
 
     /** Refreshes the core feed without blanking the current Play page first. */
-    private suspend fun refreshHome(identity: String?) = coroutineScope {
-        if (AppSettings.providerAxes.value.ui == MusicProvider.APPLE) {
-            // Pulled down by hand: read from Apple, past the addon's own copy,
-            // which may be hours old. It used to come back as it was.
-            readAppleHome(identity, homeLoadGeneration.get(), homeCacheOwner(identity), refresh = true)
-            return@coroutineScope
-        }
-        // Spotify's rows are read rather than continued, so a refresh is the
-        // whole of what it does — see [refreshSpotifyHome].
-        if (AppSettings.homeProvider.value == HomeProvider.SPOTIFY) {
-            refreshSpotifyHome(identity)
-            return@coroutineScope
-        }
-        // As in [refreshSpotifyHome]: kept only if no newer load has started.
-        val generation = homeLoadGeneration.get()
-        val cacheOwner = homeCacheOwner(identity)
-        val recent = if (_signedIn.value) async { YtMusicRepository.homeRecentlyPlayed() } else null
-        var coreLanded = false
-        YtMusicRepository.home().onSuccess { feed ->
-            // As in [refreshSpotifyHome]: a newer load owns the page.
-            if (!isCurrentHomeLoad(identity, generation)) return@onSuccess
-            homeContinuation = feed.continuation
-            homeSeenTitles.clear()
-            val shelves = feed.shelves.withoutBlockedArtists().withoutRepeatsOf(emptyList())
-                .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
-            if (shelves.isNotEmpty()) {
-                _homeRaw.value = shelves
-                homeCachedRaw = null
-                _homeShowingCached.value = false
-                publishHome()
-                coreLanded = true
-            }
-        }
-        recent?.await()?.onSuccess { shelf ->
-            if (isCurrentHomeLoad(identity, generation)) shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
-        }
-        // As in [loadHome]: only a page with the core feed in it is kept.
-        if (coreLanded) keepHomeCache(identity, generation, cacheOwner)
-    }
-
-    /**
-     * Called as the Home list nears its end. A no-op while a page is already
-     * in flight, once the feed is exhausted, or before the first page has
-     * loaded — [homeContinuation] covers all three by construction.
-     *
-     * The feed pages itself as the listener scrolls: that is what Home is for,
-     * and YouTube's Home continuation is endless by design, so the page that
-     * lands brings another set of generated Super Mixes with it. The screen
-     * only asks for the next page once the tail is actually in view (see the
-     * scroll trigger in the Home screen), which is what keeps it a listener
-     * scrolling rather than the app asking and asking.
-     */
-    fun loadMoreHome() {
-        fetchMoreHome()
-    }
-
-    private fun fetchMoreHome() {
-        val token = homeContinuation ?: return
-        if (_homeLoadingMore.value) return
-        val identity = listenerKey()
-        _homeLoadingMore.value = true
-        viewModelScope.launch {
-            YtMusicRepository.moreHome(token).onSuccess { feed ->
-                if (identity == listenerKey()) {
-                    val existing = _homeRaw.value
-                    val added = feed.shelves.withoutBlockedArtists().withoutRepeatsOf(existing)
-                        .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
-                    // A page with nothing new signals the feed has looped back on
-                    // itself rather than run dry with a token still attached —
-                    // treat it the same as exhausted so scrolling can't spin here.
-                    homeContinuation = feed.continuation.takeIf { added.isNotEmpty() }
-                    if (added.isNotEmpty()) {
-                        _homeRaw.value = existing + added
-                        publishHome()
-                    }
-                }
-            }
-            if (identity == listenerKey()) _homeLoadingMore.value = false
-        }
+    private suspend fun refreshHome(identity: String?) {
+        // Pulled down by hand: read from Apple, past the addon's own copy,
+        // which may be hours old. It used to come back as it was.
+        readAppleHome(identity, homeLoadGeneration.get(), homeCacheOwner(identity), refresh = true)
     }
 
     fun loadLibrary() {
@@ -5924,8 +5117,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * the source just picked, so flipping is a way to compare the two rather
      * than a reset.
      */
-    fun setSearchSource(requested: SearchSource) {
-        val source = SearchSource.allowed(requested)
+    fun setSearchSource(source: SearchSource) {
         if (_searchSource.value == source) return
         _searchSource.value = source
         _suggestions.value = emptyList()

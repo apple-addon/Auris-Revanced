@@ -29,7 +29,6 @@ import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.ui.player.DefaultNowPlayingPalette
 import com.music.bitchord.ui.player.NowPlayingPalette
-import com.music.bitchord.ui.player.PlayerPlatform
 import com.music.bitchord.ui.player.computeNowPlayingPalette
 import com.music.bitchord.ui.motion.AppMotion
 import com.music.bitchord.ui.motion.rememberMotionMode

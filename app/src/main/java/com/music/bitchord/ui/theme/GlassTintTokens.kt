@@ -8,8 +8,6 @@ package com.music.bitchord.ui.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 
 /** Theme and component-specific glass color tokens and calculations. */

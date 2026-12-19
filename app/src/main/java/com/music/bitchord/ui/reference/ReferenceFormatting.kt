@@ -11,7 +11,3 @@ internal fun formatFrequency(value: Float): String = when {
     else -> "${value.roundToInt()} Hz"
 }
 
-internal fun formatPercent(value: Float): String = "${(value * 100f).roundToInt()}%"
-
-internal fun formatMseb(value: Float): String =
-    String.format(Locale.US, "%+d", value.roundToInt().coerceIn(-100, 100))

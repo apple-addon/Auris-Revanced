@@ -1,6 +1,5 @@
 package com.music.bitchord.data.spotify
 
-import android.content.Context
 import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.canvas.CANVAS_UA

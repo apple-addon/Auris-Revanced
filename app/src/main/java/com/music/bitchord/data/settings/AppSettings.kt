@@ -11,7 +11,6 @@ import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
-import android.os.SystemClock
 import android.provider.Settings
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
@@ -33,7 +32,6 @@ import com.music.bitchord.playback.audio.drivers.DsdOutputMode
 import com.music.bitchord.playback.audio.drivers.OutputDriver
 import com.music.bitchord.ui.audiophile.AudiophileAudioState
 import com.music.bitchord.ui.reference.MsebState
-import com.music.bitchord.ui.reference.PeqState
 import com.music.bitchord.ui.reference.PowerampEqState
 import com.music.bitchord.ui.reference.normalized
 import com.music.bitchord.ui.policy.AudioConflictPolicy
@@ -442,13 +440,6 @@ object AppSettings {
         if (provider != MusicProvider.APPLE) return true
         return com.music.bitchord.data.apple.AppleManifestLocator.isInstalledKnown() != false
     }
-
-    /**
-     * Whether Apple's catalogue is part of the combination: Apple search,
-     * Apple's Library, likes and playlists (Spotify + Apple, Apple Music).
-     */
-    val appleSourceSelected: Boolean
-        get() = providerAxes.value.source == MusicProvider.APPLE
 
     /**
      * Writes the three axes to the preferences.
@@ -2467,32 +2458,6 @@ object AppSettings {
         prefs.edit().putString(KEY_RECENT_PLAYER_COLORS, next.joinToString(",")).apply()
     }
 
-    /** Hides a Home shelf by title, or lets it back onto the page. */
-    fun setHomeShelfHidden(title: String, hidden: Boolean) {
-        val clean = title.trim()
-        if (clean.isEmpty()) return
-        val next = if (hidden) hiddenHomeShelves.value + clean else hiddenHomeShelves.value - clean
-        hiddenHomeShelves.value = next
-        prefs.edit().putStringSet(KEY_HIDDEN_HOME_SHELVES, next).apply()
-    }
-
-    /** Puts every hidden shelf back on the page. */
-    fun showAllHomeShelves() {
-        hiddenHomeShelves.value = emptySet()
-        prefs.edit().putStringSet(KEY_HIDDEN_HOME_SHELVES, emptySet()).apply()
-    }
-
-    fun setHomeReplayVisible(value: Boolean) {
-        homeReplayVisible.value = value
-        prefs.edit().putBoolean(KEY_HOME_REPLAY_VISIBLE, value).apply()
-    }
-
-    fun setHomeShelfOrder(titles: List<String>) {
-        val clean = titles.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        homeShelfOrder.value = clean
-        prefs.edit().putString(KEY_HOME_SHELF_ORDER, clean.joinToString("\u001F")).apply()
-    }
-
     fun setBlockAiMusic(value: Boolean) {
         blockAiMusic.value = value
         prefs.edit().putBoolean(KEY_BLOCK_AI_MUSIC, value).apply()
@@ -3648,11 +3613,6 @@ object AppSettings {
         prefs.edit().putString(KEY_LIBRARY_SORT, value.name).apply()
     }
 
-    fun setLibraryReplayVisible(value: Boolean) {
-        libraryReplayVisible.value = value
-        prefs.edit().putBoolean(KEY_LIBRARY_REPLAY_VISIBLE, value).apply()
-    }
-
     fun setDetailSongSort(browseId: String, value: SongSort) {
         detailSongSorts.value = detailSongSorts.value + (browseId to value)
         prefs.edit().putString(
@@ -3679,11 +3639,6 @@ object AppSettings {
     fun setLibraryPlaylistsViewType(value: LibraryViewType) {
         libraryPlaylistsViewType.value = value
         prefs.edit().putString(KEY_LIBRARY_PLAYLISTS_VIEW_TYPE, value.name).apply()
-    }
-
-    fun setHomeFlowVisible(value: Boolean) {
-        homeFlowVisible.value = value
-        prefs.edit().putBoolean(KEY_HOME_FLOW_VISIBLE, value).apply()
     }
 
     fun setLocalMusicFolderUri(value: String) {

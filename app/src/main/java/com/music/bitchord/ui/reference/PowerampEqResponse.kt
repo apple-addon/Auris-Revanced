@@ -31,9 +31,6 @@ object PowerampEqResponse {
     const val DEFAULT_POINTS = 160
     const val SAMPLE_RATE_HZ = 48_000f
 
-    /** Half-height of the response plot in dB; curves clamp to this display range. */
-    const val DISPLAY_RANGE_DB = 24f
-
     /** Log-spaced analysis frequencies across the full 20 Hz..20 kHz audio range. */
     fun frequencies(points: Int = DEFAULT_POINTS): FloatArray {
         val count = points.coerceAtLeast(2)

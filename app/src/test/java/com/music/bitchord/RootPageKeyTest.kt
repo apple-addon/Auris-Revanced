@@ -32,10 +32,6 @@ class RootPageKeyTest {
         assertEquals("tab:3", key(nav = RootNav().apply { selectedTab = 3 }))
     }
 
-    @Test fun `Genres on its own`() {
-        assertEquals("genres", key(nav = RootNav().apply { showGenres = true }))
-    }
-
     @Test fun `a playlist opened from Genres is shown over Genres`() {
         val nav = RootNav().apply { showGenres = true }
         assertEquals("VLplaylist", key(nav = nav, detail = playlist))

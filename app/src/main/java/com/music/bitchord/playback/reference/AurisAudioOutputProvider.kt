@@ -6,7 +6,6 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import androidx.annotation.OptIn
 import androidx.media3.common.MimeTypes
-import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioOutput
 import androidx.media3.exoplayer.audio.AudioOutputProvider
@@ -14,7 +13,6 @@ import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
 import androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider
 import androidx.media3.exoplayer.audio.ForwardingAudioOutputProvider
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.data.settings.AudioEngineMode
 import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.audio.drivers.AudioTrackHiResOutputProvider
 import com.music.bitchord.playback.audio.drivers.OutputDriver
@@ -26,9 +24,7 @@ import com.music.bitchord.playback.usb.DecentUsbAudioOutput
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Media3 output provider for the app's one engine.

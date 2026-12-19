@@ -103,7 +103,6 @@ import com.music.bitchord.ui.components.LazyContent
 import com.music.bitchord.ui.components.rememberSongKeys
 import com.music.bitchord.ui.components.PlayingAccent
 import com.music.bitchord.ui.components.PAGE_GUTTER
-import com.music.bitchord.ui.components.hangIntoGutter
 import com.music.bitchord.ui.components.NUMBERED_ROW_DIVIDER_INSET
 import com.music.bitchord.ui.components.ROW_DIVIDER_INSET
 import com.music.bitchord.ui.components.SongRow

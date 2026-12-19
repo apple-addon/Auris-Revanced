@@ -3,11 +3,8 @@ package com.music.bitchord.ui.components
 import kotlinx.coroutines.sync.withLock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,10 +45,6 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.ui.player.CanvasArtworkPlayer
-import com.music.bitchord.ui.icons.BitChordIcons
-import org.jetbrains.compose.resources.stringResource
-import com.music.bitchord.sharedui.resources.Res
-import com.music.bitchord.sharedui.resources.see_all
 
 /**
  * Apple's top-level page header.

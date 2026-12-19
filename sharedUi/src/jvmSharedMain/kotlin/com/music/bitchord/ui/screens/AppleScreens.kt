@@ -12,7 +12,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,7 +54,6 @@ import com.music.bitchord.data.model.AppleEditorialLink
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.HEADER_ART_PX
 import com.music.bitchord.data.model.HomeShelf
-import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.UiState
@@ -75,7 +73,6 @@ import com.music.bitchord.ui.components.feedSkeleton
 import com.music.bitchord.ui.components.verticalShelfPassThrough
 import org.jetbrains.compose.resources.stringResource
 import com.music.bitchord.sharedui.resources.*
-import androidx.compose.foundation.shape.CircleShape
 
 /**
  * Apple's Home page: every Listen Now group in Apple's own order.

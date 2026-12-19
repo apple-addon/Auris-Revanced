@@ -9,7 +9,6 @@
  */
 package com.music.bitchord.ui.components.backdrop.effects
 
-import androidx.annotation.FloatRange
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ColorMatrixColorFilter

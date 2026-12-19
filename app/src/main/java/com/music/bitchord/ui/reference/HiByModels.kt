@@ -1,7 +1,5 @@
 package com.music.bitchord.ui.reference
 
-import kotlin.math.exp
-import kotlin.math.ln
 
 /** HiBy MSEB values deliberately retain the native -100…+100 range on every axis. */
 data class MsebState(

@@ -47,7 +47,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.ActionRow

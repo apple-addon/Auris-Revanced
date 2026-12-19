@@ -270,9 +270,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         // is the answer, with the downloaded songs underneath it.
         // Apple's catalogue, the same search the Search tab uses, whenever
         // Apple is the Source; YouTube Music's otherwise (2026-12-15, user).
-        val appleHandle = if (
-            com.music.bitchord.data.settings.AppSettings.appleSourceSelected
-        ) com.music.bitchord.data.apple.AppleSources.handle() else null
+        val appleHandle = com.music.bitchord.data.apple.AppleSources.handle()
         val online = runCatching {
             if (appleHandle != null) {
                 com.music.bitchord.data.apple.AppleSources.search(appleHandle, term, types = "songs", limit = 25)

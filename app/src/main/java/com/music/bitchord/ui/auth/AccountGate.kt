@@ -812,10 +812,10 @@ private fun buildHelloStrokes(scale: Float): List<Path> = HELLO_STROKES.map { co
 // Matte popup sign-in buttons
 // ---------------------------------------------------------------------------
 
-// Same flat matte plate as the long-press song menu when Liquid Glass is off:
-// 96% black with the 0.5dp white hairline and 16dp corners.
-private val MattePopupPlate = Color.Black.copy(alpha = 0.96f)
-private val MattePopupHairline = Color.White.copy(alpha = 0.10f)
+// A matte graphite plate. The menus' 96% black disappeared whenever the moving
+// background turned dark, which left the logos floating (2026-12-19, user).
+private val MattePopupPlate = Color(0xFF26262A)
+private val MattePopupHairline = Color.White.copy(alpha = 0.16f)
 private val MattePopupShape = RoundedCornerShape(16.dp)
 
 @Composable

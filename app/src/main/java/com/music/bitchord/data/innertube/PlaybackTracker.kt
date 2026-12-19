@@ -9,8 +9,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -86,14 +84,6 @@ object PlaybackTracker {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     private val _registeredPlays = MutableStateFlow(0)
-
-    /**
-     * Bumped each time a play lands in the account's history. The home feed's
-     * lead shelf is built from that history, so it has gone stale whenever this
-     * moves — the counter is the signal to re-fetch, and carries no meaning
-     * beyond having changed.
-     */
-    val registeredPlays: StateFlow<Int> = _registeredPlays.asStateFlow()
 
     /** Guards session hand-over: starting a track must not race its own pings. */
     private val lock = Mutex()

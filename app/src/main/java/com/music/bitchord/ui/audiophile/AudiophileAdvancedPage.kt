@@ -3,9 +3,6 @@ package com.music.bitchord.ui.audiophile
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.music.bitchord.playback.audio.drivers.DsdPackingMode
-import com.music.bitchord.playback.usb.UsbAsyncFeedbackMode
-import com.music.bitchord.playback.usb.UsbRateSwitchSequence
 
 @Composable
 fun AdvancedTweaksSettingsPage(

@@ -6,7 +6,6 @@
 package com.music.bitchord.ui.components
 
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.input.TextFieldValue
 import com.music.bitchord.ui.SearchSource

@@ -1,6 +1,5 @@
 package com.music.bitchord.ui.theme
 
-import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -27,23 +26,10 @@ import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.AppleKeyBlue
 import com.music.bitchord.ui.components.LocalAppleKeyColor
 import com.music.bitchord.ui.policy.AudioConflictDialog
-import com.music.bitchord.ui.policy.AudioPolicyIntent
 
 // Apple Music's signature red: the accent when the listener picks Red, and the
 // spots (Replay's rank badge) that want that specific red regardless of it.
 val AccentRed = Color(0xFFFA2D48)
-
-private val DarkColors = darkColorScheme(
-    primary = Color.White,
-    onPrimary = Color.Black,
-    background = Color.Black,
-    onBackground = Color.White,
-    surface = Color(0xFF0D0D0F),
-    onSurface = Color.White,
-    surfaceVariant = Color(0xFF1C1C1E),
-    onSurfaceVariant = Color(0xFF8E8E93),
-    outline = Color(0xFF2C2C2E),
-)
 
 /**
  * Apple's own accent and surfaces, for the pages that wear Apple's look.
@@ -73,18 +59,6 @@ private val AppleLightColors = lightColorScheme(
     surfaceVariant = Color(0xFFE5E5EA),
     onSurfaceVariant = Color(0xFF6E6E73),
     outline = Color(0xFFD1D1D6),
-)
-
-private val LightColors = lightColorScheme(
-    primary = Color.Black,
-    onPrimary = Color.White,
-    background = Color.White,
-    onBackground = Color.Black,
-    surface = Color(0xFFF7F7F9),
-    onSurface = Color.Black,
-    surfaceVariant = Color(0xFFF2F2F7),
-    onSurfaceVariant = Color(0xFF6E6E73),
-    outline = Color(0xFFE5E5EA),
 )
 
 /**
@@ -187,26 +161,14 @@ fun BitChordTheme(
 ) {
     val fontChoice by AppSettings.appFont.collectAsStateWithLifecycle()
     val customPath by AppSettings.customFontPath.collectAsStateWithLifecycle()
-    val providerAxesForType by AppSettings.providerAxes.collectAsStateWithLifecycle()
-    val appleType = providerAxesForType.ui == com.music.bitchord.data.settings.MusicProvider.APPLE &&
-        fontChoice == AppFonts.CHOICE_DEFAULT
+    val appleType = fontChoice == AppFonts.CHOICE_DEFAULT
     val family = remember(fontChoice, customPath, appleType) {
         if (appleType) SFProAndroidUi else AppFonts.family(fontChoice, customPath)
     }
-    // Apple's look wears Apple's own colours, and only then: an app that is
-    // Auris's keeps Auris's palette.
-    val providerAxes by AppSettings.providerAxes.collectAsStateWithLifecycle()
-    val appleLook =
-        providerAxes.ui == com.music.bitchord.data.settings.MusicProvider.APPLE
     val accent by AppSettings.accentChoice.collectAsStateWithLifecycle()
-    val redAccent = appleLook && accent == AccentChoice.RED
-    val colors = remember(appleLook, darkTheme, redAccent) {
-        val base = when {
-            appleLook && darkTheme -> AppleDarkColors
-            appleLook -> AppleLightColors
-            darkTheme -> DarkColors
-            else -> LightColors
-        }
+    val redAccent = accent == AccentChoice.RED
+    val colors = remember(darkTheme, redAccent) {
+        val base = if (darkTheme) AppleDarkColors else AppleLightColors
         if (redAccent) base.copy(primary = AccentRed) else base
     }
     CompositionLocalProvider(
@@ -221,7 +183,7 @@ fun BitChordTheme(
             val policyState by AppSettings.audioPolicyState.collectAsStateWithLifecycle()
             AudioConflictDialog(
                 pending = policyState.pendingConflict,
-                provider = providerAxes.ui,
+                provider = com.music.bitchord.data.settings.MusicProvider.APPLE,
                 onCancel = AppSettings::cancelAudioPolicyConflict,
                 onConfirm = AppSettings::confirmAudioPolicyConflict,
             )

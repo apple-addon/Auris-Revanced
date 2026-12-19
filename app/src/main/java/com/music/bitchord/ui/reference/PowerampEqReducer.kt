@@ -173,13 +173,6 @@ object PowerampEqReducer {
         damp == 0f && filter == 0f && fade == 0f && preDelay == 0f &&
             preDelayMix == 0f && size == 0f && mix == 0f
 
-    fun updateCompressor(
-        state: PowerampEqState,
-        update: (PowerampCompressorState) -> PowerampCompressorState,
-    ): PowerampEqState = state.normalized().let { current ->
-        current.copy(compressor = update(current.compressor).normalized())
-    }
-
     fun resetReverb(state: PowerampEqState): PowerampEqState = state.normalized().copy(
         reverb = PowerampReverbState(enabled = state.reverb.enabled),
     )

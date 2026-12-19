@@ -9,9 +9,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,10 +60,8 @@ import com.music.bitchord.ui.reference.PowerampEqBand
 import com.music.bitchord.ui.reference.PowerampFilterShape
 import com.music.bitchord.ui.reference.PowerampPresetIdentity
 import com.music.bitchord.ui.reference.PowerampProcessingState
-import com.music.bitchord.ui.reference.HiByMsebSurface
 import com.music.bitchord.ui.reference.HiByPresetAction
 import com.music.bitchord.ui.reference.MsebState
-import com.music.bitchord.ui.reference.PowerampEqHub
 import com.music.bitchord.ui.reference.PawsNameDialog
 import com.music.bitchord.ui.reference.PawsBuiltInPresets
 import com.music.bitchord.ui.reference.PawsEqStore
@@ -78,13 +73,10 @@ import com.music.bitchord.ui.reference.PowerampEqState
 import com.music.bitchord.ui.reference.PowerampEqPage
 import com.music.bitchord.ui.reference.PowerampEqUiState
 import com.music.bitchord.ui.reference.PowerampEqDefaults
-import com.music.bitchord.ui.reference.PowerampFullScreenTheme
-import com.music.bitchord.ui.reference.ReferenceFullScreenDialog
 import com.music.bitchord.ui.reference.ReferencePresetAction
 import com.music.bitchord.ui.reference.normalized
 import java.util.LinkedHashMap
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 

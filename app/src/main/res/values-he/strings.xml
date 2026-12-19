@@ -4,10 +4,8 @@
     <string name="automix_analysis_menu">ניתוח Automix</string>
     <string name="playback_channel_name">מתנגן כעת</string>
     <string name="download_channel_name">הורדות</string>
-    <string name="download_channel_description">שירים שנשמרים בתיקיית המוזיקה שלך</string>
     <string name="download_notification_title">מוריד</string>
     <string name="download_notification_starting">מתחיל</string>
-    <string name="download_notification_queued">%1$s · עוד %2$d בתור</string>
     <string name="upload_channel_name">העלאות</string>
     <string name="upload_channel_description">שירים שנשלחים לשרת ה-WebDAV שלכם</string>
     <string name="upload_notification_title">מעלה</string>
@@ -29,18 +27,14 @@
     <string name="radio">רדיו</string>
     <string name="play">הפעלה</string>
     <string name="explore">גלה</string>
-    <string name="listen_now">האזן עכשיו</string>
     <string name="downloads">הורדות</string>
     <string name="downloaded_songs">שירים שהורדו</string>
     <string name="local_music">מוזיקה מקומית</string>
     <string name="audio_files_on_device">קובצי אודיו במכשיר</string>
-    <string name="on_device">במכשיר</string>
     <string name="playlists">פלייליסטים</string>
     <string name="new_playlist">פלייליסט חדש</string>
-    <string name="saved_to_youtube_music">נשמר ל-YouTube Music</string>
     <string name="sign_in">התחברות</string>
     <string name="sign_out">התנתקות</string>
-    <string name="signed_in">מחובר</string>
     <string name="not_signed_in">לא מחובר</string>
     <string name="retry">ניסיון חוזר</string>
     <string name="shuffle">ערבוב</string>
@@ -51,7 +45,6 @@
     <string name="download_all">הורדת הכול</string>
     <string name="top_songs">השירים המובילים</string>
     <string name="suggested">מומלץ</string>
-    <string name="song_count">%1$d שיר</string>
     <plurals name="song_count_plural">
         <item quantity="one">%1$d שיר</item>
         <item quantity="other">%1$d שירים</item>
@@ -67,45 +60,27 @@
     <string name="songs">שירים</string>
     <string name="artists">אמנים</string>
     <string name="albums">אלבומים</string>
-    <string name="no_album_metadata">אף אחת מהרצועות האלה לא מציינת מאיזה אלבום היא.</string>
-    <string name="search_empty">חפשו מיליוני שירים ב-YouTube Music.</string>
-    <string name="recent_searches">חיפושים אחרונים</string>
     <string name="clear">ניקוי</string>
-    <string name="search_hint">אמנים, שירים, מילות שיר ועוד</string>
-    <string name="recent_search_edit">עריכת “%1$s”</string>
-    <string name="recent_search_remove">הסרת “%1$s” מהחיפושים האחרונים</string>
     <string name="storage_required_save">נדרשת גישה לאחסון כדי לשמור שירים</string>
     <string name="storage_required_read">נדרש אישור אחסון כדי לקרוא קובצי אודיו מקומיים</string>
-    <string name="sharing_coming_soon">שיתוף יגיע בקרוב</string>
     <string name="already_downloaded">כבר הורד</string>
     <plurals name="downloading_song_count">
         <item quantity="one">מוריד %1$d שיר</item>
         <item quantity="other">מוריד %1$d שירים</item>
     </plurals>
     <string name="source">מקורות</string>
-    <string name="lossless_audio">אודיו Lossless</string>
-    <string name="prefer_lossless">העדפת Lossless</string>
-    <string name="lossless_source_subtitle">FLAC ו-ALAC ישירות מהמקור</string>
-    <string name="overridden">נדרס</string>
-    <string name="add_module_source">הוספת מקור מודול</string>
     <string name="remove_source">הסרת מקור זה</string>
     <string name="test">בדיקה</string>
     <string name="testing">בודק…</string>
     <string name="connected">מחובר</string>
     <string name="account_integrations">חשבון &amp; אינטגרציות</string>
-    <string name="account_scrobbling">חשבון &amp; סקרובלינג</string>
     <string name="rich_presence">נוכחות עשירה</string>
-    <string name="scrobbling">סקרובלינג</string>
     <string name="now_playing">מתנגן כעת</string>
     <string name="selected">נבחר</string>
     <string name="password">סיסמה</string>
     <string name="username">שם משתמש</string>
-    <string name="login_failed">ההתחברות נכשלה</string>
     <string name="song_cache_cleared">מטמון השירים נוקה</string>
     <string name="image_cache_cleared">מטמון התמונות נוקה</string>
-    <string name="no_equalizer">אין אקולייזר מערכת במכשיר זה</string>
-    <string name="no_dolby_atmos">אין פאנל Dolby Atmos במכשיר זה</string>
-    <string name="dolby_atmos_open_failed">לא ניתן לפתוח את הגדרות Dolby Atmos</string>
     <string name="update_available">עדכון זמין: גרסה %1$s</string>
     <string name="software_update">עדכון תוכנה</string>
     <string name="update_available_body">Appix %1$s זמין להורדה.</string>
@@ -115,14 +90,10 @@
     <string name="download_now">הורדה עכשיו</string>
     <string name="install_now">התקנה עכשיו</string>
     <string name="later">מאוחר יותר</string>
-    <string name="remind_me_later">תזכיר לי מאוחר יותר</string>
     <string name="try_again">נסה שוב</string>
     <string name="open_releases_page">פתיחת דף הגרסאות</string>
     <string name="whats_new">מה חדש</string>
-    <string name="log_copied">היומן הועתק · %1$d שורות</string>
     <string name="sign_in_youtube_music">התחברות ל-YouTube Music</string>
-    <string name="sign_in_discord">התחברות ל-Discord</string>
-    <string name="personalized_recommendations">קבל המלצות מותאמות אישית עבורך</string>
     <string name="play_next">נגן הבא</string>
     <string name="queue">תור ההשמעה</string>
     <string name="source_setup_required">הקש כדי לסיים את ההגדרה</string>
@@ -183,17 +154,13 @@
     <string name="turkish">טורקית</string>
     <string name="thai">תאית</string>
     <string name="show_all">הצג הכול</string>
-    <string name="grid_view">רשת</string>
-    <string name="list_view">רשימה</string>
     <string name="switch_to_grid_view">מעבר לתצוגת רשת</string>
     <string name="switch_to_list_view">מעבר לתצוגת רשימה</string>
     <string name="audio_quality">איכות אודיו</string>
     <string name="playback">השמעה</string>
     <string name="appearance">מראה</string>
     <string name="storage">אחסון</string>
-    <string name="your_data">הנתונים שלך</string>
     <string name="miscellaneous">שונות</string>
-    <string name="lossless_hq_audio">אודיו Lossless / HQ</string>
     <string name="on_wifi">ב-Wi-Fi</string>
     <string name="on_mobile_data">בנתונים סלולריים</string>
     <string name="in_use">בשימוש</string>
@@ -214,7 +181,6 @@
     <string name="accent_blue">כחול</string>
     <string name="accent_red">אדום</string>
     <string name="reduce_animation">הפחתת אנימציה</string>
-    <string name="reduce_animation_subtitle">מקפיא את הגרדיאנט של הנגן הראשי במקום לתת לו לנוע</string>
     <string name="reduce_dynamic_blur">הפחתת טשטוש דינמי</string>
     <string name="reduce_dynamic_blur_subtitle">מחליף אפקט זכוכית מטושטשת במילוי אחיד בכל האפליקציה</string>
     <string name="full_screen_cover_art">עטיפת אלבום במסך מלא</string>
@@ -246,8 +212,6 @@
     <string name="dark">כהה</string>
     <string name="full_screen_cover_art_subtitle">מותח את העטיפה עד לקצוות הנגן במקום עטיפה מרובעת</string>
     <string name="zoom_out_album_art">הקטן את העטיפה</string>
-    <string name="zoom_out_album_art_subtitle">מצייר את התמונה קצת יותר קטנה בתוך הכרטיס, כך שייראו ממנה קצת יותר</string>
-    <string name="animated_cover_art_subtitle">מנגן את סרטון הלופ שמגיע עם חלק מההוצאות במקום עטיפה סטטית</string>
     <string name="dont_repeat_songs_subtitle">ההשמעה האוטומטית לא תציע שיר שכבר הושמע או הוצע בהפעלה הנוכחית</string>
     <string name="download_quality_subtitle">%1$s לרצועה, ללא קשר לחיבור</string>
     <string name="filter_non_music_audio">סנן שמע שאינו מוזיקה</string>
@@ -256,7 +220,6 @@
     <string name="high_performance_mode">מצב ביצועים גבוהים</string>
     <string name="high_performance_subtitle">משתמש באנימציות מלאות וטשטוש, ומבקש קצב רענון מסך גבוה יותר</string>
     <string name="high_performance_active">%1$d הרץ התבקש. מערכת אנדרואיד עשויה להפחית זאת במידת הצורך.</string>
-    <string name="beta">בטא</string>
     <string name="refresh_rate">קצב רענון</string>
     <string name="high_performance_before_enabling">לפני ההפעלה</string>
     <string name="high_performance_battery_warning">תחילה הגדר את השימוש בסוללה של Appix ללא הגבלה. קצבי רענון גבוהים צורכים יותר סוללה, מעבד ומאיץ גרפי, ועשויים לחמם את המכשיר.</string>
@@ -276,7 +239,6 @@
     <string name="after_this_song">אחרי השיר הזה</string>
     <string name="api_token">אסימון API</string>
     <string name="audio_quality_connection">בעת חיבור ל-%1$s</string>
-    <string name="back_in_future_version">יחזור בגרסה עתידית</string>
     <string name="buttons">כפתורים</string>
     <string name="clear_name">נקה שם</string>
     <string name="connect_account_first">חבר חשבון תחילה</string>
@@ -310,7 +272,6 @@
     <string name="enabled">מופעל</string>
     <string name="enter_token_instead">הזן אסימון במקום זאת</string>
     <string name="enter_token_instead_subtitle">השתמש בזה אם עמוד ההתחברות אינו נטען</string>
-    <string name="enter_token_to_enable">הזן אסימון כדי להפעיל</string>
     <string name="first_button">כפתור ראשון</string>
     <string name="got_it">הבנתי</string>
     <string name="pause">השהה</string>
@@ -324,9 +285,7 @@
     <string name="mobile_data">נתונים סלולריים</string>
     <string name="couldnt_load_tracks">לא ניתן היה לטעון רצועות אלו</string>
     <string name="wifi_only_download_refusal">הורדות מוגבלות ל-Wi-Fi. כבה זאת בהגדרות כדי להשתמש בנתונים סלולריים.</string>
-    <string name="pinned_playlist_limit">ניתן לנעוץ רק %1$d רשימות השמעה</string>
     <string name="downloaded_playlist">רשימת השמעה שהורדה</string>
-    <string name="library_sign_in_description">היכנס לחשבון הגוגל שלך כדי לראות את השירים שאהבת, רשימות ההשמעה והיסטוריית ה-YouTube Music.</string>
     <string name="downloads_progress">הורדות · %1$d%%</string>
     <string name="downloads_finished">הורדות · הסתיימו</string>
     <string name="downloading_progress">מוריד · %1$d%%</string>
@@ -334,7 +293,6 @@
     <string name="saved_to_bitchord_folder">נשמר ב-Music/Appix</string>
     <string name="nothing_downloading">שום דבר לא יורד</string>
     <string name="nothing_to_explore">אין מה לחקור כרגע</string>
-    <string name="no_youtube_music_results">אין תוצאות מ-YouTube Music</string>
     <string name="library_empty">שום דבר בספרייה שלך עדיין</string>
     <string name="history_sign_in_required">היכנס כדי לראות למה האזנת</string>
     <string name="history_empty">שום דבר לא הושמע עדיין</string>
@@ -358,24 +316,13 @@
     <string name="nothing_matches">שום דבר כאן לא תואם ל-“%1$s”</string>
     <string name="close_search">סגור חיפוש</string>
     <string name="less">פחות</string>
-    <string name="song_count_with_minutes">%1$s, %2$d דקות</string>
-    <string name="song_count_with_duration">%1$s, %2$s</string>
-    <string name="song_count_with_hours_minutes">%1$s, %2$s %3$d דקות</string>
-    <string name="integrate_spotify_canvas">הגדר Spotify Canvas</string>
-    <string name="lastfm_login">התחברות ל-Last.fm</string>
-    <string name="lastfm_login_description">היכנס עם חשבון Last.fm שלך כדי להפעיל scrobbling.</string>
     <string name="lastfm_now_playing_subtitle">עדכן את Last.fm במה שאתה מאזין לו</string>
     <string name="lead_with_song">התחל עם השיר</string>
     <string name="lead_with_song_subtitle">שם את הכותרת בשורה המודגשת במקום את שם האמן</string>
     <string name="like">לייק</string>
     <string name="listenbrainz_token">אסימון ListenBrainz</string>
-    <string name="listenbrainz_token_description">הדבק את אסימון המשתמש של ListenBrainz כדי להפעיל scrobbling.</string>
     <string name="listening_history">היסטוריית האזנה</string>
     <string name="lyrics_sources_order">המקורות נבדקים בסדר זה. גרור כדי לשנות סדר. המקור הראשון עם מילים מנצח, אלא אם ניתנת עדיפות למילים לפי הברות.</string>
-    <string name="max_delay">השהיה מקסימלית</string>
-    <string name="max_delay_subtitle">עיכוב scrobble מקסימלי בשניות</string>
-    <string name="min_song_duration">משך שיר מינימלי</string>
-    <string name="min_song_duration_subtitle">שירים קצרים יותר לא יתועדו</string>
     <string name="monthly_listeners">%1$s מאזינים חודשיים</string>
     <string name="name">שם</string>
     <string name="no_playlists_yet">עדיין אין רשימות השמעה. השתמש בשורה למעלה כדי ליצור אחת.</string>
@@ -405,17 +352,11 @@
     <string name="playlist_reordered">סדר הפלייליסט נשמר</string>
     <string name="save_order">שמור</string>
     <string name="reset_to_default">אפס לברירת מחדל</string>
-    <string name="rich_presence_footer">הראה במה אתה משחק בפרופיל דיסקורד שלך.</string>
     <string name="save_name">שמור שם</string>
     <string name="saved_to_downloads">נשמר בהורדות</string>
     <string name="saved_to_youtube_music_account">נשמר בחשבון ה-YouTube Music שלך</string>
-    <string name="scrobble_delay">השהיית scrobble</string>
-    <string name="scrobble_delay_subtitle">כמה רחוק בתוך השיר כדי לתעד</string>
-    <string name="scrobble_timing">תזמון scrobble</string>
     <string name="scrobble_tracks">תיעוד רצועות</string>
     <string name="scrobble_tracks_subtitle">רשום הפעלות לציר הזמן של Last.fm שלך</string>
-    <string name="scrobbling_footer">תעד את ההאזנות שלך ל-Last.fm ו-ListenBrainz.</string>
-    <string name="scrobbling_paused_footer">Last.fm ו-ListenBrainz מושהים בגרסה זו ויחזרו מאוחר יותר. חיבורים קיימים נשארים שמורים.</string>
     <string name="search_this_folder">חפש בתיקייה זו</string>
     <string name="search_this_list">חפש ברשימה זו</string>
     <string name="second_button">כפתור שני</string>
@@ -423,8 +364,6 @@
     <string name="sharing_as">משתף כ-@%1$s</string>
     <string name="sharing_listens">משתף את ההאזנות שלך</string>
     <string name="show_what_playing">הראה מה אני מנגן</string>
-    <string name="signed_in_as">מחובר כ-%1$s</string>
-    <string name="signing_in">מתחבר…</string>
     <string name="sleep_timer">טיימר שינה</string>
     <string name="sources_no_lossless">שום מקור מופעל אינו יכול לספק שמע ללא אובדן נתונים. הוסף מודול מותאם אישית כדי להפעיל קבצים זמינים ללא אובדן נתונים ללא המרה.</string>
     <string name="sources_order_footer">אם למקור אין רצועה, Appix מנסה את הבא. מקורות מעל YouTube יכולים להחליפו כשהם מוצאים גרסה טובה יותר.</string>
@@ -445,11 +384,8 @@
 3. העתק את הערך של העוגייה sp_dc.
 4. הדבק למטה.</string>
     <string name="spotify_canvas_auto_hide">הסתרה אוטומטית של פקדי הנגן</string>
-    <string name="spotify_canvas_auto_hide_subtitle">מכווץ את חצי הנגן אחרי 5 שניות בזמן ש-Spotify Canvas פועל</string>
     <string name="prioritize_spotify_canvas">העדפת Spotify Canvas</string>
-    <string name="prioritize_spotify_canvas_subtitle">לנסות את Spotify לפני Apple Music וספקי עטיפות מונפשות אחרים</string>
     <string name="spotify_canvas_enabled">Spotify Canvas</string>
-    <string name="spotify_canvas_enabled_subtitle">כשזה כבוי, Spotify נשאר מחובר אבל ה-Canvas שלו לא נחפש לעולם. עטיפות מונפשות של Apple Music, Tidal והקהילה ימשיכו לפעול.</string>
     <string name="status">סטטוס</string>
     <string name="status_dialog_message">מה החשבון שלך מראה בזמן שהנוכחות פעילה.</string>
     <string name="status_dnd">נא לא להפריע</string>
@@ -460,7 +396,6 @@
     <string name="status_online_detail">נקודה ירוקה</string>
     <string name="subscribers">%1$s מנויים</string>
     <string name="tap_to_connect">הקש כדי להתחבר</string>
-    <string name="tap_to_sign_in">הקש כדי להיכנס</string>
     <string name="tap_to_sign_in_discord">הקש כדי להיכנס עם דיסקורד</string>
     <string name="token">אסימון</string>
     <string name="turn_off_timer">כבה טיימר</string>
@@ -484,7 +419,6 @@
     <string name="lyrics_share_story">המר לסטורי</string>
     <string name="lyrics_share_story_revert">חזרה לכרטיס</string>
     <string name="listening_shape">דפוס ההאזנה שלך</string>
-    <string name="member_since">חבר מאז</string>
     <string name="member_since_value">חבר מאז %1$s</string>
     <string name="midday">אמצע היום</string>
     <string name="midnight">חצות</string>
@@ -513,12 +447,10 @@
     <string name="replay_intro_start">ה-</string>
     <string name="replay_minutes_end"> עם מוזיקה.</string>
     <string name="replay_minutes_start">בילית </string>
-    <string name="replay_minutes_value">%1$s</string>
     <plurals name="replay_minutes_unit">
         <item quantity="one">%1$s דקה</item>
         <item quantity="other">%1$s דקות</item>
     </plurals>
-    <string name="replay_mostly_around">, רובם סביב %1$s.</string>
     <string name="replay_private_counting">נבנה באופן פרטי מההיסטוריה המקומית שלך</string>
     <string name="replay_share_card_description">כרטיס מלוטש עם דגשי ההאזנה העיקריים שלך.</string>
     <string name="replay_share_summary_description">תמונה מלאה עם שירים, אמנים ועוד.</string>
@@ -537,7 +469,6 @@
     <string name="top_song">שיר מוביל</string>
     <string name="when_you_listen_the_most">מתי אתה מאזין הכי הרבה</string>
     <string name="your_biggest_day">היום הגדול ביותר שלך: %1$s</string>
-    <string name="your_listening_experience">חווית ההאזנה שלך</string>
     <string name="your_lyrics_card">כרטיס המילים שלך</string>
     <string name="your_replay">ה-Replay שלך</string>
     <string name="all_audio_folders">כל תיקיות האודיו</string>
@@ -556,7 +487,6 @@
     <string name="webdav_not_configured">חברו שרת בקטע „מקורות”</string>
     <string name="webdav_empty">לא נמצאו קובצי שמע בשרת ה-WebDAV. בדקו את הכתובת בהגדרות.</string>
     <string name="webdav_description">כוונו את Appix לתיקיית מוזיקה ב-WebDAV — תיקיית המוזיקה שלכם ב-Nextcloud או כל שרת שתומך ב-WebDAV.</string>
-    <string name="webdav_server_url">כתובת השרת</string>
     <string name="webdav_server_url_hint">https://cloud.example.com/remote.php/dav/files/user/Music</string>
     <string name="webdav_disconnect">ניתוק</string>
     <string name="webdav_test_failed">אין גישה: %1$s</string>
@@ -591,15 +521,8 @@
     <string name="delete_playlist_confirmation">למחוק את “%1$s”? הקש שוב לאישור.</string>
     <string name="delete_download_confirmation">להסיר את “%1$s” מהמכשיר? הקש שוב לאישור.</string>
     <string name="running">פועל</string>
-    <string name="version_alignment_status">%1$s · %2$s</string>
-    <string name="version_cut_not_fetched">לא הובא</string>
-    <string name="version_cut_fetching">מביא</string>
-    <string name="version_cut_measuring">מנתח</string>
-    <string name="version_cut_aligned">מיושר</string>
     <string name="automix_enabled_subtitle">מתזמן ומשלב כל מעבר מהרצועות עצמן. כבה זאת אם הטלפון מתחמם או ההפעלה מגמגמת.</string>
     <string name="automix_disabled_subtitle">מתזמן ומשלב מעברים באופן אוטומטי, ללא מחוון. הביצועים עשויים להשתנות במכשירים איטיים.</string>
-    <string name="advanced_automix">Automix מתקדם</string>
-    <string name="advanced_automix_subtitle">מערבב כמו די-ג׳יי: שומר על הקצב מסונכרן, מבצע כל מעבר על הפעמה וחותך בין שירים שלא מתמזגים. ללא עיבוד נוסף.</string>
     <string name="no_lyrics_sources_enabled">אין. מילים לא יורדו.</string>
     <string name="song_cache_large_subtitle">שומר עד %1$s של שמע שהורד בכונן. זה יכול לתפוס נתח משמעותי מהמקום הפנוי שלך.</string>
     <string name="song_cache_limit_subtitle">שומר שמע שהורד בכונן לחיפוש מיידי ולהשמעות חוזרות</string>
@@ -642,10 +565,6 @@
         <item quantity="one">כל השיר ה-%1$d ירד</item>
         <item quantity="other">כל %1$d השירים ירדו</item>
     </plurals>
-    <plurals name="hour_count">
-        <item quantity="one">שעה %1$d</item>
-        <item quantity="other">%1$d שעות</item>
-    </plurals>
     <plurals name="songs_will_play_next">
         <item quantity="one">שיר %1$d יתנגן בהמשך</item>
         <item quantity="other">%1$d שירים יתנגנו בהמשך</item>
@@ -682,25 +601,18 @@
 
     <!-- Listen together -->
     <string name="listen_together">להאזין ביחד</string>
-    <string name="listen_together_subtitle">שתפו קוד ונגנו את אותה מוזיקה, יחד</string>
-    <string name="listen_together_in_party">במסיבה · %1$s</string>
     <string name="listen_together_sign_in_footer">האזנה משותפת דורשת חשבון, כדי שכל מי שבמסיבה יראה מי עוד נמצא בה.</string>
     <string name="listen_together_server">שרת המסיבה</string>
     <string name="listen_together_server_online">מחובר · %1$d מ״ש</string>
-    <string name="listen_together_server_online_fallback">מחובר (גיבוי ברירת מחדל) · %1$d מ״ש</string>
     <string name="listen_together_server_offline">לא ניתן להגיע אליו כרגע</string>
     <string name="listen_together_server_checking">בבדיקה…</string>
-    <string name="listen_together_server_unknown">הקישו לבדיקה</string>
     <string name="listen_together_custom_server">שימוש בשרת שלכם</string>
     <string name="listen_together_custom_server_footer">השאירו ריק כדי להשתמש בשרת המובנה. אם אתם מריצים עותק משלכם, כל מי שבמסיבה צריך להפנות לאותו שרת.</string>
     <string name="listen_together_using_default">נעשה שימוש בשרת המובנה</string>
     <string name="listen_together_remove_server">הסרת השרת</string>
     <string name="listen_together_switched_to_default">עברתם לשרת ברירת המחדל</string>
-    <string name="listen_together_custom_server_saved">השרת המותאם אישית נשמר</string>
     <string name="listen_together_create">יצירת מסיבה</string>
     <string name="listen_together_create_subtitle">קבלו קוד לשיתוף עם חברים</string>
-    <string name="listen_together_create_footer">תקבלו קוד של שישה תווים. כל מי שיש לו אותו יכול להצטרף, עד %1$d מכשירים כולל שלכם.</string>
-    <string name="listen_together_profile">פרופיל המסיבה שלכם</string>
     <string name="listen_together_nickname_hint">כינוי למסיבה הזו</string>
     <string name="listen_together_party_size">גודל המסיבה</string>
     <string name="listen_together_party_size_subtitle">בחרו 2–10 מאזינים</string>
@@ -708,18 +620,6 @@
     <string name="listen_together_remove">הסרה</string>
     <string name="listen_together_activity">פעילות אחרונה</string>
     <string name="listen_together_activity_footer">הסשן הזה בלבד · החדש ביותר קודם · עד 100 פעולות</string>
-    <string name="listen_together_activity_played">התחיל/ה השמעה</string>
-    <string name="listen_together_activity_paused">השהה/תה השמעה</string>
-    <string name="listen_together_activity_seeked">דילג/ה בתוך הרצועה</string>
-    <string name="listen_together_activity_skipped">דילג/ה קדימה</string>
-    <string name="listen_together_activity_went_back">חזר/ה אחורה</string>
-    <string name="listen_together_activity_added">הוסיף/ה לתור</string>
-    <string name="listen_together_activity_removed_track">הסיר/ה רצועה מהתור</string>
-    <string name="listen_together_activity_cleared">ניקה/תה את הרצועות הבאות</string>
-    <string name="listen_together_activity_reordered">סידר/ה מחדש את התור</string>
-    <string name="listen_together_activity_removed_member">הסיר/ה מאזין</string>
-    <string name="listen_together_activity_changed_size">שינה/תה את גודל המסיבה</string>
-    <string name="listen_together_activity_updated">עדכן/ה את המסיבה</string>
     <string name="listen_together_join">הצטרפות למסיבה</string>
     <string name="listen_together_join_action">הצטרפות</string>
     <string name="listen_together_code_hint">שש אותיות או ספרות</string>
@@ -750,7 +650,6 @@
     <string name="listen_together_share_link">שיתוף קישור</string>
     <string name="listen_together_scan_qr">סריקת קוד QR</string>
     <string name="listen_together_scan_qr_subtitle">חברים יכולים לסרוק את זה כדי להצטרף.</string>
-    <string name="listen_together_invite">הזמנה</string>
     <string name="listen_together_host_only">רק אני שולט/ת במוזיקה</string>
     <string name="listen_together_host_only_subtitle">כל השאר מאזינים יחד ויכולים להשהות במכשיר שלהם</string>
     <string name="listen_together_host_only_notice">רק המארח/ת יכול/ה לשלוט במוזיקה</string>
@@ -764,8 +663,6 @@
     <string name="listen_together_custom_server_switch_and_join">החלפה והצטרפות</string>
     <string name="listen_together_official_server_dialog_title">לעבור לשרת הרשמי?</string>
     <string name="listen_together_official_server_dialog_message">המסיבה הזו מתארחת בשרת הרשמי של Appix.\n\nלחזור לשרת הרשמי ולהצטרף למסיבה %1$s?</string>
-    <string name="listen_together_switch_failed_stayed_in_party">לא ניתן להצטרף למסיבה: %1$s. נשארתם במסיבה %2$s.</string>
-    <string name="listen_together_switch_failed">לא ניתן להצטרף למסיבה: %1$s.</string>
     <string name="listen_together_ping">%1$d ms</string>
     <string name="listen_together_server_offline_dash">—</string>
     <string name="listen_together_invalid_server_url">כתובת שרת לא תקינה. הזינו כתובת תקינה (למשל https://your-server.com)</string>
@@ -786,7 +683,6 @@
 
     <string name="urdu">אורדו</string>
 
-    <string name="miscellaneous_footer">כשמופעל, סגירת האפליקציה ממסך האפליקציות האחרונות תעצור גם את השמעת המוזיקה.</string>
 
 
     <plurals name="track_count_plural">
@@ -800,7 +696,6 @@
 
     <string name="add_account">הוסף חשבון</string>
 
-    <string name="add_source">Add source</string>
     <string name="provider_add_addon">הוסף תוסף</string>
     <string name="add_addon">הוסף תוסף</string>
 
@@ -833,36 +728,24 @@
 
     <string name="blur_unfocused_lyrics_subtitle">שומר על המיקוד בשורה הנוכחית</string>
 
-    <string name="brand_account">חשבון מותג</string>
 
-    <string name="card_plays_format">%1$s השמעות</string>
 
-    <string name="card_songs_format">%1$s שירים</string>
 
-    <string name="card_views_format">%1$s צפיות</string>
 
-    <string name="channel_session_unavailable">אין עדיין סשן כאן — פתח תחילה את YouTube Music</string>
 
-    <string name="channel_switch_instructions">החלף באמצעות האווטאר, ואז לחץ על \'השתמש בערוץ זה\'</string>
 
-    <string name="choose_a_channel">בחר ערוץ</string>
 
     <string name="choose_profile">בחר פרופיל</string>
 
     <string name="convert_to_audio">המר לאודיו</string>
     <string name="convert_to_video">המרה לווידאו</string>
 
-    <string name="converting_to_audio">ממיר לאודיו…</string>
 
-    <string name="current_account">חשבון נוכחי</string>
 
-    <string name="current_profile">פרופיל נוכחי</string>
 
-    <string name="default_youtube_profile">פרופיל ברירת מחדל של YouTube Music</string>
 
     <string name="dolby_atmos">Dolby Atmos</string>
 
-    <string name="dolby_atmos_subtitle">משמיע גרסה מרחבית עשירה יותר כאשר זמינה.</string>
 
     <string name="dolby_atmos_unavailable">מכשיר זה אינו תומך ב-Atmos, שירים ינוגנו בגרסה רגילה</string>
 
@@ -870,7 +753,6 @@
 
     <string name="legacy_mesh_gradient">גרדיאנט רשת קלאסי</string>
 
-    <string name="legacy_mesh_gradient_subtitle">מחזיר את כתמי הצבע הנעים מגרסה v1.5</string>
 
     <string name="liquid_glass">זכוכית נוזלית</string>
 
@@ -880,22 +762,16 @@
     <string name="liquid_glass_intensity">עוצמת זכוכית נוזלית</string>
     <string name="liquid_glass_intensity_subtitle">שולט על הטשטוש והשבירה; עוצמה נמוכה זולה יותר לעיבוד ומפחיתה את הקפיצות במכשירים חלשים</string>
 
-    <string name="listen_as">האזן כ-</string>
 
-    <string name="lyrics_debug_logs">יומני ניפוי שגיאות של מילים</string>
 
-    <string name="lyrics_debug_logs_subtitle">הצג שאילתות API בזמן אמת בלוח המילים</string>
 
-    <string name="manage_accounts">נהל חשבונות</string>
 
     <string name="output_precision">דיוק פלט</string>
     <string name="bit_perfect">פלט ביט-מושלם</string>
-    <string name="bit_perfect_subtitle">שולח את הדגימות המפוענחות ללא שינוי: ללא DSP, ללא איזון עוצמה וללא מעבר הדרגתי. היציאה חייבת לתמוך בפורמט המקור.</string>
 
     <string name="personal">אישי</string>
 
 
-    <string name="playlist_action">פלייליסט</string>
 
     <string name="prefer_usb_dac">העדף USB DAC</string>
     <string name="pipeline_bit_exact">זהה ברמת הביט</string>
@@ -915,79 +791,43 @@
 
     <string name="selected_account">חשבון נבחר</string>
 
-    <string name="shelf_100_on_repeat">בלופ חוזר</string>
 
-    <string name="shelf_artists_on_the_rise">אמנים בצמיחה</string>
 
-    <string name="shelf_chart">מצעד</string>
 
-    <string name="shelf_charts">מצעדים</string>
 
-    <string name="shelf_commute">בדרכים</string>
 
-    <string name="shelf_concerts">הופעות</string>
 
-    <string name="shelf_energy_boosters">זריקת אנרגיה</string>
 
-    <string name="shelf_featured_playlists_for_you">פלייליסטים מומלצים עבורך</string>
 
-    <string name="shelf_feel_good">מצב רוח טוב</string>
 
-    <string name="shelf_focus">ריכוז</string>
 
-    <string name="shelf_for_you">עבורך</string>
 
-    <string name="shelf_forgotten_favorites">מועדפים שנשכחו</string>
 
-    <string name="shelf_from_the_community">מהקהילה</string>
 
-    <string name="shelf_from_your_library">מהספרייה שלך</string>
 
-    <string name="shelf_hits_today">הלהיטים של היום</string>
 
-    <string name="shelf_listen_again">האזן שוב</string>
 
-    <string name="shelf_mixed_for_you">מיקסים עבורך</string>
 
-    <string name="shelf_new_albums_singles">אלבומים וסינגלים חדשים</string>
 
-    <string name="shelf_new_releases">יציאות חדשות</string>
 
-    <string name="shelf_party">מסיבה</string>
 
     <string name="shelf_quick_picks">בחירות מהירות</string>
 
-    <string name="shelf_recents">אחרונים</string>
 
-    <string name="shelf_recommended_music_videos">קליפים מומלצים</string>
 
-    <string name="shelf_relax">רוגע</string>
 
-    <string name="shelf_romance">רומנטיקה</string>
 
-    <string name="shelf_sad">עצוב</string>
 
-    <string name="shelf_shorts">Shorts</string>
 
-    <string name="shelf_similar_to">דומה ל-%1$s</string>
 
-    <string name="shelf_single">סינגל</string>
 
-    <string name="shelf_sleep">שינה</string>
 
-    <string name="shelf_song_item">שיר</string>
 
-    <string name="shelf_top_music_videos">קליפים מובילים</string>
 
-    <string name="shelf_top_tunes_right_now">השירים החמים עכשיו</string>
 
-    <string name="shelf_trending">פופולרי עכשיו</string>
 
-    <string name="shelf_trending_community_playlists">פלייליסטים קהילתיים פופולריים</string>
 
-    <string name="shelf_workout">אימון</string>
 
-    <string name="shelf_youtube_charts">מצעדי YouTube</string>
 
     <string name="sort_date_added_oldest">תאריך הוספה (מהישן לחדש)</string>
 
@@ -1009,9 +849,7 @@
 
     <string name="subscribe">הירשם כמנוי</string>
 
-    <string name="subscriptions">מנויים</string>
 
-    <string name="switch_account">החלף חשבון</string>
 
     <string name="switch_profile_hint">החלף באמצעות האווטאר, ואז השתמש בפרופיל זה.</string>
 
@@ -1019,7 +857,6 @@
 
     <string name="upgrade_quality">שדרג איכות</string>
 
-    <string name="use_this_channel">השתמש בערוץ זה</string>
 
     <string name="use_this_profile">השתמש בפרופיל זה</string>
 
@@ -1094,7 +931,6 @@
 
     <string name="equalizer_focused_footer">Drag left for a warmer sound and right for a brighter one; down scoops the middle, up brings it forward. Focused works on narrower stretches, so it changes less around what it moves.</string>
 
-    <string name="equalizer_preset">Preset</string>
 
     <string name="equalizer_bands">Bands</string>
 
@@ -1109,15 +945,9 @@
     <string name="equalizer_balance_right">R</string>
 
     <string name="equalizer_balance_footer">Shifts the sound towards one ear by quietening the other.</string>
-    <string name="equalizer_bitstream_title">לא פועל כרגע</string>
-    <string name="equalizer_bitstream_subtitle">הרצועה הזו נשלחת לפלט בלי פענוח</string>
-    <string name="equalizer_bitstream_footer">האקולייזר פועל על אודיו מפוענח. הרצועה הזו מועברת כ-bitstream שהמכשיר שלכם מפענח בעצמו, כך שאין כאן דגימות לסנן.</string>
 
-    <string name="system_equalizer">System equalizer</string>
 
-    <string name="system_equalizer_subtitle">Your device\'s own panel</string>
 
-    <string name="system_equalizer_footer">Runs after Appix\'s, on the whole audio session. Using both applies both.</string>
 
     <string name="eq_preset_flat">Flat</string>
 
@@ -1282,9 +1112,6 @@
     <string name="recent_ep">EP אחרון</string>
     <string name="recent_single">סינגל אחרון</string>
     <string name="spotify">Spotify</string>
-    <string name="spotify_connect_subtitle">התחברו כדי לטעון את הפלייליסטים שלכם. ההשמעה משתמשת ב-YouTube Music.</string>
-    <string name="spotify_disconnect">התנתקות</string>
-    <string name="spotify_empty_playlists">אין פלייליסטים בחשבון זה</string>
     <string name="spotify_empty_tracks">לפלייליסט זה אין שירים</string>
     <string name="spotify_import_button">ייבוא</string>
     <string name="spotify_import_description">הדביקו קישור לפלייליסט ציבורי. השירים יותאמו ב-YouTube Music.</string>
@@ -1301,8 +1128,6 @@
     <string name="spotify_import_title">ייבוא פלייליסט מ-Spotify</string>
     <string name="spotify_import_unmatched">%1$d שירים לא נמצאו ב-YouTube Music</string>
     <string name="spotify_library_subtitle">הפלייליסטים שלכם ב-Spotify</string>
-    <string name="spotify_sign_in">התחברות עם Spotify</string>
-    <string name="spotify_track_unavailable">לא נמצא שיר כזה ב-YouTube Music</string>
     <string name="on">On</string>
 
     <string name="ai_generated">נוצר ב-AI</string>
@@ -1316,21 +1141,9 @@
     <string name="custom_live_blur_help">עוקב אחרי עטיפות מונפשות בצורה חלקה. צורך יותר סוללה.</string>
     <string name="custom_transport_smoothness">החלקת פינות כפתורי השליטה</string>
     <string name="custom_transport_smoothness_help">מעגל את כפתורי הנגן, ההשהיה והדילוג. ב-0 נשמרת הפינה החדה; ב-100 הצורה רכה אך עדיין משולש.</string>
-    <string name="custom_smoothness_reset">איפוס החלקת הפינות</string>
-    <string name="custom_indicators">מחווני מצב</string>
-    <string name="custom_next_track_status">מצב השיר הבא</string>
-    <string name="custom_next_track_status_help">שורת ה-Automix מתחת לעטיפה שמציגה את הניתוח של השיר הזה והשיר הבא.</string>
     <string name="custom_upgrade_badge">תג שדרוג איכות</string>
     <string name="custom_upgrade_badge_help">מציג תג כל עוד מחפשים עותק טוב יותר של הרצועה.</string>
-    <string name="custom_lossless_badge">תג Lossless</string>
-    <string name="custom_lossless_badge_help">מציג תג כשהזרם המפוענח הוא ללא אובדן.</string>
-    <string name="custom_hires_badge">תג Hi-Res</string>
-    <string name="custom_hires_badge_help">מעדיף את הכיתוב Hi-Res על פני Lossless עבור זרמים ברזולוציה גבוהה.</string>
     <!-- Community links -->
-    <string name="community_title">Appix community</string>
-    <string name="community_subtitle">Report bugs, suggest features, get beta access — join our Discord server!</string>
-    <string name="community_join_discord">Join our Discord</string>
-    <string name="community_reddit">Reddit</string>
     <string name="add_to_folder">הוספה לתיקייה</string>
     <string name="remove_from_folder">הסרה מהתיקייה</string>
     <string name="new_folder">תיקייה חדשה</string>
@@ -1354,8 +1167,6 @@
     <string name="liquid_glass_haptics">Liquid glass haptics</string>
     <string name="liquid_glass_haptics_subtitle">Haptic buzz on glass nav, toggles, sliders and menus</string>
     <string name="settings_categories">Categories</string>
-    <string name="settings_home_order">Home shelves</string>
-    <string name="settings_category_account">Account &amp; social</string>
     <string name="settings_category_audio">Audio</string>
     <string name="settings_category_general">כללי</string>
     <string name="settings_category_audiophiles">Audiophiles</string>
@@ -1369,21 +1180,9 @@
     <string name="settings_category_data">Your data</string>
     <string name="settings_category_language">Language</string>
     <string name="settings_category_advanced">Advanced</string>
-    <string name="settings_category_support">Support</string>
-    <string name="settings_category_subtitle">Everything to do with this part of the app</string>
     <string name="quick_picks">בחירות מהירות</string>
-    <string name="quick_picks_subtitle">נבחרו עבורך, מתעדכנות כל יום</string>
-    <string name="quick_picks_offline_subtitle">מנגן את מה שיש במכשיר הזה</string>
-    <string name="quick_picks_empty">אין כרגע בחירות מהירות</string>
-    <string name="quick_picks_offline_empty">עדיין לא הורד דבר</string>
-    <string name="quick_picks_play_all">נגן הכול</string>
-    <string name="quick_picks_shuffle">ערבוב</string>
     <string name="home_provider">קטלוג</string>
-    <string name="home_provider_subtitle">מאיפה מגיעים דף הבית והחיפוש. Flow, Autoplay ו\"עוד כאלה\" מגיעים מ-YouTube Music בכל מקרה.</string>
     <string name="home_provider_youtube">YouTube Music</string>
-    <string name="home_provider_spotify_subtitle">דף הבית והקטלוג של Spotify עצמו. בהיכנסות, Flow גם לוקח את מה שהאזנת שם.</string>
-    <string name="home_provider_youtube_subtitle">דף הבית והקטלוג של YouTube Music עצמו, והפיד שלו ל-Flow.</string>
-    <string name="home_provider_restart">Appix will restart to apply this.</string>
     <string name="upgrade_quality_started">מחפש עותק טוב יותר…</string>
     <string name="upgrade_quality_offline">מצב לא מקוון פעיל — שיפורים דורשים חיבור</string>
     <string name="upgrade_quality_cooldown">נסה לפני רגע — המתן מעט</string>
@@ -1395,22 +1194,10 @@
     <string name="sort_release_date">תאריך יציאה (החדש ביותר קודם)</string>
     <string name="sort_chronological">כרונולוגי (הישן ביותר קודם)</string>
     <string name="sort_popularity">פופולריות</string>
-    <string name="auris_pass">כרטיס Appix</string>
-    <string name="auris_pass_subtitle">זהות ההאזנה שלך, מודפסת רק במכשיר הזה.</string>
-    <string name="auris_pass_stub">כרטיס מאזין</string>
-    <string name="auris_pass_pass_no">מספר כרטיס</string>
-    <string name="auris_pass_tier">דרגה</string>
-    <string name="auris_pass_tier_listener">מאזין</string>
-    <string name="auris_pass_since">חבר מאז</string>
-    <string name="auris_pass_device">המכשיר הזה</string>
-    <string name="auris_pass_unnamed">מאזין Appix</string>
     <string name="custom_lyrics_buttons">כפתורי פאנל המילים</string>
     <string name="custom_lyrics_source">שורת מקור המילים</string>
     <string name="settings_category_podcasts">Podcasts</string>
     <string name="spotify_use_spdc_token">Use an sp_dc token instead</string>
-    <string name="music_catalogue">Music catalogue</string>
-    <string name="music_catalogue_row">Spotify or YouTube Music</string>
-    <string name="music_catalogue_row_subtitle">Where Home and Search come from</string>
     <string name="image_cache_clear_failed">Couldn’t clear the image cache: %1$s</string>
     <string name="announcement_ok">OK</string>
     <string name="announcement_learn_more">Learn More</string>
@@ -1423,9 +1210,6 @@
     <string name="enable_seamless_upgrades_confirmation">Appix will start the better copy on a second decoder and blend the last two seconds instead of briefly pausing. If the two recordings come from different masters, the overlap can sound doubled or phased. The extra decoder also costs a little CPU for those two seconds. This is off by default; leave it off if you would rather keep the plain, silent swap.</string>
     <string name="folding_nav_bar">Folding nav bar</string>
     <string name="folding_nav_bar_subtitle">Convx-style bar that folds into a single row and searches inline. Off restores the previous glass bar.</string>
-    <string name="show_flow_on_home">Show Flow on Home</string>
-    <string name="show_flow_on_home_subtitle">Adds the Flow card to the top of Home. Quick Picks and the rest of the feed stay put.</string>
-    <string name="high_performance_mode_subtitle">Asks for the screen\'s own refresh rate and keeps the glass cheap</string>
     <string name="discord_button_link">Link (empty keeps the default page)</string>
     <string name="discord_button_link_placeholder">https://…</string>
     <string name="offline_download_refusal">Offline mode is on, so nothing can be downloaded. Turn it off in Settings.</string>
@@ -1449,21 +1233,16 @@
     <string name="flow_save">Save Flow</string>
     <string name="flow_saved">Flow saved to playlists</string>
     <string name="flow_save_failed">Couldn\'t save Flow</string>
-    <string name="flow_moods">Moods</string>
     <string name="flow_tuner">Flow Tuner</string>
     <string name="flow_discovery">Discovery</string>
     <string name="flow_discovery_subtitle">More fresh finds vs favorites</string>
-    <string name="flow_favorites">Favorites</string>
-    <string name="flow_favorites_subtitle">Weight of liked tracks in the mix</string>
     <string name="flow_genres">Genres in my Flow</string>
     <string name="flow_genres_more">Show %1$d more</string>
     <string name="flow_genres_fewer">Show fewer</string>
     <string name="flow_banned">Banned from Flow</string>
-    <string name="flow_empty_banned">Nothing banned — hold a track to ban it from Flow</string>
     <string name="flow_apply">Apply &amp; rebuild</string>
     <string name="flow_save_title">Save Flow</string>
     <string name="flow_mix_title">In this mix · %1$d</string>
-    <string name="flow_temp_count">%1$d tracks · %2$s mood · temporary</string>
     <string name="flow_temp_meta">%1$d tracks · temporary</string>
     <string name="flow_new_mix">New mix</string>
     <string name="flow_memory">Memory</string>
@@ -1472,32 +1251,22 @@
     <string name="flow_similar_liked_subtitle">Use the songs you liked to find more like them</string>
     <string name="flow_alltime">All-time</string>
     <string name="flow_recent">Recent</string>
-    <string name="flow_rebuilding">Rebuilding Flow…</string>
     <string name="flow_personal">Personal</string>
     <string name="flow_adventurous">Adventurous</string>
-    <string name="support">Support</string>
-    <string name="support_popup_title">Appix is free</string>
-    <string name="copy_address">Copy address</string>
-    <string name="address_copied">Address copied</string>
     <string name="app_ui">Interface</string>
     <string name="app_ui_subtitle">Appix modern UI or Classipod click-wheel UI</string>
     <string name="save_cover_art">Save cover art</string>
     <string name="cover_saved">Saved %1$s</string>
     <string name="cover_save_failed">Couldn\'t save cover art</string>
     <string name="diagnostics">Diagnostics</string>
-    <string name="diagnostics_footer">Recent source errors, newest last. Nothing leaves the device unless you copy it.</string>
-    <string name="diagnostics_empty">No errors recorded yet. Play something first — failures land here.</string>
-    <string name="diagnostics_refresh">Refresh</string>
     <string name="blocked_artists">Blocked artists</string>
     <string name="blocked_artists_subtitle">Hidden from search, Flow, Home and recommendations</string>
     <string name="blocked_artists_count">%1$d hidden</string>
     <string name="blocked_artists_search">Search blocked artists</string>
     <string name="blocked_artists_empty">No blocked artists yet. Hide an artist from the menu on its page.</string>
     <string name="unblock">Unblock</string>
-    <string name="unblocked_artist">Unblocked %1$s</string>
     <string name="hide_artist">Hide artist</string>
     <string name="singles_eps">Singles &amp; EPs</string>
-    <string name="customization">Customization</string>
     <string name="custom_preview_title">Song title</string>
     <string name="custom_preview_artist">Artist</string>
     <string name="custom_preview_lyric">The line being sung right now</string>
@@ -1508,13 +1277,7 @@
     <string name="font_serif">Serif</string>
     <string name="font_rounded">Rounded</string>
     <string name="font_custom">Your own font…</string>
-    <string name="custom_motion">Motion</string>
-    <string name="custom_motion_help">What moves, what does not, and what the glass costs.</string>
-    <string name="customization_subtitle">Colours, Home order and the interface shell</string>
     <string name="custom_now_playing">Now Playing</string>
-    <string name="custom_home">Home</string>
-    <string name="custom_library">Library</string>
-    <string name="custom_theme">Theme</string>
     <string name="custom_now_playing_help">Leave a role on Automatic to follow the artwork: ink uses the cover\'s secondary colour, nudged brighter or darker to stay legible. Colours picked here apply only to the player.</string>
     <string name="custom_buttons">Buttons, icons and controls</string>
     <string name="custom_seekbar">Seek bar and volume bar</string>
@@ -1528,18 +1291,7 @@
     <string name="custom_reset_colors">Reset all player colours</string>
     <string name="perf_save_log_failed">Couldn’t save the performance log: %1$s</string>
     <string name="custom_use_artwork">Use artwork</string>
-    <string name="custom_home_help">Move the shelves into the order you want — the feed is built in it, so a row at the top is loaded at the top. The eye takes a shelf off the page without losing it.</string>
-    <string name="custom_home_empty">More Home categories appear here once the feed has loaded.</string>
-    <string name="custom_reset_order">Reset to YouTube\'s order</string>
-    <string name="custom_library_help">How the Library presents its shelves.</string>
     <string name="custom_library_sort">Show-all order</string>
-    <string name="custom_show_replay">Replay cards in Library</string>
-    <string name="show_replay_on_home">Replay card on Home</string>
-    <string name="show_replay_on_home_subtitle">Shows the Replay card in the top row of Home. Replay itself is untouched.</string>
-    <string name="custom_hide_shelf">Hide this shelf</string>
-    <string name="custom_show_shelf">Show this shelf</string>
-    <string name="custom_show_replay_subtitle">Show your listening-history cards above the shelves</string>
-    <string name="custom_theme_help">Switch between the Appix and Classipod shells, and pick a light or dark theme.</string>
     <string name="change">Change</string>
     <string name="sort_title_asc">Title A–Z</string>
     <string name="sort_title_desc">Title Z–A</string>
@@ -1549,19 +1301,6 @@
     <string name="spotify_followers">Spotify · %1$s followers</string>
     <string name="audiobooks">Audiobooks</string>
     <string name="audiobooks_subtitle">Public-domain books, read aloud</string>
-    <string name="audiobooks_search_hint">Search books</string>
-    <string name="audiobooks_empty">No books found.</string>
-    <string name="audiobooks_loading">Loading books…</string>
-    <string name="audiobook_chapters">Chapters</string>
-    <string name="audiobook_no_chapters">No chapters found for this book.</string>
-    <string name="audiobook_chapter_count">%1$d chapters</string>
-    <string name="audiobook_read_by">Read by %1$s</string>
-    <string name="download_all_episodes">Download every episode</string>
-    <string name="download_whole_book">Download the whole book</string>
-    <string name="download_episodes_confirm">Download %1$d episodes?</string>
-    <string name="download_book_confirm">Download %1$d chapters?</string>
-    <string name="download_episodes_started">Downloading %1$d episodes</string>
-    <string name="download_book_started">Downloading %1$d chapters</string>
     <string name="download_episode">Download episode</string>
     <string name="smart_download">Smart download</string>
     <string name="smart_download_cover">This one and the next few</string>
@@ -1573,16 +1312,11 @@
     <string name="episode_options">Episode options</string>
     <string name="smart_download_started">Downloading %1$d episodes</string>
     <string name="continue_listening">Continue listening</string>
-    <string name="search_continue_listening">Search episodes or shows</string>
-    <string name="continue_listening_empty">Nothing played yet.</string>
     <string name="continue_listening_removed">Removed from Continue listening</string>
     <string name="podcasts_enabled_subtitle">Turn off the tab, the shelves and the search filter. Downloads already on the device stay.</string>
     <string name="hide_status_bar_in_player">Hide status bar in player</string>
     <string name="hide_status_bar_in_player_subtitle">Hides the clock, battery and notification icons while the main player is open</string>
     <string name="settings_category_provider">Provider</string>
-    <string name="provider_footer">The three axes are independent: any mix of them works. Apple is read through an installed Apple Music manifest, never from inside the app.</string>
-    <string name="provider_apple_master">Apple Music everywhere</string>
-    <string name="provider_apple_master_subtitle">Points the look, the recommendations and the catalogue at Apple Music in one tap.</string>
     <string name="provider_axis_ui">Appearance</string>
     <string name="provider_axis_ui_subtitle">Which catalogue\'s design the screens wear. The outer look only.</string>
     <string name="provider_axis_recommendation">Recommendations</string>
@@ -1593,14 +1327,11 @@
     <string name="provider_youtube_subtitle">YouTube Music\'s own catalogue and its feed for Home, Flow and Autoplay.</string>
     <string name="provider_spotify_subtitle">Spotify\'s own catalogue and its own discovery. Needs a Spotify sign-in.</string>
     <string name="provider_apple_subtitle">Apple Music\'s own catalogue, discovery and library, read through an installed Apple Music manifest.</string>
-    <string name="provider_apple_manifest_missing_title">No Apple Music manifest installed</string>
-    <string name="provider_apple_manifest_missing_subtitle">Install an Apple Music manifest on the Sources screen. Until one is installed, Apple cannot answer anything.</string>
     <string name="apple_home_empty">Apple Music returned nothing to show</string>
     <string name="apple_radio_empty">Apple Music returned no stations</string>
     <string name="apple_radio_unplayable">This station cannot be played right now</string>
     <string name="apple_browse_empty">Apple Music returned nothing to browse</string>
     <string name="stop">Stop</string>
-    <string name="provider_apple_only_catalogue">Only Apple Music tracks</string>
     <string name="atmos_not_supported">This device cannot play Dolby Atmos</string>
     <string name="system_log_title">System log</string>
     <string name="system_log_subtitle">A detailed report of what the app did, what it cost and what the system said — send it when something is wrong</string>
@@ -1610,7 +1341,6 @@
     <string name="system_log_without_system">With the system log</string>
     <string name="system_log_working">Gathering the report…</string>
     <string name="apple_only_catalogue_nothing">None of these are in Apple Music</string>
-    <string name="provider_apple_only_catalogue_subtitle">Play and offer only what is in Apple Music\'s catalogue</string>
     <string name="provider_apple_player_theme">Apple Music player theme</string>
     <string name="provider_apple_player_theme_subtitle">Use Apple\'s artwork-tinted player. Off uses Appix\'s mesh and colours.</string>
     <string name="provider_apple_page_palette">Apple Music page colours</string>
@@ -1630,8 +1360,6 @@
     <string name="motion_mode_subtitle">מלאות, מופחתות או כבויות. הגדרות התנועה והסוללה של Android נשמרות.</string>
     <string name="motion_system_override">הפחתת תנועה או חיסכון בסוללה מגבילים כעת את האנימציות.</string>
     <string name="favourite_songs">שירים מועדפים</string>
-    <string name="add_to_apple_music_playlist">הוספה לפלייליסט ב-Apple Music</string>
-    <string name="add_to_youtube_music_playlist">הוספה לפלייליסט ב-YouTube Music</string>
     <string name="local_library">מקומי</string>
     <string name="local_all_songs">כל השירים</string>
     <string name="local_add_folders">הוספת תיקיות</string>
@@ -1654,21 +1382,12 @@
     <string name="motion_prefetch_cellular_subtitle">טוען מראש את העטיפות המונפשות של השירים הבאים גם בנתונים סלולריים, כדי שיתחילו מיד אחרי דילוג. משתמש בכמה מ״ב לשיר</string>
     <string name="update_skip_this_one">אל תציג שוב עבור עדכון זה</string>
     <string name="notes_more">עוד</string>
-    <string name="provider_combinations">שילובי ספקים</string>
     <string name="provider_apple_addon_needed">כדי להשתמש באפשרות זו, תוסף Apple צריך להיות מותקן ומופעל. יש ללחוץ כאן כדי לקבל את תוסף Apple אם כבר יש לך מינוי פעיל ל-Apple Music.</string>
     <string name="provider_apple_addon_needed_link">יש ללחוץ כאן</string>
     <string name="provider_more_header">עוד</string>
-    <string name="provider_combo_youtube_subtitle">דף הבית, הדפים, הרדיו והחיפוש של YouTube Music והספרייה של האפליקציה. ללא קטלוג Apple Music; עם תוסף Apple Music, שירים עדיין יכולים להתנגן ממנו עם המילים שלו.</string>
-    <string name="provider_combo_spotify_subtitle">דף הבית, הדפים, הרדיו והחיפוש של Spotify והספרייה של האפליקציה. ללא קטלוג Apple Music; עם תוסף Apple Music, שירים עדיין יכולים להתנגן ממנו עם המילים שלו.</string>
-    <string name="provider_combo_spotify_apple_subtitle">דף הבית, הדפים והרדיו של Spotify, עם חיפוש Apple Music תחילה וספריית Apple Music.</string>
-    <string name="provider_combo_apple_subtitle">Apple Music בכל מקום: דף הבית, דפים, רדיו, חיפוש וספרייה. מנגן רק שירים מ-Apple Music, מלבד מה שנבחר מתוצאות החיפוש של Spotify או YouTube.</string>
-    <string name="provider_combo_spotify_apple">Spotify + Apple Music</string>
     <string name="no_source_enabled">אף מקור מוזיקה אינו פעיל. עברו אל הגדרות &gt; כללי &gt; מקורות.</string>
     <string name="refresh">רענון</string>
     <string name="login_to_continue">התחבר כדי להמשיך</string>
-    <string name="login_to_continue_subtitle">השתמש ב-Google או ב-Discord כדי להמשיך ל-Appix.</string>
-    <string name="continue_with_google">המשך עם Google</string>
-    <string name="continue_with_discord">המשך עם Discord</string>
     <string name="login_method">שיטת התחברות</string>
     <string name="welcome_to_appix">ברוכים הבאים ל-Appix</string>
     <string name="sign_in_with_google">התחברות עם Google</string>

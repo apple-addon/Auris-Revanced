@@ -2,7 +2,6 @@ package com.music.bitchord.ui.components
 
 import androidx.activity.compose.BackHandler
 import kotlinx.coroutines.launch
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.background

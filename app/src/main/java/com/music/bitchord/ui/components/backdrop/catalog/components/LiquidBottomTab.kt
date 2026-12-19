@@ -13,22 +13,8 @@
  */
 package com.music.bitchord.ui.components.backdrop.catalog.components
 
-import androidx.compose.foundation.clickable
-import com.music.bitchord.ui.components.rememberLiquidGlassHaptics
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
 
 internal val LocalLiquidBottomTabScale =
     staticCompositionLocalOf { { 1f } }

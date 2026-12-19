@@ -32,7 +32,6 @@ import com.music.bitchord.data.model.MINI_ART_PX
 import com.music.bitchord.data.model.artworkAt
 import coil3.request.crossfade
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

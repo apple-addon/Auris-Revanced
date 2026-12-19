@@ -2,7 +2,6 @@ package com.music.bitchord.data.settings
 
 import com.music.bitchord.data.model.BrowseItem
 import com.music.bitchord.data.model.BrowseType
-import com.music.bitchord.data.model.DetailPage
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.ShelfItem
@@ -79,23 +78,6 @@ fun BrowseItem.isBlockedArtist(): Boolean {
 fun List<SearchResult>.withoutBlockedArtists(): List<SearchResult> =
     if (AppSettings.blockedArtists.value.isEmpty() && !AppSettings.blockAiMusic.value) this
     else filterNot(SearchResult::isBlockedArtistResult)
-
-/**
- * Recommendations on a detail page. A blocked artist's own page is left alone:
- * it has to keep rendering so the listener can unhide it from the same menu
- * that hid it.
- */
-fun DetailPage.withoutBlockedRecommendations(): DetailPage {
-    if (AppSettings.blockedArtists.value.isEmpty() && !AppSettings.blockAiMusic.value) return this
-    if (type == BrowseType.ARTIST &&
-        (AppSettings.isArtistBlocked(browseId, title) ||
-            (AppSettings.blockAiMusic.value && AppSettings.isArtistAi(browseId, title)))
-    ) return this
-    return copy(
-        songs = songs.withoutBlockedArtists(),
-        sections = sections.withoutBlockedArtists(),
-    )
-}
 
 private fun String.artistFromSubtitle(): String =
     substringBefore(" • ").substringBefore("·").trim()
