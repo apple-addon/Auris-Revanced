@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.apple.AppleManifestLocator
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.withinPlan
 import com.music.bitchord.data.settings.ProviderAxis
 import com.music.bitchord.playback.AudioCache
 
@@ -39,7 +40,7 @@ internal class SettingsSheets {
     /** The connection whose quality ceiling is being picked, or null. */
     var pickingQuality by mutableStateOf<QualityTarget?>(null)
     var pickingDownloadQuality by mutableStateOf(false)
-    var pickingAutomixPerformance by mutableStateOf(false)
+    var pickingCrossfade by mutableStateOf(false)
     /**
      * The provider axis being pointed at a provider, or null.
      *
@@ -97,8 +98,8 @@ internal fun SettingsDialogs(
             QualitySheet(
                 target = target,
                 selected = when (target) {
-                    QualityTarget.WIFI -> wifiQuality
-                    QualityTarget.CELLULAR -> cellularQuality
+                    QualityTarget.WIFI -> wifiQuality.withinPlan()
+                    QualityTarget.CELLULAR -> cellularQuality.withinPlan()
                 },
                 // Writes the one ceiling that was being edited and nothing
                 // else. There used to be a `SourceRegistry.applyQualityPreset`
@@ -162,17 +163,17 @@ internal fun SettingsDialogs(
         }
     }
 
-    if (sheets.pickingAutomixPerformance) {
-        val automixPerformance by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
+    if (sheets.pickingCrossfade) {
+        val crossfadeMode by AppSettings.crossfadeMode.collectAsStateWithLifecycle()
         ModalBottomSheet(
-            onDismissRequest = { sheets.pickingAutomixPerformance = false },
+            onDismissRequest = { sheets.pickingCrossfade = false },
             containerColor = MaterialTheme.colorScheme.background,
         ) {
-            AutomixPerformanceSheet(
-                selected = automixPerformance,
+            CrossfadeModeSheet(
+                selected = crossfadeMode,
                 onSelect = { mode ->
-                    AppSettings.setAutomixPerformanceMode(mode)
-                    sheets.pickingAutomixPerformance = false
+                    AppSettings.setCrossfadeMode(mode)
+                    sheets.pickingCrossfade = false
                 },
             )
         }

@@ -28,12 +28,6 @@ object AudioSettingsSearchIndex {
             keywords = "pipeline signal status telemetry diagnostics",
         ),
         AudioSettingsSearchEntry(
-            "Fades & Gapless",
-            "Fade on skip, pause and seek; gapless; silence between songs",
-            page = AudiophileAudioPage.CROSSFADE_FADE_GAPLESS,
-            keywords = "fade crossfade manual skip silence preload gapless",
-        ),
-        AudioSettingsSearchEntry(
             "Calls & Interruptions",
             "Pause or lower the music for calls, notifications and navigation",
             page = AudiophileAudioPage.AUDIO_FOCUS,
@@ -171,22 +165,20 @@ object AudioSettingsSearchIndex {
             page = AudiophileAudioPage.RESAMPLER,
             keywords = "dither tpdf shaped",
         ),
-        AudioSettingsSearchEntry(
-            "Crossfade Length",
-            "Automatic transition fade duration",
-            page = AudiophileAudioPage.CROSSFADE_FADE_GAPLESS,
-            keywords = "crossfade length fade",
-        ),
     )
 
-    fun search(query: String): List<AudioSettingsSearchEntry> {
+    /** [shown] turns a text into what is on the screen, so a search works in every language. */
+    fun search(query: String, shown: (String) -> String = { it }): List<AudioSettingsSearchEntry> {
         val needle = query.trim().lowercase()
         if (needle.isEmpty()) return entries
         val parts = needle.split(' ').filter { it.isNotEmpty() }
-        return entries.filter { entry -> parts.all { entry.searchableText.contains(it) } }
+        return entries.filter { entry ->
+            val text = entry.searchableText + " " + shown(entry.title).lowercase() + " " + shown(entry.subtitle).lowercase()
+            parts.all { text.contains(it) }
+        }
             .sortedBy { entry ->
                 when {
-                    entry.title.lowercase().startsWith(needle) -> 0
+                    entry.title.lowercase().startsWith(needle) || shown(entry.title).lowercase().startsWith(needle) -> 0
                     entry.title.lowercase().contains(needle) -> 1
                     else -> 2
                 }

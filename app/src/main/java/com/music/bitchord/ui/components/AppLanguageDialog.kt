@@ -48,26 +48,26 @@ data class AppLanguage(val tag: String, val nameRes: Int)
 
 val SUPPORTED_LANGUAGES = listOf(
     AppLanguage("en", R.string.english),
-    AppLanguage("es", R.string.spanish),
-    AppLanguage("fr", R.string.french),
-    AppLanguage("de", R.string.german),
-    AppLanguage("pl", R.string.polish),
-    AppLanguage("pt", R.string.portuguese),
-    AppLanguage("id", R.string.indonesian),
     AppLanguage("hi", R.string.hindi),
-    AppLanguage("ja", R.string.japanese),
-    AppLanguage("ru", R.string.russian),
-    AppLanguage("zh", R.string.chinese),
-    AppLanguage("he", R.string.hebrew),
-    AppLanguage("it", R.string.italian),
-    AppLanguage("tr", R.string.turkish),
-    AppLanguage("th", R.string.thai),
-    AppLanguage("vi", R.string.vietnamese),
     AppLanguage("ur", R.string.urdu),
 )
 
 fun languageDisplayNameRes(languageTag: String): Int =
     SUPPORTED_LANGUAGES.firstOrNull { it.tag == languageTag }?.nameRes ?: R.string.english
+
+/** The header that asks the website for its plan texts in the app's language. */
+const val LANGUAGE_HEADER = "X-Appix-Lang"
+
+fun appLanguageTag(): String =
+    AppCompatDelegate.getApplicationLocales().get(0)?.language ?: Locale.getDefault().language
+
+/** Puts a phone that had chosen a language the app no longer has on English. */
+fun leaveRemovedLanguage() {
+    val chosen = AppCompatDelegate.getApplicationLocales().get(0)?.language ?: return
+    if (SUPPORTED_LANGUAGES.none { it.tag == chosen }) {
+        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en"))
+    }
+}
 
 /** How much of the screen the list may take before it scrolls inside the card. */
 private val LANGUAGE_LIST_MAX_HEIGHT = 340.dp

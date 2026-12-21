@@ -157,21 +157,6 @@ internal fun ProviderSettings(
     }
 }
 
-/** Where the Apple Music addon is got: the Auris website. */
-internal const val APPLE_ADDON_WEBSITE = com.music.bitchord.data.sources.module.AurisModuleIdentity.WEBSITE
-
-/** Opens the Auris website, for the Apple Music addon. */
-internal fun openAppleAddonWebsite(context: android.content.Context) {
-    runCatching {
-        context.startActivity(
-            android.content.Intent(
-                android.content.Intent.ACTION_VIEW,
-                android.net.Uri.parse(APPLE_ADDON_WEBSITE),
-            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-    }
-}
-
 /**
  * One axis's row: the provider it points at, and a tap that changes it.
  *

@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.music.bitchord.ui.audio.AudioDiagnosticsCollector
 import com.music.bitchord.ui.audio.AudioDiagnosticsUiState
+import com.music.bitchord.ui.audio.audioText
 import com.music.bitchord.ui.audio.components.AudioSettingNavRow
 
 /** Output-specific Advanced Tweaks, separate from the global Audio page. */
@@ -83,16 +84,16 @@ fun AudioOutputsAdvancedSettingsPage(
     if (showLog) {
         AlertDialog(
             onDismissRequest = { showLog = false },
-            title = { Text("Audio Outputs Detection Log") },
+            title = { Text(audioText("Audio Outputs Detection Log")) },
             text = {
                 val state = diagnostics
                 Text(
-                    text = state?.let(::formatDiagnostics) ?: "Collecting live diagnostics…",
+                    text = state?.let(::formatDiagnostics) ?: audioText(audioText("Collecting live diagnostics…")),
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showLog = false }) { Text("Close") }
+                TextButton(onClick = { showLog = false }) { Text(audioText("Close")) }
             },
         )
     }

@@ -2,7 +2,9 @@ package com.music.bitchord.data.discord
 
 import android.content.Context
 import com.music.bitchord.R
+import com.music.bitchord.data.apple.AppleManifestLocator
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.sources.SourceTrackKeys
 import com.music.bitchord.data.model.artworkAt
 import com.my.kizzy.rpc.KizzyRPC
 import com.my.kizzy.rpc.RpcImage
@@ -87,7 +89,7 @@ class DiscordRPC(
         val buttonsList = mutableListOf<Pair<String, String>>()
         if (button1Visible) {
             val resolvedText = buttonLabel(
-                resolveVariables(button1Text.ifEmpty { DEFAULT_BUTTON_1 }, song),
+                resolveVariables(button1Text.ifEmpty { defaultButton1(song) }, song),
             )
             buttonsList.add(resolvedText to buttonUrl(button1Url, watchUrl(song)))
         }
@@ -169,7 +171,7 @@ class DiscordRPC(
          * paste its id here to have the artwork proxied and the buttons
          * attributed under your own app rather than the upstream project's.
          */
-        private const val APPLICATION_ID = "1411019391843172514"
+        private const val APPLICATION_ID = "1583854263254388849"
 
         const val PROJECT_URL = "https://addon-utility.csproject.org"
 
@@ -196,10 +198,31 @@ class DiscordRPC(
          * the fallback is the one thing that must never be missing.
          */
         private const val FALLBACK_ART_URL =
-            "https://i.ibb.co/gbSfY0Gk/b150b390-a106-4236-a0c3-f4fac16acad6.webp"
+            "https://addon-utility.csproject.org/static/appix-presence.png"
 
-        fun watchUrl(song: Song): String =
-            "https://music.youtube.com/watch?v=${song.videoId}"
+        /** Only a plain id is a YouTube one; the rest have no page there. */
+        private fun isYouTube(song: Song): Boolean =
+            song.videoId.length == 11 && ':' !in song.videoId && '/' !in song.videoId
+
+        private fun appleSongId(song: Song): String? =
+            SourceTrackKeys.parse(song.videoId)
+                ?.takeIf { (config, track) ->
+                    track.isNotEmpty() && track.all(Char::isDigit) &&
+                        AppleManifestLocator.isAppleConfigCached(config) == true
+                }
+                ?.second
+
+        /** The song's own page where it plays from, or ours when it has none. */
+        fun watchUrl(song: Song): String = when {
+            isYouTube(song) -> "https://music.youtube.com/watch?v=${song.videoId}"
+            else -> appleSongId(song)?.let { "https://music.apple.com/in/song/$it" } ?: PROJECT_URL
+        }
+
+        fun defaultButton1(song: Song?): String = when {
+            song == null || isYouTube(song) -> DEFAULT_BUTTON_1
+            appleSongId(song) != null -> "Listen on Apple Music"
+            else -> "Listen on Appix"
+        }
 
         /**
          * Discord renders at most two buttons and silently drops the pair

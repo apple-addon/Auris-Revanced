@@ -53,7 +53,6 @@ class AudiophileLayoutTest {
             "Equalizer",
             "Sound Character",
             "PLAYBACK",
-            "Fades & Gapless",
             "Calls & Interruptions",
             "INFO & ADVANCED",
             "Audio Info",

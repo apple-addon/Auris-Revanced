@@ -127,8 +127,8 @@ fun ClassipodHost(
     val flowTuner by FlowStore.tuner.collectAsStateWithLifecycle()
     val shuffleOn by AppSettings.shuffleEnabled.collectAsStateWithLifecycle()
     val repeatMode by AppSettings.repeatMode.collectAsStateWithLifecycle()
-    val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
-    val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
+    val wifiQuality by rememberPlanQuality(AppSettings.audioQualityWifi)
+    val cellularQuality by rememberPlanQuality(AppSettings.audioQualityCellular)
     val sleepMinutes by com.music.bitchord.playback.SleepTimer.minutes.collectAsStateWithLifecycle()
     val sourceConfigs by SourceRegistry.configs.collectAsStateWithLifecycle()
     val colorway by AppSettings.classipodColorway.collectAsStateWithLifecycle()
@@ -156,7 +156,6 @@ fun ClassipodHost(
     val swipeNext by AppSettings.swipeToPlayNext.collectAsStateWithLifecycle()
     val noRepeat by AppSettings.dontRepeatSuggestions.collectAsStateWithLifecycle()
     val stopClose by AppSettings.stopOnTaskRemoved.collectAsStateWithLifecycle()
-    val genreStats by AppSettings.replayGenres.collectAsStateWithLifecycle()
     val eqOn = AppSettings.powerampEqState.collectAsStateWithLifecycle().value.equEnabled
 
     val likedSongs = (library as? UiState.Success)?.data?.likedSongs.orEmpty()
@@ -192,7 +191,6 @@ fun ClassipodHost(
     var likedTotal by remember { mutableStateOf<Int?>(null) }
     val librarySongs = (library as? UiState.Success)?.data?.librarySongs.orEmpty()
     val allKnown = (likedAll + librarySongs).distinctBy { it.videoId }
-    val historySongs = (history as? UiState.Success)?.data.orEmpty()
 
     fun openTracks(title: String, songs: List<Song>, source: QueueSource) {
         push(ClassipodPage.Tracks(title, songs, source))
@@ -364,10 +362,7 @@ fun ClassipodHost(
     // Cycling a rung re-pushes a fresh page (values are snapshots).
     fun qualityPage(): ClassipodPage.Menu {
         fun cycle(current: AudioQuality, setter: (AudioQuality) -> Unit): () -> Unit = {
-            val order = listOf(
-                AudioQuality.DOLBY, AudioQuality.LOSSLESS, AudioQuality.HIGH,
-                AudioQuality.MEDIUM, AudioQuality.LOW,
-            )
+            val order = com.music.bitchord.data.settings.offeredAudioQualities.reversed()
             setter(order[(order.indexOf(current) + 1) % order.size])
         }
         return ClassipodPage.Menu(
@@ -499,16 +494,10 @@ fun ClassipodHost(
         "Audio",
         listOf(
             cyc("Wi-Fi ceiling", wifiQuality.label, wifiQuality,
-                listOf(
-                    AudioQuality.DOLBY, AudioQuality.LOSSLESS, AudioQuality.HIGH,
-                    AudioQuality.MEDIUM, AudioQuality.LOW,
-                ),
+                com.music.bitchord.data.settings.offeredAudioQualities.reversed(),
                 AppSettings::setAudioQualityWifi, ::advAudioPage),
             cyc("Data ceiling", cellularQuality.label, cellularQuality,
-                listOf(
-                    AudioQuality.DOLBY, AudioQuality.LOSSLESS, AudioQuality.HIGH,
-                    AudioQuality.MEDIUM, AudioQuality.LOW,
-                ),
+                com.music.bitchord.data.settings.offeredAudioQualities.reversed(),
                 AppSettings::setAudioQualityCellular, ::advAudioPage),
             cyc("Download quality", dlQuality.label, dlQuality,
                 com.music.bitchord.data.settings.DownloadQuality.entries,
@@ -576,7 +565,6 @@ fun ClassipodHost(
         "Data",
         listOf(
             MenuItem("Replay…") { onOpenReplay() },
-            tog("Genre stats", genreStats, AppSettings::setReplayGenres, ::advDataPage),
         ),
     )
 
@@ -1114,3 +1102,15 @@ private fun ClassipodPageContent(
             )
         }
     }
+
+/** The chosen quality as the listener's plan plays it. */
+@Composable
+private fun rememberPlanQuality(
+    chosen: kotlinx.coroutines.flow.StateFlow<AudioQuality>,
+): androidx.compose.runtime.State<AudioQuality> {
+    val quality = chosen.collectAsStateWithLifecycle()
+    val access = com.music.bitchord.data.apple.PlanGate.access.collectAsStateWithLifecycle()
+    return remember(chosen) { androidx.compose.runtime.derivedStateOf {
+            if (quality.value == AudioQuality.DOLBY && !access.value.dolby) AudioQuality.LOSSLESS else quality.value
+         } }
+}

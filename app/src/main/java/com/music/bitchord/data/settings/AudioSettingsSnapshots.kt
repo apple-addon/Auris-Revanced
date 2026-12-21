@@ -12,16 +12,13 @@ import com.music.bitchord.ui.audiophile.AudioOutputRouteState
 import com.music.bitchord.ui.audiophile.AudiophileAudioDefaults
 import com.music.bitchord.ui.audiophile.AudiophileAudioState
 import com.music.bitchord.ui.audiophile.AudiophileEqualizerMode
-import com.music.bitchord.ui.audiophile.AutoAdvanceFading
 import com.music.bitchord.ui.audiophile.BitPerfectSettingsState
-import com.music.bitchord.ui.audiophile.CrossfadeFadeGaplessState
 import com.music.bitchord.ui.audiophile.DirectVolumeControlState
 import com.music.bitchord.ui.audiophile.DitherMode
 import com.music.bitchord.ui.audiophile.DsdRate
 import com.music.bitchord.ui.audiophile.EqualizerLayout
 import com.music.bitchord.ui.audiophile.EqValueLabels
 import com.music.bitchord.ui.audiophile.EqualizerSettingsState
-import com.music.bitchord.ui.audiophile.ManualTrackChangeFading
 import com.music.bitchord.ui.audiophile.OutputDeviceKind
 import com.music.bitchord.ui.audiophile.OutputDeviceProfile
 import com.music.bitchord.ui.audiophile.OutputSampleFormat
@@ -212,22 +209,6 @@ internal fun encodeAudiophileSnapshot(state: AudiophileAudioState): String = sna
     JsonObject(mapOf(
         "v" to 2.json,
         "quality" to state.qualityOptionsEnabled.json,
-        "crossfade" to state.crossfadeFadeGapless.let { value ->
-            JsonObject(mapOf(
-                "auto" to value.autoAdvanceFading.name.json,
-                "manual" to value.manualTrackChangeFading.name.json,
-                "length" to value.crossfadeLengthMs.json,
-                "short" to value.shortManualCrossfadeLengthMs.json,
-                "transport" to value.fadeOnPlayPauseStop.json,
-                "transportMs" to value.playPauseStopFadeLengthMs.json,
-                "seek" to value.fadeOnSeek.json,
-                "seekMs" to value.seekFadeLengthMs.json,
-                "gapless" to value.gaplessEnabled.json,
-                "cut" to value.cutSilenceEnabled.json,
-                "preload" to value.preloadGaplessTracksMs.json,
-                "silenceMs" to value.silenceBetweenTracksMs.json,
-            ))
-        },
         "focus" to state.audioFocus.let { value ->
             JsonObject(mapOf(
                 "pauseInCall" to value.pauseInCall.json,
@@ -320,7 +301,6 @@ internal fun decodeAudiophileSnapshot(encoded: String?): AudiophileAudioState = 
     root.requireVersion()
     val defaults = AudiophileAudioState()
     val legacyProfileDefaults = root.int("v", 1) < 2
-    val crossfade = root.objectOrNull("crossfade")
     val focus = root.objectOrNull("focus")
     val equalizer = root.objectOrNull("equalizer")
     val resampler = root.objectOrNull("resampler")
@@ -328,20 +308,6 @@ internal fun decodeAudiophileSnapshot(encoded: String?): AudiophileAudioState = 
     val advanced = root.objectOrNull("advanced")
     AudiophileAudioState(
         qualityOptionsEnabled = root.boolean("quality", false),
-        crossfadeFadeGapless = CrossfadeFadeGaplessState(
-            autoAdvanceFading = crossfade.enumValue("auto", AutoAdvanceFading.NO_FADING),
-            manualTrackChangeFading = crossfade.enumValue("manual", ManualTrackChangeFading.SHORT_CROSSFADE),
-            crossfadeLengthMs = crossfade.int("length", 5_000),
-            shortManualCrossfadeLengthMs = crossfade.int("short", 400),
-            fadeOnPlayPauseStop = crossfade.boolean("transport", true),
-            playPauseStopFadeLengthMs = crossfade.int("transportMs", 150),
-            fadeOnSeek = crossfade.boolean("seek", true),
-            seekFadeLengthMs = crossfade.int("seekMs", 100),
-            gaplessEnabled = crossfade.boolean("gapless", true),
-            cutSilenceEnabled = crossfade.boolean("cut", true),
-            preloadGaplessTracksMs = crossfade.int("preload", 0),
-            silenceBetweenTracksMs = crossfade.int("silenceMs", 0),
-        ).normalized(),
         audioFocus = AudioFocusState(
             pauseInCall = focus.boolean("pauseInCall", true),
             shortAudioFocusChangeCalls = focus.boolean("calls", true),

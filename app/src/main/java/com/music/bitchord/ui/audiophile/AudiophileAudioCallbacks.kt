@@ -9,7 +9,6 @@ import com.music.bitchord.playback.usb.UsbRateSwitchSequence
 /** Explicit control callbacks, grouped to keep constructors and Compose capture sets small. */
 data class AudiophileAudioCallbacks(
     val navigation: AudiophileNavigationCallbacks,
-    val crossfadeFadeGapless: CrossfadeFadeGaplessCallbacks,
     val audioFocus: AudioFocusCallbacks,
     val equalizer: EqualizerSettingsCallbacks,
     val resampler: ResamplerSettingsCallbacks,
@@ -24,7 +23,6 @@ data class AudiophileNavigationCallbacks(
     /** Search result jump; opens any page in the hierarchy directly. */
     val onOpenPage: (AudiophileAudioPage) -> Unit,
     val onOpenAudioInfo: () -> Unit,
-    val onOpenCrossfadeFadeGapless: () -> Unit,
     val onOpenAudioFocus: () -> Unit,
     val onOpenEqualizer: () -> Unit,
     val onOpenResampler: () -> Unit,
@@ -35,22 +33,6 @@ data class AudiophileNavigationCallbacks(
     val onOpenOutputsAdvanced: () -> Unit,
     val onOpenBitPerfect: () -> Unit,
     val onOpenAdvancedTweaks: () -> Unit,
-)
-
-data class CrossfadeFadeGaplessCallbacks(
-    val onAutoAdvanceFadingChange: (AutoAdvanceFading) -> Unit,
-    val onManualTrackChangeFadingChange: (ManualTrackChangeFading) -> Unit,
-    val onCrossfadeLengthMsChange: (Int) -> Unit,
-    val onShortManualCrossfadeLengthMsChange: (Int) -> Unit,
-    val onFadeOnPlayPauseStopChange: (Boolean) -> Unit,
-    val onPlayPauseStopFadeLengthMsChange: (Int) -> Unit,
-    val onFadeOnSeekChange: (Boolean) -> Unit,
-    val onSeekFadeLengthMsChange: (Int) -> Unit,
-    val onGaplessEnabledChange: (Boolean) -> Unit,
-    val onCutSilenceEnabledChange: (Boolean) -> Unit,
-    val onPreloadGaplessTracksMsChange: (Int) -> Unit,
-    val onSilenceBetweenTracksMsChange: (Int) -> Unit = {},
-    val onRestoreDefaults: () -> Unit,
 )
 
 data class AudioFocusCallbacks(

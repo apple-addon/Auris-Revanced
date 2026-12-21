@@ -1,22 +1,9 @@
 package com.music.bitchord.desktop
 
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.data.settings.AutomixPerformanceMode
-import com.music.bitchord.data.settings.MixBlend
-import com.music.bitchord.data.settings.SmartAnalysis
-import com.music.bitchord.data.settings.SmartTrackFacts
-import com.music.bitchord.data.settings.TrackAnalysisState
-import com.music.bitchord.data.settings.TransitionWindow
+import com.music.bitchord.data.settings.CrossfadeMode
+import com.music.bitchord.playback.AppleCrossfade
 import com.music.bitchord.playback.EqCurve
-import com.music.bitchord.playback.TransitionFilter
-import com.music.bitchord.playback.smart.CrossfadeMode
-import com.music.bitchord.playback.smart.TrackAnalysis
-import com.music.bitchord.playback.smart.TransitionPlan
-import com.music.bitchord.playback.smart.TransitionStyle
-import com.music.bitchord.playback.smart.TransitionTrackInfo
-import com.music.bitchord.playback.smart.automixEligible
-import com.music.bitchord.playback.smart.echoTailSeconds
-import com.music.bitchord.playback.smart.planTransition
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -60,13 +47,6 @@ class DesktopPlaybackEngine(
 
     private val sink = DesktopAudioSink()
 
-    /** Automix's evidence. */
-    private val analyzer = DesktopTrackAnalyzer(
-        performance = { automixPerformance },
-        // Automix is off in a party, so whatever was queued for it before the party began is
-        // dropped rather than run to completion.
-        stopped = { DesktopListenTogether.state.value.inParty },
-    )
     private val commands = ConcurrentLinkedQueue<Command>()
     private val running = AtomicBoolean(true)
 
@@ -118,11 +98,11 @@ class DesktopPlaybackEngine(
     // Volatile, every one of them: these are set from the UI thread when a setting changes and read
     // from the audio thread on the next block.
     @Volatile private var audioQuality = "HIGH"
-    @Volatile private var crossfadeSeconds = 0
-    @Volatile private var automixEnabled = false
+    @Volatile private var crossfadeSeconds = AppleCrossfade.DEFAULT_SECONDS
+    @Volatile private var crossfadeMode = CrossfadeMode.OFF
     @Volatile private var nextSong: Song? = null
 
-    /** [nextSong]'s downloaded file, when it has one, for its analysis. */
+    /** [nextSong]'s downloaded file, when it has one. */
     @Volatile private var nextLocalStream: DesktopStream? = null
 
     /**
@@ -137,12 +117,7 @@ class DesktopPlaybackEngine(
         val song: Song,
         val decoder: DesktopDecodeAhead,
         val stream: DesktopStream,
-        /**
-         * Where in this track its first rendered sample sits.
-         *
-         * A `var` because Automix moves it: cueing the incoming track to a downbeat seeks its
-         * decoder, and a position published against an unmoved start is short by the whole cue.
-         */
+        /** Where in this track its first rendered sample sits. */
         var startUs: Long,
     ) {
         var gain = 1f
@@ -453,15 +428,15 @@ class DesktopPlaybackEngine(
         audioQuality = quality.uppercase()
     }
 
+    /** Manual mode's length, and Automatic's when Apple has no analysis: 1 to 12 seconds. */
     fun setCrossfadeSeconds(seconds: Int) {
-        crossfadeSeconds = seconds.coerceIn(0, MAX_CROSSFADE_SECONDS)
-        if (crossfadeSeconds == 0 && !automixEnabled) clearUpcoming()
+        crossfadeSeconds = seconds.coerceIn(AppleCrossfade.MIN_SECONDS, AppleCrossfade.MAX_SECONDS)
     }
 
-    /** Enables Android's separate Automix setting. */
-    fun setAutomixEnabled(enabled: Boolean) {
-        automixEnabled = enabled
-        if (!enabled && crossfadeSeconds == 0) clearUpcoming()
+    /** Apple Music's Crossfade: Automatic, Manual or Off. */
+    fun setCrossfadeMode(mode: CrossfadeMode) {
+        crossfadeMode = mode
+        if (mode == CrossfadeMode.OFF) clearUpcoming()
     }
 
     /** Resolves and prepares the next queue item without starting it. */
@@ -484,14 +459,6 @@ class DesktopPlaybackEngine(
         // would have answered for it.
         val local = DesktopDownloadManager.savedFile(song)?.toAbsolutePath()?.toString()?.let { DesktopStream(it) }
         nextLocalStream = local
-        // Measured on YouTube Opus (or the file) whatever will end up serving it, so Automix has
-        // its analysis without anything being fetched from the source that will play it.
-        // Actual video playback only: a music-video row converted to an
-        // audio-only stream is still video-origin, but it is audio now and
-        // Automix measures it like any other audio.
-        if (automixEnabled && automixEligible(song.isVideo, song.isVideoOrigin)) {
-            analyzer.request(song, local, song.durationText.durationSeconds())
-        }
         if (local == null && DesktopMusicSources.mayServeFromAddon(song)) {
             // Android does not read an addon's track ahead; it is asked for a stream only once the
             // track is about to play. Held here and armed shortly before the transition — see
@@ -615,7 +582,6 @@ class DesktopPlaybackEngine(
     }
 
     fun release() {
-        analyzer.release()
         running.set(false)
         resolveJob?.cancel()
         nextResolveJob?.cancel()
@@ -645,9 +611,8 @@ class DesktopPlaybackEngine(
 
     private fun transitionSecondsFor(next: Song?): Int = when {
         next == null -> 0
-        crossfadeSeconds > 0 -> crossfadeSeconds
-        automixEnabled -> AUTOMIX_FALLBACK_SECONDS
-        else -> 0
+        crossfadeMode == CrossfadeMode.OFF -> 0
+        else -> crossfadeSeconds
     }
 
     // ---- the audio thread -----------------------------------------------
@@ -674,9 +639,8 @@ class DesktopPlaybackEngine(
     private val playhead = DesktopPlayhead()
     private var fadeRemaining = 0
     private var fadeTotal = 0
-    /** Fade plus any echo tail. [fadeTotal] remains the nominal fader span. */
-    private var transitionTotal = 0
-    private var transitionEcho: DesktopTransitionEcho? = null
+    /** The outgoing song's position, in ms, where the running fade began. */
+    private var fadeStartMs = 0.0
 
     /**
      * Samples of the incoming track already rendered under the outgoing one.
@@ -691,7 +655,6 @@ class DesktopPlaybackEngine(
     private var incomingSourceFrames = 0.0
     private var mixed = FloatArray(0)
     private var endPadding = FloatArray(0)
-    private val transitionGains = FloatArray(2)
     private var currentReadCount = 0
     private var incomingReadCount = 0
 
@@ -703,21 +666,16 @@ class DesktopPlaybackEngine(
     private var framesWritten = 0L
 
     /**
-     * Whether the player has already moved to the incoming song. Set halfway through a blend,
-     * matching Android: the outgoing song stays on screen while it is the louder of the two, and
-     * the incoming one takes over the moment it is. The audio carries on blending to the end.
+     * Whether the player has already moved to the incoming song: Apple's crossing, where the
+     * incoming song becomes the louder of the two. The audio carries on blending to the end.
      */
     @Volatile private var displaySwitched = false
     private val blendLock = Any()
     private var deferredNext: Song? = null
     private var hasDeferredNext = false
 
-    /** One filter over each side of a mix. */
-    private val outgoingFilter = TransitionFilter()
-    private val incomingFilter = TransitionFilter()
-
-    /** The plan the running fade was started from, for the filter ride. */
-    private var activePlan: TransitionPlan? = null
+    /** The Apple crossfade the running fade was started from. */
+    private var activePlan: AppleCrossfade.Plan? = null
 
     private fun pump() {
         while (running.get()) {
@@ -734,7 +692,6 @@ class DesktopPlaybackEngine(
         val track = current
         if (track == null || paused) {
             if (paused) sink.pause()
-            if (paused && fadeRemaining > 0) publishBlend(playing = false)
             Thread.sleep(20)
             return
         }
@@ -805,7 +762,6 @@ class DesktopPlaybackEngine(
     }
 
     /** Mixes the outgoing track with the one coming in, when a crossfade is running. */
-    /** Mixes the outgoing track with the one coming in, filtering each side. */
     private fun blend(track: Track, block: FloatArray, count: Int): Pair<FloatArray, Int> {
         val incoming = upcoming
         // Widened first, whether or not a mix is running, then equalised.
@@ -824,58 +780,30 @@ class DesktopPlaybackEngine(
         }
         val channels = sink.format.channels.coerceAtLeast(1)
         val plan = activePlan
-        val subBlock = TransitionFilter.GLIDE_FRAMES * channels
-
+        // Apple's levels run on the outgoing song's clock, so a sample moves it by the
+        // listener's speed.
+        val msPerSample = 1_000.0 / (sink.format.sampleRate.coerceAtLeast(1) * channels) * playbackSpeed
+        val subBlock = LEVEL_STEP_FRAMES * channels
+        var atMs = fadeStartMs
         var index = 0
         while (index < count) {
-            val progress = ((transitionTotal - fadeRemaining).toFloat() / fadeTotal.coerceAtLeast(1))
-            val styleProgress = progress.coerceIn(0f, 1f)
-            plan?.let { DesktopTransitionRide.aim(it, styleProgress, outgoingFilter, incomingFilter) }
-            outgoingFilter.advance()
-            incomingFilter.advance()
-
-            if (plan != null) DesktopTransitionRide.gains(plan, styleProgress, transitionGains)
-            val out = if (plan != null) transitionGains[0] else kotlin.math.sqrt(1f - styleProgress)
-            val into = if (plan != null) transitionGains[1] else kotlin.math.sqrt(styleProgress)
-            // Equal-power gains sum past 1 — up to 1.41 at the midpoint — and two loud masters
-            // peaking together would be clipped hard by the sink. A smooth trim of
-            // 1 / sqrt(out + into) holds that to 1.19 for at most 1.5 dB, and reshapes nothing:
-            // the same trim Android's two players take.
-            val outgoingLevel = if (plan != null && plan.echoSeconds > 0.0) {
-                DesktopTransitionRide.echoLevel(plan, progress)
-            } else {
-                out
-            }
-            val trim = 1f / kotlin.math.sqrt((outgoingLevel + into).coerceAtLeast(1f))
+            atMs = fadeStartMs + (fadeTotal - fadeRemaining) * msPerSample
+            // Apple's curves sum to at most one, so there is nothing to trim.
+            val out = plan?.outLevel(atMs) ?: 0f
+            val into = plan?.inLevel(atMs) ?: 1f
             val stop = minOf(count, index + subBlock)
             val span = stop - index
             while (index < stop) {
-                val channel = index % channels
-                var leaving = outgoingFilter.filter(channel, block[index])
-                if (plan != null && plan.echoSeconds > 0.0) {
-                    val echoAt = DesktopTransitionRide.echoAt(plan)
-                    val echoFrom = DesktopTransitionRide.echoFrom(plan)
-                    if (progress >= echoFrom) {
-                        val send = if (progress >= echoAt) 0f else ((progress - echoFrom) / (echoAt - echoFrom)).coerceIn(0f, 1f)
-                        val kill = DesktopTransitionRide.echoKill(plan)
-                        val dry = (1f - ((progress - echoAt) / kill).coerceIn(0f, 1f))
-                        leaving = transitionEcho?.process(leaving, send, dry) ?: leaving
-                    }
-                }
-                val arriving = if (index < otherCount) {
-                    incomingFilter.filter(channel, other!![index])
-                } else {
-                    0f
-                }
-                mixed[index] = (leaving * out + arriving * into) * trim
+                val arriving = if (index < otherCount) other!![index] else 0f
+                mixed[index] = block[index] * out + arriving * into
                 index++
             }
             fadeRemaining -= span
         }
-        val progress = ((transitionTotal - fadeRemaining).toFloat() / fadeTotal.coerceAtLeast(1))
-        val handoffAt = plan?.let(DesktopTransitionRide::handoffAt) ?: DISPLAY_SWITCH_AT
-        if (!displaySwitched && progress >= handoffAt && fadeRemaining > 0) switchDisplay(incoming)
-        if (fadeRemaining <= 0) promoteUpcoming() else publishBlend(playing = true)
+        if (plan != null && !displaySwitched && fadeRemaining > 0 && plan.crossed(atMs)) switchDisplay(incoming)
+        // Apple ends the fade once the outgoing song is under 5% and the incoming one over 95%.
+        if (plan != null && plan.done(atMs)) fadeRemaining = 0
+        if (fadeRemaining <= 0) promoteUpcoming()
         return mixed to count
     }
 
@@ -918,7 +846,7 @@ class DesktopPlaybackEngine(
         // Always through a buffer, even unstretched. Read raw, the incoming deck gave one decoder
         // block per outgoing block whatever its size: a shorter one (Opus hands over 20ms at a
         // time) left the rest of the mix block silent, and a longer one had its end cut off — the
-        // crackle all through an Automix blend. At 1x the buffer is a plain FIFO, and once the
+        // crackle all through a crossfade. At 1x the buffer is a plain FIFO, and once the
         // track is promoted [readCurrent] drains it and goes back to the decoder.
         val tempo = track.tempo ?: DesktopTempoBuffer(
             sink.format.channels.coerceAtLeast(1),
@@ -945,7 +873,7 @@ class DesktopPlaybackEngine(
      * The next block of [track], at the output stream's rate.
      *
      * The stream is opened at the rate of the track that started it, and a decoder hands over its
-     * file's own rate. Mixed in unconverted — the incoming track of every Automix blend whose rate
+     * file's own rate. Mixed in unconverted — the incoming track of every crossfade whose rate
      * differed — 48 kHz audio on a 44.1 kHz stream plays 8% slow and a semitone and a half flat,
      * and stayed that way for the rest of the track, until Next reopened the stream at its rate.
      * Android never meets it: each of its players has its own output.
@@ -1019,21 +947,9 @@ class DesktopPlaybackEngine(
 
     private fun promoteUpcoming() {
         val incoming = upcoming ?: return
-        val plan = activePlan
         activePlan = null
-        transitionEcho = null
-        outgoingFilter.open()
-        incomingFilter.open()
         current?.decoder?.close()
         current = incoming
-        if (incoming.tempo != null && incoming.tempoRate > 1.0) {
-            val steps = ceil((incoming.tempoRate - 1.0) / TEMPO_STEP_PER_BEAT).toInt().coerceAtLeast(1)
-            incoming.tempoEaseStep = (incoming.tempoRate - 1.0) / steps
-            incoming.tempoEaseEveryFrames = (
-                (plan?.beatSeconds ?: 0.0).takeIf { it > 0.0 } ?: EASE_FALLBACK_SECONDS
-                ).times(sink.format.sampleRate).toLong().coerceAtLeast(1L)
-            incoming.tempoEaseNextFrame = incoming.tempoOutputFrames + incoming.tempoEaseEveryFrames
-        }
         // The equalisers swap with the tracks they belong to. The incoming one has been filtering
         // this track for the whole crossfade, and its sections — a 60 Hz shelf above all — are
         // ringing with that audio; handing the track over to the other one instead would hand it
@@ -1057,8 +973,7 @@ class DesktopPlaybackEngine(
         DesktopTrackLog.log(
             "transition complete: '${incoming.song.title}' resumes at " +
                 "${"%.1f".format(handoverUs / 1_000_000.0)}s " +
-                "(cued ${"%.1f".format(incoming.startUs / 1_000_000.0)}s " +
-                "+ ${"%.1f".format(incomingElapsedUs() / 1_000_000.0)}s blended)",
+                "(${"%.1f".format(incomingElapsedUs() / 1_000_000.0)}s blended)",
         )
         publishTrack(incoming, isPlaying = !paused, positionUs = handoverUs)
         incomingSourceFrames = 0.0
@@ -1068,24 +983,23 @@ class DesktopPlaybackEngine(
     }
 
     /**
-     * Moves the player onto the incoming song halfway through the blend: its title, its
+     * Moves the player onto the incoming song where it becomes the louder one: its title, its
      * artwork, its position — and the app's queue, through [onCrossfaded]. The audio is
      * untouched and keeps blending to the end; [promoteUpcoming] then only retires the
      * outgoing decoder.
      */
     private fun switchDisplay(incoming: Track) {
         synchronized(blendLock) { displaySwitched = true }
-        DesktopTrackLog.log("blend midpoint: showing '${incoming.song.title}'")
+        DesktopTrackLog.log("crossing: showing '${incoming.song.title}'")
         publishTrack(incoming, isPlaying = !paused, positionUs = incomingHeardUs(incoming))
         onCrossfaded(incoming.song)
     }
 
     /**
-     * Clears everything a blend leaves behind — the scrubber's beat, the switched display — and
+     * Clears everything a blend leaves behind — the switched display — and
      * carries out a [prepareNext] that arrived while it ran. Called however the blend ended.
      */
     private fun endBlend() {
-        DesktopPlayerSettings.smartMixBlend.value = null
         var had = false
         var next: Song? = null
         synchronized(blendLock) {
@@ -1109,51 +1023,6 @@ class DesktopPlaybackEngine(
     /** Where in the incoming track the listener is right now, mid-blend. */
     private fun incomingHeardUs(incoming: Track): Long =
         (incoming.startUs + incomingElapsedUs() - queuedSourceUs(deckRate(incoming))).coerceAtLeast(incoming.startUs)
-
-    /**
-     * Tells the shared scrubber where the blend's beats fall — see Android's
-     * `CrossfadeController.publishBlend`, whose rules this follows: the grid of whichever song is
-     * the louder, placed against what is heard rather than what is decoded, and only re-sent when
-     * it has moved further than a tick's jitter.
-     */
-    private fun publishBlend(playing: Boolean) {
-        if (!automixEnabled) return
-        val track = current ?: return
-        val incoming = upcoming ?: return
-        val last = DesktopPlayerSettings.smartMixBlend.value
-        if (last != null && !playing && !last.playing) return
-        val listenerSpeed = playbackSpeed.toDouble().takeIf { it > 0.0 } ?: 1.0
-        val outgoingHeardUs = _state.value.let { state ->
-            if (state.song?.videoId == track.song.videoId) state.positionMs * 1_000 else null
-        } ?: outgoingHeardUs()
-        val sides = listOf(
-            Triple(analyzer.analysisFor(track.song.videoId), outgoingHeardUs, listenerSpeed * track.tempoRate),
-            Triple(analyzer.analysisFor(incoming.song.videoId), incomingHeardUs(incoming), listenerSpeed * incoming.tempoRate),
-        ).let { if (displaySwitched) it.reversed() else it }
-        val side = sides.firstOrNull { (analysis, _, _) -> analysis.beatInterval > 0.0 || analysis.bpm > 0.0 }
-        var beatMs = 0f
-        var anchor = 0L
-        if (side != null) {
-            val (analysis, heardUs, speed) = side
-            val beat = if (analysis.beatInterval > 0.0) analysis.beatInterval else 60.0 / analysis.bpm
-            val sinceBeat = ((heardUs / 1_000_000.0 - analysis.firstBeat) % beat + beat) % beat
-            beatMs = (beat * 1000.0 / speed).toFloat()
-            anchor = System.nanoTime() - (sinceBeat / speed * 1e9).toLong()
-        }
-        if (last != null && last.playing == playing && sameGrid(last, beatMs, anchor)) return
-        DesktopPlayerSettings.smartMixBlend.value = MixBlend(beatMs = beatMs, beatAnchorNanos = anchor, playing = playing)
-    }
-
-    /** The outgoing track's heard position, from the sink's clock — [publishPosition]'s sum. */
-    private fun outgoingHeardUs(): Long = playhead.at(sink.framesPlayed())
-
-    private fun sameGrid(last: MixBlend, beatMs: Float, anchor: Long): Boolean {
-        if (beatMs <= 0f || last.beatMs <= 0f) return beatMs <= 0f && last.beatMs <= 0f
-        if (kotlin.math.abs(beatMs - last.beatMs) > beatMs * 0.005f) return false
-        val beatNanos = (beatMs * 1_000_000.0).toLong().coerceAtLeast(1L)
-        val offset = Math.floorMod(anchor - last.beatAnchorNanos, beatNanos)
-        return minOf(offset, beatNanos - offset) <= ANCHOR_TOLERANCE_NANOS
-    }
 
     private fun drainCommands() {
         while (true) {
@@ -1208,7 +1077,7 @@ class DesktopPlaybackEngine(
      *
      * The old full [Command.Flush] path also closed [upcoming]. Analysis is keyed by song id, so
      * Stats for nerds still said both tracks were measured even though the incoming decoder had
-     * vanished; with no incoming deck there could be neither a seekbar marker nor an Automix.
+     * vanished; with no incoming deck there could be no crossfade.
      */
     private fun replaceCurrent(track: Track, playWhenReady: Boolean) {
         // An upgrade that arrives after the handoff has begun is no longer worth interrupting the
@@ -1220,9 +1089,6 @@ class DesktopPlaybackEngine(
         sink.flush()
         framesWritten = sink.framesPlayed()
         activePlan = null
-        transitionEcho = null
-        outgoingFilter.open()
-        incomingFilter.open()
         startTrack(track, playWhenReady)
     }
 
@@ -1260,8 +1126,6 @@ class DesktopPlaybackEngine(
         equalizerIncoming.configure(sink.format.channels, sink.format.sampleRate)
         silence = DesktopSilenceSkipper(sink.format.channels, sink.format.sampleRate)
             .apply { enabled = skipSilenceEnabled }
-        outgoingFilter.configure(sink.format.channels, sink.format.sampleRate)
-        incomingFilter.configure(sink.format.channels, sink.format.sampleRate)
         resetPlayhead(track, track.startUs)
         paused = !playWhenReady
         publishTrack(track, isPlaying = playWhenReady)
@@ -1296,35 +1160,6 @@ class DesktopPlaybackEngine(
         equalizerIncoming.configure(sink.format.channels, sink.format.sampleRate)
         silence = DesktopSilenceSkipper(sink.format.channels, sink.format.sampleRate)
             .apply { enabled = skipSilenceEnabled }
-        outgoingFilter.configure(sink.format.channels, sink.format.sampleRate)
-        incomingFilter.configure(sink.format.channels, sink.format.sampleRate)
-    }
-
-    /** Asks for a track to be analysed, if Automix is on and there is anything to analyse. */
-    private fun requestAnalysis(track: Track) {
-        if (!automixEnabled) return
-        val seconds = (track.decoder.durationUs ?: 0L) / 1_000_000.0
-        val known = seconds.takeIf { it > 0 }
-            ?: (track.song.durationText.durationSeconds())
-        analyzer.request(track.song, track.stream, known)
-    }
-
-    /** Measures the pair around the playhead — the playing track first, then the one after it. */
-    private fun requestAnalysisAround(track: Track) {
-        if (!automixEnabled) return
-        val next = upcoming
-        // A track held back from read-ahead has no decoder yet, but is measured all the same.
-        val held = if (next == null) nextSong else null
-        val upcomingSong = next?.song
-        // Video playback has no beat grid to measure; a converted video-origin
-        // track does, and is measured like any other audio.
-        if (!automixEligible(track.song.isVideo, track.song.isVideoOrigin) ||
-            !automixEligible(upcomingSong?.isVideo == true, upcomingSong?.isVideoOrigin == true) ||
-            !automixEligible(held?.isVideo == true, held?.isVideoOrigin == true)
-        ) return
-        requestAnalysis(track)
-        next?.let(::requestAnalysis)
-        held?.let { analyzer.request(it, nextLocalStream, it.durationText.durationSeconds()) }
     }
 
     private fun performSeek(millis: Long) {
@@ -1394,7 +1229,6 @@ class DesktopPlaybackEngine(
             streamFormat = track.decoder.measuredFormat ?: track.stream.format,
             streamSourceId = track.stream.sourceId,
             searchingBetter = track.song.videoId.let { it == searchingBetterFor || it == incomingSearchingFor },
-            smartAnalysis = analysisStatus(track),
         )
     }
 
@@ -1412,7 +1246,6 @@ class DesktopPlaybackEngine(
                     positionMs = positionMs,
                     positionSampledAtNanos = sampledAt,
                     isPlaying = !paused,
-                    mixing = isSmartMixInProgress(),
                 )
             }
             return
@@ -1421,171 +1254,64 @@ class DesktopPlaybackEngine(
         // Taken with the reading, here on the audio thread: see DesktopPlaybackState.
         val sampledAt = System.nanoTime()
         if (_state.value.song?.videoId != track.song.videoId) return
-        requestAnalysisAround(track)
-        val status = analysisStatus(track)
-        // Published when the clock moves *or* when Automix's answer does.
-        val moved = _state.value.positionMs / 250 != positionMs / 250
-        if (!moved && _state.value.smartAnalysis == status) return
-        _state.update {
-            it.copy(
-                positionMs = positionMs,
-                positionSampledAtNanos = sampledAt,
-                isPlaying = !paused,
-                smartAnalysis = status,
-                mixing = isSmartMixInProgress(),
-            )
+        if (_state.value.positionMs / 250 != positionMs / 250) {
+            _state.update {
+                it.copy(
+                    positionMs = positionMs,
+                    positionSampledAtNanos = sampledAt,
+                    isPlaying = !paused,
+                )
+            }
         }
-
+        // Every block, not every published tick: Apple's fade starts on the outgoing song's clock.
         maybeStartCrossfade(track, positionMs)
     }
 
-    /**
-     * Matches Android's Automix signal: a plain equal-power fallback is still a crossfade, but it
-     * does not light the Automix animation unless analysis changed the style, cue or tempo.
-     */
-    private fun isSmartMixInProgress(): Boolean {
-        val plan = activePlan ?: return false
-        return automixEnabled && fadeRemaining > 0 && (
-            plan.transitionStyle == TransitionStyle.DJ_BLEND ||
-                plan.transitionStyle == TransitionStyle.DJ_FILTER ||
-                plan.incomingCueTime > 0.0 ||
-                plan.incomingPlaybackRate != 1.0
-            )
-    }
-
-    /** Both halves of the next transition, for the player's Automix line. */
-    private fun analysisStatus(track: Track): SmartAnalysis {
-        val nextId = upcoming?.song?.videoId ?: nextSong?.videoId.orEmpty()
-        val currentState = analyzer.stateFor(track.song.videoId)
-        val nextState = analyzer.stateFor(nextId)
-        return SmartAnalysis(
-            current = currentState,
-            next = nextState,
-            currentFacts = factsOf(analyzer.analysisFor(track.song.videoId), currentState),
-            nextFacts = factsOf(analyzer.analysisFor(nextId), nextState),
-            plannedBars = activePlan?.transitionBars ?: 0,
-            style = activePlan?.transitionStyle?.name.orEmpty(),
-        )
-    }
-
-    /**
-     * What one side of the pair has measured, for the stats line.
-     *
-     * A track with no usable result reports nothing rather than a zero: a
-     * tempo of zero is not a tempo of nought beats per minute.
-     */
-    private fun factsOf(
-        analysis: TrackAnalysis,
-        state: TrackAnalysisState,
-    ): SmartTrackFacts {
-        if (!analysis.isUsable) return SmartTrackFacts(state = state)
-        return SmartTrackFacts(
-            state = state,
-            bpm = analysis.bpm.takeIf { it > 0.0 } ?: 0.0,
-            key = analysis.key.trim(),
-            confidence = analysis.beatConfidence.coerceIn(0.0, 1.0),
-        )
-    }
-
+    /** Starts Apple's crossfade into the opened next track once its start is reached. */
     private fun maybeStartCrossfade(track: Track, positionMs: Long) {
         val incoming = upcoming
+        val duration = (track.decoder.durationUs ?: 0L) / 1_000
+        if (duration <= 0) return
         if (incoming == null) {
             // A next track not open yet — held back from read-ahead, or still resolving — is
-            // still planned for on its catalogue length, so the marker shows from the start of the
-            // song rather than only once the incoming deck is open.
-            val held = nextSong
-            val duration = (track.decoder.durationUs ?: 0L) / 1_000
-            if (held == null || duration <= 0) {
-                _state.update { it.copy(transitionWindow = null) }
-                return
-            }
+            // planned on its catalogue length, so an addon track is armed in time.
+            val held = nextSong ?: return
             val nextMs = (held.durationText.durationSeconds() * 1_000).toLong()
-            val plan = transitionPlan(track, held, nextMs, positionMs, duration)
-            publishTransitionWindow(track, plan, duration)
-            armAddonUpcoming(held, plan, positionMs, duration)
+            armAddonUpcoming(held, transitionPlan(track, held, nextMs, duration), positionMs, duration)
             return
         }
         if (fadeRemaining > 0) return
-        val duration = (track.decoder.durationUs ?: return) / 1_000
-        if (duration <= 0) return
-
-        val plan = transitionPlan(track, incoming.song, (incoming.decoder.durationUs ?: 0L) / 1_000, positionMs, duration)
-        publishTransitionWindow(track, plan, duration)
-
-        if (!plan.shouldStart || plan.blocked) return
-
-        val seconds = plan.fadeSeconds.takeIf { it > 0 } ?: return
-        // A planned transition says where the incoming track should be entered, which is the whole
-        // difference between Automix and a crossfade.
-        if (plan.incomingCueTime > 0) {
-            val cueUs = (plan.incomingCueTime * 1_000_000).toLong()
-            incoming.decoder.seek(cueUs)
-            // The track now begins here, and every position reported for it is measured from it.
-            // Left at zero, the scrubber and the lyrics ran the whole cue behind the audio for the
-            // rest of the track — which only a manual seek could put right.
-            incoming.startUs = cueUs
-        }
+        val plan = transitionPlan(track, incoming.song, (incoming.decoder.durationUs ?: 0L) / 1_000, duration)
+            ?: return
+        // The mix is applied to what is decoded next, which runs ahead of what is heard by the
+        // sink's queue: the fade starts where the decoded audio reaches Apple's start.
+        val decodedMs = positionMs + queuedSourceUs(deckRate(track)) / 1_000
+        if (decodedMs < plan.incomingStartMs) return
+        val remainingMs = plan.fadeOut.startMs + plan.fadeOut.durationMs - decodedMs
+        if (remainingMs <= 0) return
+        val speed = playbackSpeed.toDouble().takeIf { it > 0.0 } ?: 1.0
         DesktopTrackLog.log(
-            "transition into '${incoming.song.title}': ${"%.1f".format(seconds)}s" +
-                ", ${plan.transitionStyle}" +
-                (if (plan.transitionBeats > 0) ", ${plan.transitionBeats} beats" else "") +
-                (if (plan.incomingCueTime > 0) ", cued at ${"%.1f".format(plan.incomingCueTime)}s" else ""),
+            "crossfade into '${incoming.song.title}': ${"%.1f".format(remainingMs / 1_000.0)}s " +
+                "(${if (plan.automatic) "automatic" else "manual"})",
         )
-        fadeTotal = (seconds * sink.format.sampleRate * sink.format.channels).toInt()
-        val echoTail = (echoTailSeconds(plan.echoSeconds) * sink.format.sampleRate * sink.format.channels).toInt()
-        transitionTotal = fadeTotal + echoTail
-        fadeRemaining = transitionTotal
+        fadeStartMs = decodedMs.toDouble()
+        fadeTotal = (remainingMs / 1_000.0 / speed * sink.format.sampleRate * sink.format.channels).toInt()
+        fadeRemaining = fadeTotal
         incomingSourceFrames = 0.0
         activePlan = plan
-        incoming.tempo = if (plan.incomingPlaybackRate > 1.0001) {
-            DesktopTempoBuffer(sink.format.channels, sink.format.sampleRate).also {
-                it.speed = plan.incomingPlaybackRate.toFloat()
-            }
-        } else null
-        incoming.tempoRate = plan.incomingPlaybackRate.coerceAtLeast(1.0)
-        transitionEcho = if (plan.echoSeconds > 0.0) {
-            DesktopTransitionEcho(sink.format.sampleRate, sink.format.channels).also { it.configure(plan.echoSeconds) }
-        } else null
-        outgoingFilter.flush()
-        incomingFilter.flush()
-    }
-
-    /** The marker on the scrubber, showing where the mix will happen before it happens. */
-    private fun publishTransitionWindow(track: Track, plan: TransitionPlan, duration: Long) {
-        val status = analysisStatus(track)
-        val markable = !plan.blocked &&
-            plan.markerVisible &&
-            status.current == TrackAnalysisState.ANALYSED &&
-            status.next in MEASURED_ENOUGH_TO_ENTER_ON
-        _state.update {
-            it.copy(
-                transitionWindow = if (markable) {
-                    TransitionWindow(
-                        start = (plan.transitionStart * 1_000.0 / duration).toFloat().coerceIn(0f, 1f),
-                        end = (plan.transitionEnd * 1_000.0 / duration).toFloat().coerceIn(0f, 1f),
-                    )
-                } else {
-                    null
-                },
-            )
-        }
     }
 
     /**
      * Resolves the held-back addon track once the transition into it is [ADDON_ARM_LEAD_MS] away —
      * Android's arming, with a longer lead because an addon is slower to answer than a cache.
      *
-     * The plan is made on the next song's catalogue length, since it has no decoder yet; the
-     * analysis it reads is already there, measured on YouTube Opus. A track that would not blend
-     * is armed the same distance before its end, so the hand-over is still gapless.
+     * The plan is made on the next song's catalogue length, since it has no decoder yet. A track
+     * that would not blend is armed the same distance before its end, so the hand-over is still
+     * gapless.
      */
-    private fun armAddonUpcoming(song: Song, plan: TransitionPlan, positionMs: Long, duration: Long) {
+    private fun armAddonUpcoming(song: Song, plan: AppleCrossfade.Plan?, positionMs: Long, duration: Long) {
         if (awaitingArm.get() !== song) return
-        val startMs = if (!plan.blocked && plan.fadeSeconds > 0) {
-            (plan.transitionStart * 1_000).toLong()
-        } else {
-            duration - transitionSecondsFor(song) * 1_000L
-        }
+        val startMs = plan?.incomingStartMs ?: (duration - transitionSecondsFor(song) * 1_000L)
         if (startMs - positionMs > ADDON_ARM_LEAD_MS) return
         // Whichever of this thread and a newer [prepareNext] gets there first owns it.
         if (!awaitingArm.compareAndSet(song, null)) return
@@ -1596,28 +1322,28 @@ class DesktopPlaybackEngine(
         resolveUpcoming(song, race = true)
     }
 
-    /** What the shared planner makes of this pair. */
-    private fun transitionPlan(
-        track: Track,
-        next: Song,
-        nextDurationMs: Long,
-        positionMs: Long,
-        durationMs: Long,
-    ): TransitionPlan {
-        val manualSeconds = crossfadeSeconds
-        val smart = automixEnabled
-        if (!smart && manualSeconds <= 0) return TransitionPlan()
-        return planTransition(
-            analysis = analyzer.analysisFor(track.song.videoId),
-            nextAnalysis = analyzer.analysisFor(next.videoId),
-            currentTrack = track.song.transitionInfo(durationMs),
-            nextTrack = next.transitionInfo(nextDurationMs),
-            currentTime = positionMs / 1_000.0,
-            duration = durationMs / 1_000.0,
-            fadeSeconds = if (manualSeconds > 0) manualSeconds.toDouble() else AUTOMIX_FALLBACK_SECONDS.toDouble(),
-            mode = if (smart) CrossfadeMode.SMART else CrossfadeMode.STANDARD,
-            advanced = smart,
+    /**
+     * Apple Music's crossfade for this pair, or null where Apple plays them gapless. The desktop
+     * has no Apple analysis, so Automatic falls back to the length setting, which is what Apple's
+     * own composer does for a song it has no analysis for.
+     */
+    private fun transitionPlan(track: Track, next: Song, nextDurationMs: Long, durationMs: Long): AppleCrossfade.Plan? {
+        val seconds = transitionSecondsFor(next)
+        if (seconds <= 0) return null
+        val fadeMs = seconds * 1_000L
+        val allowed = AppleCrossfade.canCrossfade(
+            outgoingIsVideo = track.song.isVideo,
+            incomingIsVideo = next.isVideo,
+            // Repeat-one prepares nothing here: the track ends and starts again.
+            repeatOne = false,
+            sameItem = next.videoId == track.song.videoId,
+            outgoingAlbum = null,
+            incomingAlbum = null,
         )
+        if (!allowed || !AppleCrossfade.longEnough(durationMs, fadeMs, composed = false)) return null
+        if (nextDurationMs > 0 && !AppleCrossfade.longEnough(nextDurationMs, fadeMs, composed = false)) return null
+        val plan = AppleCrossfade.manualPlan(durationMs, fadeMs)
+        return if (crossfadeMode == CrossfadeMode.AUTOMATIC) plan.copy(automatic = true) else plan
     }
 
     private fun closeEverything() {
@@ -1639,12 +1365,6 @@ class DesktopPlaybackEngine(
 
     @Volatile private var equalizerBalance = 0f
     @Volatile private var skipSilenceEnabled = false
-    @Volatile private var automixPerformance = AutomixPerformanceMode.BALANCED
-
-    /** Android's "Automix performance": how much CPU background analysis may use. */
-    fun setAutomixPerformance(mode: AutomixPerformanceMode) {
-        automixPerformance = mode
-    }
 
     /** Android's "Spatial audio". */
     /**
@@ -1716,22 +1436,11 @@ class DesktopPlaybackEngine(
         /** Avoid a decoder seek for sub-tick drift while an upgraded rendition is opening. */
         private const val UPGRADE_RESEEK_THRESHOLD_MS = 250L
 
-        /** Enough of a measurement on the incoming track to cue into it. */
-        val MEASURED_ENOUGH_TO_ENTER_ON = setOf(
-            TrackAnalysisState.ANALYSED,
-            TrackAnalysisState.REFINING,
-        )
-
-        /** Where in a blend the player moves to the incoming song: halfway, as on Android. */
-        private const val DISPLAY_SWITCH_AT = 0.5f
-
-        /** Jitter tolerated in a republished beat anchor; see [publishBlend]. */
-        private const val ANCHOR_TOLERANCE_NANOS = 25_000_000L
+        /** How often, in frames, the two levels move during a fade. */
+        private const val LEVEL_STEP_FRAMES = 64
 
         private const val MIX_END_PADDING_FRAMES = 2_048
         private const val DEFAULT_TEMPO_OUTPUT_SAMPLES = 4_096
-        private const val TEMPO_STEP_PER_BEAT = 0.0075
-        private const val EASE_FALLBACK_SECONDS = 0.5
 
         /**
          * How far ahead of its transition a held-back addon track is resolved and opened. Android
@@ -1744,7 +1453,6 @@ class DesktopPlaybackEngine(
         private const val BLEND_WAIT_POLLS = 300
         private const val BLEND_WAIT_POLL_MS = 200L
 
-        const val MAX_CROSSFADE_SECONDS = 12
-        const val AUTOMIX_FALLBACK_SECONDS = 6
+        const val MAX_CROSSFADE_SECONDS = AppleCrossfade.MAX_SECONDS
     }
 }

@@ -20,7 +20,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.sharedui.resources.*
@@ -103,8 +102,6 @@ internal fun PortraitControlDeck(
     versionSwitching: Boolean,
     mixing: Boolean,
     scrub: PlayerScrub,
-    automixPanelOpen: Boolean,
-    onAutomixPanelOpenChange: (Boolean) -> Unit,
     onScrub: (Float) -> Unit,
     onScrubFinished: () -> Unit,
     isLoading: Boolean,
@@ -177,23 +174,11 @@ internal fun PortraitControlDeck(
                         .padding(vertical = 4.dp),
                 )
             }
-            val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
             if (transportKind == TransportKind.LIVE) LiveStreamBar() else PlayerScrubber(
                 shown = shown,
                 durationMs = durationMs,
                 loading = versionSwitching,
                 mixing = mixing && !scrub.scrubbing,
-                // Hidden while scrubbing: the planner is still describing
-                // where the transition *would* be, and a marker sitting under
-                // a finger that is moving the playhead invites reading it as
-                // a drag target.
-                transitionWindow = transitionWindow
-                    ?.takeIf { !scrub.scrubbing && it.end > it.start }
-                    ?.let { it.start..it.end },
-                transitionWindowInflated = automixPanelOpen,
-                onTransitionWindowLongPress = {
-                    onAutomixPanelOpenChange(true)
-                },
                 onScrub = onScrub,
                 onScrubFinished = onScrubFinished,
             ) {

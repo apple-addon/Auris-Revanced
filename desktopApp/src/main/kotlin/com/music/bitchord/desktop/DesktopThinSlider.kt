@@ -44,11 +44,6 @@ internal fun DesktopThinSlider(
     onValueChangeFinished: (() -> Unit)? = null,
     /** Sends a sheen travelling along the bar for as long as it is true. */
     mixing: Boolean = false,
-    /**
-     * Span of the track, as fractions of its duration, that the next Automix transition is planned
-     * to occupy.
-     */
-    transitionWindow: ClosedFloatingPointRange<Float>? = null,
     idleHeight: Dp = 7.dp,
     activeHeight: Dp = 12.dp,
     activeColor: Color = Color.White.copy(alpha = 0.92f),
@@ -103,21 +98,6 @@ internal fun DesktopThinSlider(
         ) {
             val radius = CornerRadius(size.height / 2f)
             drawRoundRect(color = inactiveColor, cornerRadius = radius)
-            // Between the two track colours, and drawn *under* the played fill.
-            transitionWindow?.let { window ->
-                val from = size.width * window.start.coerceIn(0f, 1f)
-                val to = size.width * window.endInclusive.coerceIn(0f, 1f)
-                if (to > from) {
-                    drawRoundRect(
-                        color = markerColor,
-                        topLeft = Offset(from, 0f),
-                        // Never thinner than the bar is tall, so a short transition still reads as
-                        // a dot rather than a hairline.
-                        size = Size((to - from).coerceAtLeast(size.height), size.height),
-                        cornerRadius = radius,
-                    )
-                }
-            }
             val filled = size.width * value.coerceIn(0f, 1f)
             if (filled > 0f && !mixing) {
                 drawRoundRect(

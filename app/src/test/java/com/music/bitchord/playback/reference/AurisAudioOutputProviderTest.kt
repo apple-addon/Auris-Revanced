@@ -32,7 +32,6 @@ import org.robolectric.annotation.Config
 class AurisAudioOutputProviderTest {
     private var previousQualityOptions = false
     private lateinit var previousDriver: OutputDriver
-    private var previousFixedRate = 0
     private lateinit var previousEngineMode: AudioEngineMode
     private lateinit var previousPawsModules: PowerampEqState
     private lateinit var previousMseb: MsebState
@@ -52,11 +51,9 @@ class AurisAudioOutputProviderTest {
     fun saveSettings() {
         previousQualityOptions = AppSettings.qualityOptions.value
         previousDriver = AppSettings.outputDriver.value
-        previousFixedRate = AppSettings.hibyFixedOutputRateHz.value
         previousEngineMode = AppSettings.audioEngineMode.value
         AppSettings.qualityOptions.value = true
         AppSettings.outputDriver.value = OutputDriver.AUDIO_TRACK
-        AppSettings.hibyFixedOutputRateHz.value = 0
         previousPawsModules = AppSettings.powerampEqState.value
         previousMseb = AppSettings.hibyMsebState.value
         AppSettings.audioEngineMode.value = AudioEngineMode.UNIFIED_MASTER
@@ -68,7 +65,6 @@ class AurisAudioOutputProviderTest {
     fun restoreSettings() {
         AppSettings.qualityOptions.value = previousQualityOptions
         AppSettings.outputDriver.value = previousDriver
-        AppSettings.hibyFixedOutputRateHz.value = previousFixedRate
         AppSettings.audioEngineMode.value = previousEngineMode
         AppSettings.powerampEqState.value = previousPawsModules
         AppSettings.hibyMsebState.value = previousMseb

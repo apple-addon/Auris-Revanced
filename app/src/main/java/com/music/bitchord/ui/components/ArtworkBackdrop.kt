@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.luminance
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -84,7 +86,7 @@ fun ArtworkBackdrop(
         // With no sleeve under it the wash is the same colour over itself:
         // nothing to show but rounding steps, so the fill stays flat.
         if (!(canBlur && imageUrl != null)) return@Box
-        val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
         val alpha0 = if (isDark) 0.40f else 0.08f
         val alpha1 = if (isDark) 0.55f else 0.25f
         val alpha2 = if (isDark) 0.85f else 0.72f

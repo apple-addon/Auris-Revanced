@@ -52,7 +52,7 @@ internal fun AppearanceSettings(
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     SearchableSettingsGroup(search, SettingsCategory.APPEARANCE, header = "Theme & text") {
         val themeTitle = stringResource(R.string.theme)
-        row(themeTitle, "dark mode", "light mode") {
+        row(themeTitle, "dark mode", "light mode", "device theme", "system theme") {
             SettingsRow(icon = Icons.Rounded.Brightness4, title = themeTitle)
             SegmentedControl(
                 options = ThemeMode.entries.map { it.localizedLabel() },

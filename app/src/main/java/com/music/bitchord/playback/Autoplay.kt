@@ -123,7 +123,7 @@ suspend fun loadAutoplayTracks(
     val appleOnlyRows = appleOnly && recommender == com.music.bitchord.data.settings.MusicProvider.APPLE
     if (recommender == com.music.bitchord.data.settings.MusicProvider.SPOTIFY) {
         val spotify = try {
-            com.music.bitchord.data.spotify.SpotifyRadio.after(seedSong)
+            suggestionsFrom(recommender, seedSong)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -135,10 +135,11 @@ suspend fun loadAutoplayTracks(
         if (extra.isNotEmpty()) {
             return Result.success(extra.map { it.asAutoplayAfter(seedSong) })
         }
+        AutoplayShelf.forget(recommender, seedSong.videoId)
     }
     if (recommender == com.music.bitchord.data.settings.MusicProvider.APPLE) {
         val apple = try {
-            appleStationAutoplay(seedSong)
+            suggestionsFrom(recommender, seedSong).ifEmpty { null }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -148,6 +149,7 @@ suspend fun loadAutoplayTracks(
         if (apple != null || appleOnly) {
             val extra = QueueBuilder.extend(existing, apple.orEmpty(), limit)
                 .filterNot(settings::isSongBlocked)
+            if (extra.isEmpty()) AutoplayShelf.forget(recommender, seedSong.videoId)
             if (extra.isNotEmpty() || appleOnly) {
                 return Result.success(extra.map { it.asAutoplayAfter(seedSong) })
             }
@@ -157,12 +159,38 @@ suspend fun loadAutoplayTracks(
         existing = existing,
         seedSong = seedSong,
         limit = limit,
-        radio = { YtMusicRepository.radio(it) },
-        resolve = { RatingTarget.resolve(it) },
+        // The rows are kept per playing song, matched id and radio together.
+        radio = {
+            try {
+                Result.success(suggestionsFrom(YOUTUBE, seedSong))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        },
+        resolve = { it.videoId },
     )
+    if (result.getOrNull()?.isEmpty() == true) AutoplayShelf.forget(YOUTUBE, seedSong.videoId)
     if (!appleOnlyRows) return result
     // "Only Apple Music tracks": nothing from another catalogue is queued.
     return result.map { rows -> rows.filter(::isAppleRow) }
+}
+
+private val YOUTUBE = com.music.bitchord.data.settings.MusicProvider.YOUTUBE
+
+/** Everything [provider] plays after [seed], from [AutoplayShelf] when it was asked already. */
+internal suspend fun suggestionsFrom(
+    provider: com.music.bitchord.data.settings.MusicProvider,
+    seed: Song,
+): List<Song> = AutoplayShelf.rows(provider, seed.videoId) {
+    when (provider) {
+        com.music.bitchord.data.settings.MusicProvider.SPOTIFY ->
+            com.music.bitchord.data.spotify.SpotifyRadio.after(seed).orEmpty()
+        com.music.bitchord.data.settings.MusicProvider.APPLE -> appleStationAutoplay(seed).orEmpty()
+        com.music.bitchord.data.settings.MusicProvider.YOUTUBE ->
+            youtubeSeedFor(seed)?.let { YtMusicRepository.radio(it).getOrThrow() }.orEmpty()
+    }
 }
 
 /**

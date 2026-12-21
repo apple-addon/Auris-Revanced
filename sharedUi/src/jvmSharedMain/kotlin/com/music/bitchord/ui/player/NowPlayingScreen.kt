@@ -1155,12 +1155,6 @@ fun NowPlayingScreen(
     playedBy: String? = null,
     /** Listener-pinned colours; null roles keep following the artwork. */
     colors: PlayerColorOverrides = PlayerColorOverrides(),
-    /**
-     * This track is known to be AI-generated — either YouTube said so or the
-     * listener marked the act. Passed in because the app-layer settings that
-     * hold the mark are not visible from this module.
-     */
-    isAiTrack: Boolean = false,
     /** How round the transport glyphs' corners are, 0f to 1f. */
     transportSmoothness: Float = DEFAULT_TRANSPORT_SMOOTHNESS,
     isPlaying: Boolean,
@@ -1276,16 +1270,6 @@ fun NowPlayingScreen(
     lyricsUnavailable: Boolean,
     lyricsOffsetOpen: Boolean,
     onDismissLyricsOffset: () -> Unit,
-    /**
-     * Whether the Automix panel is up.
-     *
-     * Hoisted rather than held here because the track menu opens it too: the
-     * three-dot sheet has an "Automix analysis" row, and that row and the
-     * seekbar's long-press have to agree about whether the panel is already
-     * showing.
-     */
-    automixPanelOpen: Boolean = false,
-    onAutomixPanelOpenChange: (Boolean) -> Unit = {},
     /** The width of the window the player is in — see [fullBleedArtworkAvailable]. */
     windowWidth: Dp,
     /**
@@ -1372,7 +1356,7 @@ fun NowPlayingScreen(
     // CanvasRepository, which is also where the "is this actually the right
     // track" check lives.
     val spotifyCanvasAutoHide by PlayerSettings.spotifyCanvasAutoHide.collectAsStateWithLifecycle()
-    val mixing by PlayerSettings.smartMixInProgress.collectAsStateWithLifecycle()
+    val mixing by PlayerSettings.versionSwapMixing.collectAsStateWithLifecycle()
     val canvas = rememberCanvasArtwork(song, isPlaying)
     var canvasAspect by remember(canvas) { mutableFloatStateOf(0f) }
     // What travels with the clip rather than the song — see [CanvasClipState].
@@ -1571,8 +1555,6 @@ fun NowPlayingScreen(
         overlays = overlays,
         lyricsOffsetOpen = lyricsOffsetOpen,
         onDismissLyricsOffset = onDismissLyricsOffset,
-        automixPanelOpen = automixPanelOpen,
-        onAutomixPanelOpenChange = onAutomixPanelOpenChange,
         lyricPicker = lyricPicker,
     )
 
@@ -2045,8 +2027,6 @@ fun NowPlayingScreen(
             onSelectLyricsProvider = onSelectLyricsProvider,
             lyricsOffsetOpen = lyricsOffsetOpen,
             onDismissLyricsOffset = onDismissLyricsOffset,
-            automixPanelOpen = automixPanelOpen,
-            onAutomixPanelOpenChange = onAutomixPanelOpenChange,
             onAddToQueue = onAddToQueue,
             onPlayNext = onPlayNext,
         )
@@ -2117,25 +2097,53 @@ fun NowPlayingScreen(
     // The backdrop gives the authority back when it leaves the screen. A
     // plain flag, not state: nothing composes off it.
     val panelDisplayed = remember { booleanArrayOf(false) }
+    val dayBackdrop by rememberUpdatedState(appleBackdropIsDay())
     fun panelInkSurface(image: ImageBitmap) =
-        fullBlurInkSurface(bandBounds(image.argbPixels(), image.width, image.height))
+        fullBlurInkSurface(bandBounds(image.argbPixels(), image.width, image.height), dayBackdrop)
     // A live blur lands up to thirty times a second, and its bands drift by
     // levels nobody sees. Only a real move is published, so the ink is
     // re-judged when it could change and not otherwise.
     fun publishPanel(next: InkSurface) {
         if (inkSurfaceMoved(inkSurfaces.panel, next)) inkSurfaces.panel = next
     }
+    // A playing cover stands on its own reflection, as Apple's does, not on
+    // the still cover's turning copies: see [AppleClipBackdrop].
+    val clipStrips = remember { AppleClipState() }
     val publishPanelInk: suspend (ImageBitmap) -> Unit = remember(inkSurfaces) {
         { image ->
             panelDisplayed[0] = true
-            publishPanel(withContext(Dispatchers.Default) { panelInkSurface(image) })
+            val next = withContext(Dispatchers.Default) { panelInkSurface(image) }
+            // Under a playing cover the reflection is what shows.
+            if (clipStrips.held == null || panels.lyricsOpen || panels.queueOpen) publishPanel(next)
+        }
+    }
+    val clipBackdropKey = canvas?.url?.takeIf {
+        applePlayerTheme && heroMode && !landscape && !tabletArtworkBackdrop && !spotifyCanvasOnPhone
+    }
+    AppleClipStrips(
+        state = clipStrips,
+        clipKey = clipBackdropKey,
+        frames = clipState.frameHolder.frames,
+        still = fullArtworkBlurImage?.let(::appleCoverOf),
+        playerWidth = { measures.playerBounds.width.toFloat() },
+        heroHeight = { with(density) { measures.heroHeight.toPx() } },
+    )
+    val clipInk = clipStrips.held.takeIf { !panels.lyricsOpen && !panels.queueOpen }
+    val clipInkNow = rememberUpdatedState(clipInk)
+    LaunchedEffect(clipInk, fullArtworkBlurImage) {
+        if (clipInk != null) {
+            publishPanel(IntArray(INK_BANDS) { clipInk.mean }.let { InkSurface(it, it) })
+        } else if (panelDisplayed[0]) {
+            fullArtworkBlurImage?.let { image ->
+                publishPanel(withContext(Dispatchers.Default) { panelInkSurface(image) })
+            }
         }
     }
     LaunchedEffect(fullArtworkBlurImage) {
         val image = fullArtworkBlurImage ?: return@LaunchedEffect
-        if (panelDisplayed[0]) return@LaunchedEffect
+        if (panelDisplayed[0] || clipInkNow.value != null) return@LaunchedEffect
         val next = withContext(Dispatchers.Default) { panelInkSurface(image) }
-        if (!panelDisplayed[0]) publishPanel(next)
+        if (!panelDisplayed[0] && clipInkNow.value == null) publishPanel(next)
     }
     // The ink, as states.
     //
@@ -2214,6 +2222,7 @@ fun NowPlayingScreen(
                 whiteWash = { if (appleBackdropUnwashed.value) 0f else inkStates.panelWhiteWash.value },
                 onShown = publishPanelInk,
                 lyrics = currentLyricsBackdrop.value,
+                covered = { clipStrips.current != null && clipStrips.share() >= 1f && heroT.value >= 1f && collapse.p() <= 0f },
             )
         }
     }
@@ -2405,8 +2414,6 @@ fun NowPlayingScreen(
                 onOpenArtist = onOpenArtist,
                 lyrics = lyrics,
                 lyricsUnavailable = lyricsUnavailable,
-                automixPanelOpen = automixPanelOpen,
-                onAutomixPanelOpenChange = onAutomixPanelOpenChange,
                 playerHaze = playerHaze,
                 overlays = overlays,
                 controlsLocked = controlsLocked,
@@ -2504,10 +2511,17 @@ fun NowPlayingScreen(
             liftFrom = { measures.cardBottom },
             fullArtworkBlur = fullArtworkBlurContent,
             heroHeight = measures.heroHeight,
-            heroWash = { heroT.value },
+            // Apple lays nothing more over its backdrop.
+            heroWash = { if (appleBackdropUnwashed.value) 0f else heroT.value },
             inkSurfaces = inkSurfaces,
             inkBlackWash = { if (appleBackdropUnwashed.value) 0f else inkStates.mainBlackWash.value },
             inkWhiteWash = { if (appleBackdropUnwashed.value) 0f else inkStates.mainWhiteWash.value },
+        )
+
+        AppleClipBackdrop(
+            state = clipStrips,
+            heroHeight = { with(density) { measures.heroHeight.toPx() } },
+            alpha = { heroT.value * (1f - collapse.p()) },
         )
 
         // Mount once, behind the controls. A known portrait aspect changes the
@@ -3161,7 +3175,8 @@ fun NowPlayingScreen(
                     sheetSettled = sheetSettled,
                     tabletArtworkBackdrop = tabletArtworkBackdrop,
                     canvasFrameHolder = clipState.frameHolder,
-                    liveRefreshMs = liveRefreshMs,
+                    clipStrips = clipStrips,
+                    liveRefreshMs = if (clipBackdropKey != null && !reduceAnimation) APPLE_CLIP_REFRESH_MS else liveRefreshMs,
                     spotifyCanvasPresentation = spotifyCanvasPresentation,
                     windowWidth = windowWidth,
                     haptics = haptics,
@@ -3270,7 +3285,6 @@ fun NowPlayingScreen(
                                 transformOrigin = TransformOrigin(0f, 0.5f)
                             },
                     song = song,
-                    isAiTrack = isAiTrack,
                     textGlow = textGlow,
                     scrolls = {
                         !(panels.lyricsOpen || panels.queueOpen || panels.queueDragging) && !collapse.pastSettling
@@ -3388,8 +3402,6 @@ fun NowPlayingScreen(
                 versionSwitching = versionSwitching,
                 mixing = mixing,
                 scrub = scrub,
-                automixPanelOpen = automixPanelOpen,
-                onAutomixPanelOpenChange = onAutomixPanelOpenChange,
                 onScrub = onScrub,
                 onScrubFinished = onScrubFinished,
                 isLoading = isLoading,

@@ -232,6 +232,38 @@
                 <data android:pathPrefix="/search" />
             </intent-filter>
             <!--
+              Apple Music links: the pages people share. Android opens them in
+              the browser until Appix is allowed under "Open by default".
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="music.apple.com" />
+                <data android:host="geo.music.apple.com" />
+                <data android:host="itunes.apple.com" />
+                <data android:pathPattern="/album/.*" />
+                <data android:pathPattern="/../album/.*" />
+                <data android:pathPattern="/artist/.*" />
+                <data android:pathPattern="/../artist/.*" />
+                <data android:pathPattern="/song/.*" />
+                <data android:pathPattern="/../song/.*" />
+                <data android:pathPattern="/playlist/.*" />
+                <data android:pathPattern="/../playlist/.*" />
+                <data android:pathPattern="/station/.*" />
+                <data android:pathPattern="/../station/.*" />
+                <data android:pathPattern="/music-video/.*" />
+                <data android:pathPattern="/../music-video/.*" />
+                <data android:pathPattern="/curator/.*" />
+                <data android:pathPattern="/../curator/.*" />
+                <data android:pathPattern="/room/.*" />
+                <data android:pathPattern="/../room/.*" />
+                <data android:pathPattern="/multi-room/.*" />
+                <data android:pathPattern="/../multi-room/.*" />
+            </intent-filter>
+            <!--
               youtu.be short links, which are a bare video id and nothing else.
               Kept in their own filter because the path there *is* the id, so it
               can't share the path prefixes above.
@@ -294,6 +326,11 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".data.apple.PlanReminderJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
             android:name=".playback.PlaybackService"

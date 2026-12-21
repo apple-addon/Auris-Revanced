@@ -68,8 +68,9 @@ class SettingsCatalogTest {
 
     @Test
     fun `contains only knows the catalogue`() {
-        assertTrue(SettingsCatalog.contains("playback.automix"))
-        assertFalse(SettingsCatalog.contains("playback.automix.extra"))
+        assertTrue(SettingsCatalog.contains("playback.crossfade"))
+        assertFalse(SettingsCatalog.contains("playback.crossfade.extra"))
+        assertFalse(SettingsCatalog.contains("playback.automix"))
         assertFalse(SettingsCatalog.contains("audio.not_a_setting"))
     }
 
@@ -120,8 +121,7 @@ class SettingsCatalogTest {
             "audio.loudness_normalization", "audio.loudness_off_on_speaker",
             "audio.seamless_quality_upgrades", "audio.auto_upgrade_local_storage",
             "audio.equalizer",
-            "playback.prefer_music_only", "playback.crossfade", "playback.automix",
-            "playback.automix_engine", "playback.automix_performance", "playback.skip_silence",
+            "playback.prefer_music_only", "playback.crossfade", "playback.skip_silence",
             "playback.smart_version_alignment",
             "playback.play_next_on_swipe", "playback.dont_repeat_songs", "playback.stop_music_on_close",
             "downloads.quality", "downloads.wifi_only", "downloads.export_compatible", "downloads.concurrent",
@@ -134,8 +134,7 @@ class SettingsCatalogTest {
             "now_playing.show_lyrics", "now_playing.next_track_status", "now_playing.upgrade_badge",
             "now_playing.lossless_badge", "now_playing.hires_badge", "now_playing.transport_smoothness",
             "home_library.show_flow_on_home", "home_library.shelf_order", "home_library.show_replay",
-            "home_library.sort", "home_library.blocked_artists", "home_library.block_ai_music",
-            "podcasts.enabled",
+            "home_library.sort", "home_library.blocked_artists",
             "appearance.theme", "appearance.app_ui", "appearance.fonts", "appearance.script_fonts",
             "appearance.liquid_glass", "appearance.liquid_glass_intensity", "appearance.folding_nav_bar",
             "appearance.reduce_animation", "appearance.reduce_dynamic_blur",
@@ -144,7 +143,7 @@ class SettingsCatalogTest {
             "storage.show_cache_folder", "storage.song_cache_limit", "storage.clear_song_cache",
             "storage.clear_image_cache", "storage.local_music_folder", "storage.use_all_audio_folders",
             "storage.filter_non_music_audio",
-            "data.replay", "data.work_out_genres", "data.export", "data.import",
+            "data.replay", "data.export", "data.import",
             "language.app_language", "advanced.nerd_stats", "advanced.replay_onboarding",
         )
         val missing = required.filterNot { SettingsCatalog.contains(it) }

@@ -85,7 +85,6 @@ class PageInputsEqualityTest {
         "kotlinx.coroutines.CoroutineScope",
         "com.music.bitchord.RootNav",
         "com.music.bitchord.RootSheets",
-        "com.music.bitchord.PodcastUiState",
         "com.music.bitchord.DetailListStates",
         "com.music.bitchord.playback.PlayerReads",
         "androidx.compose.runtime.State",

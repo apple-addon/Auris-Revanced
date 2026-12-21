@@ -242,4 +242,25 @@ class AppleLinkMappingTest {
             assertNull(item.externalUrl)
         }
     }
+
+    @Test
+    fun `links people share open their page`() {
+        fun page(url: String) =
+            ((com.music.bitchord.data.apple.parseSharedAppleLink(url)
+                as? com.music.bitchord.data.apple.SharedAppleLink.Opens)?.target as? AppleLinkTarget.Page)?.browseId
+        assertEquals(AppleSources.ALBUM_PREFIX + "1440873107", page("https://music.apple.com/in/album/starboy/1440873107?i=1440873515"))
+        assertEquals(AppleSources.ALBUM_PREFIX + "1440873107", page("https://music.apple.com/album/1440873107"))
+        assertEquals(AppleSources.ALBUM_PREFIX + "1440873107", page("https://itunes.apple.com/us/album/starboy/id1440873107"))
+        assertEquals(AppleSources.ARTIST_PREFIX + "479756766", page("https://geo.music.apple.com/us/artist/the-weeknd/479756766"))
+        assertEquals(AppleSources.MUSIC_VIDEO_PREFIX + "1440874000", page("https://music.apple.com/us/music-video/starboy/1440874000"))
+        assertEquals(AppleSources.STATION_PREFIX + "ra.978194965", page("https://music.apple.com/us/station/apple-music-1/ra.978194965"))
+        assertEquals(AppleSources.CPAGE_PREFIX + "pl.f4d106fed2bd41149aaacabb233eb5eb", page("https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb"))
+        assertEquals(
+            com.music.bitchord.data.apple.SharedAppleLink.Find("blinding lights"),
+            com.music.bitchord.data.apple.parseSharedAppleLink("https://music.apple.com/us/song/blinding-lights/1488408568"),
+        )
+        listOf("https://music.apple.com/", "https://music.apple.com/us/song/1488408568", "https://music.apple.com/us/album/x/abc", "https://example.com/us/album/x/1").forEach {
+            assertNull(it, com.music.bitchord.data.apple.parseSharedAppleLink(it))
+        }
+    }
 }

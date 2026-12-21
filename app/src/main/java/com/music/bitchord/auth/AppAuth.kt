@@ -12,6 +12,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -105,6 +107,25 @@ object AppAuth {
         appContext = context.applicationContext
         store = authStore
         _session.value = decodeSession(store.appLoginJson)
+        showKeptPlan()
+    }
+
+    /** The plan's limits as last known for whoever is signed in; none known means no limits. */
+    private fun showKeptPlan() = com.music.bitchord.data.apple.PlanGate.show(
+        runCatching { keptDashboard()?.let(::JSONObject) }.getOrNull(),
+    )
+
+    /** Asks for the plan at start, after a sign-in, and when the internet comes back. */
+    suspend fun followPlan() {
+        kotlinx.coroutines.flow.combine(
+            session, com.music.bitchord.data.settings.AppSettings.effectiveOffline,
+        ) { session, offline -> session?.sessionToken.orEmpty().takeUnless { offline } }
+            .distinctUntilChanged()
+            .collectLatest { token ->
+                if (token.isNullOrBlank()) return@collectLatest
+                runCatching { com.music.bitchord.data.apple.AppleAddonDashboard.fetchState(token) }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+            }
     }
 
     /** Parses the `auris://auth/callback` deep link carried by [intent]. */
@@ -254,14 +275,37 @@ object AppAuth {
         // close the gate even if the source list is mid-mutation.
         _session.value = null
         store.appLoginJson = null
+        store.dashboardJson = null
+        showKeptPlan()
         _error.value = null
         _pendingLink.value = null
         runCatching { removeAutoAddon(old) }
         _revision.value += 1
     }
 
+    private val AppLoginSession.owner get() = "$provider:$subject"
+
+    /** Keeps the dashboard's answer for this sign-in; one for another sign-in is dropped. */
+    internal fun keepDashboard(sessionToken: String, body: String): Boolean {
+        val session = _session.value?.takeIf { it.sessionToken == sessionToken } ?: return false
+        val kept = JSONObject().put("owner", session.owner).put("body", body).toString()
+        if (store.dashboardJson != kept) store.dashboardJson = kept
+        return true
+    }
+
+    /** The last answer kept for whoever is signed in now. */
+    internal fun keptDashboard(): String? {
+        val session = _session.value ?: return null
+        return runCatching {
+            JSONObject(store.dashboardJson ?: return null)
+                .takeIf { it.getString("owner") == session.owner }?.getString("body")
+        }.getOrNull()
+    }
+
     private fun storeSession(session: AppLoginSession) {
+        val another = _session.value?.owner != session.owner
         _session.value = session
+        if (another) showKeptPlan()
         store.appLoginJson = encodeSession(session)
     }
 

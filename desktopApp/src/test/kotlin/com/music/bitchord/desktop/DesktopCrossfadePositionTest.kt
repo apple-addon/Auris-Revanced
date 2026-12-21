@@ -96,31 +96,15 @@ class DesktopCrossfadePositionTest {
         assertEquals(1_000_000L, blendElapsedUs(48_000L, 1, 48_000))
     }
 
-    // ── The cue Automix enters the incoming track on ──────────────────────
-
     /**
      * What the handover publishes: where the incoming track was entered, plus what the blend has
      * already played of it.
      */
-    private fun handoverUs(cueUs: Long, samples: Long, channels: Int, rate: Int): Long =
-        cueUs + blendElapsedUs(samples, channels, rate)
+    private fun handoverUs(startUs: Long, samples: Long, channels: Int, rate: Int): Long =
+        startUs + blendElapsedUs(samples, channels, rate)
 
     @Test
-    fun `a cued transition resumes at the cue, not at the start of the track`() {
-        // Automix enters the incoming track on a downbeat — 12.1s in, in the logged case — and
-        // fades for 7.4s. Reporting 7.4s instead of 19.5s left every position for the rest of the
-        // track short by the whole cue, which is what put the lyrics behind the audio.
-        val rate = 44_100
-        val channels = 2
-        val cueUs = 12_100_000L
-        val blended = (7.4 * rate * channels).toLong()
-        // Sample counts are integral, so the blend lands within a sample of 7.4s.
-        val published = handoverUs(cueUs, blended, channels, rate)
-        assertTrue(kotlin.math.abs(published - 19_500_000L) < 1_000L, "published ${published}us")
-    }
-
-    @Test
-    fun `an uncued crossfade still resumes at the length of the fade`() {
+    fun `a crossfade resumes the incoming track at the length of the fade`() {
         val rate = 48_000
         val channels = 2
         assertEquals(6_000_000L, handoverUs(0L, 6L * rate * channels, channels, rate))

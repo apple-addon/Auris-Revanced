@@ -163,13 +163,6 @@ fun ReplaySummary.storyHeadline(context: Context, page: ReplayStoryPage): List<H
         " " to false,
         context.getString(R.string.replay_album_end) to false,
     )
-    ReplayStoryPage.GENRES -> runs(
-        context.getString(R.string.replay_genre_start) to false,
-        " " to false,
-        context.getString(R.string.replay_genre_focus) to true,
-        " " to false,
-        context.getString(R.string.replay_genre_end) to false,
-    )
     ReplayStoryPage.HABITS -> runs(
         context.getString(R.string.replay_habits_start) to false,
         " " to false,
@@ -246,14 +239,13 @@ fun storyHue(page: ReplayStoryPage): Float = when (page) {
     ReplayStoryPage.SONGS -> 95f
     ReplayStoryPage.ARTISTS -> 145f
     ReplayStoryPage.ALBUMS -> 195f
-    ReplayStoryPage.GENRES -> 240f
     ReplayStoryPage.HABITS -> 285f
     ReplayStoryPage.SUMMARY -> 325f
 }
 
 /** Which page of the story view something opens onto. */
 enum class ReplayStoryPage {
-    INTRO, MINUTES, ARTISTS, SONGS, ALBUMS, GENRES, HABITS, SUMMARY;
+    INTRO, MINUTES, ARTISTS, SONGS, ALBUMS, HABITS, SUMMARY;
 
     companion object {
         val ordered: List<ReplayStoryPage> = entries
@@ -362,25 +354,6 @@ fun ReplaySummary.albumRows(limit: Int): List<ReplayRow> =
         )
     }
 
-/**
- * Genres, with the artwork deliberately dropped.
- *
- * The cover of whichever artist happened to lead the genre is not a picture of
- * the genre, and putting it there makes a row of five look like five artists
- * mislabelled. [com.music.bitchord.ui.replay.InitialTile] stands in instead.
- */
-fun ReplaySummary.genreRows(limit: Int): List<ReplayRow> =
-    genres.take(limit).mapIndexed { index, entry ->
-        ReplayRow(
-            key = entry.title,
-            rank = index + 1,
-            title = entry.title,
-            subtitle = null,
-            artworkUrl = null,
-            ms = entry.ms,
-            plays = entry.plays,
-        )
-    }
 
 /** One of the Replay headline cards shown on Library and inside Replay. */
 data class ReplayHeroCard(

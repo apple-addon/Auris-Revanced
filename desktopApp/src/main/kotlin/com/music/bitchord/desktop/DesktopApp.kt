@@ -45,7 +45,6 @@ import com.music.bitchord.ui.player.NowPlayingScreen
 import com.music.bitchord.ui.player.QueueSidePanel
 import com.music.bitchord.ui.player.PlayerBack
 import com.music.bitchord.ui.player.RepeatModes
-import com.music.bitchord.ui.player.rememberMixPulse
 import androidx.compose.runtime.SideEffect
 import com.music.bitchord.data.model.QueueTier
 import androidx.compose.animation.AnimatedVisibility
@@ -294,11 +293,8 @@ import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.model.isSameTrackAs
 import com.music.bitchord.data.model.withoutRepeatsOf
-import com.music.bitchord.data.settings.AutomixPerformanceMode
+import com.music.bitchord.data.settings.CrossfadeMode
 import com.music.bitchord.data.settings.LastPlayerScreen
-import com.music.bitchord.data.settings.SmartAnalysis
-import com.music.bitchord.data.settings.TrackAnalysisState
-import com.music.bitchord.data.settings.TransitionWindow
 import com.music.bitchord.ui.icons.BitChordIcons
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeTint
@@ -1499,9 +1495,6 @@ fun BitChordDesktopApp(onRequestExit: () -> Unit = {}) {
     LaunchedEffect(settings.playbackSpeed) { playbackEngine.setPlaybackSpeed(settings.playbackSpeed) }
     LaunchedEffect(settings.volume) { playbackEngine.setVolume(settings.volume) }
     LaunchedEffect(settings.audioQuality) { playbackEngine.setAudioQuality(settings.audioQuality.name) }
-    LaunchedEffect(settings.automixPerformance) {
-        playbackEngine.setAutomixPerformance(settings.automixPerformance)
-    }
     // Every one of the seven settings renders the same curve, so they are collected together
     // rather than destructured — seven sources of one tuning is seven chances to read them in the
     // wrong order.
@@ -1525,9 +1518,9 @@ fun BitChordDesktopApp(onRequestExit: () -> Unit = {}) {
     // the next song at a different moment and be dragged back by a correcting seek. The transition a
     // party shares is the plain one. The settings themselves are left alone and come back after.
     val inParty = partyState.inParty
-    LaunchedEffect(settings.automix, settings.crossfadeSeconds, inParty, settings.audioQuality, selectedSong?.videoId, queue, liveQueue.index, settings.shuffle, settings.repeatMode) {
-        playbackEngine.setAutomixEnabled(settings.automix && !inParty)
-        playbackEngine.setCrossfadeSeconds(if (inParty) 0 else settings.crossfadeSeconds)
+    LaunchedEffect(settings.crossfadeMode, settings.crossfadeSeconds, inParty, settings.audioQuality, selectedSong?.videoId, queue, liveQueue.index, settings.shuffle, settings.repeatMode) {
+        playbackEngine.setCrossfadeMode(if (inParty) CrossfadeMode.OFF else settings.crossfadeMode)
+        playbackEngine.setCrossfadeSeconds(settings.crossfadeSeconds)
         // Exactly what Next would play, so a crossfade can never blend into anything else. Shuffle
         // is already the queue's order; picking "the first track that is not this one" under it
         // blended into a song from history whenever the current one was not at the top.
@@ -2264,8 +2257,6 @@ fun BitChordDesktopApp(onRequestExit: () -> Unit = {}) {
     }
 
     LaunchedEffect(Unit) {
-        // Unpacks the analyser and its models on first run.
-        DesktopAnalysisRuntime.ensureStarted()
         DesktopHorizontalScroll.install()
         pages.localSongs = withContext(Dispatchers.IO) { DesktopLocalMusic.scan() }
         // A download record is a claim about a folder this app does not own, so it can outlive the
@@ -2748,10 +2739,6 @@ fun BitChordDesktopApp(onRequestExit: () -> Unit = {}) {
         DesktopPlayerSettings.lyricsBlur.value = settings.lyricsBlur
         DesktopPlayerSettings.syncedLyrics.value = settings.syncedLyrics
         DesktopPlayerSettings.showNerdStats.value = settings.showNerdStats
-        DesktopPlayerSettings.smartFadeEnabled.value = settings.automix
-        DesktopPlayerSettings.smartAnalysis.value = playback.smartAnalysis
-        DesktopPlayerSettings.smartMixInProgress.value = playback.mixing
-        DesktopPlayerSettings.smartTransitionWindow.value = playback.transitionWindow
         DesktopPlayerSettings.lyricsSourceOrder.value =
             DesktopLyricsClient.enabledSources(settings.lyricsOrder, settings.lyricsOn).mapNotNull(::lyricsSourceNamed)
         DesktopPlayerHost.volumeLevel.value = settings.volume
@@ -3284,11 +3271,6 @@ private fun DesktopTopBar(
 ) {
     val titleBarEnabled by DesktopTitleBarSetting.enabled.collectAsState()
     val inlineCaption = DesktopPlatform.drawsOwnWindowFrame && !titleBarEnabled
-    // The same beat clock the player's scrubber runs, so this line and the player breathe
-    // together through an Automix blend.
-    val mixBlend = DesktopPlayerSettings.smartMixBlend.collectAsState()
-    val reduceAnimation by DesktopPlayerSettings.reduceAnimation.collectAsState()
-    val mixPulse = rememberMixPulse({ mixBlend.value }, enabled = !reduceAnimation)
     val currentProgress by rememberUpdatedState(progress)
 
     // Apple Music uses one calm strip for both player controls and window furniture. The left
@@ -3467,10 +3449,9 @@ private fun DesktopTopBar(
                                             .height(2.dp)
                                             .drawBehind {
                                                 val base = currentProgress.coerceIn(0f, 1f)
-                                                val fraction = base + (1f - base) * mixPulse.cover
                                                 drawRect(
-                                                    color = Color.White.copy(alpha = mixPulse.alpha(0.48f)),
-                                                    size = Size(size.width * fraction, size.height),
+                                                    color = Color.White.copy(alpha = 0.48f),
+                                                    size = Size(size.width * base, size.height),
                                                 )
                                             },
                                     )
@@ -4623,10 +4604,8 @@ internal fun DesktopSettingsScreen(
     listState: LazyListState,
     autoplay: Boolean,
     onAutoplayChange: (Boolean) -> Unit,
-    automix: Boolean,
-    onAutomixChange: (Boolean) -> Unit,
-    automixPerformance: AutomixPerformanceMode,
-    onAutomixPerformanceChange: (AutomixPerformanceMode) -> Unit,
+    crossfadeMode: CrossfadeMode,
+    onCrossfadeModeChange: (CrossfadeMode) -> Unit,
     shuffle: Boolean,
     onShuffleChange: (Boolean) -> Unit,
     repeatMode: DesktopRepeatMode,
@@ -4734,59 +4713,45 @@ internal fun DesktopSettingsScreen(
             DesktopSettingsSection.entries.forEach { section ->
             if (section == DesktopSettingsSection.PLAYBACK) item {
                     SettingsGroup(DesktopStrings["playback", "Playback"]) {
-                    if (!automix) {
-                        if (settingsRowVisible(DesktopStrings["crossfade", "Crossfade"])) {
-                        Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-                            Text(DesktopStrings["crossfade", "Crossfade"], style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                if (crossfadeSeconds == 0) "Off" else "${crossfadeSeconds}s",
-                                color = DesktopSecondary,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            DesktopBareSlider(
-                                value = crossfadeSeconds.toFloat(),
-                                onValueChange = { onCrossfadeSecondsChange(it.toInt()) },
-                                valueRange = 0f..12f,
-                                steps = 11,
-                            )
-                        }
-                        }
-                    }
-                    SettingsToggle(
-                        DesktopStrings["automix", "Automix [BETA]"],
-                        if (automix) {
-                            "Calculates timing and blends transitions from the tracks"
-                        } else {
-                            "Automatically calculates transition timing without a slider"
-                        },
-                        automix,
-                        onAutomixChange,
-                    )
-                    if (settingsRowVisible(DesktopStrings["automix_performance", "Automix performance"], DesktopStrings["automix_performance_subtitle", "Sets how much CPU background analysis may use"])) {
+                    // Apple Music's Crossfade: Automatic, Manual or Off, and the length only
+                    // while Manual is chosen.
+                    if (settingsRowVisible(DesktopStrings["crossfade", "Crossfade"])) {
                         Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                            Text(DesktopStrings["automix_performance", "Automix performance"], fontWeight = FontWeight.Medium)
+                            Text(DesktopStrings["crossfade", "Crossfade"], fontWeight = FontWeight.Medium)
                             Text(
-                                DesktopStrings["automix_performance_subtitle", "Sets how much CPU background analysis may use"],
+                                crossfadeMode.summary(),
                                 color = DesktopSecondary,
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AutomixPerformanceMode.entries.forEach { mode ->
+                                listOf(CrossfadeMode.AUTOMATIC, CrossfadeMode.MANUAL, CrossfadeMode.OFF).forEach { mode ->
                                     FilterChip(
                                         colors = desktopChipColors(),
-                                        selected = automixPerformance == mode,
-                                        onClick = { onAutomixPerformanceChange(mode) },
+                                        selected = crossfadeMode == mode,
+                                        onClick = { onCrossfadeModeChange(mode) },
                                         label = { Text(mode.label()) },
                                     )
                                 }
                             }
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                automixPerformance.detail(),
-                                color = DesktopSecondary,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                            if (crossfadeMode == CrossfadeMode.MANUAL) {
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    DesktopStrings["crossfade_duration", "Crossfade Duration"],
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    "${crossfadeSeconds}s",
+                                    color = DesktopSecondary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                DesktopBareSlider(
+                                    value = crossfadeSeconds.toFloat(),
+                                    onValueChange = { onCrossfadeSecondsChange(it.roundToInt()) },
+                                    valueRange = 1f..12f,
+                                    steps = 10,
+                                )
+                            }
                         }
                     }
                     val eqOn by DesktopEqualizerSettings.enabled.collectAsState()
@@ -6127,29 +6092,19 @@ private fun DesktopChromeEdge.dissolve(colour: Color, fade: Float): Brush? {
     }
 }
 
-private fun AutomixPerformanceMode.label(): String = when (this) {
-    AutomixPerformanceMode.EFFICIENT -> "Efficient"
-    AutomixPerformanceMode.BALANCED -> "Balanced"
-    AutomixPerformanceMode.PERFORMANCE -> "Performance"
+private fun CrossfadeMode.label(): String = when (this) {
+    CrossfadeMode.AUTOMATIC -> DesktopStrings["crossfade_automatic", "Automatic"]
+    CrossfadeMode.MANUAL -> DesktopStrings["crossfade_manual", "Manual"]
+    CrossfadeMode.OFF -> DesktopStrings["off", "Off"]
 }
 
-/** Android's description of each rung. */
-private fun AutomixPerformanceMode.detail(): String = when (this) {
-    AutomixPerformanceMode.EFFICIENT ->
-        "1 thread · lowest heat and battery use · analysis may take longer"
-    AutomixPerformanceMode.BALANCED ->
-        "2 threads · recommended balance of speed, heat and battery"
-    AutomixPerformanceMode.PERFORMANCE ->
-        "4 threads · fastest analysis · higher heat and battery use"
-}
-
-/** Android's wording for the Automix line, so both players read alike. */
-private fun TrackAnalysisState.label(): String = when (this) {
-    TrackAnalysisState.ANALYSED -> "analysed"
-    TrackAnalysisState.REFINING -> "analysed, refining…"
-    TrackAnalysisState.ANALYSING -> "analysing…"
-    TrackAnalysisState.WAITING -> "waiting"
-    TrackAnalysisState.FAILED -> "failed"
+/** Apple's own wording for each choice. */
+private fun CrossfadeMode.summary(): String = when (this) {
+    CrossfadeMode.AUTOMATIC ->
+        DesktopStrings["crossfade_automatic_summary", "Set crossfade length automatically based on what's playing"]
+    CrossfadeMode.MANUAL ->
+        DesktopStrings["crossfade_manual_summary", "Set the same crossfade length for all songs"]
+    CrossfadeMode.OFF -> DesktopStrings["crossfade_off_summary", "Songs will not crossfade."]
 }
 
 @Composable

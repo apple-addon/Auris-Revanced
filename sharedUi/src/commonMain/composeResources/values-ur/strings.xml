@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_output">آڈیو آؤٹ پٹ</string>
+    <string name="audio_output_playing">یہاں چل رہا ہے</string>
+    <string name="audio_pipeline">آڈیو پائپ لائن</string>
+    <string name="autoplay">آٹو پلے</string>
+    <string name="autoplay_empty_description">ملتی جلتی موسیقی چلتی رہے گی</string>
+    <string name="autoplay_off">آٹو پلے بند</string>
+    <string name="autoplay_on">آٹو پلے چالو</string>
+    <string name="autoplay_queue_description">ملتی جلتی موسیقی چلتی رہے گی</string>
+    <string name="bit_depth">%1$d-bit</string>
+    <string name="cancel">منسوخ کریں</string>
+    <string name="dismiss">ہٹائیں</string>
+    <string name="sign_in_dismiss_title">سائن ان کا پیغام چھپائیں؟</string>
+    <string name="sign_in_dismiss_message">YouTube Music میں سائن ان کیے بغیر آپ گانے پسند نہیں کر سکیں گے، اور FLOW (ریڈیو ٹیب کی ویڈیو) دستیاب نہیں ہوگی۔ آپ سیٹنگز سے کبھی بھی دوبارہ سائن ان کر سکتے ہیں۔</string>
+    <string name="cast">کاسٹ</string>
+    <string name="cast_casting">کاسٹ ہو رہا ہے</string>
+    <string name="cast_connecting">منسلک ہو رہا ہے…</string>
+    <string name="cast_row_subtitle">Chromecast اور Google Cast اسپیکر</string>
+    <string name="channel_count">%1$d ch</string>
+    <string name="choose_lyrics_provider">بول کا ذریعہ چنیں</string>
+    <string name="clear">صاف کریں</string>
+    <string name="close_lyrics">بول بند کریں</string>
+    <string name="playing_from_label">یہاں سے چل رہا ہے</string>
+    <string name="played_by_label">چلانے والا</string>
+    <string name="data_saver">ڈیٹا سیور</string>
+    <string name="decrease_lyrics_offset">بول کا فرق گھٹائیں</string>
+    <string name="drag_to_reorder">ترتیب بدلنے کے لیے کھینچیں</string>
+    <string name="failed">ناکام</string>
+    <string name="hi_res_lossless">Hi-Res Lossless</string>
+    <string name="high_quality">اعلیٰ معیار</string>
+    <string name="high_quality_upgrading">اعلیٰ معیار، بہتر ہو رہا ہے</string>
+    <string name="increase_lyrics_offset">بول کا فرق بڑھائیں</string>
+    <string name="instrumental">صرف ساز</string>
+    <string name="like">پسند</string>
+    <string name="listen_together">مل کر سنیں</string>
+    <string name="listen_together_away">غیر حاضر — ان کی جگہ محفوظ ہے</string>
+    <string name="listen_together_host">میزبان</string>
+    <string name="listen_together_in_party">پارٹی میں · %1$s</string>
+    <string name="listen_together_jam">%1$s کا جیم</string>
+    <string name="listen_together_jam_unnamed">ایک ساتھ سن رہے ہیں</string>
+    <string name="listen_together_manage">انتظام کریں</string>
+    <string name="listen_together_open_count">ایک ساتھ سن رہے ہیں · %1$d</string>
+    <string name="listen_together_you">آپ</string>
+    <string name="lossless">لاس لیس</string>
+    <string name="lyrics_already_in_language">یہ بول پہلے سے %1$s میں ہیں</string>
+    <string name="lyrics_already_romanized">یہ بول پہلے سے لاطینی حروف میں ہیں</string>
+    <string name="lyrics_by">بول: %1$s</string>
+    <string-array name="lyrics_intro_lines">
+        <item>بیٹ آنے والی ہے</item>
+        <item>گانا شروع ہو رہا ہے</item>
+        <item>ماحول بن رہا ہے</item>
+        <item>موڈ بن رہا ہے</item>
+        <item>پہلے باس، پھر الفاظ</item>
+        <item>ذرا ٹھہریں</item>
+        <item>یہ اٹھان محسوس کریں</item>
+        <item>ابھی صرف دھن</item>
+        <item>ہُک آنے والا ہے</item>
+        <item>دھن کو سانس لینے دیں</item>
+        <item>اب آواز آئے گی</item>
+        <item>پہلے سُر</item>
+    </string-array>
+    <string-array name="lyrics_loading_lines">
+        <item>بول لائے جا رہے ہیں</item>
+        <item>الفاظ ڈھونڈے جا رہے ہیں</item>
+        <item>بند لائے جا رہے ہیں</item>
+        <item>بول لوڈ ہو رہے ہیں</item>
+        <item>بول کا ورق دیکھا جا رہا ہے</item>
+        <item>گیتوں کی کتاب میں تلاش</item>
+        <item>بول ترتیب دیے جا رہے ہیں</item>
+        <item>الفاظ راستے میں ہیں</item>
+        <item>ذخیرہ دیکھا جا رہا ہے</item>
+        <item>صحیح الفاظ ڈھونڈے جا رہے ہیں</item>
+        <item>بول جمع ہو رہے ہیں</item>
+        <item>الفاظ ملنے ہی والے ہیں</item>
+    </string-array>
+    <string name="lyrics_not_available">بول دستیاب نہیں</string>
+    <string name="lyrics_offset">بول کا وقت آگے پیچھے</string>
+    <string name="lyrics_offset_description">مثبت قدر بول کو دیر سے دکھاتی ہے</string>
+    <string name="lyrics_offset_reset">ری سیٹ</string>
+    <string name="lyrics_provider_current">موجودہ ذریعہ</string>
+    <string name="lyrics_provider_fetching">بول لائے جا رہے ہیں…</string>
+    <string name="lyrics_provider_found">بول مل گئے · استعمال کے لیے ٹیپ کریں</string>
+    <string name="lyrics_provider_not_fetched">لانے کے لیے ٹیپ کریں</string>
+    <string name="lyrics_provider_not_found">بول نہیں ملے</string>
+    <string name="lyrics_romanization_unavailable">ان بولوں کے لیے رومن تلفظ دستیاب نہیں</string>
+    <string name="lyrics_romanized">رومن تلفظ</string>
+    <string name="lyrics_saved_with_download">بول اس ڈاؤن لوڈ کے ساتھ محفوظ ہیں</string>
+    <string name="lyrics_share_pick_limit">کارڈ بھر گیا ہے</string>
+    <string name="lyrics_translated_to">%1$s میں ترجمہ ہو گیا</string>
+    <string name="lyrics_translation_unavailable">ترجمہ ابھی دستیاب نہیں</string>
+    <string name="medium_quality">درمیانہ معیار</string>
+    <string name="mono">مونو</string>
+    <string name="more">مزید</string>
+    <string name="next_in_queue">قطار میں اگلا</string>
+    <string name="no_lyrics_for_track">اس گانے کے بول نہیں ہیں</string>
+    <string name="no_lyrics_found">کوئی بول نہیں ملے</string>
+    <string name="now_playing">ابھی چل رہا ہے</string>
+    <string name="open_lyrics">بول</string>
+    <string name="pause">روکیں</string>
+    <string name="play">چلائیں</string>
+    <string name="played_by">%1$s نے چلایا</string>
+    <string name="playing_from">%1$s سے چل رہا ہے</string>
+    <string name="playing_radio">%1$s ریڈیو چل رہا ہے</string>
+    <string name="queue">قطار</string>
+    <string name="remove_from_liked">پسندیدہ موسیقی سے ہٹائیں</string>
+    <string name="remove_from_queue">قطار سے ہٹائیں</string>
+    <string name="repeat_all">سب دہرائیں</string>
+    <string name="repeat_off">دہرانا بند</string>
+    <string name="repeat_one">ایک دہرائیں</string>
+    <string name="romanize_lyrics">بول رومن میں دکھائیں</string>
+    <string name="romanizing_lyrics">بول رومن میں بدلے جا رہے ہیں…</string>
+    <string name="show_original_lyrics">اصل بول دکھائیں</string>
+    <string name="shuffle_off">شفل بند</string>
+    <string name="shuffle_on">شفل آن</string>
+    <string name="stereo">اسٹیریو</string>
+    <string name="translate_lyrics">بول کا ترجمہ کریں</string>
+    <string name="translating_lyrics_to">%1$s میں ترجمہ ہو رہا ہے…</string>
+    <string name="up_next">آگے آنے والے</string>
+    <string name="upgrading_quality">معیار بہتر ہو رہا ہے</string>
+    <string name="widget_next">اگلا</string>
+    <string name="widget_previous">پچھلا</string>
+    <string name="wired_headphones">تار والے ہیڈ فون</string>
+    <string name="usb_audio">USB آڈیو</string>
+    <string name="hdmi_output">HDMI</string>
+    <string name="personal_phone">%1$s کا فون</string>
+    <string name="this_phone">یہ فون</string>
+    <string name="albums">البمز</string>
+    <string name="artists">فنکار</string>
+    <string name="card_plays_format">%1$s بار چلا</string>
+    <string name="card_songs_format">%1$s گانے</string>
+    <string name="card_views_format">%1$s ویوز</string>
+    <string name="clear_search">تلاش صاف کریں</string>
+    <string name="downloaded">ڈاؤن لوڈ شدہ</string>
+    <string name="explore">دریافت کریں</string>
+    <string name="podcasts">پوڈکاسٹس</string>
+    <string name="explore_hint">موڈ اور اصناف</string>
+    <string name="podcasts_empty">ابھی کوئی پوڈکاسٹ نہیں۔ YouTube Music پر کوئی شو فالو کریں، وہ یہاں نظر آئے گا۔</string>
+    <string name="your_shows">آپ کے شوز</string>
+    <string name="library">لائبریری</string>
+    <string name="library_sign_in_description">اپنے پسندیدہ گانے، پلے لسٹس اور YouTube Music کی ہسٹری دیکھنے کے لیے اپنے Google اکاؤنٹ میں سائن ان کریں۔</string>
+    <string name="new_playlist">نئی پلے لسٹ</string>
+    <string name="new_folder">نیا فولڈر</string>
+    <string name="folders">فولڈرز</string>
+    <string name="on_device">ڈیوائس پر</string>
+    <string name="sign_in_to_service">%1$s میں سائن ان کریں</string>
+    <string name="personalized_recommendations">اپنے لیے خاص تجاویز پائیں</string>
+    <string name="pinned">پن شدہ</string>
+    <string name="play_next">اگلا چلائیں</string>
+    <string name="playlist">پلے لسٹ</string>
+    <string name="playlist_action">پلے لسٹ</string>
+    <string name="playlists">پلے لسٹس</string>
+    <string name="recent_search_edit">”%1$s“ میں ترمیم کریں</string>
+    <string name="recent_search_remove">”%1$s“ کو حالیہ تلاش سے ہٹائیں</string>
+    <string name="radio">ریڈیو</string>
+    <string name="recent_searches">حالیہ تلاش</string>
+    <string name="radio_featured">Appix ریڈیو</string>
+    <string name="radio_featured_subtitle">آپ کے لیے چنی ہوئی نہ ختم ہونے والی موسیقی</string>
+    <string name="radio_recent_seeds">حال ہی میں چلائے گئے</string>
+    <string name="radio_start_hint">فنکار، گانا یا البم تلاش کریں</string>
+    <string name="radio_start_station">اسٹیشن شروع کریں</string>
+    <string name="radio_stations">آپ کے لیے اسٹیشن</string>
+    <string name="replay">Replay</string>
+    <string name="replay_subtitle">آپ کے مقبول ترین گانے، فنکار، البمز اور اصناف</string>
+    <string name="retry">دوبارہ کوشش کریں</string>
+    <string name="saved_to_youtube_music">YouTube Music میں محفوظ ہو گیا</string>
+    <string name="search">تلاش</string>
+    <string name="back">واپس</string>
+    <string name="queue_history">تاریخ</string>
+    <string name="queue_continue_playing">آگے چلتا رہے گا</string>
+    <string name="queue_from">%1$s سے</string>
+    <string name="queue_autoplaying_similar">ملتی جلتی موسیقی خود چلے گی</string>
+    <string name="search_podcasts">پوڈکاسٹ تلاش کریں</string>
+    <string name="search_results">نتائج</string>
+    <string name="search_empty">لاکھوں گانے، البم اور فنکار تلاش کریں۔</string>
+    <string name="search_hint">فنکار، گانے، بول اور مزید</string>
+    <string name="search_library_empty">اپنے مقامی موسیقی فولڈر کے گانے تلاش کریں۔</string>
+    <string name="search_library_hint">گانے، فنکار اور البم</string>
+    <string name="search_showing_results_for">نتائج برائے </string>
+    <string name="search_instead_for">اس کی جگہ ”%1$s“ تلاش کریں</string>
+    <string name="search_library_no_results">مقامی موسیقی میں ”%1$s“ سے ملتا کچھ نہیں۔</string>
+    <string name="selected">منتخب</string>
+    <string name="share">شیئر کریں</string>
+    <string name="shelf_artists_on_the_rise">ابھرتے ہوئے فنکار</string>
+    <string name="shelf_chart">چارٹ</string>
+    <string name="shelf_charts">چارٹس</string>
+    <string name="shelf_concerts">کنسرٹس</string>
+    <string name="shelf_featured_playlists_for_you">آپ کے لیے نمایاں پلے لسٹس</string>
+    <string name="shelf_for_you">آپ کے لیے</string>
+    <string name="shelf_forgotten_favorites">بھولے ہوئے پسندیدہ</string>
+    <string name="shelf_from_the_community">کمیونٹی کی طرف سے</string>
+    <string name="shelf_from_your_library">آپ کی لائبریری سے</string>
+    <string name="shelf_hits_today">آج کے ہٹ</string>
+    <string name="shelf_listen_again">دوبارہ سنیں</string>
+    <string name="shelf_mixed_for_you">آپ کے لیے مکس</string>
+    <string name="shelf_new_releases">نئی ریلیز</string>
+    <string name="shelf_quick_picks">آپ کے لیے بہترین انتخاب</string>
+    <string name="shelf_recents">حالیہ</string>
+    <string name="shelf_recommended_music_videos">تجویز کردہ میوزک ویڈیوز</string>
+    <string name="shelf_shorts">شارٹس</string>
+    <string name="shelf_similar_to">%1$s سے ملتے جلتے</string>
+    <string name="shelf_single">سنگل</string>
+    <string name="shelf_song_item">گانا</string>
+    <string name="shelf_top_music_videos">ٹاپ میوزک ویڈیوز</string>
+    <string name="shelf_top_tunes_right_now">ابھی کے ٹاپ گانے</string>
+    <string name="shelf_trending">ٹرینڈنگ</string>
+    <string name="shelf_trending_community_playlists">کمیونٹی کی ٹرینڈنگ پلے لسٹس</string>
+    <string name="shelf_youtube_charts">YouTube چارٹس</string>
+    <string name="show_all">سب دکھائیں</string>
+    <string name="sign_in">سائن ان کریں</string>
+    <string name="sign_in_youtube_music">YouTube Music میں سائن ان کریں</string>
+    <string name="subscriptions">سبسکرپشنز</string>
+    <string name="switch_to_grid_view">گرڈ ویو پر جائیں</string>
+    <string name="switch_to_list_view">فہرست ویو پر جائیں</string>
+    <string name="your_replay">آپ کا Replay</string>
+    <string name="default_replay_holder">Appix سامع</string>
+    <string name="member_since">رکن بنے</string>
+    <string name="import_spotify">Spotify سے لائیں</string>
+    <string name="import_spotify_subtitle">پلے لسٹ کے لنک سے</string>
+    <string name="library_search_hint">یہاں تلاش کریں</string>
+    <string name="library_empty_segment">ابھی یہاں کچھ نہیں</string>
+    <string name="add_to_queue">قطار میں شامل کریں</string>
+    <string name="queue_search_back">واپس</string>
+    <string name="queue_search_hint">گانے تلاش کریں</string>
+    <string name="queue_search_no_results">کوئی گانا نہیں ملا</string>
+    <string name="queue_search_offline">ڈاؤن لوڈ کیے گئے گانے دکھائے جا رہے ہیں</string>
+    <string name="queue_search_added">قطار میں شامل ہو گیا</string>
+    <string name="queue_search_will_play">اگلا چلے گا</string>
+    <string name="queue_suggest_similar">ملتے جلتے</string>
+    <string name="queue_suggest_artist">فنکار سے</string>
+    <string name="queue_suggest_album">البم سے</string>
+    <string name="queue_search_nothing_here">ابھی یہاں کچھ نہیں</string>
+    <string name="home_chip_all">سب</string>
+    <string name="apple_recently_added">حال ہی میں شامل</string>
+    <string name="apple_albums">البمز</string>
+    <string name="apple_songs">گانے</string>
+    <string name="apple_playlists">پلے لسٹس</string>
+</resources>

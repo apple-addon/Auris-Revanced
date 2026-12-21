@@ -46,9 +46,8 @@
 -keep class com.music.bitchord.playback.audio.AurisDspNative { *; }
 -keep class com.music.bitchord.playback.usb.DecentUsbAudioOutput { *; }
 -keep class com.music.bitchord.playback.usb.ExclusiveUsbOutput { *; }
-# ONNX Runtime and QuickJS are called from JNI, which R8 cannot see. SMBJ picks
-# its event bus handlers reflectively.
--keep class ai.onnxruntime.** { *; }
+# QuickJS is called from JNI, which R8 cannot see. SMBJ picks its event bus
+# handlers reflectively.
 -keep class com.hierynomus.** { *; }
 -keep class net.engio.mbassy.** { *; }
 # SMBJ's default security provider (BCSecurityProvider) builds BouncyCastle's

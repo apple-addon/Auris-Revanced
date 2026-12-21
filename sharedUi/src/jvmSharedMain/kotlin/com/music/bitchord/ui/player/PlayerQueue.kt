@@ -352,6 +352,13 @@ internal fun InlineQueue(
             listState.scrollToItem(openAt)
         }
     }
+    val seed = nowPlaying?.song
+    LaunchedEffect(shown, autoplayEnabled, seed?.videoId) {
+        if (shown && autoplayEnabled && seed != null) {
+            kotlinx.coroutines.delay(400)
+            PlayerPlatform.host.readySuggestions(seed)
+        }
+    }
     LaunchedEffect(currentIndex, openAt, hasUpcoming, upcomingHead, motionMode) {
         val away = listState.firstVisibleItemIndex != openAt || listState.firstVisibleItemScrollOffset != 0
         if (drag.held == null && nowPlaying != null && away) {

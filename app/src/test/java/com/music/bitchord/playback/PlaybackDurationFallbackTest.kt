@@ -9,8 +9,7 @@ import org.junit.Test
  * An addon stream that arrives without a parsable length leaves the timeline's
  * window at `C.TIME_UNSET`; before this fallback existed, the scrubber scaled
  * taps by zero and the transition watcher returned before it planned anything.
- * Both symptoms were reported as one: "turn YouTube off and seeking dies and
- * AutoMix becomes the old one."
+ * Both symptoms were reported together, after YouTube was turned off.
  */
 class PlaybackDurationFallbackTest {
 

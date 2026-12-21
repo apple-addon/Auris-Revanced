@@ -168,10 +168,10 @@ class AudioFidelityTest {
     }
 
     @Test
-    fun theListenersOwnVolumeOnTheSamplesIsDeducted() {
+    fun theListenersOwnVolumeOnTheSamplesIsNotScored() {
         // A bit-perfect route gives up the mixer's gain, so the app puts the
-        // level back on the samples. That is a change to the samples, and
-        // the score has to say so rather than claim a bit-perfect path.
+        // level back on the samples. The volume is the listener's own choice
+        // and costs no points.
         val result = AudioFidelity.assess(
             AudioFidelity.Inputs(
                 routeKind = AudioRouting.Kind.USB,
@@ -182,8 +182,9 @@ class AudioFidelityTest {
             ),
         )
 
-        assertEquals(100 - 4, result.score)
-        assertTrue(result.deductions.any { it.label.contains("volume") })
+        assertEquals(100, result.score)
+        assertTrue(result.deductions.none { it.label.contains("volume", ignoreCase = true) })
+        assertEquals("Bit-perfect", result.grade)
     }
 
     @Test

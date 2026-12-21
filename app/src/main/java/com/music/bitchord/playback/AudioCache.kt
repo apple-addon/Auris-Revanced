@@ -6,9 +6,7 @@ import android.net.Uri
 import android.os.SystemClock
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.TrackLog
-import com.music.bitchord.playback.smart.ANALYSIS_HEAD_SECONDS
-import com.music.bitchord.playback.smart.ANALYSIS_TAIL_SECONDS
-import com.music.bitchord.playback.smart.AutomixAnalysisSource
+import com.music.bitchord.playback.OpusCopySource
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
@@ -184,21 +182,8 @@ object AudioCache {
      */
     private const val MAX_ANALYSIS_OPENING_BYTES = 12L * 1024 * 1024
 
-    /**
-     * The most the analyser's *tail* round will pull for one track.
-     *
-     * Sized the same way and bounded for the same reason as
-     * [MAX_ANALYSIS_OPENING_BYTES] — twelve seconds of 24-bit/192 kHz is about
-     * twelve megabytes, and [ANALYSIS_TAIL_SECONDS] is a little over twice the
-     * opening's window, so the ceiling is a little over twice its own. A bound
-     * rather than a target: [analysisTailBytes] sizes from the stream's real
-     * length and the track's own duration wherever both are stated.
-     *
-     * This is the number that keeps a lossless outgoing track affordable. Its
-     * whole-file pass would be thirty or forty megabytes and is capped
-     * elsewhere; the window it actually mixes out of is a fraction of one.
-     */
-    private const val MAX_ANALYSIS_TAIL_BYTES = 24L * 1024 * 1024
+    /** Seconds of a track's opening the version aligner reads to line two cuts up. */
+    const val ANALYSIS_HEAD_SECONDS = 12.0
 
     /**
      * The bitrate assumed for a stream whose duration nobody has stated.
@@ -220,8 +205,7 @@ object AudioCache {
 
     /**
      * Head-room over the computed opening, for the container header and for an
-     * opening that is not at the stream's own average bitrate. The same number
-     * the analyser applies to its own gate; see `TrackAnalyzer.HEAD_BYTES_MARGIN`.
+     * opening that is not at the stream's own average bitrate.
      */
     private const val ANALYSIS_OPENING_MARGIN = 1.35
 
@@ -493,57 +477,6 @@ object AudioCache {
     }
 
     /**
-     * Throws away one named rendition of [uri] because its bytes cannot be
-     * decoded, so the next attempt starts from a clean copy.
-     *
-     * The analyzer can tell a corrupt file from a merely incomplete one — a
-     * container that reports two and a half minutes and decodes fourteen seconds
-     * is not still downloading — but until this existed, knowing that led
-     * nowhere. It recorded the rendition as bad and moved on, the bytes stayed on
-     * disk looking complete, and every later attempt (including after a restart,
-     * which clears that memory) re-read the same file and reached the same
-     * answer. Two tracks were observed stuck that way permanently.
-     *
-     * Refuses to touch the rendition the player is currently reading from, whose
-     * bytes are by definition fine — the decode that failed was of a *sibling*
-     * copy. [Cache.removeResource] would also throw on the live entry's lock, but
-     * relying on that would mean asking for playback's bytes to be deleted and
-     * being saved by a race.
-     *
-     * Runs on the caller's thread; call it off the main one.
-     *
-     * @return true when the bytes are actually gone, which the caller must treat
-     *   as "stop holding this key against the track" — a copy that no longer
-     *   exists cannot be the reason to refuse the one replacing it.
-     */
-    fun discardBadRendition(uri: Uri, key: String): Boolean {
-        if (!::cache.isInitialized) return false
-        val about = mediaIdIn(uri)
-        if (key == keyFactory.buildCacheKey(DataSpec(uri))) {
-            TrackLog.d(TAG, "keeping undecodable rendition $key: it is the one playing", about = about)
-            return false
-        }
-        return runCatching { cache.removeResource(key) }
-            .onSuccess {
-                TrackLog.d(TAG, "discarded undecodable rendition $key", about = about)
-                // Deleting the bytes is only half of it. The head fetch runs once
-                // per track per session, so without this the entry it just made
-                // room for is never refilled and the discard buys nothing.
-                uri.getQueryParameter("v")?.let { videoId ->
-                    analysisHeads.remove(videoId)
-                    // And the tail's own guard, for the same reason: the copy it
-                    // pulled was thrown off disk, so the next tick has to be free
-                    // to ask for a tail off whatever replaces it.
-                    analysisTails.remove(videoId)
-                }
-            }
-            .onFailure {
-                TrackLog.d(TAG, "undecodable rendition $key still in use: ${it.message}", about = about)
-            }
-            .isSuccess
-    }
-
-    /**
      * The videoId behind a request. Playback asks through the custom scheme;
      * read-ahead builds the same URI, so both land on one cache entry.
      */
@@ -701,12 +634,12 @@ object AudioCache {
      * copy worth having instantly next time.
      * Everything else — an addon's or a module's stream, a lossless upgrade
      * from one of them — is [OTHER]: cached while it plays, so seeking and
-     * Automix's analysis work exactly as before, then dropped by
+     * the version aligner's work exactly as before, then dropped by
      * [dropForeignEntries].
      *
      * The origin alone is not what the Cached songs folder shows. An entry is
      * listed only once the player has actually played the track from it
-     * ([META_PLAYED]) — not for Automix's own YouTube Opus copy
+     * ([META_PLAYED]) — not for the version aligner's own YouTube Opus copy
      * ([META_ANALYSIS]), which is a separate download made for analysis even
      * while the track plays from an addon, and not for read-ahead
      * of a track the queue never reached.
@@ -830,10 +763,10 @@ object AudioCache {
         val key = spec.key ?: keyFactory.buildCacheKey(spec)
         val origin = originOf(servedUrl)
         val song = notedSongs[mediaId]
-        // Automix's analysis-only read: its own YouTube Opus download, made
+        // The version aligner's measure-only read: its own YouTube Opus download, made
         // whatever the track is actually playing from. Never playback.
-        val analysis = AutomixAnalysisSource.requestsYouTubeOpus(
-            spec.uri.getQueryParameter(AutomixAnalysisSource.OPUS_QUERY_PARAMETER),
+        val analysis = OpusCopySource.requestsYouTubeOpus(
+            spec.uri.getQueryParameter(OpusCopySource.OPUS_QUERY_PARAMETER),
         )
         runCatching {
             val meta = cache.getContentMetadata(key)
@@ -946,7 +879,7 @@ object AudioCache {
 
     /**
      * Drops every entry an addon or module filled ([Origin.OTHER]), and every
-     * copy Automix downloaded for analysis alone that playback never read,
+     * copy the version aligner downloaded to measure alone that playback never read,
      * except the ones belonging to [keep] — the tracks around the playhead,
      * whose bytes are still being read, seeked through and analysed.
      *
@@ -1096,7 +1029,7 @@ object AudioCache {
     /** Set once a non-analysis request — the player or its read-ahead — has read this entry. */
     private const val META_PLAYBACK = "bc_playback"
 
-    /** Set on an entry Automix's analysis-only YouTube Opus fetch filled. */
+    /** Set on an entry the version aligner's measure-only YouTube Opus fetch filled. */
     private const val META_ANALYSIS = "bc_analysis"
 
     /** Set once the player has played the track from this entry. */
@@ -1366,7 +1299,7 @@ object AudioCache {
      * The next track's preparation is deliberately not cancellable — a search
      * already in flight is worth finishing. That makes it worth knowing
      * whether one is already in flight: the queue changes several times a
-     * minute (a flow top-up, an Automix plan, a reorder), and each change
+     * minute (a flow top-up, a crossfade, a reorder), and each change
      * used to start the patient search again for the same track. Five
      * searches for one track in one minute, each asking every source and
      * waiting for all of them, is where the addon traffic, the hundred-odd
@@ -1381,7 +1314,7 @@ object AudioCache {
      * Answers already given, and when they were given.
      *
      * The map above dedupes a preparation while it is *running*. A queue
-     * that changes several times a minute — a flow top-up, an Automix plan, a
+     * that changes several times a minute — a flow top-up, a crossfade, a
      * reorder — changed it again after the answer had landed, and the patient
      * search started from scratch: three searches for one track in seven
      * seconds, each one asking every source and waiting for all of them, each
@@ -1531,11 +1464,7 @@ object AudioCache {
         // nothing else, so its id list is separate. The track chosen for the
         // byte pass below is not: an addon track is worth warming just as much,
         // and nothing used to choose one. A queue made only of source-backed
-        // tracks got no read-ahead at all, which left
-        // [com.music.bitchord.playback.smart.TrackAnalyzer] with no bytes to
-        // read for the incoming side and AutoMix planning from nothing — the
-        // "it became the old engine" report, which was really "there is
-        // nothing to analyse here".
+        // tracks got no read-ahead at all, so every one of them started cold.
         val videoIds = mediaIds.filter { SourceRegistry.parseTrackKey(it) == null }
             // A track already on disk needs no reading ahead: warming one
             // would spend mobile data fetching a second copy of a file the
@@ -1649,7 +1578,7 @@ object AudioCache {
                         //
                         // [prefetchQueue] cancels this job whenever the queue
                         // changes — and the queue changes constantly: a Flow
-                        // top-up, an Automix plan, a reorder. Every one of those
+                        // top-up, a crossfade, a reorder. Every one of those
                         // cancelled the search that was about to prepare the
                         // next track, which is why the log said
                         // "next-track preparation failed … StandaloneCoroutine
@@ -2078,7 +2007,7 @@ object AudioCache {
      * How many head fetches are in the air for each video id.
      *
      * A count rather than a set, because a forced round — the one the
-     * Automix panel asks for — is allowed to run beside a round the tick
+     * version swap asks for — is allowed to run beside a round the tick
      * already started. With a set, the first round to finish would take the
      * flag with it and the second would be left running unguarded: the
      * aligner would then read a half-written head as a finished one.
@@ -2273,7 +2202,7 @@ object AudioCache {
         if (isCatalogueRow(videoId)) {
             uri
         } else {
-            AutomixAnalysisSource.opusUri(videoId)
+            OpusCopySource.opusUri(videoId)
         }
 
     /**
@@ -2468,32 +2397,11 @@ object AudioCache {
      * How many analysis fetches are in the air for each track.
      *
      * A count rather than a set, because a forced round — the one the
-     * Automix panel asks for — is allowed to run beside a round the tick
+     * version swap asks for — is allowed to run beside a round the tick
      * already started. With a set, the first round to finish would take the
      * flag with it and the second would be left running unguarded.
      */
     private val analysisInFlight = ConcurrentHashMap<String, Int>()
-
-    /**
-     * How far the analysis fetch for [uri] has got, 0..1.
-     *
-     * Zero when nothing has been asked for yet, and one when the bytes the
-     * analyser asked for are all on disk. A small positive number while the
-     * bytes are still coming and none have landed yet, so that "fetching" and
-     * "nothing has been asked for" do not look the same.
-     *
-     * Asked of the *analyser's own* key, which is where the fetch is written.
-     * The player's key was asked about before, and it answered for a fetch
-     * that was landing somewhere else entirely — so a source-backed track,
-     * whose copy lives under `#analysis`, reported no progress at all while
-     * its own bytes were on their way.
-     */
-    fun analysisProgressOf(uri: Uri): Float {
-        val key = analysisKeyFor(uri) ?: return 0f
-        val fraction = analysisProgress[key] ?: 0f
-        if (fraction > 0f) return fraction
-        return if ((analysisInFlight[key] ?: 0) > 0) 0.02f else 0f
-    }
 
     /** Claims an analysis fetch for [key]. */
     private fun beginAnalysisFetch(key: String) {
@@ -2633,9 +2541,9 @@ object AudioCache {
     suspend fun awaitAnalysisHead(uri: Uri, timeoutMs: Long = 20_000L): Boolean {
         if (!::cache.isInitialized) return false
         // The head is a YouTube copy, fetched under the analysis-only marker —
-        // see [AutomixAnalysisSource]. It is read to measure the two versions
+        // see [OpusCopySource]. It is read to measure the two versions
         // against each other, not to be played, so the YouTube *source* switch
-        // does not reach it. What does stop it is the listener's own Automix
+        // does not reach it. What does stop it is the listener's own version-alignment
         // switch, which is read where the work is queued.
         if (!SourceRegistry.youtubeAnalysisEnabled()) return false
         val videoId = uri.getQueryParameter("v") ?: return false
@@ -2645,7 +2553,7 @@ object AudioCache {
         // spend the whole deadline on a request that cannot be answered.
         if (isCatalogueRow(videoId)) return false
         if (alignmentHeadComplete(videoId)) return true
-        val opus = Uri.parse(AutomixAnalysisSource.opusUri(videoId))
+        val opus = Uri.parse(OpusCopySource.opusUri(videoId))
         // A previous round that wrote nothing would otherwise block retries
         // for the rest of the session.
         if (headRoundsInFlight(videoId) == 0) {
@@ -2712,7 +2620,7 @@ object AudioCache {
      */
     private fun alignmentPrefixBytes(videoId: String): Long {
         val watch = Uri.parse("bitchord://watch?v=$videoId")
-        val opus = Uri.parse(AutomixAnalysisSource.opusUri(videoId))
+        val opus = Uri.parse(OpusCopySource.opusUri(videoId))
         val renditions = renditionsOf(watch)
         val sameSource = renditions
             .filterNot { isAltKey(it.key) }
@@ -2729,7 +2637,7 @@ object AudioCache {
      * Asks for the opening the analyser reads, for [uri].
      *
      * [force] is the listener asking for it *now*, rather than the tick
-     * noticing that it is needed: the Automix panel opening is the moment
+     * noticing that it is needed: a version swap starting is the moment
      * the bytes have to be on their way, and the one-shot guard below is
      * there to stop a 250 ms tick from queueing the same fetch four times a
      * second — not to refuse the listener's own request. A forced round
@@ -2765,15 +2673,15 @@ object AudioCache {
             return
         }
         // The head is a YouTube copy, fetched under the analysis-only marker —
-        // see [AutomixAnalysisSource] — and read to measure a tempo rather
+        // see [OpusCopySource] — and read to measure a tempo rather
         // than to be played. The YouTube *source* switch is about what the
         // listener hears, so it does not reach this: refusing here is what
-        // left every Automix panel sitting on "Waiting for analysis" for a
+        // left every version swap sitting on "Waiting for analysis" for a
         // listener who had YouTube switched off, with the one fetch that
         // could have answered it turned away by that very switch.
         //
-        // What does stop it is the listener's own Automix switch, which is
-        // read where the work is queued — see [TrackAnalyzer].
+        // What does stop it is the listener's own version-alignment switch, which is
+        // read where the work is queued.
         //
         // A row with no YouTube id behind it is not YouTube's to reach: the
         // sources are asked for it by name, and the switch that matters is
@@ -2851,7 +2759,7 @@ object AudioCache {
                         cacheKey = key,
                         // Do not inherit a lossless StreamChoice from
                         // playback. The base key is reserved for the lightweight
-                        // YouTube Opus copy used by Automix analysis.
+                        // YouTube Opus copy used by the version aligner.
                         uri = copy,
                         position = 0,
                         length = want,
@@ -2970,7 +2878,7 @@ object AudioCache {
         // Only a local file and a platform document are refused. The app's own
         // `bitchord://` addresses are how an addon-served track is reached,
         // and refusing them left every such track on "Waiting for analysis".
-        if (!AutomixAnalysisSource.schemeIsFetchable(uri.scheme)) return
+        if (!OpusCopySource.schemeIsFetchable(uri.scheme)) return
         // The copy, when there is one. The bytes the analyser wants come from
         // the cheap transcode under its own key, not from the master the
         // player is streaming — the master is what made this measurement cost
@@ -3045,7 +2953,7 @@ object AudioCache {
                 //
                 // The *size* asked for is a window either way. A forced round
                 // used to pull the whole track, up to sixteen megabytes of it,
-                // and that is what "putting the entire song in automix" was:
+                // and that is what "putting the entire song in the analyser" was:
                 // the phone fetching the song a second time for the sake of a
                 // measurement, on the same link the listener was hearing it
                 // over. What the analyser reads is the opening (here) and the
@@ -3117,279 +3025,18 @@ object AudioCache {
     }
 
     /**
-     * Seconds of a track's ending whose bytes have been asked for, per track.
-     *
-     * A size rather than a flag for the reason [analysisOpenings] is one, and
-     * keyed the same way — by video id for a YouTube-backed track, by cache key
-     * for a source-backed one.
-     */
-    private val analysisTails = ConcurrentHashMap<String, Double>()
-
-    /** Tracks with a tail fetch in the air, so a 250 ms tick asks once. */
-    private val analysisTailsInFlight = ConcurrentHashMap.newKeySet<String>()
-
-    /**
-     * How many bytes a tail window of [durationSeconds] is, for a stream whose
-     * whole length is [total].
-     *
-     * The mirror of [analysisOpeningBytes], and it has to be: the analyser's
-     * gate measures against this number and the fetch sizes itself by it, so the
-     * two disagreeing is a fetch of one window and a pass that refuses another.
-     *
-     * Zero when either end of the ratio is missing. The tail is addressed
-     * *backwards* from the stream's own length, so unlike the opening there is
-     * no safe assumption to fall back on — a guessed length addresses a guess.
-     */
-    fun analysisTailBytes(total: Long, durationSeconds: Double): Long {
-        val seconds = durationSeconds.takeIf { it.isFinite() && it > 0.0 } ?: return 0L
-        if (total <= 0L) return 0L
-        return (ANALYSIS_TAIL_SECONDS * (total / seconds) * ANALYSIS_OPENING_MARGIN).toLong()
-            .coerceAtLeast(PRELOAD_BYTES)
-            .coerceAtMost(minOf(total, MAX_ANALYSIS_TAIL_BYTES))
-    }
-
-    /**
-     * How many bytes of [rendition]'s **ending** are on disk, counted back
-     * [tailBytes] from the stream's own length.
-     *
-     * [Rendition.cachedPrefix] cannot answer this: it counts forward from byte
-     * zero, and the whole point of the tail is that it is the region a streamed
-     * track does not have yet. Contiguous from the tail's own start, not a sum
-     * over the span — a region with a hole in it is what the decoder stops at,
-     * so that is what the analyser's gate has to count.
-     */
-    fun cachedTailBytes(rendition: Rendition, tailBytes: Long): Long {
-        if (!::cache.isInitialized || rendition.contentLength <= 0L || tailBytes <= 0L) return 0L
-        val span = minOf(tailBytes, rendition.contentLength)
-        val position = rendition.contentLength - span
-        return runCatching { cache.getCachedLength(rendition.key, position, span) }
-            .getOrDefault(0L)
-            .coerceAtLeast(0L)
-    }
-
-    /**
-     * Asks for the end of a track's stream, for the analyser's tail pass.
-     *
-     * ## Why nothing else fetches this
-     *
-     * Every other writer works forwards from the beginning: read-ahead fetches
-     * the opening, the player fetches whatever it is about to play, and the
-     * analysis head round fetches the opening too. The end of a streamed track
-     * is therefore a region *nobody* downloads until playback has read its way
-     * there — which is the track's own play time late, and exactly when the
-     * transition it was meant to inform is due.
-     *
-     * The whole-track pass is the other way to get the same evidence, and it
-     * needs every byte the track will ever have on disk at once — which is why
-     * nothing asks for the whole file any more. A substituted lossless copy is
-     * thirty or forty megabytes, and fetching that for the sake of a
-     * measurement is what turned opening the Automix panel into a
-     * forty-megabyte download on the listener's own data. The tail is
-     * addressed from the end and costs a window ([ANALYSIS_TAIL_SECONDS]), so a
-     * lossless copy costs a fifth of a megabyte a second instead of the whole
-     * file.
-     *
-     * ## When it is asked for
-     *
-     * Only for the track that is *playing*: [com.music.bitchord.playback.smart.TrackAnalyzer]
-     * requests it from the outgoing side of the pair, because the outgoing side
-     * is the one whose exit is read. The arriving side needs its own opening,
-     * which the head round already fetches.
-     *
-     * A no-op without a duration — see [analysisTailBytes] — and once per track
-     * per session otherwise, with the guard cleared when a round comes back with
-     * the tail still missing so a failed fetch is retried rather than written
-     * off.
-     */
-    fun requestAnalysisTail(uri: Uri, durationSeconds: Double = 0.0, force: Boolean = false) {
-        if (!::cache.isInitialized || upstreamFactory == null) return
-        val seconds = durationSeconds.takeIf { it.isFinite() && it > 0.0 } ?: return
-        val videoId = runCatching { uri.getQueryParameter("v") }.getOrNull()
-        if (videoId == null) {
-            requestSourceAnalysisTail(uri, seconds, force)
-            return
-        }
-        if (!isCatalogueRow(videoId) && !SourceRegistry.youtubeAnalysisEnabled()) return
-        if (!force && analysisTails[videoId] != null) return
-        if (!force && !analysisTailsInFlight.add(videoId)) return
-        if (force) analysisTailsInFlight.add(videoId)
-        // One writer per entry. The head round claims the same video id, and two
-        // writers on one key is how a half-written entry gets spliced from two
-        // encodings — see [analysisHeadSize]. A refused claim is not a failure:
-        // the next tick asks again, and by then the entry is free. Claimed
-        // *before* the track is marked as asked for, so a refusal does not leave
-        // a guard behind that says the tail was fetched when it never was.
-        if (!beginHeadRound(videoId, force)) {
-            analysisTailsInFlight.remove(videoId)
-            return
-        }
-        // The analyser's own key, as the head round uses: the tail is the
-        // other end of the same recording and belongs beside the head rather
-        // than in the player's file.
-        val key = analysisKeyOfVideo(videoId)
-        // The copy the tail is read from — see [analysisCopyFor]. For a
-        // catalogue row this is the row's own address: the ending of the
-        // recording the sources serve, fetched from the same server the head
-        // came from.
-        val copy = analysisCopyFor(uri, videoId)
-        scope.launch {
-            try {
-                // The copy's *own* length, measured from the stream the copy
-                // is fetched from. The player's stream is a different encoding
-                // of the same recording and a different number of bytes, and a
-                // tail window addressed against the wrong total lands in the
-                // wrong place — which is a lane drawn over the wrong music.
-                //
-                // The head round has usually measured it already and left the
-                // answer on the cache, so this is a read rather than a request
-                // most of the time.
-                var total = ContentMetadata.getContentLength(cache.getContentMetadata(key)).coerceAtLeast(0L)
-                if (total <= 0L) total = measureUpstream(copy)
-                val want = analysisTailBytes(total, seconds)
-                if (total <= 0L || want <= 0L) {
-                    // Re-armed: an unknown length is a fact about the network
-                    // rather than about this round, and the next tick can ask
-                    // again. The in-flight guard keeps that from becoming four
-                    // requests a second.
-                    analysisTails.remove(videoId)
-                    TrackLog.d(TAG, "analysis tail for $videoId not asked for: length unknown", videoId)
-                    return@launch
-                }
-                recordContentLength(key, total)
-                val position = (total - want).coerceAtLeast(0L)
-                val length = total - position
-                TrackLog.d(TAG, "analysis tail round for $videoId: total=$total tail=[$position, $total)", videoId)
-                fetch(
-                    cacheKey = key,
-                    uri = copy,
-                    position = position,
-                    length = length,
-                    pinKey = true,
-                )
-                analysisTails[videoId] = seconds
-                val rendition = renditionsOf(uri).firstOrNull { it.key == key }
-                val held = rendition?.let { cachedTailBytes(it, want) } ?: 0L
-                if (held in 1 until want) {
-                    // Re-armed when the round made *progress* and still came up
-                    // short: the entry was free, the bytes were coming, and the
-                    // rest is worth asking for again. Not re-armed when nothing
-                    // landed at all — that is the entry being held by the player,
-                    // and playback is filling this very region as it goes, so the
-                    // tick will find the bytes on disk without another fetch. Not
-                    // re-arming it is also what keeps a failing network from
-                    // becoming four fetch attempts a second.
-                    analysisTails.remove(videoId)
-                }
-            } finally {
-                endHeadRound(videoId)
-                analysisTailsInFlight.remove(videoId)
-            }
-        }
-    }
-
-    /**
-     * The source-backed half of [requestAnalysisTail]: an addon-served track has
-     * no YouTube copy, so the tail comes off the stream the track itself plays
-     * from, under the key that stream resolves to.
-     */
-    private fun requestSourceAnalysisTail(uri: Uri, seconds: Double, force: Boolean) {
-        if (!AutomixAnalysisSource.schemeIsFetchable(uri.scheme)) return
-        // The copy, when there is one: the ending of a 96kHz master is thirty
-        // seconds of 16.8MB, and pulling that off the same link the player is
-        // streaming on is what the stutter was made of.
-        var analysis = analysisSourceOf(uri)
-        // The analyser's own key, exactly as the YouTube half uses. The
-        // player's entry is never written to: the tail is measured from it, and
-        // a file the player is writing is a file the analyser cannot read.
-        var key = analysis?.key ?: analysisKeyFor(uri) ?: cacheKeyOf(uri)
-        var source = analysis?.uri ?: uri
-        var headers = analysis?.headers ?: emptyMap()
-        var total = ContentMetadata.getContentLength(cache.getContentMetadata(key)).coerceAtLeast(0L)
-        if (total <= 0L) {
-            // Addressable only from the end, and the end is a number we do not
-            // have. Nothing is lost by waiting: the head round records the
-            // length from the stream itself, and the next tick then sizes this
-            // properly — see [recordContentLength].
-            TrackLog.d(TAG, "analysis tail for $key not asked for: length unknown", key)
-            return
-        }
-        val want = analysisTailBytes(total, seconds)
-        if (want <= 0L) return
-        val position = (total - want).coerceAtLeast(0L)
-        val length = total - position
-        val rendition = renditionsOf(uri).firstOrNull { it.key == key }
-        if (rendition != null && cachedTailBytes(rendition, want) >= want && !force) return
-        if (!force && analysisTails[key] != null) return
-        if (!force && !analysisTailsInFlight.add(key)) return
-        analysisTails[key] = seconds
-        if (force) analysisTailsInFlight.add(key)
-        scope.launch {
-            try {
-                // The cheap copy, made here as well as by the head round: the
-                // tail is the one window nothing else fetches, and a track
-                // whose head round has not run yet would otherwise have its
-                // ending pulled off the master — the very cost the copy
-                // exists to avoid.
-                if (analysis == null && analysisKeyOf(uri) != null) {
-                    runCatching {
-                        ensureAnalysisCopy(uri, SourceResolver.targetIn(uri), seconds)
-                    }.onFailure { error ->
-                        if (error is kotlinx.coroutines.CancellationException) throw error
-                        TrackLog.d(TAG, "analysis copy failed for $uri: ${error.message}", about = mediaIdIn(uri))
-                    }
-                    analysisSourceOf(uri)?.let { copy ->
-                        analysis = copy
-                        key = copy.key
-                        source = copy.uri
-                        headers = copy.headers
-                        total = ContentMetadata.getContentLength(cache.getContentMetadata(key)).coerceAtLeast(0L)
-                    }
-                }
-                if (total <= 0L) {
-                    analysisTails.remove(key)
-                    TrackLog.d(TAG, "analysis tail for $key not asked for: length unknown", key)
-                    return@launch
-                }
-                val window = analysisTailBytes(total, seconds)
-                if (window <= 0L) return@launch
-                val from = (total - window).coerceAtLeast(0L)
-                TrackLog.d(TAG, "analysis tail round for $key: total=$total tail=[$from, $total)", key)
-                // Pinned, as the source-backed head round pins its own key: the
-                // write must land in the entry the analyser will read, and the
-                // key factory answers partly from a global substitution setting
-                // that can change between the two.
-                fetch(key, source, from, total - from, pinKey = true, headers = headers)
-                // Marked as the analyser's own, so the copy is dropped when the
-                // episode is done with it rather than living on the device.
-                if (key == analysisKeyOfPlain(uri)) tagPlainAnalysisCopy(key, uri)
-                val held = renditionsOf(uri).firstOrNull { it.key == key }
-                    ?.let { cachedTailBytes(it, window) } ?: 0L
-                // Re-armed on progress, not on any shortfall; see the YouTube
-                // half of this pair for the reasoning.
-                if (held in 1 until window) analysisTails.remove(key)
-            } finally {
-                analysisTailsInFlight.remove(key)
-            }
-        }
-    }
-
-    /**
      * How much of a track's **opening** to pull for the analyzer, decided once
      * from the stream's real size and the track's own runtime.
      *
      * It used to be the whole track — the bound was sixteen megabytes, which is
      * every byte of an ordinary streaming track and rather more of a lossless
-     * one. That is what "putting the entire song in automix" was: the phone
+     * one. That is what "putting the entire song in the analyser" was: the phone
      * fetched the song a second time, for the sake of a measurement, on the
      * same link the listener was hearing it over — and then kept the copy,
      * because nothing marked it as the analyser's.
      *
-     * What the analyser reads is a window: twelve seconds of the opening for
-     * the head pass, and thirty seconds of the ending for the tail pass (see
-     * [analysisTailBytes]). Both are addressed at the end they belong to, and
-     * neither is the whole file. The whole-track pass still runs — on a copy
-     * that is already whole, which is the case for a file on the device and for
-     * a track the player has streamed to its end.
+     * What the version aligner reads is a window: twelve seconds of the
+     * opening, never the whole file.
      */
     private fun analysisHeadSize(total: Long, durationSeconds: Double): Long {
         val seconds = durationSeconds.takeIf { it.isFinite() && it > 0.0 }
@@ -3467,7 +3114,7 @@ object AudioCache {
         // analyser believes it too — the copy reads as complete — and the
         // whole-track pass decodes twelve seconds of a three-and-a-half-minute
         // recording and refuses the result: "decoded 12.0s of a 221.0s
-        // (container — cached with holes?)". That is the "Automix analysis
+        // (container — cached with holes?)". That is the "analysis
         // refused" report, and it was a length that lied rather than a file
         // that was broken.
         if (recorded >= total) return
@@ -3533,7 +3180,7 @@ object AudioCache {
     }
 
     /**
-     * One rendition of a recording, as Automix's analyzer sees it.
+     * One rendition of a recording, as the version aligner sees it.
      *
      * [key] is a cache key, not a URI: the point of this type is to name a
      * rendition the *player* is not using, which no URI in hand refers to.
@@ -3557,7 +3204,7 @@ object AudioCache {
      * lightest complete rendition is the one that was available earliest.
      *
      * Callers must still check the durations agree before treating two
-     * renditions as interchangeable — see [TrackAnalyzer]. A `#alt` entry comes
+     * renditions as interchangeable. A `#alt` entry comes
      * from a different source and can be a different cut of the same song,
      * where a shared beat grid would put every anchor seconds off.
      */
@@ -3568,21 +3215,6 @@ object AudioCache {
         return renditionKeysFor(videoId)
             .mapNotNull(::renditionFor)
             .sortedBy { it.contentLength }
-    }
-
-    /**
-     * The analyser's own rendition of [uri]'s recording, or null when it has
-     * none on disk yet.
-     *
-     * The copy the analyser reads: written by the analysis rounds and by
-     * nothing else, so it can be decoded while the player is streaming the
-     * same recording out of another entry entirely. That separation is the
-     * whole of the fix for a panel that sat on "Waiting for analysis" for
-     * every track the player was holding the file of.
-     */
-    fun analysisRenditionOf(uri: Uri): Rendition? {
-        val key = analysisKeyFor(uri) ?: return null
-        return renditionFor(key)
     }
 
     /**
@@ -3705,9 +3337,9 @@ object AudioCache {
         override fun createDataSource(): DataSource = object : DataSource {
             override fun addTransferListener(transferListener: TransferListener) {}
             override fun open(dataSpec: DataSpec): Long =
-                throw IOException("Automix analysis reads only cached bytes; no upstream is wired up")
+                throw IOException("version alignment reads only cached bytes; no upstream is wired up")
             override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-                throw IOException("Automix analysis reads only cached bytes; no upstream is wired up")
+                throw IOException("version alignment reads only cached bytes; no upstream is wired up")
             override fun getUri(): Uri? = null
             override fun close() {}
         }
@@ -3850,7 +3482,7 @@ object AudioCache {
      * rendition the read-ahead was fetching a megabyte that could never be
      * measured — and the analyser then waited, tick after tick, for a few more
      * megabytes that only arrived once the whole-file fill caught up (or once
-     * the track itself started playing). That is the "Automix takes forever to
+     * the track itself started playing). That is the "analysis takes forever to
      * load with addons and YouTube off" report, and it is a units mistake
      * rather than a missing fetch.
      *
@@ -3893,15 +3525,8 @@ object AudioCache {
      * Fills the cache entry for a source-backed track before the player reaches
      * it — the addon counterpart of the YouTube read-ahead above.
      *
-     * This exists for AutoMix, not for start latency. The analyzer reads a
-     * track's own cached copy when YouTube is switched off (see
-     * [com.music.bitchord.playback.smart.TrackAnalyzer]), and a copy that is
-     * still filling in cannot answer the whole-track pass: the rendition is not
-     * complete until the player itself has read the last byte, which is exactly
-     * when the mix-out it was meant to describe is already due. Nothing warmed
-     * source-backed tracks at all, so a queue served only by addons reached
-     * every transition with no analysis on either side and fell back to the
-     * plain fade — the reported "AutoMix became v1".
+     * Nothing used to warm source-backed tracks at all, so a queue served only
+     * by addons reached every track cold.
      *
      * The opening goes first, because that is all a head pass needs and it is
      * what makes the track start instantly when it is reached — and it is sized
@@ -3939,22 +3564,6 @@ object AudioCache {
         // was unknown for exactly the seconds it was trying to read it.
         val total = contentLengthOf(uri).takeIf { it > 0L } ?: measureUpstream(uri)
         if (total > 0L) recordContentLength(key, total)
-
-        // The analyser's own copy: the same recording at the cheap tier, under
-        // its own key.
-        //
-        // It used to be the opening of the *master's* entry — twelve seconds
-        // of it, which is 6.7MB of a 96kHz ALAC and took half a minute to
-        // arrive on the very link the player was streaming that track over.
-        // The copy is a fifteenth of that, and it is a different file, so the
-        // two no longer compete for one cache entry.
-        runCatching { ensureAnalysisCopy(uri, target, durationSeconds) }
-            .onFailure { error ->
-                // A cancellation here is the queue moving on, not the copy
-                // failing.
-                if (error is kotlinx.coroutines.CancellationException) return@onFailure
-                TrackLog.d(TAG, "analysis copy for $mediaId failed: ${error.message}", about = mediaId)
-            }
 
         if (pendingQueue.firstOrNull() != mediaId) return
         // The rest of the file waits for the queue to settle: it is a guess

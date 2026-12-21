@@ -85,15 +85,10 @@ internal fun DesktopSettingsHost(
                 listState = listState,
                 autoplay = settings.autoplay,
                 onAutoplayChange = onAutoplayChange,
-                automix = settings.automix,
-                onAutomixChange = {
-                    settings.automix = it
-                    persistence.saveBoolean("automix", it)
-                },
-                automixPerformance = settings.automixPerformance,
-                onAutomixPerformanceChange = {
-                    settings.automixPerformance = it
-                    persistence.saveString("automix_performance", it.name)
+                crossfadeMode = settings.crossfadeMode,
+                onCrossfadeModeChange = {
+                    settings.crossfadeMode = it
+                    persistence.saveString("crossfade_mode", it.name)
                 },
                 shuffle = settings.shuffle,
                 onShuffleChange = onShuffleChange,

@@ -105,6 +105,12 @@ internal object CoversAhead {
         }
     }
 
+    /** The covers queue rows draw, as they ask for them; returns when they are on disk. */
+    suspend fun queueRows(context: Context, songs: List<com.music.bitchord.data.model.Song>) {
+        val urls = songs.mapNotNull { it.thumbnailUrl?.takeIf { url -> url.startsWith("http") } }.distinct()
+        store(context.applicationContext, urls, AT_ONCE)
+    }
+
     private suspend fun store(app: Context, urls: List<String>, atOnce: Int) = coroutineScope {
         val loader = SingletonImageLoader.get(app)
         val turns = Semaphore(atOnce)

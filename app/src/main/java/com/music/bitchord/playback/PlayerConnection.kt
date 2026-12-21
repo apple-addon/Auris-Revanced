@@ -841,7 +841,7 @@ val MediaItem.isVideoOrigin: Boolean
  *
  * The distinction that matters everywhere: a music-video row that has been
  * converted to an audio-only stream is still video-origin, but it is audio, and
- * Automix can analyse, cue and blend it like any other audio. Only an item
+ * it crossfades like any other audio. Only an item
  * that actually plays video is excluded.
  */
 val MediaItem.isVideo: Boolean
@@ -901,7 +901,7 @@ private fun Song.matchQuery(): String = buildString {
     // falls back to titles. See [TrackMatcher.score].
     isrc?.trim()?.takeIf { it.isNotEmpty() }?.let { append("&i=").append(Uri.encode(it)) }
     // `m` controls source routing, not player policy. A converted catalogue
-    // track keeps [isVideoOrigin] for AutoMix, but is intentionally audio here
+    // track keeps [isVideoOrigin] for playback policy, but is intentionally audio here
     // so the normal source-quality upgrade path can improve it.
     if (isVideo) append("&m=1")
 }
@@ -1329,15 +1329,8 @@ internal fun queueStartIndex(requestedIndex: Int, itemCount: Int, shuffled: Bool
 
 /**
  * How long a skip's fade-out can keep the session on the old track: half the
- * manual track-change fade (TransportFades ramps down for half, then skips),
- * plus room for the session's report to cross over. Zero with no fade.
+ * skip fade (TransportFades ramps down for half, then skips), plus room for
+ * the session's report to cross over. Zero with no fade.
  */
-private fun manualSkipFadeHoldMs(): Long {
-    val s = com.music.bitchord.data.settings.AppSettings.audiophileAudioState.value.crossfadeFadeGapless
-    val total = when (s.manualTrackChangeFading) {
-        com.music.bitchord.ui.audiophile.ManualTrackChangeFading.NO_FADING -> 0
-        com.music.bitchord.ui.audiophile.ManualTrackChangeFading.SHORT_CROSSFADE -> s.shortManualCrossfadeLengthMs
-        com.music.bitchord.ui.audiophile.ManualTrackChangeFading.CROSSFADE -> s.crossfadeLengthMs
-    }
-    return if (total <= 0) 0L else total / 2L + 400L
-}
+private fun manualSkipFadeHoldMs(): Long =
+    if (!TransportFades.heard()) 0L else TransportFades.SKIP_FADE_MS / 2L + 400L

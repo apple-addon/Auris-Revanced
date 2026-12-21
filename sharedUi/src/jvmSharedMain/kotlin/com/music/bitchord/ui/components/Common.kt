@@ -59,6 +59,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.foundation.shape.CircleShape
@@ -328,6 +329,8 @@ fun SongRow(
      * repeat the same cover — an album's own track listing.
      */
     trackNumber: Int? = null,
+    /** A chart's position, shown between the artwork and the title. */
+    chartPosition: Int? = null,
     /**
      * The artist line, and the track number when there is one.
      *
@@ -408,6 +411,7 @@ fun SongRow(
             onMore = onMore ?: onLongPress,
             modifier = modifier,
             trackNumber = trackNumber,
+            chartPosition = chartPosition,
             subtitleColor = subtitleColor,
             downloadedTint = downloadedTint,
             isCurrent = isCurrent,
@@ -471,6 +475,7 @@ fun SongRow(
             onMore = onMore ?: onLongPress,
             modifier = Modifier.background(rowBackground),
             trackNumber = trackNumber,
+            chartPosition = chartPosition,
             subtitleColor = subtitleColor,
             downloadedTint = downloadedTint,
             isCurrent = isCurrent,
@@ -547,6 +552,8 @@ private fun SongRowContent(
     onMore: (() -> Unit)?,
     modifier: Modifier = Modifier,
     trackNumber: Int? = null,
+    /** A chart's position, shown between the artwork and the title. */
+    chartPosition: Int? = null,
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     downloadedTint: Color? = MaterialTheme.colorScheme.primary,
     isCurrent: Boolean = false,
@@ -670,7 +677,23 @@ private fun SongRowContent(
         // A number is followed by the page gutter again, so the gap from the
         // screen edge to the number and from the number to the title match,
         // whatever its digit count.
-        Spacer(Modifier.width(if (trackNumber == null) artGap else PAGE_GUTTER))
+        if (chartPosition != null && trackNumber == null) {
+            // Measured off Apple's chart: 11 dp after the cover, the title
+            // 27 dp on. The empty second line keeps it level with the title.
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.widthIn(min = 27.dp).padding(end = 4.dp)) {
+                Text(
+                    text = "$chartPosition",
+                    style = titleStyle.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                    color = titleColor,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(text = "", style = subtitleStyle, maxLines = 1)
+            }
+        } else {
+            Spacer(Modifier.width(if (trackNumber == null) artGap else PAGE_GUTTER))
+        }
         Column(Modifier.weight(1f)) {
             ExplicitSongTitle(
                 song = song,

@@ -183,7 +183,6 @@
     <string name="blocking">Bloquant</string>
     <string name="crossfade">Fondu enchaîné</string>
     <string name="crossfade_subtitle">Fond une piste dans la suivante</string>
-    <string name="automix">Automix [BÊTA]</string>
     <string name="skip_silence">Ignorer les silences</string>
     <string name="skip_silence_subtitle">Coupe les silences de plus d\'une seconde</string>
     <string name="equalizer">Égaliseur</string>
@@ -584,13 +583,7 @@
     <string name="delete_playlist_confirmation">Supprimer “%1$s” ? Appuyez de nouveau pour confirmer.</string>
     <string name="delete_download_confirmation">Retirer “%1$s” de cet appareil ? Appuyez de nouveau pour confirmer.</string>
     <string name="running">En cours</string>
-    <string name="automix_analysis_status">Automix · cette chanson : %1$s · suivante : %2$s</string>
-    <string name="analysis_complete">analysée</string>
-    <string name="analysis_refining">analysée, affinage…</string>
-    <string name="analysis_in_progress">analyse en cours…</string>
     <string name="waiting">en attente</string>
-    <string name="automix_enabled_subtitle">Chronomètre et mélange chaque transition à partir des morceaux eux-mêmes. Désactivez-le si le téléphone chauffe ou si la lecture saccade.</string>
-    <string name="automix_disabled_subtitle">Chronomètre et mélange les transitions automatiquement, sans curseur. Les performances peuvent varier sur les appareils plus lents.</string>
     <string name="no_lyrics_sources_enabled">Aucune. Les paroles ne seront pas récupérées.</string>
     <string name="song_cache_large_subtitle">Conserve jusqu\'à %1$s d\'audio téléchargé sur le disque. Cela peut occuper une part importante de votre espace libre.</string>
     <string name="song_cache_limit_subtitle">Conserve l\'audio téléchargé sur le disque pour une recherche instantanée et de nouvelles écoutes</string>

@@ -10,7 +10,7 @@ package com.music.bitchord.desktop
  *
  * The clock this replaces kept a single anchor and multiplied everything since it by the current
  * speed: a speed change rescaled the whole song so far and threw the position (and the lyrics
- * with it) seconds out; an Automix ease was never counted; and the previous track's skipped
+ * with it) seconds out; a tempo ease was never counted; and the previous track's skipped
  * silence was carried into the next one.
  *
  * Audio thread only.

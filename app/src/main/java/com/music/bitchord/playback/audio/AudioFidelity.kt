@@ -55,10 +55,8 @@ object AudioFidelity {
          * Whether the app is applying the listener's own volume to the
          * samples.
          *
-         * A bit-perfect route gives up the mixer's gain, so the app has to
-         * put the level back itself — and a gain on the samples is a change
-         * to the samples. The score has to say so, or it would claim a
-         * bit-perfect path while the verdict below it says otherwise.
+         * A bit-perfect route gives up the mixer's gain, so the app puts the
+         * level back itself. The listener's choice: not scored.
          */
         val volumeInSoftware: Boolean = false,
         val sourceRateHz: Int? = null,
@@ -86,7 +84,6 @@ object AudioFidelity {
     private const val NARROW_ENCODING_POINTS = 12
     private const val RESAMPLE_POINTS = 8
     private const val DSD_CONVERSION_POINTS = 6
-    private const val SOFTWARE_VOLUME_POINTS = 4
 
     private const val EQUALIZER_POINTS = 8
 
@@ -122,12 +119,6 @@ object AudioFidelity {
         if (narrowedOutput) {
             deductions += Deduction("Output depth is narrower than the source", NARROW_ENCODING_POINTS)
         }
-        if (inputs.volumeInSoftware) {
-            deductions += Deduction(
-                "Listener's volume applied to the samples",
-                SOFTWARE_VOLUME_POINTS,
-            )
-        }
         if (inputs.dsd) {
             deductions += Deduction("DSD converted to PCM", DSD_CONVERSION_POINTS)
         } else {
@@ -155,6 +146,9 @@ object AudioFidelity {
 
         val lost = deductions.sumOf { it.points }
         val score = (100 - lost).coerceIn(0, 100)
+        // The listener's own volume, and the fades between songs, are theirs to
+        // set and are not scored; the pipeline's Volume line says where the
+        // volume is applied.
         return Assessment(
             score = score,
             grade = gradeOf(score),

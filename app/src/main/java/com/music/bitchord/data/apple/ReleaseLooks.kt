@@ -140,9 +140,15 @@ object ReleaseLooks {
         motionTallPreview: String?,
     ): Look {
         val frame = motionTallPreview
-            ?.takeIf { motionTall != null }
+            // Only while the page's own picture is not known.
+            ?.takeIf { motionTall != null && hero == null }
             ?.replace("/1000x1000bb.", "/1200x1600bb.")
         val editorial = heroIsEditorial && hero != null
+        // A card can move to another clip than its page does (Bollywood Hits:
+        // a black card, a blue page). The page's still is then not the clip's
+        // first frame, and the page waits for its own clip.
+        val otherClip = hero != null && motionTallPreview != null &&
+            hero.substringBeforeLast('/') != motionTallPreview.substringBeforeLast('/')
         return Look(
             heroUrl = if (editorial) hero else frame ?: hero,
             heroIsEditorial = editorial || frame != null,
@@ -151,9 +157,9 @@ object ReleaseLooks {
             // after looking for Apple's colour, so none here means none.
             colourless = pageColour.isNullOrBlank() && hero != null && !editorial && frame == null,
             motionUrl = motion,
-            motionTallUrl = motionTall,
+            motionTallUrl = motionTall.takeUnless { otherClip },
             motionPreviewUrl = motionPreview,
-            motionTallPreviewUrl = motionTallPreview,
+            motionTallPreviewUrl = motionTallPreview.takeUnless { otherClip },
         )
     }
 }

@@ -798,6 +798,21 @@ object AppleCatalogue {
             ApplePlaylistCover.serializer(),
         )
 
+    /**
+     * Apple's audio analysis of up to 50 catalogue songs: beats, bars, the
+     * loudness curve, fades and album position. What the crossfade plans from.
+     */
+    suspend fun audioAnalysis(
+        baseUrl: String,
+        songIds: List<String>,
+    ): Result<com.music.bitchord.playback.AppleAudioAnalysisResponse> =
+        get(
+            baseUrl,
+            listOf("analysis", "songs"),
+            mapOf("ids" to songIds.take(50).joinToString(",")),
+            com.music.bitchord.playback.AppleAudioAnalysisResponse.serializer(),
+        )
+
     /** Apple's role-by-role credits for one recording. */
     suspend fun credits(baseUrl: String, songId: String): Result<AppleCreditsResponse> =
         get(
@@ -1552,6 +1567,10 @@ data class ApplePageMeta(
     @kotlinx.serialization.SerialName("pageBackgroundColor") val pageBackgroundColor: String? = null,
     /** The artwork's unadjusted bgColor, for the header's contrast glow. */
     @kotlinx.serialization.SerialName("artworkBgColor") val artworkBgColor: String? = null,
+    /** The type colour that comes with a moving cover; it decides whether the cover counts as dark. */
+    /** A chart or a Replay: its songs carry their position beside the cover. */
+    @kotlinx.serialization.SerialName("showsPositions") val showsPositions: Boolean = false,
+    @kotlinx.serialization.SerialName("artworkTextColor") val artworkTextColor: String? = null,
     @kotlinx.serialization.SerialName("motionArtworkURL") val motionArtworkURL: String? = null,
     @kotlinx.serialization.SerialName("motionTallURL") val motionTallURL: String? = null,
     @kotlinx.serialization.SerialName("motionPreviewURL") val motionPreviewURL: String? = null,

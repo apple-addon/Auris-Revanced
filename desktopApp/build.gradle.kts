@@ -46,9 +46,9 @@ val desktopModuleIndexUrl = localProperty("MODULE_INDEX_URL")
 /**
  * Whether this build must have the native libraries.
  *
- * A build that quietly drops the Automix analyser, the Windows frame bridge and the media-key
- * library is a build that ships a broken app: the analyser is what the cross-section and the
- * auto-mix need, the frame bridge is what makes the window behave like a Windows window, and the
+ * A build that quietly drops the Windows frame bridge and the media-key
+ * library is a build that ships a broken app: the frame bridge is what makes the window behave
+ * like a Windows window, and the
  * media-key library is what puts the track in the volume flyout. A development build on a
  * machine without the toolchain has no way to run them anyway, so it carries on without them and
  * says so; a release build stops instead.
@@ -84,9 +84,6 @@ dependencies {
 
     // The shared player loads artwork through Coil, as the phone does.
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
-
-    // Automix runs the same two models the Android build does.
-    implementation("com.microsoft.onnxruntime:onnxruntime:1.29.0")
 
     // Decoding, resampling and demuxing for the audio engine.
     implementation("org.bytedeco:javacpp:$javacppVersion")
@@ -153,16 +150,16 @@ java {
     }
 }
 
-/** Builds the Automix analyser from the same C++ the Android app compiles. */
+/** Builds the Windows media-key library. */
 // Per target, because both write the library under the same name and a Windows cross-build
 // otherwise left a `.dll` where the next Linux run looked for its `.so`.
-val analysisNativeDir = layout.buildDirectory.dir("native/$targetOs")
+val mediaKeysNativeDir = layout.buildDirectory.dir("native/$targetOs")
 
-/** The tiny Windows frame bridge is independent of the optional analyser and SMTC libraries. */
+/** The tiny Windows frame bridge is independent of the optional SMTC library. */
 val windowNativeDir = layout.buildDirectory.dir("native-window/$targetOs")
 
 /**
- * Whether this build is producing the analyser for a platform that is not the one running the
+ * Whether this build is producing native libraries for a platform that is not the one running the
  * build.
  */
 val crossBuildingForWindows = targetOs == "windows" && !hostIsWindows
@@ -232,17 +229,16 @@ fun crossCompilerName(): String =
         "x86_64-w64-mingw32-g++"
     }
 
-val buildAnalysisNative by tasks.registering {
+val buildMediaKeysNative by tasks.registering {
     val cmakeSource = project.file("native")
-    val outputDir = analysisNativeDir.get().asFile
+    val outputDir = mediaKeysNativeDir.get().asFile
     val crossing = crossBuildingForWindows
     val toolchain = project.file("native/mingw-w64.cmake")
-    inputs.dir(rootProject.file("native/analyzer"))
-    inputs.dir(rootProject.file("app/src/main/cpp/jni"))
     inputs.dir(project.file("native"))
     inputs.property("target", targetOs)
     outputs.dir(outputDir)
     onlyIf {
+        if (targetOs != "windows") return@onlyIf false
         val cmake = findOnPath("cmake")
         val compilerName = if (crossing) crossCompilerName() else "g++"
         val compiler = targetOs != "windows" || findOnPath(compilerName) != null
@@ -256,7 +252,7 @@ val buildAnalysisNative by tasks.registering {
                 } else {
                     append("$compilerName or Ninja not found")
                 }
-                append(" — the Automix analyser and the media-key library cannot be built.")
+                append(" — the media-key library cannot be built.")
                 if (requireNative) {
                     append(" Install the toolchain and rebuild; a release build must not ship without them.")
                 } else {
@@ -275,12 +271,12 @@ val buildAnalysisNative by tasks.registering {
         val javaHome = System.getProperty("java.home")
         val compiler = if (targetOs == "windows") {
             findOnPath(if (crossing) crossCompilerName() else "g++")
-                ?: error("the Windows C++ compiler disappeared while building the analyser")
+                ?: error("the Windows C++ compiler disappeared while building the media-key library")
         } else {
             null
         }
         val ninja = if (targetOs == "windows") {
-            findOnPath("ninja") ?: error("Ninja disappeared while building the analyser")
+            findOnPath("ninja") ?: error("Ninja disappeared while building the media-key library")
         } else {
             null
         }
@@ -314,7 +310,7 @@ val buildAnalysisNative by tasks.registering {
 }
 
 /**
- * Builds the Win32/DWM frame bridge even when the much larger analyser build is skipped during a
+ * Builds the Win32/DWM frame bridge even when the media-key build is skipped during a
  * desktop UI run. It is intentionally absent from Linux builds, whose window manager remains the
  * sole owner of decoration and behaviour.
  */
@@ -379,35 +375,24 @@ val buildWindowNative by tasks.registering {
 /**
  * Checks that the native libraries the app loads by name are actually there.
  *
- * The analyser, the Windows frame bridge and the Windows media-key library are each loaded with a
- * name and nothing else: a missing one is a crash in the middle of the app — no cross-section, no
+ * The Windows frame bridge and the Windows media-key library are each loaded with a
+ * name and nothing else: a missing one is a crash in the middle of the app — no
  * snap layouts, no track in the volume flyout — rather than a build error. A release build finds
  * out here, before the packages are cut, instead of a user finding out at runtime.
  */
 val verifyNativeLibraries by tasks.registering {
     group = "verification"
     description = "Fails when a native library the app loads by name is missing."
-    dependsOn(buildAnalysisNative, buildWindowNative)
+    dependsOn(buildMediaKeysNative, buildWindowNative)
     doLast {
-        val libraryExtension = when (targetOs) {
-            "windows" -> "dll"
-            "linux" -> "so"
-            else -> "dylib"
-        }
         val required = buildList {
-            add(
-                File(
-                    analysisNativeDir.get().asFile,
-                    if (targetOs == "windows") "bitchord_analysis.dll" else "libbitchord_analysis.$libraryExtension",
-                ),
-            )
             if (targetOs == "windows") {
                 add(File(windowNativeDir.get().asFile, "bitchord_window.dll"))
                 // The media keys are the one library that a build can legitimately leave out: the
                 // MinGW headers that carry the WinRT ABI are recent, and the app runs without the
                 // library — it only loses the volume-flyout card and the media keys. A release
                 // build does not accept that.
-                if (requireNative) add(File(analysisNativeDir.get().asFile, "bitchord_smtc.dll"))
+                if (requireNative) add(File(mediaKeysNativeDir.get().asFile, "bitchord_smtc.dll"))
             }
         }
         val missing = required.filterNot { it.isFile }
@@ -425,19 +410,14 @@ val verifyNativeLibraries by tasks.registering {
 }
 
 tasks.named<ProcessResources>("processResources") {
-    dependsOn(buildAnalysisNative, buildWindowNative, verifyNativeLibraries)
-    from(analysisNativeDir) {
+    dependsOn(buildMediaKeysNative, buildWindowNative, verifyNativeLibraries)
+    from(mediaKeysNativeDir) {
         include("*.so", "*.dll", "*.dylib")
         into("native")
     }
     from(windowNativeDir) {
         include("*.dll")
         into("native")
-    }
-    // The Automix models, taken from the Android module rather than copied into this one.
-    from(rootProject.file("app/src/main/assets")) {
-        include("*.onnx")
-        into("models")
     }
 }
 
@@ -535,15 +515,7 @@ val windowsPortableAssemble by tasks.registering {
         }
         check(problems.isEmpty()) { "windowsPortable: " + problems.joinToString("; ") }
 
-        val analyser = File(analysisNativeDir.get().asFile, "bitchord_analysis.dll").isFile
-        logger.lifecycle(
-            if (analyser) {
-                "windowsPortable: verified — Compose runtime, Windows renderer, Windows FFmpeg, Automix analyser."
-            } else {
-                "windowsPortable: verified, but no bitchord_analysis.dll — Automix will not run in this archive. " +
-                    "Rebuild with: nix-shell -p cmake pkgsCross.mingwW64.buildPackages.gcc"
-            },
-        )
+        logger.lifecycle("windowsPortable: verified — Compose runtime, Windows renderer, Windows FFmpeg.")
     }
 }
 

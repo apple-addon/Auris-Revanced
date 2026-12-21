@@ -288,11 +288,11 @@ internal object DesktopDiscordRpc {
     private const val KEY_USERNAME = "discord_username"
     private const val KEY_ENABLED = "discord_rpc_enabled"
 
-    private const val APPLICATION_ID = "1411019391843172514"
+    private const val APPLICATION_ID = "1583854263254388849"
     private const val PROJECT_URL = "https://github.com/kushagrasinghx/BitChord"
     private const val ART_PX = 480
     private const val FALLBACK_ART_URL =
-        "https://i.ibb.co/gbSfY0Gk/b150b390-a106-4236-a0c3-f4fac16acad6.webp"
+        "https://addon-utility.csproject.org/static/appix-presence.png"
     private const val CLIENT_VERSION = "0.0.83"
     private const val CLIENT_BUILD = "352675"
     private const val USER_AGENT =

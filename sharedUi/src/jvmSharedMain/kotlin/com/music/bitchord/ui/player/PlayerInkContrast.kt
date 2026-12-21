@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.runtime.Composable
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -351,6 +354,15 @@ internal val FULL_BLUR_SCRIM_POSITIONS = floatArrayOf(0f, 0.55f, 1f)
 // `lyrics_bg_layer_black_scrim`). The old 34-64 % ramp darkened the lower half
 // past Apple's and left the player looking black.
 internal val FULL_BLUR_SCRIM_ALPHAS = floatArrayOf(0.50f, 0.50f, 0.50f)
+// The same colour's light-mode value.
+private val FULL_BLUR_SCRIM_ALPHAS_DAY = floatArrayOf(0.30f, 0.30f, 0.30f)
+
+internal fun fullBlurScrimAlphas(day: Boolean): FloatArray =
+    if (day) FULL_BLUR_SCRIM_ALPHAS_DAY else FULL_BLUR_SCRIM_ALPHAS
+
+/** Apple's player background follows the app's theme: its scrims are lighter by day. */
+@Composable
+internal fun appleBackdropIsDay(): Boolean = MaterialTheme.colorScheme.background.luminance() >= 0.5f
 
 /** [ArtworkMeshBackdrop]'s scrim, top and bottom of the surface. */
 internal const val MESH_SCRIM_TOP = 0.06f
@@ -372,9 +384,9 @@ internal const val CANVAS_DECK_DIM = 0.5f
  * The full-cover blur's bands under its scrim: each band at the top of its
  * stretch of the gradient for light ink, at the bottom for dark.
  */
-internal fun fullBlurInkSurface(bounds: BandBounds): InkSurface {
+internal fun fullBlurInkSurface(bounds: BandBounds, day: Boolean = false): InkSurface {
     val n = bounds.lightest.size
-    fun at(fraction: Float) = scrimAlphaAt(fraction, FULL_BLUR_SCRIM_POSITIONS, FULL_BLUR_SCRIM_ALPHAS)
+    fun at(fraction: Float) = scrimAlphaAt(fraction, FULL_BLUR_SCRIM_POSITIONS, fullBlurScrimAlphas(day))
     return InkSurface(
         light = IntArray(n) { scrimmed(bounds.lightest[it], at(it.toFloat() / n)) },
         dark = IntArray(n) { scrimmed(bounds.darkest[it], at((it + 1f) / n)) },

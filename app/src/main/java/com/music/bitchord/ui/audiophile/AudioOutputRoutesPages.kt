@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.playback.audio.drivers.OutputDriver
+import com.music.bitchord.ui.audio.audioText
 import com.music.bitchord.ui.audio.components.AudioLeftBarCallout
 import com.music.bitchord.ui.audio.components.AudioSettingNavRow
 
@@ -121,7 +122,7 @@ fun AudioOutputsSettingsPage(
                         {
                             CircleAction(
                                 icon = Icons.Rounded.Add,
-                                description = "Create output profile for ${route.runtimeDeviceName}",
+                                description = audioText("Create output profile for %1\$s", route.runtimeDeviceName.orEmpty()),
                                 onClick = { callbacks.onAddNamedDevice(route.id, route.runtimeDeviceName) },
                             )
                         }
@@ -160,18 +161,18 @@ fun AudioOutputsSettingsPage(
             ?.profiles?.firstOrNull { it.id == profileId }?.name.orEmpty()
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete Profile?") },
+            title = { Text(audioText("Delete Profile?")) },
             text = {
-                Text("$name — The output profile will be removed, the generic output settings will be used instead.")
+                Text(audioText("%1\$s — The output profile will be removed, the generic output settings will be used instead.", name))
             },
             confirmButton = {
                 TextButton(onClick = {
                     callbacks.onRemoveOutputProfile(routeId, profileId)
                     deleteTarget = null
-                }) { Text("Delete") }
+                }) { Text(audioText("Delete")) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { deleteTarget = null }) { Text(audioText("Cancel")) }
             },
         )
     }
@@ -250,7 +251,7 @@ private fun CircleAction(
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
-                contentDescription = description,
+                contentDescription = audioText(description),
                 modifier = Modifier.size(20.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -258,19 +259,20 @@ private fun CircleAction(
     }
 }
 
+@Composable
 private fun activeLine(profile: OutputDeviceProfile): String? {
     if (profile.connectionStatus != OutputConnectionStatus.ACTIVE) return null
     val rate = profile.actualSampleRateHz ?: profile.sampleRateHz.takeIf { it > 0 }
     val format = profile.actualSampleFormat ?: profile.sampleFormat
-    if (rate == null || format == OutputSampleFormat.AUTO) return "Active"
+    if (rate == null || format == OutputSampleFormat.AUTO) return audioText(audioText("Active"))
     val bits = when (format) {
         OutputSampleFormat.PCM_16 -> "16 bit"
         OutputSampleFormat.PCM_24, OutputSampleFormat.PCM_24_PACKED -> "24 bit"
         OutputSampleFormat.PCM_32, OutputSampleFormat.FLOAT_32 -> "32 bit"
         OutputSampleFormat.DSD_NATIVE, OutputSampleFormat.DSD_OVER_PCM -> "1 bit"
-        OutputSampleFormat.AUTO -> return "Active"
+        OutputSampleFormat.AUTO -> return audioText(audioText("Active"))
     }
-    return "Active (${formatSampleRate(rate)} $bits)"
+    return audioText("Active (%1\$s)", "${formatSampleRate(rate)} $bits")
 }
 
 @Composable
@@ -294,7 +296,7 @@ fun AudioOutputRouteSettingsPage(
         item {
             AudiophileRestoreButton(
                 onClick = { callbacks.onRestoreRouteDefaults(route.id) },
-                label = "Restore ${route.id.label} defaults",
+                label = audioText("Restore %1\$s defaults", route.id.label),
             )
         }
     }
@@ -318,7 +320,7 @@ private fun OutputRouteStatusSection(
             )
         } else {
             AudiophileSelectionRow(
-                label = "Use ${outputRouteDriverLabel(route, selectedDriver)}",
+                label = audioText("Use %1\$s", outputRouteDriverLabel(route, selectedDriver)),
                 selected = route.enabled,
                 enabled = route.available,
                 onSelect = { callbacks.onRouteSelected(route.id) },
@@ -372,8 +374,8 @@ private fun NamedDeviceSection(
             value = name,
             onValueChange = callbacks.onNamedDeviceNameChange,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Device name") },
-            supportingText = { Text("Creates an independent profile for a named Bluetooth, USB, or other device.") },
+            label = { Text(audioText("Device name")) },
+            supportingText = { Text(audioText("Creates an independent profile for a named Bluetooth, USB, or other device.")) },
             singleLine = true,
         )
         Button(
@@ -381,7 +383,7 @@ private fun NamedDeviceSection(
             enabled = name.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("+ Named device")
+            Text(audioText("+ Named device"))
         }
     }
 }
@@ -450,7 +452,7 @@ private fun DsdOutputSection(settings: AudiophileAudioState) {
             )
             Text(
                 text = if (bitPerfect || settings.outputDriver == OutputDriver.USB_EXCLUSIVE) {
-                    "SACD ISO: ${dsdOutputMode.label} requested. Unsupported DAC formats fail closed."
+                    audioText("SACD ISO: %1\$s requested. Unsupported DAC formats fail closed.", dsdOutputMode.label)
                 } else {
                     "PCM fallback. Packed DoP/raw DSD requires Bit-perfect or USB Exclusive."
                 },

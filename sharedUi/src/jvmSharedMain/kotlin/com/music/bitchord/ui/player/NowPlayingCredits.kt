@@ -48,7 +48,6 @@ internal fun PortraitCredits(
     modifier: Modifier,
     creditsModifier: Modifier,
     song: Song,
-    isAiTrack: Boolean,
     textGlow: Boolean,
     scrolls: () -> Boolean,
     signedIn: Boolean,
@@ -91,7 +90,7 @@ internal fun PortraitCredits(
             // outgoing one keeps the words it is fading out, rather
             // than reading the new song and changing under its own
             // fade. See [CreditsKey].
-            val creditsKey = CreditsKey(song, isAiTrack)
+            val creditsKey = CreditsKey(song)
             // The newest payload drawn for each set of words, so an
             // outgoing instance fades out what was last on screen rather
             // than the first cut the crossfade happened to key it with.
@@ -169,9 +168,7 @@ internal fun PortraitCredits(
                         onOpenArtist = onOpenArtist,
                         rtl = isRtlText(shown.artist),
                     )
-                    if (drawn.aiTrack ||
-                        shown.genAi != com.music.bitchord.data.model.GenAiDisclosure.NONE
-                    ) {
+                    if (shown.genAi != com.music.bitchord.data.model.GenAiDisclosure.NONE) {
                         // Deliberately a small outline chip rather than a
                         // button: the listener asked for transparency, not
                         // another control competing with the transport.
@@ -243,11 +240,10 @@ internal fun PortraitCredits(
  *
  * Two cuts that share a title and an artist are one key, so switching between
  * them crossfades nothing and leaves the marquee where it was. The key still
- * carries what the credits were drawn from — the song and whether it is known
- * to be AI-generated — so an outgoing instance goes on drawing its own title,
- * artist and badges while it fades.
+ * carries the song the credits were drawn from, so an outgoing instance goes on
+ * drawing its own title, artist and badges while it fades.
  */
-internal class CreditsKey(val song: Song, val aiTrack: Boolean) {
+internal class CreditsKey(val song: Song) {
     override fun equals(other: Any?): Boolean =
         other is CreditsKey && other.song.title == song.title && other.song.artist == song.artist
 
@@ -258,7 +254,7 @@ internal class CreditsKey(val song: Song, val aiTrack: Boolean) {
  * The newest payload drawn for each set of credits words.
  *
  * The crossfade holds on to the first key of each set of words it sees: a cut
- * that shares them (same title and artist, new album link or AI mark) is equal
+ * that shares them (same title and artist, new album link) is equal
  * to it and replaces nothing. So when the words change, the outgoing instance
  * is handed that first key. This keeps the payload last drawn for those words,
  * so the outgoing instance fades out what was actually on screen.

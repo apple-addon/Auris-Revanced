@@ -16,7 +16,7 @@ import com.music.bitchord.data.sources.SourceResolver
 import com.music.bitchord.data.sources.SourceStream
 import com.music.bitchord.data.sources.StreamFormat
 import com.music.bitchord.data.sources.TrackMatcher
-import com.music.bitchord.playback.smart.AutomixAnalysisSource
+import com.music.bitchord.playback.OpusCopySource
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -132,14 +132,14 @@ internal class PlaybackStreamResolver(
         if (dataSpec.uri.getQueryParameter(DIRECT_YOUTUBE_PARAMETER) == "1") {
             return serveOriginalYouTube(dataSpec, videoId, about)
         }
-        // Automix owns a base-cache Opus rendition. It must bypass the
+        // The version aligner's own Opus copy. It must bypass the
         // playback race winner (an addon, a module, or a lossless upgrade)
-        // and resolve directly to YouTube for this analysis-only request.
-        if (AutomixAnalysisSource.requestsYouTubeOpus(
-                dataSpec.uri.getQueryParameter(AutomixAnalysisSource.OPUS_QUERY_PARAMETER),
+        // and resolve directly to YouTube for this measure-only request.
+        if (OpusCopySource.requestsYouTubeOpus(
+                dataSpec.uri.getQueryParameter(OpusCopySource.OPUS_QUERY_PARAMETER),
             )
         ) {
-            return serveAutomixOpus(dataSpec, videoId, about)
+            return serveOpusCopy(dataSpec, videoId, about)
         }
         // An upgraded item carries a marker and its stream has already
         // been found — see [QualityUpgrade]. Answered before anything
@@ -341,28 +341,17 @@ internal class PlaybackStreamResolver(
             .build()
     }
 
-    /** YouTube's Opus for Automix analysis; never what the listener hears. */
-    private fun serveAutomixOpus(dataSpec: DataSpec, videoId: String, about: CoroutineContext): DataSpec {
-        // Analysis reads YouTube's own Opus encoding, and it reads it
-        // under a marker that playback never sends: this URI is built
-        // only by [AutomixAnalysisSource.opusUri], and the queue never
-        // carries it. Nothing here reaches the speaker.
-        //
-        // So the YouTube *source* switch does not reach it either. It
-        // did once, and the consequence was that every Automix panel
-        // opened on "Waiting for analysis" for a listener who had
-        // turned YouTube off — the fetch that could have answered the
-        // panel was refused by the very switch the panel was opened
-        // from underneath. What is left of the switch is what the
-        // listener hears, and this is not what the listener hears.
-        //
-        // [SourceRegistry.youtubeAnalysisEnabled] is the gate now, and
-        // it is about reachability rather than preference; the
-        // listener's own Automix switch is what stops the work being
-        // queued in the first place.
+    /** YouTube's Opus for the version aligner; never what the listener hears. */
+    private fun serveOpusCopy(dataSpec: DataSpec, videoId: String, about: CoroutineContext): DataSpec {
+        // The version aligner reads YouTube's own Opus encoding, under a
+        // marker playback never sends: this URI is built only by
+        // [OpusCopySource.opusUri], and the queue never carries it. Nothing
+        // here reaches the speaker, so the YouTube *source* switch does not
+        // reach it either; [SourceRegistry.youtubeAnalysisEnabled] is about
+        // reachability, not preference.
         if (!SourceRegistry.youtubeAnalysisEnabled()) {
             throw java.io.IOException(
-                "YouTube is not available; automix analysis for $videoId needs its audio",
+                "YouTube is not available; the Opus copy of $videoId needs it",
             )
         }
         NerdStats.recordSource(videoId, "YouTube")
@@ -371,7 +360,7 @@ internal class PlaybackStreamResolver(
                 withTimeout(RESOLVE_TIMEOUT_MS) { StreamResolver.resolve(videoId) }
             }
         } catch (e: TimeoutCancellationException) {
-            throw java.io.IOException("Automix Opus resolution timed out for $videoId", e)
+            throw java.io.IOException("Opus copy resolution timed out for $videoId", e)
         }
         val headers = StreamResolver.mediaHeadersFor(streamUrl)
         return dataSpec.buildUpon()

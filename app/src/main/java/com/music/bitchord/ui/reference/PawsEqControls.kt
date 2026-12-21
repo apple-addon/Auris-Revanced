@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.KeyboardOptions
+import com.music.bitchord.ui.audio.audioText
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -147,6 +148,7 @@ internal fun PawsKnob(
     /** True while a finger is turning it. */
     onHeld: ((Boolean) -> Unit)? = null,
 ) {
+    val spoken = audioText(description)
     val latestValue by rememberUpdatedState(value)
     val latestChange by rememberUpdatedState(onValueChange)
     val latestEnabled by rememberUpdatedState(enabled)
@@ -172,7 +174,7 @@ internal fun PawsKnob(
             .size(diameter + 16.dp)
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
             .semantics {
-                contentDescription = description
+                contentDescription = spoken
                 stateDescription = valueText
             }
             .pointerInput(range, logarithmic) {
@@ -302,6 +304,7 @@ internal fun PawsFader(
     /** Where the colour bar starts, as a share of the track from the bottom (Poweramp's holeColorStartPoint). */
     fillStart: Float = 0f,
 ) {
+    val spoken = audioText(description)
     val latestValue by rememberUpdatedState(value)
     val latestChange by rememberUpdatedState(onValueChange)
     val latestEnabled by rememberUpdatedState(enabled)
@@ -313,7 +316,7 @@ internal fun PawsFader(
     Canvas(
         modifier = modifier
             .semantics {
-                contentDescription = description
+                contentDescription = spoken
                 stateDescription = String.format(Locale.US, "%.1f", value)
             }
             .pointerInput(range) {
@@ -512,7 +515,7 @@ internal fun PawsTogglePill(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            label,
+            audioText(label),
             style = PawsLabel.copy(
                 fontSize = 14.sp,
                 color = if (on) Color(0xFFC8FFC8) else PawsColors.TextOff,
@@ -547,7 +550,7 @@ internal fun PawsOutlinePill(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            label,
+            audioText(label),
             style = PawsLabel.copy(fontSize = 14.sp, color = if (enabled) PawsColors.Text else PawsColors.TextOff),
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
@@ -575,7 +578,7 @@ internal fun PawsCaption(
         horizontalAlignment = align,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Text(label, style = if (compact) PawsLabel.copy(fontSize = 12.sp) else PawsLabel, maxLines = 1, softWrap = false)
+        Text(audioText(label), style = if (compact) PawsLabel.copy(fontSize = 12.sp) else PawsLabel, maxLines = 1, softWrap = false)
         Text(value, style = if (compact) PawsValue.copy(fontSize = 11.sp) else PawsValue, maxLines = 1, softWrap = false)
     }
 }
@@ -594,7 +597,7 @@ internal fun PawsTag(label: String, value: String, modifier: Modifier = Modifier
             .padding(horizontal = 10.dp, vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(label, style = PawsLabel.copy(fontSize = 13.sp))
+        Text(audioText(label), style = PawsLabel.copy(fontSize = 13.sp))
         Text(value, style = PawsValue.copy(color = Color(0xFFDDDDDD), fontSize = 12.sp))
     }
 }
@@ -619,7 +622,7 @@ internal fun PawsValueDialog(
         containerColor = Color(0xFF1E1E1E),
         titleContentColor = PawsColors.Text,
         textContentColor = PawsColors.TextDim,
-        title = { Text(title) },
+        title = { Text(audioText(title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -628,12 +631,12 @@ internal fun PawsValueDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
-                Text(hint)
+                Text(audioText(hint))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(audioText("Cancel")) } },
         confirmButton = {
-            TextButton(enabled = parsed != null, onClick = { parsed?.let(onValue); onDismiss() }) { Text("OK") }
+            TextButton(enabled = parsed != null, onClick = { parsed?.let(onValue); onDismiss() }) { Text(audioText("OK")) }
         },
     )
 }

@@ -14,7 +14,6 @@ import com.music.bitchord.playback.AudioOutputStatus
 import com.music.bitchord.playback.EqCurve
 import com.music.bitchord.playback.EqLayout
 import com.music.bitchord.playback.EqualizerProcessor
-import com.music.bitchord.playback.TransitionFilterProcessor
 import com.music.bitchord.ui.audiophile.ResamplerPhase
 import com.music.bitchord.ui.audiophile.ResamplerSettingsState
 import com.music.bitchord.ui.audiophile.ResamplerType
@@ -332,7 +331,6 @@ class PrecisionAudioSinkTest {
     /** Every stage present but switched off, which is the shipping default. */
     private fun idleDspChain(): DspChain = DspChain(
         equalizer = EqualizerProcessor(),
-        transition = TransitionFilterProcessor(),
     )
 
     /**
@@ -1145,8 +1143,7 @@ class PrecisionAudioSinkTest {
     @Test
     fun `a playing flush cuts to silence in a few steps whatever the seek fade length`() {
         // Each step sleeps on the playback thread, so their number is the block.
-        val fade = AppSettings.audiophileAudioState.value.crossfadeFadeGapless
-        assertTrue(fade.fadeOnSeek && fade.seekFadeLengthMs >= 100)
+        assertTrue(com.music.bitchord.playback.TransportFades.SEEK_FADE_MS >= 100)
         val fakeDelegate = FakeAudioSink()
         val sink = createSink(fakeDelegate, enableFloatOutput = true)
         sink.configure(AudioSink.AudioSinkConfig.Builder(rawFormat(C.ENCODING_PCM_16BIT)).build())
@@ -1504,7 +1501,7 @@ class PrecisionAudioSinkTest {
         val fakeDelegate = FakeAudioSink()
         val sink = PrecisionAudioSink(
             delegate = fakeDelegate,
-            dspChain = DspChain(equalizer = EqualizerProcessor(), transition = TransitionFilterProcessor()),
+            dspChain = DspChain(equalizer = EqualizerProcessor()),
             enableFloatOutput = true,
             preferredOutputEncodingProvider = { PcmEncoding.PCM_24BIT_PACKED },
         )
@@ -1531,7 +1528,7 @@ class PrecisionAudioSinkTest {
         }
         val sink = PrecisionAudioSink(
             delegate = fakeDelegate,
-            dspChain = DspChain(equalizer = EqualizerProcessor(), transition = TransitionFilterProcessor()),
+            dspChain = DspChain(equalizer = EqualizerProcessor()),
             enableFloatOutput = true,
             preferredOutputEncodingProvider = { PcmEncoding.PCM_24BIT_PACKED },
         )
@@ -1553,7 +1550,7 @@ class PrecisionAudioSinkTest {
         val fakeDelegate = FakeAudioSink()
         val sink = PrecisionAudioSink(
             delegate = fakeDelegate,
-            dspChain = DspChain(equalizer = EqualizerProcessor(), transition = TransitionFilterProcessor()),
+            dspChain = DspChain(equalizer = EqualizerProcessor()),
             enableFloatOutput = true,
             preferredOutputEncodingProvider = { format -> PcmEncoding.PCM_16BIT },
         )

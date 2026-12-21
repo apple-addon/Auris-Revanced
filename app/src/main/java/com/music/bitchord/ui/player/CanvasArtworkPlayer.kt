@@ -770,7 +770,6 @@ internal fun AndroidCanvasArtworkPlayer(
             )
             val cost = SystemClock.elapsedRealtime() - started
             if (bitmap != null) {
-                Log.d(TAG, "periodic frame captured, size=${bitmap.width}x${bitmap.height}, cost=${cost}ms")
                 com.music.bitchord.data.PerfCounters.bump(
                 com.music.bitchord.data.PerfCounters.Counter.FRAME_READ,
             )

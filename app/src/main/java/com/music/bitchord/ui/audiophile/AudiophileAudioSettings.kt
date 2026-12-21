@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.music.bitchord.ui.audio.AudioSettingsSearchIndex
+import com.music.bitchord.ui.audio.audioText
 import com.music.bitchord.ui.audio.components.AudioSettingNavRow
 import com.music.bitchord.ui.audio.components.AudioSettingsGroupCard
 import com.music.bitchord.ui.audio.components.AudioSettingsSearchField
@@ -143,7 +144,6 @@ fun AudiophileAudioSettingsScreen(
     val title = when (uiState.page) {
         AudiophileAudioPage.HOME -> "Audiophiles"
         AudiophileAudioPage.AUDIO_INFO -> "Audio Info"
-        AudiophileAudioPage.CROSSFADE_FADE_GAPLESS -> "Fades & Gapless"
         AudiophileAudioPage.AUDIO_FOCUS -> "Calls & Interruptions"
         AudiophileAudioPage.EQUALIZER -> "Equalizer Settings"
         AudiophileAudioPage.RESAMPLER -> "Resampler & Dither"
@@ -285,10 +285,6 @@ fun AudiophileAudioSettingsScreen(
                         onOpenHibyMseb = onOpenHibyMseb,
                     )
                     AudiophileAudioPage.AUDIO_INFO -> Unit
-                    AudiophileAudioPage.CROSSFADE_FADE_GAPLESS -> CrossfadeFadeGaplessSettingsPage(
-                        settings = settings.crossfadeFadeGapless,
-                        callbacks = callbacks.crossfadeFadeGapless,
-                    )
                     AudiophileAudioPage.AUDIO_FOCUS -> AudioFocusSettingsPage(
                         settings = settings.audioFocus,
                         callbacks = callbacks.audioFocus,
@@ -378,12 +374,13 @@ private fun AudioSettingsSearchResults(
     onOpenPage: (AudiophileAudioPage) -> Unit,
     onOpenRoute: (AudioOutputRouteId) -> Unit,
 ) {
-    val results = AudioSettingsSearchIndex.search(query)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val results = AudioSettingsSearchIndex.search(query) { audioText(context, it) }
     AudiophilePageList(modifier = Modifier.fillMaxSize()) {
         if (results.isEmpty()) {
             item {
                 Text(
-                    text = "No audio settings match \"$query\".",
+                    text = audioText("No audio settings match \"%1\$s\".", query),
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -435,7 +432,7 @@ private fun AudioInfoDialog(
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = "Audio Info",
+                        text = audioText(audioText("Audio Info")),
                         modifier = Modifier
                             .weight(1f)
                             .padding(start = 10.dp),
@@ -443,7 +440,7 @@ private fun AudioInfoDialog(
                         fontWeight = FontWeight.SemiBold,
                     )
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Close Audio Info")
+                        Icon(Icons.Rounded.Close, contentDescription = audioText("Close Audio Info"))
                     }
                 }
                 AudioInfoPage(
@@ -512,12 +509,6 @@ internal fun AudiophileHomePage(
         }
         item {
             AudioSettingsGroupCard(header = "Playback") {
-                AudioSettingNavRow(
-                    title = "Fades & Gapless",
-                    subtitle = "Fade on skip, pause and seek; gapless; silence between songs",
-                    onClick = navigation.onOpenCrossfadeFadeGapless,
-                    showChevron = false,
-                )
                 AudioSettingNavRow(
                     title = "Calls & Interruptions",
                     subtitle = "Pause or lower the music for calls, notifications and navigation",

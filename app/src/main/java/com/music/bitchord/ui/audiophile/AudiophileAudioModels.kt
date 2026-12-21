@@ -8,7 +8,6 @@ import com.music.bitchord.playback.usb.UsbRateSwitchSequence
 /** Immutable snapshot for the complete Audio settings hierarchy. */
 data class AudiophileAudioState(
     val qualityOptionsEnabled: Boolean = false,
-    val crossfadeFadeGapless: CrossfadeFadeGaplessState = CrossfadeFadeGaplessState(),
     val audioFocus: AudioFocusState = AudioFocusState(),
     val equalizer: EqualizerSettingsState = EqualizerSettingsState(),
     val resampler: ResamplerSettingsState = ResamplerSettingsState(),
@@ -36,7 +35,6 @@ data class AudiophileAudioUiState(
 enum class AudiophileAudioPage {
     HOME,
     AUDIO_INFO,
-    CROSSFADE_FADE_GAPLESS,
     AUDIO_FOCUS,
     EQUALIZER,
     RESAMPLER,
@@ -51,7 +49,6 @@ enum class AudiophileAudioPage {
 
 enum class AudiophileSettingsSection {
     QUALITY_OPTIONS,
-    CROSSFADE_FADE_GAPLESS,
     AUDIO_FOCUS,
     EQUALIZER,
     RESAMPLER,
@@ -81,34 +78,6 @@ data class AudioStatusBadge(
 )
 
 enum class AudioStatusBadgeTone { NEUTRAL, ACTIVE, SUCCESS, WARNING, ERROR }
-
-/** Poweramp's factory transition values; durations are milliseconds. */
-data class CrossfadeFadeGaplessState(
-    val autoAdvanceFading: AutoAdvanceFading = AutoAdvanceFading.NO_FADING,
-    val manualTrackChangeFading: ManualTrackChangeFading = ManualTrackChangeFading.SHORT_CROSSFADE,
-    val crossfadeLengthMs: Int = 5_000,
-    val shortManualCrossfadeLengthMs: Int = 400,
-    val fadeOnPlayPauseStop: Boolean = true,
-    val playPauseStopFadeLengthMs: Int = 150,
-    val fadeOnSeek: Boolean = true,
-    val seekFadeLengthMs: Int = 100,
-    val gaplessEnabled: Boolean = true,
-    val cutSilenceEnabled: Boolean = true,
-    val preloadGaplessTracksMs: Int = 0,
-    /** Poweramp's Silence Between Tracks (track_end_silence_ms), 0..5000 ms. */
-    val silenceBetweenTracksMs: Int = 0,
-)
-
-enum class AutoAdvanceFading(val label: String) {
-    NO_FADING("No fading"),
-    CROSSFADE("Crossfade"),
-}
-
-enum class ManualTrackChangeFading(val label: String) {
-    NO_FADING("No fading"),
-    SHORT_CROSSFADE("Short crossfade"),
-    CROSSFADE("Crossfade"),
-}
 
 data class AudioFocusState(
     val pauseInCall: Boolean = true,

@@ -32,7 +32,6 @@ enum class SettingsCategory(
     DOWNLOADS("downloads", R.string.settings_category_downloads),
     NOW_PLAYING("now_playing", R.string.settings_category_now_playing),
     HOME_LIBRARY("home_library", R.string.settings_category_home_library),
-    PODCASTS("podcasts", R.string.settings_category_podcasts),
     APPEARANCE("appearance", R.string.settings_category_appearance),
     PERFORMANCE("performance", R.string.settings_category_performance),
     STORAGE("storage", R.string.settings_category_storage),
@@ -51,7 +50,7 @@ enum class SettingsCategory(
  * The pages the Settings index opens, most-used first.
  *
  * Fourteen categories on the index was a list to read rather than a map: one
- * page held a single row (Language, Podcasts), two held two (Performance,
+ * page held a single row (Language), two held two (Performance,
  * Advanced), and Downloads sat apart from the audio quality it is about. A
  * page shows one or more categories, each under its own heading, so every
  * setting keeps its home in [SettingsCatalog] and the index stays short.
@@ -73,7 +72,7 @@ enum class SettingsPage(
     NOW_PLAYING(R.string.settings_category_now_playing, listOf(SettingsCategory.NOW_PLAYING)),
     HOME_LIBRARY(
         R.string.settings_category_home_library,
-        listOf(SettingsCategory.HOME_LIBRARY, SettingsCategory.PODCASTS),
+        listOf(SettingsCategory.HOME_LIBRARY),
     ),
     STORAGE(R.string.settings_category_storage, listOf(SettingsCategory.STORAGE, SettingsCategory.DATA)),
     ADVANCED(R.string.settings_category_advanced, listOf(SettingsCategory.ADVANCED)),
@@ -125,9 +124,6 @@ object SettingsCatalog {
         SettingsCategory.PLAYBACK to listOf(
             "playback.prefer_music_only",
             "playback.crossfade",
-            "playback.automix",
-            "playback.automix_engine",
-            "playback.automix_performance",
             "playback.skip_silence",
             "playback.smart_version_alignment",
             "playback.play_next_on_swipe",
@@ -167,10 +163,6 @@ object SettingsCatalog {
             "home_library.show_replay",
             "home_library.sort",
             "home_library.blocked_artists",
-            "home_library.block_ai_music",
-        ),
-        SettingsCategory.PODCASTS to listOf(
-            "podcasts.enabled",
         ),
         SettingsCategory.APPEARANCE to listOf(
             "appearance.theme",
@@ -200,7 +192,6 @@ object SettingsCatalog {
         ),
         SettingsCategory.DATA to listOf(
             "data.replay",
-            "data.work_out_genres",
             "data.export",
             "data.import",
         ),

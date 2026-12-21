@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -43,7 +43,7 @@ fun Modifier.thumbnailBorder(shape: Shape): Modifier =
     // cover — two pixels of it on a 3x screen — and the artwork reads as not
     // filling its box. Apple draws none there, so neither does this. On a
     // light page a faint dark edge keeps a white cover from melting into it.
-    if (isSystemInDarkTheme()) {
+    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
         this
     } else {
         border(width = 0.5.dp, color = THUMBNAIL_BORDER_LIGHT, shape = shape)

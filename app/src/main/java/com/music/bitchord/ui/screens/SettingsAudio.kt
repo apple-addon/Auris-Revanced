@@ -190,7 +190,7 @@ internal fun QualitySheet(
                 .verticalScroll(rememberScrollState()),
         ) {
             // Best first — the option most people want shouldn't be last.
-            AudioQuality.entries.reversed().forEach { quality ->
+            com.music.bitchord.data.settings.offeredAudioQualities.reversed().forEach { quality ->
                 val chosen = quality == selected
                 Row(
                     modifier = Modifier

@@ -1,5 +1,9 @@
 package com.music.bitchord.data.apple
 
+import com.music.bitchord.ui.components.appLanguageTag
+import com.music.bitchord.ui.components.LANGUAGE_HEADER
+import com.music.bitchord.R
+import com.music.bitchord.auth.AppAuth
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.sources.module.AurisModuleIdentity
 import kotlinx.coroutines.Dispatchers
@@ -34,8 +38,13 @@ data class AddonDashboardState(
     val expiry: Long = 0L,
     val expiryText: String = "",
     val daysLeft: Int = 0,
-    val purchasesOpen: Boolean = false,
+    /** Something can be bought: everything, or only some plans. */
+    val plansOpen: Boolean = false,
     val renewalDue: Boolean = false,
+    /** The Renew button as the server wants it drawn; it also refuses an order made too early. */
+    val renewOpen: Boolean = true,
+    val renewText: String = "",
+    val renewNote: String = "",
     val renewalAmountPaise: Int = 0,
     val renewalUpiLink: String = "",
     val planDays: Int = 30,
@@ -47,38 +56,32 @@ data class AddonDashboardState(
     val storefront: String = "",
     val reauthRequired: Boolean = false,
     val slot: AddonSlot? = null,
-    val serverTime: Long = 0L,
 ) {
+    /** A kept answer read at [now]: the days run on while the phone is offline. */
+    fun at(now: Long): AddonDashboardState {
+        val running = active && expiry > now
+        return copy(active = running, daysLeft = if (running) ((expiry - now + 86_399) / 86_400).toInt() else 0)
+    }
+
     val isGoogleLogin: Boolean get() = provider == "google"
     val loginLabel: String get() = if (isGoogleLogin) "Google" else "Discord"
-    val googleLabel: String
+    val googleLabel: Int
         get() = when {
-            googleLinked -> "linked"
-            isGoogleLogin -> "signed in"
-            else -> "not linked"
+            googleLinked -> R.string.addon_linked
+            isGoogleLogin -> R.string.addon_signed_in
+            else -> R.string.addon_not_linked
         }
 }
 
 data class AddonUpiReservation(
-    val slot: Int,
-    val amountPaise: Long,
     val amount: String,
-    val expiresAt: Long,
+    val expiresIn: Long,
     val upiId: String,
+    /** Opens a UPI app with the exact amount filled in; also what the QR holds. */
     val upiLink: String,
-    val configured: Boolean,
-)
-
-data class AddonUpiStatus(
-    val status: String,
-    val active: Boolean,
-    val reservation: AddonUpiReservation?,
-)
-
-data class AddonBinanceInvoice(
-    val slotId: Int,
-    val exactAmount: String,
-    val expiresIn: Int,
+    /** Bought by a member: the new days wait for [starts] when that is later. */
+    val renewal: Boolean,
+    val starts: Long,
 )
 
 data class AddonPortalStatus(
@@ -87,7 +90,8 @@ data class AddonPortalStatus(
     val manifestUrl: String,
 )
 
-class AddonDashboardException(message: String, val code: Int = 0) : Exception(message)
+/** [text] is the app's own wording, for an error that did not come from the server. */
+class AddonDashboardException(message: String, val code: Int = 0, val text: Int? = null) : Exception(message)
 
 /**
  * Client for the website's `/account` dashboard APIs.
@@ -104,56 +108,58 @@ object AppleAddonDashboard {
     private val JSON = "application/json".toMediaType()
 
     suspend fun fetchState(sessionToken: String): AddonDashboardState {
-        if (sessionToken.isBlank()) throw AddonDashboardException("Sign in again to open the dashboard.")
-        return parseState(call("/account/api/me", sessionToken))
+        if (sessionToken.isBlank()) throw AddonDashboardException("Sign in again to open the dashboard.", text = R.string.addon_sign_in_again)
+        val json = call("/account/api/me", sessionToken)
+        // Different in every answer, and nothing reads it: without it an unchanged account is not saved again.
+        json.remove("server_time")
+        if (AppAuth.keepDashboard(sessionToken, json.toString())) PlanGate.show(json)
+        PlanReminder.offer(json)
+        return parseState(json)
     }
+
+    /** The last answer for this sign-in, also after a restart; null before the first. */
+    fun lastState(): AddonDashboardState? =
+        AppAuth.keptDashboard()?.let { body ->
+            runCatching { parseState(JSONObject(body)).at(System.currentTimeMillis() / 1000L) }.getOrNull()
+        }
 
     suspend fun rotateManifest(sessionToken: String) {
         call("/account/api/manifest/rotate", sessionToken, method = "POST", body = JSONObject())
     }
 
-    suspend fun reserveUpi(sessionToken: String): AddonUpiReservation {
-        val json = call("/upi/reserve", sessionToken, method = "POST", body = JSONObject())
-        return parseUpi(json) ?: throw AddonDashboardException("UPI reservation did not return a slot.")
+    /** Holds an amount nobody else is asked for, for this plan. */
+    suspend fun reserveUpi(sessionToken: String, tier: String, months: Int): AddonUpiReservation =
+        reserve(sessionToken, JSONObject().put("tier", tier).put("months", months))
+
+    /** The same for a bigger plan on the days already paid. */
+    suspend fun reserveUpgrade(sessionToken: String, tier: String): AddonUpiReservation =
+        reserve(sessionToken, JSONObject().put("tier", tier).put("upgrade", true))
+
+    private suspend fun reserve(sessionToken: String, body: JSONObject): AddonUpiReservation {
+        val json = call("/upi/reserve", sessionToken, method = "POST", body = body)
+        return AddonUpiReservation(
+            amount = json.getString("amount"),
+            expiresIn = json.getLong("expires_in"),
+            upiId = json.optString("upi_id"),
+            upiLink = json.optString("upi_link"),
+            renewal = json.optBoolean("renewal", false),
+            starts = json.optLong("starts"),
+        )
     }
 
-    suspend fun upiStatus(sessionToken: String): AddonUpiStatus {
+    /** True once the payment made for [reservation] has arrived. */
+    suspend fun upiPaid(sessionToken: String, reservation: AddonUpiReservation): Boolean {
         val json = call("/upi/status", sessionToken)
-        return AddonUpiStatus(
-            status = json.optString("status"),
-            active = json.optBoolean("active", false),
-            reservation = parseUpi(json),
-        )
+        // A member is active already: only the order itself says whether it was paid.
+        return json.optBoolean("active", false) && json.optBoolean("renewal", false) == reservation.renewal
     }
 
     suspend fun cancelUpi(sessionToken: String) {
         call("/upi/cancel", sessionToken, method = "POST", body = JSONObject())
     }
 
-    suspend fun activeBinanceInvoice(sessionToken: String): AddonBinanceInvoice? {
-        val json = call("/account/api/binance/active", sessionToken)
-        if (!json.optBoolean("active", false)) return null
-        return parseBinance(json)
-    }
-
-    suspend fun createBinanceInvoice(sessionToken: String): AddonBinanceInvoice {
-        val json = call("/account/api/binance/invoice", sessionToken, method = "POST", body = JSONObject())
-        return parseBinance(json) ?: throw AddonDashboardException("Binance invoice did not return an amount.")
-    }
-
-    suspend fun checkBinance(sessionToken: String, slotId: Int, expectedAmount: String): JSONObject =
-        call(
-            "/account/api/binance/check?slotId=$slotId&expectedAmount=${encode(expectedAmount)}",
-            sessionToken,
-        )
-
-    suspend fun cancelBinance(sessionToken: String, slotId: Int) {
-        call(
-            "/account/api/binance/cancel",
-            sessionToken,
-            method = "POST",
-            body = JSONObject().put("slotId", slotId),
-        )
+    suspend fun startTrial(sessionToken: String) {
+        call("/account/api/trial", sessionToken, method = "POST", body = JSONObject())
     }
 
     suspend fun portalStatus(configToken: String): AddonPortalStatus {
@@ -198,6 +204,7 @@ object AppleAddonDashboard {
             .url(BASE + path)
             .header("Authorization", "Bearer $token")
             .header("Accept", "application/json")
+            .header(LANGUAGE_HEADER, appLanguageTag())
         if (method == "POST") {
             builder.post((body ?: JSONObject()).toString().toRequestBody(JSON))
         } else {
@@ -213,34 +220,11 @@ object AppleAddonDashboard {
                     response.code,
                 )
             }
-            json ?: throw AddonDashboardException("The server returned an unreadable answer.")
+            json ?: throw AddonDashboardException("The server returned an unreadable answer.", text = R.string.addon_bad_answer)
         }
     }
 
-    private fun parseUpi(json: JSONObject): AddonUpiReservation? {
-        if (!json.has("slot")) return null
-        return AddonUpiReservation(
-            slot = json.optInt("slot"),
-            amountPaise = json.optLong("amount_paise"),
-            amount = json.optString("amount"),
-            expiresAt = json.optLong("expires_at"),
-            upiId = json.optString("upi_id"),
-            upiLink = json.optString("upi_link"),
-            configured = json.optBoolean("configured", false),
-        )
-    }
-
-    private fun parseBinance(json: JSONObject): AddonBinanceInvoice? {
-        val amount = json.optString("exactAmount")
-        if (!json.has("slotId") || amount.isBlank()) return null
-        return AddonBinanceInvoice(
-            slotId = json.optInt("slotId"),
-            exactAmount = amount,
-            expiresIn = json.optInt("expiresIn", 300).coerceAtLeast(1),
-        )
-    }
-
-    private fun parseState(json: JSONObject): AddonDashboardState {
+    internal fun parseState(json: JSONObject): AddonDashboardState {
         val slotJson = json.optJSONObject("slot")
         val slot = slotJson?.let {
             AddonSlot(
@@ -251,6 +235,7 @@ object AppleAddonDashboard {
                 active = it.optInt("active"),
             )
         }
+        val renew = json.optJSONObject("addon_plan")?.optJSONObject("renew")
         return AddonDashboardState(
             provider = json.optString("provider"),
             name = json.optString("name"),
@@ -266,8 +251,12 @@ object AppleAddonDashboard {
             expiry = json.optLong("expiry"),
             expiryText = json.optString("expiry_text"),
             daysLeft = json.optInt("days_left"),
-            purchasesOpen = json.optBoolean("purchases_open", false),
+            plansOpen = json.optBoolean("purchases_open", false) ||
+                (json.optJSONArray("open_plans")?.length() ?: 0) > 0,
             renewalDue = json.optBoolean("renewal_due", false),
+            renewOpen = renew?.optBoolean("open", true) ?: true,
+            renewText = renew?.optString("text").orEmpty(),
+            renewNote = renew?.optString("note").orEmpty(),
             renewalAmountPaise = json.optInt("renewal_amount_paise"),
             renewalUpiLink = json.optString("renewal_upi_link"),
             planDays = json.optInt("plan_days", 30).coerceAtLeast(1),
@@ -279,13 +268,9 @@ object AppleAddonDashboard {
             storefront = json.optString("storefront"),
             reauthRequired = json.optBoolean("reauth_required", false),
             slot = slot,
-            serverTime = json.optLong("server_time"),
         )
     }
 
     fun maskManifest(url: String): String =
         url.replace(Regex("(/a/)[^/]+(/manifest\\.json)"), "$1••••••$2")
-
-    private fun encode(value: String): String =
-        java.net.URLEncoder.encode(value, "UTF-8")
 }

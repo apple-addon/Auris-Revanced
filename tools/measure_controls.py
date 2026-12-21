@@ -450,30 +450,29 @@ def env(y):
 
 
 def g_fades(b):
+    """The fixed fades on the listener's commands (TransportFades): pause/play 150 ms, seek 100 ms each way,
+    skip 400 ms; and a song ending on its own with crossfade off joins the next gaplessly and bit-identical."""
     def arm(secs): b.lab.send("startcap", bytes=int(SR * 6 * secs))
     def take(): b.lab.send("take", tag="m"); return decode(b.pull("m"), 24) / 2.0 ** 23
-    for on, ms in ((True, 150), (True, 600), (True, 1500), (False, 600)):
-        b.base(); b.lab.set(**{"fade.pause": on, "fade.pauseMs": ms}); b.play("toneA"); arm(6); time.sleep(.4); b.lab.send("pause"); time.sleep(ms / 1000 + .5)
-        b.lab.send("resume"); time.sleep(ms / 1000 + .6); e, st = env(take())
-        dn = np.where(e < .98)[0]; lo = np.where(e < .02)[0]
-        if not on: b.row(f"Pause/play fade off {ms} ms", e.min() > .98, f"cut at full level, lowest {e.min():.2f}"); continue
-        if not len(lo): b.row(f"Pause fade {on} {ms} ms", False, f"never silent, min {e.min():.2f}, {len(e) * st:.0f} ms captured"); continue
+    mode = b.lab.send("status").get("crossfadeMode", "AUTOMATIC")
+    ms = 150
+    b.base(); b.play("toneA"); arm(6); time.sleep(.4); b.lab.send("pause"); time.sleep(ms / 1000 + .5)
+    b.lab.send("resume"); time.sleep(ms / 1000 + .6); e, st = env(take())
+    dn = np.where(e < .98)[0]; lo = np.where(e < .02)[0]
+    if not len(lo): b.row(f"Pause fade {ms} ms", False, f"never silent, min {e.min():.2f}, {len(e) * st:.0f} ms captured")
+    else:
         hi = np.where(e > .98)[0]; a = (lo[0] - dn[0]) * st; up_ = hi[hi > lo[-1]]; c = (up_[0] - lo[-1]) * st if len(up_) else -1
-        ok = (abs(a - ms) < 60 + ms * .1 and abs(c - ms) < 60 + ms * .1) if on else a < 40; b.row(f"Pause/play fade {'on' if on else 'off'} {ms} ms", ok, f"out {a:.0f} ms, in {c:.0f} ms")
-    for on, ms in ((True, 100), (True, 500), (False, 500)):
-        b.base(); b.lab.set(**{"fade.seek": on, "fade.seekMs": ms}); b.play("toneA"); arm(5); time.sleep(.5); b.lab.send("seek", posMs=12000); time.sleep(ms / 1000 + 1.4); e, st = env(take())
-        low = np.where(e < .95)[0]; a = (low[-1] - low[0]) * st if len(low) else 0; b.row(f"Seek fade {'on' if on else 'off'} {ms} ms", (ms * 1.4 < a < ms * 2.2 + 150) if on else a < 150, f"level below full for {a:.0f} ms, lowest {e.min():.2f}")
-    for mode, ms in (("NO_FADING", 0), ("SHORT_CROSSFADE", 400), ("SHORT_CROSSFADE", 1200), ("CROSSFADE", 3000)):
-        b.base(); b.lab.set(**{"fade.manual": mode, **({"fade.shortMs": ms} if "SHORT" in mode else {"fade.crossMs": ms} if ms else {})}); b.play("toneA", uris=["toneA", "toneB"]); arm(6); time.sleep(.5); b.lab.send("next"); time.sleep(ms / 1000 + 1.5); e, st = env(take())
-        low = np.where(e < .95)[0]; a = (low[-1] - low[0]) * st if len(low) else 0; b.row(f"Skip {mode} {ms} ms", ms / 2 - 60 < a < ms + 200, f"level below full for {a:.0f} ms (out 30 + in {ms // 2}), lowest {e.min():.2f}")
-    for sil, gap in ((0, True), (500, True), (1000, True), (3000, True), (0, False)):
-        b.base(); b.lab.set(**{"fade.auto": "NO_FADING", "fade.silenceMs": sil, "fade.gapless": gap}); b.lab.adb("shell", "logcat -c"); b.play("partA", pos=2000, uris=["partA", "partB"]); arm(9 + sil / 1000); time.sleep(4.6 + sil / 1000); b.lab.send("take", tag="m")
-        y = decode(b.pull("m"), 24) / 2.0 ** 23; x = np.concatenate([b.f["partA"], b.f["partB"]]); o = locate(x, y[:SR]); same = len(y) > SR and o + len(y) > SR * 6.3 and np.array_equal(y, x[o:o + len(y)])
-        # The DAC gets nothing during a silence: the phone's log says when the first song ended and the DAC was let go on.
-        t = [(float(l.split()[0]), l) for l in b.lab.adb("shell", "logcat -d -v epoch").stdout.decode(errors="replace").splitlines() if re.search(r"SILENCE: gap|transport paused=false", l)]
-        e = [i for i, v in enumerate(t) if "SILENCE" in v[1]]; g = (t[e[-1] + 1][0] - t[e[-1]][0]) * 1000 if e and e[-1] + 1 < len(t) else 0
-        b.row(f"Next song: gapless {'on' if gap else 'off'}, silence {sil} ms", same and abs(g - sil) < 60, f"silence {g:.0f} ms, both songs whole and bit-identical={same}")
-    b.lab.set(**{"fade.silenceMs": 0}); b.cur = None
+        b.row(f"Pause/play fade {ms} ms", abs(a - ms) < 60 + ms * .1 and abs(c - ms) < 60 + ms * .1, f"out {a:.0f} ms, in {c:.0f} ms")
+    ms = 100
+    b.base(); b.play("toneA"); arm(5); time.sleep(.5); b.lab.send("seek", posMs=12000); time.sleep(ms / 1000 + 1.4); e, st = env(take())
+    low = np.where(e < .95)[0]; a = (low[-1] - low[0]) * st if len(low) else 0; b.row(f"Seek fade {ms} ms", ms * 1.4 < a < ms * 2.2 + 150, f"level below full for {a:.0f} ms, lowest {e.min():.2f}")
+    ms = 400
+    b.base(); b.play("toneA", uris=["toneA", "toneB"]); arm(6); time.sleep(.5); b.lab.send("next"); time.sleep(ms / 1000 + 1.5); e, st = env(take())
+    low = np.where(e < .95)[0]; a = (low[-1] - low[0]) * st if len(low) else 0; b.row(f"Skip fade {ms} ms", ms / 2 - 60 < a < ms + 200, f"level below full for {a:.0f} ms (out 30 + in {ms // 2}), lowest {e.min():.2f}")
+    b.base(); b.lab.set(**{"fade.mode": "OFF"}); b.play("partA", pos=2000, uris=["partA", "partB"]); arm(9); time.sleep(4.6); b.lab.send("take", tag="m")
+    y = decode(b.pull("m"), 24) / 2.0 ** 23; x = np.concatenate([b.f["partA"], b.f["partB"]]); o = locate(x, y[:SR]); same = len(y) > SR and o + len(y) > SR * 6.3 and np.array_equal(y, x[o:o + len(y)])
+    b.row("Next song, crossfade off: gapless", same, f"both songs whole and bit-identical={same}")
+    b.lab.set(**{"fade.mode": mode}); b.cur = None
 
 
 def g_dac(b):

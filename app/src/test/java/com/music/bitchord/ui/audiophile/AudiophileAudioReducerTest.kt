@@ -9,20 +9,10 @@ import org.junit.Test
 
 class AudiophileAudioReducerTest {
     @Test
-    fun transitionDefaultsMatchPowerampFactoryValues() {
-        val state = CrossfadeFadeGaplessState()
-        assertEquals(AutoAdvanceFading.NO_FADING, state.autoAdvanceFading)
-        assertEquals(ManualTrackChangeFading.SHORT_CROSSFADE, state.manualTrackChangeFading)
-        assertEquals(5_000, state.crossfadeLengthMs)
-        assertEquals(400, state.shortManualCrossfadeLengthMs)
-        assertTrue(state.fadeOnPlayPauseStop)
-        assertEquals(150, state.playPauseStopFadeLengthMs)
-        assertTrue(state.fadeOnSeek) // fade.xml: fade_seek defaultValue="true"
-        assertEquals(0, state.silenceBetweenTracksMs)
-        assertEquals(100, state.seekFadeLengthMs)
-        assertTrue(state.gaplessEnabled)
-        assertTrue(state.cutSilenceEnabled)
-        assertEquals(0, state.preloadGaplessTracksMs)
+    fun transportFadesKeepPowerampsFactoryLengths() {
+        assertEquals(400, com.music.bitchord.playback.TransportFades.SKIP_FADE_MS)
+        assertEquals(150, com.music.bitchord.playback.TransportFades.PLAY_PAUSE_FADE_MS)
+        assertEquals(100, com.music.bitchord.playback.TransportFades.SEEK_FADE_MS)
     }
 
     @Test
@@ -54,25 +44,20 @@ class AudiophileAudioReducerTest {
     fun sectionResetRestoresOnlyThatSection() {
         val original = AudiophileAudioState(
             qualityOptionsEnabled = true,
-            crossfadeFadeGapless = CrossfadeFadeGaplessState(
-                autoAdvanceFading = AutoAdvanceFading.CROSSFADE,
-                crossfadeLengthMs = 9_000,
-                fadeOnSeek = true,
-                preloadGaplessTracksMs = 4_000,
-            ),
+            audioFocus = AudioFocusState(duckVolumePercent = 55),
             resampler = ResamplerSettingsState(type = ResamplerType.SOX, dither = DitherMode.SHIBATA),
             advancedTweaks = AdvancedTweaksState(pauseOnVolume = true),
         )
         val reset = AudiophileAudioReducer.resetSection(
             original,
-            AudiophileSettingsSection.CROSSFADE_FADE_GAPLESS,
+            AudiophileSettingsSection.AUDIO_FOCUS,
         )
 
-        assertEquals(CrossfadeFadeGaplessState(), reset.crossfadeFadeGapless)
+        assertEquals(AudioFocusState(), reset.audioFocus)
         assertEquals(original.resampler, reset.resampler)
         assertEquals(original.advancedTweaks, reset.advancedTweaks)
         assertTrue(reset.qualityOptionsEnabled)
-        assertEquals(9_000, original.crossfadeFadeGapless.crossfadeLengthMs)
+        assertEquals(55, original.audioFocus.duckVolumePercent)
         assertNotSame(original, reset)
     }
 
@@ -80,7 +65,6 @@ class AudiophileAudioReducerTest {
     fun everySectionCanResetWithoutTouchingQualityChoice() {
         val original = AudiophileAudioState(
             qualityOptionsEnabled = true,
-            crossfadeFadeGapless = CrossfadeFadeGaplessState(fadeOnSeek = true),
             audioFocus = AudioFocusState(duckVolumePercent = 55),
             equalizer = EqualizerSettingsState(bandCount = 32),
             resampler = ResamplerSettingsState(type = ResamplerType.SOX),
@@ -192,9 +176,7 @@ class AudiophileAudioReducerTest {
     @Test
     fun perfectBitPerfectDoesNotDestructivelyChangeOtherSettings() {
         val original = AudiophileAudioState(
-            crossfadeFadeGapless = CrossfadeFadeGaplessState(
-                autoAdvanceFading = AutoAdvanceFading.CROSSFADE,
-            ),
+            audioFocus = AudioFocusState(duckVolumePercent = 55),
             bitPerfect = BitPerfectSettingsState(
                 dsdRemasteringEnabled = true,
                 dsdRate = DsdRate.DSD256,
@@ -207,7 +189,7 @@ class AudiophileAudioReducerTest {
         assertTrue(changed.bitPerfect.perfectBitPerfectEnabled)
         assertTrue(changed.bitPerfect.dsdRemasteringEnabled)
         assertEquals(DsdRate.DSD256, changed.bitPerfect.dsdRate)
-        assertEquals(original.crossfadeFadeGapless, changed.crossfadeFadeGapless)
+        assertEquals(original.audioFocus, changed.audioFocus)
     }
 
     @Test
@@ -444,11 +426,6 @@ class AudiophileAudioReducerTest {
                 it.copy(noDvc = true)
             },
         )
-        val normalized = AudiophileAudioReducer.updateCrossfadeFadeGapless(original) {
-            it.copy(crossfadeLengthMs = 99_999, shortManualCrossfadeLengthMs = 1)
-        }
-        assertEquals(15_000, normalized.crossfadeFadeGapless.crossfadeLengthMs)
-        assertEquals(10, normalized.crossfadeFadeGapless.shortManualCrossfadeLengthMs)
     }
 
     private fun assertFloat(expected: Float, actual: Float) = assertEquals(expected, actual, 0.0001f)

@@ -38,7 +38,6 @@ import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
@@ -224,12 +223,6 @@ fun SongActionsSheet(
      * create/join page otherwise. Player-only.
      */
     onOpenListenTogether: (() -> Unit)? = null,
-    /**
-     * Opens the Automix panel for this track: what was measured about it, what
-     * was planned for the handoff, and the listener's own answer to both.
-     * Player-only, and null everywhere else.
-     */
-    onOpenAutomix: (() -> Unit)? = null,
     /** Party size while listening together, or null when there is no party. */
     listenTogetherMembers: Int? = null,
     /**
@@ -469,17 +462,6 @@ fun SongActionsSheet(
             ActionRow(
                 icon = Icons.Rounded.History,
                 label = stringResource(R.string.your_replay),
-                accent = palette.accent,
-                onClick = it,
-            )
-        }
-        // Automix analysis: what the app measured about this track and what it
-        // planned for the handoff into the next one, and the listener's own
-        // answer to both. Player-only: it is about the track playing now.
-        onOpenAutomix?.let {
-            ActionRow(
-                icon = Icons.Rounded.GraphicEq,
-                label = stringResource(R.string.automix_analysis_menu),
                 accent = palette.accent,
                 onClick = it,
             )

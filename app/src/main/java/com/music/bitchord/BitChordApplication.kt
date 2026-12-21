@@ -263,6 +263,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         sessionReadyFlow.value = true
         AppSettings.init(this, authStore)
         com.music.bitchord.auth.AppAuth.init(this, authStore)
+        com.music.bitchord.data.apple.PlanReminder.install(this)
         com.music.bitchord.data.apple.VideoCapabilities.init(this)
         // Apple's look follows Apple's margins; set before the first frame.
         com.music.bitchord.ui.components.AppleChrome.active = true
@@ -275,6 +276,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             com.music.bitchord.auth.AppAuth.syncSavedAddon(this@BitChordApplication)
             // On its own: a slow server must not hold up the addon check below.
             launch { com.music.bitchord.auth.AppAuth.recheckIfStale(this@BitChordApplication) }
+            launch { com.music.bitchord.auth.AppAuth.followPlan() }
             val locator = com.music.bitchord.data.apple.AppleManifestLocator
             locator.init(this@BitChordApplication)
             SourceRegistry.configs.collect { configs ->
@@ -289,8 +291,6 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         // this method returns.
         val audioCacheOpen = FutureTask { AudioCache.init(this) }
         thread(name = "audio-cache-open", block = audioCacheOpen::run)
-        com.music.bitchord.data.settings.MediaProgress.init(this)
-        com.music.bitchord.data.settings.PodcastLibrary.init(this)
         // Before anything resolves a track: an addon with `checkValidLossless`
         // is gated on this, and the gate reads "no" until it has looked.
         com.music.bitchord.playback.audio.LosslessOutput.init(this)
@@ -362,7 +362,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
                 }
             }
         }
-        // The public "apps open right now" count; see Presence.
+        // Whether the app is on screen.
         com.music.bitchord.data.presence.AndroidPresence.install(this)
         // The app's own caches let go when the system asks; see MemoryPressure.
         com.music.bitchord.util.MemoryPressure.install(this)
@@ -482,8 +482,6 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         /** The preference files read on the way to the first frame; see [prefetchPreferences]. */
         private val STARTUP_PREFERENCE_FILES = listOf(
             "bitchord_settings", // AppSettings, SearchHistory, Downloads' legacy blobs
-            "bitchord_media_progress", // MediaProgress
-            "bitchord_podcast_library", // PodcastLibrary
             "bitchord_local_playlists", // LocalPlaylistStore, from AppSettings.init
             "bitchord_listen_together", // ListenTogether
             "bitchord_last_played", // LastPlayed

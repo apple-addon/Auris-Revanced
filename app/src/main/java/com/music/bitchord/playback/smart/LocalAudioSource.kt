@@ -11,7 +11,7 @@ import java.io.IOException
 import java.util.Locale
 
 /**
- * A reader over a track that is already on the device, for [TrackAnalyzer].
+ * A reader over a track that is already on the device, for [VersionAudioAligner].
  *
  * ## Why this exists
  *
@@ -26,11 +26,7 @@ import java.util.Locale
  * cached" for a track that was entirely present, and
  * [com.music.bitchord.playback.AudioCache.requestAnalysisHead] — the fallback
  * for that answer — is a no-op for anything without a YouTube id. Between them,
- * a local file was never queued for analysis at all: it sat at "waiting" for as
- * long as it stayed queued, both tracks of every transition read as no
- * evidence, and the policy ladder answered that the only way it can, with a
- * plain crossfade. Which is exactly what Automix over a local library sounded
- * like.
+ * a local file was never measured at all.
  *
  * ## Shape
  *

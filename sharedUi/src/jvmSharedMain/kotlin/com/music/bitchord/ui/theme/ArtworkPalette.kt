@@ -3,6 +3,8 @@ package com.music.bitchord.ui.theme
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.snap
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -545,13 +547,67 @@ private fun Seed.toPalette(dark: Boolean): ArtworkPalette = if (dark) {
  * this only has to install it. White type and glass controls are part of the
  * same treatment, not a guess layered on top.
  */
-fun ArtworkPalette.withApplePageBackground(hex: String?): ArtworkPalette {
-    val page = parseAppleHexColor(hex) ?: return this
+fun ArtworkPalette.withApplePageBackground(
+    hex: String?,
+    /** The artwork's own published colour, which light mode's fill is made from. */
+    artworkHex: String? = null,
+    dark: Boolean = true,
+    /** The type colour that came with a moving cover — see [AppleCollectionScheme.lightPage]. */
+    textHex: String? = null,
+): ArtworkPalette {
+    val page = (if (dark) null else AppleCollectionScheme.lightPage(artworkHex, textHex))
+        ?: parseAppleHexColor(hex)
+        ?: return this
+    return copy(background = page, wash = page).withAppleInk(page)
+}
+
+/** Apple's type and buttons for a page filled with [fill]: white on dark, black on light. */
+fun ArtworkPalette.withAppleInk(fill: Color): ArtworkPalette {
+    if (AppleCollectionScheme.takesWhiteType(fill)) {
+        return copy(
+            elevated = Color.White.copy(alpha = 0.14f),
+            accent = Color.White,
+            onBackground = Color.White,
+            onBackgroundVariant = Color.White.copy(alpha = 0.68f),
+            divider = Color.White.copy(alpha = 0.12f),
+        )
+    }
+    return copy(
+        elevated = AppleCollectionScheme.burn(fill, Color(0xFF767680), 0.12f),
+        accent = Color.Black,
+        onBackground = Color.Black,
+        onBackgroundVariant = AppleCollectionScheme.burn(fill, Color(0xFF3C3C41), 0.60f),
+        divider = AppleCollectionScheme.burn(fill, Color(0xFF3C3C43), 0.29f),
+    )
+}
+
+/** Secondary type at [onDark] of white on a dark page; Apple's one secondary shade on a light one. */
+fun ArtworkPalette.appleSecondary(onDark: Float): Color =
+    if (onBackground == Color.White) onBackground.copy(alpha = onDark) else onBackgroundVariant
+
+/**
+ * This theme as a page wearing [palette] needs it: whatever on the page reads
+ * the theme instead of the palette (row titles, the credits, the glass) then
+ * suits the page's fill rather than the app's light or dark mode.
+ */
+fun ColorScheme.onArtworkPage(palette: ArtworkPalette): ColorScheme = copy(
+    background = palette.wash,
+    surface = palette.wash,
+    onBackground = palette.onBackground,
+    onSurface = palette.onBackground,
+    onSurfaceVariant = palette.onBackgroundVariant,
+    surfaceVariant = palette.elevated.compositeOver(palette.wash),
+    outline = palette.divider,
+    outlineVariant = palette.divider,
+)
+
+/** An artist page in Apple's fill for its photograph — see [AppleCollectionScheme.artistPage]. */
+fun ArtworkPalette.withAppleArtistPage(photo: Color?): ArtworkPalette {
+    val page = AppleCollectionScheme.artistPage(photo ?: return this)
     return copy(
         background = page,
         wash = page,
         elevated = Color.White.copy(alpha = 0.14f),
-        accent = Color.White,
         onBackground = Color.White,
         onBackgroundVariant = Color.White.copy(alpha = 0.68f),
         divider = Color.White.copy(alpha = 0.12f),

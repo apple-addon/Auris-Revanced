@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.ScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Download
@@ -34,7 +35,6 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Palette
@@ -115,7 +115,10 @@ fun SettingsScreen(
     onTranslationLanguage: () -> Unit,
     onSources: () -> Unit,
     onAppLanguage: () -> Unit,
+    onSupport: () -> Unit,
     contentPadding: PaddingValues,
+    /** The profile card at the top of the index. */
+    onOpenAccounts: () -> Unit = {},
     modifier: Modifier = Modifier,
     /** The category this page is showing, or null for the category index. */
     category: String? = null,
@@ -353,6 +356,8 @@ fun SettingsScreen(
                         ),
                     )
                 },
+                onSupport = onSupport,
+                onOpenAccounts = onOpenAccounts,
             )
         }
         // The category pages show each row's title alone; the line under it
@@ -424,11 +429,6 @@ fun SettingsScreen(
                 sheets = sheets,
                 onImportSpotifyPlaylist = onImportSpotifyPlaylist,
                 onOpenReplay = onOpenReplay,
-            )
-        }
-        if (shows(SettingsCategory.PODCASTS)) {
-            PodcastsSettings(
-                search = search,
             )
         }
         if (shows(SettingsCategory.STORAGE)) {
@@ -758,7 +758,16 @@ internal fun SearchableSettingsGroup(
  * category, so the index is only what is shown when nothing has been typed.
  */
 @Composable
-private fun SettingsCategoryIndex(onOpen: (String) -> Unit, onOpenAudiophiles: () -> Unit) {
+private fun SettingsCategoryIndex(
+    onOpen: (String) -> Unit,
+    onOpenAudiophiles: () -> Unit,
+    onSupport: () -> Unit,
+    onOpenAccounts: () -> Unit,
+) {
+    val unread by com.music.bitchord.data.support.SupportInbox.unread.collectAsStateWithLifecycle()
+    val session by com.music.bitchord.auth.AppAuth.session.collectAsStateWithLifecycle()
+    ProfileCard(onOpen = onOpenAccounts)
+    LaunchedEffect(session?.subject) { if (session != null) com.music.bitchord.data.support.SupportInbox.load() }
     SettingsGroup(header = stringResource(R.string.settings_categories)) {
         SettingsPage.entries.forEachIndexed { index, page ->
             if (index > 0) RowDivider()
@@ -780,6 +789,18 @@ private fun SettingsCategoryIndex(onOpen: (String) -> Unit, onOpenAudiophiles: (
                 )
             }
         }
+        RowDivider()
+        SettingsRow(
+            icon = Icons.AutoMirrored.Rounded.HelpOutline,
+            title = stringResource(R.string.support_and_help),
+            onClick = onSupport,
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    UnreadCount(unread)
+                    Chevron()
+                }
+            },
+        )
     }
 }
 
@@ -792,7 +813,6 @@ private val SettingsCategory.icon: ImageVector
         SettingsCategory.DOWNLOADS -> Icons.Rounded.Download
         SettingsCategory.NOW_PLAYING -> Icons.Rounded.MusicNote
         SettingsCategory.HOME_LIBRARY -> Icons.Rounded.Home
-        SettingsCategory.PODCASTS -> Icons.Rounded.Podcasts
         SettingsCategory.APPEARANCE -> Icons.Rounded.Palette
         SettingsCategory.PERFORMANCE -> Icons.Rounded.Speed
         SettingsCategory.STORAGE -> Icons.Rounded.Storage

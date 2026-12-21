@@ -429,7 +429,7 @@ object SourceResolver {
         servedBy: String? = null,
     ): SourceStream? {
         if (target.title.isBlank() || target.isVideo) return null
-        // A track prepared for the Automix to play next. Counted, because each
+        // A track prepared to play next. Counted, because each
         // one is a resolution of its own and can hold a player, a decoder and
         // an artwork bitmap.
         PerfCounters.bump(PerfCounters.Counter.PREPARE)
@@ -477,8 +477,8 @@ object SourceResolver {
      *    and it arrives before the listener has finished waiting for the first
      *    note of the next track.
      *
-     * That difference is the whole of the "Automix analysis fails nine times
-     * in ten on a Spotify catalogue" report. A catalogue row is matched to
+     * That difference is the whole of the "analysis fails nine times in ten
+     * on a Spotify catalogue" report. A catalogue row is matched to
      * whichever source holds it, and that source is then asked for the quality
      * the listener chose — a lossless master — so the bytes the analyser
      * waited for were the master's. On a connection that serves them at a few
@@ -489,7 +489,7 @@ object SourceResolver {
      * The copy is the same recording, matched the same way — on title, artist
      * and runtime — so the evidence it produces describes the track being
      * played. A copy whose runtime disagrees is refused by the analyser
-     * itself; see [com.music.bitchord.playback.smart.TrackAnalyzer].
+     * itself; see [com.music.bitchord.playback.smart.VersionAudioAligner].
      *
      * When the track's own source and track id are known, that source is asked
      * first, for the cheap tier of the very track already in hand: one

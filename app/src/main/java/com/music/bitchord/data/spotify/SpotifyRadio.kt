@@ -10,6 +10,8 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.sources.TrackMatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -38,8 +40,12 @@ object SpotifyRadio {
 
     /** What Spotify's radio plays after [seed], or null when it has nothing. */
     suspend fun after(seed: Song, limit: Int = 50): List<Song>? {
-        val trackId = spotifyIdOf(seed) ?: return null
-        val token = token() ?: return null
+        // Asked side by side: the token alone can take most of a second.
+        val (trackId, token) = coroutineScope {
+            val token = async { token() }
+            val id = async { spotifyIdOf(seed) }
+            (id.await() ?: return@coroutineScope null) to (token.await() ?: return@coroutineScope null)
+        } ?: return null
         val playlistUri = radioPlaylist(trackId, token) ?: return null
         val tracks = playlistTracks(playlistUri, token, limit)
         TrackLog.d(TAG, "Spotify AutoPlay: '${seed.title}' -> ${tracks.size} tracks", about = seed.videoId)

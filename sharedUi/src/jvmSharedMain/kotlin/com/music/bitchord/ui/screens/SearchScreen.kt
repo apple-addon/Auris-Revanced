@@ -582,12 +582,15 @@ fun SearchScreen(
                                 is SearchResult.Track -> SongRow(
                                     song = row.song,
                                     onClick = {
-                                        onSongClick(tracks, tracks.indexOfFirst { it.isSameTrackAs(row.song) }.coerceAtLeast(0))
+                                        // The row tapped, not another edition with the same name.
+                                        val at = tracks.indexOfFirst { it.videoId == row.song.videoId }
+                                            .takeIf { it >= 0 } ?: tracks.indexOfFirst { it.isSameTrackAs(row.song) }
+                                        onSongClick(tracks, at.coerceAtLeast(0))
                                     },
                                     onLongPress = { onSongLongPress(row.song) },
                                     onSwipeToQueue = { onSongSwipe(row.song) },
-                                    isCurrent = row.song.isSameTrackAs(currentSong),
-                                    isPlaying = isPlaying && row.song.isSameTrackAs(currentSong),
+                                    isCurrent = row.song.isPlayingAmong(tracks, currentSong),
+                                    isPlaying = isPlaying && row.song.isPlayingAmong(tracks, currentSong),
                                     searchPlayingStyle = true,
                                     activeTint = PlayingAccent,
                                     titleStyle = searchRowTitle(),
@@ -754,7 +757,7 @@ internal fun searchPresentation(
                 // song list does not hold joins the play queue, so tapping it
                 // plays that song rather than whatever sits first.
                 topResults.forEach { row ->
-                    if (row is SearchResult.Track && tracks.none { it.isSameTrackAs(row.song) }) tracks += row.song
+                    if (row is SearchResult.Track && tracks.none { it.videoId == row.song.videoId }) tracks += row.song
                 }
                 return@let listOf(SearchSection("Top Results", topResults)) + catalogue
             }
@@ -772,6 +775,14 @@ internal fun searchPresentation(
  * plain song rows. An artist or album hit needs no row of its own — every
  * track under that name matches too, so they are already here.
  */
+/**
+ * Whether this row is the song playing. When the exact recording is in [rows]
+ * only it is marked: a search lists several editions under one name.
+ */
+private fun Song.isPlayingAmong(rows: List<Song>, current: Song?): Boolean =
+    if (current != null && rows.any { it.videoId == current.videoId }) videoId == current.videoId
+    else isSameTrackAs(current)
+
 private fun LazyListScope.librarySearchResults(
     query: String,
     results: UiState<List<Song>>?,

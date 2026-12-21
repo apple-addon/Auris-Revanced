@@ -18,7 +18,6 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
-import com.music.bitchord.BuildConfig
 import com.music.bitchord.auth.AuthStore
 import com.music.bitchord.data.canvas.SpotifyToken
 import com.music.bitchord.data.lyrics.LyricsSource
@@ -55,7 +54,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
-import kotlin.math.roundToInt
 
 
 /**
@@ -155,6 +153,14 @@ enum class AudioEngineMode {
  * lossy and spatial, FLAC is neither — and a listener who picked one deserves
  * the file they picked rather than the other one.
  */
+/** The rungs to offer: Dolby Atmos only with a plan that has it. */
+internal val offeredAudioQualities: List<AudioQuality>
+    get() = AudioQuality.entries.filter { it.withinPlan() == it }
+
+/** The rung that really plays. The listener's own choice stays stored for a plan that has it. */
+internal fun AudioQuality.withinPlan(): AudioQuality =
+    if (this == AudioQuality.DOLBY && !com.music.bitchord.data.apple.PlanGate.dolby) AudioQuality.LOSSLESS else this
+
 enum class DownloadQuality(
     /** Ceiling for the YouTube Opus ladder. [Int.MAX_VALUE] means "whichever rung is best". */
     val maxKbps: Int,
@@ -194,7 +200,13 @@ enum class DownloadQuality(
 }
 
 enum class ThemeMode(val label: String) {
-    SYSTEM("System"), LIGHT("Light"), DARK("Dark")
+    /** Follows the phone, and changes with it. */
+    SYSTEM("Device"), LIGHT("Light"), DARK("Dark");
+
+    companion object {
+        /** The saved choice; the phone's own theme until one is made. */
+        fun of(saved: String?): ThemeMode = entries.firstOrNull { it.name == saved } ?: SYSTEM
+    }
 }
 
 /** The colour of switches, links and selected items in Apple's look: system blue, or Apple Music's red. */
@@ -317,19 +329,17 @@ object AppSettings {
     // [SourceResolver.requestForNow][com.music.bitchord.data.sources.SourceResolver.requestForNow],
     // which now reads [effectiveAudioQuality] and nothing else.
 
-    val crossfadeSeconds = MutableStateFlow(0)
+    /**
+     * Apple Music's Crossfade setting: Automatic, Manual or Off. Automatic is
+     * Apple's default; see [com.music.bitchord.playback.AppleCrossfade].
+     */
+    val crossfadeMode = MutableStateFlow(CrossfadeMode.AUTOMATIC)
 
     /**
-     * Lets Automix's analyzer decide the transition's timing and length
-     * from each track's tempo, energy and structure, replacing the fixed
-     * [crossfadeSeconds] window rather than needing it set to anything first
-     * — [crossfadeSeconds] only matters here as a fallback while a pair is
-     * still being analysed. Off by default: analysis costs a background
-     * decode per track.
-     *
-     * See [com.music.bitchord.playback.smart.TransitionPlanner].
+     * Manual mode's length, 1 to 12 seconds (Apple's slider, 6 by default),
+     * and Automatic's fallback for songs Apple has no analysis for.
      */
-    val smartFadeEnabled = MutableStateFlow(false)
+    val crossfadeSeconds = MutableStateFlow(com.music.bitchord.playback.AppleCrossfade.DEFAULT_SECONDS)
 
     /**
      * Blends a proved lossless copy in over the lossy stream it replaces,
@@ -361,9 +371,6 @@ object AppSettings {
     // Off unless the listener turns it on: a song already on the phone
     // plays from its file, never swapped for a streamed copy unasked.
     val autoUpgradeLocalStorage = MutableStateFlow(false)
-
-    /** The CPU budget used by Beat This! and vocal analysis for Automix. */
-    val automixPerformanceMode = MutableStateFlow(AutomixPerformanceMode.BALANCED)
 
     /**
      * Where the homepage, Flow and Autoplay get their content.
@@ -472,15 +479,6 @@ object AppSettings {
             .commit()
     }
 
-    /**
-     * The transition planner Automix runs.
-     *
-     * Pinned to the phrase-aware engine: the legacy plan it replaced is gone,
-     * so there is nothing to switch back to. Kept as a setting because the
-     * plan reads it, and because an install that still has the old engine
-     * name in its preferences has to land somewhere that resolves.
-     */
-    val automixEngine = MutableStateFlow(AutomixEngine.V2)
     val skipSilence = MutableStateFlow(false)
 
     /**
@@ -522,9 +520,7 @@ object AppSettings {
 
     val outputDriver = MutableStateFlow(OutputDriver.AUDIO_TRACK)
     val dsdOutputMode = MutableStateFlow(DsdOutputMode.DOP)
-    val hibyFixedOutputRateHz = MutableStateFlow(0)
     val hibyUsbVolumeLock = MutableStateFlow(false)
-    val hibyGainCompensationDb = MutableStateFlow(0)
     val usbKeepAlive = MutableStateFlow(false)
     /** "Show Auris for USB DACs": open the app when a USB DAC is attached. */
     val showForUsbDacs = MutableStateFlow(false)
@@ -641,7 +637,7 @@ object AppSettings {
     val hideStatusBarInPlayer = MutableStateFlow(false)
 
     val playbackSpeed = MutableStateFlow(1.0f)
-    val themeMode = MutableStateFlow(ThemeMode.DARK)
+    val themeMode = MutableStateFlow(ThemeMode.SYSTEM)
     val accentChoice = MutableStateFlow(AccentChoice.BLUE)
 
     /** Which shell the app wears — see [AppUi]. Defaults to the modern UI. */
@@ -686,29 +682,6 @@ object AppSettings {
 
     /** Most recently picked colours, newest first, shared by all three roles. */
     val recentPlayerColors = MutableStateFlow<List<Int>>(emptyList())
-
-    /**
-     * Home shelf titles in the listener's order. Titles not present in the
-     * feed are ignored; shelves missing from the list keep their feed order
-     * after the ones that are listed. Empty means "leave YouTube's order".
-     *
-     * The order is the feed's order, not the screen's: the shelves are
-     * published in it, so a row moved to the top is loaded at the top.
-     */
-    val homeShelfOrder = MutableStateFlow<List<String>>(emptyList())
-
-    /**
-     * Home shelves the listener has hidden, by title.
-     *
-     * A hidden shelf is not on the page at all — it is not rendered and not
-     * loaded — so the feed it would have brought is not fetched either. The
-     * title is the one the feed gave the shelf, so a shelf YouTube renames
-     * comes back on its own.
-     */
-    val hiddenHomeShelves = MutableStateFlow<Set<String>>(emptySet())
-
-    /** Never play a track YouTube has labelled as generated with AI. */
-    val blockAiMusic = MutableStateFlow(false)
 
     /** Whether the queue is held in shuffled order (Mix button). */
     val shuffleEnabled = MutableStateFlow(false)
@@ -778,38 +751,6 @@ object AppSettings {
     val foldingNavBar = MutableStateFlow(true)
 
     /**
-     * Whether podcasts are part of the app at all.
-     *
-     * Off means off: the tab goes out of the navbar, the podcast shelves
-     * ("Continue listening", "Liked podcasts", "Episodes for later") go off
-     * the Home and Library pages, and the podcasts filter leaves the search
-     * screen. Nothing is deleted — the shelves are still there when podcasts
-     * come back, and the episodes already downloaded stay on the device.
-     *
-     * The switch is there for the listener who never wanted podcasts and
-     * would rather not have the app carry them at all.
-     *
-     * Off by default: this build is a music app first, and a podcast tab
-     * that is on before anyone asked for it is a tab nobody wanted. It is
-     * one switch away from being on.
-     */
-    val podcastsEnabled = MutableStateFlow(false)
-
-    /**
-     * Only what is in Apple's own catalogue is kept.
-     *
-     * Apple's Music app is a catalogue app: what it plays is what Apple
-     * holds. This is that rule, as a switch, for a listener who wants the
-     * app to be Apple's rather than Apple's look over somebody else's rows:
-     * a track that is not in Apple's catalogue is not played and not offered,
-     * whatever else could have played it.
-     *
-     * Off by default. It is a choice about what the app is allowed to do, not
-     * about how it looks, so it is not implied by the Apple look.
-     */
-    val appleOnlyCatalogue = MutableStateFlow(true)
-
-    /**
      * Whether the Apple look is on *and* the app is kept to Apple's
      * catalogue. The switch is only offered under the Apple master toggle,
      * so this is what the app reads.
@@ -861,27 +802,8 @@ object AppSettings {
     /** Shows the current lyric line above the player's controls. */
     val showNowPlayingLyrics = MutableStateFlow(true)
 
-    /**
-     * Shows the Automix analysis line under the sleeve — "this song: … · next:
-     * …", or why analysis is off for this one. Separate from
-     * [showNerdStats] because the measured-stream line above it is a different
-     * fact: someone can want the format readout without the next track's
-     * analysis state beside it.
-     */
-    val showNextTrackStatus = MutableStateFlow(true)
-
     /** Shows "Upgrading quality" while a better copy is still being looked for. */
     val showUpgradeBadge = MutableStateFlow(true)
-
-    /** Shows the "Lossless" badge once the stream decodes losslessly. */
-    val showLosslessBadge = MutableStateFlow(true)
-
-    /**
-     * Whether the lossless badge may say "Hi-Res" rather than the plain
-     * "Lossless" on high-resolution streams. Only consulted while
-     * [showLosslessBadge] is on — a hidden badge has no wording to keep.
-     */
-    val showHiResBadge = MutableStateFlow(true)
 
     /** Positive values delay synced lyrics; negative values bring them forward. */
     val lyricsOffsetMs = MutableStateFlow(0)
@@ -946,9 +868,6 @@ object AppSettings {
      */
     val motionPrefetchOverCellular = MutableStateFlow(false)
 
-    /** Automatically collapses the lower controls after Spotify Canvas settles. */
-    val spotifyCanvasAutoHide = MutableStateFlow(true)
-
     /** Tries Spotify before Apple Music and the other animated-art providers. */
     val prioritizeSpotifyCanvas = MutableStateFlow(false)
 
@@ -993,23 +912,6 @@ object AppSettings {
      * drawn smaller inside them.
      */
     val zoomOutAlbumArt = MutableStateFlow(false)
-
-    /**
-     * Puts v1.5's backdrop back on the player: four quantised blobs drifting
-     * behind the whole screen, rather than the artwork's own colours hung off
-     * the sleeve's bottom edge.
-     *
-     * Off by default, because the current backdrop replaced it for two reasons
-     * that have not gone away — see [ArtworkMesh][com.music.bitchord.ui.player.ArtworkMesh]
-     * for the colour one (a cover that is nine-tenths black with a red stripe
-     * comes back from the quantiser as a red screen) and
-     * [ArtworkMeshBackdrop][com.music.bitchord.ui.player.ArtworkMeshBackdrop]
-     * for the cost one (blobs that drift are a full-screen blur redrawn while
-     * they move, where a mesh is drawn once per track and then composited).
-     * Kept as a switch because people asked for the old look back, and neither
-     * reason is one a listener has to agree with.
-     */
-    val legacyMeshGradient = MutableStateFlow(false)
 
     /**
      * Whether the expanded player wears Apple Music's artwork-tinted theme.
@@ -1102,20 +1004,6 @@ object AppSettings {
      */
     val showCacheFolder = MutableStateFlow(false)
 
-    // ── Replay ──────────────────────────────────────────────────────────────
-
-    /**
-     * Whether Replay may work out a genre chart.
-     *
-     * Its own switch because it is the one part of Replay that isn't purely
-     * local: everything else on that page is counted on this device and never
-     * leaves it, while a genre has to be looked up by artist name — see
-     * [ArtistFacts][com.music.bitchord.data.stats.ArtistFacts]. On by default,
-     * since it sends a name and nothing else and the answer is what makes a
-     * quarter of the page exist; off, the genre chart simply isn't drawn.
-     */
-    val replayGenres = MutableStateFlow(true)
-
     // ── Library ─────────────────────────────────────────────────────────────
 
     /** Hides short clips, recorder output and non-music formats from Local Music. */
@@ -1136,25 +1024,6 @@ object AppSettings {
      * to read the names rather than look at thirty squares.
      */
     val libraryPlaylistsViewType = MutableStateFlow(LibraryViewType.GRID)
-
-    /**
-     * Whether the synthetic Flow card is offered on Home.
-     *
-     * The Flow feature itself is untouched: this hides only the Home entry, so
-     * the Flow route and an in-progress mix survive turning the card off.
-     * Quick Picks is deliberately not part of this switch.
-     */
-    val homeFlowVisible = MutableStateFlow(true)
-
-    /**
-     * Whether the Replay card is shown on Home.
-     *
-     * The same switch as [homeFlowVisible] and for the same reason: Replay
-     * is a card in the top row, and a listener who never opens it should not
-     * have to look at it. Turning it off hides the card only — Replay itself,
-     * and everything saved in it, are untouched.
-     */
-    val homeReplayVisible = MutableStateFlow(true)
 
     /**
      * Artists the listener has hidden, encoded as `<identity>\t<display name>`.
@@ -1220,10 +1089,6 @@ object AppSettings {
 
     /** True when any credit on [song] is hidden, including a collaboration. */
     fun isSongBlocked(song: Song): Boolean {
-        // isSongAi covers both YouTube's own disclosure and the listener's
-        // marks, so a strict build has one definition of "AI track" rather
-        // than two that can disagree.
-        if (blockAiMusic.value && isSongAi(song)) return true
         if (blockedArtists.value.isEmpty()) return false
         if (isArtistBlocked(song.artistId, song.artist)) return true
         if (song.artists.any { isArtistBlocked(it.browseId, it.name) }) return true
@@ -1231,61 +1096,6 @@ object AppSettings {
         return song.artist.split(CREDIT_ARTIST_SEPARATOR).any {
             isArtistBlocked(null, it)
         }
-    }
-
-    /**
-     * Acts the listener has marked as AI-generated.
-     *
-     * YouTube's disclosure never reaches the clients BitChord reads: the live
-     * WEB_REMIX search rows and player-overlay payloads for known AI acts
-     * (Xania Monet, Blue Monroe) contain no marker at all, so
-     * [GenAiDisclosure] can only ever be a bonus for the day YouTube starts
-     * sending one. This list is what makes the strict switch mean something —
-     * marking an act once flags every track it is credited on, and strict mode
-     * refuses to queue them. Same entry format as [blockedArtists], so identity
-     * matching stays in one place.
-     */
-    val aiArtists = MutableStateFlow<Set<String>>(emptySet())
-
-    private val aiArtistKeys: Set<String>
-        get() = aiArtists.value.mapTo(HashSet()) { it.substringBefore('\t') }
-
-    /** Marks the act as AI, or clears the mark. One call, so the menu can't drift. */
-    fun toggleArtistAi(artistId: String?, name: String?) {
-        val entry = artistEntry(artistId, name) ?: return
-        aiArtists.value = if (entry in aiArtists.value) {
-            aiArtists.value - entry
-        } else {
-            aiArtists.value + entry
-        }
-        prefs.edit().putStringSet(KEY_AI_ARTISTS, aiArtists.value).apply()
-    }
-
-    fun isArtistAi(artistId: String?, name: String?): Boolean {
-        val keys = aiArtistKeys
-        if (keys.isEmpty()) return false
-        if (!artistId.isNullOrBlank() && "id:$artistId" in keys) return true
-        val normalized = normalizeArtistName(name) ?: return false
-        if ("name:$normalized" in keys) return true
-        // The artist page is the natural place to mark an act, and it always
-        // supplies a channel id, so the stored key is usually `id:`. Songs from
-        // a radio or `next` do not always carry that id. Fall back to the
-        // display name kept beside every key, or a marked act would only be
-        // filtered on the surfaces that happened to include the channel.
-        return aiArtists.value.any { entry ->
-            normalizeArtistName(entry.substringAfter('\t', "")) == normalized
-        }
-    }
-
-    /** True when the track, or any act credited on it, is known to be AI. */
-    fun isSongAi(song: Song): Boolean {
-        if (song.genAi == com.music.bitchord.data.model.GenAiDisclosure.FULLY ||
-            song.genAi == com.music.bitchord.data.model.GenAiDisclosure.PARTLY
-        ) return true
-        if (aiArtists.value.isEmpty()) return false
-        if (isArtistAi(song.artistId, song.artist)) return true
-        if (song.artists.any { isArtistAi(it.browseId, it.name) }) return true
-        return song.artist.split(CREDIT_ARTIST_SEPARATOR).any { isArtistAi(null, it) }
     }
 
     /** What the settings list shows for one stored entry. */
@@ -1313,13 +1123,6 @@ object AppSettings {
 
     /** Library > Playlists in the listener's own order, as browse ids; empty until they make one. */
     val applePlaylistOrder = MutableStateFlow<List<String>>(emptyList())
-
-    /**
-     * Whether the Replay cards sit at the head of the Library. Off by default:
-     * Replay now leads Home's Top Picks, so the Library row is optional rather
-     * than the first thing every visit starts with.
-     */
-    val libraryReplayVisible = MutableStateFlow(false)
 
     /**
      * Each album/playlist page's track-list order, keyed by browse id —
@@ -1362,17 +1165,6 @@ object AppSettings {
     val smbPassword = MutableStateFlow("")
 
     /**
-     * Browse ids of the playlists pinned to the top of the Library tab, in the
-     * order they were pinned.
-     *
-     * A [List] rather than a [Set]: pin order is part of what a pin means here —
-     * the whole point is a small, hand-picked front row, and a set would leave
-     * that order to hash iteration. Capped at [MAX_PINNED_PLAYLISTS] by
-     * [togglePinnedPlaylist], the only way this is ever written.
-     */
-    val pinnedPlaylists = MutableStateFlow<List<String>>(emptyList())
-
-    /**
      * Apple's Library pins: up to six pieces of music the listener keeps at
      * the top of the Library page. The reference lets any album, artist,
      * playlist or song be pinned, so this stores the row rather than a bare
@@ -1399,23 +1191,6 @@ object AppSettings {
     private val applePinJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val applePinSerializer = ListSerializer(ShelfItem.serializer())
 
-    // ── Scrobbling ──────────────────────────────────────────────────────
-
-    val lastfmEnabled = MutableStateFlow(false)
-    val lastfmUsername = MutableStateFlow("")
-    val lastfmSessionKey = MutableStateFlow("")
-    val lastfmApiKey = MutableStateFlow("")
-    val lastfmSecret = MutableStateFlow("")
-    val lastfmEndpoint = MutableStateFlow("")
-    val lastfmScrobbleEnabled = MutableStateFlow(false)
-    val lastfmNowPlaying = MutableStateFlow(false)
-    val lastfmPrimaryArtistOnly = MutableStateFlow(false)
-    val scrobbleMinDuration = MutableStateFlow(30)
-    val scrobbleDelayPercent = MutableStateFlow(0.5f)
-    val scrobbleDelaySeconds = MutableStateFlow(180)
-    val listenBrainzEnabled = MutableStateFlow(false)
-    val listenBrainzToken = MutableStateFlow("")
-    val listenBrainzPrimaryArtistOnly = MutableStateFlow(false)
     val spotifySpdcToken = MutableStateFlow("")
 
     /** Whose playlists Library > Playlists shows: the collection last picked in its menu. */
@@ -1429,7 +1204,7 @@ object AppSettings {
      * up a login without polling for one. Empty means not connected.
      *
      * Only the mirror is here — the persisted copy is encrypted, because unlike
-     * a scrobbler key this one is the account itself.
+     * an API key this one is the account itself.
      */
     val discordToken = MutableStateFlow("")
 
@@ -1449,6 +1224,9 @@ object AppSettings {
 
     /** Show measured Hi-Res, Lossless, or Dolby specs on the presence card. */
     val discordShowAudioQuality = MutableStateFlow(true)
+
+    /** Our own presence: what is playing goes to the Appix server while signed in. */
+    val sharePlayback = MutableStateFlow(true)
 
     /** Reveals the presence-shape controls: status, activity type/name, buttons. */
     val discordAdvancedMode = MutableStateFlow(false)
@@ -1473,24 +1251,10 @@ object AppSettings {
     val audioSessionId = MutableStateFlow(0)
 
     /**
-     * True only while a Automix transition that is actually *mixing* is
-     * audible — one that beat-matched, cued the incoming track into its
-     * arrangement, or rode a filter.
-     *
-     * Deliberately not "a crossfade is running". The fallback case, where
-     * neither track was analysed in time and the incoming one starts from 0:00
-     * under a plain equal-power fade, is exactly what this must stay dark for:
-     * the whole point is that seeing it means the analysis landed and did
-     * something a plain crossfade could not.
+     * True while a version swap crossfades two cuts of the same song: the
+     * scrubber draws its travelling sheen for as long as it lasts.
      */
-    val smartMixInProgress = MutableStateFlow(false)
-
-    /**
-     * The Automix blend in flight — its progress and the beat it runs on — or
-     * null between blends. Published by the crossfade controller every fade
-     * tick; read it in draw, not in composition.
-     */
-    val smartMixBlend = MutableStateFlow<MixBlend?>(null)
+    val versionSwapMixing = MutableStateFlow(false)
 
     /**
      * True while a version switch is fetching and analysing the other cut
@@ -1501,33 +1265,6 @@ object AppSettings {
      * switch that has nothing else showing.
      */
     val versionAlignmentInProgress = MutableStateFlow(false)
-
-    /**
-     * How much of the *upcoming* transition has been analysed, for stats for
-     * nerds. Published by the crossfade controller, which is the only thing
-     * that knows which two tracks the next transition is between.
-     */
-    val smartAnalysis = MutableStateFlow(SmartAnalysis())
-
-    /**
-     * Everything the Automix panel shows: the analysis in full, the plan that
-     * came out of it, and the listener's own choice for this track.
-     *
-     * Published by the crossfade controller, which is the only thing that
-     * knows which two tracks the next transition is between and what the
-     * planner made of them.
-     */
-    val automixPanel = MutableStateFlow(AutomixPanelState())
-
-    /**
-     * Where on the *playing* track the next transition is planned to happen, as
-     * fractions of its duration, or null when there is nothing worth drawing.
-     *
-     * Only published once both tracks are measured. Before that the planner is
-     * still working from a fallback window that moves as evidence arrives, and
-     * a marker that slides around the bar would be worse than no marker.
-     */
-    val smartTransitionWindow = MutableStateFlow<TransitionWindow?>(null)
 
     /**
      * Whether a stream can be started right now.
@@ -1546,6 +1283,9 @@ object AppSettings {
 
     /** Owns the delayed offline verdict; see [watchConnection]. */
     private val networkScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** Whether a network that reaches the internet is there, whatever the offline switch says. */
+    val networkUp: StateFlow<Boolean> = streamingAvailableFlow.asStateFlow()
 
     /**
      * Whether the listener asked for offline playback, whatever the radio says.
@@ -1621,11 +1361,8 @@ object AppSettings {
 
     /** The ceiling that applies to a stream started right now. */
     val effectiveAudioQuality: AudioQuality
-        get() = if (meteredConnection.value == true) {
-            audioQualityCellular.value
-        } else {
-            audioQualityWifi.value
-        }
+        get() = (if (meteredConnection.value == true) audioQualityCellular.value else audioQualityWifi.value)
+            .withinPlan()
 
     /**
      * Whether a download may start on the connection in hand.
@@ -1674,11 +1411,6 @@ object AppSettings {
         com.music.bitchord.data.spotify.LocalPlaylistStore.init(context)
         com.music.bitchord.data.spotify.KeptPlaylistSongs.init(context)
         com.music.bitchord.data.LocalFolderPlaylists.init(context)
-        // The listener's own Automix choices, kept with the songs. Initialized
-        // here because this is the first point at which the app has a place to
-        // keep files, and a choice that forgets itself when the app closes is
-        // not a choice.
-        com.music.bitchord.playback.AutomixProfiles.init(context.filesDir)
         readAll()
         watchMotionSystem(context)
         watchConnection(context)
@@ -1689,10 +1421,13 @@ object AppSettings {
         // than "the subsystems that remembered to check": the switch is on, or
         // the network has gone, and from that moment not one request leaves
         // the device — not the player's, not the library's, not the lyrics
-        // provider's, not the scrobbler's.
+        // provider's.
         networkScope.launch {
             effectiveOffline.collect { offline ->
+                val wasOffline = com.music.bitchord.data.NetworkPolicy.offline
                 com.music.bitchord.data.NetworkPolicy.offline = offline
+                // Said after the door is open, so what reloads on it gets through.
+                if (wasOffline && !offline) networkValidatedEvents.tryEmit(Unit)
             }
         }
     }
@@ -1736,15 +1471,24 @@ object AppSettings {
         downloadQuality.value = readDownloadQuality()
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
         exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
-        crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 0)
-        smartFadeEnabled.value = prefs.getBoolean(KEY_SMART_FADE, false)
+        val savedSeconds = prefs.getInt(KEY_CROSSFADE, 0)
+        crossfadeSeconds.value = savedSeconds
+            .takeIf { it > 0 }
+            ?.coerceIn(com.music.bitchord.playback.AppleCrossfade.MIN_SECONDS, com.music.bitchord.playback.AppleCrossfade.MAX_SECONDS)
+            ?: com.music.bitchord.playback.AppleCrossfade.DEFAULT_SECONDS
+        crossfadeMode.value = prefs.getString(KEY_CROSSFADE_MODE, null)
+            ?.let { name -> runCatching { CrossfadeMode.valueOf(name) }.getOrNull() }
+            // Before the setting existed: Automix on becomes Automatic, a
+            // length becomes Manual, a slider deliberately set to 0 stays Off,
+            // and an install that never chose gets Apple's default.
+            ?: when {
+                prefs.getBoolean(KEY_SMART_FADE, false) -> CrossfadeMode.AUTOMATIC
+                savedSeconds > 0 -> CrossfadeMode.MANUAL
+                prefs.contains(KEY_CROSSFADE) -> CrossfadeMode.OFF
+                else -> CrossfadeMode.AUTOMATIC
+            }
         seamlessQualityUpgrade.value = prefs.getBoolean(KEY_SEAMLESS_QUALITY_UPGRADE, false)
         autoUpgradeLocalStorage.value = prefs.getBoolean(KEY_AUTO_UPGRADE_LOCAL_STORAGE, false)
-        automixPerformanceMode.value = runCatching {
-            AutomixPerformanceMode.valueOf(
-                prefs.getString(KEY_AUTOMIX_PERFORMANCE_MODE, null) ?: AutomixPerformanceMode.BALANCED.name,
-            )
-        }.getOrDefault(AutomixPerformanceMode.BALANCED)
         // An unknown name lands on YouTube rather than on nothing: the provider
         // a listener never chose is the one that works without an account.
         homeProvider.value = HomeProvider.of(prefs.getString(KEY_HOME_PROVIDER, null))
@@ -1772,17 +1516,6 @@ object AppSettings {
                 .putString(KEY_PROVIDER_RECOMMENDATION, recommendation.id)
                 .apply()
         }
-        if (!appleOnlyCatalogue.value) {
-            appleOnlyCatalogue.value = true
-            prefs.edit().putBoolean(KEY_APPLE_ONLY_CATALOGUE, true).apply()
-        }
-        // An install that still has the removed engine's name in its
-        // preferences fails the lookup and lands on the one engine there is.
-        automixEngine.value = runCatching {
-            AutomixEngine.valueOf(
-                prefs.getString(KEY_AUTOMIX_ENGINE, null) ?: AutomixEngine.V2.name,
-            )
-        }.getOrDefault(AutomixEngine.V2)
         skipSilence.value = prefs.getBoolean(KEY_SKIP_SILENCE, false)
         seekStepSeconds.value = prefs.getInt(KEY_SEEK_STEP_SECONDS, DEFAULT_SEEK_STEP_SECONDS)
             .coerceIn(MIN_SEEK_STEP_SECONDS, MAX_SEEK_STEP_SECONDS)
@@ -1817,41 +1550,6 @@ object AppSettings {
                     .apply()
                 migrated
             }
-        }.let { stored ->
-            // Fade lengths and Fade on Seek follow Poweramp's defaults and
-            // ranges from 2026-12-11 (seek fade on, 100 ms; transport fades
-            // 10..1000 ms). Applied once; the listener's later choices stand.
-            if (prefs.getBoolean(KEY_FADE_DEFAULTS_V2, false)) {
-                stored
-            } else {
-                val migrated = stored.copy(
-                    crossfadeFadeGapless = stored.crossfadeFadeGapless.copy(fadeOnSeek = true).normalized(),
-                )
-                prefs.edit()
-                    .putString(KEY_AUDIOPHILE_AUDIO_STATE, encodeAudiophileSnapshot(migrated))
-                    .putBoolean(KEY_FADE_DEFAULTS_V2, true)
-                    .apply()
-                migrated
-            }
-        }.let { stored ->
-            // 2026-12-12: the play/pause fade defaults to 150 ms, Apple Music's
-            // feel; 400 ms made a pause sound late. Only the untouched old
-            // default moves, once; a length the listener chose stands.
-            if (prefs.getBoolean(KEY_PAUSE_FADE_V3, false)) {
-                stored
-            } else {
-                val fade = stored.crossfadeFadeGapless
-                val migrated = if (fade.playPauseStopFadeLengthMs == 400) {
-                    stored.copy(crossfadeFadeGapless = fade.copy(playPauseStopFadeLengthMs = 150))
-                } else {
-                    stored
-                }
-                prefs.edit()
-                    .putString(KEY_AUDIOPHILE_AUDIO_STATE, encodeAudiophileSnapshot(migrated))
-                    .putBoolean(KEY_PAUSE_FADE_V3, true)
-                    .apply()
-                migrated
-            }
         }
         val derived = AudioModePolicy.effective(
             mode = audioEngineMode.value,
@@ -1874,9 +1572,7 @@ object AppSettings {
         dsdOutputMode.value = runCatching {
             DsdOutputMode.valueOf(prefs.getString(KEY_DSD_OUTPUT_MODE, DsdOutputMode.DOP.name) ?: DsdOutputMode.DOP.name)
         }.getOrDefault(DsdOutputMode.PCM)
-        hibyFixedOutputRateHz.value = prefs.getInt(KEY_HIBY_FIXED_OUTPUT_RATE, 0).coerceIn(0, 768000)
         hibyUsbVolumeLock.value = prefs.getBoolean(KEY_HIBY_USB_VOLUME_LOCK, false)
-        hibyGainCompensationDb.value = prefs.getInt(KEY_HIBY_GAIN_COMPENSATION, 0).coerceIn(-24, 24)
         usbKeepAlive.value = prefs.getBoolean(KEY_USB_KEEP_ALIVE, false)
         showForUsbDacs.value = prefs.getBoolean(KEY_SHOW_FOR_USB_DACS, false)
         powerampEqState.value = conformGraphicBands(
@@ -1888,7 +1584,7 @@ object AppSettings {
         hibyMsebState.value = decodeMsebSnapshot(prefs.getString(KEY_HIBY_MSEB_STATE, null))
             .let { if (prefs.contains(KEY_HIBY_MSEB_STATE)) it else it.copy(enabled = false) }
         audiophileAudioState.value = com.music.bitchord.ui.audiophile.AudiophileOutputRouting.reconcile(
-            decodedAudiophile.withListenerFades().copy(
+            decodedAudiophile.copy(
                 qualityOptionsEnabled = derived.qualityOptionsActive,
                 bitPerfect = decodedAudiophile.bitPerfect.copy(
                     perfectBitPerfectEnabled = derived.bitPerfectLegacy,
@@ -1917,9 +1613,7 @@ object AppSettings {
         liquidGlassHaptics.value = prefs.getBoolean(KEY_LIQUID_GLASS_HAPTICS, true)
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
-        themeMode.value = runCatching {
-            ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
-        }.getOrDefault(ThemeMode.DARK)
+        themeMode.value = ThemeMode.of(prefs.getString(KEY_THEME, null))
         accentChoice.value = runCatching {
             AccentChoice.valueOf(prefs.getString(KEY_ACCENT, null) ?: "BLUE")
         }.getOrDefault(AccentChoice.BLUE)
@@ -1948,15 +1642,9 @@ object AppSettings {
             ?.mapNotNull { it.toIntOrNull() }
             ?.take(MAX_RECENT_PLAYER_COLORS)
             .orEmpty()
-        homeShelfOrder.value = prefs.getString(KEY_HOME_SHELF_ORDER, null)
-            ?.split('\u001F')
-            ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() }
-            .orEmpty()
         transportSmoothness.value = prefs
             .getFloat(KEY_TRANSPORT_SMOOTHNESS, DEFAULT_TRANSPORT_SMOOTHNESS)
             .coerceIn(0f, 1f)
-        blockAiMusic.value = prefs.getBoolean(KEY_BLOCK_AI_MUSIC, false)
         shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
         showNerdStats.value = prefs.getBoolean(KEY_NERD_STATS, false)
@@ -1990,10 +1678,6 @@ object AppSettings {
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, lowEndDevice)
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
         foldingNavBar.value = prefs.getBoolean(KEY_FOLDING_NAV_BAR, true)
-        podcastsEnabled.value = prefs.getBoolean(KEY_PODCASTS_ENABLED, false)
-        // "Only Apple Music tracks" has no switch of its own any more: the app
-        // is Apple Music's look and library only.
-        appleOnlyCatalogue.value = true
         liquidGlassIntensity.value = prefs.getFloat(KEY_LIQUID_GLASS_INTENSITY, 1f)
             .coerceIn(MIN_LIQUID_GLASS_INTENSITY, MAX_LIQUID_GLASS_INTENSITY)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, !lowEndDevice)
@@ -2012,10 +1696,7 @@ object AppSettings {
         }
         textGlow.value = prefs.getBoolean(KEY_TEXT_GLOW, false)
         showNowPlayingLyrics.value = prefs.getBoolean(KEY_SHOW_NOW_PLAYING_LYRICS, true)
-        showNextTrackStatus.value = prefs.getBoolean(KEY_SHOW_NEXT_TRACK_STATUS, true)
         showUpgradeBadge.value = prefs.getBoolean(KEY_SHOW_UPGRADE_BADGE, true)
-        showLosslessBadge.value = prefs.getBoolean(KEY_SHOW_LOSSLESS_BADGE, true)
-        showHiResBadge.value = prefs.getBoolean(KEY_SHOW_HI_RES_BADGE, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
@@ -2038,12 +1719,10 @@ object AppSettings {
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, true)
         miniPlayerMotion.value = prefs.getBoolean(KEY_MINI_PLAYER_MOTION, true)
         motionPrefetchOverCellular.value = prefs.getBoolean(KEY_MOTION_PREFETCH_OVER_CELLULAR, false)
-        spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
         prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
         spotifyCanvasEnabled.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_ENABLED, true)
         fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, true)
         zoomOutAlbumArt.value = prefs.getBoolean(KEY_ZOOM_OUT_ALBUM_ART, false)
-        legacyMeshGradient.value = prefs.getBoolean(KEY_LEGACY_MESH_GRADIENT, false)
         applePlayerTheme.value = prefs.getBoolean(KEY_APPLE_PLAYER_THEME, true)
         applePagePalette.value = prefs.getBoolean(KEY_APPLE_PAGE_PALETTE, true)
         lastPlayerScreen.value = runCatching {
@@ -2063,24 +1742,8 @@ object AppSettings {
         appFont.value = prefs.getString(KEY_APP_FONT, KEY_APP_FONT_DEFAULT) ?: KEY_APP_FONT_DEFAULT
         customFontPath.value = prefs.getString(KEY_CUSTOM_FONT_PATH, null)
         showCacheFolder.value = prefs.getBoolean(KEY_SHOW_CACHE_FOLDER, false)
-        lastfmEnabled.value = prefs.getBoolean(KEY_LASTFM_ENABLED, false)
-        lastfmUsername.value = prefs.getString(KEY_LASTFM_USERNAME, "").orEmpty()
-        lastfmSessionKey.value = prefs.getString(KEY_LASTFM_SESSION_KEY, "").orEmpty()
-        lastfmApiKey.value = prefs.getString(KEY_LASTFM_API_KEY, "").orEmpty().ifBlank { BuildConfig.LASTFM_API_KEY }
-        lastfmSecret.value = prefs.getString(KEY_LASTFM_SECRET, "").orEmpty().ifBlank { BuildConfig.LASTFM_SECRET }
-        lastfmEndpoint.value = prefs.getString(KEY_LASTFM_ENDPOINT, "").orEmpty()
-        lastfmScrobbleEnabled.value = prefs.getBoolean(KEY_LASTFM_SCROBBLE_ENABLED, false)
-        lastfmNowPlaying.value = prefs.getBoolean(KEY_LASTFM_NOW_PLAYING, false) && lastfmScrobbleEnabled.value
-        lastfmPrimaryArtistOnly.value = prefs.getBoolean(KEY_LASTFM_PRIMARY_ARTIST_ONLY, false)
-        scrobbleMinDuration.value = prefs.getInt(KEY_SCROBBLE_MIN_DURATION, 30)
-        scrobbleDelayPercent.value = prefs.getFloat(KEY_SCROBBLE_DELAY_PERCENT, 0.5f)
-        scrobbleDelaySeconds.value = prefs.getInt(KEY_SCROBBLE_DELAY_SECONDS, 180)
-        listenBrainzEnabled.value = prefs.getBoolean(KEY_LISTENBRAINZ_ENABLED, false)
-        listenBrainzToken.value = prefs.getString(KEY_LISTENBRAINZ_TOKEN, "").orEmpty()
-        listenBrainzPrimaryArtistOnly.value = prefs.getBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, false)
         spotifySpdcToken.value = prefs.getString(KEY_SPOTIFY_SPDC_TOKEN, "").orEmpty()
         playlistSource.value = prefs.getString(KEY_PLAYLIST_SOURCE, null) ?: "playlists"
-        replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
         filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)
         localMusicSort.value = readLocalMusicSort(KEY_LOCAL_MUSIC_SORT)
         downloadedMusicSort.value = readLocalMusicSort(KEY_DOWNLOADED_MUSIC_SORT)
@@ -2091,20 +1754,14 @@ object AppSettings {
             KEY_LIBRARY_PLAYLISTS_VIEW_TYPE,
             fallback = LibraryViewType.GRID,
         )
-        homeFlowVisible.value = prefs.getBoolean(KEY_HOME_FLOW_VISIBLE, true)
-        homeReplayVisible.value = prefs.getBoolean(KEY_HOME_REPLAY_VISIBLE, true)
-        hiddenHomeShelves.value = prefs.getStringSet(KEY_HIDDEN_HOME_SHELVES, emptySet())
-            .orEmpty().filter { it.isNotBlank() }.toSet()
         blockedArtists.value = prefs.getStringSet(KEY_BLOCKED_ARTISTS, emptySet())
             .orEmpty().filter { it.isNotBlank() }.toSet()
-        aiArtists.value = prefs.getStringSet(KEY_AI_ARTISTS, emptySet())
             .orEmpty().filter { it.isNotBlank() }.toSet()
         applePlaylistOrder.value = prefs.getString(KEY_APPLE_PLAYLIST_ORDER, null)
             ?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
         librarySort.value = prefs.getString(KEY_LIBRARY_SORT, null)
             ?.let { saved -> LibrarySort.entries.firstOrNull { it.name == saved } }
             ?: LibrarySort.DEFAULT
-        libraryReplayVisible.value = prefs.getBoolean(KEY_LIBRARY_REPLAY_VISIBLE, false)
         detailSongSorts.value = readDetailSongSorts()
         localMusicFolderUri.value = prefs.getString(KEY_LOCAL_MUSIC_FOLDER_URI, "").orEmpty()
         webdavUrl.value = prefs.getString(KEY_WEBDAV_URL, "").orEmpty()
@@ -2133,7 +1790,6 @@ object AppSettings {
         com.music.bitchord.data.NetworkPolicy.setLocalHost(
             com.music.bitchord.data.webdav.WebDavConfig.hostOf(webdavUrl.value),
         )
-        pinnedPlaylists.value = readPinnedPlaylists()
         applePins.value = readApplePins()
         appleSavedVideos.value = readAppleSavedVideos()
         appleSavedRadio.value = readAppleSavedRadio()
@@ -2143,6 +1799,7 @@ object AppSettings {
         discordAvatar.value = prefs.getString(KEY_DISCORD_AVATAR, "").orEmpty()
         discordRpcEnabled.value = prefs.getBoolean(KEY_DISCORD_RPC_ENABLED, true)
         discordUseDetails.value = prefs.getBoolean(KEY_DISCORD_USE_DETAILS, false)
+        sharePlayback.value = prefs.getBoolean(KEY_SHARE_PLAYBACK, true)
         discordShowAudioQuality.value = prefs.getBoolean(KEY_DISCORD_SHOW_AUDIO_QUALITY, true)
         discordAdvancedMode.value = prefs.getBoolean(KEY_DISCORD_ADVANCED_MODE, false)
         discordStatus.value = prefs.getString(KEY_DISCORD_STATUS, "online").orEmpty()
@@ -2472,10 +2129,6 @@ object AppSettings {
         prefs.edit().putString(KEY_RECENT_PLAYER_COLORS, next.joinToString(",")).apply()
     }
 
-    fun setBlockAiMusic(value: Boolean) {
-        blockAiMusic.value = value
-        prefs.edit().putBoolean(KEY_BLOCK_AI_MUSIC, value).apply()
-    }
 
     fun setShuffleEnabled(value: Boolean) {
         shuffleEnabled.value = value
@@ -2517,48 +2170,17 @@ object AppSettings {
     }
 
     fun setCrossfadeSeconds(value: Int) {
-        crossfadeSeconds.value = value
-        prefs.edit().putInt(KEY_CROSSFADE, value).apply()
-        syncListenerFadesIntoAudioState()
-    }
-
-    /**
-     * The Audio hub's snapshot keeps a copy of auto-advance crossfade and of
-     * Cut Silence. Every save of the hub used to write those copies back over
-     * [crossfadeSeconds] and [skipSilence], so any hub edit — an EQ band, Bit
-     * Perfect, DVC — silently reset the crossfade to 0 and turned Skip Silence
-     * back on (its hub default). The Playback controls are the only place
-     * either is set; the copies only mirror them for export.
-     */
-    private fun AudiophileAudioState.withListenerFades(): AudiophileAudioState {
-        val seconds = crossfadeSeconds.value
-        val fade = crossfadeFadeGapless
-        val synced = fade.copy(
-            autoAdvanceFading = if (seconds > 0) {
-                com.music.bitchord.ui.audiophile.AutoAdvanceFading.CROSSFADE
-            } else {
-                com.music.bitchord.ui.audiophile.AutoAdvanceFading.NO_FADING
-            },
-            cutSilenceEnabled = skipSilence.value,
+        val seconds = value.coerceIn(
+            com.music.bitchord.playback.AppleCrossfade.MIN_SECONDS,
+            com.music.bitchord.playback.AppleCrossfade.MAX_SECONDS,
         )
-        return if (synced == fade) this else copy(crossfadeFadeGapless = synced)
+        crossfadeSeconds.value = seconds
+        prefs.edit().putInt(KEY_CROSSFADE, seconds).apply()
     }
 
-    private fun syncListenerFadesIntoAudioState() {
-        synchronized(audioSnapshotLock) {
-            val current = audiophileAudioState.value
-            val synced = current.withListenerFades()
-            if (synced == current) return
-            if (::prefs.isInitialized) {
-                prefs.edit().putString(KEY_AUDIOPHILE_AUDIO_STATE, encodeAudiophileSnapshot(synced)).apply()
-            }
-            audiophileAudioState.value = synced
-        }
-    }
-
-    fun setSmartFadeEnabled(value: Boolean) {
-        smartFadeEnabled.value = value
-        prefs.edit().putBoolean(KEY_SMART_FADE, value).apply()
+    fun setCrossfadeMode(value: CrossfadeMode) {
+        crossfadeMode.value = value
+        prefs.edit().putString(KEY_CROSSFADE_MODE, value.name).apply()
     }
 
     fun setSeamlessQualityUpgrade(value: Boolean) {
@@ -2578,11 +2200,6 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_AUTO_UPGRADE_LOCAL_STORAGE, value).apply()
     }
 
-    fun setAutomixPerformanceMode(value: AutomixPerformanceMode) {
-        automixPerformanceMode.value = value
-        prefs.edit().putString(KEY_AUTOMIX_PERFORMANCE_MODE, value.name).apply()
-    }
-
     fun setSeekStepSeconds(value: Int) {
         val seconds = value.coerceIn(MIN_SEEK_STEP_SECONDS, MAX_SEEK_STEP_SECONDS)
         seekStepSeconds.value = seconds
@@ -2592,7 +2209,6 @@ object AppSettings {
     fun setSkipSilence(value: Boolean) {
         skipSilence.value = value
         prefs.edit().putBoolean(KEY_SKIP_SILENCE, value).apply()
-        syncListenerFadesIntoAudioState()
     }
 
     fun setLiquidGlassHaptics(value: Boolean) {
@@ -2787,10 +2403,6 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_FOLDING_NAV_BAR, value).apply()
     }
 
-    fun setPodcastsEnabled(value: Boolean) {
-        podcastsEnabled.value = value
-        prefs.edit().putBoolean(KEY_PODCASTS_ENABLED, value).apply()
-    }
 
     fun setLiquidGlassIntensity(value: Float) {
         val clamped = normalizeLiquidGlassIntensity(value)
@@ -3114,11 +2726,6 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SHOW_CACHE_FOLDER, value).apply()
     }
 
-    fun setLastfmEnabled(value: Boolean) {
-        lastfmEnabled.value = value
-        prefs.edit().putBoolean(KEY_LASTFM_ENABLED, value).apply()
-    }
-
     fun setPlaylistSource(value: String) {
         playlistSource.value = value
         prefs.edit().putString(KEY_PLAYLIST_SOURCE, value).apply()
@@ -3128,12 +2735,6 @@ object AppSettings {
         spotifySpdcToken.value = value
         prefs.edit().putString(KEY_SPOTIFY_SPDC_TOKEN, value).apply()
         SpotifyToken.invalidate()
-    }
-
-    fun setLastfmNowPlaying(value: Boolean) {
-        if (!lastfmScrobbleEnabled.value && value) return
-        lastfmNowPlaying.value = value
-        prefs.edit().putBoolean(KEY_LASTFM_NOW_PLAYING, value).apply()
     }
 
     /**
@@ -3409,7 +3010,7 @@ object AppSettings {
         val mode = audioEngineMode.value
         val pure = mode == AudioEngineMode.PURE_BIT_PERFECT
         val normalized = com.music.bitchord.ui.audiophile.AudiophileOutputRouting.reconcile(
-            value.withListenerFades().copy(
+            value.copy(
                 qualityOptionsEnabled = mode == AudioEngineMode.UNIFIED_MASTER,
                 bitPerfect = value.bitPerfect.copy(
                     perfectBitPerfectEnabled = pure,
@@ -3420,24 +3021,16 @@ object AppSettings {
             outputDriver.value,
         )
         val usbLock = normalized.advancedTweaks.usbVolumeLockEnabled
-        // The dB value is kept while the switch is off, but only applied when on.
-        val gain = if (normalized.advancedTweaks.usbGainCompensationEnabled) {
-            normalized.advancedTweaks.usbGainCompensationDb.roundToInt().coerceIn(-24, 24)
-        } else {
-            0
-        }
         synchronized(audioSnapshotLock) {
             if (::prefs.isInitialized) {
                 val committed = prefs.edit()
                     .putString(KEY_AUDIOPHILE_AUDIO_STATE, encodeAudiophileSnapshot(normalized))
                     .putBoolean(KEY_HIBY_USB_VOLUME_LOCK, usbLock)
-                    .putInt(KEY_HIBY_GAIN_COMPENSATION, gain)
                     .commit()
                 if (!committed) return
             }
             audiophileAudioState.value = normalized
             hibyUsbVolumeLock.value = usbLock
-            hibyGainCompensationDb.value = gain
         }
         if (requestedDriver != outputDriver.value) setOutputDriver(requestedDriver)
         if (normalized.equalizer != previousEqualizer) {
@@ -3488,26 +3081,6 @@ object AppSettings {
     fun setExportDownloads(value: Boolean) {
         exportDownloads.value = value
         prefs.edit().putBoolean(KEY_EXPORT_DOWNLOADS, value).apply()
-    }
-
-    fun setLastfmPrimaryArtistOnly(value: Boolean) {
-        lastfmPrimaryArtistOnly.value = value
-        prefs.edit().putBoolean(KEY_LASTFM_PRIMARY_ARTIST_ONLY, value).apply()
-    }
-
-    fun setListenBrainzEnabled(value: Boolean) {
-        listenBrainzEnabled.value = value
-        prefs.edit().putBoolean(KEY_LISTENBRAINZ_ENABLED, value).apply()
-    }
-
-    fun setListenBrainzToken(value: String) {
-        listenBrainzToken.value = value
-        prefs.edit().putString(KEY_LISTENBRAINZ_TOKEN, value).apply()
-    }
-
-    fun setListenBrainzPrimaryArtistOnly(value: Boolean) {
-        listenBrainzPrimaryArtistOnly.value = value
-        prefs.edit().putBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, value).apply()
     }
 
     /** Writes through to the encrypted store; pass "" to disconnect. */
@@ -3597,10 +3170,6 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_DISCORD_INFO_DISMISSED, value).apply()
     }
 
-    fun setReplayGenres(value: Boolean) {
-        replayGenres.value = value
-        prefs.edit().putBoolean(KEY_REPLAY_GENRES, value).apply()
-    }
 
     fun setFilterNonMusicAudio(value: Boolean) {
         filterNonMusicAudio.value = value
@@ -3776,11 +3345,6 @@ object AppSettings {
             ?.toMap()
             ?: emptyMap()
 
-    private fun readPinnedPlaylists(): List<String> {
-        val stored = prefs.getString(KEY_PINNED_PLAYLISTS, null) ?: return emptyList()
-        return stored.split(",").filter { it.isNotBlank() }
-    }
-
 
     /** Pins or unpins one Apple Library row, returning whether it is pinned. */
     fun toggleApplePin(item: ShelfItem): Boolean {
@@ -3885,7 +3449,7 @@ object AppSettings {
      * it is added instead of the day somebody remembers to list it here. What is
      * *left out* is therefore the part worth stating explicitly, and it is
      * [SECRETS]: an export is a file the user is about to put in Drive or a
-     * chat, and a scrobbler session key or an API secret in it is a credential
+     * chat, and a session key or an API secret in it is a credential
      * that has left the device in plain text. Signing back in after a restore is
      * a minute; a leaked session key is not recoverable at all.
      *
@@ -3934,12 +3498,13 @@ object AppSettings {
      * See [exportPrefs].
      */
     private val SECRETS = setOf(
-        KEY_LASTFM_SESSION_KEY,
-        KEY_LASTFM_API_KEY,
-        KEY_LASTFM_SECRET,
-        KEY_LISTENBRAINZ_TOKEN,
         KEY_SPOTIFY_SPDC_TOKEN,
         KEY_PAXSENIX_API_KEY,
+        // The scrobbler is gone, but a phone that once used it still stores these.
+        "lastfm_session_key",
+        "lastfm_api_key",
+        "lastfm_secret",
+        "listenbrainz_token",
     )
 
     /**
@@ -3996,10 +3561,11 @@ object AppSettings {
     private const val KEY_WIFI_ONLY_DOWNLOADS = "wifi_only_downloads"
     private const val KEY_EXPORT_DOWNLOADS = "export_downloads"
     private const val KEY_CROSSFADE = "crossfade_seconds"
+    /** Read once, to carry an old Automix switch over to [crossfadeMode]. */
     private const val KEY_SMART_FADE = "smart_fade_enabled"
+    private const val KEY_CROSSFADE_MODE = "crossfade_mode"
     private const val KEY_SEAMLESS_QUALITY_UPGRADE = "seamless_quality_upgrade"
     private const val KEY_AUTO_UPGRADE_LOCAL_STORAGE = "auto_upgrade_local_storage"
-    private const val KEY_AUTOMIX_PERFORMANCE_MODE = "automix_performance_mode"
     private const val KEY_HOME_PROVIDER = "home_provider"
 
     /** The catalogue look axis. */
@@ -4010,7 +3576,6 @@ object AppSettings {
 
     /** The content source axis. */
     private const val KEY_PROVIDER_SOURCE = "provider_source"
-    private const val KEY_AUTOMIX_ENGINE = "automix_engine"
     private const val KEY_SKIP_SILENCE = "skip_silence"
     private const val KEY_SEEK_STEP_SECONDS = "seek_step_seconds"
     const val DEFAULT_SEEK_STEP_SECONDS = 10
@@ -4024,9 +3589,7 @@ object AppSettings {
     private const val KEY_OUTPUT_DRIVER = "output_driver"
     private const val KEY_AUDIO_ENGINE_MODE = "audio_engine_mode"
     private const val KEY_DSD_OUTPUT_MODE = "dsd_output_mode"
-    private const val KEY_HIBY_FIXED_OUTPUT_RATE = "hiby_fixed_output_rate"
     private const val KEY_HIBY_USB_VOLUME_LOCK = "hiby_usb_volume_lock"
-    private const val KEY_HIBY_GAIN_COMPENSATION = "hiby_gain_compensation"
     private const val KEY_USB_KEEP_ALIVE = "usb_keep_alive"
     private const val KEY_SHOW_FOR_USB_DACS = "show_for_usb_dacs"
     private const val KEY_POWERAMP_EQ_STATE = "poweramp_eq_state_v1"
@@ -4034,8 +3597,6 @@ object AppSettings {
     private const val KEY_HIBY_MSEB_STATE = "hiby_mseb_state_v1"
     private const val KEY_AUDIOPHILE_AUDIO_STATE = "audiophile_audio_state_v1"
     private const val KEY_FOCUS_SETTINGS_WIRED = "audio_focus_settings_wired_v1"
-    private const val KEY_PAUSE_FADE_V3 = "pause_fade_150_v3"
-    private const val KEY_FADE_DEFAULTS_V2 = "fade_defaults_paws_v2"
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
     private const val KEY_PLAYER_VOLUME = "player_volume"
     private const val KEY_LIQUID_GLASS_HAPTICS = "liquid_glass_haptics"
@@ -4059,10 +3620,6 @@ object AppSettings {
     private const val KEY_PLAYER_LYRICS_BUTTONS = "player_lyrics_buttons_color"
     private const val KEY_PLAYER_LYRICS_SOURCE = "player_lyrics_source_color"
     private const val KEY_RECENT_PLAYER_COLORS = "recent_player_colors"
-    private const val KEY_HOME_SHELF_ORDER = "home_shelf_order"
-    private const val KEY_HIDDEN_HOME_SHELVES = "hidden_home_shelves"
-    private const val KEY_HOME_REPLAY_VISIBLE = "home_replay_visible"
-    private const val KEY_BLOCK_AI_MUSIC = "block_ai_music"
 
     /** Sentinel for "no override"; distinct from every opaque ARGB value. */
     private const val RESET_COLOR = Int.MIN_VALUE
@@ -4102,19 +3659,14 @@ object AppSettings {
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
     private const val KEY_FOLDING_NAV_BAR = "folding_nav_bar"
-    private const val KEY_APPLE_ONLY_CATALOGUE = "apple_only_catalogue"
 
-    private const val KEY_PODCASTS_ENABLED = "podcasts_enabled"
     private const val KEY_LIQUID_GLASS_INTENSITY = "liquid_glass_intensity"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LIVE_BLUR = "live_blur"
     private const val KEY_PERF_MONITOR = "perf_monitor"
     private const val KEY_TEXT_GLOW = "text_glow"
     private const val KEY_SHOW_NOW_PLAYING_LYRICS = "show_now_playing_lyrics"
-    private const val KEY_SHOW_NEXT_TRACK_STATUS = "show_next_track_status"
     private const val KEY_SHOW_UPGRADE_BADGE = "show_upgrade_badge"
-    private const val KEY_SHOW_LOSSLESS_BADGE = "show_lossless_badge"
-    private const val KEY_SHOW_HI_RES_BADGE = "show_hi_res_badge"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
     private const val KEY_APPLE_PINS = "apple_pins"
@@ -4126,12 +3678,10 @@ object AppSettings {
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"
     private const val KEY_MINI_PLAYER_MOTION = "mini_player_motion"
     private const val KEY_MOTION_PREFETCH_OVER_CELLULAR = "motion_prefetch_over_cellular"
-    private const val KEY_SPOTIFY_CANVAS_AUTO_HIDE = "spotify_canvas_auto_hide"
     private const val KEY_PRIORITIZE_SPOTIFY_CANVAS = "prioritize_spotify_canvas"
     private const val KEY_SPOTIFY_CANVAS_ENABLED = "spotify_canvas_enabled"
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"
     private const val KEY_ZOOM_OUT_ALBUM_ART = "zoom_out_album_art"
-    private const val KEY_LEGACY_MESH_GRADIENT = "legacy_mesh_gradient"
     private const val KEY_APPLE_PLAYER_THEME = "apple_player_theme"
     private const val KEY_APPLE_PAGE_PALETTE = "apple_page_palette"
     private const val KEY_LAST_PLAYER_SCREEN = "last_player_screen"
@@ -4141,22 +3691,18 @@ object AppSettings {
     private const val KEY_LYRICS_SOURCE_ORDER = "lyrics_source_order"
     private const val KEY_PRIORITIZE_SYLLABLE_SYNC = "prioritize_syllable_sync"
     private const val KEY_PAXSENIX_API_KEY = "paxsenix_api_key"
-    private const val KEY_REPLAY_GENRES = "replay_genres"
     private const val KEY_FILTER_NON_MUSIC_AUDIO = "filter_non_music_audio"
     private const val KEY_SHOW_CACHE_FOLDER = "show_cache_folder"
     private const val KEY_LOCAL_MUSIC_SORT = "local_music_sort"
     private const val KEY_DOWNLOADED_MUSIC_SORT = "downloaded_music_sort"
     private const val KEY_LIBRARY_SORT = "library_sort"
     private const val KEY_APPLE_PLAYLIST_ORDER = "apple_playlist_order"
-    private const val KEY_LIBRARY_REPLAY_VISIBLE = "library_replay_visible"
     private const val KEY_DETAIL_SONG_SORTS = "detail_song_sorts"
     private const val KEY_LOCAL_MUSIC_VIEW_TYPE = "local_music_view_type"
     private const val KEY_DOWNLOADED_MUSIC_VIEW_TYPE = "downloaded_music_view_type"
     private const val KEY_HOME_RECENTS_VIEW_TYPE = "home_recents_view_type"
     private const val KEY_LIBRARY_PLAYLISTS_VIEW_TYPE = "library_playlists_view_type"
-    private const val KEY_HOME_FLOW_VISIBLE = "home_flow_visible"
     private const val KEY_BLOCKED_ARTISTS = "blocked_artists"
-    private const val KEY_AI_ARTISTS = "ai_artists"
     private const val KEY_LOCAL_MUSIC_FOLDER_URI = "local_music_folder_uri"
     private const val KEY_WEBDAV_URL = "webdav_url"
     private const val KEY_WEBDAV_USERNAME = "webdav_username"
@@ -4164,23 +3710,7 @@ object AppSettings {
     private const val KEY_SMB_SHARE = "smb_share"
     private const val KEY_SMB_BASE_PATH = "smb_base_path"
     private const val KEY_SMB_USERNAME = "smb_username"
-    private const val KEY_PINNED_PLAYLISTS = "pinned_playlists"
 
-    private const val KEY_LASTFM_ENABLED = "lastfm_enabled"
-    private const val KEY_LASTFM_USERNAME = "lastfm_username"
-    private const val KEY_LASTFM_SESSION_KEY = "lastfm_session_key"
-    private const val KEY_LASTFM_API_KEY = "lastfm_api_key"
-    private const val KEY_LASTFM_SECRET = "lastfm_secret"
-    private const val KEY_LASTFM_ENDPOINT = "lastfm_endpoint"
-    private const val KEY_LASTFM_SCROBBLE_ENABLED = "lastfm_scrobble_enabled"
-    private const val KEY_LASTFM_NOW_PLAYING = "lastfm_now_playing"
-    private const val KEY_LASTFM_PRIMARY_ARTIST_ONLY = "lastfm_primary_artist_only"
-    private const val KEY_SCROBBLE_MIN_DURATION = "scrobble_min_duration"
-    private const val KEY_SCROBBLE_DELAY_PERCENT = "scrobble_delay_percent"
-    private const val KEY_SCROBBLE_DELAY_SECONDS = "scrobble_delay_seconds"
-    private const val KEY_LISTENBRAINZ_ENABLED = "listenbrainz_enabled"
-    private const val KEY_LISTENBRAINZ_TOKEN = "listenbrainz_token"
-    private const val KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY = "listenbrainz_primary_artist_only"
     private const val KEY_PLAYLIST_SOURCE = "library_playlist_source"
     private const val KEY_SPOTIFY_SPDC_TOKEN = "spotify_spdc_token"
 
@@ -4189,6 +3719,7 @@ object AppSettings {
     private const val KEY_DISCORD_AVATAR = "discord_avatar"
     private const val KEY_DISCORD_RPC_ENABLED = "discord_rpc_enabled"
     private const val KEY_DISCORD_USE_DETAILS = "discord_use_details"
+    private const val KEY_SHARE_PLAYBACK = "share_playback"
     private const val KEY_DISCORD_SHOW_AUDIO_QUALITY = "discord_show_audio_quality"
     private const val KEY_DISCORD_ADVANCED_MODE = "discord_advanced_mode"
     private const val KEY_DISCORD_STATUS = "discord_status"

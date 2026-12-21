@@ -30,7 +30,7 @@ class AudioCacheAnalysisCopyTest {
 
         // The marker is what keeps the analyser's bytes out of the player's
         // own entry: a separate file, a separate encoding, the same music.
-        assertTrue(copy.contains("automix_opus=1"))
+        assertTrue(copy.contains("opus_copy=1"))
         assertTrue(copy.contains("v=abc123"))
     }
 
@@ -48,6 +48,6 @@ class AudioCacheAnalysisCopyTest {
         assertTrue(copy.contains("a=Matt+Elliott"))
         // And no YouTube-Opus marker: there is no YouTube copy of this row to
         // ask for, and asking is what it refused.
-        assertFalse(copy.contains("automix_opus"))
+        assertFalse(copy.contains("opus_copy"))
     }
 }

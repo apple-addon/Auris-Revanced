@@ -3,12 +3,10 @@ package com.music.bitchord.ui.components
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -18,6 +16,10 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -168,11 +170,6 @@ fun FrostedTopBar(
     actions: @Composable () -> Unit = {},
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val titleAlpha by animateFloatAsState(
-        targetValue = if (scrolled || trailingTitle != null) 1f else 0f,
-        animationSpec = tween(220),
-        label = "topBarTitleAlpha",
-    )
     // Every bounded bar uses the same hairline, whether its pane is blurred or
     // solid. A transparent artwork page has no pane edge for a line to mark.
     val dividerColor by animateColorAsState(
@@ -424,13 +421,12 @@ private fun artworkPageSurface(
 
 /**
  * The profile button at the right end of every page's bar, with the picture
- * [AppleAccountAvatar] chooses. It opens the glass menu with Settings and Providers.
+ * [AppleAccountAvatar] chooses. It opens Settings.
  */
 @Composable
 fun TopBarAccountButton(
     account: Account?,
-    /** Where the button is, for the menu to hang from. */
-    onOpen: (IntRect) -> Unit,
+    onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -442,14 +438,46 @@ fun TopBarAccountButton(
         kotlinx.coroutines.delay(2_500)
         com.music.bitchord.data.apple.AppleFace.refresh(context)
     }
-    val place = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
-    IconButton(
-        onClick = { onOpen(place[0].boundsOnScreen()) },
-        modifier = modifier.onGloballyPositioned { place[0] = it },
-    ) {
-        AppleAccountAvatar(size = AVATAR_SIZE)
+    // Our answers in Your inbox, counted on the picture's top right corner.
+    val session by com.music.bitchord.auth.AppAuth.session.collectAsStateWithLifecycle()
+    val unread by com.music.bitchord.data.support.SupportInbox.unread.collectAsStateWithLifecycle()
+    LaunchedEffect(session?.subject) {
+        while (session != null) {
+            kotlinx.coroutines.delay(4_000)
+            com.music.bitchord.data.support.SupportInbox.load()
+            kotlinx.coroutines.delay(INBOX_CHECK_MS)
+        }
+    }
+    IconButton(onClick = onOpen, modifier = modifier) {
+        androidx.compose.foundation.layout.Box {
+            AppleAccountAvatar(size = AVATAR_SIZE)
+            if (unread > 0) {
+                androidx.compose.foundation.layout.Box(
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                    modifier = Modifier
+                        .align(androidx.compose.ui.Alignment.TopEnd)
+                        .offset(x = 6.dp, y = (-5).dp)
+                        .heightIn(min = 16.dp)
+                        .widthIn(min = 16.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .padding(horizontal = 4.dp),
+                ) {
+                    Text(
+                        text = if (unread > 9) "9+" else unread.toString(),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    )
+                }
+            }
+        }
     }
 }
+
+/** How often the profile picture asks whether we answered. */
+private const val INBOX_CHECK_MS = 5 * 60_000L
 
 /** The three dots beside the profile button: the open page's own menu. Nothing when it has none. */
 @Composable

@@ -4,7 +4,7 @@ import com.music.bitchord.playback.audio.AudioBlock
 import kotlin.math.exp
 
 /**
- * The headroom Automix and crossfade take off both tracks while they overlap.
+ * The headroom a version swap takes off both cuts while they overlap.
  *
  * Two tracks faded equal-power sum to more than either alone, up to 1.41 at the
  * midpoint. A smooth trim of `1 / sqrt(inGain + outGain)` costs at most 1.5 dB

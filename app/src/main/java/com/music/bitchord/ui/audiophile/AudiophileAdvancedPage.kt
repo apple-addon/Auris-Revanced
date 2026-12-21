@@ -3,6 +3,7 @@ package com.music.bitchord.ui.audiophile
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import com.music.bitchord.ui.audio.audioText
 
 @Composable
 fun AdvancedTweaksSettingsPage(
@@ -31,7 +32,7 @@ private fun SystemWorkaroundsSection(
             label = "Volume steps",
             value = effectiveSteps,
             range = 0..256,
-            valueText = if (effectiveSteps == 0) "System default" else "$effectiveSteps steps",
+            valueText = if (effectiveSteps == 0) "System default" else audioText("%1\$s steps", effectiveSteps),
             subtitle = "How many steps the volume keys and slider have. 0 uses the system default.",
             onValueChange = { steps ->
                 callbacks.onVolumeStepsChange(steps)

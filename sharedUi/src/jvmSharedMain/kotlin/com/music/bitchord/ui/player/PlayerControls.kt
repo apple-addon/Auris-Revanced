@@ -49,7 +49,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -59,7 +58,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -103,11 +101,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.KnownAtmos
 import com.music.bitchord.data.NerdStats
 import com.music.bitchord.data.listentogether.PartyMember
-import com.music.bitchord.data.settings.MixBlend
-import com.music.bitchord.data.settings.AutomixPanelState
-import com.music.bitchord.playback.smart.TransitionEqShape
-import com.music.bitchord.data.settings.SmartTrackFacts
-import com.music.bitchord.data.settings.TrackAnalysisState
 import com.music.bitchord.data.settings.AudioQuality
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.isLiveRadio
@@ -292,37 +285,15 @@ internal fun PlayerScrubber(
     durationMs: Long,
     /** A version switch's wait, drawn along the bar — see [ThinSlider.loading]. */
     loading: Boolean,
-    /** An analysed Automix handoff, drawn as a travelling sheen. */
+    /** A version swap's crossfade, drawn as a travelling sheen. */
     mixing: Boolean,
-    transitionWindow: ClosedFloatingPointRange<Float>?,
     onScrub: (Float) -> Unit,
     onScrubFinished: () -> Unit,
-    /** Whether the Automix panel is up, so the handoff's slice can say so. */
-    transitionWindowInflated: Boolean = false,
-    /** Opens the Automix panel from a hold on the handoff itself. */
-    onTransitionWindowLongPress: (() -> Unit)? = null,
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
     val shown = shown()
     val ink = LocalPlayerAccent.current ?: LocalPlayerInk.current.value
     val alphas = LocalPlayerAlphas.current
-    // Held as a State and read only inside the bar's draw: the blend republishes
-    // every fade tick, and collecting it by value here would recompose the
-    // scrubber and its labels thirty times a second for a change only the
-    // canvas needs.
-    val mixBlend = PlayerSettings.smartMixBlend.collectAsStateWithLifecycle()
-    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    // The effect's colour, and *only* its colour: the panel republishes its
-    // whole state on every tick of the planner, and the bar has no business
-    // recomposing for a new BPM. Mapped to nullable and de-duplicated, this
-    // emits when the handoff changes colour and at no other time.
-    val effectAccent by remember {
-        PlayerSettings.automixPanel
-            .map { state -> effectAccentOf(state) }
-            .distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = null)
-    // One clock for the bar and the "Mixing" label, so they breathe on the same beat.
-    val mixPulse = rememberMixPulse({ mixBlend.value }, enabled = !reduceAnimation)
     Column(Modifier.fillMaxWidth()) {
         ThinSlider(
             value = shown,
@@ -330,14 +301,8 @@ internal fun PlayerScrubber(
             onValueChangeFinished = onScrubFinished,
             loading = loading,
             mixing = mixing,
-            mixPulse = mixPulse,
-            transitionWindow = transitionWindow,
-            transitionWindowInflated = transitionWindowInflated,
-            transitionAccent = effectAccent,
-            onTransitionWindowLongPress = onTransitionWindowLongPress,
             activeColor = (LocalPlayerSeekbar.current ?: ink).copy(alpha = alphas.primary * BAR_OPACITY),
             inactiveColor = (LocalPlayerSeekbar.current ?: ink).copy(alpha = alphas.track),
-            markerColor = (LocalPlayerSeekbar.current ?: ink).copy(alpha = alphas.primary * BAR_OPACITY),
             // Smaller than the player's default box, so the times can sit just
             // under the bar instead of well under it. 12dp of bar + 16dp of
             // reach is a 28dp target along a bar the width of the screen.
@@ -385,18 +350,9 @@ internal fun PlayerScrubber(
             }
             // Pinned to the box's own centre rather than squeezed into the gap
             // between the two timestamps: that gap's width changes by a digit's
-            // worth every time a minute rolls over. Cross-faded with "Mixing"
-            // for as long as a blend holds the bar.
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer { alpha = 1f - mixPulse.cover },
-            ) {
+            // worth every time a minute rolls over.
+            Box(modifier = Modifier.matchParentSize()) {
                 centerLabel()
-            }
-            val mixingShown by remember { derivedStateOf { mixPulse.cover > 0f } }
-            if (mixingShown) {
-                MixingLabel(mixPulse, Modifier.align(Alignment.Center))
             }
         }
     }
@@ -494,52 +450,6 @@ internal val QUALITY_BADGE_PAD_BELOW = 3.dp
 
 /** The volume bar's drawn track below the top of its touch box: (3 + 22 - 2) / 2. */
 internal val VOLUME_TRACK_INSET = 11.5.dp
-
-/** The colour the panel draws the handoff's effect in: violet for tone, amber for a filter ride. */
-private val AUTOMIX_EQ_ACCENT = Color(0xFFC084FC)
-private val AUTOMIX_FILTER_ACCENT = Color(0xFFF5A524)
-
-/**
- * The effect colour for the transition window, or null when nothing is shaped.
- *
- * Null rather than a neutral colour, so the bar keeps its ordinary marker when
- * there is nothing to report. A flat tone shape with no filter ride is not an
- * effect: it is the track arriving as it was recorded.
- */
-private fun effectAccentOf(state: AutomixPanelState): Color? {
-    val eq = state.plan.eq.takeIf { it.isNotBlank() }
-        ?.let { name -> TransitionEqShape.entries.firstOrNull { it.name == name } }
-    if (eq != null && !eq.isFlat) return AUTOMIX_EQ_ACCENT
-    if (state.plan.filterSweep > 0.0) return AUTOMIX_FILTER_ACCENT
-    return null
-}
-
-/**
- * "Mixing", in the quality badge's place while an Automix blend runs, breathing on the same
- * beat as the bar above it. Its opacity is read in a graphics layer, so the pulse redraws the
- * label every frame without recomposing it. Plain text in the badge's own type, no icon.
- * The shadow is the theme's halo, not a fixed white haze: over bright artwork the ink is
- * dark and needs lifting, and a white glow around white ink would read as grey fog.
- */
-@Composable
-private fun MixingLabel(pulse: MixPulse, modifier: Modifier = Modifier) {
-    val ink = LocalPlayerAccent.current ?: LocalPlayerInk.current.value
-    val alphas = LocalPlayerAlphas.current
-    Text(
-        text = stringResource(Res.string.mixing),
-        modifier = modifier.graphicsLayer { alpha = pulse.cover * pulse.alpha(1f, restShare = MIXING_LABEL_REST) },
-        style = MaterialTheme.typography.labelMedium.copy(
-            fontWeight = FontWeight.SemiBold,
-            fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + 1).sp,
-            shadow = Shadow(LocalPlayerInkGlow.current.value, blurRadius = 9f),
-        ),
-        color = ink.copy(alpha = alphas.secondary),
-        maxLines = 1,
-    )
-}
-
-/** The label dips only to half between beats: text fading further stops reading as a word. */
-private const val MIXING_LABEL_REST = 0.5f
 
 /**
  * The bars are drawn at eighty per cent.
@@ -699,51 +609,17 @@ private const val SWITCHING_HINT_MS = 11_000L
 
 
 /**
- * Stats for nerds, on the foot of the sleeve: the measured stream, and under
- * it what Automix's analysis is doing. Nothing at all while the setting is off.
+ * Stats for nerds, on the foot of the sleeve: the measured stream. Nothing at
+ * all while the setting is off.
  */
 @Composable
 internal fun SleeveNerdStats(
-    song: Song,
-    isPlaying: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val ink = LocalPlayerAccent.current ?: LocalPlayerInk.current.value
     val showNerdStats by PlayerSettings.showNerdStats.collectAsStateWithLifecycle()
     if (!showNerdStats) return
-    // Its own switch rather than riding on [showNerdStats]: the measured line
-    // above answers "what is playing", this one answers "what is the app doing
-    // about the next song", and either is worth having without the other.
-    val showNextStatus by PlayerSettings.showNextTrackStatus.collectAsStateWithLifecycle()
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
-    val smartFadeOn by PlayerSettings.smartFadeEnabled.collectAsStateWithLifecycle()
-    val smartAnalysis by PlayerSettings.smartAnalysis.collectAsStateWithLifecycle()
-    val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    // The blend in flight, if there is one. Once there is, the indicator beats
-    // on the blend's own grid; before that it beats on the tempo the analyser
-    // measured for the track that is playing.
-    val liveBlend by PlayerSettings.smartMixBlend.collectAsStateWithLifecycle()
-    // A party doesn't mix, and doesn't analyse for one either — see
-    // [com.music.bitchord.playback.CrossfadeController]. So the two flows above
-    // simply stop moving there, and the stats line has to say why rather than
-    // leave their last values on screen as if they still described something.
-    //
-    // Read off the party rather than published as a third flow: it is the same
-    // fact the controller and the analyzer each read for themselves, and a
-    // mirror of it could only ever disagree.
-    val inParty by remember {
-        PlayerPlatform.host.party.map { it.inParty }.distinctUntilChanged()
-    }.collectAsStateWithLifecycle(initialValue = PlayerPlatform.host.party.value.inParty)
-    // One clock for everything that beats with Automix, so the dot below and
-    // the scrubber's fill never drift out of step with each other.
-    val preview = rememberPreviewBlend(song.videoId, smartAnalysis.currentFacts.bpm)
-    val automixLive = smartFadeOn && showNextStatus && !inParty && !song.isVideo && isPlaying
-    val pulse = rememberMixPulse(
-        { if (automixLive) (liveBlend ?: preview) else null },
-        // Reduced motion keeps the indicator, and keeps it still: the dot is
-        // drawn at a steady brightness instead of breathing on the beat.
-        enabled = !reduceAnimation,
-    )
     // A plain white line reads fine over the usual dark tile, but a light
     // stretch of an animated cover — sky, snow, a pale sleeve — washes it out
     // entirely. The shadow costs nothing on a dark background and is what
@@ -755,27 +631,6 @@ internal fun SleeveNerdStats(
             blurRadius = 4f,
         ),
     )
-    // What the analyser found, and what it has planned to do with it. Both are
-    // optional: a track nothing has looked at yet reports neither.
-    val currentFacts = smartAnalysis.currentFacts
-    val nextFacts = smartAnalysis.nextFacts
-    val currentFactsText = factsText(currentFacts)
-    val nextFactsText = factsText(nextFacts)
-    val factsLine = when {
-        currentFactsText != null && nextFactsText != null ->
-            "$currentFactsText  →  $nextFactsText"
-        currentFactsText != null -> currentFactsText
-        nextFactsText != null -> stringResource(Res.string.automix_next_facts, nextFactsText)
-        else -> null
-    }
-    val plannedBarsText = smartAnalysis.plannedBars.takeIf { it > 0 }
-        ?.let { stringResource(Res.string.automix_planned_bars, it) }
-    val plannedStyleText = smartAnalysis.style.takeIf { it.isNotBlank() }
-        ?.let { plannedStyleLabel(it) }
-    val plannedLine = when {
-        plannedBarsText != null && plannedStyleText != null -> "$plannedBarsText · $plannedStyleText"
-        else -> plannedBarsText ?: plannedStyleText
-    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier,
@@ -790,149 +645,7 @@ internal fun SleeveNerdStats(
                 textAlign = TextAlign.Center,
             )
         }
-        // Only when Automix is actually switched on: otherwise this would
-        // report on analysis nothing is going to use, which is noise rather
-        // than a stat.
-        if (smartFadeOn && showNextStatus) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                // The indicator: Automix is awake and working. Hidden where it
-                // is not running at all — a party, or actual video playback.
-                if (!inParty && !song.isVideo) {
-                    AutomixBeatDot(pulse, ink)
-                }
-                Text(
-                    // Both sides always named, even when they agree, so the line
-                    // reads the same way every time and the eye can find the half
-                    // it wants without re-parsing the sentence.
-                    text = when {
-                        // Ahead of the video case because it is the broader one:
-                        // in a party nothing is analysed for any song, video or
-                        // not, so naming the video limitation there would describe
-                        // a rule that is not the one in force.
-                        inParty -> stringResource(Res.string.automix_stopped_in_party)
-                        // Actual video playback only. A music-video row converted
-                        // to an audio-only stream is still video-origin but is
-                        // audio now, and Automix runs on it.
-                        song.isVideo ->
-                            stringResource(Res.string.automix_not_supported_video)
-                        else -> stringResource(
-                            Res.string.automix_analysis_status,
-                            smartAnalysis.current.localizedLabel(),
-                            smartAnalysis.next.localizedLabel(),
-                        )
-                    },
-                    style = nerdStyle,
-                    // Dimmer than the measured line above it: that one describes
-                    // the audio, this one describes the app, and the ranking
-                    // should show.
-                    color = ink.copy(alpha = 0.5f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            factsLine?.let { facts ->
-                Text(
-                    text = facts,
-                    style = nerdStyle,
-                    color = ink.copy(alpha = 0.55f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            plannedLine?.let { planned ->
-                Text(
-                    text = planned,
-                    style = nerdStyle,
-                    color = ink.copy(alpha = 0.45f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
     }
-}
-
-/**
- * The dot that says Automix is awake.
- *
- * It beats on the same clock as the scrubber's fill — the blend's own grid
- * once a blend is running, the analysed tempo of the playing track before
- * that — so what the listener sees is the tempo Automix is working to. The
- * brightness is read in a graphics layer, so the pulse redraws the dot every
- * frame without recomposing anything around it.
- */
-@Composable
-private fun AutomixBeatDot(pulse: MixPulse, ink: Color, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .size(6.dp)
-            .graphicsLayer { alpha = pulse.alpha(AUTOMIX_DOT_ALPHA, restShare = AUTOMIX_DOT_REST) }
-            .clip(CircleShape)
-            .background(ink.copy(alpha = 0.9f)),
-    )
-}
-
-/** The dot's brightest point, on the beat. */
-private const val AUTOMIX_DOT_ALPHA = 0.95f
-
-/** How far it dips between beats: enough to read as a pulse, not enough to vanish. */
-private const val AUTOMIX_DOT_REST = 0.35f
-
-/**
- * A stand-in beat grid for the indicator, for the time before a blend exists.
- *
- * The real grid arrives with the blend. Until then the indicator beats on the
- * tempo the analyser measured for the track that is playing, so the tempo on
- * screen is the one Automix is working to rather than a decorative flicker.
- * A track whose tempo is not known yet gets a slow breath instead of a beat.
- */
-@Composable
-private fun rememberPreviewBlend(trackId: String, bpm: Double): MixBlend {
-    // Re-taken per track: the new track's grid starts from now, which is as
-    // close to its first beat as anything knows.
-    val anchor = remember(trackId) { System.nanoTime() }
-    val beatMs = remember(bpm) {
-        if (bpm <= 0.0) 0f else (60_000.0 / bpm.coerceIn(40.0, 220.0)).toFloat()
-    }
-    return remember(trackId, beatMs) {
-        MixBlend(beatMs = beatMs, beatAnchorNanos = anchor, playing = true)
-    }
-}
-
-/**
- * The tempo and key of one side of the transition, or null when neither is
- * known.
- *
- * A tempo of zero is not a tempo of nought beats per minute: the analyser
- * simply has not found one, and printing a zero would be a claim it never
- * made.
- */
-@Composable
-private fun factsText(facts: SmartTrackFacts): String? {
-    val bpmText = facts.bpm.takeIf { it > 0.0 }
-        ?.let { stringResource(Res.string.automix_bpm, it.roundToInt()) }
-    val keyText = facts.key.trim().takeIf { it.isNotEmpty() }
-        ?.let { stringResource(Res.string.automix_key, it) }
-    return listOfNotNull(bpmText, keyText).takeIf { it.isNotEmpty() }
-        ?.joinToString(" · ")
-}
-
-/** How the next blend will be run, in words. */
-@Composable
-private fun plannedStyleLabel(style: String): String = when (style) {
-    "DJ_BLEND" -> stringResource(Res.string.automix_style_dj_blend)
-    "DJ_FILTER" -> stringResource(Res.string.automix_style_dj_filter)
-    "GAPLESS" -> stringResource(Res.string.automix_style_gapless)
-    "EQUAL_POWER" -> stringResource(Res.string.automix_style_equal_power)
-    // Anything else is a style added after this was written: say its own
-    // name rather than claiming a label it does not have.
-    else -> style
 }
 
 /**
@@ -1273,7 +986,6 @@ internal fun VolumeRow(
             activeHeight = VOLUME_ACTIVE_HEIGHT,
             activeColor = (LocalPlayerSeekbar.current ?: ink).copy(alpha = alphas.primary * VOLUME_BAR_OPACITY),
             inactiveColor = (LocalPlayerSeekbar.current ?: ink).copy(alpha = alphas.track),
-            markerColor = (LocalPlayerSeekbar.current ?: ink).copy(alpha = alphas.primary * VOLUME_BAR_OPACITY),
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(10.dp))
@@ -2732,14 +2444,4 @@ private fun codecLabel(mimeType: String?): String? = when {
     mimeType.endsWith("flac") -> "FLAC"
     mimeType.endsWith("alac") -> "ALAC"
     else -> mimeType.substringAfter('/').uppercase(Locale.ROOT)
-}
-
-/** Wording for the stats line; see [TrackAnalysisState]. */
-@Composable
-private fun TrackAnalysisState.localizedLabel(): String = when (this) {
-    TrackAnalysisState.ANALYSED -> stringResource(Res.string.analysis_complete)
-    TrackAnalysisState.REFINING -> stringResource(Res.string.analysis_refining)
-    TrackAnalysisState.ANALYSING -> stringResource(Res.string.analysis_in_progress)
-    TrackAnalysisState.WAITING -> stringResource(Res.string.waiting)
-    TrackAnalysisState.FAILED -> stringResource(Res.string.failed)
 }

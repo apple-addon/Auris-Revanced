@@ -149,7 +149,7 @@ internal object AppleSources {
     suspend fun home(handle: Handle, refresh: Boolean = false): Result<List<HomeShelf>> =
         AppleCatalogue.home(handle.baseUrl, refresh = refresh).map { home ->
             home.shelves.mapNotNull { shelf ->
-                val items = shelf.items.mapNotNull { item -> item.shelfItem(handle.configId) }
+                val items = shelf.items.explicitFirst().mapNotNull { item -> item.shelfItem(handle.configId) }
                 if (items.isEmpty()) null
                 else HomeShelf(
                     title = shelf.title,
@@ -226,10 +226,11 @@ internal object AppleSources {
         refresh: Boolean = false,
     ): Result<AppleChartsResponse> =
         AppleCatalogue.charts(handle.baseUrl, types, genre, limit = limit, refresh = refresh)
+            .map { it.explicitFirst() }
 
     /** [charts] as they were last read, for a first frame. */
     suspend fun keptCharts(handle: Handle, genre: String, limit: Int): AppleChartsResponse? =
-        AppleCatalogue.keptCharts(handle.baseUrl, genre = genre, limit = limit)
+        AppleCatalogue.keptCharts(handle.baseUrl, genre = genre, limit = limit)?.explicitFirst()
 
     /** Apple's role-by-role credits for one recording. */
     suspend fun credits(handle: Handle, songId: String): Result<AppleCreditsResponse> =
@@ -405,7 +406,7 @@ internal object AppleSources {
         mend: Boolean = false,
         live: Boolean = false,
     ): Result<SearchPage> =
-        AppleCatalogue.search(handle.baseUrl, query, types, limit, offset, refresh, mend, live).map { response ->
+        AppleCatalogue.search(handle.baseUrl, query, types, limit, offset, refresh, mend, live).map { it.explicitFirst() }.map { response ->
             val requested = types.split(',')
                 .map { it.trim().lowercase() }
                 .filter { it.isNotBlank() }
@@ -429,7 +430,7 @@ internal object AppleSources {
                     else response.artists.map { item -> SearchResult.Browse(item.browseItem()) }
                 },
                 "musicVideos" to {
-                    if ("music-videos" !in requested) emptyList()
+                    if ("music-videos" !in requested || !PlanGate.video) emptyList()
                     else response.musicVideos.map { item -> SearchResult.Browse(item.browseItem()) }
                 },
                 "stations" to {
@@ -471,7 +472,7 @@ internal object AppleSources {
                     }
                 },
                 "videoExtras" to {
-                    if ("video-extras" !in requested) emptyList()
+                    if ("video-extras" !in requested || !PlanGate.video) emptyList()
                     else response.videoExtras.map { item -> SearchResult.Browse(item.browseItem()) }
                 },
                 "categories" to {
@@ -517,7 +518,7 @@ internal object AppleSources {
                 predictions = response.terms.take(TYPING_PREDICTIONS)
                     .takeUnless { it.size == 1 && it.single().equals(query, ignoreCase = true) }
                     .orEmpty(),
-                top = response.topResults.mapNotNull { item -> topRow(item, handle) },
+                top = response.topResults.explicitFirst().mapNotNull { item -> topRow(item, handle) },
             )
         }
 
@@ -529,7 +530,7 @@ internal object AppleSources {
 
     /** One Top Results row: a song plays; anything else opens its page. */
     private fun topRow(item: AppleItem, handle: Handle): SearchResult? =
-                when (item.type) {
+                if (PlanGate.hides(item.type)) null else when (item.type) {
                     "song", "" -> SearchResult.Track(item.song(handle.configId))
                     "station" -> SearchResult.Browse(
                         BrowseItem(
@@ -705,7 +706,13 @@ internal object AppleSources {
         )
 
     private fun AppleEditorialPage.orderedElements(handle: Handle): List<AppleEditorialElement> {
-        if (elements.isNotEmpty()) return elements.map { it.toEditorialElement(handle) }
+        if (elements.isNotEmpty()) {
+            return elements.mapNotNull { shelf ->
+                // A row of nothing but videos goes with them, title and all.
+                if (shelf.items.isNotEmpty() && shelf.items.all { PlanGate.hides(it.type) }) null
+                else shelf.toEditorialElement(handle)
+            }
+        }
         // Older addons expose separate heroes and flat shelves. Preserve that
         // contract without discarding feature cards or inventing directories.
         return buildList {
@@ -815,7 +822,7 @@ internal object AppleSources {
         albumShelf(handle, AppleCatalogue.keptArtistAlbums(handle.baseUrl, artistId).orEmpty(), albumsTitle)
 
     private fun albumShelf(handle: Handle, items: List<AppleItem>, title: String): List<HomeShelf> {
-        val rows = items.mapNotNull { it.shelfItem(handle.configId) }
+        val rows = items.explicitFirst().mapNotNull { it.shelfItem(handle.configId) }
         return if (rows.isEmpty()) emptyList() else listOf(HomeShelf(title = title, subtitle = "", items = rows))
     }
 
@@ -1033,7 +1040,7 @@ internal fun AppleItem.shelfItem(
     configId: String,
     albumBrowsePrefix: String = AppleSources.ALBUM_PREFIX,
 ): ShelfItem? {
-    if (title.isBlank()) return null
+    if (title.isBlank() || PlanGate.hides(type)) return null
     val item = when (type.lowercase()) {
         "song" -> ShelfItem(
             title = title,
@@ -1130,7 +1137,7 @@ private fun releaseYear(date: String?): Int? = date?.take(4)?.toIntOrNull()
 
 /** A row of an artist's, album's or playlist's page, or null when it holds nothing. */
 internal fun AppleShelf.pageShelf(configId: String): HomeShelf? {
-    val cards = items.mapNotNull { it.shelfItem(configId) }
+    val cards = items.explicitFirst().mapNotNull { it.shelfItem(configId) }
     if (cards.isEmpty()) return null
     return HomeShelf(
         title = title,
@@ -1179,7 +1186,7 @@ internal fun AppleItem.browseIdOf(): String? = when (type.lowercase()) {
  * recording; the rest carry the page their kind opens.
  */
 internal fun AppleEditorialItem.toShelfItem(handle: AppleSources.Handle): ShelfItem? {
-    if (name.isBlank()) return null
+    if (name.isBlank() || PlanGate.hides(type)) return null
     val item = when (type.lowercase()) {
         "song", "songs" -> ShelfItem(
             title = name,

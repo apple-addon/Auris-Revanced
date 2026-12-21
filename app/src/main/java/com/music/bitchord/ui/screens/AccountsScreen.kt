@@ -55,19 +55,9 @@ import com.music.bitchord.ui.MainViewModel
 import org.jetbrains.compose.resources.painterResource as composePainterResource
 
 /**
- * The Accounts page behind the profile menu.
- *
- * The old Account & social settings category is gone; everything about the
- * signed-in person lives here now:
- *
- *  - Apple Music's own account name and photo at the top, when the Apple
- *    addon is installed;
- *  - which provider was used to sign in to Appix (Google or Discord);
- *  - YouTube Music accounts inline: add, tap to switch, sign out beside each
- *    account, without the old Switch account popup or visiting YouTube's own
- *    page;
- *  - Spotify's connection row with its own account/connection state;
- *  - the Discord page, which is the same Rich Presence screen as before.
+ * The Accounts page behind the profile card at the top of Settings: the app's
+ * own sign-in, the addon dashboard, YouTube Music, Spotify and Discord's Rich
+ * Presence, all in one list.
  */
 @Composable
 fun AccountsScreen(
@@ -78,12 +68,21 @@ fun AccountsScreen(
     onConnectSpotify: () -> Unit,
     onOpenSpotifyToken: () -> Unit,
     onOpenAddonDashboard: () -> Unit,
+    onContact: () -> Unit,
     onSignOutApp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
 
     val session by AppAuth.session.collectAsStateWithLifecycle()
+    // The dashboard is one tap away: its details are read now, so it opens filled.
+    val dashboardToken = session?.sessionToken.orEmpty()
+    LaunchedEffect(dashboardToken) {
+        val dashboard = com.music.bitchord.data.apple.AppleAddonDashboard
+        if (dashboardToken.isNotBlank() && dashboard.lastState() == null) {
+            runCatching { dashboard.fetchState(dashboardToken) }
+        }
+    }
     val accounts by viewModel.googleAccounts.collectAsStateWithLifecycle()
     val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
     val activeProfileId by viewModel.activeProfileId.collectAsStateWithLifecycle()
@@ -91,25 +90,6 @@ fun AccountsScreen(
     val discordUsername by AppSettings.discordUsername.collectAsStateWithLifecycle()
     val discordRpcEnabled by AppSettings.discordRpcEnabled.collectAsStateWithLifecycle()
     val spotifyToken by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
-    val appleFace by AppleFace.face.collectAsStateWithLifecycle()
-    val appleInstalled by AppleManifestLocator.installed.collectAsStateWithLifecycle()
-    val appleAccess by AppleManifestLocator.access.collectAsStateWithLifecycle()
-    val configs by SourceRegistry.configs.collectAsStateWithLifecycle()
-    val hasAppleAddon = appleInstalled == true || configs.any {
-        it.kind == SourceKind.ADDON && it.enabled && AppleManifestLocator.isOwnHost(it.baseUrl)
-    }
-    LaunchedEffect(hasAppleAddon, appleAccess) {
-        AppleFace.load(context)
-        // Retry after the addon finishes verifying: an early refresh that ran
-        // before the manifest was ready used to leave the card on its fallback.
-        if (hasAppleAddon) AppleFace.refresh(context)
-    }
-
-    val providerLabel = when (session?.provider) {
-        "discord" -> stringResource(R.string.discord)
-        else -> stringResource(R.string.google)
-    }
-
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -123,49 +103,10 @@ fun AccountsScreen(
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
         )
 
-        if (hasAppleAddon) {
-            SettingsGroup {
-                AppleProfileHeader(
-                    name = appleFace?.name?.takeIf { it.isNotBlank() }
-                        ?: session?.name?.takeIf { it.isNotBlank() }
-                        ?: stringResource(R.string.provider_apple),
-                    handle = appleFace?.handle.orEmpty(),
-                )
-            }
-        }
-
-        SettingsGroup(header = stringResource(R.string.sign_in_and_addon_dashboard)) {
-            val loginSubtitle = listOf(providerLabel, session?.email.orEmpty())
-                .filter { it.isNotBlank() }
-                .joinToString(" · ")
-            SettingsRow(
-                iconPainter = painterResource(
-                    if (session?.provider == "discord") R.drawable.ic_discord else R.drawable.google_logo,
-                ),
-                title = stringResource(R.string.login_method),
-                subtitle = loginSubtitle,
-                trailing = {
-                    TextButton(onClick = onSignOutApp) {
-                        Text(
-                            text = stringResource(R.string.sign_out),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                },
-            )
+        // One list, with no headings between the services (2026-12-21, user).
+        SettingsGroup(topSpacing = 10.dp, footer = stringResource(R.string.account_profiles_help)) {
+            AppAccountRows(onOpenAddonDashboard = onOpenAddonDashboard, onSignOutApp = onSignOutApp)
             RowDivider()
-            SettingsRow(
-                icon = Icons.Rounded.MusicNote,
-                title = stringResource(R.string.apple_addon_dashboard),
-                subtitle = stringResource(R.string.apple_addon_dashboard_summary),
-                onClick = onOpenAddonDashboard,
-            )
-        }
-
-        SettingsGroup(
-            header = stringResource(R.string.home_provider_youtube),
-            footer = stringResource(R.string.account_profiles_help),
-        ) {
             if (accounts.isEmpty()) {
                 SettingsRow(
                     icon = Icons.Rounded.Person,
@@ -174,7 +115,8 @@ fun AccountsScreen(
                     onClick = onAddYoutubeAccount,
                 )
             } else {
-                accounts.forEach { account ->
+                accounts.forEachIndexed { index, account ->
+                    if (index > 0) RowDivider()
                     GoogleAccountRows(
                         account = account,
                         activeAccountId = activeAccountId,
@@ -192,9 +134,7 @@ fun AccountsScreen(
                 title = stringResource(R.string.add_account),
                 onClick = onAddYoutubeAccount,
             )
-        }
-
-        SettingsGroup(header = stringResource(R.string.spotify)) {
+            RowDivider()
             if (spotifyToken.isNotBlank()) {
                 SettingsRow(
                     iconPainter = composePainterResource(Res.drawable.spotify_logo),
@@ -226,9 +166,7 @@ fun AccountsScreen(
                     onClick = onOpenSpotifyToken,
                 )
             }
-        }
-
-        SettingsGroup(header = stringResource(R.string.rich_presence)) {
+            RowDivider()
             DiscordConnectionRow(
                 discordToken = discordToken,
                 discordUsername = discordUsername,
@@ -237,15 +175,89 @@ fun AccountsScreen(
             )
         }
 
+        Spacer(Modifier.height(26.dp))
+        ContactMeButton(onContact, Modifier.padding(horizontal = 16.dp))
         Spacer(Modifier.height(24.dp))
     }
 }
 
+/** The signed-in person at the top of Settings; a tap opens their accounts. */
 @Composable
-private fun AppleProfileHeader(name: String, handle: String) {
+internal fun ProfileCard(onOpen: () -> Unit) {
+    val context = LocalContext.current
+    val session by AppAuth.session.collectAsStateWithLifecycle()
+    val appleFace by AppleFace.face.collectAsStateWithLifecycle()
+    val appleInstalled by AppleManifestLocator.installed.collectAsStateWithLifecycle()
+    val appleAccess by AppleManifestLocator.access.collectAsStateWithLifecycle()
+    val configs by SourceRegistry.configs.collectAsStateWithLifecycle()
+    val hasAppleAddon = appleInstalled == true || configs.any {
+        it.kind == SourceKind.ADDON && it.enabled && AppleManifestLocator.isOwnHost(it.baseUrl)
+    }
+    LaunchedEffect(hasAppleAddon, appleAccess) {
+        AppleFace.load(context)
+        // Retry after the addon finishes verifying: an early refresh that ran
+        // before the manifest was ready used to leave the card on its fallback.
+        if (hasAppleAddon) AppleFace.refresh(context)
+    }
+
+    SettingsGroup(topSpacing = 10.dp) {
+        AppleProfileHeader(
+            name = appleFace?.name?.takeIf { it.isNotBlank() }
+                ?: session?.name?.takeIf { it.isNotBlank() }
+                ?: stringResource(R.string.accounts),
+            subtitle = if (hasAppleAddon) {
+                listOf(stringResource(R.string.provider_apple), appleFace?.handle.orEmpty())
+                    .filter { it.isNotBlank() }
+                    .joinToString(" - ")
+            } else {
+                session?.email.orEmpty()
+            },
+            onClick = onOpen,
+        )
+    }
+}
+
+/** How the person signed in to the app, and the addon dashboard. */
+@Composable
+private fun AppAccountRows(onOpenAddonDashboard: () -> Unit, onSignOutApp: () -> Unit) {
+    val session by AppAuth.session.collectAsStateWithLifecycle()
+    val providerLabel = when (session?.provider) {
+        "discord" -> stringResource(R.string.discord)
+        else -> stringResource(R.string.google)
+    }
+    val loginSubtitle = listOf(providerLabel, session?.email.orEmpty())
+        .filter { it.isNotBlank() }
+        .joinToString(" · ")
+    SettingsRow(
+        iconPainter = painterResource(
+            if (session?.provider == "discord") R.drawable.ic_discord else R.drawable.google_logo,
+        ),
+        title = stringResource(R.string.login_method),
+        subtitle = loginSubtitle,
+        trailing = {
+            TextButton(onClick = onSignOutApp) {
+                Text(
+                    text = stringResource(R.string.sign_out),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+    )
+    RowDivider()
+    SettingsRow(
+        icon = Icons.Rounded.MusicNote,
+        title = stringResource(R.string.apple_addon_dashboard),
+        subtitle = stringResource(R.string.apple_addon_dashboard_summary),
+        onClick = onOpenAddonDashboard,
+    )
+}
+
+@Composable
+private fun AppleProfileHeader(name: String, subtitle: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -259,16 +271,15 @@ private fun AppleProfileHeader(name: String, handle: String) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = listOf(stringResource(R.string.provider_apple), handle)
-                    .filter { it.isNotBlank() }
-                    .joinToString(" - "),
+            if (subtitle.isNotBlank()) Text(
+                text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        Chevron()
     }
 }
 
@@ -385,7 +396,6 @@ private fun GoogleAccountRows(
             }
         }
     }
-    RowDivider()
 }
 
 @Composable
@@ -397,7 +407,8 @@ private fun DiscordConnectionRow(
 ) {
     SettingsRow(
         icon = ImageVector.vectorResource(R.drawable.ic_discord),
-        title = stringResource(R.string.discord),
+        // Named in full: the sign-in row above can carry the same Discord mark.
+        title = stringResource(R.string.discord) + " · " + stringResource(R.string.rich_presence),
         subtitle = when {
             discordToken.isBlank() -> stringResource(R.string.tap_to_sign_in_discord)
             !discordRpcEnabled -> stringResource(R.string.connected_presence_off)

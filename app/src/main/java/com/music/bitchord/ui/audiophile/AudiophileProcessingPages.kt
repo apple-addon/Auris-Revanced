@@ -7,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.music.bitchord.ui.audio.audioText
 import java.util.Locale
 
 @Composable
@@ -60,7 +61,7 @@ private fun EqualizerBandsSection(settings: EqualizerSettingsState, callbacks: E
                 label = "Custom number of bands",
                 value = settings.customBandCount,
                 range = 5..32,
-                valueText = "${settings.customBandCount} bands",
+                valueText = audioText("%1\$s bands", settings.customBandCount),
                 enabled = settings.mode == AudiophileEqualizerMode.GRAPHIC,
                 onValueChange = callbacks.onCustomBandCountChange,
             )
@@ -117,9 +118,9 @@ fun ResamplerSettingsPage(
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
         item {
             Text(
-                text = "SoX VHQ runs live at L6, after EQ, tone, sound character, spatial, reverb, " +
+                text = audioText("SoX VHQ runs live at L6, after EQ, tone, sound character, spatial, reverb, " +
                     "compressor and the true-peak limiter, and before integer quantization. " +
-                    "Bypass keeps the source rate and modifies zero bits.",
+                    "Bypass keeps the source rate and modifies zero bits."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -130,9 +131,9 @@ fun ResamplerSettingsPage(
         item { ResamplerDitherSection(settings, callbacks) }
         item {
             Text(
-                text = "Dither is applied by libaurisdsp only on integer USB exclusive " +
+                text = audioText("Dither is applied by libaurisdsp only on integer USB exclusive " +
                     "output. Float32 speaker/Bluetooth output and no-dither bit-perfect " +
-                    "paths add zero dither.",
+                    "paths add zero dither."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -323,7 +324,7 @@ private fun EqualizerToneSection(settings: EqualizerSettingsState, callbacks: Eq
             onValueChange = { send(trebleQ = it) },
         )
         Text(
-            text = "Defaults: bass 90 Hz Q 0.80, treble 10 kHz Q 0.60.",
+            text = audioText("Defaults: bass 90 Hz Q 0.80, treble 10 kHz Q 0.60."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),

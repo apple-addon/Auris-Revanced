@@ -16,6 +16,9 @@ object PagePalettes {
 
     /** The fill an open page is showing this frame, mid-fade included. */
     val liveFill = mutableStateMapOf<String, androidx.compose.ui.graphics.Color>()
+
+    /** Open pages whose fill is dark while the app is in light mode. */
+    val darkUnderBar = mutableStateMapOf<String, Boolean>()
 }
 
 /**

@@ -145,10 +145,13 @@ fun rememberFullArtworkBlurImage(
     prepare: Boolean = true,
 ): ImageBitmap? {
     val context = LocalPlatformContext.current
-    var image by remember(imageUrl) { mutableStateOf(imageUrl?.let(fullBlurCache::get)) }
+    val day = appleBackdropIsDay()
+    // The frame carries its theme's scrims, so each theme keeps its own.
+    val key = imageUrl?.let { if (day) "day:$it" else it }
+    var image by remember(key) { mutableStateOf(key?.let(fullBlurCache::get)) }
 
-    LaunchedEffect(imageUrl, artPx, prepare) {
-        if (!prepare || imageUrl == null || image != null) return@LaunchedEffect
+    LaunchedEffect(key, artPx, prepare) {
+        if (!prepare || imageUrl == null || key == null || image != null) return@LaunchedEffect
         val request = ImageRequest.Builder(context)
             // Same URL as the player's 1200px sleeve, so this is a small decode
             // from Coil's shared fetch/disk result rather than another download.
@@ -163,10 +166,10 @@ fun rememberFullArtworkBlurImage(
         // is first judged against. The cover itself is kept beside it for
         // [AppleMotionBackdrop] to turn.
         val ready = withContext(Dispatchers.Default) {
-            AppleMotionFrames.frame(bitmap, STILL_FRAME_W, STILL_FRAME_H, 0L, 72f, 3.5f)
+            AppleMotionFrames.frame(bitmap, STILL_FRAME_W, STILL_FRAME_H, 0L, 72f, 3.5f, day = day)
         } ?: return@LaunchedEffect
         appleFrameSources[ready] = bitmap
-        fullBlurCache[imageUrl] = ready
+        fullBlurCache[key] = ready
         image = ready
     }
     return image
@@ -220,10 +223,13 @@ fun FullArtworkBlurBackdrop(
     onShown: suspend (ImageBitmap) -> Unit = {},
     /** Apple runs its fine, livelier backdrop only behind the lyrics. */
     lyrics: Boolean = false,
+    /** See [AppleMotionBackdrop]. */
+    covered: () -> Boolean = { false },
 ) {
     // The blur of the frame, re-blurred as the frame changes. While there is
     // one it *is* the backdrop.
     val liveBlur = rememberLiveBlurImage(liveFrames)
+    val scrim = fullBlurScrimAlphas(appleBackdropIsDay())
     // A track change crossfades from the old cover's colours into the new
     // one's. The still image used to be dropped the moment the track
     // changed: the backdrop went black for the beat the next cover took to
@@ -258,7 +264,7 @@ fun FullArtworkBlurBackdrop(
     Box(modifier = modifier.fillMaxSize().background(FallbackBackdrop)) {
         val appleSource = if (liveBlur == null) still?.let { appleFrameSources[it] } else null
         if (appleSource != null) {
-            AppleMotionBackdrop(source = appleSource, alpha = { imageAlpha }, lyrics = lyrics)
+            AppleMotionBackdrop(source = appleSource, alpha = { imageAlpha }, lyrics = lyrics, covered = covered)
         } else {
             val outgoing = fadingOut.value.takeIf { liveBlur == null }
             outgoing?.let { bitmap ->
@@ -294,9 +300,9 @@ fun FullArtworkBlurBackdrop(
             val white = whiteWash()
             drawRect(
                 brush = Brush.verticalGradient(
-                    FULL_BLUR_SCRIM_POSITIONS[0] to gradedScrimStop(FULL_BLUR_SCRIM_ALPHAS[0], black, white),
-                    FULL_BLUR_SCRIM_POSITIONS[1] to gradedScrimStop(FULL_BLUR_SCRIM_ALPHAS[1], black, white),
-                    FULL_BLUR_SCRIM_POSITIONS[2] to gradedScrimStop(FULL_BLUR_SCRIM_ALPHAS[2], black, white),
+                    FULL_BLUR_SCRIM_POSITIONS[0] to gradedScrimStop(scrim[0], black, white),
+                    FULL_BLUR_SCRIM_POSITIONS[1] to gradedScrimStop(scrim[1], black, white),
+                    FULL_BLUR_SCRIM_POSITIONS[2] to gradedScrimStop(scrim[2], black, white),
                 ),
             )
         }
@@ -751,6 +757,9 @@ private val fullBlurCache = object : LinkedHashMap<String, ImageBitmap>(0, 0.75f
 }
 
 /** The cover each still frame above was made from, for [AppleMotionBackdrop]. */
+/** The small cover [image] was made from, while it is still held. */
+internal fun appleCoverOf(image: ImageBitmap): ImageBitmap? = appleFrameSources[image]
+
 private val appleFrameSources = object : LinkedHashMap<ImageBitmap, ImageBitmap>(0, 0.75f, true) {
     override fun removeEldestEntry(eldest: Map.Entry<ImageBitmap, ImageBitmap>) = size > 8
 }

@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.music.bitchord.ui.audio.audioText
 import com.music.bitchord.ui.audio.components.AudioPillChipFlowRow
 import com.music.bitchord.ui.audio.components.AudioRestoreDefaultsRow
 import com.music.bitchord.ui.audio.components.AudioSettingNavRow
@@ -86,7 +87,7 @@ internal fun AudiophileNavigationRow(
 ) {
     AudioSettingNavRow(
         title = title,
-        subtitle = listOfNotNull(subtitle, value).joinToString("\n").takeIf(String::isNotEmpty),
+        subtitle = listOfNotNull(subtitle, value).map { audioText(it) }.joinToString("\n").takeIf(String::isNotEmpty),
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
@@ -108,12 +109,12 @@ internal fun AudiophileValueRow(
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(
-                text = label,
+                text = audioText(label),
                 fontSize = AudioSettingsTokens.titleSize,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = listOfNotNull(subtitle, value).joinToString("\n"),
+                text = listOfNotNull(subtitle, value).map { audioText(it) }.joinToString("\n"),
                 fontSize = AudioSettingsTokens.subtitleSize,
                 lineHeight = AudioSettingsTokens.subtitleLineHeight,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -155,7 +156,7 @@ internal fun AudiophileSelectionRow(
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(
-                    text = label,
+                    text = audioText(label),
                     fontSize = AudioSettingsTokens.titleSize,
                     color = if (enabled) {
                         MaterialTheme.colorScheme.onSurface
@@ -165,7 +166,7 @@ internal fun AudiophileSelectionRow(
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
-                        text = subtitle,
+                        text = audioText(subtitle),
                         fontSize = AudioSettingsTokens.subtitleSize,
                         lineHeight = AudioSettingsTokens.subtitleLineHeight,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -175,7 +176,7 @@ internal fun AudiophileSelectionRow(
             if (selected) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
-                    contentDescription = "Selected",
+                    contentDescription = audioText("Selected"),
                     tint = if (enabled) {
                         MaterialTheme.colorScheme.primary
                     } else {
@@ -283,7 +284,7 @@ private fun AudiophileChoiceHeading(
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(
-            text = label,
+            text = audioText(label),
             fontSize = AudioSettingsTokens.titleSize,
             color = if (enabled) {
                 MaterialTheme.colorScheme.onSurface
@@ -293,7 +294,7 @@ private fun AudiophileChoiceHeading(
         )
         if (subtitle != null) {
             Text(
-                text = subtitle,
+                text = audioText(subtitle),
                 fontSize = AudioSettingsTokens.subtitleSize,
                 lineHeight = AudioSettingsTokens.subtitleLineHeight,
                 color = if (enabled) {
@@ -394,7 +395,7 @@ internal fun AudiophileBadges(
             }
             Surface(shape = CircleShape, color = container) {
                 Text(
-                    text = badge.label,
+                    text = audioText(badge.label),
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                     fontSize = 12.sp,
                     color = content,
@@ -411,11 +412,6 @@ internal fun AudiophileRestoreButton(
     label: String = "Restore Defaults",
 ) {
     AudioRestoreDefaultsRow(onClick = onClick, modifier = modifier, label = label)
-}
-
-internal fun formatMilliseconds(value: Int): String = when {
-    value >= 1_000 && value % 1_000 == 0 -> "${value / 1_000} s"
-    else -> "$value ms"
 }
 
 internal fun formatSampleRate(value: Int): String = when {

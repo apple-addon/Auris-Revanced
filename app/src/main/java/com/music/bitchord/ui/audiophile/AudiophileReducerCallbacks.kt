@@ -15,7 +15,6 @@ fun audiophileReducerCallbacks(
     onResetReverbPresets: () -> Unit,
 ): AudiophileAudioCallbacks = AudiophileAudioCallbacks(
     navigation = navigationCallbacks(uiState, launchRoot, onUiStateChange, onExit),
-    crossfadeFadeGapless = crossfadeCallbacks(settings, onSettingsChange),
     audioFocus = audioFocusCallbacks(settings, onSettingsChange),
     equalizer = equalizerCallbacks(settings, onSettingsChange),
     resampler = resamplerCallbacks(settings, onSettingsChange),
@@ -92,7 +91,6 @@ internal fun navigationCallbacks(
         },
         onOpenPage = ::open,
         onOpenAudioInfo = { open(AudiophileAudioPage.AUDIO_INFO) },
-        onOpenCrossfadeFadeGapless = { open(AudiophileAudioPage.CROSSFADE_FADE_GAPLESS) },
         onOpenAudioFocus = { open(AudiophileAudioPage.AUDIO_FOCUS) },
         onOpenEqualizer = { open(AudiophileAudioPage.EQUALIZER) },
         onOpenResampler = { open(AudiophileAudioPage.RESAMPLER) },
@@ -122,41 +120,6 @@ internal fun navigationCallbacks(
         onOpenOutputsAdvanced = { open(AudiophileAudioPage.OUTPUT_ADVANCED_TWEAKS) },
         onOpenBitPerfect = { open(AudiophileAudioPage.BIT_PERFECT) },
         onOpenAdvancedTweaks = { open(AudiophileAudioPage.ADVANCED_TWEAKS) },
-    )
-}
-
-private fun crossfadeCallbacks(
-    state: AudiophileAudioState,
-    onChange: (AudiophileAudioState) -> Unit,
-): CrossfadeFadeGaplessCallbacks {
-    fun update(update: (CrossfadeFadeGaplessState) -> CrossfadeFadeGaplessState) {
-        onChange(AudiophileAudioReducer.updateCrossfadeFadeGapless(state, update))
-    }
-    return CrossfadeFadeGaplessCallbacks(
-        onAutoAdvanceFadingChange = { value -> update { it.copy(autoAdvanceFading = value) } },
-        onManualTrackChangeFadingChange = { value -> update { it.copy(manualTrackChangeFading = value) } },
-        onCrossfadeLengthMsChange = { value -> update { it.copy(crossfadeLengthMs = value) } },
-        onShortManualCrossfadeLengthMsChange = { value ->
-            update { it.copy(shortManualCrossfadeLengthMs = value) }
-        },
-        onFadeOnPlayPauseStopChange = { value -> update { it.copy(fadeOnPlayPauseStop = value) } },
-        onPlayPauseStopFadeLengthMsChange = { value ->
-            update { it.copy(playPauseStopFadeLengthMs = value) }
-        },
-        onFadeOnSeekChange = { value -> update { it.copy(fadeOnSeek = value) } },
-        onSeekFadeLengthMsChange = { value -> update { it.copy(seekFadeLengthMs = value) } },
-        onGaplessEnabledChange = { value -> update { it.copy(gaplessEnabled = value) } },
-        onCutSilenceEnabledChange = { value -> update { it.copy(cutSilenceEnabled = value) } },
-        onPreloadGaplessTracksMsChange = { value -> update { it.copy(preloadGaplessTracksMs = value) } },
-        onSilenceBetweenTracksMsChange = { value -> update { it.copy(silenceBetweenTracksMs = value) } },
-        onRestoreDefaults = {
-            onChange(
-                AudiophileAudioReducer.resetSection(
-                    state,
-                    AudiophileSettingsSection.CROSSFADE_FADE_GAPLESS,
-                ),
-            )
-        },
     )
 }
 

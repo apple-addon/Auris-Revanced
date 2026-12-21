@@ -4,7 +4,6 @@ import android.util.Log
 import com.music.bitchord.BuildConfig
 import com.music.bitchord.playback.EqualizerProcessor
 import com.music.bitchord.playback.BlendTrimProcessor
-import com.music.bitchord.playback.TransitionFilterProcessor
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AudioEngineMode
 
@@ -12,7 +11,7 @@ import com.music.bitchord.data.settings.AudioEngineMode
  * The player's audio chain, working in place on Float32 blocks.
  *
  * In the app one stage touches audio: the exact 64-bit DSP ([AurisDspProcessor]).
- * The transition filter and the blend trim are Automix's.
+ * The blend trim is the version swap's headroom while two cuts overlap.
  *
  * ## Staying out of the way
  *
@@ -26,7 +25,8 @@ import com.music.bitchord.data.settings.AudioEngineMode
  */
 class DspChain(
     val equalizer: EqualizerProcessor = EqualizerProcessor(),
-    val transition: TransitionFilterProcessor = TransitionFilterProcessor(),
+    /** This player's output lane: its sink's lead and bitrate meter. Touches no audio. */
+    val lane: OutputLane = OutputLane(),
     val blendTrim: BlendTrimProcessor = BlendTrimProcessor(),
     private val exactEq: AurisDspProcessor = AurisDspProcessor(),
     /**
@@ -46,7 +46,6 @@ class DspChain(
         this.currentSampleRate = sampleRate
         if (!isolateLegacy) {
             equalizer.configure(sampleRate, channelCount)
-            transition.configure(sampleRate, channelCount)
             blendTrim.configure(sampleRate, channelCount)
         }
         // The exact 64-bit DSP is the one EQ/effects engine on every output.
@@ -70,7 +69,6 @@ class DspChain(
         }
         return currentSampleRate > 0 &&
             !equalizer.isEnabled &&
-            !transition.isEngaged &&
             blendTrim.isParked()
     }
 
@@ -85,11 +83,9 @@ class DspChain(
                     val frames = block.frameCount
                     val sr = currentSampleRate
                     val eqOn = equalizer.isEnabled
-                    val transitionOn = transition.isFiltering
                     Log.d(
                         TAG,
-                        "process() #$count frames=$frames sr=$sr " +
-                            "eq=$eqOn transition=$transitionOn",
+                        "process() #$count frames=$frames sr=$sr eq=$eqOn",
                     )
                 } catch (_: Throwable) {
                 }
@@ -126,7 +122,6 @@ class DspChain(
         }
 
         equalizer.process(block)
-        transition.process(block)
         blendTrim.process(block)
     }
 
@@ -134,7 +129,6 @@ class DspChain(
     override fun flush() {
         equalizer.flush()
         exactEq.reset()
-        transition.flush()
         blendTrim.flush()
     }
 
@@ -142,7 +136,6 @@ class DspChain(
         processCounter = 0L
         equalizer.reset()
         exactEq.reset()
-        transition.reset()
         blendTrim.reset()
     }
 

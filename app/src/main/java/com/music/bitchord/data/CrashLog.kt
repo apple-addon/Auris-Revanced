@@ -67,6 +67,21 @@ object CrashLog {
         }
     }
 
+    /**
+     * The last crash, short enough to send. The end is kept along with the
+     * start because the cause is named there. Addon links are taken out.
+     */
+    fun latestToSend(context: Context): String? {
+        val last = read(context)?.substringAfterLast("\n=== ")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val clean = last.replace(Regex("""/a/[^/\s]+"""), "/a/…")
+        return if (clean.length <= 11_000) clean else clean.take(6_000) + "\n…\n" + clean.takeLast(5_000)
+    }
+
+    /** Once it was sent. */
+    fun clear(context: Context) {
+        file(context).delete()
+    }
+
     private fun write(context: Context, thread: Thread, error: Throwable) {
         val when_ = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
         val report = buildString {

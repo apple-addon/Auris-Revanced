@@ -3,6 +3,7 @@ package com.music.bitchord.ui.audiophile
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AudioEngineMode
 
+import com.music.bitchord.ui.audio.audioText
 import com.music.bitchord.ui.audio.components.AudioLeftBarCallout
 
 import com.music.bitchord.ui.audio.components.AudioRotaryKnobRow
@@ -94,7 +95,7 @@ private fun BitPerfectTechnicalDetails(settings: BitPerfectSettingsState, info: 
     AudiophileValueRow(
         label = "DSD remastering",
         value = if (settings.dsdRemasteringEnabled) {
-            "${settings.dsdRate.label} · ${if (settings.dsdRemaster48kFamilyEnabled) "48k allowed" else "44.1k family"} · ${formatDb(settings.dsdRemasterGainDb)}"
+            "${settings.dsdRate.label} · ${audioText(if (settings.dsdRemaster48kFamilyEnabled) "48k allowed" else "44.1k family")} · ${formatDb(settings.dsdRemasterGainDb)}"
         } else {
             "Disabled"
         },
@@ -194,28 +195,17 @@ internal fun BitPerfectControls(
     )
     if (showPerfect) AudiophileBooleanChoiceRow(
         label = "Perfect Bit Perfect",
-        subtitle = "Direct decoder-to-output path. Enables DSD output for DSD tracks. No Equalizer, no DSP, no software volume control",
+        subtitle = "Direct decoder-to-output path. Enables DSD output for DSD tracks. No Equalizer, no DSP",
         checked = settings.perfectBitPerfectEnabled,
         onCheckedChange = onPerfectBitPerfectEnabledChange,
     )
     if (showPerfect) AudioLeftBarCallout(
         paragraphs = listOf(
             "Intended for DAP and USB DACs with hardware volume control",
-            "Direct decoder-to-output path: no Equalizer, no DSP, no resampling, no fades or " +
-                "crossfades, no software volume",
+            "Direct decoder-to-output path: no Equalizer, no DSP, no resampling",
             "DSD bitstream is directly sent to the output if supported/allowed",
         ),
     )
-    if (showPerfect && settings.perfectBitPerfectEnabled) {
-        AudioLeftBarCallout(
-            title = "Volume Warning!",
-            paragraphs = listOf(
-                "Perfect Bit Perfect sends the stream untouched. The app cannot change loudness " +
-                    "on the samples, so use the DAC's own volume control.",
-            ),
-            isWarning = true,
-        )
-    }
 }
 
 internal fun bitPerfectBadges(

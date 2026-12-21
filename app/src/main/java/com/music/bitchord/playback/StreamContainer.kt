@@ -139,9 +139,6 @@ object StreamContainer {
      */
     private val declared = ConcurrentHashMap<String, String>()
 
-    /** Whether [url] is an index of the audio rather than the audio. */
-    fun isManifest(url: String) = manifestMimeOf(url) != null
-
     /**
      * What each track was last actually served, keyed by media id.
      *

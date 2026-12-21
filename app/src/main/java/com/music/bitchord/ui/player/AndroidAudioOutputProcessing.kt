@@ -52,6 +52,7 @@ import com.music.bitchord.playback.preset.PeqPreset
 import com.music.bitchord.playback.preset.PeqV1Codec
 import com.music.bitchord.playback.reference.ReferenceEngineLoader
 import com.music.bitchord.playback.reference.isNativeLoadFailure
+import com.music.bitchord.ui.audio.audioText
 import com.music.bitchord.ui.policy.ProviderAudioSurface
 import com.music.bitchord.ui.policy.ProviderAudioTheme
 import com.music.bitchord.ui.reference.AudioPreset
@@ -159,18 +160,6 @@ private fun AudioOutputProcessingContent(
             engineStatus.hiby.state.isNativeLoadFailure() -> PowerampProcessingState.SAVED_ONLY
         else -> PowerampProcessingState.ARMED
     }
-    val powerampProcessingDetail = when {
-        bitPerfectMode ->
-            "Bit-perfect bypasses DSP. EQ, tone, limiter, balance, stereo, tempo and reverb are stored but not processed."
-        else -> when {
-            engineStatus.paws.state.isNativeLoadFailure() ->
-                "The DSP engine failed to load (${engineStatus.paws.detail}). The exact EQ, tone, sound character, reverb, compressor, limiter, balance, stereo and mono still run app-side."
-            engineStatus.pawsOutputActive || exactDspLive ->
-                "Exact app-side EQ, tone, sound character, reverb, compressor, limiter, balance, stereo and mono active."
-            else ->
-                "Exact EQ, tone, sound character and reverb are ready; processing starts with the first PCM buffer."
-        }
-    }
 
     // Lazy, bounded cache of decoded AutoEq band sets for real FR thumbnails. Browser rows
     // are metadata-only, so only visible rows decode — never all 17,703 rows at once.
@@ -234,13 +223,13 @@ private fun AudioOutputProcessingContent(
             null
         }
 
-    fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    fun toast(message: String) = Toast.makeText(context, audioText(context, message), Toast.LENGTH_SHORT).show()
 
     fun shareText(text: String, title: String) {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, text)
-            putExtra(Intent.EXTRA_TITLE, title)
+            putExtra(Intent.EXTRA_TITLE, audioText(context, title))
         }
         // "Save to Files"/Drive targets read EXTRA_STREAM and ignore EXTRA_TEXT;
         // without a stream they created a zero-byte file. Share the same bytes
@@ -261,8 +250,8 @@ private fun AudioOutputProcessingContent(
             send.putExtra(Intent.EXTRA_STREAM, uri)
             send.clipData = android.content.ClipData.newUri(context.contentResolver, title, uri)
             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }.onFailure { toast("Preset file could not be prepared: ${it.message ?: "I/O error"}") }
-        runCatching { context.startActivity(Intent.createChooser(send, title)) }
+        }.onFailure { toast("Preset file could not be prepared.") }
+        runCatching { context.startActivity(Intent.createChooser(send, audioText(context, title))) }
             .onFailure { toast("No application can share this preset") }
     }
 
@@ -291,8 +280,8 @@ private fun AudioOutputProcessingContent(
                         OutputEditor.MSEB -> AppSettings.setHibyMsebState(MsebV1Codec.decode(content).toEditorState(mseb.enabled))
                         OutputEditor.NONE -> Unit
                     }
-                }.onFailure { toast("Preset import failed: ${it.message ?: "unsupported data"}") }
-            }.onFailure { toast("Preset import failed: ${it.message ?: "read error"}") }
+                }.onFailure { toast("Preset import failed. The file can't be read.") }
+            }.onFailure { toast("Preset import failed. The file can't be read.") }
         }
     }
 
@@ -386,7 +375,7 @@ private fun AudioOutputProcessingContent(
                 val rowId = autoEqPresetRowId(preset.id)
                 val db = autoEqDb
                 if (rowId == null || db == null) {
-                    toast("AutoEq database is not open")
+                    toast("AutoEq presets are not ready yet")
                 } else {
                     scope.launch {
                         val loaded = withContext(Dispatchers.IO) { runCatching { db.get(rowId) }.getOrNull() }
@@ -395,7 +384,7 @@ private fun AudioOutputProcessingContent(
                             powerampPresetId = preset.id
                             onApplied()
                         } else {
-                            toast("AutoEq preset could not be decoded")
+                            toast("This AutoEq preset can't be read")
                         }
                     }
                 }
@@ -422,7 +411,7 @@ private fun AudioOutputProcessingContent(
                 if (preset == null || preset.id == powerampPresetId) sharePoweramp()
                 else scope.launch {
                     presetState(preset)?.let { s ->
-                        shareText(s.toPeqPreset(preset.name).let(PeqV1Codec::generateContent), "Share ${preset.name}")
+                        shareText(s.toPeqPreset(preset.name).let(PeqV1Codec::generateContent), audioText(context, "Share %1\$s", preset.name))
                     }
                 }
             }
@@ -487,8 +476,8 @@ private fun AudioOutputProcessingContent(
                 processing = powerampProcessing,
             )
             ReferenceLauncherTile(
-                title = "Sound Character",
-                subtitle = "${mseb.presetName} · ${if (mseb.enabled) "On" else "Off"} · hold to share",
+                title = audioText(audioText("Sound Character")),
+                subtitle = "${mseb.presetName} · ${audioText(if (mseb.enabled) "On" else "Off")} · ${audioText(audioText("hold to share"))}",
                 onClick = { editor = OutputEditor.MSEB },
                 onLongClick = ::shareMseb,
             )
@@ -575,7 +564,7 @@ private fun AudioOutputProcessingContent(
             userPresetNames = PawsEqStore.userPresetNames(context)
             AppSettings.setPowerampEqState(poweramp, name)
             powerampPresetId = PawsEqStore.USER_ID_PREFIX + name
-            toast("Saved \"$name\"")
+            toast(audioText(context, "Saved \"%1\$s\"", name))
         }
     }
     renameUserPreset?.let { from ->
@@ -592,9 +581,9 @@ private fun AudioOutputProcessingContent(
         AlertDialog(
             onDismissRequest = { restoreDefaultsDialog = false },
             containerColor = androidx.compose.ui.graphics.Color(0xFF1E1E1E),
-            title = { Text("Restore Defaults") },
-            text = { Text("The equalizer returns to Flat: all band gains, preamp and tone are reset to zero.") },
-            dismissButton = { TextButton(onClick = { restoreDefaultsDialog = false }) { Text("Cancel") } },
+            title = { Text(audioText("Restore Defaults")) },
+            text = { Text(audioText("The equalizer returns to Flat: all band gains, preamp and tone are reset to zero.")) },
+            dismissButton = { TextButton(onClick = { restoreDefaultsDialog = false }) { Text(audioText("Cancel")) } },
             confirmButton = {
                 TextButton(onClick = {
                     restoreDefaultsDialog = false
@@ -610,7 +599,7 @@ private fun AudioOutputProcessingContent(
                         PowerampPresetIdentity.FLAT_NAME,
                     )
                     powerampPresetId = PawsBuiltInPresets.ID_PREFIX + "Flat"
-                }) { Text("Restore Defaults") }
+                }) { Text(audioText("Restore Defaults")) }
             },
         )
     }
@@ -625,12 +614,12 @@ private fun AudioOutputProcessingContent(
             onDismissRequest = {
                 renamePoweramp = false; renameMseb = false
             },
-            title = { Text("Rename preset") },
+            title = { Text(audioText("Rename preset")) },
             text = {
-                OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Name") })
+                OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text(audioText("Name")) })
             },
             dismissButton = {
-                TextButton(onClick = { renamePoweramp = false; renameMseb = false }) { Text("Cancel") }
+                TextButton(onClick = { renamePoweramp = false; renameMseb = false }) { Text(audioText("Cancel")) }
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -649,7 +638,7 @@ private fun AudioOutputProcessingContent(
                         }
                     }
                     renamePoweramp = false; renameMseb = false
-                }) { Text("Save") }
+                }) { Text(audioText("Save")) }
             },
         )
     }
@@ -668,7 +657,7 @@ private fun ReferenceLauncherTile(
         modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp).combinedClickable(
             onClick = onClick,
             onLongClick = onLongClick,
-            onLongClickLabel = "Share $title preset",
+            onLongClickLabel = audioText("Share %1\$s preset", title),
         ),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -694,7 +683,7 @@ private fun ReferenceLauncherTile(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Open $title")
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = audioText("Open %1\$s", title))
         }
     }
 }

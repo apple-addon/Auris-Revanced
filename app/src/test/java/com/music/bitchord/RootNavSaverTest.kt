@@ -23,7 +23,6 @@ class RootNavSaverTest {
     private val flags: List<Pair<String, (RootNav) -> Boolean>> = listOf(
         "showSettings" to { it.showSettings },
         "showGenres" to { it.showGenres },
-        "showAudiobooks" to { it.showAudiobooks },
         "showReplay" to { it.showReplay },
         "showReplayShare" to { it.showReplayShare },
         "showAccounts" to { it.showAccounts },
@@ -37,7 +36,6 @@ class RootNavSaverTest {
     private fun RootNav.set(name: String) = when (name) {
         "showSettings" -> showSettings = true
         "showGenres" -> showGenres = true
-        "showAudiobooks" -> showAudiobooks = true
         "showReplay" -> showReplay = true
         "showReplayShare" -> showReplayShare = true
         "showAccounts" -> showAccounts = true
@@ -56,7 +54,6 @@ class RootNavSaverTest {
         assertEquals(ReplayStoryPage.INTRO, restored.replayLandingPage)
         assertEquals(null, restored.replayStory)
         assertEquals(null, restored.replaySharePage)
-        assertEquals(null, restored.itunesPodcastId)
         assertEquals(null, restored.settingsCategory)
         assertEquals(null, restored.settingsSubScreen)
         flags.forEach { (name, read) -> assertEquals(name, false, read(restored)) }
@@ -69,7 +66,6 @@ class RootNavSaverTest {
             replayLandingPage = ReplayStoryPage.ARTISTS
             replayStory = ReplayStoryPage.SONGS
             replaySharePage = ReplayStoryPage.SUMMARY
-            itunesPodcastId = "1234"
             settingsCategory = "playback"
             settingsSubScreen = "equalizer"
         }
@@ -79,7 +75,6 @@ class RootNavSaverTest {
         assertEquals(ReplayStoryPage.ARTISTS, restored.replayLandingPage)
         assertEquals(ReplayStoryPage.SONGS, restored.replayStory)
         assertEquals(ReplayStoryPage.SUMMARY, restored.replaySharePage)
-        assertEquals("1234", restored.itunesPodcastId)
         assertEquals("playback", restored.settingsCategory)
         assertEquals("equalizer", restored.settingsSubScreen)
     }
@@ -98,10 +93,9 @@ class RootNavSaverTest {
     @Test fun `saved values are all Bundle-safe`() {
         val nav = RootNav().apply {
             replayStory = ReplayStoryPage.MINUTES
-            itunesPodcastId = "x"
         }
         val saved = with(RootNav.Saver) { scope.save(nav) } as List<*>
-        assertEquals(19, saved.size)
+        assertEquals(17, saved.size)
         saved.forEach { value ->
             assertTrue(
                 "unexpected ${value?.javaClass}",

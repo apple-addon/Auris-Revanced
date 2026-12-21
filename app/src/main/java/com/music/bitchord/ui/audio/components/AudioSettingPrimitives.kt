@@ -41,6 +41,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import com.music.bitchord.ui.audio.audioText
 import com.music.bitchord.ui.components.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -103,7 +104,7 @@ fun AudioSettingsTopBar(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = audioText("Back"),
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
@@ -112,20 +113,20 @@ fun AudioSettingsTopBar(
                 IconButton(onClick = onSearchClick) {
                     Icon(
                         imageVector = Icons.Rounded.Search,
-                        contentDescription = "Search audio settings",
+                        contentDescription = audioText("Search audio settings"),
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 IconButton(onClick = onCloseToPlayer) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close settings",
+                        contentDescription = audioText("Close settings"),
                         tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
             Text(
-                text = title,
+                text = audioText(title),
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
                 fontSize = 32.sp,
                 fontWeight = FontWeight.Bold,
@@ -145,7 +146,7 @@ fun AudioSettingsGroupCard(
     Column(modifier = Modifier.fillMaxWidth()) {
         if (header != null) {
             Text(
-                text = header.uppercase(),
+                text = audioText(header).uppercase(),
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 8.dp),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
@@ -183,11 +184,11 @@ fun AudioSettingsSearchField(
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                    Icon(Icons.Rounded.Close, contentDescription = audioText("Clear search"))
                 }
             }
         },
-        placeholder = { Text("Search audio settings") },
+        placeholder = { Text(audioText("Search audio settings")) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onClose() }),
     )
@@ -234,7 +235,7 @@ fun AudioSettingNavRow(
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(
-                    text = title,
+                    text = audioText(title),
                     fontSize = AudioSettingsTokens.titleSize,
                     fontWeight = FontWeight.Normal,
                     color = if (enabled) {
@@ -245,7 +246,7 @@ fun AudioSettingNavRow(
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
-                        text = subtitle,
+                        text = audioText(subtitle),
                         fontSize = AudioSettingsTokens.subtitleSize,
                         lineHeight = AudioSettingsTokens.subtitleLineHeight,
                         color = if (enabled) {
@@ -262,7 +263,7 @@ fun AudioSettingNavRow(
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                 ) {
                     Text(
-                        text = badgeText,
+                        text = audioText(badgeText),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.primary,
@@ -307,7 +308,7 @@ fun <T> AudioPillChipFlowRow(
                 shape = CircleShape,
                 label = {
                     Text(
-                        text = optionLabel(option),
+                        text = audioText(optionLabel(option)),
                         fontSize = 13.5.sp,
                     )
                 },
@@ -369,7 +370,7 @@ fun AudioLeftBarCallout(
         ) {
             if (!title.isNullOrBlank()) {
                 Text(
-                    text = title,
+                    text = audioText(title),
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Medium,
                     color = if (isWarning) barColor else MaterialTheme.colorScheme.onSurface,
@@ -377,7 +378,7 @@ fun AudioLeftBarCallout(
             }
             paragraphs.forEach { paragraph ->
                 Text(
-                    text = paragraph,
+                    text = audioText(paragraph),
                     fontSize = 13.5.sp,
                     lineHeight = 19.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -390,7 +391,7 @@ fun AudioLeftBarCallout(
                 ) {
                     links.forEach { link ->
                         Text(
-                            text = link.label,
+                            text = audioText(link.label),
                             modifier = Modifier.clickable(onClick = link.onClick),
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.primary,
@@ -426,12 +427,12 @@ fun AudioTelemetryRow(
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = label,
+                text = audioText(label),
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = value,
+                text = audioText(value),
                 fontSize = AudioSettingsTokens.valueSize,
                 color = statusColor ?: MaterialTheme.colorScheme.onSurface,
             )
@@ -463,7 +464,7 @@ fun AudioRotaryKnobRow(
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(
-                text = title,
+                text = audioText(title),
                 fontSize = AudioSettingsTokens.titleSize,
                 color = if (enabled) {
                     MaterialTheme.colorScheme.onSurface
@@ -473,7 +474,7 @@ fun AudioRotaryKnobRow(
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
-                    text = subtitle,
+                    text = audioText(subtitle),
                     fontSize = AudioSettingsTokens.subtitleSize,
                     lineHeight = AudioSettingsTokens.subtitleLineHeight,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -542,7 +543,7 @@ fun AudioRotaryKnobRow(
                 }
             }
             Text(
-                text = valueLabel,
+                text = audioText(valueLabel),
                 modifier = Modifier.padding(top = 3.dp),
                 fontSize = 12.5.sp,
                 color = if (enabled) {
@@ -578,7 +579,7 @@ fun AudioSliderRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = title,
+                text = audioText(title),
                 modifier = Modifier.weight(1f),
                 fontSize = AudioSettingsTokens.titleSize,
                 color = if (enabled) {
@@ -588,7 +589,7 @@ fun AudioSliderRow(
                 },
             )
             Text(
-                text = valueText,
+                text = audioText(valueText),
                 fontSize = 13.5.sp,
                 color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.38f),
             )
@@ -607,7 +608,7 @@ fun AudioSliderRow(
         )
         if (!hint.isNullOrBlank()) {
             Text(
-                text = hint,
+                text = audioText(hint),
                 fontSize = AudioSettingsTokens.footnoteSize,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -642,7 +643,7 @@ fun AudioSwitchRow(
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(
-                    text = title,
+                    text = audioText(title),
                     fontSize = AudioSettingsTokens.titleSize,
                     color = if (enabled) {
                         MaterialTheme.colorScheme.onSurface
@@ -652,7 +653,7 @@ fun AudioSwitchRow(
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
-                        text = subtitle,
+                        text = audioText(subtitle),
                         fontSize = AudioSettingsTokens.subtitleSize,
                         lineHeight = AudioSettingsTokens.subtitleLineHeight,
                         color = if (enabled) {
@@ -695,7 +696,7 @@ fun AudioRestoreDefaultsRow(
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            text = label,
+            text = audioText(label),
             fontSize = 15.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -703,16 +704,16 @@ fun AudioRestoreDefaultsRow(
     if (confirming) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text(label) },
-            text = { Text("Reset this section to its factory values?") },
+            title = { Text(audioText(label)) },
+            text = { Text(audioText("Reset this section to its factory values?")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirming = false
                     onClick()
-                }) { Text("Restore") }
+                }) { Text(audioText("Restore")) }
             },
             dismissButton = {
-                TextButton(onClick = { confirming = false }) { Text("Cancel") }
+                TextButton(onClick = { confirming = false }) { Text(audioText("Cancel")) }
             },
         )
     }

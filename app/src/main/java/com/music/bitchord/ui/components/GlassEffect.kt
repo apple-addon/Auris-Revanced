@@ -49,7 +49,6 @@ import com.music.bitchord.ui.theme.outerDarkRim
  */
 @Stable
 data class GlassEffectConfig(
-    val globalEnabled: Boolean = true,
     val vibrancy: Float = 2.0f,
     /** Blur in dp applied to glass pills. Nav spec = 3dp (Q16). */
     val blurRadius: Float = 3f,
@@ -61,58 +60,14 @@ data class GlassEffectConfig(
     val highlightColor: Color = Color.Unspecified,
     /** Specular rim opacity, 0..1. */
     val highlightOpacity: Float = EdgeHighlightAlpha,
-    /** Wash painted over the nav bar's selection puck. [Color.Unspecified] adapts
-     *  to the theme: a dark wash on dark, a light one on light. */
-    val puckColor: Color = Color.Unspecified,
     /** Puck wash opacity at rest. It eases toward clear while pressed. */
     val puckOpacity: Float = 0.8f,
     val surfaceOpacity: Float = 0.5f,
     /** [Color.Unspecified] means adaptive monochromatic label (dark over light
      *  content, light over dark) — resolved by [resolvedTextColor]. */
     val textColor: Color = Color.Unspecified,
-    val miniPlayerEnabled: Boolean = true,
-    val navBarEnabled: Boolean = true,
-    /** Tablet side panel — split from [navBarEnabled] so it can differ from the
-     *  phone bottom bar's glass setting instead of always mirroring it. */
-    val sidePanelEnabled: Boolean = true,
-    /** Side panel gets its own effect tuning (unlike the other components,
-     *  which all share [vibrancy]/[blurRadius]) —
-     *  defaults match those shared values so it looks identical until
-     *  explicitly customized. */
-    val sidePanelVibrancy: Float = 1.2f,
-    val sidePanelBlurRadius: Float = 2f,
-    val sidePanelColor: Color = Color.Unspecified,
-    val sidePanelSurfaceOpacity: Float = 0.75f,
-    val sidePanelTextColor: Color = Color.Unspecified,
 ) {
-    /** Copies the side panel's effect settings into the shared fields. */
-    fun forSidePanel(isDark: Boolean? = null): GlassEffectConfig = copy(
-        vibrancy = sidePanelVibrancy,
-        blurRadius = sidePanelBlurRadius,
-        surfaceTintColor = if (sidePanelColor.isSpecified || isDark == null) sidePanelColor
-            else if (isDark) Color.Black else Color.White,
-        surfaceOpacity = sidePanelSurfaceOpacity,
-        textColor = sidePanelTextColor,
-    )
-    /** Uses the shared blur settings for accessory glass. */
-    fun forAccessory(): GlassEffectConfig = this
-    /** Whether glass is enabled globally and for [component]. */
-    fun isEnabledFor(component: GlassComponent): Boolean =
-        globalEnabled && when (component) {
-            GlassComponent.MINI_PLAYER -> miniPlayerEnabled
-            GlassComponent.NAV_BAR -> navBarEnabled
-            GlassComponent.SIDE_PANEL -> sidePanelEnabled
-        }
 
-    /** Whether any glass surface may use the captured app backdrop. */
-    val anyComponentEnabled: Boolean
-        get() = globalEnabled
-}
-
-enum class GlassComponent {
-    MINI_PLAYER,
-    NAV_BAR,
-    SIDE_PANEL,
 }
 
 

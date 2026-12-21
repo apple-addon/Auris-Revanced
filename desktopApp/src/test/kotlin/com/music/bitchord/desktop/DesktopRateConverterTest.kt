@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * An Automix blend into a track of another sample rate goes through this, so it has to leave the
+ * A crossfade into a track of another sample rate goes through this, so it has to leave the
  * pitch where it was — the whole bug it exists for was a semitone and a half of drift.
  */
 class DesktopRateConverterTest {

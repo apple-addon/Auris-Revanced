@@ -3,7 +3,6 @@ package com.music.bitchord
 import com.music.bitchord.ui.components.SUPPORTED_LANGUAGES
 import com.music.bitchord.ui.components.languageDisplayNameRes
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -12,11 +11,20 @@ import javax.xml.parsers.DocumentBuilderFactory
 class LocalizationTest {
 
     @Test
-    fun supportedLanguages_containsVietnamese() {
-        val viLanguage = SUPPORTED_LANGUAGES.firstOrNull { it.tag == "vi" }
-        assertNotNull("Vietnamese language must be in SUPPORTED_LANGUAGES", viLanguage)
-        assertEquals(R.string.vietnamese, viLanguage?.nameRes)
-        assertEquals(R.string.vietnamese, languageDisplayNameRes("vi"))
+    fun supportedLanguages_areEnglishHindiAndUrdu() {
+        assertEquals(listOf("en", "hi", "ur"), SUPPORTED_LANGUAGES.map { it.tag })
+        assertEquals(R.string.urdu, languageDisplayNameRes("ur"))
+        assertEquals("a language the app dropped", R.string.english, languageDisplayNameRes("vi"))
+    }
+
+    /** The shared screens have their own texts, with the same languages. */
+    @Test
+    fun sharedTexts_areWholeInEveryLanguage() {
+        val root = File(".").canonicalFile.let { if (File(it, "sharedUi").exists()) it else it.parentFile }
+        val dir = File(root, "sharedUi/src/commonMain/composeResources")
+        fun keys(folder: String) = Regex("""<(?:string|plurals|string-array) name="([^"]+)"""")
+            .findAll(File(dir, "$folder/strings.xml").readText()).map { it.groupValues[1] }.toSet()
+        for (tag in listOf("hi", "ur")) assertEquals(tag, emptySet<String>(), keys("values") - keys("values-$tag"))
     }
 
     @Test
@@ -42,7 +50,7 @@ class LocalizationTest {
             if (name != null) configuredLocales.add(name)
         }
 
-        assertTrue("locales_config.xml must include 'vi'", configuredLocales.contains("vi"))
+        assertEquals(SUPPORTED_LANGUAGES.size, configuredLocales.size)
 
         for (lang in SUPPORTED_LANGUAGES) {
             assertTrue(

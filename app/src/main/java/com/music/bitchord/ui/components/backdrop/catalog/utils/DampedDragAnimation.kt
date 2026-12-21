@@ -180,11 +180,6 @@ class DampedDragAnimation(
         }
     }
 
-    /** Convx pager extension; pointer drag behavior remains identical to the reference app. */
-    suspend fun snapValue(value: Float) {
-        valueAnimation.snapTo(if (value.isFinite()) value.coerceIn(valueRange) else valueAnimation.value)
-    }
-
     private suspend fun snapVelocity() {
         velocityTracker.addPosition(nowMillis(), Offset(valueAnimation.value, 0f))
         val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(1e-6f)

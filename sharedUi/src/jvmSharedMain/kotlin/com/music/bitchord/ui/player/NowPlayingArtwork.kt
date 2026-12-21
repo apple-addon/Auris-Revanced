@@ -105,7 +105,7 @@ internal class SleeveGeometry(
     private val spotifyTitleRange: Dp?,
     private val deckReveal: () -> Float,
     private val heroHeight: () -> Dp,
-    private val playerBounds: () -> IntSize,
+    val playerBounds: () -> IntSize,
     private val heroT: () -> Float,
     private val artScale: () -> Float,
     val bannerTopPx: Int,
@@ -298,6 +298,7 @@ internal fun BoxScope.PortraitSleeve(
     sheetSettled: Boolean,
     tabletArtworkBackdrop: Boolean,
     canvasFrameHolder: CanvasFrameHolder,
+    clipStrips: AppleClipState,
     liveRefreshMs: Long,
     spotifyCanvasPresentation: Boolean,
     windowWidth: Dp,
@@ -434,11 +435,24 @@ internal fun BoxScope.PortraitSleeve(
                     startY = size.height / HERO_ART_ZOOM + ART_TITLE_GAP.toPx() / 2f,
                     endY = size.height * ART_FADE_END_FRACTION,
                 )
+                // Over a playing cover's own backdrop: Apple's curve and
+                // legibility gradient instead — see [AppleClipBackdrop].
+                val clipMask = appleClipMask(
+                    size.width, appleClipBottom(size.width, size.height), APPLE_CLIP_BAND.toPx(),
+                )
+                val legibility = appleClipLegibility(geometry.playerBounds().height.toFloat())
                 onDrawWithContent {
                     drawContent()
-                    val shown = geometry.sleeveShown()
+                    val shown = geometry.sleeveShown().coerceAtMost(1f)
                     if (shown > 0f) {
-                        drawRect(brush = ramp, alpha = shown.coerceAtMost(1f), blendMode = BlendMode.DstOut)
+                        val clip = clipStrips.share()
+                        if (clip < 1f) {
+                            drawRect(brush = ramp, alpha = shown * (1f - clip), blendMode = BlendMode.DstOut)
+                        }
+                        if (clip > 0f) {
+                            drawRect(brush = legibility, alpha = shown * clip, blendMode = BlendMode.SrcAtop)
+                            drawRect(brush = clipMask, alpha = shown * clip, blendMode = BlendMode.DstOut)
+                        }
                     }
                 }
             },
@@ -862,8 +876,6 @@ internal fun BoxScope.PortraitSleeve(
         // following the compact credits to the bottom edge.
         WhileShown({ !collapsePastHalf() }) {
             SleeveNerdStats(
-                song = song,
-                isPlaying = isPlaying,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(horizontal = 10.dp, vertical = 8.dp)

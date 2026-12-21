@@ -36,6 +36,7 @@ import com.music.bitchord.playback.audio.drivers.OutputDriver
 import com.music.bitchord.playback.audio.drivers.DsdOutputMode
 import com.music.bitchord.playback.usb.UsbAsyncFeedbackMode
 import com.music.bitchord.playback.usb.UsbRateSwitchSequence
+import com.music.bitchord.ui.audio.audioText
 import com.music.bitchord.ui.audio.components.AudioLeftBarCallout
 import com.music.bitchord.ui.audio.components.AudioSettingNavRow
 import com.music.bitchord.ui.audio.components.AudioTelemetryRow
@@ -108,7 +109,7 @@ fun OutputDeviceProfileSettingsPage(
                     subtitle = if (profile.bufferPreset == OutputBufferPreset.NORMAL) {
                         "Preset: Normal (Android default)"
                     } else {
-                        "Preset: ${profile.bufferPreset.label}, ${profile.bufferMs} ms" +
+                        audioText("Preset: %1\$s, %2\$s ms", audioText(profile.bufferPreset.label), profile.bufferMs) +
                             if (control != OutputControlProfile.CHROMECAST) " x ${profile.bufferCount}" else ""
                     },
                     onClick = { showBufferDialog = true },
@@ -269,7 +270,7 @@ private fun OutputDeviceFormatSection(
             )
             OutputSelectedUsingRow(
                 selected = formatSampleRate(selected) +
-                    if (followTrackGlobal && flags.followTrack) " - Bit Perfect Option" else "",
+                    if (followTrackGlobal && flags.followTrack) " - " + audioText(audioText("Bit Perfect Option")) else "",
                 using = using,
             )
             if (flags.followTrack && (selected == OUTPUT_RATE_FOLLOW_TRACK)) {
@@ -346,7 +347,7 @@ private fun OutputDeviceFormatSection(
 @Composable
 private fun OutputSelectedUsingRow(selected: String, using: String) {
     Text(
-        text = "Selected: $selected\nUsing: $using",
+        text = audioText("Selected: %1\$s\nUsing: %2\$s", audioText(selected), audioText(using)),
         modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -465,8 +466,10 @@ private fun OutputDeviceDelaySection(
         }
         AudiophileIntSliderRow(
             label = "Visualization/Lyrics Delay",
-            subtitle = "Extra delay to apply to visualization/lyrics for a better sync: " +
-                "${profile.visualizationLyricsDelayMs} ms",
+            subtitle = audioText(
+                "Extra delay to apply to visualization/lyrics for a better sync: %1\$s ms",
+                profile.visualizationLyricsDelayMs,
+            ),
             value = profile.visualizationLyricsDelayMs,
             range = 0..1_000,
             step = 10,
@@ -563,14 +566,6 @@ private fun UsbDeviceOptionsSection(
                     if (v) UsbRateSwitchSequence.DROP_ALT_FIRST else UsbRateSwitchSequence.STANDARD,
                 )
             },
-        )
-        AudiophileSwitchRow(
-            label = "Force USB 1.1",
-            subtitle = "Not available: Android's USB host sets the bus speed and apps cannot force a " +
-                "full-speed connection",
-            checked = false,
-            enabled = false,
-            onCheckedChange = {},
         )
     }
 }
@@ -685,14 +680,14 @@ private fun OutputDeviceEqualizerPresetSection(
     val presets = remember(picking) { OutputEqPresets.options(context) }
     val assigned = presets.firstOrNull { it.id == profile.equalizerPresetId }
     val customAssigned = if (profile.equalizerPresetId != null && assigned == null) {
-        EqualizerPresetOption(profile.equalizerPresetId, profile.equalizerPresetId.removePrefix("u:") + " (missing)")
+        EqualizerPresetOption(profile.equalizerPresetId, audioText("%1\$s (missing)", profile.equalizerPresetId.removePrefix("u:")))
     } else {
         null
     }
     val selected = assigned ?: customAssigned
     AudiophileSection {
         AudioSettingNavRow(
-            title = "Equalizer Preset: " + (selected?.name ?: "-"),
+            title = audioText("Equalizer Preset: %1\$s", selected?.name ?: "-"),
             subtitle = "Loaded automatically when this output becomes active. \"-\" keeps the current equalizer",
             onClick = { picking = true },
         )
@@ -700,7 +695,7 @@ private fun OutputDeviceEqualizerPresetSection(
     if (picking) {
         AlertDialog(
             onDismissRequest = { picking = false },
-            title = { Text("Equalizer Preset") },
+            title = { Text(audioText("Equalizer Preset")) },
             text = {
                 Column(
                     modifier = Modifier
@@ -738,7 +733,7 @@ private fun OutputDeviceEqualizerPresetSection(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { picking = false }) { Text("Close") }
+                TextButton(onClick = { picking = false }) { Text(audioText("Close")) }
             },
         )
     }
@@ -793,7 +788,7 @@ private fun BufferSizeDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Buffer Size") },
+        title = { Text(audioText("Buffer Size")) },
         text = {
             Column(
                 modifier = Modifier
@@ -817,7 +812,7 @@ private fun BufferSizeDialog(
                     text = if (normal) {
                         "Normal uses the output's own default buffer (Android's choice)"
                     } else {
-                        "Latency: about ${profile.bufferMs * (if (simplified) 1 else profile.bufferCount)} ms"
+                        audioText("Latency: about %1\$s ms", profile.bufferMs * (if (simplified) 1 else profile.bufferCount))
                     },
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                     style = MaterialTheme.typography.bodySmall,
@@ -846,10 +841,10 @@ private fun BufferSizeDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("OK") }
+            TextButton(onClick = onDismiss) { Text(audioText("OK")) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(audioText("Cancel")) }
         },
     )
 }

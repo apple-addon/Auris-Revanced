@@ -236,7 +236,6 @@ class PrecisionAudioSink(
     private var remasterStage: DsdRemasterStage? = null
     /** Processed PCM -> 8x base rate for the modulator (separate from L6 SoX). */
     private val remasterResampler = AurisDspResampler()
-    private var remasterIn = FloatArray(0)
     private var remasterOut = FloatArray(0)
     private var remasterPending: ByteBuffer? = null
     private var remasterPendingTimeUs: Long = C.TIME_UNSET
@@ -1556,8 +1555,9 @@ class PrecisionAudioSink(
         // silently skipped under bit-perfect: if any stage is engaged,
         // isBypassed() is false and the block is decoded and processed. Bit-
         // perfect still passes through untouched when every stage is idle.
+        val fadeGain = if (dsdDirect) 1f else pinnedFadeGain()
         if (inEncoding == outEncoding && (dsdDirect || dspChain.isBypassed()) &&
-            userGain >= 0.999f && !resamplingActive &&
+            userGain * fadeGain >= 0.999f && !resamplingActive &&
             !(exclusiveActive && !bitPerfect()) && remasterStage == null
         ) {
             timestampedInputTimeUs = C.TIME_UNSET
@@ -1615,8 +1615,9 @@ class PrecisionAudioSink(
             if (!skipDsp) {
                 dspChain.process(audioBlock)
                 if (usbGainCompensation != 1f) scaleBlock(audioBlock, usbGainCompensation)
-            } else if (userGain < 0.999f) {
-                scaleBlock(audioBlock, userGain)
+                if (fadeGain < 0.999f) scaleBlock(audioBlock, fadeGain)
+            } else if (userGain * fadeGain < 0.999f) {
+                scaleBlock(audioBlock, userGain * fadeGain)
             }
 
             // DSD Remastering: the processed block goes to SoX at 8x the DSD
@@ -1714,8 +1715,8 @@ class PrecisionAudioSink(
             // Float32 converts back to its exact original integers; adding
             // dither noise there would alter a lossless stream for nothing.
             val blockAltered = resamplingActive ||
-                (!skipDsp && (!dspChain.isBypassed() || usbGainCompensation != 1f)) ||
-                (skipDsp && userGain < 0.999f)
+                (!skipDsp && (!dspChain.isBypassed() || usbGainCompensation != 1f || fadeGain < 0.999f)) ||
+                (skipDsp && userGain * fadeGain < 0.999f)
             blockAlteredOnWire = resamplingActive ||
                 (!skipDsp && (!dspChain.isBypassed() || usbGainCompensation != 1f))
             val useDither = exclusiveActive && !bitPerfect() && blockAltered &&
@@ -1820,21 +1821,20 @@ class PrecisionAudioSink(
 
     /**
      * Passed straight through, noting on the way how far the DSP chain is
-     * running ahead of it — see
-     * [com.music.bitchord.playback.TransitionFilterProcessor.leadUs]. The
+     * running ahead of it — see [OutputLane.leadUs]. The
      * renderer polls this on every clock tick, so the lead stays current for
      * free.
      */
     override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
         if (exclusiveActive) {
-            dspChain.transition.leadUs = 0L
+            dspChain.lane.leadUs = 0L
             // The USB clock, not AudioTrack's: no track exists on this path.
             return exclusiveUsb?.getCurrentPositionUs() ?: AudioSink.CURRENT_POSITION_NOT_SET
         }
         val position = super.getCurrentPositionUs(sourceEnded)
         val processed = processedEndUs
         if (position != AudioSink.CURRENT_POSITION_NOT_SET && processed != C.TIME_UNSET) {
-            dspChain.transition.leadUs = (processed - position).coerceAtLeast(0L)
+            dspChain.lane.leadUs = (processed - position).coerceAtLeast(0L)
         }
         return position
     }
@@ -1846,7 +1846,7 @@ class PrecisionAudioSink(
         remasterStage?.reset()
         if (remasterStage != null) remasterResampler.reset()
         processedEndUs = C.TIME_UNSET
-        dspChain.transition.leadUs = 0L
+        dspChain.lane.leadUs = 0L
         outputByteBuffer.clear()
         outputByteBuffer.flip()
         audioBlock.clear()
@@ -1905,7 +1905,7 @@ class PrecisionAudioSink(
         exclusiveActive = false
         exclusiveEnded = false
         processedEndUs = C.TIME_UNSET
-        dspChain.transition.leadUs = 0L
+        dspChain.lane.leadUs = 0L
         processCounter = 0L
         outputByteBuffer.clear()
         outputByteBuffer.flip()
@@ -2011,22 +2011,33 @@ class PrecisionAudioSink(
         super.pause()
     }
 
+    /**
+     * A fade's level where the platform track is pinned at unity: bit-perfect
+     * on, off the exclusive session (which fades next to the wire). Applied
+     * when the block is processed, which is ahead of the speaker by
+     * [OutputLane.leadUs]; the crossfade sets it for that moment.
+     */
+    private fun pinnedFadeGain(): Float =
+        if (AppSettings.bitPerfect.value && !exclusiveActive) requestedVolume else 1f
+
     override fun setVolume(volume: Float) {
         if (BuildConfig.AUDIO_PROBE && volume != lastSinkVolume) {
             lastSinkVolume = volume
             TrackLog.d("AUDIO_OUT", "sink volume=$volume exclusive=$exclusiveActive")
         }
-        // This is the crossfade's gain, not the listener's level: the level
-        // lives in [AppSettings.playerVolume] and is applied by the app when
-        // the mixer is out of the path.
+        // This is a fade's gain (crossfade, skip, pause, sleep), not the
+        // listener's level: the level lives in [AppSettings.playerVolume] and
+        // is applied by the app when the mixer is out of the path.
         //
         // While bit-perfect is on, the platform track stays at unity and the
-        // DAC's own control — or the app's own gain — takes the listener's
-        // level; see [tryExclusiveBuffer] and the software gain in
-        // [handleBuffer]. The two must not stack, and the crossfade's gain
-        // must never be written into the DAC: that control belongs to the
-        // listener's knob, not to a fade.
-        requestedVolume = if (AppSettings.bitPerfect.value) 1f else volume
+        // fade rides on the app's own software volume, the one stage Bit
+        // Perfect keeps: on the exclusive session next to the wire
+        // ([ExclusiveUsbOutput.setFade]), elsewhere on the samples in
+        // [handleBuffer] ([pinnedFadeGain]). It is never written into the
+        // DAC's own control, which belongs to the listener's knob, and never
+        // published as the listener's level, so the pipeline score does not
+        // count it.
+        requestedVolume = volume.coerceIn(0f, 1f)
         // Paused, the level waits for play(): the fade that ended in the pause
         // must not rise again before the next one starts.
         if (exclusiveActive && playing) exclusiveUsb?.setFade(requestedVolume)

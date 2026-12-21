@@ -85,7 +85,6 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -202,6 +201,10 @@ import com.music.bitchord.ui.player.MeshGradientBackground
 import com.music.bitchord.ui.player.rememberArtworkColors
 import com.music.bitchord.ui.theme.ArtworkPalette
 import com.music.bitchord.ui.theme.rememberArtworkPalette
+import com.music.bitchord.ui.theme.appleSecondary
+import com.music.bitchord.ui.theme.onArtworkPage
+import com.music.bitchord.ui.theme.withAppleArtistPage
+import com.music.bitchord.ui.theme.withAppleInk
 import com.music.bitchord.ui.theme.withApplePageBackground
 import kotlin.math.roundToInt
 import java.util.Locale
@@ -557,9 +560,12 @@ fun DetailScreen(
     // that then changed to Apple's as the tracks arrived. Until Apple's colour
     // is known the page stays on the plain theme background, and Apple's
     // colour fades in over it: one change, to the right colour.
+    // Light mode's fill is made from the artwork's own colour, dark mode's is
+    // the addon's finished one: each waits for the colour it will use.
+    val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val awaitingAppleWash = applePagePalette &&
         page.appleCatalogue &&
-        page.pageBackgroundColor.isNullOrBlank() &&
+        (if (darkTheme) page.pageBackgroundColor else page.artworkBgColor).isNullOrBlank() &&
         // Apple has no colour for this cover, so there is none to wait for.
         !com.music.bitchord.data.apple.ReleaseLooks.readsOwnColour(page.browseId) &&
         page.songs is UiState.Loading ||
@@ -581,7 +587,8 @@ fun DetailScreen(
         // own Oklch-adjusted key colour. The addon publishes that finished
         // value; sampling the sleeve's bottom edge gave the same bright green
         // hero a teal page instead of Apple's navy.
-        basePalette.withApplePageBackground(page.pageBackgroundColor)
+        basePalette.withApplePageBackground(page.pageBackgroundColor, page.artworkBgColor, darkTheme, page.artworkTextColor)
+            .withAppleArtistPage(appleArt?.takeIf { isArtist }?.keyColors()?.background)
     } else {
         basePalette
     }
@@ -590,8 +597,9 @@ fun DetailScreen(
     // new still eases in, slowly enough to read as the page warming up rather
     // than switching.
     val colourContext = androidx.compose.ui.platform.LocalContext.current
-    val remembered = remember(page.browseId) {
-        com.music.bitchord.ui.components.PageColourMemory.get(colourContext, page.browseId)
+    val colourKey = if (darkTheme) page.browseId else "light:${page.browseId}"
+    val remembered = remember(colourKey) {
+        com.music.bitchord.ui.components.PageColourMemory.get(colourContext, colourKey)
             ?.takeIf { applePagePalette }
     }
     val colourSettled = !awaitingAppleWash && page.songs !is UiState.Loading
@@ -611,10 +619,10 @@ fun DetailScreen(
     }
     LaunchedEffect(shownBackground) { backgroundAnim.animateTo(shownBackground, colourFade) }
     LaunchedEffect(shownWash) { washAnim.animateTo(shownWash, colourFade) }
-    LaunchedEffect(page.browseId, colourSettled, targetPalette.background, targetPalette.wash) {
+    LaunchedEffect(colourKey, colourSettled, targetPalette.background, targetPalette.wash) {
         if (colourSettled && applePagePalette) {
             com.music.bitchord.ui.components.PageColourMemory.put(
-                colourContext, page.browseId, targetPalette.background, targetPalette.wash,
+                colourContext, colourKey, targetPalette.background, targetPalette.wash,
             )
         }
     }
@@ -627,7 +635,26 @@ fun DetailScreen(
     }
     val pageBackground = backgroundAnim.value
     val pageWash = washAnim.value
-    val palette = targetPalette.copy(background = pageBackground, wash = pageWash)
+    // While the page wears its remembered fill, so does its type.
+    val inked = if (!darkTheme && !colourSettled && remembered != null && page.appleCatalogue) {
+        targetPalette.withAppleInk(shownWash)
+    } else {
+        targetPalette
+    }
+    val palette = inked.copy(background = pageBackground, wash = pageWash)
+    val appScheme = MaterialTheme.colorScheme
+    val pageScheme = remember(appScheme, inked, shownWash, darkTheme, applePagePalette, isAppleEditorial) {
+        if (darkTheme || !applePagePalette || isAppleEditorial) appScheme
+        else appScheme.onArtworkPage(inked.copy(wash = shownWash))
+    }
+    // A dark page in light mode needs light clock and battery glyphs over it.
+    val darkUnderBar = !darkTheme && pageScheme !== appScheme &&
+        com.music.bitchord.ui.theme.AppleCollectionScheme.takesWhiteType(shownWash)
+    androidx.compose.runtime.DisposableEffect(page.browseId, darkUnderBar) {
+        val open = com.music.bitchord.ui.components.PagePalettes.darkUnderBar
+        if (darkUnderBar) open[page.browseId] = true
+        onDispose { open.remove(page.browseId) }
+    }
     // What the page is actually filled with (an Apple release page is the
     // flat wash), for a sheet raised from this page's own ⋯ to wear.
     androidx.compose.runtime.SideEffect {
@@ -703,12 +730,6 @@ fun DetailScreen(
     val canvasEnabled by AppSettings.animatedCanvas.collectAsStateWithLifecycle()
     val prioritizeSpotifyCanvas by AppSettings.prioritizeSpotifyCanvas.collectAsStateWithLifecycle()
     val spotifyCanvasEnabled by AppSettings.spotifyCanvasEnabled.collectAsStateWithLifecycle()
-    // Which acts the listener has marked as AI. Collected here so toggling the
-    // menu item updates the chip on the same screen without a reload.
-    val aiArtists by AppSettings.aiArtists.collectAsStateWithLifecycle()
-    val artistIsAi = remember(page.browseId, page.title, aiArtists) {
-        AppSettings.isArtistAi(page.browseId, page.title)
-    }
     // The credit line the header shows is the artist as far as the catalogue
     // services are concerned. A browse card's subtitle sometimes omits it, in
     // which case the tracks themselves know who it is. Only for an album: a
@@ -786,6 +807,9 @@ fun DetailScreen(
     // opened over the page through [activeShelf].
     val pageShelf = page.sections.singleOrNull()
         ?.takeIf { page.browseId.startsWith(com.music.bitchord.data.model.SHELF_PAGE_PREFIX) }
+    // Everything on the page reads the page's own ink, not the app theme's.
+    MaterialTheme(colorScheme = pageScheme) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalAppScheme provides appScheme) {
     AnimatedContent(
         targetState = activeShelf ?: pageShelf,
         transitionSpec = {
@@ -1010,12 +1034,8 @@ fun DetailScreen(
                         albumsShelf = albumsShelf,
                         singlesShelf = singlesShelf,
                         spotifyStats = spotifyStats,
-                        isAiArtist = artistIsAi,
                         onOpenShelf = onActiveShelfChange,
                         onHideArtist = onHideArtist,
-                        onToggleAiArtist = {
-                            AppSettings.toggleArtistAi(page.browseId, page.title)
-                        },
                     )
                 }
             }
@@ -1256,8 +1276,9 @@ fun DetailScreen(
                             // The track's place on the release, not its place in
                             // what the filter — or a sort — left standing.
                             trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
+                            chartPosition = originalTrackNumbers[song.videoId].takeIf { page.showsPositions && !numbered },
                             subtitleColor = if (page.appleCatalogue) {
-                                Color.White.copy(alpha = 0.58f)
+                                palette.appleSecondary(0.58f)
                             } else {
                                 palette.onBackgroundVariant
                             },
@@ -1266,7 +1287,7 @@ fun DetailScreen(
                             isPlaying = isCurrent && isPlaying,
                             // Apple's current row is a quiet white veil over
                             // the page, not a saturated artwork accent.
-                            activeTint = if (page.appleCatalogue) Color.White else palette.accent,
+                            activeTint = if (page.appleCatalogue) palette.onBackground else palette.accent,
                             searchPlayingStyle = !page.appleCatalogue,
                             appleNowPlaying = page.appleCatalogue,
                             titleStyle = if (page.appleCatalogue) {
@@ -1308,11 +1329,16 @@ fun DetailScreen(
                         if (position < matches.lastIndex) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(
-                                    start = if (numbered) NUMBERED_ROW_DIVIDER_INSET else ROW_DIVIDER_INSET,
+                                    start = when {
+                                        numbered -> NUMBERED_ROW_DIVIDER_INSET
+                                        // Under the position, as Apple's charts have it.
+                                        page.showsPositions -> 71.dp
+                                        else -> ROW_DIVIDER_INSET
+                                    },
                                 ),
                                 thickness = 0.5.dp,
                                 color = if (page.appleCatalogue) {
-                                    Color.White.copy(alpha = 0.08f)
+                                    if (palette.onBackground == Color.White) Color.White.copy(alpha = 0.08f) else palette.divider
                                 } else {
                                     palette.divider
                                 },
@@ -1471,6 +1497,12 @@ fun DetailScreen(
 }
 }
 }
+}
+}
+
+/** The app's own theme, for a sheet opened from a page that wears its artwork's. */
+private val LocalAppScheme =
+    androidx.compose.runtime.compositionLocalOf<androidx.compose.material3.ColorScheme?> { null }
 
 /** Apple's typed destination pages, including its real location-based concerts. */
 @Composable
@@ -2453,11 +2485,14 @@ private fun AppleReleaseHeader(
         badges.joinToString(" · ").takeIf { it.isNotBlank() },
     ).joinToString("  ·  ")
 
-    val glow = remember(page.artworkBgColor, appleScheme) {
-        if (appleScheme && !uber) AppleCollectionScheme.contrastGradient(page.artworkBgColor) else null
+    val glow = remember(page.artworkBgColor, page.artworkTextColor, appleScheme) {
+        if (appleScheme && !uber) AppleCollectionScheme.contrastGradient(page.artworkBgColor, page.artworkTextColor) else null
     }
-    val coverShadow = remember(page.pageBackgroundColor, appleScheme) {
-        if (appleScheme && !uber) AppleCollectionScheme.artworkShadow(page.pageBackgroundColor) else null
+    // From the page's fill as it is now, which light mode lightens.
+    val coverShadow = if (appleScheme && !uber && !page.pageBackgroundColor.isNullOrBlank()) {
+        AppleCollectionScheme.artworkShadow(palette.wash)
+    } else {
+        null
     }
     val density = LocalDensity.current
     val glowPaint = remember { android.graphics.Paint().apply { isDither = true } }
@@ -2596,7 +2631,7 @@ private fun AppleReleaseHeader(
                     Text(
                         text = page.title,
                         style = appleHeaderTitle(isPlaylist),
-                        color = Color.White,
+                        color = palette.onBackground,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -2604,7 +2639,7 @@ private fun AppleReleaseHeader(
                     )
                     if (!isPlaylist && songs.any { it.isExplicit == true }) {
                         Spacer(Modifier.width(6.dp))
-                        com.music.bitchord.ui.components.ExplicitMark(Color.White, Modifier.size(17.dp))
+                        com.music.bitchord.ui.components.ExplicitMark(palette.onBackground, Modifier.size(17.dp))
                     }
                 }
             }
@@ -2616,7 +2651,7 @@ private fun AppleReleaseHeader(
                 Text(
                     text = credit,
                     style = appleHeaderCredit(),
-                    color = Color.White,
+                    color = palette.onBackground,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -2642,6 +2677,7 @@ private fun AppleReleaseHeader(
                 AppleCaptionWithBadges(
                     caption = caption?.takeIf { it.isNotBlank() },
                     badges = badges,
+                    color = palette.appleSecondary(0.68f),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             } else if (isPlaylist && page.appleCatalogue) {
@@ -2707,7 +2743,7 @@ private fun AppleReleaseHeader(
             }
 
             if (!description.isNullOrBlank()) {
-                AppleNotesPreview(title = page.title, text = description)
+                AppleNotesPreview(title = page.title, text = description, ink = palette.onBackground)
             }
         }
     }
@@ -2719,7 +2755,7 @@ private fun AppleReleaseHeader(
  * and `collection_notes_dialog`).
  */
 @Composable
-private fun AppleNotesPreview(title: String, text: String) {
+private fun AppleNotesPreview(title: String, text: String, ink: Color) {
     var cut by remember(text) { mutableStateOf(false) }
     var open by remember(text) { mutableStateOf(false) }
     Row(
@@ -2732,7 +2768,7 @@ private fun AppleNotesPreview(title: String, text: String) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
-            color = Color.White.copy(alpha = 0.82f),
+            color = ink.copy(alpha = 0.82f),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             onTextLayout = { cut = it.hasVisualOverflow },
@@ -2746,12 +2782,14 @@ private fun AppleNotesPreview(title: String, text: String) {
                     lineHeight = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                 ),
-                color = Color.White,
+                color = ink,
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
     }
     if (open) {
+        // Apple's sheet wears the app's theme: white by day, black by night.
+        val sheet = LocalAppScheme.current ?: MaterialTheme.colorScheme
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { open = false },
             // To the very bottom of the screen: inset, the page showed through
@@ -2775,7 +2813,7 @@ private fun AppleNotesPreview(title: String, text: String) {
                         .fillMaxWidth()
                         .fillMaxHeight(0.78f)
                         .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
-                        .background(Color.Black)
+                        .background(sheet.background)
                         .clickable(
                             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                             indication = null,
@@ -2785,7 +2823,7 @@ private fun AppleNotesPreview(title: String, text: String) {
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp),
-                        color = Color.White,
+                        color = sheet.onBackground,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2794,7 +2832,7 @@ private fun AppleNotesPreview(title: String, text: String) {
                     Text(
                         text = text,
                         style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 24.sp),
-                        color = Color.White,
+                        color = sheet.onBackground,
                         modifier = Modifier
                             .weight(1f)
                             .verticalScroll(rememberScrollState())
@@ -2905,6 +2943,7 @@ private fun appleDuration(ms: Long): String {
 private fun AppleCaptionWithBadges(
     caption: String?,
     badges: List<String>,
+    color: Color,
     modifier: Modifier = Modifier,
 ) {
     val style = MaterialTheme.typography.labelSmall.copy(
@@ -2912,7 +2951,6 @@ private fun AppleCaptionWithBadges(
         fontWeight = FontWeight.Medium,
         letterSpacing = 0.2.sp,
     )
-    val color = Color.White.copy(alpha = 0.68f)
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -2962,9 +3000,11 @@ private fun AppleCaptionWithBadges(
 private fun appleQualityBadges(page: DetailPage, songs: List<Song> = emptyList()): List<String> {
     val out = LinkedHashSet<String>()
     page.qualityBadges.forEach { if (it.isNotBlank()) out += it }
-    // A library playlist lists no traits of its own. Apple's badges for a
-    // collection are the union of its recordings', so read them off the rows.
-    if (out.isEmpty() && songs.isNotEmpty()) {
+    // A library playlist lists no traits of its own, so they are read off its
+    // rows. A catalogue page has only Apple's: none there means none shown.
+    val catalogue = page.browseId.startsWith(com.music.bitchord.data.apple.AppleSources.CPAGE_PREFIX) ||
+        page.browseId.startsWith(com.music.bitchord.data.apple.AppleSources.ALBUM_PREFIX)
+    if (!catalogue && out.isEmpty() && songs.isNotEmpty()) {
         if (songs.any { it.atmosAvailable }) out += "Dolby Atmos"
         when {
             songs.any { it.hiResAvailable } -> out += "Hi-Res Lossless"
@@ -2972,6 +3012,7 @@ private fun appleQualityBadges(page: DetailPage, songs: List<Song> = emptyList()
         }
     }
     if (page.digitalMaster) out += "Apple Digital Master"
+    if (!com.music.bitchord.data.apple.PlanGate.dolby) out.removeAll { it.contains("Dolby", ignoreCase = true) }
     return out.toList()
 }
 
@@ -4053,14 +4094,12 @@ private fun ArtistMetaRow(
     albumsShelf: HomeShelf?,
     singlesShelf: HomeShelf?,
     spotifyStats: SpotifyArtistStats?,
-    isAiArtist: Boolean,
     onOpenShelf: (HomeShelf) -> Unit,
     onHideArtist: (() -> Unit)?,
-    onToggleAiArtist: (() -> Unit)?,
 ) {
     if (page.subscriberCountText == null && page.monthlyListenerCount == null &&
         albumsShelf == null && singlesShelf == null && onHideArtist == null &&
-        spotifyStats == null && !isAiArtist && onToggleAiArtist == null
+        spotifyStats == null
     ) return
 
     Box(Modifier.fillMaxWidth()) {
@@ -4070,13 +4109,6 @@ private fun ArtistMetaRow(
                 .padding(start = ARTIST_CONTENT_GUTTER, end = 56.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            if (isAiArtist) {
-                StatChip(
-                    icon = Icons.Rounded.AutoAwesome,
-                    text = stringResource(R.string.ai_generated),
-                    palette = palette,
-                )
-            }
             spotifyStats?.let { stats ->
                 StatChip(
                     icon = Icons.Rounded.GraphicEq,
@@ -4105,13 +4137,11 @@ private fun ArtistMetaRow(
         }
         val albumsLabel = stringResource(R.string.albums)
         val singlesLabel = stringResource(R.string.singles_eps)
-        val aiLabel = stringResource(if (isAiArtist) R.string.remove_ai_mark else R.string.mark_as_ai)
         val hideLabel = stringResource(R.string.hide_artist)
         MenuAnchor(
             options = listOfNotNull(
                 albumsShelf?.let { shelf -> AnchoredMenu.Option(albumsLabel, Icons.Rounded.Album) { onOpenShelf(shelf) } },
                 singlesShelf?.let { shelf -> AnchoredMenu.Option(singlesLabel, Icons.Rounded.MusicNote) { onOpenShelf(shelf) } },
-                onToggleAiArtist?.let { AnchoredMenu.Option(aiLabel, Icons.Rounded.AutoAwesome, onClick = it) },
                 onHideArtist?.let { AnchoredMenu.Option(hideLabel, Icons.Rounded.VisibilityOff, onClick = it) },
             ),
             modifier = Modifier
@@ -4962,7 +4992,7 @@ private fun ArrangedSongRow(song: Song, page: DetailPage, palette: ArtworkPalett
         onClick = {},
         onLongPress = {},
         rowBackground = Color.Transparent,
-        subtitleColor = if (apple) Color.White.copy(alpha = 0.58f) else palette.onBackgroundVariant,
+        subtitleColor = if (apple) palette.appleSecondary(0.58f) else palette.onBackgroundVariant,
         downloadedTint = downloadedTint,
         titleStyle = if (apple) {
             MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp)

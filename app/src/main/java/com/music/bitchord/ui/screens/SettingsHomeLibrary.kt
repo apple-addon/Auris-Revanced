@@ -2,11 +2,9 @@ package com.music.bitchord.ui.screens
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -28,9 +26,7 @@ internal fun HomeLibrarySettings(
     onImportSpotifyPlaylist: () -> Unit,
     onOpenReplay: () -> Unit,
 ) {
-    val replayGenres by AppSettings.replayGenres.collectAsStateWithLifecycle()
     val blockedArtists by AppSettings.blockedArtists.collectAsStateWithLifecycle()
-    val blockAi by AppSettings.blockAiMusic.collectAsStateWithLifecycle()
     val librarySort by AppSettings.librarySort.collectAsStateWithLifecycle()
     SearchableSettingsGroup(search, SettingsCategory.HOME_LIBRARY, header = "Library") {
         val librarySortTitle = stringResource(R.string.custom_library_sort)
@@ -67,25 +63,6 @@ internal fun HomeLibrarySettings(
                 onClick = onOpenReplay,
             )
         }
-        val workOutGenresTitle = stringResource(R.string.work_out_genres)
-        row(workOutGenresTitle, "genre", "replay") {
-            SettingsRow(
-                icon = Icons.Rounded.LocalOffer,
-                title = workOutGenresTitle,
-                subtitle = if (replayGenres) {
-                    stringResource(R.string.replay_genres_enabled_subtitle)
-                } else {
-                    stringResource(R.string.replay_genres_disabled_subtitle)
-                },
-                trailing = {
-                    SettingsSwitch(
-                        checked = replayGenres,
-                        onCheckedChange = AppSettings::setReplayGenres,
-                    )
-                },
-                onClick = { AppSettings.setReplayGenres(!replayGenres) },
-            )
-        }
     }
     SearchableSettingsGroup(search, SettingsCategory.HOME_LIBRARY, header = "Hide music") {
         val blockedArtistsTitle = stringResource(R.string.blocked_artists)
@@ -99,21 +76,6 @@ internal fun HomeLibrarySettings(
                     stringResource(R.string.blocked_artists_count, blockedArtists.size)
                 },
                 onClick = { sheets.showBlockedArtists = true },
-            )
-        }
-        val blockAiTitle = stringResource(R.string.block_ai_music)
-        row(blockAiTitle, "ai", "block") {
-            SettingsRow(
-                icon = Icons.Rounded.AutoAwesome,
-                title = blockAiTitle,
-                subtitle = stringResource(R.string.block_ai_music_subtitle),
-                trailing = {
-                    SettingsSwitch(
-                        checked = blockAi,
-                        onCheckedChange = AppSettings::setBlockAiMusic,
-                    )
-                },
-                onClick = { AppSettings.setBlockAiMusic(!blockAi) },
             )
         }
     }

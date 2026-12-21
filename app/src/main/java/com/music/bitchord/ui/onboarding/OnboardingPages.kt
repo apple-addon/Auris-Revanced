@@ -151,7 +151,7 @@ internal fun SoundStep(
     onDownloadChange: (DownloadQuality) -> Unit,
     footer: @Composable ColumnScope.() -> Unit,
 ) {
-    val rungs = remember { AudioQuality.entries.reversed() }
+    val rungs = com.music.bitchord.data.settings.offeredAudioQualities.reversed()
     val selected = if (editing == 0) onWifi else onCellular
     val onSelected = if (editing == 0) onWifiChange else onCellularChange
 
@@ -601,8 +601,7 @@ internal fun NowPlayingPreview(
                 }
             }
             Column {
-                // The seek bar, at the position the app draws it: the window
-                // Automix would use is the pale stretch on the right.
+                // The seek bar, at the position the app draws it.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1044,7 +1043,7 @@ internal fun DoneStep(
         Spacer(Modifier.height(20.dp))
         Text(
             text = "Appix is built for people who can hear the difference. Put on something with a real " +
-                "master and open the Automix panel.",
+                "master and listen.",
             color = Onb.Subtitle,
             fontSize = 13.sp,
             lineHeight = 18.sp,

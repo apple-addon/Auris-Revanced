@@ -61,7 +61,6 @@ import com.music.bitchord.data.model.EditorialHero
 import com.music.bitchord.data.model.HomeHeader
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.SHELF_PAGE_PREFIX
-import com.music.bitchord.data.model.orderHomeShelves
 import com.music.bitchord.data.model.isEndlessMix
 import com.music.bitchord.data.model.LibraryPage
 import com.music.bitchord.data.model.LibraryState
@@ -72,11 +71,6 @@ import com.music.bitchord.data.model.PlaylistPrivacy
 import com.music.bitchord.data.model.SearchFilter
 import com.music.bitchord.data.model.songOrNull
 import com.music.bitchord.data.model.SearchResult
-import com.music.bitchord.data.audiobook.Audiobook
-import com.music.bitchord.data.audiobook.AudiobookChapter
-import com.music.bitchord.data.audiobook.LibriVox
-import com.music.bitchord.data.podcast.ItunesPodcasts
-import com.music.bitchord.data.podcast.ItunesShow
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.SongMenu
@@ -128,7 +122,6 @@ import com.music.bitchord.data.flow.FlowMood
 import com.music.bitchord.data.flow.FlowRules
 import com.music.bitchord.data.flow.FlowStatus
 import com.music.bitchord.data.flow.FlowEngine
-import com.music.bitchord.data.stats.ArtistFacts
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
@@ -223,17 +216,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private val _homeQuickPicksItems = MutableStateFlow<List<ShelfItem>>(emptyList())
     val homeQuickPicksItems: StateFlow<List<ShelfItem>> = _homeQuickPicksItems.asStateFlow()
-
-    /**
-     * Token for the next page of Home shelves; null once there's nothing
-     * more. Declared here rather than by [loadMoreHome] because [init] calls
-     * [loadHome] synchronously up to its first suspension point — a property
-     * declared after [init] would still be null when that runs.
-     */
-    private var homeContinuation: String? = null
-
-    /** Titles already on screen, so a later page can't repeat a shelf. */
-    private val homeSeenTitles = mutableSetOf<String>()
 
     private val _homeLoadingMore = MutableStateFlow(false)
 
@@ -709,6 +691,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _appleMusicVideo.asStateFlow()
 
     fun loadAppleMusicVideo(videoId: String) {
+        if (!com.music.bitchord.data.apple.PlanGate.video) return openPlanNeeded(radio = false)
         // One video at a time: a film or trailer in the bar would come back on top.
         _appleTvPlayback.value = null
         _appleMusicVideo.value = UiState.Loading
@@ -800,7 +783,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val appleTvPlusQuery: StateFlow<String> = _appleTvPlusQuery.asStateFlow()
     private var appleTvPlusSearchJob: Job? = null
 
+    /** The page that says the plan leaves this out, with the upgrades: radio, or videos. */
+    fun openPlanNeeded(radio: Boolean) {
+        if (_detailStack.value.lastOrNull()?.browseId?.startsWith(PLAN_NEEDED_ID) == true) return
+        _detailStack.value += DetailPage(
+            browseId = if (radio) PLAN_NEEDED_RADIO_ID else PLAN_NEEDED_ID,
+            title = if (radio) text(R.string.radio) else "Videos",
+            subtitle = "",
+            thumbnailUrl = null,
+            songs = UiState.Success(emptyList()),
+            type = BrowseType.OTHER,
+        )
+    }
+
     fun openAppleTvPlus() {
+        if (!com.music.bitchord.data.apple.PlanGate.video) return openPlanNeeded(radio = false)
         val browseId = "apple:tvplus"
         if (_detailStack.value.lastOrNull()?.browseId == browseId) return
         // A fresh visit starts at the home, at the top; returning from a
@@ -1079,6 +1076,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         format: String? = null,
         startPositionMs: Long = 0L,
     ) {
+        if (!com.music.bitchord.data.apple.PlanGate.video) return openPlanNeeded(radio = false)
         lastTvRequest = Triple(kind, contentId, step)
         val caps = com.music.bitchord.data.apple.VideoCapabilities
         // Apple Music's music films are clear HLS (numeric ids); TV+ is Widevine.
@@ -1545,6 +1543,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         meta.heroIsEditorial == current.heroIsEditorial &&
                         (meta.pageBackgroundColor ?: current.pageBackgroundColor) == current.pageBackgroundColor &&
                         (meta.artworkBgColor ?: current.artworkBgColor) == current.artworkBgColor &&
+                        (meta.artworkTextColor ?: current.artworkTextColor) == current.artworkTextColor &&
                         (meta.motionArtworkURL ?: current.motionArtworkUrl) == current.motionArtworkUrl &&
                         (meta.motionTallURL ?: current.motionTallUrl) == current.motionTallUrl &&
                         (meta.motionPreviewURL ?: current.motionPreviewUrl) == current.motionPreviewUrl &&
@@ -1980,215 +1979,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (live.streamURL.isBlank()) return null
         return live.song(handle, station)
     }
-
-    /**
-     * The podcast shows the account follows.
-     *
-     * A show is its own kind of thing — something you subscribe to, with
-     * episodes under it — so it lives in a feed of its own rather than in
-     * the playlist or album shelves.
-     */
-    private val _podcasts = MutableStateFlow<UiState<List<ShelfItem>>>(UiState.Loading)
-    val podcasts: StateFlow<UiState<List<ShelfItem>>> = _podcasts.asStateFlow()
-
-    /**
-     * Discoverable podcast shelves for the podcasts page: a "Recommended"
-     * shelf plus one per browse category, sourced from the Apple Podcasts
-     * catalogue (iTunes Search API). Empty until the first fetch lands.
-     */
-    private val _podcastSections = MutableStateFlow<UiState<List<HomeShelf>>>(UiState.Loading)
-    val podcastSections: StateFlow<UiState<List<HomeShelf>>> = _podcastSections.asStateFlow()
-
-    /** collectionId -> show, so a tapped recommendation can open its feed. */
-    private val itunesShows = ConcurrentHashMap<String, ItunesShow>()
-    fun itunesShow(collectionId: String): ItunesShow? = itunesShows[collectionId]
-
-    /** Episodes of the currently open Apple-catalogue podcast. */
-    private val _itunesEpisodes = MutableStateFlow<UiState<List<Song>>>(UiState.Loading)
-    val itunesEpisodes: StateFlow<UiState<List<Song>>> = _itunesEpisodes.asStateFlow()
-    private var openItunesCollectionId: String? = null
-
-    /** Opens an Apple-catalogue podcast and loads its episodes from the RSS feed. */
-    fun openItunesPodcast(collectionId: String) {
-        openItunesCollectionId = collectionId
-        _itunesEpisodes.value = UiState.Loading
-        viewModelScope.launch {
-            // Saved shows (Continue/Liked) must open even when the search
-            // cache is cold: rebuild from what we persisted, else look the
-            // show up on Apple's directory by id.
-            val show = itunesShows[collectionId]
-                ?: com.music.bitchord.data.settings.PodcastLibrary.showInfo(collectionId)
-                ?: runCatching { ItunesPodcasts.lookup(collectionId) }.getOrNull()
-                ?: run {
-                    _itunesEpisodes.value = UiState.Error("Show not found")
-                    return@launch
-                }
-            itunesShows[collectionId] = show
-            val result = runCatching { ItunesPodcasts.episodes(show) }
-            if (result.isFailure) {
-                _itunesEpisodes.value = UiState.Error(result.exceptionOrNull()!!.friendly())
-                return@launch
-            }
-            // The whole feed, newest-first. A podcast's back catalogue is the
-            // reason somebody opens it, so nothing is held back behind a
-            // "load more" — see ItunesPodcasts.episodes.
-            _itunesEpisodes.value = UiState.Success(result.getOrThrow())
-        }
-    }
-
-    fun reloadItunesEpisodes() {
-        openItunesCollectionId?.let { openItunesPodcast(it) }
-    }
-
-    // --- the user's own podcast shelves (Continue / Liked / Episodes for later) ---
-    private val _podcastShelfVersion = MutableStateFlow(0)
-    private fun refreshPodcastShelves() { _podcastShelfVersion.value++ }
-
-    fun toggleLikedShow(collectionId: String, name: String, artist: String, artwork: String?, feedUrl: String? = null) {
-        com.music.bitchord.data.settings.PodcastLibrary.toggleLikedShow(collectionId, name, artist, artwork, feedUrl)
-        refreshPodcastShelves()
-    }
-    fun isLikedShow(collectionId: String): Boolean =
-        com.music.bitchord.data.settings.PodcastLibrary.isLikedShow(collectionId)
-    fun toggleEpisodeLater(song: Song) {
-        com.music.bitchord.data.settings.PodcastLibrary.toggleEpisodeLater(song)
-        refreshPodcastShelves()
-    }
-    fun isEpisodeLater(url: String): Boolean =
-        com.music.bitchord.data.settings.PodcastLibrary.isEpisodeLater(url)
-    /** Take an episode out of "Episodes for later" without toggling it back in. */
-    fun removeLaterEpisode(url: String) {
-        com.music.bitchord.data.settings.PodcastLibrary.removeLaterEpisode(url)
-        refreshPodcastShelves()
-    }
-    fun toggleEpisodeLiked(song: Song) {
-        com.music.bitchord.data.settings.PodcastLibrary.toggleEpisodeLiked(song)
-        refreshPodcastShelves()
-    }
-    fun isEpisodeLiked(url: String): Boolean =
-        com.music.bitchord.data.settings.PodcastLibrary.isEpisodeLiked(url)
-    /** Take an episode out of "Continue listening". */
-    fun removeRecentEpisode(url: String) {
-        com.music.bitchord.data.settings.PodcastLibrary.removeRecentEpisode(url)
-        refreshPodcastShelves()
-    }
-    /**
-     * The episodes of one show the listener has played, most recent first.
-     *
-     * These are what a smart download takes: what has been heard already, and
-     * the few episodes published since.
-     */
-    fun playedEpisodes(collectionId: String): List<Song> =
-        com.music.bitchord.data.settings.PodcastLibrary.recentEpisodes()
-            .filter { it.optString("collectionId") == collectionId }
-            .map { o ->
-                Song(
-                    videoId = o.optString("url"),
-                    title = o.optString("title"),
-                    artist = o.optString("show"),
-                    thumbnailUrl = o.optString("artwork").takeIf { it.isNotBlank() },
-                )
-            }
-
-    /** Whether an episode is on the "Continue listening" shelf. */
-    fun isEpisodeInContinueListening(url: String): Boolean =
-        com.music.bitchord.data.settings.PodcastLibrary.recentEpisodes()
-            .any { it.optString("url") == url }
-
-    /**
-     * The last episode listened to in one show — the anchor of a smart
-     * download, and the episode a "Continue listening" shelf is built on.
-     */
-    fun lastListenedEpisode(collectionId: String): Song? =
-        com.music.bitchord.data.settings.PodcastLibrary.lastListenedEpisode(collectionId)?.let { o ->
-            Song(
-                videoId = o.optString("url"),
-                title = o.optString("title"),
-                artist = o.optString("show"),
-                thumbnailUrl = o.optString("artwork").takeIf { it.isNotBlank() },
-            )
-        }
-    fun recordRecentShow(collectionId: String, name: String, artwork: String?, feedUrl: String? = null) {
-        com.music.bitchord.data.settings.PodcastLibrary.recordRecentShow(collectionId, name, artwork, feedUrl)
-        refreshPodcastShelves()
-    }
-    fun recordRecentEpisode(collectionId: String, showName: String, artwork: String?, feedUrl: String?, song: Song) {
-        com.music.bitchord.data.settings.PodcastLibrary.recordRecentEpisode(collectionId, showName, artwork, feedUrl, song)
-        refreshPodcastShelves()
-    }
-
-    private fun showItem(o: org.json.JSONObject) = ShelfItem(
-        title = o.optString("name"),
-        subtitle = "",
-        thumbnailUrl = o.optString("artwork").takeIf { it.isNotBlank() },
-        videoId = null,
-        browseId = "itunes:" + o.optString("collectionId"),
-    )
-
-    val podcastContinueShelf: StateFlow<HomeShelf?> = _podcastShelfVersion.map {
-        // "Continue listening": the exact last-played episodes, each resuming
-        // at its saved second (MediaProgress) when tapped.
-        val eps = com.music.bitchord.data.settings.PodcastLibrary.recentEpisodes()
-        if (eps.isEmpty()) null else HomeShelf("Continue listening", eps.map { o ->
-            ShelfItem(
-                title = o.optString("title"),
-                subtitle = o.optString("show"),
-                thumbnailUrl = o.optString("artwork").takeIf { it.isNotBlank() },
-                videoId = o.optString("url"),
-                browseId = null,
-            )
-        })
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-
-    /**
-     * The last listened podcast episodes, newest first.
-     *
-     * The whole set, not the shelf's handful: the shelf is what fits on a
-     * screen and this is what the arrow behind it opens.
-     */
-    val continueListeningEpisodes: StateFlow<List<Song>> = _podcastShelfVersion.map {
-        com.music.bitchord.data.settings.PodcastLibrary.recentEpisodes().map { o ->
-            Song(
-                videoId = o.optString("url"),
-                title = o.optString("title"),
-                artist = o.optString("show"),
-                thumbnailUrl = o.optString("artwork").takeIf { it.isNotBlank() },
-            )
-        }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    val podcastLikedShelf: StateFlow<HomeShelf?> = _podcastShelfVersion.map {
-        val shows = com.music.bitchord.data.settings.PodcastLibrary.likedShows()
-        if (shows.isEmpty()) null else HomeShelf("Liked podcasts", shows.map { showItem(it) })
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-
-    val podcastLaterShelf: StateFlow<HomeShelf?> = _podcastShelfVersion.map {
-        val eps = com.music.bitchord.data.settings.PodcastLibrary.laterEpisodes()
-        if (eps.isEmpty()) null else HomeShelf("Episodes for later", eps.map {
-            ShelfItem(title = it.title, subtitle = it.artist, thumbnailUrl = it.thumbnailUrl,
-                videoId = it.videoId, browseId = null)
-        })
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-
-    /** Live iTunes podcast search for the podcasts page's own search bar. */
-    private val _itunesSearchQuery = MutableStateFlow("")
-    val itunesSearchQuery: StateFlow<String> = _itunesSearchQuery.asStateFlow()
-    private val _itunesSearchResults = MutableStateFlow<UiState<List<ShelfItem>>>(UiState.Success(emptyList()))
-    val itunesSearchResults: StateFlow<UiState<List<ShelfItem>>> = _itunesSearchResults.asStateFlow()
-
-    /**
-     * The books, from LibriVox.
-     *
-     * A public-domain library of recordings: no key, no account, no cookie —
-     * which is why it can be read on a phone that has never signed in to
-     * anything.
-     */
-    private val _audiobooks = MutableStateFlow<UiState<List<Audiobook>>>(UiState.Loading)
-    val audiobooks: StateFlow<UiState<List<Audiobook>>> = _audiobooks.asStateFlow()
-
-    /** The chapters of the book that is open. */
-    private val _audiobookChapters = MutableStateFlow<UiState<List<AudiobookChapter>>>(UiState.Loading)
-    val audiobookChapters: StateFlow<UiState<List<AudiobookChapter>>> = _audiobookChapters.asStateFlow()
 
     private val _selectedMoodGenre = MutableStateFlow<MoodGenre?>(null)
     val selectedMoodGenre: StateFlow<MoodGenre?> = _selectedMoodGenre.asStateFlow()
@@ -4617,53 +4407,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var radioRequested = false
 
-    /** The title being looked for, or null for the whole catalogue. */
-    private var audiobookQuery: String? = null
-
-    /** Opens a book: its chapters, fetched from the same feed. */
-    fun openAudiobook(book: Audiobook) {
-        _audiobookChapters.value = UiState.Loading
-        viewModelScope.launch {
-            val state = runCatching { LibriVox.chapters(book.id) }.fold(
-                onSuccess = { UiState.Success(it) },
-                onFailure = { UiState.Error(it.friendly()) },
-            )
-            _audiobookChapters.value = state
-        }
-    }
-
-    /** A show as a card on the podcasts page. */
-    private fun ItunesShow.toShelfItem() = ShelfItem(
-        title = name,
-        subtitle = artist,
-        thumbnailUrl = artworkUrl,
-        videoId = null,
-        browseId = "itunes:$collectionId",
-    )
-
-    private fun ItunesShow.toPodcastBrowse() = SearchResult.Browse(
-        BrowseItem(            browseId = "itunes:$collectionId",
-            title = name,
-            subtitle = artist.ifBlank { genre.orEmpty() },
-            thumbnailUrl = artworkUrl,
-            type = BrowseType.PODCAST,
-        )
-    )
-
-    fun openMoodGenre(item: MoodGenre) {
-        _selectedMoodGenre.value = item
-        _moodGenreShelves.value = UiState.Loading
-        viewModelScope.launch {
-            _moodGenreShelves.value = YtMusicRepository.moodGenreShelves(item.browseId, item.params).fold(
-                onSuccess = { shelves ->
-                    if (shelves.isEmpty()) UiState.Error(text(R.string.nothing_to_explore))
-                    else UiState.Success(shelves)
-                },
-                onFailure = { UiState.Error(it.friendly()) },
-            )
-        }
-    }
-
     fun closeMoodGenre(): Boolean {
         if (_selectedMoodGenre.value == null) return false
         _selectedMoodGenre.value = null
@@ -4676,6 +4419,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        // A changed plan shows or hides videos everywhere, so the pages are drawn again.
+        viewModelScope.launch {
+            com.music.bitchord.data.apple.PlanGate.access
+                .map { it.video }.distinctUntilChanged().drop(1)
+                .collect {
+                    searchCache.evictAll()
+                    _appleSearchKinds.value = null
+                    loadAppleBrowse()
+                    loadHome()
+                }
+        }
+    }
+
+    init {
         // The network coming back is the other moment the Apple pages may be
         // short of their catalogue: at launch the addon is often asked before
         // Wi-Fi is up, the lookup fails, and Home drew only what was on the
@@ -4684,13 +4441,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             AppSettings.networkRecovered.collect {
                 val locator = com.music.bitchord.data.apple.AppleManifestLocator
                 locator.recheck()
-                if (locator.isInstalledKnown() == true && _home.value !is UiState.Error) return@collect
+                // An app opened in offline mode has every page unread, not only Home.
+                val short = listOf(_home, _appleLibrary, _appleRadio, _appleBrowse).any { it.value is UiState.Error } ||
+                    _appleGenres.value.isEmpty()
+                if (locator.isInstalledKnown() == true && !short) return@collect
                 locator.invalidate()
                 if (!locator.isInstalled()) return@collect
                 loadHome()
                 if (_appleLibrary.value is UiState.Error) loadAppleLibrary()
                 if (_appleRadio.value is UiState.Error) loadAppleRadio()
                 if (_appleBrowse.value is UiState.Error) loadAppleBrowse(refresh = true)
+                if (_appleGenres.value.isEmpty()) loadAppleGenres()
             }
         }
         // Adding (or switching on) the Apple Music addon used to leave Home,
@@ -4839,50 +4600,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         identity == listenerKey() && generation == homeLoadGeneration.get()
 
 
-    /**
-     * Publishes the feed in the order the listener has set.
-     *
-     * The order and the hidden shelves are the listener's, and they are
-     * carried out on the feed — the published list is the feed in that
-     * order, not the feed with a new arrangement painted over it.
-     */
+    /** Publishes the feed whole and in Apple's own order. */
     private fun publishHome() {
         val raw = homeCachedRaw ?: _homeRaw.value
         if (raw.isEmpty()) return
-        val ordered = orderedHomeShelves(raw)
-        _home.value = UiState.Success(ordered)
-        CoversAhead.rows(getApplication(), ordered.map { it.items })
+        _home.value = UiState.Success(raw)
+        CoversAhead.rows(getApplication(), raw.map { it.items })
     }
-
-
-    /**
-     * The order the shelves are published in.
-     *
-     * The listener's own order when they have set one — and it is the order
-     * of the feed itself, not of the screen: a row moved to the top is
-     * published at the top, so it is loaded there and it is the row the page
-     * opens on. Without one, the account's lead row stays first and Quick
-     * Picks rides second, which is where the Flow and Replay cards live.
-     *
-     * Hidden shelves are gone from the list altogether: not rendered, and not
-     * carried along as a row of nothing.
-     */
-    private fun orderedHomeShelves(shelves: List<HomeShelf>): List<HomeShelf> {
-        // Apple's groups stay complete and in Apple's own order.
-        return shelves
-    }
-
-    /**
-     * The order the shelves stand in.
-     *
-     * The listener's own order when they have set one — and it is the order
-     * of the feed itself, not of the screen: a row moved to the top is
-     * published at the top, so it is loaded there and it is the row the page
-     * opens on. Without one, the quick-picks row is first and the feed's own
-     * rows follow it in the feed's order.
-     */
-    private fun orderHomeShelves(shelves: List<HomeShelf>): List<HomeShelf> =
-        orderHomeShelves(shelves, AppSettings.homeShelfOrder.value)
 
 
     /** Refreshes the core feed without blanking the current Play page first. */
@@ -5500,20 +5224,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // the ones it holds without any of them having to be a
                 // separate row to pick between.
                 val result: Result<YtMusicRepository.SearchPage> =
-                    if (request.filter == SearchFilter.PODCASTS) {
-                        // Podcasts are not in YouTube's catalogue — answer from the
-                        // Apple podcast directory and surface each show as a browse row.
-                        runCatching {
-                            val shows = ItunesPodcasts.search(request.query, limit = 30)
-                            shows.forEach { itunesShows[it.collectionId] = it }
-                            YtMusicRepository.SearchPage(
-                                rows = shows.map { it.toPodcastBrowse() },
-                                continuation = null,
-                            )
-                        }
-                    } else {
-                        YtMusicRepository.searchPage(request.query, request.filter)
-                    }
+                    YtMusicRepository.searchPage(request.query, request.filter)
                 // A search that has been superseded shouldn't land on screen,
                 // whether it succeeded or failed.
                 if (request.requestId != newestRequestId.get()) return@collectLatest
@@ -6279,6 +5990,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             )
             return
         }
+        if (!com.music.bitchord.data.apple.PlanGate.video && PLAN_VIDEO_PREFIXES.any(browseId::startsWith)) {
+            return openPlanNeeded(radio = false)
+        }
         if (browseId.startsWith(com.music.bitchord.data.apple.AppleSources.VIDEO_EXTRA_PREFIX)) {
             loadAppleTvPlayback(
                 kind = "video-extra",
@@ -6699,6 +6413,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // Documentaries, Apple TV+); this page was that catalogue again,
             // 418 titles behind a 26 s first read, none of them chosen.
             "radio" -> {
+                if (!com.music.bitchord.data.apple.PlanGate.radio) return openPlanNeeded(radio = true)
                 if (_detailStack.value.lastOrNull()?.browseId == APPLE_RADIO_LIBRARY_ID) return
                 _detailStack.value += savedRadioPage(
                     DetailPage(
@@ -6871,7 +6586,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      *
      * All Songs and Downloaded lead, then the listener's own playlists
      * (Favourite Songs among them), then each folder added with the page's
-     * "+", which lists whatever is in that folder whenever it is opened.
+     * "+", which lists whatever is in that folder whenever it is opened. Last
+     * come the song cache, when Settings has it shown, and the servers set up
+     * in Sources: this page is the only way in to them.
      */
     fun openLocalLibrary() {
         if (_detailStack.value.lastOrNull()?.browseId == LOCAL_LIBRARY_ID) return
@@ -6892,7 +6609,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 combine(
                     com.music.bitchord.data.LocalFolderPlaylists.folders,
                     com.music.bitchord.data.spotify.LocalPlaylistStore.playlists,
-                ) { _, _ -> }.collect { refreshLocalLibraryPage() }
+                    AppSettings.showCacheFolder,
+                    AppSettings.webdavUrl,
+                    combine(AppSettings.smbHost, AppSettings.smbShare) { host, share -> host to share },
+                ) { _, _, _, _, _ -> }.collect { refreshLocalLibraryPage() }
             }
         } else {
             refreshLocalLibraryPage()
@@ -6976,6 +6696,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             dateAdded = "%013d".format(f.addedAt),
                         ),
                     )
+                }
+                fun place(title: Int, subtitle: Int, browseId: String) = add(
+                    ShelfItem(
+                        title = text(title),
+                        subtitle = text(subtitle),
+                        thumbnailUrl = null,
+                        videoId = null,
+                        browseId = browseId,
+                    ),
+                )
+                if (AppSettings.showCacheFolder.value) {
+                    place(R.string.cached_songs, R.string.cached_songs_subtitle, CACHE_FOLDER_BROWSE_ID)
+                }
+                if (AppSettings.webdavUrl.value.isNotBlank()) {
+                    place(R.string.webdav, R.string.webdav_subtitle, com.music.bitchord.data.webdav.WebDavConfig.BROWSE_ID)
+                }
+                if (AppSettings.smbHost.value.isNotBlank() && AppSettings.smbShare.value.isNotBlank()) {
+                    place(R.string.smb, R.string.smb_subtitle, com.music.bitchord.data.smb.SmbConfig.BROWSE_ID)
                 }
             }
             _detailStack.value = _detailStack.value.map {
@@ -7117,6 +6855,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    /** The Library's Playlists or Albums row in offline mode: the ones downloaded whole. */
+    fun openDownloadedCollections(id: String, title: String, items: List<ShelfItem>) =
+        pushAppleLocalLibraryPage("downloaded_$id", title, items)
 
     private fun pushAppleLocalLibraryPage(
         collection: String,
@@ -7908,9 +7650,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             heroIsEditorial = look?.heroIsEditorial == true || look?.heroUrl == null && item.heroArtworkUrl != null,
             pageBackgroundColor = look?.pageColour ?: item.pageBackgroundColor,
             motionArtworkUrl = look?.motionUrl ?: item.motionArtworkUrl,
-            motionTallUrl = look?.motionTallUrl ?: item.motionTallUrl,
+            // A look without the card's clip knows the page plays another one.
+            motionTallUrl = if (look != null) look.motionTallUrl else item.motionTallUrl,
             motionPreviewUrl = look?.motionPreviewUrl ?: item.motionPreviewUrl,
-            motionTallPreviewUrl = look?.motionTallPreviewUrl ?: item.motionTallPreviewUrl,
+            motionTallPreviewUrl = if (look != null) look.motionTallPreviewUrl else item.motionTallPreviewUrl,
             appleCatalogue = true,
         )
         viewModelScope.launch {
@@ -8018,6 +7761,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 heroIsEditorial = appleMeta?.heroIsEditorial ?: it.heroIsEditorial,
                 pageBackgroundColor = appleMeta?.pageBackgroundColor ?: it.pageBackgroundColor,
                 artworkBgColor = appleMeta?.artworkBgColor ?: it.artworkBgColor,
+                artworkTextColor = appleMeta?.artworkTextColor ?: it.artworkTextColor,
+                showsPositions = appleMeta?.showsPositions ?: it.showsPositions,
                 motionArtworkUrl = appleMeta?.motionArtworkURL ?: it.motionArtworkUrl,
                 motionTallUrl = appleMeta?.motionTallURL ?: it.motionTallUrl,
                 motionPreviewUrl = appleMeta?.motionPreviewURL ?: it.motionPreviewUrl,
@@ -9052,9 +8797,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (quickSkip) FlowStore.recordSkip(videoId) else FlowStore.recordFullListen(videoId)
     }
 
-    fun flowGenreOf(artist: String): List<String> =
-        runCatching { ArtistFacts.genresFor(artist) }.getOrDefault(emptyList())
-
     /**
      * Build the Flow opening queue from library + history + recommendations.
      * Returns tagged Flow tracks ready for playSongs().
@@ -9131,7 +8873,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             skipCounts = FlowStore.skipCounts.value,
             config = FlowStore.config,
             limit = limit + buffer,
-            genreOf = ::flowGenreOf,
         ).withoutBlockedArtists().distinctBy { it.videoId }.take(limit)
     }
 
@@ -9336,7 +9077,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         .filterNot { c ->
                             FlowEngine.isExcluded(
                                 c, FlowStore.bannedIds.value, likeStatuses.value,
-                                FlowStore.skipCounts.value, FlowStore.config.tuner, ::flowGenreOf,
+                                FlowStore.skipCounts.value, FlowStore.config.tuner,
                             )
                         }
                     val extra = com.music.bitchord.playback.QueueBuilder.extend(out, related, limit)
@@ -9500,3 +9241,10 @@ private const val FLOW_RECENT_LIMIT = 50
 /** Coming back sooner than this reads nothing new from the addon's cache anyway. */
 /** Back in front after this long re-reads the tabs: 3 h, like the live reads (was 2 min until 2026-12-13). */
 private const val FOREGROUND_REFRESH_GAP_MS = 3 * 60 * 60 * 1000L
+
+/** The "not available in your plan" page, for videos and for radio. */
+internal const val PLAN_NEEDED_ID = "plan:needed"
+internal const val PLAN_NEEDED_RADIO_ID = "plan:needed:radio"
+private val PLAN_VIDEO_PREFIXES = with(com.music.bitchord.data.apple.AppleSources) {
+    listOf(VIDEO_EXTRA_PREFIX, TV_SHOW_PREFIX, TV_MOVIE_PREFIX, MUSIC_VIDEO_PREFIX, "apple:tvplus")
+}

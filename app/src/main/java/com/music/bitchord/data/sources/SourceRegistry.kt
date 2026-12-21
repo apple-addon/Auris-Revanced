@@ -78,24 +78,6 @@ data class SourceConfig(
     val awaitsLosslessOutput: Boolean
         get() = checkValidLossless && !LosslessOutput.capable
 
-    /**
-     * Why [awaitsLosslessOutput] is a notice and not an exclusion.
-     *
-     * This used to keep a lossless addon out of the walk entirely while the
-     * connected output could not carry lossless — a Bluetooth codec, usually.
-     * The listener's ceiling is a *preference about the stream*, and the
-     * device is a fact about the *output*; Android re-encodes on the way out
-     * either way. So the addon went silent, YouTube became the only source in
-     * the list, and `canSubstituteForYouTube` correctly reported that there
-     * was nothing better to ask — which is the whole of "it never upgrades
-     * when I'm on headphones". The setting said lossless, an addon that can
-     * serve lossless was turned on, and it was never asked.
-     *
-     * The sources screen still shows this state, now as the explanation it is.
-     */
-    val losslessOutputMissing: Boolean
-        get() = awaitsLosslessOutput
-
     /** The two manifest switches, without the parts of the config the user set. */
     internal fun withPolicyOf(other: SourceConfig) =
         copy(allowDownloads = other.allowDownloads, checkValidLossless = other.checkValidLossless)
@@ -446,27 +428,15 @@ object SourceRegistry {
         configs.value.any { it.kind == SourceKind.YOUTUBE && it.enabled }
 
     /**
-     * Whether YouTube may be asked for the bytes Automix's *analysis* reads.
+     * Whether YouTube may be asked for the bytes the version aligner reads.
      *
-     * Deliberately not [youtubeEnabled], and the difference is the whole point.
-     *
-     * [youtubeEnabled] is about what the listener **hears**: it decides
-     * whether a stream may be served from YouTube at all, and switching it
-     * off is a promise that no byte of YouTube reaches the speaker.
-     *
-     * The analysis is not a performance. It fetches a copy of its own, under a
-     * marker that playback never sends
-     * ([com.music.bitchord.playback.smart.AutomixAnalysisSource]), and reads
-     * it to measure a tempo; not one of its bytes is ever played. And it has
-     * to keep working when YouTube is switched off, because otherwise every
-     * Automix panel opens on "Waiting for analysis" — the one thing that
-     * could have answered it was the very thing the listener had turned off,
-     * and the panel sits there waiting for a fetch that was never allowed to
-     * start. That is the bug this exists to end.
-     *
-     * So the source switch does not reach here. What does: the listener's own
-     * Automix switch, read where the work is queued rather than here, so that
-     * turning Automix off still stops every byte being fetched.
+     * Deliberately not [youtubeEnabled]: that one is about what the listener
+     * **hears**, and switching it off is a promise that no byte of YouTube
+     * reaches the speaker. The aligner fetches a copy of its own, under a
+     * marker playback never sends ([com.music.bitchord.playback.OpusCopySource]),
+     * and reads it to line two cuts up; not one of its bytes is ever played.
+     * What stops that work is the listener's own version-alignment switch,
+     * read where the work is queued.
      *
      * The answer is "yes" whenever the YouTube row is there, and the row is
      * never removable — see [remove] — so this is the reachability of

@@ -134,7 +134,6 @@ fun ReplayStories(
         ReplayStoryPage.ordered.filter { page ->
             when (page) {
                 ReplayStoryPage.ALBUMS -> summary.albums.isNotEmpty()
-                ReplayStoryPage.GENRES -> summary.genres.isNotEmpty()
                 else -> true
             }
         }
@@ -476,7 +475,6 @@ private fun StoryPage(
                         Leaderboard(headline, summary.artistRows(STORY_ROWS), circular = true)
                     ReplayStoryPage.ALBUMS ->
                         Leaderboard(headline, summary.albumRows(STORY_ROWS), circular = false)
-                    ReplayStoryPage.GENRES -> Genres(summary, headline)
                     ReplayStoryPage.HABITS -> Habits(summary, headline)
                     ReplayStoryPage.SUMMARY -> Recap(summary, headline)
                 }
@@ -674,51 +672,6 @@ private fun ColumnScope.Leaderboard(
     }
 }
 
-@Composable
-private fun ColumnScope.Genres(summary: ReplaySummary, headline: List<HeadlineRun>) {
-    val context = LocalContext.current
-    val rows = summary.genreRows(STORY_ROWS)
-    val lead = rows.firstOrNull() ?: return
-    Headline(headline)
-    Spacer(Modifier.weight(1f))
-    Text(
-        text = lead.title,
-        style = MaterialTheme.typography.displayLarge,
-        fontSize = 60.sp,
-        lineHeight = 62.sp,
-        fontWeight = FontWeight.W800,
-        color = Color.White,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-    )
-    Text(
-        text = formatListening(context, lead.ms),
-        style = MaterialTheme.typography.titleMedium,
-        color = Color.White.copy(alpha = 0.6f),
-    )
-    Spacer(Modifier.height(22.dp))
-    rows.drop(1).forEach { row ->
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RankBadge(row.rank, AccentRed)
-            Text(
-                text = row.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.W600,
-                color = Color.White.copy(alpha = 0.85f),
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = formatListening(context, row.ms),
-                style = MaterialTheme.typography.labelMedium,
-                color = Color.White.copy(alpha = 0.45f),
-            )
-        }
-    }
-    Spacer(Modifier.height(8.dp))
-}
 
 @Composable
 private fun ColumnScope.Habits(summary: ReplaySummary, headline: List<HeadlineRun>) {
@@ -765,7 +718,6 @@ private fun ColumnScope.Recap(summary: ReplaySummary, headline: List<HeadlineRun
     summary.songs.firstOrNull()?.let { RecapLine(stringResource(R.string.top_song), it.song.title) }
     summary.artists.firstOrNull()?.let { RecapLine(stringResource(R.string.top_artist), it.title) }
     summary.albums.firstOrNull()?.let { RecapLine(stringResource(R.string.top_album), it.title) }
-    summary.genres.firstOrNull()?.let { RecapLine(stringResource(R.string.top_genre), it.title) }
     Spacer(Modifier.weight(1f))
     Text(
         text = stringResource(R.string.tap_share_for_picture),

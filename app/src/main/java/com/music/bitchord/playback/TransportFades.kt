@@ -5,29 +5,28 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.media3.common.Player
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.data.settings.AudioEngineMode
-import com.music.bitchord.ui.audiophile.ManualTrackChangeFading
 
 /**
- * Settings › Audio › Crossfade, Fade, and Gapless, for listener commands:
+ * Short fades on the listener's own commands, so nothing clicks:
  *
- * - Fade Play/Pause/Stop: a pause or stop ramps the level down over
- *   "Play/Pause/Stop Fade Length" before it takes effect; a play starts
- *   silent and ramps up over the same length.
- * - Manual Track Change Fading: a skip fades the song out, changes track,
- *   and fades the new one in. "Short crossfade" uses the short manual
- *   length, "Crossfade" the crossfade length, each split between the two
- *   halves.
- * - Fade on Seek fades out, jumps, and fades in again.
+ * - A pause or stop ramps the level down over [PLAY_PAUSE_FADE_MS] before it
+ *   takes effect; a play starts silent and ramps up over the same length.
+ * - A skip fades the song out, changes track, and fades the new one in over
+ *   [SKIP_FADE_MS], split between the two halves. On a USB DAC in the app's
+ *   exclusive session, which carries one stream and so cannot crossfade,
+ *   this is how a skip changes songs; a song ending on its own joins the
+ *   next gaplessly.
+ * - A seek fades out, jumps, and fades in again over [SEEK_FADE_MS].
  *
- * Never in Pure Bit Perfect: any gain would change the untouched PCM. Ramps
- * end on [level], the duck gain, so a fade does not cancel a duck.
- * Main thread only.
+ * In Bit Perfect too: a fade is the app's software volume moving, the one
+ * stage Bit Perfect keeps, and the pipeline score does not count it. Not on
+ * a bit-perfect route through Android ([heard]): there the level is applied
+ * as audio is decoded, ahead of the speaker, and a pause would land before
+ * its fade is heard. Ramps end on [level], the duck gain, so a fade does not
+ * cancel a duck. Main thread only.
  */
 internal class TransportFades(
     private val level: () -> Float,
-    /** A listener's pause/stop: cancels anything waiting to resume (Silence Between Tracks). */
-    private val onPauseRequested: () -> Unit = {},
     /** How much already-faded sound the output still has to play, in ms. */
     private val tailMs: () -> Int = { 0 },
 ) {
@@ -42,8 +41,7 @@ internal class TransportFades(
      */
     private var pendingStop: (() -> Unit)? = null
 
-    private fun settings() = AppSettings.audiophileAudioState.value.crossfadeFadeGapless
-    private fun pure() = AppSettings.audioEngineMode.value == AudioEngineMode.PURE_BIT_PERFECT
+    private fun off() = !heard()
 
     /** Cancels any ramp in flight; the next one starts from the current level. */
     private fun cancel() {
@@ -117,26 +115,21 @@ internal class TransportFades(
                 return
             }
         }
-        val s = settings()
-        if (pure() || !s.fadeOnSeek || s.seekFadeLengthMs <= 0 || !player.isPlaying ||
-            pendingStop != null || fadingOutForChange
-        ) {
+        if (off() || !player.isPlaying || pendingStop != null || fadingOutForChange) {
             player.seekTo(positionMs)
             return
         }
         pendingSeek = PendingSeek(player, player.currentMediaItem, positionMs)
-        ramp(player, player.volume, 0f, s.seekFadeLengthMs) {
+        ramp(player, player.volume, 0f, SEEK_FADE_MS) {
             runPendingSeek()
-            ramp(player, 0f, level(), s.seekFadeLengthMs, whenPlaying = true)
+            ramp(player, 0f, level(), SEEK_FADE_MS, whenPlaying = true)
         }
     }
 
     /** Pause/stop through a fade; returns false when the caller should act at once. */
     fun fadeOutThen(player: Player, action: () -> Unit): Boolean {
-        onPauseRequested()
         runPendingSeek()
-        val s = settings()
-        if (pure() || !s.fadeOnPlayPauseStop || !player.isPlaying) {
+        if (off() || !player.isPlaying) {
             cancel()
             return false
         }
@@ -146,7 +139,7 @@ internal class TransportFades(
             // Ready for the next play at the listener's level.
             player.volume = level()
         }
-        ramp(player, player.volume, 0f, s.playPauseStopFadeLengthMs, then = stop)
+        ramp(player, player.volume, 0f, PLAY_PAUSE_FADE_MS, then = stop)
         pendingStop = stop
         return true
     }
@@ -155,8 +148,7 @@ internal class TransportFades(
     fun beforePlay(player: Player) {
         pendingStop = null
         runPendingSeek()
-        val s = settings()
-        if (pure() || !s.fadeOnPlayPauseStop || player.isPlaying) {
+        if (off() || player.isPlaying) {
             cancel()
             if (!player.isPlaying) player.volume = level()
             return
@@ -167,12 +159,11 @@ internal class TransportFades(
 
     /** Called just after play(). */
     fun afterPlay(player: Player) {
-        val s = settings()
-        if (pure() || !s.fadeOnPlayPauseStop) return
-        if (player.volume < level()) ramp(player, player.volume, level(), s.playPauseStopFadeLengthMs)
+        if (off()) return
+        if (player.volume < level()) ramp(player, player.volume, level(), PLAY_PAUSE_FADE_MS)
     }
 
-    /** Runs a listener's track change through Manual Track Change Fading. */
+    /** Runs a listener's track change through the skip fade. */
     fun manualChange(player: Player, change: () -> Unit) {
         pendingSeek = null
         // Skipping during a pause fade: the pause lands now, and the new
@@ -181,13 +172,8 @@ internal class TransportFades(
             cancel()
             stop()
         }
-        val s = settings()
-        val total = when (s.manualTrackChangeFading) {
-            ManualTrackChangeFading.NO_FADING -> 0
-            ManualTrackChangeFading.SHORT_CROSSFADE -> s.shortManualCrossfadeLengthMs
-            ManualTrackChangeFading.CROSSFADE -> s.crossfadeLengthMs
-        }
-        if (pure() || total <= 0 || !player.isPlaying) {
+        val total = SKIP_FADE_MS
+        if (off() || !player.isPlaying) {
             cancel()
             change()
             return
@@ -214,8 +200,25 @@ internal class TransportFades(
 
     private var fadingOutForChange = false
 
-    private companion object {
+    internal companion object {
         /** Long enough that cutting the old song does not click. */
-        const val SKIP_CUT_MS = 30
+        private const val SKIP_CUT_MS = 30
+
+        /** A skip's fade, out and in (Poweramp's short crossfade). */
+        const val SKIP_FADE_MS = 400
+
+        /** A play, pause or stop's fade. */
+        const val PLAY_PAUSE_FADE_MS = 150
+
+        /** Each half of a seek's fade. */
+        const val SEEK_FADE_MS = 100
+
+        /**
+         * Whether a fade is heard as it runs: everywhere except a bit-perfect
+         * route through Android, where the level is applied ahead of the
+         * speaker (see `PrecisionAudioSink.pinnedFadeGain`).
+         */
+        fun heard(): Boolean =
+            !AppSettings.bitPerfect.value || AudioOutputStatus.current.value.exclusiveUsbActive
     }
 }

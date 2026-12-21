@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.res.stringResource
+import com.music.bitchord.R
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -38,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -64,18 +64,15 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import coil3.compose.AsyncImage
 import com.music.bitchord.auth.AppAuth
-import com.music.bitchord.data.apple.AddonBinanceInvoice
 import com.music.bitchord.data.apple.AddonDashboardException
 import com.music.bitchord.data.apple.AddonDashboardState
-import com.music.bitchord.data.apple.AddonUpiReservation
+import com.music.bitchord.data.apple.AddonOffline
 import com.music.bitchord.data.apple.AppleAddonDashboard
 import com.music.bitchord.ui.components.QrCode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.Locale
 
@@ -85,13 +82,15 @@ import java.util.Locale
  *
  * Every section and action of the web page is here: membership + validity,
  * manifest rotation, Apple linking and 2FA setup, manifest copy, renewal
- * warning, UPI and Binance checkout with reservations/timers/polling/cancel,
+ * warning, the way to the plans (bought on [AddonPlansScreen]),
  * account-provider linking, account/slot details, refresh and log out.
  */
 @Composable
 fun AppleAddonDashboardScreen(
     contentPadding: PaddingValues,
     onSignOutApp: () -> Unit,
+    onOpenPlans: () -> Unit,
+    onContact: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -99,47 +98,27 @@ fun AppleAddonDashboardScreen(
     val scope = rememberCoroutineScope()
     val session by AppAuth.session.collectAsStateWithLifecycle()
 
-    var state by remember { mutableStateOf<AddonDashboardState?>(null) }
-    var loading by remember { mutableStateOf(true) }
+    // Opened on the last answer, refreshed behind it: the page used to show
+    // context.getString(R.string.addon_opening) every time, also on the way back from Plans.
+    val known = remember { AppleAddonDashboard.lastState() }
+    var state by remember { mutableStateOf(known) }
+    var loading by remember { mutableStateOf(known == null) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<Pair<String, String>?>(null) }
     var rotateConfirm by remember { mutableStateOf(false) }
 
-    var upiReservation by remember { mutableStateOf<AddonUpiReservation?>(null) }
-    var upiPriceText by remember { mutableStateOf("Payment closed") }
-    var upiAmountText by remember { mutableStateOf("") }
-    var upiLink by remember { mutableStateOf("") }
-    var upiTimerText by remember { mutableStateOf("5:00") }
-    var upiStarting by remember { mutableStateOf(false) }
-    var upiCancelling by remember { mutableStateOf(false) }
-    var confirmUpiCancel by remember { mutableStateOf(false) }
-
-    var binanceInvoice by remember { mutableStateOf<AddonBinanceInvoice?>(null) }
-    var binanceDeadline by remember { mutableLongStateOf(0L) }
-    var binancePriceText by remember { mutableStateOf("Payment closed") }
-    var binanceAmountText by remember { mutableStateOf("") }
-    var binanceTimerText by remember { mutableStateOf("5:00") }
-    var binanceWaiting by remember { mutableStateOf(false) }
-    var binanceStarting by remember { mutableStateOf(false) }
-    var binanceCancelling by remember { mutableStateOf(false) }
-
-    var checkoutStatusText by remember {
-        mutableStateOf("Pay by UPI or Binance Pay. Your slot is reserved for 5 minutes.")
-    }
-    var checkoutStatusKind by remember { mutableStateOf("") }
-
     var appleStep by remember { mutableIntStateOf(1) }
     var appleId by remember { mutableStateOf("") }
     var applePassword by remember { mutableStateOf("") }
     var twofaCode by remember { mutableStateOf("") }
-    var status1Text by remember { mutableStateOf("Waiting for Apple ID email or phone number.") }
+    var status1Text by remember { mutableStateOf(context.getString(R.string.addon_waiting_apple_id)) }
     var status1Kind by remember { mutableStateOf("") }
-    var status2Text by remember { mutableStateOf("Check your Apple device or SMS.") }
+    var status2Text by remember { mutableStateOf(context.getString(R.string.addon_check_device)) }
     var status2Kind by remember { mutableStateOf("") }
-    var status3Text by remember { mutableStateOf("Apple account linked. Manifest pending.") }
+    var status3Text by remember { mutableStateOf(context.getString(R.string.addon_linked_pending)) }
     var status3Kind by remember { mutableStateOf("") }
-    var lastManifest by remember { mutableStateOf("") }
+    var lastManifest by remember { mutableStateOf(known?.manifestUrl.orEmpty()) }
     var sendCodeBusy by remember { mutableStateOf(false) }
     var verifyBusy by remember { mutableStateOf(false) }
     var getAddonBusy by remember { mutableStateOf(false) }
@@ -149,17 +128,28 @@ fun AppleAddonDashboardScreen(
         toast = message to kind
     }
 
+    /** Says why when there is no internet, instead of starting something that cannot finish. */
+    fun online(): Boolean {
+        val reason = AddonOffline.reason(context) ?: return true
+        emitToast(reason, "err")
+        return false
+    }
+
     fun openExternal(url: String) {
         if (url.isBlank()) return
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        }.onFailure { emitToast("Could not open link.", "err") }
+        }.onFailure { emitToast(context.getString(R.string.addon_link_failed), "err") }
     }
 
-    fun copyText(text: String, label: String = "Manifest URL") {
+    fun openOnline(url: String) {
+        if (online()) openExternal(url)
+    }
+
+    fun copyText(text: String) {
         if (text.isBlank()) return
         clipboard.setText(AnnotatedString(text))
-        emitToast("$label copied.", "ok")
+        emitToast(context.getString(R.string.addon_manifest_copied), "ok")
     }
 
     fun showManifest(url: String) {
@@ -167,86 +157,21 @@ fun AppleAddonDashboardScreen(
         lastManifest = url
     }
 
-    fun clearCheckout() {
-        upiReservation = null
-        upiPriceText = "Payment closed"
-        upiAmountText = ""
-        upiLink = ""
-        upiTimerText = "5:00"
-        upiStarting = false
-        confirmUpiCancel = false
-        binanceInvoice = null
-        binanceDeadline = 0L
-        binancePriceText = "Payment closed"
-        binanceAmountText = ""
-        binanceTimerText = "5:00"
-        binanceWaiting = false
-        binanceStarting = false
-        checkoutStatusText = "Pay by UPI or Binance Pay. Your slot is reserved for 5 minutes."
-        checkoutStatusKind = ""
-    }
-
     fun applyState(fresh: AddonDashboardState) {
-        val wasActive = state?.active == true
         state = fresh
         if (fresh.manifestUrl.isNotBlank()) lastManifest = fresh.manifestUrl
-        if (fresh.active) {
-            if (!wasActive) clearCheckout()
-        } else if (wasActive) {
-            clearCheckout()
-        }
     }
 
-    fun renderUpi(reservation: AddonUpiReservation) {
-        upiReservation = reservation
-        val amount = formatRupees(reservation.amountPaise, reservation.amount)
-        upiPriceText = "₹$amount"
-        upiAmountText = "Pay exactly ₹$amount"
-        upiLink = reservation.upiLink
-    }
-
-    fun renderBinance(invoice: AddonBinanceInvoice, deadlineSeconds: Long) {
-        binanceInvoice = invoice
-        binanceDeadline = deadlineSeconds
-        binancePriceText = "$${invoice.exactAmount}"
-        binanceAmountText = "Send exactly ${invoice.exactAmount} USDT"
-        binanceWaiting = true
-    }
-
-    fun resetBinance() {
-        binanceInvoice = null
-        binanceDeadline = 0L
-        binancePriceText = "Payment closed"
-        binanceAmountText = ""
-        binanceTimerText = "5:00"
-        binanceWaiting = false
-    }
-
-    suspend fun resumeBinanceIfAny() {
-        if (state?.active == true || binanceInvoice != null) return
-        try {
-            val token = AppAuth.session.value?.sessionToken.orEmpty()
-            val invoice = AppleAddonDashboard.activeBinanceInvoice(token) ?: return
-            renderBinance(invoice, nowEpochSeconds() + invoice.expiresIn)
-            checkoutStatusText =
-                "Slot ${invoice.slotId} reserved. Send exactly ${invoice.exactAmount} USDT within the remaining time."
-            checkoutStatusKind = "warn"
-        } catch (_: Exception) {
-            // Dashboard still works; checkout can be started manually.
-        }
-    }
-
-    suspend fun fetchAndApply(notify: Boolean, resumeBinance: Boolean = false): Boolean {
+    suspend fun fetchAndApply(notify: Boolean): Boolean {
         return try {
             val token = AppAuth.session.value?.sessionToken.orEmpty()
             val fresh = AppleAddonDashboard.fetchState(token)
             applyState(fresh)
             loadError = null
-            if (notify) emitToast("Account refreshed.", "ok")
-            if (resumeBinance) resumeBinanceIfAny()
+            if (notify) emitToast(context.getString(R.string.addon_refreshed), "ok")
             true
         } catch (e: Exception) {
-            val message = e.message ?: "Could not refresh account."
+            val message = AddonOffline.explain(context, e, R.string.addon_refresh_failed)
             if (notify) emitToast(message, "err") else if (state == null) loadError = message
             false
         } finally {
@@ -254,101 +179,18 @@ fun AppleAddonDashboardScreen(
         }
     }
 
-    suspend fun refreshState(notify: Boolean = false, resumeBinance: Boolean = false) {
+    suspend fun refreshState(notify: Boolean = false) {
         refreshing = true
         try {
             runCatching { AppAuth.refresh(context) }
-            fetchAndApply(notify, resumeBinance)
+            fetchAndApply(notify)
         } finally {
             refreshing = false
         }
     }
 
-    suspend fun cancelBinanceInternal(silent: Boolean): Boolean {
-        val invoice = binanceInvoice ?: return true
-        binanceCancelling = true
-        try {
-            val token = AppAuth.session.value?.sessionToken.orEmpty()
-            AppleAddonDashboard.cancelBinance(token, invoice.slotId)
-            resetBinance()
-            binanceCancelling = false
-            if (!silent) {
-                checkoutStatusText = "Binance payment cancelled. Slot released."
-                checkoutStatusKind = "warn"
-            }
-            return true
-        } catch (e: AddonDashboardException) {
-            if (e.code == 409) {
-                binanceWaiting = false
-                checkoutStatusText = "Payment already received. Reloading…"
-                checkoutStatusKind = "ok"
-                scope.launch {
-                    delay(1_200)
-                    refreshState()
-                }
-                return false
-            }
-            if (!silent) {
-                checkoutStatusText = e.message ?: "Could not cancel payment."
-                checkoutStatusKind = "err"
-            }
-            return false
-        } catch (e: Exception) {
-            if (!silent) {
-                checkoutStatusText = e.message ?: "Could not cancel payment."
-                checkoutStatusKind = "err"
-            }
-            return false
-        } finally {
-            binanceCancelling = false
-        }
-    }
-
-    suspend fun cancelUpiInternal(silent: Boolean): Boolean {
-        upiCancelling = true
-        try {
-            val token = AppAuth.session.value?.sessionToken.orEmpty()
-            AppleAddonDashboard.cancelUpi(token)
-            upiReservation = null
-            upiLink = ""
-            upiPriceText = ""
-            upiAmountText = ""
-            upiTimerText = "5:00"
-            if (!silent) {
-                checkoutStatusText = "UPI payment cancelled. Slot released."
-                checkoutStatusKind = "warn"
-            }
-            return true
-        } catch (e: AddonDashboardException) {
-            if (e.code == 409) {
-                checkoutStatusText = "Payment already received. Reloading…"
-                checkoutStatusKind = "ok"
-                upiReservation = null
-                upiLink = ""
-                scope.launch {
-                    delay(1_200)
-                    refreshState()
-                }
-                return false
-            }
-            if (!silent) {
-                checkoutStatusText = e.message ?: "Could not cancel payment."
-                checkoutStatusKind = "err"
-            }
-            return false
-        } catch (e: Exception) {
-            if (!silent) {
-                checkoutStatusText = e.message ?: "Could not cancel payment."
-                checkoutStatusKind = "err"
-            }
-            return false
-        } finally {
-            upiCancelling = false
-        }
-    }
-
     fun refreshFromButton() {
-        if (refreshing) return
+        if (refreshing || !online()) return
         scope.launch {
             runCatching { AppAuth.refresh(context) }
             fetchAndApply(true)
@@ -356,6 +198,7 @@ fun AppleAddonDashboardScreen(
     }
 
     fun rotateManifest() {
+        if (!online()) return
         scope.launch {
             refreshing = true
             try {
@@ -363,102 +206,30 @@ fun AppleAddonDashboardScreen(
                 AppleAddonDashboard.rotateManifest(token)
                 runCatching { AppAuth.refresh(context) }
                 fetchAndApply(false)
-                emitToast("Manifest rotated", "ok")
+                emitToast(context.getString(R.string.addon_new_link_ready), "ok")
             } catch (e: Exception) {
-                emitToast(e.message ?: "Could not rotate manifest.", "err")
+                emitToast(AddonOffline.explain(context, e, R.string.addon_rotate_failed), "err")
             } finally {
                 refreshing = false
             }
         }
     }
 
-    fun stopUpiDisplayOnly() {
-        upiReservation = null
-        upiPriceText = ""
-        upiAmountText = ""
-        upiLink = ""
-        upiTimerText = "5:00"
-    }
-
-    fun startUpi() {
-        if (upiStarting) return
-        scope.launch {
-            upiStarting = true
-            if (binanceInvoice != null) {
-                val cancelled = cancelBinanceInternal(silent = true)
-                if (!cancelled && binanceInvoice != null) {
-                    upiStarting = false
-                    checkoutStatusText = "Could not cancel the active Binance invoice. Try again."
-                    checkoutStatusKind = "err"
-                    return@launch
-                }
-            }
-            checkoutStatusText = "Reserving a slot…"
-            checkoutStatusKind = "warn"
-            try {
-                val token = AppAuth.session.value?.sessionToken.orEmpty()
-                val reservation = AppleAddonDashboard.reserveUpi(token)
-                if (!reservation.configured) {
-                    throw AddonDashboardException("UPI is not configured. Contact support.")
-                }
-                renderUpi(reservation)
-                val amount = formatRupees(reservation.amountPaise, reservation.amount)
-                checkoutStatusText =
-                    "Slot ${reservation.slot} reserved. Pay ₹$amount within 5 minutes."
-                checkoutStatusKind = "warn"
-            } catch (e: Exception) {
-                checkoutStatusText = e.message ?: "Could not reserve a slot."
-                checkoutStatusKind = "err"
-            } finally {
-                upiStarting = false
-            }
-        }
-    }
-
-    fun startBinance() {
-        if (binanceStarting) return
-        scope.launch {
-            binanceStarting = true
-            if (upiReservation != null) {
-                val cancelled = cancelUpiInternal(silent = true)
-                if (!cancelled) {
-                    binanceStarting = false
-                    return@launch
-                }
-            }
-            stopUpiDisplayOnly()
-            checkoutStatusText = "Reserving a slot for Binance…"
-            checkoutStatusKind = "warn"
-            try {
-                val token = AppAuth.session.value?.sessionToken.orEmpty()
-                val invoice = AppleAddonDashboard.createBinanceInvoice(token)
-                renderBinance(invoice, nowEpochSeconds() + invoice.expiresIn)
-                checkoutStatusText =
-                    "Slot ${invoice.slotId} reserved. Send exactly ${invoice.exactAmount} USDT within 5 minutes."
-                checkoutStatusKind = "warn"
-            } catch (e: Exception) {
-                checkoutStatusText = e.message ?: "Could not create Binance invoice."
-                checkoutStatusKind = "err"
-            } finally {
-                binanceStarting = false
-            }
-        }
-    }
-
     fun sendAppleCode() {
+        if (!online()) return
         val current = state
         if (current?.active != true || current.configToken.isBlank()) {
-            emitToast("Activate the addon first.", "err")
+            emitToast(context.getString(R.string.addon_activate_first), "err")
             return
         }
         if (appleId.isBlank() || applePassword.isBlank()) {
-            status1Text = "Apple ID email or phone number and password are required."
+            status1Text = context.getString(R.string.addon_id_password_needed)
             status1Kind = "err"
             return
         }
         scope.launch {
             sendCodeBusy = true
-            status1Text = "Starting Apple login…"
+            status1Text = context.getString(R.string.addon_login_starting)
             status1Kind = "warn"
             try {
                 AppleAddonDashboard.portalStartApple(
@@ -468,12 +239,12 @@ fun AppleAddonDashboardScreen(
                 )
                 applePassword = ""
                 appleStep = 1
-                status1Text = "Checking Apple ID and password…"
+                status1Text = context.getString(R.string.addon_login_checking)
                 status1Kind = "warn"
                 applePollKick++
             } catch (e: Exception) {
                 applePassword = ""
-                status1Text = e.message ?: "Apple login failed."
+                status1Text = AddonOffline.explain(context, e, R.string.addon_login_failed)
                 status1Kind = "err"
             } finally {
                 sendCodeBusy = false
@@ -482,26 +253,27 @@ fun AppleAddonDashboardScreen(
     }
 
     fun verifyAppleCode() {
+        if (!online()) return
         val current = state
         if (current == null) return
         val clean = twofaCode.filter { it.isDigit() }.take(6)
         twofaCode = clean
         if (clean.length != 6) {
-            status2Text = "Enter a 6-digit code."
+            status2Text = context.getString(R.string.addon_code_six)
             status2Kind = "err"
             return
         }
         scope.launch {
             verifyBusy = true
-            status2Text = "Sending code to Apple…"
+            status2Text = context.getString(R.string.addon_code_sending)
             status2Kind = "warn"
             try {
                 AppleAddonDashboard.portalSubmit2fa(current.configToken, clean)
-                status2Text = "Code delivered. Waiting for Apple…"
+                status2Text = context.getString(R.string.addon_code_sent)
                 status2Kind = "warn"
                 applePollKick++
             } catch (e: Exception) {
-                status2Text = e.message ?: "Code verification failed."
+                status2Text = AddonOffline.explain(context, e, R.string.addon_code_failed)
                 status2Kind = "err"
             } finally {
                 verifyBusy = false
@@ -510,24 +282,25 @@ fun AppleAddonDashboardScreen(
     }
 
     fun getAddon() {
+        if (!online()) return
         val current = state
         if (current?.active != true || current.configToken.isBlank()) {
-            emitToast("Activate the addon first.", "err")
+            emitToast(context.getString(R.string.addon_activate_first), "err")
             return
         }
         scope.launch {
             getAddonBusy = true
-            status3Text = "Generating addon manifest…"
+            status3Text = context.getString(R.string.addon_manifest_making)
             status3Kind = "warn"
             try {
                 val manifest = AppleAddonDashboard.portalGenerate(current.configToken)
                 if (manifest.isNotBlank()) showManifest(manifest)
-                status3Text = "Manifest generated."
+                status3Text = context.getString(R.string.addon_manifest_made)
                 status3Kind = "ok"
-                emitToast("Addon manifest ready.", "ok")
+                emitToast(context.getString(R.string.addon_manifest_ready), "ok")
                 refreshState()
             } catch (e: Exception) {
-                status3Text = e.message ?: "Manifest generation failed."
+                status3Text = AddonOffline.explain(context, e, R.string.addon_manifest_failed)
                 status3Kind = "err"
             } finally {
                 getAddonBusy = false
@@ -539,18 +312,18 @@ fun AppleAddonDashboardScreen(
     LaunchedEffect(Unit) {
         if (AppAuth.session.value == null) {
             loading = false
-            loadError = "Sign in again to open the dashboard."
+            loadError = context.getString(R.string.addon_sign_in_again)
             return@LaunchedEffect
         }
         runCatching { AppAuth.refresh(context) }
-        fetchAndApply(notify = false, resumeBinance = true)
+        fetchAndApply(notify = false)
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         if (firstResume) {
             firstResume = false
         } else {
-            scope.launch { refreshState(notify = false, resumeBinance = true) }
+            scope.launch { refreshState(notify = false) }
         }
     }
 
@@ -587,30 +360,30 @@ fun AppleAddonDashboardScreen(
                     "idle" -> {
                         if (!current.appleLinked) {
                             appleStep = 1
-                            status1Text = "Waiting for Apple ID email or phone number."
+                            status1Text = context.getString(R.string.addon_waiting_apple_id)
                             status1Kind = ""
                         }
                     }
                     "waiting_2fa" -> {
                         if (!current.appleLinked) appleStep = 2
-                        status2Text = data.message.ifBlank { "Enter the 6-digit code." }
+                        status2Text = data.message.ifBlank { context.getString(R.string.addon_code_enter) }
                         status2Kind = "warn"
                     }
                     "starting", "authenticating" -> {
                         if (!current.appleLinked) appleStep = 1
-                        status1Text = data.message.ifBlank { "Checking Apple ID and password…" }
+                        status1Text = data.message.ifBlank { context.getString(R.string.addon_login_checking) }
                         status1Kind = "warn"
                     }
                     "success" -> {
                         if (!current.appleLinked) appleStep = 3
-                        status3Text = data.message.ifBlank { "Apple login complete." }
+                        status3Text = data.message.ifBlank { context.getString(R.string.addon_login_complete) }
                         status3Kind = "ok"
                         if (data.manifestUrl.isNotBlank()) showManifest(data.manifestUrl)
                         break
                     }
                     "failed" -> {
                         if (!current.appleLinked) appleStep = 1
-                        status1Text = data.message.ifBlank { "Apple login failed." }
+                        status1Text = data.message.ifBlank { context.getString(R.string.addon_login_failed) }
                         status1Kind = "err"
                         break
                     }
@@ -624,156 +397,28 @@ fun AppleAddonDashboardScreen(
         }
     }
 
-    // UPI reservation countdown + paid-status polling.
-    LaunchedEffect(upiReservation, state?.serverTime) {
-        val reservation = upiReservation ?: return@LaunchedEffect
-        val skew = (state?.serverTime ?: 0L).let { server ->
-            if (server > 0L) server - nowEpochSeconds() else 0L
-        }
-        var lastPollMs = 0L
-        while (isActive) {
-            val left = (reservation.expiresAt - (nowEpochSeconds() + skew)).coerceAtLeast(0L)
-            upiTimerText = if (left <= 0L) "expired" else formatCountdown(left)
-            if (left <= 0L) {
-                val token = AppAuth.session.value?.sessionToken.orEmpty()
-                runCatching { AppleAddonDashboard.cancelUpi(token) }
-                upiReservation = null
-                upiLink = ""
-                upiPriceText = ""
-                upiAmountText = ""
-                upiStarting = false
-                checkoutStatusText = "Reservation expired. Generate a new QR."
-                checkoutStatusKind = "warn"
-                break
-            }
-            val nowMs = System.currentTimeMillis()
-            if (nowMs - lastPollMs >= 1_500L) {
-                lastPollMs = nowMs
-                try {
-                    val token = AppAuth.session.value?.sessionToken.orEmpty()
-                    val result = AppleAddonDashboard.upiStatus(token)
-                    if (result.status.equals("paid", ignoreCase = true) || result.active) {
-                        checkoutStatusText = "Payment received. Reloading your account…"
-                        checkoutStatusKind = "ok"
-                        upiReservation = null
-                        upiLink = ""
-                        delay(300)
-                        refreshState()
-                        break
-                    }
-                } catch (e: AddonDashboardException) {
-                    if (e.code == 401) break
-                } catch (_: Exception) {
-                    // Keep waiting; the next poll retries.
-                }
-            }
-            delay(250)
-        }
-    }
-
-    // Binance invoice countdown + payment polling.
-    LaunchedEffect(binanceInvoice, binanceDeadline) {
-        val invoice = binanceInvoice ?: return@LaunchedEffect
-        if (!binanceWaiting) return@LaunchedEffect
-        var lastPollMs = 0L
-        while (isActive) {
-            val left = (binanceDeadline - nowEpochSeconds()).coerceAtLeast(0L)
-            binanceTimerText = if (left <= 0L) "expired" else formatCountdown(left)
-            if (left <= 0L) {
-                binanceWaiting = false
-                checkoutStatusText = "Binance invoice expired. Click Pay with Binance again."
-                checkoutStatusKind = "warn"
-                break
-            }
-            val nowMs = System.currentTimeMillis()
-            if (nowMs - lastPollMs >= 5_000L) {
-                lastPollMs = nowMs
-                try {
-                    val token = AppAuth.session.value?.sessionToken.orEmpty()
-                    val result: JSONObject = AppleAddonDashboard.checkBinance(
-                        token,
-                        invoice.slotId,
-                        invoice.exactAmount,
-                    )
-                    if (result.optBoolean("success", false)) {
-                        binanceWaiting = false
-                        checkoutStatusText = "Payment received. Reloading your account…"
-                        checkoutStatusKind = "ok"
-                        delay(1_200)
-                        refreshState()
-                        break
-                    }
-                    if (result.optBoolean("expired", false) || result.optBoolean("missing", false)) {
-                        binanceWaiting = false
-                        checkoutStatusText = "Binance invoice expired. Click Pay with Binance again."
-                        checkoutStatusKind = "warn"
-                        break
-                    }
-                    val err = result.optString("error")
-                    if (err == "reservation_expired" || err == "slot_not_available") {
-                        binanceWaiting = false
-                        checkoutStatusText =
-                            "This reservation is no longer active. Click Pay with Binance again."
-                        checkoutStatusKind = "err"
-                        break
-                    }
-                    if (err.isNotBlank()) {
-                        checkoutStatusText = "Verification temporarily unavailable — retrying…"
-                        checkoutStatusKind = "warn"
-                    }
-                } catch (e: AddonDashboardException) {
-                    if (e.code == 401) break
-                    checkoutStatusText = "Verification retry failed — still waiting…"
-                    checkoutStatusKind = "warn"
-                } catch (_: Exception) {
-                    checkoutStatusText = "Verification retry failed — still waiting…"
-                    checkoutStatusKind = "warn"
-                }
-            }
-            delay(250)
-        }
-    }
-
     // ---- dialogs ----------------------------------------------------------
 
     if (rotateConfirm) {
         AlertDialog(
             onDismissRequest = { rotateConfirm = false },
-            title = { Text("Rotate manifest?") },
+            title = { Text(stringResource(R.string.addon_new_link_title)) },
             text = {
                 Text(
-                    "Rotate your manifest? The old manifest link stops working and you will " +
-                        "need to add the new one in the app.",
+                    stringResource(R.string.addon_new_link_text),
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     rotateConfirm = false
                     rotateManifest()
-                }) { Text("Rotate") }
+                }) { Text(stringResource(R.string.addon_yes)) }
             },
             dismissButton = {
-                TextButton(onClick = { rotateConfirm = false }) { Text("Cancel") }
+                TextButton(onClick = { rotateConfirm = false }) { Text(stringResource(R.string.addon_no)) }
             },
         )
     }
-    if (confirmUpiCancel) {
-        AlertDialog(
-            onDismissRequest = { confirmUpiCancel = false },
-            title = { Text("Cancel UPI payment?") },
-            text = { Text("Cancel this UPI payment? Only do this if you have NOT paid.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmUpiCancel = false
-                    scope.launch { cancelUpiInternal(silent = false) }
-                }) { Text("Cancel payment", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmUpiCancel = false }) { Text("Keep payment") }
-            },
-        )
-    }
-
     // ---- page -------------------------------------------------------------
 
     val current = state
@@ -794,7 +439,7 @@ fun AppleAddonDashboardScreen(
                     CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp)
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "Opening your account…",
+                        stringResource(R.string.addon_opening),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -810,7 +455,7 @@ fun AppleAddonDashboardScreen(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
-                        "Could not open account",
+                        stringResource(R.string.addon_open_failed),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
@@ -825,8 +470,8 @@ fun AppleAddonDashboardScreen(
                     }
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = {
-                        scope.launch { refreshState(notify = false) }
-                    }) { Text("Retry") }
+                        if (online()) scope.launch { refreshState(notify = false) }
+                    }) { Text(stringResource(R.string.retry)) }
                 }
             }
             else -> {
@@ -844,17 +489,19 @@ fun AppleAddonDashboardScreen(
                         state = current,
                         refreshing = refreshing,
                         onRefresh = {
-                            if (current.active) rotateConfirm = true else refreshFromButton()
+                            if (!current.active) refreshFromButton() else if (online()) rotateConfirm = true
                         },
                         onSignOut = onSignOutApp,
                     )
 
+                    if (!current.active || !current.appleLinked) SetupGuideCard(current)
+
                     MembershipCard(
                         state = current,
                         refreshing = refreshing,
-                        onRelink = { openExternal(current.portalUrl) },
+                        onRelink = { openOnline(current.portalUrl) },
                         onLinkGoogle = {
-                            openExternal(
+                            openOnline(
                                 "${AppleAddonDashboard.BASE_URL}/portal/auth/google?" +
                                     "action=link&config_token=${encodeUrl(current.configToken)}&from_app=1",
                             )
@@ -866,58 +513,26 @@ fun AppleAddonDashboardScreen(
                             } else {
                                 base
                             }
-                            openExternal(url)
+                            openOnline(url)
                         },
                         onRefresh = {
-                            if (current.active) rotateConfirm = true else refreshFromButton()
+                            if (!current.active) refreshFromButton() else if (online()) rotateConfirm = true
                         },
                     )
 
-                    ValidityCard(state = current)
+                    ValidityCard(state = current, onRenew = { PlanPayment.leaving(onOpenPlans) })
+
+                    if (current.active) DashboardUpgrades()
 
                     if (!current.active) {
-                        if (current.purchasesOpen) {
-                            ActivateCard(
-                                upiPriceText = upiPriceText,
-                                upiTimerText = upiTimerText,
-                                upiReservation = upiReservation,
-                                upiAmountText = upiAmountText,
-                                upiLink = upiLink,
-                                upiStarting = upiStarting,
-                                upiCancelling = upiCancelling,
-                                onStartUpi = ::startUpi,
-                                onCopyUpiLink = { copyText(upiLink, "UPI link") },
-                                onCancelUpi = { confirmUpiCancel = true },
-                                binanceInvoice = binanceInvoice,
-                                binancePriceText = binancePriceText,
-                                binanceTimerText = binanceTimerText,
-                                binanceAmountText = binanceAmountText,
-                                binanceWaiting = binanceWaiting,
-                                binanceStarting = binanceStarting,
-                                binanceCancelling = binanceCancelling,
-                                onStartBinance = ::startBinance,
-                                onCancelBinance = {
-                                    scope.launch { cancelBinanceInternal(silent = false) }
-                                },
-                                checkoutStatusText = checkoutStatusText,
-                                checkoutStatusKind = checkoutStatusKind,
-                                onFaq = { openExternal("${AppleAddonDashboard.BASE_URL}/faq") },
-                                onContact = { openExternal("${AppleAddonDashboard.BASE_URL}/contact") },
-                            )
-                        } else {
-                            PurchaseClosedCard(
-                                planDays = state?.planDays ?: 30,
-                                onFaq = { openExternal("${AppleAddonDashboard.BASE_URL}/faq") },
-                                onContact = { openExternal("${AppleAddonDashboard.BASE_URL}/contact") },
-                            )
-                        }
+                        HelpLinks(onFaq = { openOnline("${AppleAddonDashboard.BASE_URL}/faq") })
                     } else {
                         ActiveAddonCard(
                             state = current,
                             lastManifest = lastManifest,
-                            onCopyManifest = { copyText(lastManifest, "Manifest URL") },
-                            onOpenUpi = { openExternal(current.renewalUpiLink) },
-                            onContact = { openExternal("${AppleAddonDashboard.BASE_URL}/contact") },
+                            onCopyManifest = { copyText(lastManifest) },
+                            onOpenUpi = { openOnline(current.renewalUpiLink) },
+                            onContact = onContact,
                             appleStep = appleStep,
                             appleId = appleId,
                             onAppleId = { appleId = it },
@@ -940,11 +555,12 @@ fun AppleAddonDashboardScreen(
                             onVerifyCode = ::verifyAppleCode,
                             onGetAddon = ::getAddon,
                             onBackToStep1 = { appleStep = 1 },
-                            onCopyManifestSetup = { copyText(lastManifest, "Manifest URL") },
+                            onCopyManifestSetup = { copyText(lastManifest) },
                         )
                     }
 
                     AccountDetailsCard(state = current)
+                    ContactMeButton(onContact)
                 }
             }
         }
@@ -969,20 +585,6 @@ fun AppleAddonDashboardScreen(
 private suspend fun formatStateRefresh(token: String): AddonDashboardState =
     AppleAddonDashboard.fetchState(token)
 
-private fun nowEpochSeconds(): Long = System.currentTimeMillis() / 1000L
-
-private fun formatCountdown(seconds: Long): String {
-    val safe = seconds.coerceAtLeast(0L)
-    return "%02d:%02d".format(Locale.US, safe / 60L, safe % 60L)
-}
-
-private fun formatRupees(paise: Long, amount: String): String {
-    if (amount.isNotBlank()) {
-        return amount.toDoubleOrNull()?.let { String.format(Locale.US, "%.2f", it) } ?: amount
-    }
-    return String.format(Locale.US, "%.2f", paise / 100.0)
-}
-
 private fun encodeUrl(value: String): String = URLEncoder.encode(value, "UTF-8")
 
 // ---------------------------------------------------------------------------
@@ -1000,7 +602,7 @@ private fun DashboardTopBar(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "MY ACCOUNT",
+                    text = stringResource(R.string.addon_my_account),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     letterSpacing = 1.2.sp,
@@ -1016,7 +618,7 @@ private fun DashboardTopBar(
                 Spacer(Modifier.width(10.dp))
             }
             Pill(
-                text = if (state.active) "active" else "inactive",
+                text = if (state.active) stringResource(R.string.addon_state_active) else stringResource(R.string.addon_state_inactive),
                 kind = if (state.active) "on" else "off",
             )
         }
@@ -1044,17 +646,19 @@ private fun DashboardTopBar(
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = onSignOut) {
-                Text("Log out", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.addon_log_out), color = MaterialTheme.colorScheme.error)
             }
         }
     }
 }
 
+@Composable
 private fun displayNameFor(state: AddonDashboardState): String =
     state.displayName.ifBlank { state.name }.ifBlank { state.discordUsername }.ifBlank {
-        if (state.isGoogleLogin) "Google account" else "Discord ${state.discordId}"
+        if (state.isGoogleLogin) stringResource(R.string.addon_google_account) else "Discord ${state.discordId}"
     }
 
+@Composable
 private fun initialFor(state: AddonDashboardState): String =
     displayNameFor(state).firstOrNull()?.uppercaseChar()?.toString() ?: "A"
 
@@ -1070,7 +674,7 @@ private fun MembershipCard(
 ) {
     DashboardCard {
         Text(
-            text = "MEMBERSHIP",
+            text = stringResource(R.string.addon_membership),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             letterSpacing = 1.1.sp,
@@ -1078,9 +682,9 @@ private fun MembershipCard(
         Spacer(Modifier.height(4.dp))
         Text(
             text = when {
-                state.active -> "Addon active"
-                state.purchasesOpen -> "Activate your addon"
-                else -> "Activations closed"
+                state.active -> stringResource(R.string.addon_active)
+                state.plansOpen -> stringResource(R.string.addon_choose_plan)
+                else -> stringResource(R.string.addon_plans_soon)
             },
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onBackground,
@@ -1098,9 +702,9 @@ private fun MembershipCard(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = when {
-                    state.active -> "Active until ${state.expiryText.ifBlank { "—" }}"
-                    state.purchasesOpen -> "Add your Apple Music account and activate your addon."
-                    else -> "New addon purchases are currently closed."
+                    state.active -> stringResource(R.string.addon_active_until, state.expiryText.ifBlank { "—" })
+                    state.plansOpen -> stringResource(R.string.addon_choose_then_link)
+                    else -> stringResource(R.string.addon_see_plans_now)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1114,34 +718,100 @@ private fun MembershipCard(
         ) {
             if (state.active && state.appleLinked && state.reauthRequired && state.portalUrl.isNotBlank()) {
                 DashboardButton(
-                    text = "Re-link Apple Music",
+                    text = stringResource(R.string.addon_relink),
                     onClick = onRelink,
                     primary = true,
                 )
             }
             if (state.active && state.linkGoogleAvailable && state.configToken.isNotBlank()) {
                 DashboardButton(
-                    text = "Link Google Account",
+                    text = stringResource(R.string.addon_link_google),
                     onClick = onLinkGoogle,
                 )
             }
             if (state.linkDiscordAvailable && !state.discordLinked) {
                 DashboardButton(
-                    text = "Link Discord Account",
+                    text = stringResource(R.string.addon_link_discord),
                     onClick = onLinkDiscord,
                 )
             }
             DashboardButton(
-                text = "Refresh",
+                text = stringResource(R.string.refresh),
                 onClick = onRefresh,
+                primary = true,
                 loading = refreshing,
             )
         }
     }
 }
 
+/** The four steps from a new account to the first song; gone once they are done. */
 @Composable
-private fun ValidityCard(state: AddonDashboardState) {
+private fun SetupGuideCard(state: AddonDashboardState) {
+    val steps = listOf(
+        stringResource(R.string.addon_guide_sign_in) to "",
+        stringResource(R.string.addon_guide_plan) to stringResource(R.string.addon_guide_plan_hint),
+        stringResource(R.string.addon_guide_link) to stringResource(R.string.addon_guide_link_hint),
+        stringResource(R.string.addon_guide_play) to stringResource(R.string.addon_guide_play_hint),
+    )
+    val now = if (state.active) 2 else 1
+    DashboardCard {
+        Text(
+            text = stringResource(R.string.addon_guide_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        steps.forEachIndexed { index, (title, hint) ->
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (index <= now) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (index < now) "✓" else "${index + 1}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (index <= now) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (index == now) {
+                            MaterialTheme.colorScheme.onBackground
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                    if (index == now) {
+                        Text(
+                            text = hint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ValidityCard(state: AddonDashboardState, onRenew: () -> Unit) {
     val fraction = if (state.active) {
         (state.daysLeft.toFloat() / state.planDays.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
     } else {
@@ -1149,23 +819,23 @@ private fun ValidityCard(state: AddonDashboardState) {
     }
     DashboardCard {
         Text(
-            text = "VALIDITY",
+            text = stringResource(R.string.addon_validity),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             letterSpacing = 1.1.sp,
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = if (state.active) "${state.daysLeft} days" else "0 days",
+            text = stringResource(R.string.addon_days, if (state.active) state.daysLeft else 0),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground,
         )
         Spacer(Modifier.height(2.dp))
         Text(
             text = if (state.active) {
-                state.expiryText.takeIf { it.isNotBlank() }?.let { "Expires $it" } ?: "Active"
+                state.expiryText.takeIf { it.isNotBlank() }?.let { stringResource(R.string.addon_expires_at, it) } ?: stringResource(R.string.addon_active_word)
             } else {
-                "No active plan"
+                stringResource(R.string.addon_no_active_plan)
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1191,259 +861,29 @@ private fun ValidityCard(state: AddonDashboardState) {
         Spacer(Modifier.height(8.dp))
         Text(
             text = when {
-                state.active -> "${state.plan.ifBlank { "addon period" }} · ${state.expiryText.ifBlank { "—" }}"
-                state.purchasesOpen -> "Activate a 30-day addon period."
-                else -> "Existing addon periods remain active until expiry."
+                state.active -> "${state.plan.ifBlank { stringResource(R.string.addon_period) }} · ${state.expiryText.ifBlank { "—" }}"
+                state.plansOpen -> stringResource(R.string.addon_choose_to_start)
+                else -> stringResource(R.string.addon_no_plan_yet)
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun ActivateCard(
-    upiPriceText: String,
-    upiTimerText: String,
-    upiReservation: AddonUpiReservation?,
-    upiAmountText: String,
-    upiLink: String,
-    upiStarting: Boolean,
-    upiCancelling: Boolean,
-    onStartUpi: () -> Unit,
-    onCopyUpiLink: () -> Unit,
-    onCancelUpi: () -> Unit,
-    binanceInvoice: AddonBinanceInvoice?,
-    binancePriceText: String,
-    binanceTimerText: String,
-    binanceAmountText: String,
-    binanceWaiting: Boolean,
-    binanceStarting: Boolean,
-    binanceCancelling: Boolean,
-    onStartBinance: () -> Unit,
-    onCancelBinance: () -> Unit,
-    checkoutStatusText: String,
-    checkoutStatusKind: String,
-    onFaq: () -> Unit,
-    onContact: () -> Unit,
-) {
-    DashboardCard {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "Activate the addon",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "New addon purchases are currently closed. Existing addon periods remain active until expiry.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Pill("inactive", "off")
-        }
         Spacer(Modifier.height(14.dp))
-
-        PaymentBox {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = "UPI payment · India",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = upiPriceText,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-                Pill(upiTimerText, "warn")
-            }
-            Spacer(Modifier.height(10.dp))
-            PaymentNote(
-                "Each slot gets a unique price. Pay the exact amount shown from any UPI app.",
-            )
-            Spacer(Modifier.height(12.dp))
-            DashboardButton(
-                text = "Generate payment QR",
-                onClick = onStartUpi,
-                primary = true,
-                enabled = upiReservation == null && !upiStarting,
-                loading = upiStarting,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (upiReservation != null) {
-                Spacer(Modifier.height(12.dp))
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    if (upiLink.isNotBlank()) {
-                        QrCode(
-                            content = upiLink,
-                            size = 190.dp,
-                            foreground = Color.Black,
-                            background = Color.White,
-                        )
-                    }
-                    if (upiAmountText.isNotBlank()) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = upiAmountText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    ManifestField(
-                        value = upiLink,
-                        onCopy = onCopyUpiLink,
-                        copyLabel = "Copy",
-                        mono = true,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    DashboardButton(
-                        text = "Cancel payment",
-                        onClick = onCancelUpi,
-                        enabled = !upiCancelling,
-                        loading = upiCancelling,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        PaymentBox {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = "Binance Pay · USDT",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = binancePriceText,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-                Pill(binanceTimerText, "warn")
-            }
-            Spacer(Modifier.height(10.dp))
-            PaymentNote(
-                "Pay the EXACT USDT amount shown after clicking. Convert other crypto on the Binance page first, then send the exact amount.",
-            )
-            Spacer(Modifier.height(12.dp))
-            DashboardButton(
-                text = "Pay with Binance",
-                onClick = onStartBinance,
-                primary = true,
-                enabled = !binanceStarting && !binanceWaiting,
-                loading = binanceStarting,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (binanceInvoice != null) {
-                Spacer(Modifier.height(12.dp))
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    AsyncImage(
-                        model = "${AppleAddonDashboard.BASE_URL}/binance-qr.jpg",
-                        contentDescription = "Binance Pay USDT QR",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .size(190.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White)
-                            .padding(6.dp),
-                    )
-                    if (binanceAmountText.isNotBlank()) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = binanceAmountText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                    if (binanceWaiting) {
-                        Spacer(Modifier.height(10.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Waiting for Payment...",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    DashboardButton(
-                        text = "Cancel payment",
-                        onClick = onCancelBinance,
-                        enabled = !binanceCancelling,
-                        loading = binanceCancelling,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-        Text(
-            text = "This amount is not for any personal profit. It's solely for the cost of resources " +
-                "that are being used to provide you this addon and it will help me continue providing this service.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        DashboardButton(
+            text = if (state.active) state.renewText.ifBlank { stringResource(R.string.addon_renew) } else stringResource(R.string.addon_see_plans),
+            onClick = onRenew,
+            modifier = Modifier.fillMaxWidth(),
+            primary = true,
+            enabled = !state.active || state.renewOpen,
         )
-        Spacer(Modifier.height(12.dp))
-        StatusBox(checkoutStatusText, checkoutStatusKind)
-        Spacer(Modifier.height(10.dp))
-        HelpLinks(onFaq = onFaq, onContact = onContact)
-    }
-}
-
-@Composable
-private fun PurchaseClosedCard(
-    planDays: Int,
-    onFaq: () -> Unit,
-    onContact: () -> Unit,
-) {
-    DashboardCard {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "Activations are closed",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "New addon purchases are not being accepted right now.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Pill("closed", "off")
+        if (state.active && state.renewNote.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = state.renewNote,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        Spacer(Modifier.height(14.dp))
-        StatusBox(
-            "Existing ${if (planDays == 30) "30-day " else ""}addon periods remain active until their expiry date. Your account, " +
-                "manifest and playback are unaffected.",
-            "warn",
-        )
-        Spacer(Modifier.height(10.dp))
-        HelpLinks(onFaq = onFaq, onContact = onContact)
     }
 }
 
@@ -1488,9 +928,9 @@ private fun ActiveAddonCard(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = if (state.appleLinked) {
-                        "Apple Music is connected. Your manifest is ready."
+                        stringResource(R.string.addon_connected)
                     } else {
-                        "Link Apple Music and generate your manifest."
+                        stringResource(R.string.addon_link_and_make)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1500,12 +940,12 @@ private fun ActiveAddonCard(
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Pill(
                     text = state.slot?.let { slot ->
-                        "#${(slot.index + 1).toString().padStart(2, '0')} · :${slot.port} · booked"
-                    } ?: "slot pending",
+                        "#${(slot.index + 1).toString().padStart(2, '0')} · :${slot.port} · ${stringResource(R.string.addon_slot_booked)}"
+                    } ?: stringResource(R.string.addon_slot_pending),
                     kind = "cyan",
                 )
                 Pill(
-                    text = if (state.appleLinked) "linked" else "not linked",
+                    text = if (state.appleLinked) stringResource(R.string.addon_linked) else stringResource(R.string.addon_not_linked),
                     kind = if (state.appleLinked) "on" else "off",
                 )
             }
@@ -1515,15 +955,17 @@ private fun ActiveAddonCard(
             Spacer(Modifier.height(14.dp))
             StatusBox("", "warn") {
                 Text(
-                    text = "Plan ending soon.",
+                    text = stringResource(R.string.addon_ending_soon),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Expires ${state.expiryText.ifBlank { "—" }}. Pay ₹${
-                        String.format(Locale.US, "%.2f", state.renewalAmountPaise / 100.0)
-                    } on the QR to keep this slot.",
+                    text = stringResource(
+                        R.string.addon_pay_to_keep,
+                        state.expiryText.ifBlank { "—" },
+                        String.format(Locale.US, "%.2f", state.renewalAmountPaise / 100.0),
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1539,21 +981,20 @@ private fun ActiveAddonCard(
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DashboardButton(
-                        text = "Open UPI",
+                        text = stringResource(R.string.addon_open_upi),
                         onClick = onOpenUpi,
                         primary = true,
                         modifier = Modifier.weight(1f),
                     )
                     DashboardButton(
-                        text = "Payment issue",
+                        text = stringResource(R.string.addon_payment_issue),
                         onClick = onContact,
                         modifier = Modifier.weight(1f),
                     )
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Pay the exact amount. After paying, refresh this page. If it is not extended " +
-                        "within 5 minutes, contact support with the transaction ID.",
+                    text = stringResource(R.string.addon_pay_exact_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1563,12 +1004,12 @@ private fun ActiveAddonCard(
         Spacer(Modifier.height(14.dp))
 
         if (state.appleLinked) {
-            StatusBox("Apple Music is linked to this account.", "ok")
+            StatusBox(stringResource(R.string.addon_apple_is_linked), "ok")
             Spacer(Modifier.height(12.dp))
-            DetailRow("Apple storefront", state.storefront.uppercase(Locale.US).ifBlank { "—" })
+            DetailRow(stringResource(R.string.addon_storefront), state.storefront.uppercase(Locale.US).ifBlank { "—" })
             DetailRow(
-                "Re-auth required",
-                if (state.reauthRequired) "yes — re-link required" else "no",
+                stringResource(R.string.addon_reauth),
+                if (state.reauthRequired) stringResource(R.string.addon_reauth_yes) else stringResource(R.string.addon_word_no),
             )
             Spacer(Modifier.height(12.dp))
             if (lastManifest.isNotBlank()) {
@@ -1577,33 +1018,31 @@ private fun ActiveAddonCard(
                     onCopy = onCopyManifest,
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            HelpLinks(onFaq = null, onContact = onContact)
         } else {
             when (appleStep) {
                 1 -> {
-                    FieldLabel("Apple ID email or phone number")
+                    FieldLabel(stringResource(R.string.addon_id_label))
                     OutlinedTextField(
                         value = appleId,
                         onValueChange = onAppleId,
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("email or +country phone number") },
+                        placeholder = { Text(stringResource(R.string.addon_id_hint)) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Any email domain or international number with country code.",
+                        text = stringResource(R.string.addon_id_help),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(12.dp))
-                    FieldLabel("Apple ID password")
+                    FieldLabel(stringResource(R.string.addon_password))
                     OutlinedTextField(
                         value = applePassword,
                         onValueChange = onApplePassword,
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("Apple ID password") },
+                        placeholder = { Text(stringResource(R.string.addon_password)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -1611,7 +1050,7 @@ private fun ActiveAddonCard(
                     )
                     Spacer(Modifier.height(12.dp))
                     DashboardButton(
-                        text = "Send code",
+                        text = stringResource(R.string.addon_send_code),
                         onClick = onSendCode,
                         primary = true,
                         enabled = !sendCodeBusy,
@@ -1621,18 +1060,18 @@ private fun ActiveAddonCard(
                     StatusBox(status1Text, status1Kind)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "Password is passed anonymously and wiped.",
+                        text = stringResource(R.string.addon_password_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 2 -> {
                     StatusBox(
-                        "Apple sent a verification prompt. Enter the 6-digit code from your device.",
+                        stringResource(R.string.addon_code_prompt),
                         "warn",
                     )
                     Spacer(Modifier.height(12.dp))
-                    FieldLabel("6-digit Apple code")
+                    FieldLabel(stringResource(R.string.addon_code_label))
                     OutlinedTextField(
                         value = twofaCode,
                         onValueChange = onTwofaCode,
@@ -1645,7 +1084,7 @@ private fun ActiveAddonCard(
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DashboardButton(
-                            text = "Verify code",
+                            text = stringResource(R.string.addon_verify_code),
                             onClick = onVerifyCode,
                             primary = true,
                             enabled = !verifyBusy,
@@ -1653,7 +1092,7 @@ private fun ActiveAddonCard(
                             modifier = Modifier.weight(1f),
                         )
                         DashboardButton(
-                            text = "Back",
+                            text = stringResource(R.string.addon_back),
                             onClick = onBackToStep1,
                             modifier = Modifier.weight(1f),
                         )
@@ -1662,10 +1101,10 @@ private fun ActiveAddonCard(
                     StatusBox(status2Text, status2Kind)
                 }
                 else -> {
-                    StatusBox("Apple login complete. Generate your addon manifest.", "ok")
+                    StatusBox(stringResource(R.string.addon_generate_now), "ok")
                     Spacer(Modifier.height(12.dp))
                     DashboardButton(
-                        text = "Get addon",
+                        text = stringResource(R.string.addon_get_addon),
                         onClick = onGetAddon,
                         primary = true,
                         enabled = !getAddonBusy,
@@ -1682,8 +1121,6 @@ private fun ActiveAddonCard(
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            HelpLinks(onFaq = null, onContact = onContact)
         }
     }
 }
@@ -1692,40 +1129,40 @@ private fun ActiveAddonCard(
 private fun AccountDetailsCard(state: AddonDashboardState) {
     DashboardCard {
         Text(
-            text = "Account",
+            text = stringResource(R.string.addon_account),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onBackground,
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            text = "Identity, plan and wrapper",
+            text = stringResource(R.string.addon_account_text),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(10.dp))
-        DetailRow("Login", state.loginLabel)
-        DetailRow("Google", state.googleLabel)
-        DetailRow("Email", state.email.ifBlank { "—" })
+        DetailRow(stringResource(R.string.addon_row_login), state.loginLabel)
+        DetailRow("Google", stringResource(state.googleLabel))
+        DetailRow(stringResource(R.string.addon_row_email), state.email.ifBlank { "—" })
         DetailRow(
             "Discord",
             if (state.discordLinked) state.discordId.ifBlank { "—" } else "—",
             mono = true,
         )
-        DetailRow("Plan", state.plan.ifBlank { "—" })
-        DetailRow("Expires", state.expiryText.ifBlank { "—" })
+        DetailRow(stringResource(R.string.addon_row_plan), state.plan.ifBlank { "—" })
+        DetailRow(stringResource(R.string.addon_row_expires), state.expiryText.ifBlank { "—" })
         DetailRow(
-            "Slot",
+            stringResource(R.string.addon_row_slot),
             state.slot?.let { slot ->
                 slot.label.ifBlank { "#${(slot.index + 1).toString().padStart(2, '0')}" }
-            } ?: "pending",
+            } ?: stringResource(R.string.addon_pending),
             mono = true,
         )
         DetailRow(
-            "Wrapper port",
-            state.slot?.let { it.port.toString() } ?: "assigned on first stream",
+            stringResource(R.string.addon_row_port),
+            state.slot?.let { it.port.toString() } ?: stringResource(R.string.addon_port_later),
             mono = true,
         )
-        DetailRow("Apple linked", if (state.appleLinked) "yes" else "no")
+        DetailRow(stringResource(R.string.addon_row_apple), if (state.appleLinked) stringResource(R.string.addon_word_yes) else stringResource(R.string.addon_word_no))
     }
 }
 
@@ -1746,43 +1183,6 @@ private fun DashboardCard(
             .padding(16.dp),
         content = content,
     )
-}
-
-@Composable
-private fun PaymentBox(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-            .padding(14.dp),
-        content = content,
-    )
-}
-
-@Composable
-private fun PaymentNote(text: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
-            .padding(10.dp),
-    ) {
-        Text(
-            text = "PAYMENT NOTE",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 0.8.sp,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
 @Composable
@@ -1954,7 +1354,7 @@ private fun ManifestBox(
             .padding(12.dp),
     ) {
         Text(
-            text = "MANIFEST URL",
+            text = stringResource(R.string.addon_manifest_url),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             letterSpacing = 0.8.sp,
@@ -1963,12 +1363,12 @@ private fun ManifestBox(
         ManifestField(
             value = AppleAddonDashboard.maskManifest(lastManifest),
             onCopy = onCopy,
-            copyLabel = "Copy",
+            copyLabel = stringResource(R.string.addon_copy),
             mono = true,
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Manifest URL is masked. Use Copy to copy the full URL. Treat it like a password.",
+            text = stringResource(R.string.addon_manifest_masked),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -2016,20 +1416,13 @@ private fun ManifestField(
 }
 
 @Composable
-private fun HelpLinks(
-    onFaq: (() -> Unit)?,
-    onContact: () -> Unit,
-) {
+private fun HelpLinks(onFaq: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onFaq != null) {
-            TextButton(onClick = onFaq) { Text("FAQ / fixes") }
-            Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        TextButton(onClick = onContact) { Text("Contact me") }
+        TextButton(onClick = onFaq) { Text(stringResource(R.string.addon_faq)) }
     }
 }
 

@@ -79,11 +79,10 @@ data class Song(    val videoId: String,
      * True for a video upload, and false for a catalogue track.
      *
      * Playback policies use this to decide what they can do with a track:
-     * AutoMix declines a video because there is no beat analysis to plan a
-     * transition from, and a catalogue track has one. A video that has been
-     * converted to its catalogue match is a catalogue track from then on, so
-     * the flag is cleared on the way in — a converted track plays in the mix
-     * like any other music track.
+     * crossfade declines a video, as Apple Music does, and a catalogue track is
+     * a song. A video that has been converted to its catalogue match is a
+     * catalogue track from then on, so the flag is cleared on the way in — a
+     * converted track crossfades like any other music track.
      */
     val isVideoOrigin: Boolean = isVideo,
     /**
@@ -976,6 +975,10 @@ data class DetailPage(
      * header derives its contrast glow from this one.
      */
     val artworkBgColor: String? = null,
+    /** The type colour Apple publishes with the page's moving cover, when it does. */
+    val artworkTextColor: String? = null,
+    /** A chart or a Replay: each song shows its position beside its cover. */
+    val showsPositions: Boolean = false,
     /** Apple's looping motion rendition for this page, when it has one. */
     val motionArtworkUrl: String? = null,
     val motionTallUrl: String? = null,

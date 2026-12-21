@@ -79,6 +79,37 @@ internal fun appleLinkRoute(
     }
 }
 
+/** What a link tapped or shared from outside the app opens. */
+internal sealed interface SharedAppleLink {
+    data class Opens(val target: AppleLinkTarget) : SharedAppleLink
+
+    /** A song's own link names no album, so its name is searched for. */
+    data class Find(val words: String) : SharedAppleLink
+}
+
+/** Like [parseAppleLinkTarget], plus the albums, artists, songs and stations people share. */
+internal fun parseSharedAppleLink(url: String?): SharedAppleLink? {
+    parseAppleLinkTarget(url)?.let { return SharedAppleLink.Opens(it) }
+    val uri = runCatching { URI(url?.trim().orEmpty()) }.getOrNull() ?: return null
+    val host = uri.host?.lowercase()?.removePrefix("geo.") ?: return null
+    if (host != "music.apple.com" && host != "itunes.apple.com") return null
+    val parts = uri.path.orEmpty().split('/').filter { it.isNotEmpty() }
+        .let { if (it.firstOrNull()?.length == 2) it.drop(1) else it }
+    val id = parts.drop(1).lastOrNull()?.removePrefix("id") ?: return null
+    fun page(prefix: String) =
+        id.takeIf(DIGITS::matches)?.let { SharedAppleLink.Opens(AppleLinkTarget.Page(prefix + it)) }
+    return when (parts.first().lowercase()) {
+        "album" -> page(AppleSources.ALBUM_PREFIX)
+        "artist" -> page(AppleSources.ARTIST_PREFIX)
+        "music-video" -> page(AppleSources.MUSIC_VIDEO_PREFIX)
+        "station" -> id.takeIf { it.startsWith("ra.") }
+            ?.let { SharedAppleLink.Opens(AppleLinkTarget.Page(AppleSources.STATION_PREFIX + it)) }
+        "song" -> parts.getOrNull(1)?.takeIf { parts.size > 2 }?.replace('-', ' ')?.trim()
+            ?.takeIf { it.isNotEmpty() }?.let(SharedAppleLink::Find)
+        else -> null
+    }
+}
+
 /** Parses an Apple Music web link into the page this app draws for it. */
 internal fun parseAppleLinkTarget(url: String?): AppleLinkTarget? {
     val raw = url?.trim().orEmpty()

@@ -2,7 +2,8 @@
 <resources>
     <!-- Compose owns all theming; this just gives an edge-to-edge, action-bar-free window. -->
     <style name="Theme.BitChord" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="android:windowBackground">@android:color/black</item>
+        <!-- White by day; values-night has black. Seen until the first frame is drawn. -->
+        <item name="android:windowBackground">@android:color/white</item>
     </style>
 
     <!--

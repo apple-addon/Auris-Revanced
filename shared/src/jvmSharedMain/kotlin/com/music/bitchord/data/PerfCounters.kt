@@ -29,7 +29,7 @@ object PerfCounters {
         /** A box-blur pass over a cover, still or live. */
         BLUR_PASS,
 
-        /** A pass of the Automix analyser over a track's audio. */
+        /** A decode of a track's audio for the version aligner. */
         ANALYSER_PASS,
 
         /**
@@ -43,7 +43,7 @@ object PerfCounters {
         RESOLVE,
 
         /**
-         * A track prepared for the Automix to play next.
+         * A track prepared to play next.
          *
          * Each one is a resolution of its own and can hold a player, a decoder
          * and an artwork bitmap, so the count is the honest measure of how

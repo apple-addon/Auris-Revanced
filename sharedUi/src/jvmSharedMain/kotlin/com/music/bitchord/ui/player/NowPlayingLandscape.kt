@@ -100,8 +100,6 @@ internal fun LandscapeNowPlaying(
     onOpenArtist: (browseId: String?, name: String) -> Unit,
     lyrics: List<LyricLine>?,
     lyricsUnavailable: Boolean,
-    automixPanelOpen: Boolean,
-    onAutomixPanelOpenChange: (Boolean) -> Unit,
     playerHaze: HazeState,
     overlays: PlayerOverlayState,
     controlsLocked: Boolean,
@@ -158,7 +156,6 @@ internal fun LandscapeNowPlaying(
         label = "landscapeArtworkScale",
     )
     val versionAligning by PlayerSettings.versionAlignmentInProgress.collectAsStateWithLifecycle()
-    val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
     val panelOpen = panels.lyricsOpen || panels.queueOpen
 
     // Where the sleeve is drawn this frame on its way to or from the mini
@@ -292,8 +289,6 @@ internal fun LandscapeNowPlaying(
                     // The stats belong to the player, not to the sleeve, so
                     // they leave it along with the rest of the player.
                     SleeveNerdStats(
-                        song = song,
-                        isPlaying = isPlaying,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(horizontal = 10.dp, vertical = 8.dp)
@@ -345,13 +340,6 @@ internal fun LandscapeNowPlaying(
                             durationMs = durationMs,
                             loading = versionAligning || audioVersionSwitching,
                             mixing = mixing() && !scrub.scrubbing,
-                            transitionWindow = transitionWindow
-                                ?.takeIf { !scrub.scrubbing && it.end > it.start }
-                                ?.let { it.start..it.end },
-                            transitionWindowInflated = automixPanelOpen,
-                            onTransitionWindowLongPress = {
-                                onAutomixPanelOpenChange(true)
-                            },
                             onScrub = onScrub,
                             onScrubFinished = onScrubFinished,
                         ) {

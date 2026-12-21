@@ -20,7 +20,7 @@ import kotlin.jvm.JvmName
  */
 @JvmName("songsWithoutBlockedArtists")
 fun List<Song>.withoutBlockedArtists(): List<Song> =
-    if (AppSettings.blockedArtists.value.isEmpty() && !AppSettings.blockAiMusic.value) this
+    if (AppSettings.blockedArtists.value.isEmpty()) this
     else filterNot(AppSettings::isSongBlocked)
 
 fun UiState<List<Song>>.withoutBlockedArtists(): UiState<List<Song>> = when (this) {
@@ -30,14 +30,14 @@ fun UiState<List<Song>>.withoutBlockedArtists(): UiState<List<Song>> = when (thi
 
 /** A shelf with hidden acts removed; null when nothing is left to show. */
 fun HomeShelf.withoutBlockedArtists(): HomeShelf? {
-    if (AppSettings.blockedArtists.value.isEmpty() && !AppSettings.blockAiMusic.value) return this
+    if (AppSettings.blockedArtists.value.isEmpty()) return this
     val kept = items.filterNot { it.isBlockedArtistItem() }
     return if (kept.isEmpty()) null else copy(items = kept)
 }
 
 @JvmName("shelvesWithoutBlockedArtists")
 fun List<HomeShelf>.withoutBlockedArtists(): List<HomeShelf> =
-    if (AppSettings.blockedArtists.value.isEmpty() && !AppSettings.blockAiMusic.value) this
+    if (AppSettings.blockedArtists.value.isEmpty()) this
     else mapNotNull { it.withoutBlockedArtists() }
 
 /**
@@ -49,17 +49,14 @@ fun List<HomeShelf>.withoutBlockedArtists(): List<HomeShelf> =
  * matched by the credit YouTube prints on the card.
  */
 fun ShelfItem.isBlockedArtistItem(): Boolean {
-    val strictAi = AppSettings.blockAiMusic.value
-    if (AppSettings.blockedArtists.value.isEmpty() && !strictAi) return false
+    if (AppSettings.blockedArtists.value.isEmpty()) return false
     val channelId = browseId?.takeIf { it.startsWith("UC") }
     val artist = subtitle.artistFromSubtitle()
     if (AppSettings.isArtistBlocked(channelId, artist)) return true
-    if (strictAi && AppSettings.isArtistAi(channelId, artist)) return true
     // A song card whose linked track is by a hidden act, when the card carries
     // the channel id rather than a name.
     if (videoId != null) return false
-    if (AppSettings.isArtistBlocked(channelId, title)) return true
-    return strictAi && AppSettings.isArtistAi(channelId, title)
+    return AppSettings.isArtistBlocked(channelId, title)
 }
 
 fun SearchResult.isBlockedArtistResult(): Boolean = when (this) {
@@ -70,13 +67,12 @@ fun SearchResult.isBlockedArtistResult(): Boolean = when (this) {
 
 fun BrowseItem.isBlockedArtist(): Boolean {
     if (type != BrowseType.ARTIST) return false
-    if (AppSettings.isArtistBlocked(browseId, title)) return true
-    return AppSettings.blockAiMusic.value && AppSettings.isArtistAi(browseId, title)
+    return AppSettings.isArtistBlocked(browseId, title)
 }
 
 @JvmName("searchResultsWithoutBlockedArtists")
 fun List<SearchResult>.withoutBlockedArtists(): List<SearchResult> =
-    if (AppSettings.blockedArtists.value.isEmpty() && !AppSettings.blockAiMusic.value) this
+    if (AppSettings.blockedArtists.value.isEmpty()) this
     else filterNot(SearchResult::isBlockedArtistResult)
 
 private fun String.artistFromSubtitle(): String =

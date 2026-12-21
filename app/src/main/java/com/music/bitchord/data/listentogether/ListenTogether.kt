@@ -654,9 +654,6 @@ object ListenTogether {
         return ProbeResult(isOnline = isOnline, latencyMs = if (isOnline) elapsed.coerceAtLeast(0L) else 0L)
     }
 
-    private suspend fun probeHealth(baseUrl: String): Boolean =
-        probeHealthWithLatency(baseUrl, HEALTH_TIMEOUT_MS).isOnline
-
     data class HealthResolution(
         val resolvedServer: String,
         val health: Health,
@@ -771,9 +768,6 @@ object ListenTogether {
         job.start()
         return job.await()
     }
-
-    /** Whether this device has an account it can jam as. */
-    fun canJoin(): Boolean = identity() != null
 
     fun nickname(): String = prefs.getString(KEY_NICKNAME, null).orEmpty()
 
@@ -1796,5 +1790,4 @@ object ListenTogether {
     private const val PING_BACKGROUND_INTERVAL_MS = 30_000L
 
     private const val REPORT_INTERVAL_MS = 10_000L
-    private const val HEALTH_TIMEOUT_MS = 45_000L
 }

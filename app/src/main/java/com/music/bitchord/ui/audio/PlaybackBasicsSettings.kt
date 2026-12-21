@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.data.settings.withinPlan
 import com.music.bitchord.ui.screens.audioQualityLabel
 
 /**
@@ -29,6 +30,8 @@ internal fun PlaybackBasicsSettings(
     val autoUpgrade by AppSettings.effectiveAutoUpgradeLocalStorage.collectAsStateWithLifecycle()
     val wifiQuality by AppSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
+    // Read here so the labels follow a change of plan.
+    com.music.bitchord.data.apple.PlanGate.access.collectAsStateWithLifecycle().value
     val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
 
     com.music.bitchord.ui.screens.SettingsGroup(header = "Streaming") {
@@ -36,7 +39,7 @@ internal fun PlaybackBasicsSettings(
             icon = Icons.Rounded.Wifi,
             title = stringResource(R.string.on_wifi),
             badge = stringResource(R.string.in_use).takeIf { metered == false },
-            value = wifiQuality.audioQualityLabel(),
+            value = wifiQuality.withinPlan().audioQualityLabel(),
             onClick = { onPickQuality(com.music.bitchord.ui.screens.QualityTarget.WIFI) },
         )
         com.music.bitchord.ui.screens.RowDivider()
@@ -44,7 +47,7 @@ internal fun PlaybackBasicsSettings(
             icon = Icons.Rounded.SignalCellularAlt,
             title = stringResource(R.string.on_mobile_data),
             badge = stringResource(R.string.in_use).takeIf { metered == true },
-            value = cellularQuality.audioQualityLabel(),
+            value = cellularQuality.withinPlan().audioQualityLabel(),
             onClick = { onPickQuality(com.music.bitchord.ui.screens.QualityTarget.CELLULAR) },
         )
         com.music.bitchord.ui.screens.RowDivider()

@@ -661,6 +661,7 @@ private fun ChoiceRow(
 fun AlertScaffold(
     hazeState: HazeState,
     onDismiss: () -> Unit,
+    scrim: Color = SCRIM_COLOR,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -669,7 +670,7 @@ fun AlertScaffold(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SCRIM_COLOR)
+            .background(scrim)
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },

@@ -1,5 +1,7 @@
 package com.music.bitchord.playback
 
+import com.music.bitchord.data.apple.parseSharedAppleLink
+import com.music.bitchord.data.apple.SharedAppleLink
 import android.app.SearchManager
 import android.content.Intent
 import android.net.Uri
@@ -25,6 +27,9 @@ sealed interface LinkRequest {
      * show you.
      */
     data class Search(val query: String, val play: Boolean) : LinkRequest
+
+    /** A page of Apple Music, by its web address. */
+    data class Apple(val url: String) : LinkRequest
 
     /** "Play music", with nothing said about what. */
     data object Resume : LinkRequest
@@ -107,6 +112,13 @@ object MusicLink {
      */
     fun parse(uri: Uri): LinkRequest? {
         val host = uri.host?.lowercase()?.removePrefix("www.") ?: return null
+        if (host.endsWith("music.apple.com") || host == "itunes.apple.com") {
+            return when (val link = parseSharedAppleLink(uri.toString())) {
+                is SharedAppleLink.Opens -> LinkRequest.Apple(uri.toString())
+                is SharedAppleLink.Find -> LinkRequest.Search(link.words, play = false)
+                null -> null
+            }
+        }
         val segments = uri.pathSegments.orEmpty()
         if (host == "youtu.be") {
             return segments.firstOrNull()?.let(::track)

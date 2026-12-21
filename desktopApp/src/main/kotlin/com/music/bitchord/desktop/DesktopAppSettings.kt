@@ -4,7 +4,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.music.bitchord.data.settings.AutomixPerformanceMode
+import com.music.bitchord.data.settings.CrossfadeMode
+import com.music.bitchord.playback.AppleCrossfade
 
 /**
  * The listener's saved preferences, as the app window reads and edits them.
@@ -20,10 +21,20 @@ internal class DesktopAppSettings(persistence: DesktopPersistence) {
     var autoplay by mutableStateOf(persistence.boolean("autoplay", true))
     var dontRepeatSuggestions by mutableStateOf(persistence.boolean(KEY_DONT_REPEAT_SUGGESTIONS, false))
     var filterNonMusicAudio by mutableStateOf(persistence.boolean(DesktopLocalMusic.KEY_FILTER_NON_MUSIC_AUDIO, false))
-    var automix by mutableStateOf(persistence.boolean("automix", false))
-    var automixPerformance by mutableStateOf(
-        runCatching { AutomixPerformanceMode.valueOf(persistence.string("automix_performance", "BALANCED")) }
-            .getOrDefault(AutomixPerformanceMode.BALANCED),
+    /**
+     * Apple Music's Crossfade. Before the setting existed: Automix on becomes Automatic, a length
+     * becomes Manual, a slider set to 0 stays Off, and a fresh install gets Apple's default.
+     */
+    var crossfadeMode by mutableStateOf(
+        runCatching { CrossfadeMode.valueOf(persistence.string("crossfade_mode", "")) }.getOrNull()
+            ?: persistence.string("crossfade_seconds", "").let { saved ->
+                when {
+                    persistence.boolean("automix", false) -> CrossfadeMode.AUTOMATIC
+                    (saved.toIntOrNull() ?: 0) > 0 -> CrossfadeMode.MANUAL
+                    saved.isNotEmpty() -> CrossfadeMode.OFF
+                    else -> CrossfadeMode.AUTOMATIC
+                }
+            },
     )
     var shuffle by mutableStateOf(persistence.boolean("shuffle", false))
     var repeatMode by mutableStateOf(
@@ -32,7 +43,11 @@ internal class DesktopAppSettings(persistence: DesktopPersistence) {
     )
     var playbackSpeed by mutableStateOf(persistence.string("playback_speed", "1.0").toFloatOrNull() ?: 1.0f)
     var volume by mutableStateOf(persistence.string("volume", "1.0").toFloatOrNull()?.coerceIn(0.0f, 1.0f) ?: 1.0f)
-    var crossfadeSeconds by mutableStateOf(persistence.string("crossfade_seconds", "0").toIntOrNull()?.coerceIn(0, 12) ?: 0)
+    var crossfadeSeconds by mutableStateOf(
+        persistence.string("crossfade_seconds", "").toIntOrNull()?.takeIf { it > 0 }
+            ?.coerceIn(AppleCrossfade.MIN_SECONDS, AppleCrossfade.MAX_SECONDS)
+            ?: AppleCrossfade.DEFAULT_SECONDS,
+    )
     var downloadQuality by mutableStateOf(persistence.string("download_quality", "LOSSLESS"))
     var trayIconEnabled by mutableStateOf(persistence.boolean("tray_icon", true))
     var closeToTray by mutableStateOf(persistence.boolean("close_to_tray", true))

@@ -97,6 +97,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.DialogProperties
 import com.music.bitchord.playback.audio.EffectsCompare
+import com.music.bitchord.ui.audio.audioText
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -188,7 +189,7 @@ fun PawsEqScreen(
             ) {
                 PawsHeader(
                     title = page.label,
-                    status = if (comparing) "Effects off · release to return" else pawsStatusLine(model, processing, locked),
+                    status = if (comparing) audioText(audioText("Effects off · release to return")) else pawsStatusLine(model, processing, locked) { audioText(context, it) },
                     canUndo = history.canUndo && !locked,
                     canCompare = processing == PowerampProcessingState.LIVE,
                     comparing = comparing,
@@ -255,7 +256,7 @@ private fun PawsHeader(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                title,
+                audioText(title),
                 style = PawsLabel.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -271,8 +272,9 @@ private fun PawsHeader(
             )
         }
         PawsHeaderButton(enabled = canUndo, onClick = onUndo) {
-            Icon(Icons.AutoMirrored.Rounded.Undo, "Undo", tint = Color.White, modifier = Modifier.size(20.dp))
+            Icon(Icons.AutoMirrored.Rounded.Undo, audioText("Undo"), tint = Color.White, modifier = Modifier.size(20.dp))
         }
+        val compareLabel = audioText("Hold to hear without effects")
         val latestCompare by androidx.compose.runtime.rememberUpdatedState(onCompare)
         Box(
             Modifier
@@ -280,7 +282,7 @@ private fun PawsHeader(
                 .graphicsLayer { alpha = if (canCompare) 1f else 0.35f }
                 .clip(CircleShape)
                 .background(if (comparing) PawsColors.Green.copy(alpha = 0.22f) else PawsColors.Bar)
-                .semantics { contentDescription = "Hold to hear without effects" }
+                .semantics { contentDescription = compareLabel }
                 .pointerInput(canCompare) {
                     if (!canCompare) return@pointerInput
                     detectTapGestures(onPress = {
@@ -295,7 +297,7 @@ private fun PawsHeader(
             contentAlignment = Alignment.Center,
         ) { Text("A/B", style = PawsLabel) }
         PawsHeaderButton(enabled = true, onClick = onClose) {
-            Icon(Icons.Rounded.Close, "Close", tint = Color.White, modifier = Modifier.size(20.dp))
+            Icon(Icons.Rounded.Close, audioText("Close"), tint = Color.White, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -345,7 +347,7 @@ private fun PawsTabBar(page: PowerampEqPage, onPage: (PowerampEqPage) -> Unit) {
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    pawsTabName(entry),
+                    audioText(pawsTabName(entry)),
                     style = PawsValue.copy(
                         fontSize = 11.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
@@ -476,7 +478,7 @@ private fun ColumnScope.PawsEqualizerPage(
                             // From 0 dB, so only a boost or a cut draws a line.
                             fillStart = 0.5f,
                             enabled = eqOn,
-                            description = "${pawsFrequencyLabel(band.frequencyHz)} band",
+                            description = audioText("%1\$s band", pawsFrequencyLabel(band.frequencyHz)),
                             onLongPress = { editing = PawsEdit.Gain(index) },
                         )
                         PawsCaption(
@@ -556,10 +558,10 @@ private fun ColumnScope.PawsEqualizerPage(
                         ) {
                             Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Add Band", style = PawsLabel.copy(fontSize = 15.sp))
+                            Text(audioText("Add Band"), style = PawsLabel.copy(fontSize = 15.sp))
                         }
                         Spacer(Modifier.height(14.dp))
-                        Text("Long press value to edit", style = PawsValue.copy(fontSize = 12.sp))
+                        Text(audioText("Long press value to edit"), style = PawsValue.copy(fontSize = 12.sp))
                     }
                 }
             }
@@ -585,7 +587,7 @@ private fun ColumnScope.PawsEqualizerPage(
                     .background(PawsColors.Bar)
                     .clickable { menuOpen = true },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.MoreVert, "More", tint = Color.White, modifier = Modifier.size(20.dp)) }
+            ) { Icon(Icons.Rounded.MoreVert, audioText("More"), tint = Color.White, modifier = Modifier.size(20.dp)) }
             PawsEqMenu(
                 expanded = menuOpen,
                 locked = locked,
@@ -676,20 +678,28 @@ internal fun pawsAddParametricBand(state: PowerampEqState): PowerampEqState {
     )
 }
 
-internal fun pawsStatusLine(state: PowerampEqState, processing: PowerampProcessingState, locked: Boolean): String {
-    if (processing == PowerampProcessingState.SAVED_ONLY) return "Bit Perfect · effects bypassed"
-    if (processing == PowerampProcessingState.UNAVAILABLE) return "Saved only · EQ not in the audio path"
+internal fun pawsStatusLine(
+    state: PowerampEqState,
+    processing: PowerampProcessingState,
+    locked: Boolean,
+    text: (String) -> String = { it },
+): String {
+    if (processing == PowerampProcessingState.SAVED_ONLY) return text("Bit Perfect · effects bypassed")
+    if (processing == PowerampProcessingState.UNAVAILABLE) return text("Saved only · EQ not in the audio path")
     val parts = buildList {
-        if (state.equEnabled) add("${state.bands.size}-band " + (if (state.parametricMode) "parametric" else "EQ"))
-        if (state.toneEnabled) add("Tone")
-        if (state.limiterEnabled) add("Limiter")
-        if (state.reverb.enabled) add("Reverb")
-        if (state.tempo != 1f) add("Tempo")
-        if (state.monoEnabled) add("Mono")
-        if (locked) add("Locked")
-        if (processing == PowerampProcessingState.ARMED) add("Ready")
+        if (state.equEnabled) {
+            val bands = text(if (state.parametricMode) "%1\$s-band parametric" else "%1\$s-band EQ")
+            add(bands.replace("%1\$s", state.bands.size.toString()))
+        }
+        if (state.toneEnabled) add(text("Tone"))
+        if (state.limiterEnabled) add(text("Limiter"))
+        if (state.reverb.enabled) add(text("Reverb"))
+        if (state.tempo != 1f) add(text("Tempo"))
+        if (state.monoEnabled) add(text("Mono"))
+        if (locked) add(text("Locked"))
+        if (processing == PowerampProcessingState.ARMED) add(text("Ready"))
     }
-    return if (parts.isEmpty()) "Effects off" else parts.joinToString(" · ")
+    return if (parts.isEmpty()) text("Effects off") else parts.joinToString(" · ")
 }
 
 @Composable
@@ -709,7 +719,7 @@ private fun PawsEqMenu(
         @Composable
         fun item(label: String, check: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
             DropdownMenuItem(
-                text = { Text(label, color = if (enabled) Color.White else PawsColors.TextOff, fontWeight = FontWeight.SemiBold) },
+                text = { Text(audioText(label), color = if (enabled) Color.White else PawsColors.TextOff, fontWeight = FontWeight.SemiBold) },
                 trailingIcon = if (check) ({ Icon(Icons.Rounded.Check, null, tint = Color.White) }) else null,
                 enabled = enabled,
                 onClick = { onDismiss(); onClick() },
@@ -1063,7 +1073,7 @@ private fun PawsBandCard(
                 PowerampFilterShape.entries.forEach { shape ->
                     DropdownMenuItem(
                         leadingIcon = { PawsShapeIcon(shape) },
-                        text = { Text(shape.label, color = Color.White) },
+                        text = { Text(audioText(shape.label), color = Color.White) },
                         trailingIcon = if (shape == band.shape) ({ Icon(Icons.Rounded.Check, null, tint = Color.White) }) else null,
                         onClick = { shapeMenu = false; onBand { it.copy(shape = shape) } },
                     )
@@ -1080,7 +1090,7 @@ private fun PawsBandCard(
             default = 1f,
             curve = PAWS_Q_CURVE,
             enabled = live,
-            description = "Band ${index + 1} Q",
+            description = audioText("Band %1\$s Q", index + 1),
             valueText = String.format(Locale.US, "%.2f", band.q),
             onLongPress = { onEdit(PawsEdit.Q(index)) },
         )
@@ -1095,7 +1105,7 @@ private fun PawsBandCard(
             default = 1000f,
             curve = PAWS_FREQUENCY_CURVE,
             enabled = live,
-            description = "Band ${index + 1} frequency",
+            description = audioText("Band %1\$s frequency", index + 1),
             valueText = pawsFrequencyValue(band.frequencyHz),
             onLongPress = { onEdit(PawsEdit.Frequency(index)) },
         )
@@ -1125,7 +1135,7 @@ private fun PawsBandCard(
                                 onValueChange = { v -> onBand { it.copy(gainDb = v) } },
                                 modifier = Modifier.weight(1f).width(46.dp),
                                 enabled = live,
-                                description = "Band ${index + 1} gain",
+                                description = audioText("Band %1\$s gain", index + 1),
                                 onLongPress = { onEdit(PawsEdit.Gain(index)) },
                             )
                             PawsTag("Gain", pawsDb(band.gainDb), onLongPress = { onEdit(PawsEdit.Gain(index)) })
@@ -1171,7 +1181,7 @@ private fun PawsBandCard(
                                 .clip(CircleShape)
                                 .clickable(enabled = on, onClick = onClick),
                             contentAlignment = Alignment.Center,
-                        ) { Icon(icon, label, tint = if (on) ink else ink.copy(alpha = 0.3f), modifier = Modifier.size(21.dp)) }
+                        ) { Icon(icon, audioText(label), tint = if (on) ink else ink.copy(alpha = 0.3f), modifier = Modifier.size(21.dp)) }
                     }
                     tool(Icons.Rounded.PowerSettingsNew, if (band.enabled) "Turn band off" else "Turn band on", enabled && !band.locked) {
                         onBand { it.copy(enabled = !it.enabled) }
@@ -1242,7 +1252,7 @@ private fun PawsEditDialog(
             onStateChange(PowerampEqReducer.setTreble(state, it / 100f))
         }
         is PawsEdit.Gain -> band(edit.index)?.let { b ->
-            PawsValueDialog("Gain (dB)", pawsDb(b.gainDb), "−${maxDb.toInt()} to +${maxDb.toInt()} dB", onDismiss) { v ->
+            PawsValueDialog("Gain (dB)", pawsDb(b.gainDb), audioText("−%1\$s to +%2\$s dB", maxDb.toInt(), maxDb.toInt()), onDismiss) { v ->
                 setBand(edit.index) { it.copy(gainDb = v) }
             }
         }
@@ -1508,11 +1518,11 @@ internal fun PawsNameDialog(title: String, initial: String, onDismiss: () -> Uni
         onDismissRequest = onDismiss,
         containerColor = Color(0xFF1E1E1E),
         titleContentColor = Color.White,
-        title = { Text(title) },
-        text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Name") }) },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text(audioText(title)) },
+        text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text(audioText("Name")) }) },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(audioText("Cancel")) } },
         confirmButton = {
-            TextButton(enabled = name.isNotBlank(), onClick = { onName(name.trim()); onDismiss() }) { Text("Save") }
+            TextButton(enabled = name.isNotBlank(), onClick = { onName(name.trim()); onDismiss() }) { Text(audioText("Save")) }
         },
     )
 }
@@ -1540,19 +1550,19 @@ private fun ColumnScope.PawsMsebPage(
             Box(Modifier.weight(1f)) {
                 PawsOutlinePill(model.presetName.ifBlank { "Custom" }, { menu = true }, Modifier.fillMaxWidth(), enabled = !locked)
                 DropdownMenu(menu, { menu = false }, containerColor = Color(0xFF262626)) {
-                    DropdownMenuItem(text = { Text("Neutral", color = Color.White) }, onClick = {
+                    DropdownMenuItem(text = { Text(audioText("Neutral"), color = Color.White) }, onClick = {
                         menu = false; onChange(MsebState(enabled = model.enabled, presetName = "Neutral", range = model.range))
                     })
-                    DropdownMenuItem(text = { Text("Save", color = Color.White) }, onClick = { menu = false; onAction(HiByPresetAction.SAVE) })
-                    DropdownMenuItem(text = { Text("Import", color = Color.White) }, onClick = { menu = false; onAction(HiByPresetAction.IMPORT) })
-                    DropdownMenuItem(text = { Text("Share", color = Color.White) }, onClick = { menu = false; onAction(HiByPresetAction.SHARE) })
+                    DropdownMenuItem(text = { Text(audioText("Save"), color = Color.White) }, onClick = { menu = false; onAction(HiByPresetAction.SAVE) })
+                    DropdownMenuItem(text = { Text(audioText("Import"), color = Color.White) }, onClick = { menu = false; onAction(HiByPresetAction.IMPORT) })
+                    DropdownMenuItem(text = { Text(audioText("Share"), color = Color.White) }, onClick = { menu = false; onAction(HiByPresetAction.SHARE) })
                 }
             }
             Spacer(Modifier.width(8.dp))
             PawsOutlinePill("Reset", { onChange(MsebReducer.reset(model)) }, enabled = !locked)
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Range", style = PawsValue)
+            Text(audioText("Range"), style = PawsValue)
             MsebReducer.SLIDE_RANGES.forEach { option ->
                 val selected = MsebReducer.rangeLimit(model.range) == option.limit
                 PawsTogglePill(option.label, selected, { onChange(MsebReducer.setRange(model, MsebReducer.preferenceFor(option))) }, Modifier.weight(1f), width = 64.dp, enabled = !locked)
@@ -1599,7 +1609,7 @@ private fun ColumnScope.PawsMsebPage(
                 onChange(MsebReducer.setPreamp(model, it))
             }
         } else {
-            PawsValueDialog(MsebControl.entries[index].label, model.values[index].roundToInt().toString(), "−${limit.toInt()} to +${limit.toInt()}", { editing = null }) {
+            PawsValueDialog(MsebControl.entries[index].label, model.values[index].roundToInt().toString(), audioText("−%1\$s to +%2\$s", limit.toInt(), limit.toInt()), { editing = null }) {
                 onChange(MsebReducer.setValue(model, index, it))
             }
         }
@@ -1629,7 +1639,7 @@ private fun PawsHSliderRow(
             Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures(onLongPress = { onLongPress() }) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, style = PawsLabel, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(audioText(label), style = PawsLabel, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(valueText, style = PawsValue)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1751,7 +1761,7 @@ internal fun PawsPresetPopup(
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
                     modifier = Modifier.weight(1f),
                     decorationBox = { inner ->
-                        if (query.isEmpty()) Text("Search", style = PawsValue.copy(fontSize = 16.sp))
+                        if (query.isEmpty()) Text(audioText("Search"), style = PawsValue.copy(fontSize = 16.sp))
                         inner()
                     },
                 )
@@ -1787,14 +1797,14 @@ internal fun PawsPresetPopup(
                             .padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(if (reset) "× Reset filters" else chip.label, style = PawsLabel.copy(fontSize = 13.sp))
+                        Text(if (reset) "× " + audioText("Reset filters") else audioText(chip.label), style = PawsLabel.copy(fontSize = 13.sp))
                     }
                 }
             }
             androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth()) {
                 groups.forEach { group ->
                     item(key = "h_${group.title}") {
-                        Text(group.title, style = PawsValue.copy(fontSize = 13.sp), modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+                        Text(audioText(group.title), style = PawsValue.copy(fontSize = 13.sp), modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
                     }
                     items(group.presets, key = { "${group.title}:${it.id}" }) { preset ->
                         PawsPresetRow(
@@ -1864,18 +1874,18 @@ private fun PawsPresetRow(
             Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f)) {
                 Text(preset.name, style = PawsLabel.copy(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                (preset.subtitle ?: preset.deviceName)?.let {
+                (preset.subtitle?.let { text -> audioText(text) } ?: preset.deviceName)?.let {
                     Text(it, style = PawsValue.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (selected) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
         DropdownMenu(menu, { menu = false }, containerColor = Color(0xFF303030)) {
-            DropdownMenuItem(text = { Text("Apply", color = Color.White) }, onClick = { menu = false; onSelect() })
-            DropdownMenuItem(text = { Text("Share", color = Color.White) }, onClick = { menu = false; onAction(ReferencePresetAction.SHARE) })
+            DropdownMenuItem(text = { Text(audioText("Apply"), color = Color.White) }, onClick = { menu = false; onSelect() })
+            DropdownMenuItem(text = { Text(audioText("Share"), color = Color.White) }, onClick = { menu = false; onAction(ReferencePresetAction.SHARE) })
             if (user) {
-                DropdownMenuItem(text = { Text("Rename", color = Color.White) }, onClick = { menu = false; onAction(ReferencePresetAction.RENAME) })
-                DropdownMenuItem(text = { Text("Delete", color = Color.White) }, onClick = { menu = false; onAction(ReferencePresetAction.DELETE) })
+                DropdownMenuItem(text = { Text(audioText("Rename"), color = Color.White) }, onClick = { menu = false; onAction(ReferencePresetAction.RENAME) })
+                DropdownMenuItem(text = { Text(audioText("Delete"), color = Color.White) }, onClick = { menu = false; onAction(ReferencePresetAction.DELETE) })
             }
         }
     }

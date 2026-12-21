@@ -111,14 +111,21 @@ fun AppleLibraryScreen(
     title: String? = null,
     pins: List<ShelfItem> = emptyList(),
     supportedCollections: Set<String> = setOf("playlists", "artists", "albums", "songs"),
+    hiddenCategories: Set<String> = emptySet(),
     query: String = "",
     onQueryChange: (String) -> Unit = {},
     onPinClick: (ShelfItem) -> Unit = onItemClick,
     onPinLongPress: ((ShelfItem) -> Unit)? = onItemLongPress,
     onEdit: (() -> Unit)? = null,
     onSeeAllRecentlyAdded: (() -> Unit)? = null,
+    /** Only these rows, by id: offline mode shows what is on the phone and nothing else. */
+    onlyCategories: Set<String>? = null,
+    /** The grid's heading when it is not Apple's Recently Added. */
+    gridTitle: String? = null,
 ) {
     val categories = rememberLibraryCategories(supportedCollections, pins.isNotEmpty())
+        .filter { it.id !in hiddenCategories }
+        .filter { onlyCategories == null || it.id in onlyCategories }
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -189,7 +196,7 @@ fun AppleLibraryScreen(
                     if (visible.isNotEmpty()) {
                         item(key = "apple-library:recent-header") {
                             AppleSectionHeader(
-                                title = stringResource(Res.string.apple_recently_added),
+                                title = gridTitle ?: stringResource(Res.string.apple_recently_added),
                             )
                         }
                         itemsIndexed(

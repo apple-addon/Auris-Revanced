@@ -96,8 +96,7 @@ suspend fun renderReplayPoster(
         if (page == null) {
             y = drawTotals(canvas, context, type, summary, y)
             y = drawColumns(canvas, context, type, songs, artists, covers, y)
-            y = drawAlbums(canvas, context, type, albums, covers, y)
-            drawGenres(canvas, context, type, summary, y)
+            drawAlbums(canvas, context, type, albums, covers, y)
         } else {
             y = drawRuns(canvas, type, summary.storyHeadline(context, page), MARGIN, y, CONTENT_W)
             drawCard(canvas, context, type, summary, page, covers, y + 56f)
@@ -136,7 +135,6 @@ private fun drawCard(
             drawLeaderboard(canvas, context, type, summary.artistRows(CARD_ROWS), covers, top, true)
         ReplayStoryPage.ALBUMS ->
             drawLeaderboard(canvas, context, type, summary.albumRows(CARD_ROWS), covers, top, false)
-        ReplayStoryPage.GENRES -> drawBigList(canvas, context, type, summary.genreRows(CARD_ROWS), top)
         ReplayStoryPage.HABITS -> drawHabits(canvas, context, type, summary, top)
         ReplayStoryPage.SUMMARY -> drawRecap(canvas, context, type, summary, top)
     }
@@ -200,23 +198,6 @@ private fun drawLeaderboard(
     }
 }
 
-/** The genre card: one word, big, then the rest as a ranked list. */
-private fun drawBigList(canvas: Canvas, context: Context, type: Fonts, rows: List<ReplayRow>, top: Float) {
-    val lead = rows.firstOrNull() ?: return
-    val word = type.heading(150f, Color.WHITE)
-    canvas.drawText(ellipsised(lead.title, word, CONTENT_W), MARGIN, top + 120f, word)
-    canvas.drawText(formatListening(context, lead.ms), MARGIN, top + 186f, type.body(46f, 0x99FFFFFF.toInt()))
-
-    var y = top + 300f
-    rows.drop(1).forEach { row ->
-        canvas.drawText(row.rank.toString(), MARGIN, y, type.heading(48f, 0x73FFFFFF))
-        val name = type.body(52f, Color.WHITE, bold = true)
-        canvas.drawText(row.title, MARGIN + 80f, y, name)
-        val stat = type.body(38f, 0x80FFFFFF.toInt()).apply { textAlign = Paint.Align.RIGHT }
-        canvas.drawText(formatListening(context, row.ms), POSTER_W - MARGIN, y, stat)
-        y += 106f
-    }
-}
 
 private fun drawHabits(canvas: Canvas, context: Context, type: Fonts, summary: ReplaySummary, top: Float) {
     var y = top + 40f
@@ -251,7 +232,6 @@ private fun drawRecap(canvas: Canvas, context: Context, type: Fonts, summary: Re
     summary.songs.firstOrNull()?.let { line(context.getString(R.string.top_song), it.song.title) }
     summary.artists.firstOrNull()?.let { line(context.getString(R.string.top_artist), it.title) }
     summary.albums.firstOrNull()?.let { line(context.getString(R.string.top_album), it.title) }
-    summary.genres.firstOrNull()?.let { line(context.getString(R.string.top_genre), it.title) }
 }
 
 /** The scatter of covers the opening cards are built around. */
@@ -562,27 +542,6 @@ private fun drawAlbums(
     return y + size + 130f
 }
 
-private fun drawGenres(canvas: Canvas, context: Context, type: Fonts, summary: ReplaySummary, top: Float) {
-    val genres = summary.genreRows(POSTER_GENRES)
-    if (genres.isEmpty()) return
-    canvas.drawText(
-        context.getString(R.string.top_genres).uppercase(context.resources.configuration.locales[0]),
-        MARGIN,
-        top,
-        type.label(28f, 0xB3FFFFFF.toInt(), tracking = 0.16f),
-    )
-    val paint = type.body(32f, Color.WHITE, bold = true)
-    val chip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x26FFFFFF }
-    var x = MARGIN
-    val y = top + 44f
-    genres.forEach { genre ->
-        val width = paint.measureText(genre.title) + 44f
-        if (x + width > POSTER_W - MARGIN) return
-        canvas.drawRoundRect(RectF(x, y, x + width, y + 62f), 31f, 31f, chip)
-        canvas.drawText(genre.title, x + 22f, y + 42f, paint)
-        x += width + 14f
-    }
-}
 
 private fun drawFooter(canvas: Canvas, context: Context, type: Fonts) {
     canvas.drawText(
@@ -792,4 +751,3 @@ private const val ACCENT = 0xFFFA2D48.toInt()
 
 private const val POSTER_ROWS = 5
 private const val POSTER_ALBUMS = 3
-private const val POSTER_GENRES = 4

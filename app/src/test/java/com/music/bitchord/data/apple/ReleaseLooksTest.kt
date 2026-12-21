@@ -47,6 +47,21 @@ class ReleaseLooksTest {
     }
 
     @Test
+    fun `a card's other clip is not the page's`() {
+        val page = "https://x/page/1200x1600bb.jpg"
+        val other = look(hero = page, editorial = true, tall = "https://x/card.m3u8", tallPreview = "https://x/card/1000x1000bb.jpg")
+        assertEquals(page, other.heroUrl)
+        assertEquals(null, other.motionTallUrl)
+        // A card that moves, and a page that has only its square cover.
+        val square = look(hero = page, tall = "https://x/card.m3u8", tallPreview = "https://x/card/1000x1000bb.jpg")
+        assertEquals(page, square.heroUrl)
+        assertFalse(square.heroIsEditorial)
+        assertEquals(null, square.motionTallUrl)
+        val same = look(hero = page, editorial = true, tall = "https://x/page.m3u8", tallPreview = "https://x/page/1000x1000bb.jpg")
+        assertEquals("https://x/page.m3u8", same.motionTallUrl)
+    }
+
+    @Test
     fun `a shared playlist never waits for a tall header`() {
         assertFalse(ReleaseLooks.headerUnknown(AppleSources.CPAGE_PREFIX + "pl.u-abc"))
     }

@@ -40,19 +40,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.data.settings.AutomixPerformanceMode
+import com.music.bitchord.data.settings.CrossfadeMode
+import com.music.bitchord.playback.AppleCrossfade
 import com.music.bitchord.playback.AudioOutputStatus
 import kotlin.math.roundToInt
 
-/** The Playback category: crossfade and Automix, the home provider, and how the queue behaves. */
+/** The Playback category: crossfade, the home provider, and how the queue behaves. */
 @Composable
 internal fun PlaybackSettings(
     search: SettingsSearch,
     sheets: SettingsSheets,
 ) {
     val crossfade by AppSettings.crossfadeSeconds.collectAsStateWithLifecycle()
-    val smartFade by AppSettings.smartFadeEnabled.collectAsStateWithLifecycle()
-    val automixPerformance by AppSettings.automixPerformanceMode.collectAsStateWithLifecycle()
+    val crossfadeMode by AppSettings.crossfadeMode.collectAsStateWithLifecycle()
     val skipSilence by AppSettings.skipSilence.collectAsStateWithLifecycle()
     val showUpgradeBadge by AppSettings.showUpgradeBadge.collectAsStateWithLifecycle()
     val outputStatus by AudioOutputStatus.current.collectAsStateWithLifecycle()
@@ -63,52 +63,29 @@ internal fun PlaybackSettings(
     val smartVersionAlignment by AppSettings.smartVersionAlignment.collectAsStateWithLifecycle()
     SearchableSettingsGroup(search, SettingsCategory.PLAYBACK, header = "Between songs") {
         // Most-used first: how songs join, then sound, then the queue.
-        // Automix decides its own length from each pair of tracks —
-        // tempo, key, structure — so it replaces the manual slider rather
-        // than needing it set to anything first.
-        if (!smartFade) {
-            val crossfadeTitle = stringResource(R.string.crossfade)
-            row(crossfadeTitle, "fade", "gapless") {
-                SliderRow(
-                    icon = Icons.Rounded.Waves,
-                    title = crossfadeTitle,
-                    subtitle = stringResource(R.string.crossfade_subtitle),
-                    value = if (crossfade == 0) stringResource(R.string.off) else "${crossfade}s",
-                    sliderValue = crossfade.toFloat(),
-                    onSliderValue = { AppSettings.setCrossfadeSeconds(it.roundToInt()) },
-                    valueRange = 0f..12f,
-                    steps = 11,
-                )
-            }
-        }
-        val automixTitle = stringResource(R.string.automix)
-        row(automixTitle, "crossfade", "smart fade", "mix") {
+        // Apple Music's Crossfade: Automatic, Manual or Off, and the
+        // length only while Manual is chosen.
+        val crossfadeTitle = stringResource(R.string.crossfade)
+        row(crossfadeTitle, "fade", "gapless", "automatic", "manual") {
             SettingsRow(
-                icon = Icons.Rounded.AutoAwesome,
-                title = automixTitle,
-                subtitle = if (smartFade) {
-                    stringResource(R.string.automix_enabled_subtitle)
-                } else {
-                    stringResource(R.string.automix_disabled_subtitle)
-                },
-                trailing = {
-                    SettingsSwitch(
-                        checked = smartFade,
-                        onCheckedChange = AppSettings::setSmartFadeEnabled,
-                    )
-                },
-                onClick = { AppSettings.setSmartFadeEnabled(!smartFade) },
+                icon = Icons.Rounded.Waves,
+                title = crossfadeTitle,
+                subtitle = crossfadeMode.localizedSummary(),
+                value = crossfadeMode.localizedLabel(),
+                onClick = { sheets.pickingCrossfade = true },
             )
         }
-        if (smartFade) {
-            val automixPerformanceTitle = stringResource(R.string.automix_performance)
-            row(automixPerformanceTitle, "cpu", "battery") {
-                SettingsRow(
+        if (crossfadeMode == CrossfadeMode.MANUAL) {
+            val durationTitle = stringResource(R.string.crossfade_duration)
+            row(durationTitle, "crossfade", "length", "seconds") {
+                SliderRow(
                     icon = Icons.Rounded.Tune,
-                    title = automixPerformanceTitle,
-                    subtitle = stringResource(R.string.automix_performance_subtitle),
-                    value = automixPerformance.localizedLabel(),
-                    onClick = { sheets.pickingAutomixPerformance = true },
+                    title = durationTitle,
+                    value = "${crossfade}s",
+                    sliderValue = crossfade.toFloat(),
+                    onSliderValue = { AppSettings.setCrossfadeSeconds(it.roundToInt()) },
+                    valueRange = AppleCrossfade.MIN_SECONDS.toFloat()..AppleCrossfade.MAX_SECONDS.toFloat(),
+                    steps = AppleCrossfade.MAX_SECONDS - AppleCrossfade.MIN_SECONDS - 1,
                 )
             }
         }
@@ -263,19 +240,28 @@ internal fun PlaybackSettings(
 }
 
 @Composable
-private fun AutomixPerformanceMode.localizedLabel(): String = stringResource(
+private fun CrossfadeMode.localizedLabel(): String = stringResource(
     when (this) {
-        AutomixPerformanceMode.EFFICIENT -> R.string.automix_mode_efficient
-        AutomixPerformanceMode.BALANCED -> R.string.automix_mode_balanced
-        AutomixPerformanceMode.PERFORMANCE -> R.string.automix_mode_performance
+        CrossfadeMode.AUTOMATIC -> R.string.crossfade_automatic
+        CrossfadeMode.MANUAL -> R.string.crossfade_manual
+        CrossfadeMode.OFF -> R.string.off
     },
 )
 
-/** CPU budget picker for the background models that prepare Automix. */
 @Composable
-internal fun AutomixPerformanceSheet(
-    selected: AutomixPerformanceMode,
-    onSelect: (AutomixPerformanceMode) -> Unit,
+private fun CrossfadeMode.localizedSummary(): String = stringResource(
+    when (this) {
+        CrossfadeMode.AUTOMATIC -> R.string.crossfade_automatic_summary
+        CrossfadeMode.MANUAL -> R.string.crossfade_manual_summary
+        CrossfadeMode.OFF -> R.string.crossfade_off_summary
+    },
+)
+
+/** Apple Music's Crossfade choices, in Apple's order: Automatic, Manual, Off. */
+@Composable
+internal fun CrossfadeModeSheet(
+    selected: CrossfadeMode,
+    onSelect: (CrossfadeMode) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
     Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
@@ -284,35 +270,25 @@ internal fun AutomixPerformanceSheet(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Tune,
+                imageVector = Icons.Rounded.Waves,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(22.dp),
             )
             Spacer(Modifier.width(14.dp))
-            Column {
-                Text(
-                    text = stringResource(R.string.automix_performance),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = stringResource(R.string.automix_performance_warning),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                text = stringResource(R.string.crossfade),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
         }
         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-        // Scrolls, so the last option stays reachable in a short window or
-        // with large text; the heading above stays put. `fill = false` keeps
-        // a short list from stretching the sheet.
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState()),
         ) {
-            AutomixPerformanceMode.entries.forEach { mode ->
+            listOf(CrossfadeMode.AUTOMATIC, CrossfadeMode.MANUAL, CrossfadeMode.OFF).forEach { mode ->
                 val chosen = mode == selected
                 Row(
                     modifier = Modifier
@@ -331,13 +307,7 @@ internal fun AutomixPerformanceSheet(
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Text(
-                            text = stringResource(
-                                when (mode) {
-                                    AutomixPerformanceMode.EFFICIENT -> R.string.automix_mode_efficient_subtitle
-                                    AutomixPerformanceMode.BALANCED -> R.string.automix_mode_balanced_subtitle
-                                    AutomixPerformanceMode.PERFORMANCE -> R.string.automix_mode_performance_subtitle
-                                },
-                            ),
+                            text = mode.localizedSummary(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

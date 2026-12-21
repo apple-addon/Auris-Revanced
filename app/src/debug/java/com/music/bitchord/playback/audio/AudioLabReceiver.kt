@@ -203,23 +203,12 @@ class AudioLabReceiver : BroadcastReceiver() {
                     })
                     AppSettings.setAudiophileAudioState(state)
                 }
-                key.startsWith("fade.") -> {
-                    val f = state.crossfadeFadeGapless
-                    state = state.copy(crossfadeFadeGapless = when (key.removePrefix("fade.")) {
-                        "auto" -> f.copy(autoAdvanceFading = com.music.bitchord.ui.audiophile.AutoAdvanceFading.valueOf(v as String))
-                        "manual" -> f.copy(manualTrackChangeFading = com.music.bitchord.ui.audiophile.ManualTrackChangeFading.valueOf(v as String))
-                        "crossMs" -> f.copy(crossfadeLengthMs = (v as Number).toInt())
-                        "shortMs" -> f.copy(shortManualCrossfadeLengthMs = (v as Number).toInt())
-                        "pause" -> f.copy(fadeOnPlayPauseStop = v as Boolean)
-                        "pauseMs" -> f.copy(playPauseStopFadeLengthMs = (v as Number).toInt())
-                        "seek" -> f.copy(fadeOnSeek = v as Boolean)
-                        "seekMs" -> f.copy(seekFadeLengthMs = (v as Number).toInt())
-                        "gapless" -> f.copy(gaplessEnabled = v as Boolean)
-                        "cutSilence" -> f.copy(cutSilenceEnabled = v as Boolean)
-                        "silenceMs" -> f.copy(silenceBetweenTracksMs = (v as Number).toInt())
-                        else -> throw IllegalArgumentException("unknown $key")
-                    })
-                    AppSettings.setAudiophileAudioState(state)
+                key.startsWith("fade.") -> when (key.removePrefix("fade.")) {
+                    "mode" -> AppSettings.setCrossfadeMode(
+                        com.music.bitchord.data.settings.CrossfadeMode.valueOf(v as String),
+                    )
+                    "seconds" -> AppSettings.setCrossfadeSeconds((v as Number).toInt())
+                    else -> throw IllegalArgumentException("unknown $key")
                 }
                 key.startsWith("eq.") -> {
                     val eq = AppSettings.powerampEqState.value
@@ -442,7 +431,7 @@ class AudioLabReceiver : BroadcastReceiver() {
         out.put("dsdOutputMode", AppSettings.dsdOutputMode.value.name)
         out.put("playerVolume", AppSettings.playerVolume.value.toDouble())
         out.put("crossfadeSeconds", AppSettings.crossfadeSeconds.value)
-        out.put("smartFadeEnabled", AppSettings.smartFadeEnabled.value)
+        out.put("crossfadeMode", AppSettings.crossfadeMode.value.name)
         val snap = AudioOutputStatus.current.value
         out.put("route", "${snap.routeKind} '${snap.deviceName}'")
         out.put("sink", snap.sink)

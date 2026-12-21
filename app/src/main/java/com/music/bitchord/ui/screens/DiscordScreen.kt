@@ -351,7 +351,7 @@ fun DiscordScreen(
                     SettingsRow(
                         icon = Icons.Rounded.SmartButton,
                         title = stringResource(R.string.first_button),
-                        subtitle = button1Url.ifBlank { null } ?: button1Text.ifEmpty { DiscordRPC.DEFAULT_BUTTON_1 },
+                        subtitle = button1Url.ifBlank { null } ?: button1Text.ifEmpty { DiscordRPC.defaultButton1(song) },
                         trailing = {
                             Switch(
                                 checked = button1Visible,
@@ -640,7 +640,7 @@ private fun RichPresencePreview(
         if (button1Visible) {
             Spacer(Modifier.height(12.dp))
             PresenceButton(
-                label = resolved(button1Text, DiscordRPC.DEFAULT_BUTTON_1),
+                label = resolved(button1Text, DiscordRPC.defaultButton1(song)),
                 enabled = song != null,
                 onClick = {
                     song?.let {

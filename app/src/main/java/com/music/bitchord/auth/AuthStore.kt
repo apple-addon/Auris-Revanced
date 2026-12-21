@@ -102,6 +102,11 @@ class AuthStore(context: Context) {
         get() = prefs.getString(KEY_APP_LOGIN, null)
         set(value) = prefs.edit().putString(KEY_APP_LOGIN, value).apply()
 
+    /** The account dashboard's last answer, for a visit without internet. It carries the config token too. */
+    var dashboardJson: String?
+        get() = prefs.getString(KEY_DASHBOARD, null)
+        set(value) = prefs.edit().putString(KEY_DASHBOARD, value).apply()
+
     /** When this app last opened a sign-in page; a callback is accepted only after one. */
     var appLoginStartedAt: Long
         get() = prefs.getLong(KEY_APP_LOGIN_STARTED, 0L)
@@ -228,6 +233,7 @@ class AuthStore(context: Context) {
         private const val KEY_CHANNEL_NAME = "channel_name"
         private const val KEY_CHANNEL_AUTH_USER = "channel_auth_user"
         private const val KEY_APP_LOGIN = "app_login_session_v1"
+        private const val KEY_DASHBOARD = "addon_dashboard_v1"
         private const val KEY_APP_LOGIN_STARTED = "app_login_started_at"
         private const val KEY_DISCORD_TOKEN = "discord_token"
         private const val KEY_WEBDAV_PASSWORD = "webdav_password"

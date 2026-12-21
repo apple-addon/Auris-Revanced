@@ -91,6 +91,8 @@ internal object AppleMotionFrames {
          * ink judges against, which adds it itself).
          */
         scrimBaked: Boolean = false,
+        /** Light mode's scrims, black 30 % and white 10 %, for night's 50 % and 5 %. */
+        day: Boolean = false,
     ): ImageBitmap? {
         if (width <= 0 || height <= 0 || source.width < 1 || source.height < 1) return null
         val w = (width * 1.3f / downscale).roundToInt().coerceAtLeast(4)
@@ -132,7 +134,7 @@ internal object AppleMotionFrames {
 
         var pixels = out.argbPixels()
         if (mesh != null) pixels = warp(pixels, w, h, mesh)
-        lift(pixels, scrimBaked)
+        lift(pixels, scrimBaked, day)
         val blurred = gaussianBlur(pixels, w, h, BLUR_RADIUS)
         return imageBitmapOf(blurred, w, h)
     }
@@ -222,15 +224,18 @@ internal object AppleMotionFrames {
      * ink can see it); what stays here is that pixel divided by the black:
      * c * 0.95 + 0.10 * 255.
      */
-    private fun lift(pixels: IntArray, scrimBaked: Boolean) {
+    internal fun lift(pixels: IntArray, scrimBaked: Boolean, day: Boolean = false) {
         // black_alpha_50 is 0x80 and white_alpha_5 is 0x0d: c * 127/255,
         // then * 242/255 + 13. Never above 134, so nothing can overflow.
         // Left unbaked, the same with the black divided out — which can pass
         // 255 and must be clamped: unclamped, a channel above 241 spilled
         // into its neighbour's bits and bright reds came out dark, which is
         // what turned Apple's orange-pink into cream and green.
-        val keep = if (scrimBaked) (127f / 255f) * (242f / 255f) else 242f / 255f
-        val add = if (scrimBaked) 13f else 26f
+        // By day they are black_alpha_30, 0x4d, and white_alpha_10, 0x1a.
+        val black = if (day) 178f / 255f else 127f / 255f
+        val white = if (day) 26f else 13f
+        val keep = (if (scrimBaked) black else 1f) * (255f - white) / 255f
+        val add = if (scrimBaked) white else if (day) white / black else 26f
         for (i in pixels.indices) {
             val p = pixels[i]
             val r = ((p shr 16 and 0xFF) * keep + add).roundToInt().coerceAtMost(255)
@@ -245,7 +250,7 @@ internal object AppleMotionFrames {
      * sigma = 0.4 * radius + 0.6, 2 * radius + 1 taps, edges clamped, run
      * horizontally then vertically.
      */
-    private fun gaussianBlur(input: IntArray, w: Int, h: Int, radius: Int): IntArray {
+    internal fun gaussianBlur(input: IntArray, w: Int, h: Int, radius: Int): IntArray {
         val sigma = 0.4f * radius + 0.6f
         val weights = FloatArray(radius * 2 + 1)
         var sum = 0f
@@ -295,11 +300,11 @@ internal object AppleMotionFrames {
         }
     }
 
-    private const val BLUR_RADIUS = 25
+    internal const val BLUR_RADIUS = 25
 }
 
-/** How often a new frame is made while the copies turn: ~30 a second. */
-private const val FRAME_GAP_MS = 33L
+/** How often a new frame is made while the copies turn: Apple's 42 ms. */
+private const val FRAME_GAP_MS = 42L
 private const val SLOW_FRAME_MS = 15L
 private const val SLOW_FRAMES = 3
 /** Frames built before the slow-frame rule starts counting (JIT warm-up). */
@@ -323,8 +328,11 @@ internal fun AppleMotionBackdrop(
     modifier: Modifier = Modifier,
     alpha: () -> Float = { 1f },
     lyrics: Boolean = false,
+    /** Nothing turns while a playing cover's own backdrop hides this one. */
+    covered: () -> Boolean = { false },
 ) {
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val day = appleBackdropIsDay()
     val densityDpi = LocalDensity.current.density * 160f
     var size by remember { mutableStateOf(IntSize.Zero) }
     // Apple's song change: the old picture stays put and the new one fades
@@ -361,7 +369,7 @@ internal fun AppleMotionBackdrop(
     val still = remember(source) { booleanArrayOf(false) }
     val stillMesh = remember(source) { AppleMotionFrames.stillMeshes.random() }
 
-    LaunchedEffect(source, size, reduceAnimation, densityDpi, lyrics) {
+    LaunchedEffect(source, size, reduceAnimation, densityDpi, lyrics, day) {
         if (size == IntSize.Zero) return@LaunchedEffect
 
         /** Builds and shows one version, and says how long the build alone took. */
@@ -375,7 +383,7 @@ internal fun AppleMotionBackdrop(
                 val begin = System.nanoTime()
                 AppleMotionFrames.frame(
                     source, size.width, size.height, timeMs, downscale,
-                    AppleMotionFrames.saturationFor(forLyrics), mesh, scrimBaked = true,
+                    AppleMotionFrames.saturationFor(forLyrics), mesh, scrimBaked = true, day = day,
                 ).also { took = (System.nanoTime() - begin) / 1_000_000L }
             }
             if (image != null) {
@@ -394,6 +402,10 @@ internal fun AppleMotionBackdrop(
             var slow = 0
             var made = 0
             while (!still[0]) {
+                if (covered()) {
+                    delay(FRAME_GAP_MS * 4)
+                    continue
+                }
                 val started = System.nanoTime()
                 val t = clock[0]
                 val buildMs = build(lyrics, t)
@@ -415,7 +427,8 @@ internal fun AppleMotionBackdrop(
                     return@repeatOnLifecycle
                 }
                 delay(FRAME_GAP_MS)
-                clock[0] += (System.nanoTime() - started) / 1_000_000L
+                // Apple starts the turn once the song's fade-in is over.
+                if (fadeIn.value >= 1f) clock[0] += (System.nanoTime() - started) / 1_000_000L
             }
         }
     }

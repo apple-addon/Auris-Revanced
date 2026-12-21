@@ -26,9 +26,6 @@ object AppAwake {
         appContext = context.applicationContext
     }
 
-    /** True only with the app on screen and the display on. */
-    fun isAwake(): Boolean = isOnScreen() && isScreenOn()
-
     fun isOnScreen(): Boolean =
         ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
 

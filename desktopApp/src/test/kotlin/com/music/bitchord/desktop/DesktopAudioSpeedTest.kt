@@ -104,8 +104,7 @@ class DesktopAudioSpeedTest {
 
     @Test
     fun `back at unity after a stretch, music passes through as a straight copy`() {
-        // What a beatmatched Automix handoff leaves the incoming track on: stretched for the blend,
-        // eased back to 1x, and still running through the windows.
+        // A stretch eased back to 1x and still running through the windows.
         val stretch = DesktopAudioSpeed(channels, rate).apply { speed = 1.04f }
         val input = music(seconds = 4f)
         val half = input.size / 2 / channels * channels

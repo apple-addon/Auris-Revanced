@@ -25,11 +25,10 @@ at once.
 | Downloads | `downloads` | What is kept offline, and how it is fetched |
 | Now Playing | `now_playing` | The player itself: artwork, lyrics, colours, badges |
 | Home & library | `home_library` | What Home and Library show and in what order |
-| Podcasts | `podcasts` | Whether podcasts are part of the app at all |
 | Appearance | `appearance` | Theme, shell, type, glass and motion |
 | Performance | `performance` | Frame rate and the high-performance mode |
 | Storage | `storage` | Caches, local files, non-music filtering |
-| Your data | `data` | Replay, genres, export and import |
+| Your data | `data` | Replay, export and import |
 | Language | `language` | The app's language |
 | Advanced | `advanced` | Diagnostics |
 | Support | `support` | Donation rails |
@@ -97,10 +96,6 @@ at once.
 - [x] `home_library.show_replay` — Show Replay
 - [x] `home_library.sort` — Show-all order
 - [x] `home_library.blocked_artists` — Blocked artists
-- [x] `home_library.block_ai_music` — Block AI music
-
-### Podcasts
-- [x] `podcasts.enabled` — Podcasts
 
 ### Appearance
 - [x] `appearance.theme` — Theme
@@ -130,7 +125,6 @@ at once.
 
 ### Your data
 - [x] `data.replay` — Replay
-- [x] `data.work_out_genres` — Work out genres
 - [x] `data.export` — Export data
 - [x] `data.import` — Import data
 

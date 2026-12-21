@@ -8,13 +8,6 @@ import com.music.bitchord.playback.audio.drivers.OutputDriver
  * the engine may bypass them while leaving the user's choices intact for when it is disabled.
  */
 object AudiophileAudioReducer {
-    fun updateCrossfadeFadeGapless(
-        state: AudiophileAudioState,
-        update: (CrossfadeFadeGaplessState) -> CrossfadeFadeGaplessState,
-    ): AudiophileAudioState = state.copy(
-        crossfadeFadeGapless = update(state.crossfadeFadeGapless).normalized(),
-    )
-
     fun updateAudioFocus(
         state: AudiophileAudioState,
         update: (AudioFocusState) -> AudioFocusState,
@@ -217,9 +210,6 @@ object AudiophileAudioReducer {
         section: AudiophileSettingsSection,
     ): AudiophileAudioState = when (section) {
         AudiophileSettingsSection.QUALITY_OPTIONS -> state.copy(qualityOptionsEnabled = false)
-        AudiophileSettingsSection.CROSSFADE_FADE_GAPLESS -> state.copy(
-            crossfadeFadeGapless = CrossfadeFadeGaplessState(),
-        )
         AudiophileSettingsSection.AUDIO_FOCUS -> state.copy(audioFocus = AudioFocusState())
         AudiophileSettingsSection.EQUALIZER -> state.copy(equalizer = EqualizerSettingsState())
         AudiophileSettingsSection.RESAMPLER -> state.copy(resampler = ResamplerSettingsState())
@@ -285,16 +275,6 @@ object AudiophileAudioReducer {
         )
     }
 }
-
-fun CrossfadeFadeGaplessState.normalized(): CrossfadeFadeGaplessState = copy(
-    crossfadeLengthMs = crossfadeLengthMs.coerceIn(1_000, 15_000),
-    // Poweramp's ranges (fade.xml).
-    shortManualCrossfadeLengthMs = shortManualCrossfadeLengthMs.coerceIn(10, 1_000),
-    playPauseStopFadeLengthMs = playPauseStopFadeLengthMs.coerceIn(10, 1_000),
-    seekFadeLengthMs = seekFadeLengthMs.coerceIn(10, 500),
-    preloadGaplessTracksMs = preloadGaplessTracksMs.coerceIn(0, 5_000),
-    silenceBetweenTracksMs = silenceBetweenTracksMs.coerceIn(0, 5_000),
-)
 
 fun AudioFocusState.normalized(): AudioFocusState = copy(
     duckVolumePercent = duckVolumePercent.coerceIn(0, 100),

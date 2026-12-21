@@ -23,9 +23,8 @@ class RootPageKeyTest {
     private fun key(
         nav: RootNav = RootNav(),
         sheets: RootSheets = RootSheets(),
-        showContinueListening: Boolean = false,
         detail: DetailPage? = null,
-    ) = rootPageKey(nav, sheets, showContinueListening, detail)
+    ) = rootPageKey(nav, sheets, detail)
 
     @Test fun `the selected tab when nothing is open over it`() {
         assertEquals("tab:0", key())

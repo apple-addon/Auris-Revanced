@@ -18,7 +18,7 @@ object AndroidAppUiHost : AppUiHost {
     override val libraryPlaylistsViewType = AppSettings.libraryPlaylistsViewType
     override fun setLibraryPlaylistsViewType(value: LibraryViewType) =
         AppSettings.setLibraryPlaylistsViewType(value)
-    override val pinnedPlaylists = AppSettings.pinnedPlaylists
+    override val pinnedPlaylists = kotlinx.coroutines.flow.MutableStateFlow(emptyList<String>())
     override val librarySort = AppSettings.librarySort
 
     /**
