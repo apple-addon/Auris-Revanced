@@ -1,0 +1,2004 @@
+<resources>
+    <string name="app_name">Appix</string>
+    <string name="playback_channel_name">अभी चल रहा है</string>
+    <string name="download_notification_title">डाउनलोड हो रहा है</string>
+    <string name="download_notification_starting">शुरू हो रहा है</string>
+    <string name="upload_channel_name">अपलोड</string>
+    <string name="upload_channel_description">आपके WebDAV सर्वर पर भेजे जा रहे गाने</string>
+    <string name="upload_notification_title">अपलोड हो रहा है</string>
+    <string name="upload_notification_queued">%1$s · %2$d और कतार में</string>
+    <plurals name="uploading_song_count">
+        <item quantity="one">%1$d गाना अपलोड हो रहा है</item>
+        <item quantity="other">%1$d गाने अपलोड हो रहे हैं</item>
+    </plurals>
+    <string name="cancel">रद्द करें</string>
+    <string name="save">सेव करें</string>
+    <string name="close">बंद करें</string>
+    <string name="back">वापस</string>
+    <string name="settings">सेटिंग्स</string>
+    <string name="search">खोजें</string>
+    <string name="clear_search">खोज साफ़ करें</string>
+    <string name="library">लाइब्रेरी</string>
+    <string name="home">होम</string>
+    <string name="radio">रेडियो</string>
+    <string name="play">चलाएं</string>
+    <string name="downloads">डाउनलोड</string>
+    <string name="local_music">लोकल संगीत</string>
+    <string name="playlists">प्लेलिस्ट</string>
+    <string name="new_playlist">नई प्लेलिस्ट</string>
+    <string name="sign_in">साइन इन करें</string>
+    <string name="sign_out">साइन आउट करें</string>
+    <string name="not_signed_in">साइन इन नहीं है</string>
+    <string name="retry">फिर कोशिश करें</string>
+    <string name="shuffle">शफ़ल</string>
+    <string name="more">और</string>
+    <string name="add_to_playlist">प्लेलिस्ट में जोड़ें</string>
+    <string name="add_to_library">लाइब्रेरी में जोड़ें</string>
+    <string name="remove_from_library">लाइब्रेरी से हटाएं</string>
+    <string name="download_all">सभी डाउनलोड करें</string>
+    <string name="top_songs">टॉप गाने</string>
+    <string name="suggested">सुझाए गए</string>
+    <plurals name="song_count_plural">
+        <item quantity="one">%1$d गाना</item>
+        <item quantity="other">%1$d गाने</item>
+    </plurals>
+    <plurals name="artist_count">
+        <item quantity="one">%1$d कलाकार</item>
+        <item quantity="other">%1$d कलाकार</item>
+    </plurals>
+    <plurals name="album_count">
+        <item quantity="one">%1$d एल्बम</item>
+        <item quantity="other">%1$d एल्बम</item>
+    </plurals>
+    <string name="songs">गाने</string>
+    <string name="artists">कलाकार</string>
+    <string name="albums">एल्बम</string>
+    <string name="clear">साफ़ करें</string>
+    <string name="storage_required_save">गाने सेव करने के लिए स्टोरेज एक्सेस ज़रूरी है</string>
+    <string name="storage_required_read">लोकल ऑडियो फ़ाइलें पढ़ने के लिए स्टोरेज अनुमति ज़रूरी है</string>
+    <string name="already_downloaded">पहले से डाउनलोड है</string>
+    <plurals name="downloading_song_count">
+        <item quantity="one">%1$d गाना डाउनलोड हो रहा है</item>
+        <item quantity="other">%1$d गाने डाउनलोड हो रहे हैं</item>
+    </plurals>
+    <string name="source">स्रोत</string>
+    <string name="remove_source">यह स्रोत हटाएं</string>
+    <string name="test">जांचें</string>
+    <string name="testing">जांच हो रही है…</string>
+    <string name="connected">कनेक्टेड</string>
+    <string name="rich_presence">रिच प्रेज़ेंस</string>
+    <string name="now_playing">अभी चल रहा है</string>
+    <string name="selected">चयनित</string>
+    <string name="password">पासवर्ड</string>
+    <string name="username">यूज़रनेम</string>
+    <string name="song_cache_cleared">गाना कैश साफ़ किया गया</string>
+    <string name="image_cache_cleared">इमेज कैश साफ़ किया गया</string>
+    <string name="update_available">अपडेट उपलब्ध है: v%1$s</string>
+    <string name="software_update">सॉफ़्टवेयर अपडेट</string>
+    <string name="update_available_body">Appix %1$s डाउनलोड के लिए उपलब्ध है।</string>
+    <string name="update_downloading_body">Appix %1$s डाउनलोड हो रहा है…</string>
+    <string name="update_ready_body">Appix %1$s इंस्टॉल के लिए तैयार है।</string>
+    <string name="update_failed_body">Appix %1$s डाउनलोड नहीं हो सका।</string>
+    <string name="download_now">अभी डाउनलोड करें</string>
+    <string name="install_now">अभी इंस्टॉल करें</string>
+    <string name="try_again">फिर से कोशिश करें</string>
+    <string name="open_releases_page">रिलीज़ पेज खोलें</string>
+    <string name="whats_new">नया क्या है</string>
+    <string name="sign_in_youtube_music">YouTube Music में साइन इन करें</string>
+    <string name="play_next">आगे चलाएं</string>
+    <string name="queue">कतार</string>
+    <string name="source_setup_required">सेटअप पूरा करने के लिए टैप करें</string>
+    <string name="source_addon_turned_off">ऐड-ऑन बंद है।</string>
+    <string name="source_turned_off">बंद।</string>
+    <string name="source_unreachable">अभी पहुंचा नहीं जा सकता · %1$s</string>
+    <string name="checking">जांच हो रही है…</string>
+    <string name="failed">विफल</string>
+    <string name="widget_square_label">अभी चल रहा है 2×2</string>
+    <string name="widget_wide_label">अभी चल रहा है 4×2</string>
+    <string name="widget_square_description">प्लेबैक नियंत्रणों के साथ एल्बम आर्ट, चौकोर आकार में।</string>
+    <string name="widget_wide_description">ट्रैक और प्लेबैक नियंत्रणों के साथ एल्बम आर्ट, पूरी चौड़ाई में।</string>
+    <string name="widget_play">चलाएं</string>
+    <string name="widget_pause">रोकें</string>
+    <string name="widget_next">अगला</string>
+    <string name="widget_previous">पिछला</string>
+    <string name="widget_artwork">एल्बम आर्ट</string>
+    <string name="widget_nothing_played">अभी तक कुछ नहीं चलाया गया</string>
+    <string name="widget_preview_title">गाने का शीर्षक</string>
+    <string name="widget_preview_artist">कलाकार</string>
+    <string name="widget_pill_label">अभी चल रहा है 4×1</string>
+    <string name="widget_pill_description">ट्रैक के साथ लाइक, शफ़ल और प्लेबैक नियंत्रण, एक ही पंक्ति में।</string>
+    <string name="widget_preview_pill">गाने का शीर्षक - कलाकार</string>
+    <string name="download_quality">डाउनलोड क्वालिटी</string>
+    <string name="download_wifi_only">केवल Wi-Fi पर डाउनलोड करें</string>
+    <string name="auto_download_songs">नए गाने अपने आप डाउनलोड करें</string>
+    <string name="auto_download_songs_subtitle">इस प्लेलिस्ट में जोड़े गए गाने अपने आप डाउनलोड हो जाते हैं। जिस गाने को आप खुद हटाते हैं, वह फिर कभी नहीं लाया जाता।</string>
+    <string name="animated_cover_cellular">मोबाइल डेटा पर एनिमेटेड कवर चलाएं</string>
+    <string name="replay">Replay</string>
+    <string name="replay_subtitle">आपके टॉप गाने, कलाकार, एल्बम और शैलियां</string>
+    <string name="export_data">डेटा एक्सपोर्ट करें</string>
+    <string name="export_data_subtitle">सेटिंग्स और सुनने का इतिहास, एक JSON फ़ाइल के रूप में</string>
+    <string name="import_data">डेटा इंपोर्ट करें</string>
+    <string name="import_data_subtitle">इस डिवाइस की सेटिंग्स और इतिहास बदल देता है</string>
+    <string name="import_backup_title">बैकअप इंपोर्ट करें?</string>
+    <string name="choose_file">फ़ाइल चुनें</string>
+    <string name="top_artists">टॉप कलाकार</string>
+    <string name="top_albums">टॉप एल्बम</string>
+    <string name="cancel_all">सभी रद्द करें</string>
+    <string name="app_language">ऐप की भाषा</string>
+    <string name="app_language_description">Appix द्वारा उपयोग की जाने वाली भाषा चुनें।</string>
+    <string name="english">अंग्रेज़ी</string>
+    <string name="hindi">हिन्दी</string>
+    <string name="show_all">सभी देखें</string>
+    <string name="switch_to_grid_view">ग्रिड व्यू पर स्विच करें</string>
+    <string name="switch_to_list_view">लिस्ट व्यू पर स्विच करें</string>
+    <string name="audio_quality">ऑडियो क्वालिटी</string>
+    <string name="on_wifi">Wi-Fi पर</string>
+    <string name="on_mobile_data">मोबाइल डेटा पर</string>
+    <string name="in_use">उपयोग में</string>
+    <string name="blocking">रोक रहा है</string>
+    <string name="crossfade">क्रॉसफ़ेड</string>
+    <string name="crossfade_automatic">स्वचालित</string>
+    <string name="crossfade_manual">मैनुअल</string>
+    <string name="crossfade_automatic_summary">जो चल रहा है उसके हिसाब से क्रॉसफ़ेड की लंबाई अपने आप तय करें</string>
+    <string name="crossfade_manual_summary">सभी गानों के लिए क्रॉसफ़ेड की एक ही लंबाई तय करें</string>
+    <string name="crossfade_off_summary">गाने क्रॉसफ़ेड नहीं होंगे।</string>
+    <string name="crossfade_duration">क्रॉसफ़ेड की अवधि</string>
+    <string name="skip_silence">खामोशी छोड़ें</string>
+    <string name="skip_silence_subtitle">एक सेकंड से लंबे गैप को काटता है</string>
+    <string name="skip_silence_float_subtitle">32-बिट फ़्लोट आउटपुट पर उपलब्ध नहीं</string>
+    <string name="show_nerd_stats">टेक्निकल आंकड़े दिखाएं</string>
+    <string name="show_nerd_stats_subtitle">प्लेयर पर कोडेक, बिटरेट और सैंपल रेट</string>
+    <string name="theme">थीम</string>
+    <string name="accent_colour">एक्सेंट रंग</string>
+    <string name="accent_colour_subtitle">स्विच, लिंक और चुने गए आइटम</string>
+    <string name="accent_blue">नीला</string>
+    <string name="accent_red">लाल</string>
+    <string name="reduce_dynamic_blur">डायनामिक ब्लर कम करें</string>
+    <string name="reduce_dynamic_blur_subtitle">पूरे ऐप में फ्रॉस्टेड ग्लास की जगह ठोस रंग लगाता है</string>
+    <string name="animated_cover_art">एनिमेटेड कवर आर्ट</string>
+    <string name="synced_lyrics">सिंक किए गए लिरिक्स</string>
+    <string name="synced_lyrics_subtitle">गाए जाने के साथ प्लेयर पर शब्दों को हाइलाइट करता है</string>
+    <string name="lyrics_sources">लिरिक्स के स्रोत</string>
+    <string name="song_cache_limit">गाना कैश सीमा</string>
+    <string name="clear_song_cache">गाना कैश साफ़ करें</string>
+    <string name="clear_song_cache_subtitle">डाउनलोड किए गए ऑडियो द्वारा इस्तेमाल की गई जगह खाली करता है</string>
+    <string name="clear_image_cache">इमेज कैश साफ़ करें</string>
+    <string name="clear_image_cache_subtitle">एल्बम आर्ट द्वारा इस्तेमाल की गई जगह खाली करता है</string>
+    <string name="play_next_on_swipe">स्वाइप करने पर आगे चलाएं</string>
+    <string name="dont_repeat_songs">मौजूदा सेशन में गाने न दोहराएं</string>
+    <string name="stop_music_on_close">हाल के ऐप्स से बंद करने पर संगीत रोकें</string>
+    <string name="stop_music_on_close_subtitle">ऐप को हाल के ऐप्स से हटाने पर प्लेबैक रोक देता है</string>
+    <string name="hide_volume_bar">वॉल्यूम बार छिपाएं</string>
+    <string name="hide_volume_bar_subtitle">मुख्य प्लेयर से वॉल्यूम स्लाइडर हटा देता है</string>
+    <string name="hide_song_status">गाने का स्टेटस छिपाएँ</string>
+    <string name="hide_song_status_subtitle">मुख्य प्लेयर में “यहाँ से चल रहा है” या “इन्होंने चलाया” टेक्स्ट छिपाता है</string>
+    <string name="off">बंद</string>
+    <string name="low">कम</string>
+    <string name="medium">मध्यम</string>
+    <string name="high">ज़्यादा</string>
+    <string name="standard">मानक</string>
+    <string name="lossless">लॉसलेस</string>
+    <string name="system">डिवाइस</string>
+    <string name="light">लाइट</string>
+    <string name="dark">डार्क</string>
+    <string name="dont_repeat_songs_subtitle">ऑटोप्ले इस सेशन में पहले से चलाया या सुझाया गया गाना दोबारा सुझाव नहीं देगा</string>
+    <string name="download_quality_subtitle">%1$s प्रति ट्रैक, कनेक्शन चाहे जो भी हो</string>
+    <string name="filter_non_music_audio">गैर-संगीत ऑडियो फ़िल्टर करें</string>
+    <string name="filter_non_music_audio_subtitle">30 सेकंड से छोटे क्लिप, WAV फ़ाइलें, वॉइस नोट्स, रिकॉर्डिंग और सिस्टम साउंड छिपाता है</string>
+    <string name="high_performance_mode">हाई परफ़ॉर्मेंस मोड</string>
+    <string name="high_performance_subtitle">पूरे एनिमेशन और ब्लर का उपयोग करता है, और डिस्प्ले का ज़्यादा रिफ़्रेश रेट मांगता है</string>
+    <string name="high_performance_active">%1$d Hz का अनुरोध किया गया। ज़रूरत पड़ने पर Android इसे कम कर सकता है।</string>
+    <string name="refresh_rate">रिफ़्रेश रेट</string>
+    <string name="high_performance_before_enabling">चालू करने से पहले</string>
+    <string name="high_performance_battery_warning">पहले Appix की बैटरी उपयोग सेटिंग को “अप्रतिबंधित” पर सेट करें। ज़्यादा रिफ़्रेश रेट ज़्यादा बैटरी, CPU और GPU इस्तेमाल करते हैं, और इससे आपका डिवाइस गर्म हो सकता है।</string>
+    <string name="open_battery_settings">बैटरी सेटिंग्स खोलें</string>
+    <string name="enable_high_performance_title">हाई परफ़ॉर्मेंस मोड चालू करें?</string>
+    <string name="enable_high_performance_confirmation">इसे तभी चालू करें जब Appix की बैटरी उपयोग सेटिंग “अप्रतिबंधित” पर हो। डिवाइस गर्म होने या पावर कम होने पर Android फिर भी रिफ़्रेश रेट सीमित कर सकता है।</string>
+    <string name="enable">चालू करें</string>
+    <string name="not_yet">अभी नहीं</string>
+    <string name="activity">एक्टिविटी</string>
+    <string name="activity_competing">प्रतिस्पर्धा</string>
+    <string name="activity_dialog_message">कार्ड के ऊपर दिखाई जाने वाली क्रिया।</string>
+    <string name="activity_listening">सुनना</string>
+    <string name="activity_name_message">प्रोफ़ाइल पर क्रिया के बाद क्या आता है। %1$s इस्तेमाल करने के लिए इसे खाली छोड़ें।</string>
+    <string name="activity_playing">चलाना</string>
+    <string name="activity_watching">देखना</string>
+    <string name="add_to_queue">कतार में जोड़ें</string>
+    <string name="after_this_song">इस गाने के बाद</string>
+    <string name="audio_quality_connection">%1$s पर रहते हुए</string>
+    <string name="buttons">बटन</string>
+    <string name="clear_name">नाम साफ़ करें</string>
+    <string name="connect_account_first">पहले कोई खाता कनेक्ट करें</string>
+    <string name="connected_presence_off">कनेक्टेड, प्रेज़ेंस बंद</string>
+    <string name="copy_log">लॉग कॉपी करें</string>
+    <string name="couldnt_find">%1$s नहीं मिला</string>
+    <string name="couldnt_open_link">वह लिंक नहीं खोला जा सका</string>
+    <string name="create_playlist">प्लेलिस्ट बनाएं</string>
+    <string name="customize_card">कार्ड कस्टमाइज़ करें</string>
+    <string name="customize_card_subtitle">स्टेटस, शब्द और दोनों बटन</string>
+    <string name="delete">मिटाएं</string>
+    <string name="disconnect">डिसकनेक्ट करें</string>
+    <string name="discord">Discord</string>
+    <string name="discord_account">Discord खाता</string>
+    <string name="discord_button_variables">{song_name}, {artist_name} और {album_name} की जगह मौजूदा ट्रैक की जानकारी आ जाती है।</string>
+    <string name="discord_buttons_footer">{song_name}, {artist_name} और {album_name} की जगह ट्रैक की जानकारी आ जाती है। पहला बटन गाने को YouTube Music पर खोलता है और दूसरा इस प्रोजेक्ट को खोलता है।</string>
+    <string name="discord_presence_footer">ट्रैक, पोज़िशन या प्लेबैक स्थिति बदलने पर कार्ड अपडेट होता है। प्लेबैक रुकने पर यह साफ़ हो जाता है।</string>
+    <string name="discord_show_audio_quality">ऑडियो क्वालिटी दिखाएँ</string>
+    <string name="discord_show_audio_quality_subtitle">स्टेटस कार्ड पर Hi-Res, लॉसलेस और Dolby जानकारी</string>
+    <string name="discord_sign_in_footer">साइन इन करने पर Discord का लॉगिन पेज खुलता है। Appix में कुछ भी टाइप नहीं किया जाता।</string>
+    <string name="discord_token">Discord टोकन</string>
+    <string name="discord_token_description">अपना Discord खाता टोकन पेस्ट करें। यह इस डिवाइस पर एन्क्रिप्टेड रहता है और केवल Discord को भेजा जाता है।</string>
+    <string name="discord_token_rejected">Discord ने वह टोकन अस्वीकार कर दिया।</string>
+    <string name="discord_token_warning">Discord कोई ऐसा API नहीं देता जिससे ऐप्स आपकी प्रेज़ेंस सेट कर सकें, इसलिए यह फ़ीचर आपके खाते के रूप में साइन इन करता है और Discord के प्रोटोकॉल का इस्तेमाल करता है। आपका टोकन इस डिवाइस पर एन्क्रिप्टेड रहता है और केवल Discord को भेजा जाता है। यह आपके पूरे खाते तक पहुंच देता है, और खाता ऑटोमेशन Discord की शर्तों का उल्लंघन करता है। इसे तभी इस्तेमाल करें जब आप यह जोखिम स्वीकार करते हों।</string>
+    <string name="dislike">नापसंद</string>
+    <string name="done">हो गया</string>
+    <string name="download">डाउनलोड करें</string>
+    <string name="download_quality_dialog_subtitle">इस डिवाइस पर रखी गई फ़ाइलों के लिए</string>
+    <string name="downloaded">डाउनलोड किया गया</string>
+    <string name="drag_to_reorder">क्रम बदलने के लिए खींचें</string>
+    <string name="enabled">चालू</string>
+    <string name="enter_token_instead">इसके बजाय टोकन डालें</string>
+    <string name="enter_token_instead_subtitle">अगर लॉगिन पेज लोड न हो तो इसका इस्तेमाल करें</string>
+    <string name="first_button">पहला बटन</string>
+    <string name="got_it">समझ गए</string>
+    <string name="pause">रोकें</string>
+    <string name="shuffle_on">शफ़ल चालू</string>
+    <string name="shuffle_off">शफ़ल बंद</string>
+    <string name="mono">मोनो</string>
+    <string name="stereo">स्टीरियो</string>
+    <string name="history">इतिहास</string>
+    <string name="sources">स्रोत</string>
+    <string name="wifi">Wi-Fi</string>
+    <string name="mobile_data">मोबाइल डेटा</string>
+    <string name="couldnt_load_tracks">ये ट्रैक लोड नहीं हो सके</string>
+    <string name="wifi_only_download_refusal">डाउनलोड केवल Wi-Fi तक सीमित हैं। मोबाइल डेटा इस्तेमाल करने के लिए सेटिंग्स में इसे बंद करें।</string>
+    <string name="downloaded_playlist">डाउनलोड की गई प्लेलिस्ट</string>
+    <string name="downloads_progress">डाउनलोड · %1$d%%</string>
+    <string name="downloads_finished">डाउनलोड · पूरे हुए</string>
+    <string name="downloading_progress">डाउनलोड हो रहा है · %1$d%%</string>
+    <string name="starting">शुरू हो रहा है</string>
+    <string name="saved_to_bitchord_folder">Music/Appix में सेव किया गया</string>
+    <string name="nothing_downloading">कुछ भी डाउनलोड नहीं हो रहा</string>
+    <string name="library_empty">आपकी लाइब्रेरी में अभी कुछ नहीं है</string>
+    <string name="history_sign_in_required">आपने क्या सुना है, यह देखने के लिए साइन इन करें</string>
+    <string name="history_empty">अभी तक कुछ नहीं चलाया गया</string>
+    <string name="no_results">कोई नतीजे नहीं मिले</string>
+    <string name="downloaded_playlist_empty">इस प्लेलिस्ट का कुछ भी इस डिवाइस पर मौजूद नहीं है</string>
+    <string name="no_local_audio_found">इस डिवाइस पर कोई ऑडियो फ़ाइल नहीं मिली</string>
+    <string name="no_internet_connection">इंटरनेट कनेक्शन नहीं है</string>
+    <string name="youtube_request_rejected">YouTube Music ने अनुरोध अस्वीकार कर दिया। फिर से साइन इन करने की कोशिश करें।</string>
+    <string name="apple_request_rejected">Apple Music ने अनुरोध ठुकरा दिया। Apple Music ऐडऑन का सेशन जाँचें और फिर कोशिश करें।</string>
+    <string name="apple_destination_unsupported">Apple Music का यह पेज यहाँ नहीं खुल सकता</string>
+    <string name="apple_concert_geohash_hint">चार अक्षरों का जियोहैश (जैसे gcpv)</string>
+    <string name="apple_concerts_show">कॉन्सर्ट दिखाएँ</string>
+    <string name="apple_concerts_empty">इस जगह के लिए कोई कॉन्सर्ट नहीं मिला</string>
+    <string name="apple_concert_ticket">टिकट</string>
+    <string name="something_went_wrong">कुछ गड़बड़ हो गई</string>
+    <string name="unknown_artist">अज्ञात कलाकार</string>
+    <plurals name="downloads_failed_count">
+        <item quantity="one">डाउनलोड · %1$d विफल</item>
+        <item quantity="other">डाउनलोड · %1$d विफल</item>
+    </plurals>
+    <plurals name="download_waiting_count">
+        <item quantity="one">%1$d प्रतीक्षा में</item>
+        <item quantity="other">%1$d प्रतीक्षा में</item>
+    </plurals>
+    <plurals name="download_done_count">
+        <item quantity="one">%1$d पूरा हुआ</item>
+        <item quantity="other">%1$d पूरे हुए</item>
+    </plurals>
+    <plurals name="download_failed_count">
+        <item quantity="one">%1$d विफल</item>
+        <item quantity="other">%1$d विफल</item>
+    </plurals>
+    <plurals name="all_songs_downloaded">
+        <item quantity="one">सभी %1$d गाना डाउनलोड हुआ</item>
+        <item quantity="other">सभी %1$d गाने डाउनलोड हुए</item>
+    </plurals>
+    <string name="your_playlists">आपकी प्लेलिस्ट</string>
+    <string name="who_can_see_it">इसे कौन देख सकता है</string>
+    <string name="about_artist">कलाकार के बारे में</string>
+    <string name="about_album">एल्बम के बारे में</string>
+    <string name="nothing_matches">यहां कुछ भी “%1$s” से मेल नहीं खाता</string>
+    <string name="close_search">खोज बंद करें</string>
+    <string name="less">कम</string>
+    <plurals name="songs_will_play_next">
+        <item quantity="one">%1$d गाना आगे चलेगा</item>
+        <item quantity="other">%1$d गाने आगे चलेंगे</item>
+    </plurals>
+    <plurals name="songs_added_to_queue">
+        <item quantity="one">%1$d गाना कतार में जोड़ा गया</item>
+        <item quantity="other">%1$d गाने कतार में जोड़े गए</item>
+    </plurals>
+    <plurals name="log_copied_line_count">
+        <item quantity="one">लॉग कॉपी किया गया · %1$d लाइन</item>
+        <item quantity="other">लॉग कॉपी किया गया · %1$d लाइनें</item>
+    </plurals>
+    <string name="lead_with_song">गाने को आगे रखें</string>
+    <string name="lead_with_song_subtitle">कलाकार की जगह शीर्षक को बोल्ड लाइन पर रखता है</string>
+    <string name="like">पसंद</string>
+    <string name="listening_history">सुनने का इतिहास</string>
+    <string name="lyrics_sources_order">स्रोत इसी क्रम में आज़माए जाते हैं। क्रम बदलने के लिए खींचें। जब तक सिलेबल लिरिक्स को प्राथमिकता न दी जाए, लिरिक्स वाला पहला स्रोत इस्तेमाल होता है।</string>
+    <string name="monthly_listeners">%1$s मासिक श्रोता</string>
+    <string name="name">नाम</string>
+    <string name="no_playlists_yet">अभी तक कोई प्लेलिस्ट नहीं है। एक बनाने के लिए ऊपर दी गई पंक्ति का इस्तेमाल करें।</string>
+    <string name="no_tracks_here">यहां कोई ट्रैक नहीं है</string>
+    <string name="not_connected">कनेक्टेड नहीं</string>
+    <string name="one_hour">1 घंटा</string>
+    <string name="open_album">एल्बम खोलें</string>
+    <string name="open_artist">कलाकार खोलें</string>
+    <string name="pause_after_a_while">थोड़ी देर बाद प्लेबैक रोकें</string>
+    <string name="pause_after_song">यह गाना खत्म होने पर रुक जाएगा</string>
+    <string name="pause_countdown">प्लेबैक रुकने में %1$s बाकी</string>
+    <string name="play_to_preview">प्रीव्यू भरने के लिए कुछ चलाएं।</string>
+    <string name="playlist_name">प्लेलिस्ट का नाम</string>
+    <string name="presence">प्रेज़ेंस</string>
+    <string name="preview">प्रीव्यू</string>
+    <string name="prioritize_syllable_lyrics">सिलेबल लिरिक्स को प्राथमिकता दें</string>
+    <string name="prioritize_syllable_lyrics_subtitle">शब्द-दर-शब्द लिरिक्स के लिए लाइन-सिंक मैच के बाद भी खोजना जारी रखें</string>
+    <string name="quality_hourly">%1$s · %2$s</string>
+    <string name="quality_per_track">%1$s · प्रति ट्रैक %2$s</string>
+    <string name="queued">कतार में</string>
+    <string name="remove">हटाएं</string>
+    <string name="remove_from_liked">पसंदीदा संगीत से हटाएं</string>
+    <string name="remove_from_playlist">इस प्लेलिस्ट से हटाएं</string>
+    <string name="rename_playlist">प्लेलिस्ट का नाम बदलें</string>
+    <string name="reorder_songs">गानों का क्रम बदलें</string>
+    <string name="reorder_failed">नया क्रम सेव नहीं हो सका</string>
+    <string name="playlist_reordered">प्लेलिस्ट का क्रम सेव हो गया</string>
+    <string name="save_order">सेव करें</string>
+    <string name="reset_to_default">डिफ़ॉल्ट पर रीसेट करें</string>
+    <string name="save_name">नाम सेव करें</string>
+    <string name="saved_to_downloads">डाउनलोड्स में सेव किया गया</string>
+    <string name="saved_to_youtube_music_account">आपके YouTube Music खाते में सेव किया गया</string>
+    <string name="search_this_folder">इस फ़ोल्डर में खोजें</string>
+    <string name="search_this_list">इस लिस्ट में खोजें</string>
+    <string name="second_button">दूसरा बटन</string>
+    <string name="share">शेयर करें</string>
+    <string name="sharing_as">@%1$s के रूप में शेयर हो रहा है</string>
+    <string name="sharing_listens">आपकी सुनी चीज़ें शेयर हो रही हैं</string>
+    <string name="show_what_playing">मैं क्या चला रहा हूं, यह दिखाएं</string>
+    <string name="sleep_timer">स्लीप टाइमर</string>
+    <string name="sources_no_lossless">कोई भी चालू स्रोत लॉसलेस ऑडियो नहीं दे सकता। बिना ट्रांसकोडिंग के उपलब्ध लॉसलेस फ़ाइलें चलाने के लिए कस्टम मॉड्यूल जोड़ें।</string>
+    <string name="sources_order_footer">अगर किसी स्रोत के पास कोई ट्रैक नहीं है या उस तक पहुंचा नहीं जा सकता, तो Appix अगला स्रोत आज़माता है। YouTube से ऊपर के स्रोत बेहतर वर्शन मिलने पर उसकी रिकॉर्डिंग बदल सकते हैं।</string>
+    <string name="sources_youtube_off">YouTube Music बंद है। केवल आपके अपने स्रोत उपयोग किए जाएँगे, और जो ट्रैक किसी में भी नहीं है वह नहीं चलेगा।</string>
+    <string name="sources_order_header">स्रोत, इसी क्रम में आज़माए जाते हैं</string>
+    <string name="sources_quality_capped">यह कनेक्शन हाई क्वालिटी से नीचे सेट है, इसलिए स्ट्रीम को उस सीमा में फिट करने के लिए ट्रांसकोड किया जाता है। डाउनलोड पर कोई असर नहीं पड़ता।</string>
+    <string name="sources_subtitle">ऑडियो कहां से आता है और किस क्रम में इस्तेमाल होता है</string>
+    <string name="source_matching">स्रोत मिलान</string>
+    <string name="upgrade_length_slack">ट्रैक लंबाई की छूट</string>
+    <string name="upgrade_length_slack_subtitle">बदले जाने वाले स्ट्रीम के लिए अवधि का अधिकतम अंतर</string>
+    <string name="upgrade_length_slack_footer">ज़्यादा छूट से ज़्यादा स्रोत मिलान स्वीकार होते हैं; कम छूट ज़्यादा सख़्त है। डिफ़ॉल्ट 3 सेकंड है।</string>
+    <string name="seconds_short">%1$d से.</string>
+    <string name="spdc_token">sp_dc टोकन</string>
+    <string name="spotify_canvas_setup">Spotify Canvas सेटअप</string>
+    <string name="spotify_canvas_setup_description">Spotify Canvas इस्तेमाल करने के लिए, अपनी Spotify sp_dc कुकी दें।</string>
+    <string name="spotify_canvas_setup_steps">1. ब्राउज़र में open.spotify.com पर साइन इन करें।\n2. Developer Tools खोलें, फिर Application और Cookies पर जाएं।\n3. sp_dc कुकी की वैल्यू कॉपी करें।\n4. इसे नीचे पेस्ट करें।</string>
+    <string name="prioritize_spotify_canvas">Spotify Canvas को प्राथमिकता दें</string>
+    <string name="spotify_canvas_enabled">Spotify Canvas</string>
+    <string name="status">स्टेटस</string>
+    <string name="status_dialog_message">प्रेज़ेंस चालू रहते हुए आपका खाता क्या दिखाता है।</string>
+    <string name="status_dnd">डिस्टर्ब न करें</string>
+    <string name="status_dnd_detail">लाल डैश। नोटिफ़िकेशन भी रोकता है।</string>
+    <string name="status_idle">आइडल</string>
+    <string name="status_idle_detail">एम्बर अर्धचंद्र, दूर के रूप में दिखता है</string>
+    <string name="status_online">ऑनलाइन</string>
+    <string name="status_online_detail">हरा डॉट</string>
+    <string name="subscribers">%1$s सब्सक्राइबर</string>
+    <string name="tap_to_connect">कनेक्ट करने के लिए टैप करें</string>
+    <string name="tap_to_sign_in_discord">Discord से साइन इन करने के लिए टैप करें</string>
+    <string name="token">टोकन</string>
+    <string name="turn_off_timer">टाइमर बंद करें</string>
+    <string name="undo_dislike">नापसंद वापस लें</string>
+    <string name="verb_competing">में प्रतिस्पर्धा कर रहे हैं</string>
+    <string name="verb_listening">सुन रहे हैं</string>
+    <string name="verb_playing">चला रहे हैं</string>
+    <string name="verb_watching">देख रहे हैं</string>
+    <plurals name="minute_count">
+        <item quantity="one">%1$d मिनट</item>
+        <item quantity="other">%1$d मिनट</item>
+    </plurals>
+    <string name="biggest_day_note">आपका सबसे बड़ा दिन %1$s था, जिसमें %2$s सुना गया।</string>
+    <string name="close_replay">Replay बंद करें</string>
+    <string name="couldnt_draw_picture">तस्वीर नहीं बन सकी</string>
+    <string name="default_replay_holder">Appix श्रोता</string>
+    <string name="different_albums">अलग-अलग एल्बम</string>
+    <string name="hour_am">%1$d AM</string>
+    <string name="hour_pm">%1$d PM</string>
+    <string name="hours_minutes_short">%1$dh %2$dm</string>
+    <string name="listen_most_around">आप सबसे ज़्यादा %1$s के आसपास सुनते हैं।</string>
+    <string name="lyrics_share_title">गाने के शब्द साझा करें</string>
+    <string name="lyrics_share_description">आपकी चुनी हुई पंक्तियाँ, कवर के साथ एक कार्ड पर।</string>
+    <string name="lyrics_share_story">स्टोरी बनाएँ</string>
+    <string name="lyrics_share_story_revert">कार्ड पर वापस जाएँ</string>
+    <string name="listening_shape">आपके सुनने का पैटर्न</string>
+    <string name="member_since_value">%1$s से सदस्य</string>
+    <string name="midday">दोपहर</string>
+    <string name="midnight">आधी रात</string>
+    <string name="minutes">मिनट</string>
+    <string name="minutes_grouped_short">%1$s मि.</string>
+    <string name="minutes_listened">सुने गए मिनट</string>
+    <string name="minutes_short">%1$d मि.</string>
+    <string name="not_enough_listening">अभी पर्याप्त सुनना नहीं हुआ</string>
+    <string name="not_enough_this_month">अपना Replay अनलॉक करने के लिए इस महीने कुछ और गाने चलाएं।</string>
+    <string name="replay_across"> में </string>
+    <string name="replay_album_end"> ने आपका ध्यान खींचा।</string>
+    <string name="replay_album_focus">एक एल्बम</string>
+    <string name="replay_album_start">इस बार, </string>
+    <string name="replay_artist_end"> बार-बार सुना गया।</string>
+    <string name="replay_artist_focus">एक कलाकार</string>
+    <string name="replay_artist_start">पूरे महीने, </string>
+    <string name="replay_empty_description">थोड़ा और सुनें और Appix आपके इतिहास को एक Replay में बदल देगा।</string>
+    <string name="replay_habits_middle"> में से </string>
+    <string name="replay_habits_start">आपने एक्सप्लोर किया </string>
+    <string name="replay_hours_across">%1$s घंटे</string>
+    <string name="replay_intro_end"> तैयार है।</string>
+    <string name="replay_intro_start">आपका </string>
+    <string name="replay_minutes_end"> संगीत के साथ बिताए।</string>
+    <string name="replay_minutes_start">आपने बिताए </string>
+    <plurals name="replay_minutes_unit">
+        <item quantity="one">%1$s मिनट</item>
+        <item quantity="other">%1$s मिनट</item>
+    </plurals>
+    <string name="replay_private_counting">इस डिवाइस पर आपके सुनने के इतिहास से निजी तौर पर तैयार किया गया</string>
+    <string name="replay_share_card_description">आपकी मुख्य सुनने की झलकियों के साथ एक पॉलिश्ड कार्ड।</string>
+    <string name="replay_share_summary_description">गाने, कलाकार, एल्बम, शैलियां और आदतों के साथ पूरी तस्वीर।</string>
+    <string name="replay_songs_end"> ने आपका महीना भर दिया।</string>
+    <string name="replay_songs_start">कुल मिलाकर, </string>
+    <string name="replay_summary_start">आपके सुनने में एक </string>
+    <string name="saved">सेव किया गया</string>
+    <string name="saved_bang">सहेजा गया!</string>
+    <string name="share_my_replay">मेरा Replay शेयर करें</string>
+    <string name="share_your_lyrics">शब्द कार्ड भेजें</string>
+    <string name="share_your_replay">अपना Replay शेयर करें</string>
+    <string name="tap_share_for_picture">तस्वीर बनाने के लिए शेयर पर टैप करें</string>
+    <string name="top_album">टॉप एल्बम</string>
+    <string name="top_artist">टॉप कलाकार</string>
+    <string name="top_song">टॉप गाना</string>
+    <string name="when_you_listen_the_most">जब आप सबसे ज़्यादा सुनते हैं</string>
+    <string name="your_biggest_day">आपका सबसे बड़ा दिन: %1$s</string>
+    <string name="your_lyrics_card">आपका शब्द कार्ड</string>
+    <string name="your_replay">आपका Replay</string>
+    <plurals name="replay_artist_count">
+        <item quantity="one">%1$s कलाकार</item>
+        <item quantity="other">%1$s कलाकार</item>
+    </plurals>
+    <plurals name="replay_play_count">
+        <item quantity="one">%1$s प्ले</item>
+        <item quantity="other">%1$s प्ले</item>
+    </plurals>
+    <plurals name="replay_song_count">
+        <item quantity="one">%1$s गाना</item>
+        <item quantity="other">%1$s गाने</item>
+    </plurals>
+    <string name="all_audio_folders">सभी ऑडियो फ़ोल्डर</string>
+    <string name="local_music_folder">लोकल संगीत फ़ोल्डर</string>
+    <string name="sort_music">संगीत क्रमबद्ध करें</string>
+    <string name="sort_title_ascending">वर्णानुक्रम (A से Z)</string>
+    <string name="sort_title_descending">वर्णानुक्रम (Z से A)</string>
+    <string name="sort_date_added">जोड़ने की तारीख (नए सबसे पहले)</string>
+    <string name="sort_date_modified">बदलाव की तारीख (नए सबसे पहले)</string>
+    <string name="use_all_audio_folders">सभी ऑडियो फ़ोल्डर इस्तेमाल करें</string>
+    <string name="use_all_audio_folders_subtitle">फ़ोल्डर की सीमा हटाएं और पूरे डिवाइस में संगीत स्कैन करें</string>
+    <string name="album">एल्बम</string>
+    <string name="artist">कलाकार</string>
+    <string name="webdav">WebDAV</string>
+    <string name="webdav_subtitle">आपके सर्वर पर संगीत</string>
+    <string name="webdav_not_configured">स्रोत में जाकर सर्वर कनेक्ट करें</string>
+    <string name="webdav_empty">WebDAV सर्वर पर कोई ऑडियो फ़ाइल नहीं मिली। सेटिंग्स में URL जाँचें।</string>
+    <string name="webdav_description">Appix को किसी WebDAV संगीत फ़ोल्डर से जोड़ें — आपकी Nextcloud Music डायरेक्टरी या WebDAV सपोर्ट करने वाला कोई भी सर्वर।</string>
+    <string name="webdav_server_url_hint">https://cloud.example.com/remote.php/dav/files/user/Music</string>
+    <string name="webdav_disconnect">डिस्कनेक्ट करें</string>
+    <string name="webdav_test_failed">कनेक्ट नहीं हो सका: %1$s</string>
+    <string name="upload_to_webdav">WebDAV पर अपलोड करें</string>
+    <string name="webdav_conflict_title">“%1$s” पहले से सर्वर पर है</string>
+    <string name="webdav_conflict_message">ओवरराइट करें, या दोनों कॉपी रखें?</string>
+    <string name="webdav_overwrite">ओवरराइट करें</string>
+    <string name="webdav_keep_both">दोनों रखें</string>
+    <string name="webdav_skip">छोड़ें</string>
+    <string name="webdav_apply_to_all">सभी पर लागू करें</string>
+    <string name="webdav_upload_summary">%1$d अपलोड · %2$d छोड़े · %3$d विफल</string>
+    <string name="smb">SMB</string>
+    <string name="smb_subtitle">शेयर किए गए फ़ोल्डर में संगीत</string>
+    <string name="smb_not_configured">स्रोत में जाकर शेयर कनेक्ट करें</string>
+    <string name="smb_empty">SMB शेयर पर कोई ऑडियो फ़ाइल नहीं मिली। स्रोत में सर्वर जाँचें।</string>
+    <string name="smb_description">Appix को किसी शेयर किए गए संगीत फ़ोल्डर से जोड़ें — SMB वाला कोई NAS या Windows शेयर।</string>
+    <string name="smb_server_hint">nas.local या 192.168.1.10:4445</string>
+    <string name="smb_share_hint">शेयर का नाम, जैसे Music</string>
+    <string name="smb_folder_hint">फ़ोल्डर (वैकल्पिक)</string>
+    <string name="smb_disconnect">डिस्कनेक्ट करें</string>
+    <string name="smb_test_failed">कनेक्ट नहीं हो सका: %1$s</string>
+    <string name="playlist">प्लेलिस्ट</string>
+    <string name="open">खोलें</string>
+    <string name="open_playlist">प्लेलिस्ट खोलें</string>
+    <string name="pin">पिन करें</string>
+    <string name="unpin">अनपिन करें</string>
+    <string name="collaborate">सहयोग करें</string>
+    <string name="rename">नाम बदलें</string>
+    <string name="downloading">डाउनलोड हो रहा है</string>
+    <string name="delete_playlist">प्लेलिस्ट मिटाएं</string>
+    <string name="delete_download">डाउनलोड मिटाएं</string>
+    <string name="delete_playlist_confirmation">“%1$s” मिटाएं? पुष्टि के लिए फिर से टैप करें।</string>
+    <string name="delete_download_confirmation">“%1$s” को इस डिवाइस से हटाएं? पुष्टि के लिए फिर से टैप करें।</string>
+    <string name="running">चल रहा है</string>
+    <string name="no_lyrics_sources_enabled">कोई नहीं। लिरिक्स नहीं लिए जाएंगे।</string>
+    <string name="song_cache_large_subtitle">डिस्क पर %1$s तक डाउनलोड किया गया ऑडियो रखता है। इससे आपकी खाली जगह का एक बड़ा हिस्सा इस्तेमाल हो सकता है।</string>
+    <string name="song_cache_limit_subtitle">तुरंत सीक करने और दोबारा सुनने के लिए डाउनलोड किया गया ऑडियो डिस्क पर रखता है</string>
+    <string name="swipe_plays_next">किसी गाने को स्वाइप करने पर वह आगे चलता है</string>
+    <string name="swipe_adds_to_queue">बंद होने पर, स्वाइप करने से गाना कतार के आखिर में जुड़ जाता है</string>
+    <string name="import_backup_warning">इससे इस डिवाइस की सेटिंग्स और सुनने का इतिहास फ़ाइल की सामग्री से बदल जाता है। अगर मौजूदा डेटा रखना चाहते हैं तो पहले उसे एक्सपोर्ट करें।</string>
+    <string name="youtube_music_account">YouTube Music खाता</string>
+    <string name="tap_to_sign_in_google">Google से साइन इन करने के लिए टैप करें</string>
+    <string name="export_succeeded">सेटिंग्स और %1$s एक्सपोर्ट किए गए</string>
+    <string name="export_failed">एक्सपोर्ट विफल: %1$s</string>
+    <string name="import_succeeded">v%2$s से %1$s इंपोर्ट किया गया</string>
+    <string name="import_failed">इंपोर्ट विफल: %1$s</string>
+    <string name="unknown_error">अज्ञात त्रुटि</string>
+    <string name="no_listening_history">सुनने का कोई इतिहास नहीं</string>
+    <plurals name="listening_month_count">
+        <item quantity="one">%1$d महीने का सुनना</item>
+        <item quantity="other">%1$d महीनों का सुनना</item>
+    </plurals>
+    <string name="no_local_albums">यहां अभी तक कुछ भी किसी एल्बम या प्लेलिस्ट का हिस्सा नहीं है। पूरा एल्बम या प्लेलिस्ट डाउनलोड करें और यह यहां दिखेगा।</string>
+    <string name="play_your_replay">अपना Replay चलाएं</string>
+    <string name="counted_on_device_with_bitchord">इस डिवाइस पर Appix के साथ गिना गया</string>
+    <string name="this_month">इस महीने</string>
+    <string name="this_year">इस साल</string>
+    <string name="all_time">अब तक</string>
+
+    <!-- Listen together -->
+    <string name="listen_together">साथ में सुनें</string>
+    <string name="listen_together_sign_in_footer">साथ में सुनने के लिए अकाउंट चाहिए, ताकि पार्टी में सबको दिखे कि और कौन है।</string>
+    <string name="listen_together_server_online">ऑनलाइन · %1$d मि.से.</string>
+    <string name="listen_together_server_offline">अभी पहुँच में नहीं है</string>
+    <string name="listen_together_server_checking">जाँच हो रही है…</string>
+    <string name="listen_together_custom_server">अपना सर्वर इस्तेमाल करें</string>
+    <string name="listen_together_custom_server_footer">बिल्ट-इन सर्वर इस्तेमाल करने के लिए इसे खाली छोड़ दें। अगर आप अपनी कॉपी चलाते हैं, तो पार्टी में सबको वही सर्वर देना होगा।</string>
+    <string name="listen_together_using_default">बिल्ट-इन सर्वर इस्तेमाल हो रहा है</string>
+    <string name="listen_together_remove_server">सर्वर हटाएँ</string>
+    <string name="listen_together_switched_to_default">डिफ़ॉल्ट सर्वर पर स्विच किया गया</string>
+    <string name="listen_together_create">पार्टी बनाएँ</string>
+    <string name="listen_together_nickname_hint">इस पार्टी के लिए उपनाम</string>
+    <string name="listen_together_party_size">पार्टी का आकार</string>
+    <string name="listen_together_party_size_subtitle">2–10 श्रोता चुनें</string>
+    <string name="listen_together_host_controls">सिर्फ़ आप क्षमता बदल सकते हैं या श्रोताओं को हटा सकते हैं</string>
+    <string name="listen_together_remove">हटाएँ</string>
+    <string name="listen_together_activity">हाल की गतिविधि</string>
+    <string name="listen_together_activity_footer">सिर्फ़ यह सेशन · नया पहले · अधिकतम 100 गतिविधियाँ</string>
+    <string name="listen_together_join">पार्टी में शामिल हों</string>
+    <string name="listen_together_join_action">शामिल हों</string>
+    <string name="listen_together_code_hint">छह अक्षर या अंक</string>
+    <string name="listen_together_code">पार्टी कोड</string>
+    <string name="listen_together_code_footer">इसे बोलकर बताएँ या भेज दें। O और I इस्तेमाल नहीं होते, इसलिए “ओ” हमेशा शून्य है।</string>
+    <string name="copy_code">कोड कॉपी करें</string>
+    <string name="listen_together_share_text">Appix पर मेरे साथ सुनो — पार्टी कोड %1$s</string>
+    <string name="listen_together_now_playing">अभी चल रहा है</string>
+    <string name="listen_together_nothing_playing">अभी कुछ नहीं चल रहा</string>
+    <string name="listen_together_listening">सुन रहे हैं · %2$d में से %1$d</string>
+    <string name="listen_together_members_footer">एक पार्टी में %1$d डिवाइस आते हैं। इसमें कोई भी म्यूज़िक कंट्रोल कर सकता है।</string>
+    <string name="listen_together_you">आप</string>
+    <string name="listen_together_host">होस्ट</string>
+    <string name="listen_together_away">दूर हैं — उनकी जगह रखी है</string>
+    <string name="listen_together_landing_title">पार्टी शुरू करें</string>
+    <string name="listen_together_landing_subtitle">क्योंकि संगीत साथ में बेहतर लगता है। दोस्तों को साथ सुनने और रियल टाइम में गाने जोड़ने के लिए बुलाएँ, चाहे वे कहीं भी हों।</string>
+    <string name="listen_together_create_action">पार्टी बनाएँ</string>
+    <string name="listen_together_join_existing">मौजूदा पार्टी में शामिल हों</string>
+    <string name="listen_together_create_sheet_subtitle">चुनें कि आप कैसे दिखेंगे, और कितने लोग शामिल हो सकते हैं।</string>
+    <string name="listen_together_creating">बनाई जा रही है…</string>
+    <string name="listen_together_joining">शामिल हो रहे हैं…</string>
+    <string name="listen_together_full">यह पार्टी भर गई है</string>
+    <string name="listen_together_join_question">%1$s की पार्टी में शामिल हों?</string>
+    <string name="listen_together_join_question_unnamed">इस पार्टी में शामिल हों?</string>
+    <string name="listen_together_not_now">अभी नहीं</string>
+    <string name="listen_together_preview_footer">पार्टी के लोग आपका नाम और प्रोफ़ाइल फ़ोटो देखेंगे।</string>
+    <string name="listen_together_invite_title">दोस्तों को अपनी पार्टी में बुलाएँ</string>
+    <string name="listen_together_share_link">लिंक शेयर करें</string>
+    <string name="listen_together_scan_qr">QR कोड स्कैन करें</string>
+    <string name="listen_together_scan_qr_subtitle">शामिल होने के लिए दोस्त इसे स्कैन करें।</string>
+    <string name="listen_together_host_only">संगीत सिर्फ़ मैं कंट्रोल करूँ</string>
+    <string name="listen_together_host_only_subtitle">बाकी सब साथ सुनते हैं और अपने डिवाइस पर रोक सकते हैं</string>
+    <string name="listen_together_host_only_notice">सिर्फ़ होस्ट संगीत कंट्रोल कर सकता है</string>
+    <string name="listen_together_leave">पार्टी छोड़ें</string>
+    <string name="listen_together_leave_subtitle">बाकी लोग सुनते रहेंगे</string>
+    <string name="listen_together_reconnecting">दोबारा जुड़ रहे हैं…</string>
+    <string name="listen_together_syncing_clock">घड़ी मिलाई जा रही है…</string>
+    <string name="listen_together_in_sync">सिंक में · %1$d मि.से. राउंड ट्रिप</string>
+    <string name="listen_together_custom_server_dialog_title">कस्टम सर्वर की पार्टी में शामिल हों?</string>
+    <string name="listen_together_custom_server_dialog_message">यह पार्टी एक बाहरी सर्वर पर चल रही है:\n\n%1$s\n\nक्या आप अपना पार्टी सर्वर बदलकर पार्टी %2$s में शामिल होना चाहते हैं?</string>
+    <string name="listen_together_custom_server_switch_and_join">बदलें और शामिल हों</string>
+    <string name="listen_together_official_server_dialog_title">आधिकारिक सर्वर पर जाएँ?</string>
+    <string name="listen_together_official_server_dialog_message">यह पार्टी Appix के आधिकारिक सर्वर पर चल रही है।\n\nक्या आप आधिकारिक सर्वर पर लौटकर पार्टी %1$s में शामिल होना चाहते हैं?</string>
+    <string name="listen_together_ping">%1$d ms</string>
+    <string name="listen_together_server_offline_dash">—</string>
+    <string name="listen_together_invalid_server_url">सर्वर URL अमान्य है। कृपया सही पता डालें (जैसे https://your-server.com)</string>
+    <string name="listen_together_err_whitespace">सर्वर URL में स्पेस नहीं हो सकते</string>
+    <string name="listen_together_err_invalid_path">सर्वर URL में अमान्य पाथ है</string>
+    <string name="listen_together_err_no_path">सर्वर URL में पाथ नहीं होना चाहिए</string>
+    <string name="listen_together_err_no_query">सर्वर URL में क्वेरी पैरामीटर नहीं होने चाहिए</string>
+    <string name="listen_together_err_no_fragment">सर्वर URL में फ़्रैगमेंट नहीं होने चाहिए</string>
+    <string name="listen_together_err_invalid_port">सर्वर पोर्ट 1 से 65535 के बीच होना चाहिए</string>
+    <string name="listen_together_custom_server_connected">कस्टम सर्वर से कनेक्ट हो गया</string>
+    <string name="listen_together_custom_server_unreachable_fallback">कस्टम सर्वर तक नहीं पहुँच सके। डिफ़ॉल्ट फ़ॉलबैक सर्वर इस्तेमाल हो रहा है।</string>
+    <string name="listen_together_status_custom_online">कस्टम सर्वर से कनेक्टेड · %1$d मि.से.</string>
+    <string name="listen_together_status_custom_fallback">कस्टम सर्वर तक नहीं पहुँच सके · डिफ़ॉल्ट फ़ॉलबैक इस्तेमाल हो रहा है (%1$d मि.से.)</string>
+    <string name="listen_together_status_all_offline">कस्टम सर्वर और डिफ़ॉल्ट सर्वर दोनों ऑफ़लाइन हैं</string>
+    <string name="listen_together_top_bar_fallback">फ़ॉलबैक · %1$s</string>
+
+
+    <string name="urdu">उर्दू</string>
+
+
+
+    <plurals name="track_count_plural">
+        <item quantity="one">%1$d ट्रैक</item>
+        <item quantity="other">%1$d ट्रैक</item>
+    </plurals>
+
+    <string name="account_profiles_help">Google खाते में व्यक्तिगत और ब्रांड प्रोफ़ाइल हो सकती हैं। प्रत्येक की अपनी लाइब्रेरी और इतिहास होता है।</string>
+
+    <string name="accounts">खाते</string>
+
+    <string name="add_account">खाता जोड़ें</string>
+
+    <string name="provider_add_addon">एडऑन जोड़ें</string>
+    <string name="add_addon">एडऑन जोड़ें</string>
+
+    <string name="add_addon_detail">Appix को किसी एडऑन सर्वर से कनेक्ट करें</string>
+
+    <string name="addon_url_description">एडऑन का URL पेस्ट करें — रूट या manifest.json।</string>
+
+
+
+
+
+
+
+
+
+
+
+
+    <string name="blur_unfocused_lyrics">अकेंद्रित बोल धुंधले करें</string>
+
+    <string name="blur_unfocused_lyrics_subtitle">वर्तमान पंक्ति पर ध्यान केंद्रित रखता है</string>
+
+
+
+
+
+
+
+
+    <string name="choose_profile">प्रोफ़ाइल चुनें</string>
+
+    <string name="convert_to_audio">ऑडियो में बदलें</string>
+    <string name="convert_to_video">वीडियो में बदलें</string>
+
+
+
+
+
+    <string name="dolby_atmos">Dolby Atmos</string>
+
+
+
+    <string name="export_compatible_downloads">संगत डाउनलोड निर्यात करें</string>
+
+
+
+    <string name="liquid_glass">लिक्विड ग्लास</string>
+
+    <string name="liquid_glass_subtitle">नेविगेशन बार पर ग्लास प्रभाव। केवल Android 12+।</string>
+
+    <string name="liquid_glass_unavailable">Android 12 या नए की आवश्यकता है</string>
+    <string name="liquid_glass_intensity">लिक्विड ग्लास की तीव्रता</string>
+    <string name="liquid_glass_intensity_subtitle">ब्लर और अपवर्तन को स्केल करता है; कम तीव्रता का रेंडरिंग लागत कम होती है, जिससे कमज़ोर डिवाइस पर अटकन ठीक होती है</string>
+
+
+
+
+
+
+    <string name="personal">व्यक्तिगत</string>
+
+
+
+    <string name="pipeline_bit_exact">बिट-एग्ज़ैक्ट</string>
+
+    <string name="profile_unavailable">इस पृष्ठ पर अभी कोई साइन-इन प्रोफ़ाइल उपलब्ध नहीं है।</string>
+
+
+
+    <string name="revert_to_original">मूल संस्करण पर वापस जाएं</string>
+
+
+
+    <string name="select_all">सभी चुनें</string>
+
+    <string name="selected_account">चयनित खाता</string>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <string name="shelf_quick_picks">त्वरित चयन</string>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <string name="sort_date_added_oldest">जोड़े जाने की तारीख (पुराने पहले)</string>
+
+    <string name="sort_date_added_toggle">जोड़े जाने की तारीख</string>
+
+    <string name="sort_my_order">मेरा क्रम</string>
+    <string name="sort_default">डिफ़ॉल्ट क्रम</string>
+
+    <string name="sort_library">क्रमबद्ध करें</string>
+
+    <string name="sort_songs">गाने क्रमबद्ध करें</string>
+
+    <string name="source_already_added">पहले से %1$s के रूप में जोड़ा गया</string>
+
+    <string name="source_skipped_by_quality">%1$s पर उपयोग नहीं किया गया · गुणवत्ता %2$s पर सेट है</string>
+
+    <string name="source_unrecognised">Appix इस लिंक को पहचान नहीं सका</string>
+
+
+    <string name="subscribe">सदस्यता लें</string>
+
+
+
+    <string name="switch_profile_hint">अवतार से बदलें, फिर इस प्रोफ़ाइल का उपयोग करें।</string>
+
+    <string name="unsubscribe">सदस्यता छोड़ें</string>
+
+    <string name="upgrade_quality">गुणवत्ता सुधारें</string>
+
+
+    <string name="use_this_profile">इस प्रोफ़ाइल का उपयोग करें</string>
+
+
+    <string name="lyrics_offset">बोल का समय अंतर</string>
+
+
+
+
+
+    <string name="auto_quick_picks">झटपट पसंद</string>
+
+    <string name="auto_recents">हाल के</string>
+
+    <string name="auto_liked">पसंद किए गाने</string>
+
+    <string name="auto_login_title">अपने फ़ोन पर YouTube में साइन इन करें</string>
+
+    <string name="auto_login_subtitle">साइन इन करने के लिए फ़ोन पर Appix खोलें</string>
+
+    <string name="auto_empty_recents_title">हाल का कोई गाना नहीं</string>
+
+    <string name="auto_empty_recents_subtitle">आप जो गाने चलाएँगे, वे यहाँ दिखेंगे</string>
+
+    <string name="auto_empty_quick_picks_title">कोई सुझाव नहीं</string>
+
+    <string name="auto_empty_quick_picks_subtitle">अपना कनेक्शन जाँचें और फिर कोशिश करें</string>
+
+    <string name="auto_empty_playlists_title">कोई प्लेलिस्ट उपलब्ध नहीं</string>
+
+    <string name="auto_empty_playlists_subtitle">अपना कनेक्शन जाँचें और फिर कोशिश करें</string>
+
+    <string name="auto_empty_liked_title">पसंद किया कोई गाना नहीं</string>
+
+    <string name="auto_empty_liked_subtitle">गाना यहाँ सहेजने के लिए उसके दिल पर टैप करें</string>
+
+    <string name="auto_empty_offline_title">कोई ऑफ़लाइन गाना नहीं</string>
+
+    <string name="auto_empty_offline_subtitle">यहाँ सुनने के लिए फ़ोन पर गाने डाउनलोड करें</string>
+
+    <string name="auto_unavailable_title">सामग्री उपलब्ध नहीं</string>
+
+    <string name="auto_unavailable_subtitle">फ़ोल्डर दोबारा खोलें और फिर कोशिश करें</string>
+
+    <string name="settings_search_hint">सेटिंग खोजें</string>
+
+    <string name="settings_search_empty">“%1$s” से मिलती कोई सेटिंग नहीं</string>
+
+    <string name="prefer_music_only">केवल संगीत वाला वर्शन चुनें</string>
+
+    <string name="prefer_music_only_subtitle">म्यूज़िक वीडियो के लिए, कैटलॉग का ऑडियो वर्शन खोजते और लोड करते समय वीडियो की जानकारी दिखाएँ</string>
+    <string name="smart_version_alignment">स्मार्ट ऑडियो अलाइनमेंट</string>
+    <string name="smart_version_alignment_subtitle">ठीक मेल खाने वाला प्लेबैक पल ढूँढने के लिए ऑडियो वेवफ़ॉर्म का विश्लेषण करता है</string>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <string name="translation_language">अनुवाद की भाषा</string>
+
+    <string name="translation_language_description">अनुवाद बटन बोल को इस भाषा में बदलता है।</string>
+
+    <string name="translation_language_app_default">ऐप की भाषा</string>
+
+    <string name="translation_language_subtitle">ऐप की भाषा के अनुसार</string>
+
+    <string name="search_languages">भाषाएँ खोजें</string>
+
+    <string name="no_languages_match">कोई भाषा नहीं मिली</string>
+
+
+
+    <string name="audio_pipeline">ऑडियो पाइपलाइन</string>
+    <string name="cast_dialog_title">कास्ट करें</string>
+    <string name="cast_dialog_subtitle">Chromecast या Google Cast स्पीकर पर चलाएँ</string>
+    <string name="cast_searching">डिवाइस खोजे जा रहे हैं…</string>
+    <string name="cast_searching_hint">आपका फ़ोन और रिसीवर एक ही Wi-Fi नेटवर्क पर होने चाहिए।</string>
+    <string name="cast_device_connecting">कनेक्ट हो रहा है…</string>
+    <string name="cast_device_connected">कास्ट हो रहा है</string>
+    <string name="cast_stop">कास्ट करना बंद करें</string>
+    <string name="cast_track_unsupported">यह गाना कास्ट नहीं हो सकता</string>
+    <string name="cast_connect_failed">रिसीवर से कनेक्ट नहीं हो सका</string>
+    <string name="audio_pipeline_subtitle">डीकोडर से आउटपुट तक लाइव सिग्नल पाथ</string>
+
+    <string name="pipeline_track_info">ट्रैक की जानकारी</string>
+
+    <string name="pipeline_decoder">डिकोडर</string>
+
+    <string name="pipeline_resampler">रीसैंपलर</string>
+
+
+    <string name="pipeline_output_device">आउटपुट डिवाइस</string>
+
+    <string name="pipeline_source">स्रोत</string>
+
+    <string name="pipeline_format">फ़ॉर्मैट</string>
+
+    <string name="pipeline_bit_depth">बिट डेप्थ</string>
+
+    <string name="pipeline_sample_rate">सैंपल रेट</string>
+
+    <string name="pipeline_bitrate">बिटरेट</string>
+
+    <string name="pipeline_channels">चैनल</string>
+
+    <string name="pipeline_decoder_name">डिकोडर का नाम</string>
+
+    <string name="pipeline_io_rate">I/O रेट</string>
+
+    <string name="pipeline_type">प्रकार</string>
+
+    <string name="pipeline_cutoff">कटऑफ़</string>
+
+    <string name="pipeline_quality">क्वालिटी</string>
+
+    <string name="pipeline_dsp">DSP</string>
+    <string name="pipeline_pcm_format">PCM फ़ॉर्मैट</string>
+
+    <string name="pipeline_eq_preset">EQ प्रीसेट</string>
+
+    <string name="pipeline_stereo_expand">स्टीरियो विस्तार</string>
+
+    <string name="pipeline_buffers">बफ़र</string>
+
+    <string name="pipeline_output_api">आउटपुट API</string>
+
+    <string name="pipeline_device_name">डिवाइस का नाम</string>
+
+
+
+    <string name="shared_link">शेयर किया लिंक</string>
+
+    <string name="song_will_play_next">गाना इसके बाद चलेगा</string>
+
+    <string name="song_added_to_queue">गाना कतार में जोड़ा गया</string>
+    <string name="song_added_to_playlist">प्लेलिस्ट में जोड़ा गया</string>
+    <string name="song_already_in_playlist">पहले से प्लेलिस्ट में है</string>
+    <plurals name="add_to_playlists_count">
+        <item quantity="one">%1$d प्लेलिस्ट में जोड़ें</item>
+        <item quantity="other">%1$d प्लेलिस्ट में जोड़ें</item>
+    </plurals>
+    <plurals name="added_to_playlists_notice">
+        <item quantity="one">%1$d प्लेलिस्ट में जोड़ा गया</item>
+        <item quantity="other">%1$d प्लेलिस्ट में जोड़ा गया</item>
+    </plurals>
+    <string name="party_queue_full">कतार भर गई है (पार्टी में अधिकतम %d गाने)</string>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <string name="source_needs_lossless_output">लॉसलेस आउटपुट चाहिए · लॉसलेस सपोर्ट करने वाला डिवाइस इस्तेमाल करें</string>
+    <string name="source_needs_lossless_bt_codec">लॉसलेस आउटपुट चाहिए · Bluetooth %1$s पर है; लॉसलेस सपोर्ट करने वाला डिवाइस इस्तेमाल करें</string>
+    <string name="source_needs_lossless_bt_unknown">लॉसलेस आउटपुट चाहिए · पता नहीं चल रहा कि कौन-सा Bluetooth कोडेक चल रहा है</string>
+    <string name="source_downloads_off">सिर्फ़ स्ट्रीमिंग</string>
+    <string name="lossless_output_permission">Bluetooth कोडेक जाँचें</string>
+    <string name="lossless_output_permission_detail">आस-पास के डिवाइस की अनुमति दें ताकि LDAC या LHDC हेडफ़ोन लॉसलेस ऐड-ऑन खोल सकें</string>
+    <string name="cached_songs">कैश किए गए गाने</string>
+    <string name="cached_songs_subtitle">सॉन्ग कैश में YouTube के गाने</string>
+    <string name="cached_songs_empty">अभी कोई कैश किया गया गाना नहीं है। YouTube से चलाए गए गाने यहाँ दिखेंगे।</string>
+    <string name="show_cache_folder">कैश किए गए गानों का फ़ोल्डर दिखाएँ</string>
+    <string name="show_cache_folder_subtitle">लाइब्रेरी में सॉन्ग कैश में रखे YouTube गानों का फ़ोल्डर जोड़ता है</string>
+    <string name="song_cache_unlimited">असीमित</string>
+    <string name="song_cache_unlimited_subtitle">कोई सीमा नहीं। कैश ऑडियो स्टोरेज भरने तक बढ़ सकता है।</string>
+    <string name="clear_song_cache_title">सॉन्ग कैश साफ़ करें?</string>
+    <string name="clear_song_cache_warning">सभी कैश किए गए गाने हटा दिए जाएँगे और कैश किए गए गानों का फ़ोल्डर खाली हो जाएगा। अगली बार चलाने पर वे फिर से स्ट्रीम होंगे।</string>
+    <string name="import_spotify">Spotify से आयात करें</string>
+    <string name="import_spotify_subtitle">प्लेलिस्ट लिंक से</string>
+    <string name="local_playlist_subtitle">%1$d गाने · इस डिवाइस पर</string>
+    <string name="lossless_output_permission_denied">नज़दीकी डिवाइस अनुमति बंद है</string>
+    <string name="lossless_output_permission_denied_detail">सेटिंग्स खोलने और नज़दीकी डिवाइस अनुमति देने के लिए टैप करें — इसके बिना आपका ब्लूटूथ कोडेक नहीं पढ़ा जा सकता</string>
+    <string name="recent_album">हाल का एल्बम</string>
+    <string name="recent_ep">हाल की EP</string>
+    <string name="recent_single">हाल का सिंगल</string>
+    <string name="spotify">Spotify</string>
+    <string name="spotify_empty_tracks">इस प्लेलिस्ट में कोई गाना नहीं</string>
+    <string name="spotify_import_button">आयात</string>
+    <string name="spotify_import_description">सार्वजनिक प्लेलिस्ट लिंक चिपकाएँ. गाने YouTube Music पर मिलाए जाते हैं.</string>
+    <string name="spotify_import_description_local">सार्वजनिक प्लेलिस्ट लिंक चिपकाएँ. गाने YouTube Music पर मिलाए जाते हैं और इस डिवाइस पर सहेजे जाते हैं.</string>
+    <string name="spotify_import_done">‘%1$s’ आयात हुई</string>
+    <string name="spotify_import_empty_playlist">इस प्लेलिस्ट में कोई गाना नहीं</string>
+    <string name="spotify_import_failed">प्लेलिस्ट आयात नहीं हो सकी: %1$s</string>
+    <string name="spotify_import_fetching">Spotify प्लेलिस्ट पढ़ी जा रही है…</string>
+    <string name="spotify_import_hint">open.spotify.com/playlist/…</string>
+    <string name="spotify_import_invalid">यह Spotify प्लेलिस्ट लिंक नहीं है.</string>
+    <string name="spotify_import_local_fallback">इसे YouTube Music पर नहीं बनाया जा सका, इसलिए ‘%1$s’ इस डिवाइस पर सहेज ली गई.</string>
+    <string name="spotify_import_matching">गाने मिलाए जा रहे हैं %1$d / %2$d</string>
+    <string name="spotify_import_none">वे गाने YouTube Music पर नहीं मिले.</string>
+    <string name="spotify_import_title">Spotify प्लेलिस्ट आयात करें</string>
+    <string name="spotify_import_unmatched">%1$d गाने YouTube Music पर नहीं मिले</string>
+
+    <string name="custom_live_blur">लाइव ब्लर</string>
+    <string name="perf_monitor">प्रदर्शन मॉनिटर</string>
+    <string name="perf_monitor_help">CPU उपयोग और प्रति-फ़्रेम काम मापता है। बंद होने पर कुछ नहीं चलता।</string>
+    <string name="perf_save_log">प्रदर्शन लॉग सहेजें</string>
+    <string name="perf_save_log_help">ऐप फ़ोल्डर में .txt लिखता है। CPU अभी %1$d%%.</string>
+    <string name="custom_live_blur_help">एनिमेटेड आर्टवर्क को सहजता से फॉलो करता है। अधिक बैटरी लेता है।</string>
+    <string name="custom_transport_smoothness">ट्रांसपोर्ट कोनों की चिकनाई</string>
+    <string name="custom_transport_smoothness_help">प्ले, पॉज़ और स्किप बटन के कोनों को गोल करता है। 0 पर पुराना तेज़ किनारा रहता है; 100 पर आकार मुलायम है लेकिन फिर भी त्रिकोण है।</string>
+    <string name="custom_upgrade_badge">क्वालिटी अपग्रेड बैज</string>
+    <string name="custom_upgrade_badge_help">जब तक ट्रैक की बेहतर कॉपी खोजी जा रही है, तब तक बैज दिखाता है।</string>
+    <!-- Community links -->
+    <string name="add_to_folder">फ़ोल्डर में जोड़ें</string>
+    <string name="remove_from_folder">फ़ोल्डर से हटाएँ</string>
+    <string name="new_folder">नया फ़ोल्डर</string>
+    <string name="folder_name">फ़ोल्डर का नाम</string>
+    <string name="create_folder">फ़ोल्डर बनाएँ</string>
+    <string name="no_folders_yet">अभी कोई फ़ोल्डर नहीं। नया बनाने के लिए ऊपर की पंक्ति का उपयोग करें।</string>
+    <string name="folder_created">फ़ोल्डर बन गया</string>
+    <string name="track_added_to_folder">%1$s में जोड़ा गया</string>
+    <string name="folder_empty">यह फ़ोल्डर खाली है। किसी गाने के मेन्यू से गाने जोड़ें।</string>
+    <string name="track_added_to_folders">%1$d फ़ोल्डर में जोड़ा गया</string>
+    <string name="track_already_in_folder">वह फ़ोल्डर में पहले से है</string>
+    <string name="rename_folder">फ़ोल्डर का नाम बदलें</string>
+    <string name="delete_folder">फ़ोल्डर हटाएँ</string>
+    <string name="delete_folder_confirmation">„%1$s“ हटाएँ? पुष्टि के लिए फिर से टैप करें।</string>
+    <string name="podcasts">पॉडकास्ट</string>
+    <string name="liquid_glass_haptics">Liquid Glass कंपन</string>
+    <string name="liquid_glass_haptics_subtitle">ग्लास नेविगेशन, स्विच, स्लाइडर और मेन्यू पर हल्का कंपन</string>
+    <string name="settings_category_audio">ऑडियो</string>
+    <string name="settings_category_general">सामान्य</string>
+    <string name="settings_category_audiophiles">ऑडियोफ़ाइल</string>
+    <string name="settings_category_playback">प्लेबैक</string>
+    <string name="settings_category_downloads">डाउनलोड</string>
+    <string name="settings_category_now_playing">अभी चल रहा है</string>
+    <string name="settings_category_home_library">होम और लाइब्रेरी</string>
+    <string name="settings_category_appearance">दिखावट</string>
+    <string name="settings_category_performance">परफ़ॉर्मेंस</string>
+    <string name="settings_category_storage">स्टोरेज</string>
+    <string name="settings_category_data">आपका डेटा</string>
+    <string name="settings_category_language">भाषा</string>
+    <string name="settings_category_advanced">उन्नत</string>
+    <string name="quick_picks">त्वरित चुनाव</string>
+    <string name="home_provider_youtube">YouTube Music</string>
+    <string name="upgrade_quality_started">बेहतर कॉपी खोज रहे हैं…</string>
+    <string name="upgrade_quality_offline">ऑफ़लाइन मोड चालू है — अपग्रेड के लिए नेटवर्क चाहिए</string>
+    <string name="upgrade_quality_cooldown">अभी कोशिश की — थोड़ा रुकें</string>
+    <string name="upgrade_quality_found">%1$s में अपग्रेड किया गया</string>
+    <string name="upgrade_quality_none_found">कोई बेहतर कॉपी नहीं मिली</string>
+    <string name="auto_upgrade_local_storage">स्थानीय स्टोरेज के गाने स्वतः अपग्रेड करें</string>
+    <string name="auto_upgrade_local_storage_subtitle">इस डिवाइस पर सहेजे गए गानों की बेहतर कॉपी खोजें</string>
+    <string name="auto_upgrade_local_storage_offline_subtitle">ऑफ़लाइन मोड चालू है — अपग्रेड रुके हैं</string>
+    <string name="sort_release_date">रिलीज़ तिथि (नवीनतम पहले)</string>
+    <string name="sort_chronological">कालानुक्रमिक (सबसे पुराना पहले)</string>
+    <string name="sort_popularity">लोकप्रियता</string>
+    <string name="custom_lyrics_buttons">लिरिक्स पैनल बटन</string>
+    <string name="custom_lyrics_source">लिरिक्स स्रोत पंक्ति</string>
+    <string name="spotify_use_spdc_token">इसके बजाय sp_dc टोकन इस्तेमाल करें</string>
+    <string name="image_cache_clear_failed">तस्वीरों का कैश साफ़ नहीं हो सका: %1$s</string>
+    <string name="announcement_ok">OK</string>
+    <string name="announcement_learn_more">और जानें</string>
+    <string name="offline_mode">ऑफ़लाइन मोड</string>
+    <string name="offline_mode_detected">कनेक्शन नहीं है</string>
+    <string name="offline_mode_subtitle">केवल डाउनलोड की गई फ़ाइलें चलाएँ। जब तक आप बंद न करें, चालू रहता है।</string>
+    <string name="seamless_quality_upgrades">बिना रुके क्वालिटी अपग्रेड</string>
+    <string name="seamless_quality_upgrades_subtitle">चल रहे गाने की बेहतर कॉपी मिलने पर उसे धीरे से लॉसलेस में बदलें</string>
+    <string name="enable_seamless_upgrades_title">बिना रुके क्वालिटी अपग्रेड चालू करें?</string>
+    <string name="enable_seamless_upgrades_confirmation">Appix थोड़ा रुकने के बजाय बेहतर कॉपी को दूसरे डिकोडर पर शुरू करेगा और आख़िरी दो सेकंड को मिला देगा। अगर दोनों रिकॉर्डिंग अलग-अलग मास्टर से हैं, तो उतनी देर आवाज़ दोहरी या बदली हुई लग सकती है। उन दो सेकंड में CPU भी थोड़ा ज़्यादा लगता है। यह शुरू में बंद रहता है; सादा, बिना आवाज़ का बदलाव चाहिए तो इसे बंद ही रहने दें।</string>
+    <string name="discord_button_link">लिंक (खाली छोड़ने पर डिफ़ॉल्ट पेज रहता है)</string>
+    <string name="discord_button_link_placeholder">https://…</string>
+    <string name="offline_download_refusal">ऑफ़लाइन मोड चालू है, इसलिए कुछ डाउनलोड नहीं हो सकता। इसे सेटिंग में बंद करें।</string>
+    <plurals name="add_tracks_to_playlists_count">
+        <item quantity="one">Add %1$d track to %2$d playlists</item>
+        <item quantity="other">Add %1$d tracks to %2$d playlists</item>
+    </plurals>
+    <plurals name="added_tracks_to_playlists_notice">
+        <item quantity="one">Added %1$d track to %2$d playlists</item>
+        <item quantity="other">Added %1$d tracks to %2$d playlists</item>
+    </plurals>
+    <string name="concurrent_downloads">एक साथ डाउनलोड</string>
+    <string name="concurrent_downloads_subtitle">एक ही समय में कितने गाने डाउनलोड हों</string>
+    <string name="flow">Flow</string>
+    <string name="flow_subtitle">आपका अपना साउंडट्रैक</string>
+    <string name="flow_started">Flow शुरू हुआ</string>
+    <string name="flow_locked_title">16 पसंदीदा गानों पर Flow खुलता है</string>
+    <string name="flow_locked_subtitle">अपना अंतहीन मिक्स शुरू करने के लिए %1$d और गाने पसंद करें</string>
+    <string name="flow_temp_playlist">Flow · अस्थायी</string>
+    <string name="flow_growing">सुनने के साथ बढ़ रहा है</string>
+    <string name="flow_save">Flow सहेजें</string>
+    <string name="flow_saved">Flow प्लेलिस्ट में सहेजा गया</string>
+    <string name="flow_save_failed">Flow सहेजा नहीं जा सका</string>
+    <string name="flow_tuner">Flow ट्यूनर</string>
+    <string name="flow_discovery">नई खोज</string>
+    <string name="flow_discovery_subtitle">पसंदीदा की तुलना में ज़्यादा नए गाने</string>
+    <string name="flow_genres">मेरे Flow की शैलियाँ</string>
+    <string name="flow_genres_more">%1$d और दिखाएँ</string>
+    <string name="flow_genres_fewer">कम दिखाएँ</string>
+    <string name="flow_banned">Flow से हटाए गए</string>
+    <string name="flow_apply">लागू करके फिर बनाएँ</string>
+    <string name="flow_save_title">Flow सहेजें</string>
+    <string name="flow_mix_title">इस मिक्स में · %1$d</string>
+    <string name="flow_temp_meta">%1$d गाने · अस्थायी</string>
+    <string name="flow_new_mix">नया मिक्स</string>
+    <string name="flow_memory">याददाश्त</string>
+    <string name="flow_memory_subtitle">अब तक की पसंद या हाल में जो आप सुन रहे हैं</string>
+    <string name="flow_similar_liked">पसंद से मिलते-जुलते गाने</string>
+    <string name="flow_similar_liked_subtitle">आपके पसंद किए गानों से उन जैसे और गाने खोजें</string>
+    <string name="flow_alltime">अब तक की</string>
+    <string name="flow_recent">हाल की</string>
+    <string name="flow_personal">अपनी पसंद</string>
+    <string name="flow_adventurous">कुछ नया</string>
+    <string name="save_cover_art">कवर सहेजें</string>
+    <string name="cover_saved">%1$s सहेजा गया</string>
+    <string name="cover_save_failed">कवर सहेजा नहीं जा सका</string>
+    <string name="blocked_artists">ब्लॉक किए कलाकार</string>
+    <string name="blocked_artists_subtitle">खोज, Flow, होम और सुझावों से छिपे हुए</string>
+    <string name="blocked_artists_count">%1$d छिपे हुए</string>
+    <string name="blocked_artists_search">ब्लॉक किए कलाकार खोजें</string>
+    <string name="blocked_artists_empty">अभी कोई कलाकार ब्लॉक नहीं है। कलाकार को उसके पेज के मेन्यू से छिपाएँ।</string>
+    <string name="unblock">अनब्लॉक करें</string>
+    <string name="hide_artist">कलाकार छिपाएँ</string>
+    <string name="singles_eps">सिंगल और EP</string>
+    <string name="custom_preview_title">गाने का नाम</string>
+    <string name="custom_preview_artist">कलाकार</string>
+    <string name="custom_preview_lyric">इस समय गाई जा रही पंक्ति</string>
+    <string name="custom_fonts">फ़ॉन्ट</string>
+    <string name="custom_fonts_help">पूरे ऐप का फ़ॉन्ट। आप इस डिवाइस की कोई भी फ़ॉन्ट फ़ाइल चुन सकते हैं।</string>
+    <string name="font_default">डिफ़ॉल्ट (SF Pro)</string>
+    <string name="font_system">सिस्टम</string>
+    <string name="font_serif">सेरिफ़</string>
+    <string name="font_custom">आपका अपना फ़ॉन्ट…</string>
+    <string name="custom_now_playing">अभी चल रहा है</string>
+    <string name="custom_now_playing_help">कवर के रंग अपनाने के लिए इसे “स्वचालित” पर रहने दें: पढ़ने में आसानी के लिए रंग थोड़ा हल्का या गहरा किया जाता है। यहाँ चुने रंग केवल प्लेयर पर लागू होते हैं।</string>
+    <string name="custom_buttons">बटन, आइकन और कंट्रोल</string>
+    <string name="custom_seekbar">सीक बार और वॉल्यूम बार</string>
+    <string name="custom_text">गाने का नाम और कलाकार</string>
+    <string name="custom_lyrics">बोल की पंक्ति</string>
+    <string name="custom_text_glow">टेक्स्ट की चमक</string>
+    <string name="custom_text_glow_help">बोल के पीछे हल्की चमक और प्लेयर के टेक्स्ट के पीछे छाया। सादे, साफ़ अक्षरों के लिए इसे बंद करें।</string>
+    <string name="custom_now_playing_lyrics">बोल की पंक्ति</string>
+    <string name="custom_now_playing_lyrics_help">प्लेयर के बटनों के ऊपर मौजूदा पंक्ति दिखाता है। सादे प्लेयर के लिए इसे बंद करें।</string>
+    <string name="custom_recent">हाल के रंग</string>
+    <string name="custom_reset_colors">प्लेयर के सभी रंग रीसेट करें</string>
+    <string name="perf_save_log_failed">परफ़ॉर्मेंस लॉग सहेजा नहीं जा सका: %1$s</string>
+    <string name="custom_use_artwork">कवर के रंग इस्तेमाल करें</string>
+    <string name="custom_library_sort">“सभी दिखाएँ” का क्रम</string>
+    <string name="change">बदलें</string>
+    <string name="sort_title_asc">नाम A–Z</string>
+    <string name="sort_title_desc">नाम Z–A</string>
+    <string name="spotify_monthly_listeners">Spotify · हर महीने %1$s श्रोता</string>
+    <string name="spotify_followers">Spotify · %1$s फ़ॉलोअर</string>
+    <string name="hide_status_bar_in_player">प्लेयर में स्टेटस बार छिपाएँ</string>
+    <string name="hide_status_bar_in_player_subtitle">मुख्य प्लेयर खुला होने पर घड़ी, बैटरी और सूचना के आइकन छिपाता है</string>
+    <string name="settings_category_provider">सेवाएँ</string>
+    <string name="provider_axis_ui">दिखावट</string>
+    <string name="provider_axis_ui_subtitle">स्क्रीन किस सेवा जैसी दिखें, और होम, New और रेडियो पेज किस सेवा के हों।</string>
+    <string name="provider_axis_recommendation">सुझाव</string>
+    <string name="provider_axis_recommendation_subtitle">आपकी कतार के बाद ऑटोप्ले के गाने कौन सी सेवा चुने। और कुछ नहीं बदलता।</string>
+    <string name="provider_axis_source">स्रोत</string>
+    <string name="provider_axis_source_subtitle">गाने, जानकारी, बोल और कवर कहाँ से आते हैं, और किसी गाने को किस कैटलॉग ID से पहचाना जाता है।</string>
+    <string name="provider_apple">Apple Music</string>
+    <string name="provider_youtube_subtitle">YouTube Music का अपना कैटलॉग, और होम, Flow व ऑटोप्ले के लिए उसकी फ़ीड।</string>
+    <string name="provider_spotify_subtitle">Spotify का अपना कैटलॉग और उसकी अपनी खोज। Spotify में साइन इन करना ज़रूरी है।</string>
+    <string name="provider_apple_subtitle">Apple Music का अपना कैटलॉग, सुझाव और लाइब्रेरी, इंस्टॉल किए Apple Music मैनिफ़ेस्ट से।</string>
+    <string name="apple_home_empty">Apple Music ने दिखाने के लिए कुछ नहीं भेजा</string>
+    <string name="apple_radio_empty">Apple Music ने कोई स्टेशन नहीं भेजा</string>
+    <string name="apple_radio_unplayable">यह स्टेशन अभी नहीं चल सकता</string>
+    <string name="apple_browse_empty">Apple Music ने देखने के लिए कुछ नहीं भेजा</string>
+    <string name="atmos_not_supported">यह डिवाइस Dolby Atmos नहीं चला सकता</string>
+    <string name="system_log_title">सिस्टम लॉग</string>
+    <string name="system_log_subtitle">ऐप ने क्या किया, उसमें कितना लगा और सिस्टम ने क्या कहा, इसकी पूरी रिपोर्ट। कुछ गड़बड़ हो तो इसे भेजें</string>
+    <string name="system_log_copy">कॉपी करें</string>
+    <string name="system_log_share">शेयर करें</string>
+    <string name="system_log_with_system">सिस्टम लॉग के बिना</string>
+    <string name="system_log_without_system">सिस्टम लॉग के साथ</string>
+    <string name="system_log_working">रिपोर्ट तैयार हो रही है…</string>
+    <string name="apple_only_catalogue_nothing">इनमें से कोई भी Apple Music में नहीं है</string>
+    <string name="provider_apple_player_theme">Apple Music प्लेयर थीम</string>
+    <string name="provider_apple_player_theme_subtitle">Apple का कवर के रंगों वाला प्लेयर इस्तेमाल करें। बंद करने पर Appix के अपने रंग दिखते हैं।</string>
+    <string name="provider_square_cover_colours">चौकोर कवर पर फ़ुल-स्क्रीन रंग</string>
+    <string name="provider_square_cover_colours_subtitle">चौकोर कवर के पीछे भी वही रंग दिखेंगे जो फ़ुल-स्क्रीन कवर के पीछे दिखते हैं। बंद करने पर स्थिर कवर के अपने रंग।</string>
+    <string name="provider_apple_page_palette">Apple Music पेज के रंग</string>
+    <string name="provider_apple_page_palette_subtitle">Apple के कवर के रंगों वाले पेज इस्तेमाल करें। बंद करने पर Appix के अपने रंग दिखते हैं।</string>
+    <string name="apple_new_tab">New</string>
+    <string name="apple_library_empty">कोई संगीत नहीं</string>
+    <string name="apple_library_empty_playlists">आपकी Apple Music लाइब्रेरी में कोई प्लेलिस्ट नहीं</string>
+    <string name="apple_library_search_in">%1$s में खोजें</string>
+    <plurals name="apple_only_catalogue_dropped">
+        <item quantity="one">%d track is not in Apple Music and was left out</item>
+        <item quantity="other">%d tracks are not in Apple Music and were left out</item>
+    </plurals>
+    <string name="animations">एनिमेशन</string>
+    <string name="motion_full">पूर्ण</string>
+    <string name="motion_reduced">कम</string>
+    <string name="motion_off">बंद</string>
+    <string name="motion_mode_subtitle">पूर्ण, कम या बंद। Android की गति और बैटरी सेटिंग्स का सम्मान किया जाता है।</string>
+    <string name="motion_system_override">सिस्टम की कम गति या बैटरी सेवर इस समय एनिमेशन सीमित कर रहा है।</string>
+    <string name="favourite_songs">पसंदीदा गाने</string>
+    <string name="local_library">लोकल</string>
+    <string name="local_all_songs">सभी गाने</string>
+    <string name="local_choose_folders">फ़ोल्डर चुनें</string>
+    <plurals name="local_show_folders">
+        <item quantity="one">%d फ़ोल्डर दिखाएँ</item>
+        <item quantity="other">%d फ़ोल्डर दिखाएँ</item>
+    </plurals>
+    <string name="apple_page_missing">Apple Music पर यह पेज नहीं है।</string>
+    <string name="local_add_folders">फ़ोल्डर जोड़ें</string>
+    <string name="local_add_folders_hint">ऐप में सिर्फ़ टिक किए हुए फ़ोल्डर दिखते हैं, हर एक अपने कार्ड के साथ। इसे कभी भी बदला जा सकता है।</string>
+    <string name="local_folder_scanning">संगीत वाले फ़ोल्डर खोजे जा रहे हैं…</string>
+    <string name="local_no_music_folders">इस फ़ोन पर संगीत वाला कोई फ़ोल्डर नहीं मिला।</string>
+    <string name="local_select_all">सभी चुनें</string>
+    <string name="local_folder_kind">फ़ोल्डर · %1$s</string>
+    <string name="local_playlist_kind">प्लेलिस्ट · %1$s</string>
+    <string name="local_remove_folder">लोकल से हटाएं</string>
+    <string name="local_rename_folder">नाम बदलें</string>
+    <string name="local_folder_removed">“%1$s” हटाया गया। फ़ाइलें नहीं बदली गईं।</string>
+    <string name="local_folder_empty">इस फ़ोल्डर में अभी कोई गाना नहीं है।</string>
+    <string name="local_rescan">फिर से स्कैन करें</string>
+    <string name="motion_prefetch_cellular">मोबाइल डेटा पर मोशन आर्ट तैयार रखें</string>
+    <string name="motion_prefetch_cellular_subtitle">अगले गानों के चलते कवर मोबाइल डेटा पर भी पहले से लोड करता है, ताकि स्किप करते ही तुरंत शुरू हों। हर गाने पर कुछ MB लगते हैं</string>
+    <string name="update_skip_this_one">इस अपडेट के लिए दोबारा न दिखाएँ</string>
+    <string name="notes_more">और</string>
+    <string name="provider_apple_addon_needed">इस विकल्प का उपयोग करने के लिए Apple ऐडऑन जोड़ा और चालू होना चाहिए। अगर आपके पास पहले से सक्रिय Apple Music सदस्यता है, तो Apple ऐडऑन पाने के लिए यहाँ क्लिक करें।</string>
+    <string name="provider_apple_addon_needed_link">यहाँ क्लिक करें</string>
+    <string name="provider_more_header">और</string>
+    <string name="no_source_enabled">कोई संगीत स्रोत चालू नहीं है। सेटिंग &gt; सामान्य &gt; स्रोत पर जाएं।</string>
+    <string name="refresh">रीफ़्रेश करें</string>
+    <string name="login_to_continue">जारी रखने के लिए साइन इन करें</string>
+    <string name="login_method">लॉगिन विधि</string>
+    <string name="welcome_to_appix">Appix में आपका स्वागत है</string>
+    <string name="sign_in_with_google">Google से साइन इन करें</string>
+    <string name="sign_in_with_discord">Discord से साइन इन करें</string>
+    <string name="apple_addon_dashboard">Apple ऐडऑन डैशबोर्ड</string>
+    <string name="apple_addon_dashboard_summary">सदस्यता, Apple Music लिंक, मैनिफ़ेस्ट, बिलिंग और स्लॉट</string>
+    <string name="offline_page_message">इंटरनेट कनेक्शन नहीं है - ऑफ़लाइन मोड चालू है</string>
+    <string name="offline_page_turn_off">ऑफ़लाइन मोड बंद करें</string>
+    <string name="offline_connect_first">ऑफ़लाइन मोड बंद करने के लिए इंटरनेट से कनेक्ट करें</string>
+    <string name="support_and_help">सहायता और मदद</string>
+    <string name="contact_me">मुझसे संपर्क करें</string>
+    <string name="contact_via_discord">Discord से संपर्क करें</string>
+    <string name="contact_via_gmail">Gmail से संपर्क करें</string>
+    <string name="contact_directly">आपका इनबॉक्स</string>
+    <string name="contact_directly_summary">हमें लिखें और हमारे जवाब पढ़ें</string>
+    <string name="support_inbox_empty">यहाँ हमें लिखें। हमारे जवाब इसी चैट में दिखेंगे।</string>
+    <string name="support_inbox_edited">बदला गया</string>
+    <string name="help_title">आम समाधान और सवाल-जवाब</string>
+    <string name="help_summary">आम समस्याओं के जल्दी जवाब</string>
+    <string name="help_empty">अभी यहाँ कुछ नहीं है। \"आपका इनबॉक्स\" में हमें लिखें।</string>
+    <string name="help_offline">आप ऑफ़लाइन हैं। ये जवाब आपकी पिछली विज़िट के हैं।</string>
+    <string name="support_message_hint">अपना संदेश लिखें</string>
+    <string name="support_message_send">भेजें</string>
+    <string name="support_message_failed">संदेश नहीं भेजा जा सका। आपका ड्राफ़्ट सेव है।</string>
+    <string name="support_message_sign_in">संदेश भेजने के लिए साइन इन करें</string>
+    <string name="support_messages_failed">आपके संदेश लोड नहीं हो सके</string>
+    <string name="addon_waiting_apple_id">Apple ID ईमेल या फ़ोन नंबर का इंतज़ार है।</string>
+    <string name="addon_check_device">अपना Apple डिवाइस या SMS देखें।</string>
+    <string name="addon_linked_pending">Apple खाता जुड़ गया। मैनिफ़ेस्ट बाकी है।</string>
+    <string name="addon_link_failed">लिंक नहीं खुल सका।</string>
+    <string name="addon_manifest_copied">मैनिफ़ेस्ट URL कॉपी हो गया।</string>
+    <string name="addon_refreshed">खाता रीफ़्रेश हो गया।</string>
+    <string name="addon_refresh_failed">खाता रीफ़्रेश नहीं हो सका।</string>
+    <string name="addon_new_link_ready">आपका नया मैनिफ़ेस्ट लिंक तैयार है।</string>
+    <string name="addon_rotate_failed">नया मैनिफ़ेस्ट लिंक नहीं मिल सका।</string>
+    <string name="addon_activate_first">पहले ऐडऑन चालू करें।</string>
+    <string name="addon_id_password_needed">Apple ID ईमेल या फ़ोन नंबर और पासवर्ड ज़रूरी हैं।</string>
+    <string name="addon_login_starting">Apple लॉगिन शुरू हो रहा है…</string>
+    <string name="addon_login_checking">Apple ID और पासवर्ड जाँचे जा रहे हैं…</string>
+    <string name="addon_login_failed">Apple लॉगिन नहीं हो सका।</string>
+    <string name="addon_code_six">6 अंकों का कोड डालें।</string>
+    <string name="addon_code_sending">कोड Apple को भेजा जा रहा है…</string>
+    <string name="addon_code_sent">कोड पहुँच गया। Apple का इंतज़ार है…</string>
+    <string name="addon_code_failed">कोड सही साबित नहीं हुआ।</string>
+    <string name="addon_manifest_making">ऐडऑन मैनिफ़ेस्ट बन रहा है…</string>
+    <string name="addon_manifest_made">मैनिफ़ेस्ट बन गया।</string>
+    <string name="addon_manifest_ready">ऐडऑन मैनिफ़ेस्ट तैयार है।</string>
+    <string name="addon_manifest_failed">मैनिफ़ेस्ट नहीं बन सका।</string>
+    <string name="addon_sign_in_again">डैशबोर्ड खोलने के लिए फिर से साइन इन करें।</string>
+    <string name="addon_login_complete">Apple लॉगिन पूरा हुआ।</string>
+    <string name="addon_new_link_title">नया मैनिफ़ेस्ट लिंक लें?</string>
+    <string name="addon_new_link_text">आपका मौजूदा लिंक तुरंत काम करना बंद कर देगा। Appix नए लिंक पर अपने आप चला जाएगा, लेकिन जिन दूसरे ऐप में आप इसे इस्तेमाल करते हैं, वहाँ इसे फिर से जोड़ना होगा।\n\nक्या आप जारी रखना चाहते हैं?</string>
+    <string name="addon_yes">हाँ</string>
+    <string name="addon_no">नहीं</string>
+    <string name="addon_opening">आपका खाता खुल रहा है…</string>
+    <string name="addon_open_failed">खाता नहीं खुल सका</string>
+    <string name="addon_my_account">मेरा खाता</string>
+    <string name="addon_state_active">चालू</string>
+    <string name="addon_state_inactive">बंद</string>
+    <string name="addon_log_out">लॉग आउट</string>
+    <string name="addon_google_account">Google खाता</string>
+    <string name="addon_membership">सदस्यता</string>
+    <string name="addon_active">ऐडऑन चालू है</string>
+    <string name="addon_choose_plan">अपना प्लान चुनें</string>
+    <string name="addon_plans_soon">प्लान जल्द खुलेंगे</string>
+    <string name="addon_active_until">%1$s तक चालू</string>
+    <string name="addon_choose_then_link">एक प्लान चुनें, फिर अपना Apple Music खाता जोड़ें।</string>
+    <string name="addon_see_plans_now">आप प्लान अभी देख सकते हैं। ख़रीदना जल्द खुलेगा।</string>
+    <string name="addon_relink">Apple Music फिर से जोड़ें</string>
+    <string name="addon_link_google">Google खाता जोड़ें</string>
+    <string name="addon_link_discord">Discord खाता जोड़ें</string>
+    <string name="addon_validity">वैधता</string>
+    <string name="addon_days">%1$d दिन</string>
+    <string name="addon_expires_at">%1$s को ख़त्म होगा</string>
+    <string name="addon_active_word">चालू</string>
+    <string name="addon_no_active_plan">कोई चालू प्लान नहीं</string>
+    <string name="addon_period">ऐडऑन अवधि</string>
+    <string name="addon_choose_to_start">शुरू करने के लिए एक प्लान चुनें।</string>
+    <string name="addon_no_plan_yet">अभी कोई प्लान नहीं।</string>
+    <string name="addon_renew">रिन्यू करें</string>
+    <string name="addon_see_plans">प्लान देखें</string>
+    <string name="addon_connected">Apple Music जुड़ा है। आपका मैनिफ़ेस्ट तैयार है।</string>
+    <string name="addon_link_and_make">Apple Music जोड़ें और अपना मैनिफ़ेस्ट बनाएँ।</string>
+    <string name="addon_slot_booked">बुक है</string>
+    <string name="addon_slot_pending">स्लॉट बाकी है</string>
+    <string name="addon_linked">जुड़ा है</string>
+    <string name="addon_not_linked">नहीं जुड़ा</string>
+    <string name="addon_signed_in">साइन इन है</string>
+    <string name="addon_ending_soon">प्लान जल्द ख़त्म हो रहा है।</string>
+    <string name="addon_pay_to_keep">%1$s को ख़त्म होगा। यह स्लॉट रखने के लिए QR पर ₹%2$s चुकाएँ।</string>
+    <string name="addon_open_upi">UPI खोलें</string>
+    <string name="addon_payment_issue">भुगतान में समस्या</string>
+    <string name="addon_pay_exact_note">ठीक यही रकम चुकाएँ। भुगतान के बाद यह पेज रीफ़्रेश करें। 5 मिनट में प्लान न बढ़े तो ट्रांज़ैक्शन ID के साथ सपोर्ट से संपर्क करें।</string>
+    <string name="addon_apple_is_linked">Apple Music इस खाते से जुड़ा है।</string>
+    <string name="addon_storefront">Apple स्टोर का देश</string>
+    <string name="addon_reauth">फिर से जोड़ना ज़रूरी</string>
+    <string name="addon_reauth_yes">हाँ — फिर से जोड़ें</string>
+    <string name="addon_word_yes">हाँ</string>
+    <string name="addon_word_no">नहीं</string>
+    <string name="addon_id_label">Apple ID ईमेल या फ़ोन नंबर</string>
+    <string name="addon_id_hint">ईमेल या देश कोड के साथ फ़ोन नंबर</string>
+    <string name="addon_id_help">कोई भी ईमेल या देश कोड के साथ अंतरराष्ट्रीय नंबर।</string>
+    <string name="addon_password">Apple ID पासवर्ड</string>
+    <string name="addon_send_code">कोड भेजें</string>
+    <string name="addon_password_note">पासवर्ड गुमनाम रूप से भेजा जाता है और मिटा दिया जाता है।</string>
+    <string name="addon_code_prompt">Apple ने सत्यापन भेजा है। अपने डिवाइस से 6 अंकों का कोड डालें।</string>
+    <string name="addon_code_label">6 अंकों का Apple कोड</string>
+    <string name="addon_code_enter">6 अंकों का कोड डालें।</string>
+    <string name="addon_verify_code">कोड जाँचें</string>
+    <string name="addon_back">वापस</string>
+    <string name="addon_generate_now">Apple लॉगिन पूरा हुआ। अपना ऐडऑन मैनिफ़ेस्ट बनाएँ।</string>
+    <string name="addon_get_addon">ऐडऑन लें</string>
+    <string name="addon_account">खाता</string>
+    <string name="addon_account_text">पहचान, प्लान और रैपर</string>
+    <string name="addon_row_login">लॉगिन</string>
+    <string name="addon_row_email">ईमेल</string>
+    <string name="addon_row_plan">प्लान</string>
+    <string name="addon_row_expires">ख़त्म होगा</string>
+    <string name="addon_row_slot">स्लॉट</string>
+    <string name="addon_pending">बाकी</string>
+    <string name="addon_row_port">रैपर पोर्ट</string>
+    <string name="addon_port_later">पहले गाने पर मिलेगा</string>
+    <string name="addon_row_apple">Apple जुड़ा है</string>
+    <string name="addon_manifest_url">मैनिफ़ेस्ट URL</string>
+    <string name="addon_copy">कॉपी करें</string>
+    <string name="addon_manifest_masked">मैनिफ़ेस्ट URL छिपा हुआ है। पूरा URL लेने के लिए कॉपी करें दबाएँ। इसे पासवर्ड की तरह रखें।</string>
+    <string name="addon_faq">सवाल-जवाब / समाधान</string>
+    <string name="addon_offline">आप ऑफ़लाइन हैं, इंटरनेट से जुड़ें।</string>
+    <string name="addon_offline_mode">ऑफ़लाइन मोड चालू है। इसे सेटिंग्स में बंद करें।</string>
+    <string name="addon_unreachable">सर्वर तक नहीं पहुँच सके। फिर से कोशिश करें।</string>
+    <string name="addon_bad_answer">सर्वर का जवाब पढ़ा नहीं जा सका।</string>
+    <string name="plans_free">मुफ़्त</string>
+    <string name="plans_one_month">1 महीना</string>
+    <string name="plans_months">%1$d महीने</string>
+    <string name="plans_paid_starts">भुगतान मिल गया। %1$s %2$s को शुरू होगा।</string>
+    <string name="plans_paid_renewed">भुगतान मिल गया। %1$s आपके खाते पर है।</string>
+    <string name="plans_paid_new">भुगतान मिल गया। %1$s आपका है। शुरू करने के लिए डैशबोर्ड में Apple Music जोड़ें।</string>
+    <string name="plans_qr_expired">भुगतान का समय ख़त्म हो गया। अगर आपने भुगतान कर दिया है, तो यहीं रुकें: कुछ मिनट में प्लान अपने आप आ जाएगा। न आए तो \"आपका इनबॉक्स\" में लिखें। भुगतान नहीं किया है, तो नया QR लें।</string>
+    <string name="plans_sign_in_again">जारी रखने के लिए फिर से साइन इन करें।</string>
+    <string name="plans_trial_ready">आपका मुफ़्त ट्रायल तैयार है। शुरू करने के लिए डैशबोर्ड में Apple Music जोड़ें।</string>
+    <string name="plans_no_upi">UPI भुगतान अभी उपलब्ध नहीं है।</string>
+    <string name="plans_failed">यह नहीं हो सका। फिर से कोशिश करें।</string>
+    <string name="plans_cancel_title">यह भुगतान रद्द करें?</string>
+    <string name="plans_cancel_text">तभी रद्द करें जब आपने भुगतान न किया हो। भुगतान कर चुके हैं तो पुष्टि होने तक यहीं रहें।</string>
+    <string name="plans_cancel_payment">भुगतान रद्द करें</string>
+    <string name="plans_keep_waiting">इंतज़ार जारी रखें</string>
+    <string name="plans_cancelled">भुगतान रद्द हो गया।</string>
+    <string name="plans_need_apple">हर प्लान के लिए आपकी अपनी Apple Music सदस्यता ज़रूरी है।</string>
+    <string name="plans_upgrade_title">अपना प्लान अपग्रेड करें</string>
+    <string name="plans_not_in_plan">यह सुविधा आपके प्लान में नहीं है</string>
+    <string name="plans_you_have">आपके पास %1$s है।</string>
+    <string name="plans_no_radio">%1$s में रेडियो शामिल नहीं है।</string>
+    <string name="plans_no_video">%1$s में वीडियो शामिल नहीं हैं।</string>
+    <string name="plans_pay_exactly">ठीक ₹%1$s चुकाएँ</string>
+    <string name="plans_qr_note">QR यह रकम अपने आप भर देता है। इसे न बदलें: इसी से पता चलता है कि भुगतान आपका है।</string>
+    <string name="plans_waiting">आपके भुगतान का इंतज़ार · %1$s</string>
+    <string name="plans_no_upi_app">कोई UPI ऐप नहीं मिला। QR को दूसरे फ़ोन से स्कैन करें।</string>
+    <string name="plans_pay_with_app">UPI ऐप से ₹%1$s चुकाएँ</string>
+    <string name="plans_upi_copied">UPI ID कॉपी हो गया।</string>
+    <string name="plans_copy_upi">UPI ID कॉपी करें</string>
+    <string name="plans_up_to_off">%1$d%% तक की छूट</string>
+    <string name="plans_last_day">आपके प्लान के आख़िरी दिन के लिए</string>
+    <string name="plans_days_left">आपके प्लान के बचे %1$d दिनों के लिए</string>
+    <string name="plans_opening_soon">जल्द खुलेगा</string>
+    <string name="plans_upgrade_for">₹%1$d में अपग्रेड करें</string>
+    <string name="plans_start">%1$s शुरू करें</string>
+    <string name="plans_get">%1$s लें</string>
+    <string name="plans_difference">आप केवल अंतर चुकाते हैं। आपका प्लान उसी दिन ख़त्म होगा।</string>
+    <string name="plans_free_days">%1$d दिन मुफ़्त। भुगतान की ज़रूरत नहीं।</string>
+    <string name="plans_paid_once">%2$s के लिए ₹%1$d एक बार। यह अपने आप रिन्यू नहीं होता।</string>
+    <string name="plans_for_days">%1$d दिनों के लिए</string>
+    <string name="plans_per_month">/महीना</string>
+    <string name="plans_for_period">%1$s के लिए</string>
+    <string name="plans_save">₹%1$d की बचत · ₹%2$d प्रति महीना</string>
+    <string name="plans_save_about">₹%1$d की बचत · लगभग ₹%2$d प्रति महीना</string>
+    <string name="plans_off">%1$d%% छूट</string>
+    <string name="plan_reminders">प्लान की याद</string>
+    <string name="support_crash_send">क्रैश रिपोर्ट भेजें</string>
+    <string name="support_crash_summary">Appix अपने आप बंद हो गया था। इसे ठीक करने के लिए तकनीकी जानकारी भेजें।</string>
+    <string name="support_crash_sent">क्रैश रिपोर्ट भेज दी गई। धन्यवाद।</string>
+    <!-- Sound settings and equalizer: looked up by AudioTexts.kt -->
+    <string name="sound_global_sound_effects_like_dolby_may">Dolby जैसे पूरे फ़ोन के साउंड इफ़ेक्ट ऑडियो को सामान्य क्वालिटी (48 kHz/16 bit) पर ला सकते हैं</string>
+    <string name="sound_buffer_size">बफ़र का आकार</string>
+    <string name="sound_preset_normal_android_default">प्रीसेट: सामान्य (Android का डिफ़ॉल्ट)</string>
+    <string name="sound_preset_x_x_ms">प्रीसेट: %1$s, %2$s ms</string>
+    <string name="sound_restore_defaults">डिफ़ॉल्ट वापस लाएँ</string>
+    <string name="sound_output_driver">आउटपुट ड्राइवर</string>
+    <string name="sound_network_cast_output_local_hardware_drivers">नेटवर्क Cast आउटपुट। फ़ोन के हार्डवेयर ड्राइवर यहाँ लागू नहीं होते।</string>
+    <string name="sound_drivers_that_physically_work_on_this">वे ड्राइवर जो इस आउटपुट पर सच में काम करते हैं।</string>
+    <string name="sound_use_this_output_device">यह आउटपुट डिवाइस इस्तेमाल करें</string>
+    <string name="sound_status">स्थिति</string>
+    <string name="sound_inactive">बंद</string>
+    <string name="sound_output_device">आउटपुट डिवाइस</string>
+    <string name="sound_no_usb_dac_connected">कोई USB DAC जुड़ा नहीं है</string>
+    <string name="sound_sample_format">सैंपल फ़ॉर्मैट</string>
+    <string name="sound_actual_sample_rate">असली सैंपल रेट</string>
+    <string name="sound_actual_format">असली फ़ॉर्मैट</string>
+    <string name="sound_status_detail">स्थिति की जानकारी</string>
+    <string name="sound_sample_rate">सैंपल रेट</string>
+    <string name="sound_the_sample_rate_appix_uses_for">आउटपुट के लिए Appix जो सैंपल रेट इस्तेमाल करता है</string>
+    <string name="sound_bit_perfect_option">Bit Perfect विकल्प</string>
+    <string name="sound_in_follow_track_mode_the_output">गाने के हिसाब से चलने वाले मोड में आउटपुट हर गाने के अपने सैंपल रेट पर चला जाता है, अगर आउटपुट इसकी इजाज़त दे; नहीं तो सबसे पास का चुना हुआ रेट इस्तेमाल होता है</string>
+    <string name="sound_this_option_is_intended_for_devices">यह विकल्प उन डिवाइस के लिए है जो कई सैंपल रेट चला सकते हैं</string>
+    <string name="sound_allowed_sample_rates">चुने हुए सैंपल रेट</string>
+    <string name="sound_the_set_of_sample_rates_appix">वे सैंपल रेट जिन्हें Appix गाने के हिसाब से चलने वाले मोड में इस्तेमाल कर सकता है</string>
+    <string name="sound_gapless_playback_and_crossfade_may_be">अलग-अलग सैंपल रेट के बीच बदलने पर गैपलेस और क्रॉसफ़ेड पर असर पड़ सकता है</string>
+    <string name="sound_sample_rates_that_are_not_in">जो सैंपल रेट सूची में नहीं हैं, उन्हें सबसे पास के बड़े चुने हुए रेट में बदला जाता है</string>
+    <string name="sound_perfect_bit_perfect_never_resamples_a">Perfect Bit Perfect कभी सैंपल रेट नहीं बदलता: जिस गाने का रेट DAC नहीं ले सकता, उसे सिस्टम मिक्सर चलाता है</string>
+    <string name="sound_base_rate_synchronous_scaling">मूल रेट के गुणज</string>
+    <string name="sound_prioritize_integer_multiples_of_the_source">गाने के सैंपल रेट के पूरे गुणज को पहले चुनें (44.1 kHz वाले 88.2/176.4 kHz पर, 48 kHz वाले 96/192 kHz पर)</string>
+    <string name="sound_same_as_the_song_16_24">गाने जैसा ही (16, 24 या 32-bit PCM)</string>
+    <string name="sound_32_bit_float_into_androids_mixer">Android के मिक्सर में 32-bit float</string>
+    <string name="sound_playing_as">ऐसे चल रहा है</string>
+    <string name="sound_sample_rate_format_may_be_detected">सैंपल रेट/फ़ॉर्मैट सिर्फ़ गाना चलते समय पता चल सकता है</string>
+    <string name="sound_sample_format_is_ignored_in_dsd">DSD मोड में सैंपल फ़ॉर्मैट का असर नहीं होता</string>
+    <string name="sound_selected_x_nusing_x">चुना हुआ: %1$s\nइस्तेमाल में: %2$s</string>
+    <string name="sound_volume_type">वॉल्यूम का प्रकार</string>
+    <string name="sound_hardware_volume_is_used_when_supported">जहाँ हो सके हार्डवेयर वॉल्यूम इस्तेमाल होता है, नहीं तो सॉफ़्टवेयर वॉल्यूम</string>
+    <string name="sound_usb_dacs_typically_have_an_independent">USB DAC में अक्सर अपना अलग वॉल्यूम कंट्रोल होता है, जिस पर हार्डवेयर वॉल्यूम का असर नहीं होता</string>
+    <string name="sound_software_volume_is_not_applied_in">Perfect Bit Perfect मोड में सॉफ़्टवेयर वॉल्यूम लागू नहीं होता</string>
+    <string name="sound_synchronize_hardware_volume">हार्डवेयर वॉल्यूम मिलाएँ</string>
+    <string name="sound_restores_the_previously_saved_volume_if">पहले सेव किया वॉल्यूम वापस लाता है। बंद होने पर डिवाइस का मौजूदा हार्डवेयर वॉल्यूम रहता है, जो अक्सर सबसे ऊँचा होता है</string>
+    <string name="sound_enable_this_option_for_devices_that">इसे उन डिवाइस के लिए चालू करें जिनमें अपना वॉल्यूम कंट्रोल नहीं है या जो वॉल्यूम याद नहीं रखते। जो डिवाइस दोबारा जोड़ने पर भी वॉल्यूम याद रखते हैं, उनके लिए बंद रखें</string>
+    <string name="sound_applied_on_the_new_connection">अगली बार जोड़ने पर लागू होगा</string>
+    <string name="sound_restore_hardware_volume_on_release">छोड़ते समय हार्डवेयर वॉल्यूम वापस लाएँ</string>
+    <string name="sound_restore_the_usb_dac_hardware_volume">USB छोड़ने पर USB DAC का हार्डवेयर वॉल्यूम पहले जैसा कर दें</string>
+    <string name="sound_reconfiguration_delay">बदलाव से पहले रुकना</string>
+    <string name="sound_an_additional_delay_between_output_reconfigurations">आउटपुट बदलते समय थोड़ा और रुकना। उन डिवाइस के लिए ज़रूरी है जो जल्दी नहीं बदल पाते। गाना बदलने में ज़्यादा समय लगता है</string>
+    <string name="sound_default">डिफ़ॉल्ट</string>
+    <string name="sound_increasing_this_delay_increases_the_short">इसे बढ़ाने से अलग सैंपल रेट वाले गानों के बीच का छोटा रुकाव बढ़ जाता है</string>
+    <string name="sound_visualization_lyrics_delay">विज़ुअल/बोल की देरी</string>
+    <string name="sound_extra_delay_to_apply_to_visualization">विज़ुअल और बोल को गाने से मिलाने के लिए अतिरिक्त देरी: %1$s ms</string>
+    <string name="sound_release_usb_dac_while_paused">रुकने पर USB DAC छोड़ दें</string>
+    <string name="sound_return_the_usb_dac_to_android">Appix रुका या बंद हो तब USB DAC Android को लौटा दें, ताकि दूसरे ऐप इसे इस्तेमाल कर सकें</string>
+    <string name="sound_this_option_stresses_the_usb_dac">इससे USB DAC पर थोड़ा ज़्यादा ज़ोर पड़ता है और कुछ DAC में आवाज़ अटक सकती है</string>
+    <string name="sound_play_silence_in_background">पीछे ख़ामोशी चलाते रहें</string>
+    <string name="sound_prefer_allowing_appix_to_work_in">इसकी जगह फ़ोन की सेटिंग्स में Appix को पीछे चलने की इजाज़त देना बेहतर है</string>
+    <string name="sound_allow_dsd_dop">DSD DoP की इजाज़त दें</string>
+    <string name="sound_allow_the_dsd_over_pcm_protocol">इस डिवाइस के लिए DSD-over-PCM की इजाज़त दें</string>
+    <string name="sound_prefer_dsd_raw">Raw DSD को पहले चुनें</string>
+    <string name="sound_prefer_raw_native_dsd_if_available">अगर यह डिवाइस कर सके तो raw (नेटिव) DSD चुनें</string>
+    <string name="sound_with_both_off_dsd_tracks_are">दोनों बंद हों तो इस DAC के लिए DSD गाने PCM में बदले जाते हैं</string>
+    <string name="sound_usb_dac_warmup_on_startup">शुरू में USB DAC को तैयार करें</string>
+    <string name="sound_usb_dac_pcm_dsd_warmups">USB DAC को PCM/DSD के लिए तैयार करें</string>
+    <string name="sound_usb_dac_sample_rate_quirk">USB DAC सैंपल रेट का अलग तरीक़ा</string>
+    <string name="sound_usb_dac_advanced">USB DAC की बारीक सेटिंग्स</string>
+    <string name="sound_usb_gain_compensation">USB गेन की भरपाई</string>
+    <string name="sound_compensate_for_fixed_dac_or_amplifier">हर आउटपुट का हेडरूम बदले बिना DAC या ऐम्प के तय गेन की भरपाई करें</string>
+    <string name="sound_gain_compensation">गेन की भरपाई</string>
+    <string name="sound_async_feedback_mode">Async फ़ीडबैक मोड</string>
+    <string name="sound_auto_uses_continuous_feedback_for_a">Auto में UAC2 DAC के async endpoint से लगातार फ़ीडबैक लिया जाता है</string>
+    <string name="sound_native_dsd_byte_order">नेटिव DSD बाइट क्रम</string>
+    <string name="sound_u32_be_is_the_verified_default">U32_BE जाँचा हुआ डिफ़ॉल्ट है। \"DoP only\" में raw DSD कभी नहीं भेजा जाता</string>
+    <string name="sound_pll_settle_delay">PLL ठहरने का समय</string>
+    <string name="sound_wait_after_setting_the_rate_before">रेट लगाने के बाद जाँचने से पहले रुकें। डिफ़ॉल्ट 35 ms</string>
+    <string name="sound_per_output_processing">इस आउटपुट की प्रोसेसिंग</string>
+    <string name="sound_no_dvc">DVC नहीं</string>
+    <string name="sound_dvc_not_supported">DVC नहीं चल सकता</string>
+    <string name="sound_disable_direct_volume_control_dvc_for">इस आउटपुट/डिवाइस के लिए Direct Volume Control (DVC) बंद करें: इक्वलाइज़र की बढ़त के लिए जगह बनाने को गाना धीमा किया जाता है</string>
+    <string name="sound_no_headroom_gain_reduction">हेडरूम के लिए धीमा न करें</string>
+    <string name="sound_dont_reduce_output_gain_when_dvc">DVC बंद होने पर आवाज़ कम न करें। इक्वलाइज़र/टोन बहुत बढ़ाने पर आवाज़ फट सकती है</string>
+    <string name="sound_no_equ_tone">इक्वलाइज़र/टोन नहीं</string>
+    <string name="sound_disable_equalizer_tone_dsp_for_this">इस आउटपुट/डिवाइस के लिए इक्वलाइज़र/टोन बंद करें</string>
+    <string name="sound_ignore_audio_focus">ऑडियो फ़ोकस को अनदेखा करें</string>
+    <string name="sound_keep_the_cast_stream_running_through">छोटे ऑडियो-फ़ोकस बदलाव में भी Cast चलता रहे।</string>
+    <string name="sound_no_duck">आवाज़ कम न करें</string>
+    <string name="sound_disable_volume_ducking_for_this_output">इस आउटपुट पर आवाज़ कम करना बंद करें, जैसे जब सूचनाओं से दिक़्क़त हो। इसकी जगह प्लेयर थोड़ी देर रुकेगा</string>
+    <string name="sound_x_missing">%1$s (नहीं मिला)</string>
+    <string name="sound_equalizer_preset_x">इक्वलाइज़र प्रीसेट: %1$s</string>
+    <string name="sound_loaded_automatically_when_this_output_becomes">यह आउटपुट चालू होते ही अपने आप लग जाता है। \"-\" से मौजूदा इक्वलाइज़र बना रहता है</string>
+    <string name="sound_equalizer_preset">इक्वलाइज़र प्रीसेट</string>
+    <string name="sound_keep_current_equalizer">- (मौजूदा इक्वलाइज़र रखें)</string>
+    <string name="sound_close">बंद करें</string>
+    <string name="sound_these_are_the_same_settings_as">ये वही सेटिंग्स हैं जो ऑडियो › Bit Perfect में हैं; यहाँ बदलने से हर आउटपुट के लिए बदलती हैं</string>
+    <string name="sound_these_settings_are_only_supported_by">ये सेटिंग्स सिर्फ़ उन्हीं ड्राइवर पर चलती हैं जो इन्हें चला सकते हैं</string>
+    <string name="sound_tweak_if_audio_skips">आवाज़ अटके तो इसे बदलें</string>
+    <string name="sound_preset">प्रीसेट</string>
+    <string name="sound_normal_uses_the_outputs_own_default">\"सामान्य\" में आउटपुट का अपना बफ़र रहता है (Android की पसंद)</string>
+    <string name="sound_latency_about_x_ms">देरी: करीब %1$s ms</string>
+    <string name="sound_buffer_ms">बफ़र (ms)</string>
+    <string name="sound_desired_buffer_size_in_milliseconds_larger">बफ़र का आकार मिलीसेकंड में। आवाज़ अटके तो बड़ा बफ़र मदद करता है; छोटा जल्दी असर दिखाता है</string>
+    <string name="sound_buffers">बफ़र की गिनती</string>
+    <string name="sound_number_of_buffers_the_output_buffer">बफ़र कितने हों। आउटपुट में बफ़र (ms) × गिनती जितना ऑडियो रहता है</string>
+    <string name="sound_ok">ठीक है</string>
+    <string name="sound_cancel">रद्द करें</string>
+    <string name="sound_mode_layout">मोड और लेआउट</string>
+    <string name="sound_equalizer_mode">इक्वलाइज़र मोड</string>
+    <string name="sound_layout">लेआउट</string>
+    <string name="sound_graphic_bands">ग्राफ़िक बैंड</string>
+    <string name="sound_enable_custom_bands">अपने बैंड चुनें</string>
+    <string name="sound_choose_any_count_from_5_to">तय लेआउट की जगह 5 से 32 तक कितने भी बैंड चुनें।</string>
+    <string name="sound_custom_number_of_bands">बैंड की अपनी गिनती</string>
+    <string name="sound_x_bands">%1$s बैंड</string>
+    <string name="sound_number_of_bands">बैंड की गिनती</string>
+    <string name="sound_frequency_range">फ़्रीक्वेंसी की सीमा</string>
+    <string name="sound_first_frequency">पहली फ़्रीक्वेंसी</string>
+    <string name="sound_last_frequency">आख़िरी फ़्रीक्वेंसी</string>
+    <string name="sound_sox_vhq_runs_live_at_l6">SoX VHQ आख़िर में चलता है: EQ, टोन, साउंड कैरेक्टर, स्पेशियल, रिवर्ब, कंप्रेसर और लिमिटर के बाद, और पूरे अंकों में बदलने से पहले। Bypass में असली रेट रहता है और एक भी bit नहीं बदलता।</string>
+    <string name="sound_dither_is_applied_by_libaurisdsp_only">डिथर सिर्फ़ integer USB Exclusive आउटपुट पर लगता है। Float32 स्पीकर/ब्लूटूथ आउटपुट और बिना डिथर वाले bit-perfect रास्तों में डिथर बिल्कुल नहीं जुड़ता।</string>
+    <string name="sound_resampler">रीसैंपलर</string>
+    <string name="sound_type">प्रकार</string>
+    <string name="sound_target_sample_rate">कौन से सैंपल रेट पर</string>
+    <string name="sound_source_keeps_the_decoder_rate_usb">Source में गाने का अपना रेट रहता है। USB Exclusive और फ़ोन का स्पीकर चुने हुए रेट पर चलते हैं।</string>
+    <string name="sound_sox_filter">SoX फ़िल्टर</string>
+    <string name="sound_cutoff_frequency_ratio">कटऑफ़ फ़्रीक्वेंसी का अनुपात</string>
+    <string name="sound_factory_default_97_0_higher_values">डिफ़ॉल्ट: 97.0%। ज़्यादा रखने पर सबसे ऊँची फ़्रीक्वेंसी ज़्यादा बचती हैं।</string>
+    <string name="sound_phase_response">फ़ेज़</string>
+    <string name="sound_dither">डिथर</string>
+    <string name="sound_dither_mode">डिथर मोड</string>
+    <string name="sound_equalizer_boosts_play_at_full_level">इक्वलाइज़र की बढ़त पूरी आवाज़ पर चलती है और लिमिटर तेज़ चोटियाँ रोकता है। बंद: उनके लिए जगह बनाने को गाना पहले धीमा होता है।</string>
+    <string name="sound_volume_compensation">आवाज़ की भरपाई</string>
+    <string name="sound_with_dvc_on_lower_the_song">DVC चालू हो तो आपकी बढ़त जितनी आवाज़ जोड़े उतना गाना धीमा करें, ताकि इक्वलाइज़र चालू और बंद बराबर सुनाई दे।</string>
+    <string name="sound_no_dvc_headroom_gain">DVC के बिना हेडरूम</string>
+    <string name="sound_factory_default_6_0_db_the">डिफ़ॉल्ट: -6.0 dB। DVC बंद होने पर इक्वलाइज़र की बढ़त के लिए गाना ज़्यादा से ज़्यादा इतना धीमा होता है।</string>
+    <string name="sound_bluetooth_absolute_volume">ब्लूटूथ का अपना वॉल्यूम</string>
+    <string name="sound_bluetooth_absolute_volume_media_sync">ब्लूटूथ का अपना वॉल्यूम / मीडिया सिंक</string>
+    <string name="sound_turn_on_if_your_bluetooth_devices">अगर ब्लूटूथ डिवाइस का वॉल्यूम फ़ोन के साथ-साथ बदलता है तो चालू करें।</string>
+    <string name="sound_no_dvc_for_bluetooth_absolute_volume">ब्लूटूथ के अपने वॉल्यूम पर DVC नहीं</string>
+    <string name="sound_disable_dvc_on_bluetooth_while_the">ऊपर वाला विकल्प चालू हो तो ब्लूटूथ पर DVC बंद रखें।</string>
+    <string name="sound_tone">टोन</string>
+    <string name="sound_bass_frequency">बेस की फ़्रीक्वेंसी</string>
+    <string name="sound_bass_q">बेस Q</string>
+    <string name="sound_treble_frequency">ट्रेबल की फ़्रीक्वेंसी</string>
+    <string name="sound_treble_q">ट्रेबल Q</string>
+    <string name="sound_defaults_bass_90_hz_q_0">डिफ़ॉल्ट: बेस 90 Hz Q 0.80, ट्रेबल 10 kHz Q 0.60।</string>
+    <string name="sound_display_behaviour">दिखावट और व्यवहार</string>
+    <string name="sound_equalizer_values">इक्वलाइज़र के अंक</string>
+    <string name="sound_tone_values">टोन के अंक</string>
+    <string name="sound_auto_save">अपने आप सेव</string>
+    <string name="sound_auto_save_current_preset_edits_are">मौजूदा प्रीसेट अपने आप सेव हो: बदलाव चुने हुए सेव प्रीसेट में लिखे जाते हैं।</string>
+    <string name="sound_smooth_equalizer_tone_gains">इक्वलाइज़र/टोन की बढ़त नरम करें</string>
+    <string name="sound_ease_equalizer_tone_boosts_above_70">70% से ऊपर वॉल्यूम पर इक्वलाइज़र/टोन की बढ़त धीरे-धीरे घटती है, पूरे वॉल्यूम पर आधी, ताकि आवाज़ न फटे।</string>
+    <string name="sound_none">कोई नहीं</string>
+    <string name="sound_normal">सामान्य</string>
+    <string name="sound_x_ms_more">%1$s ms (ज़्यादा)</string>
+    <string name="sound_pure_bit_perfect">Pure bit-perfect</string>
+    <string name="sound_short_focus_ducking">थोड़ी देर के लिए आवाज़ कम करना</string>
+    <string name="sound_forced_to_pause">हमेशा रुकेगा</string>
+    <string name="sound_pure_mode_leaves_the_pcm_untouched">Pure मोड PCM को छूता नहीं, इसलिए दूसरे ऐप की छोटी आवाज़ पर गाना धीमा होने की जगह रुकता है।</string>
+    <string name="sound_volume_duck">आवाज़ कम करना</string>
+    <string name="sound_no_duck_forced">कम नहीं होगी (तय)</string>
+    <string name="sound_notification_and_navigation_duck_policies_are">सूचना और रास्ता बताने पर भी आवाज़ कम नहीं होगी।</string>
+    <string name="sound_temporary_focus_changes">थोड़ी देर की रुकावटें</string>
+    <string name="sound_pause_in_call">कॉल में रोकें</string>
+    <string name="sound_pause_playback_whenever_a_telephone_call">फ़ोन कॉल चल रही हो तो गाना रोकें।</string>
+    <string name="sound_short_audio_focus_change_calls">छोटी रुकावटें / कॉल</string>
+    <string name="sound_handle_temporary_focus_losses_from_notifications">सूचनाओं और कॉल से होने वाली छोटी रुकावटें सँभालें।</string>
+    <string name="sound_duck_volume">आवाज़ कम करें</string>
+    <string name="sound_enable_the_configured_short_focus_notification">नीचे चुने नियम चालू करें: छोटी रुकावट, सूचना और रास्ता बताने पर आवाज़ कम करना।</string>
+    <string name="sound_short_focus_duck_policy">छोटी रुकावट पर</string>
+    <string name="sound_notification_duck_policy">सूचना आने पर</string>
+    <string name="sound_navigation_ducking">रास्ता बताते समय कम करें</string>
+    <string name="sound_lower_music_for_spoken_navigation_instructions">नक्शा बोलकर रास्ता बताए तो संगीत धीमा करें।</string>
+    <string name="sound_duck_volume_2">कम की गई आवाज़</string>
+    <string name="sound_playback_resumption">फिर से चलाना</string>
+    <string name="sound_permanent_audio_focus_change">दूसरा ऐप चलने पर</string>
+    <string name="sound_pause_when_another_app_takes_permanent">दूसरा ऐप अपना ऑडियो चलाए तो रोकें।</string>
+    <string name="sound_resume_after_call">कॉल के बाद फिर चलाएँ</string>
+    <string name="sound_resume_on_start">ऐप शुरू होने पर चलाएँ</string>
+    <string name="sound_resume_on_reopen">ऐप दोबारा खोलने पर चलाएँ</string>
+    <string name="sound_resume_on_focus_gain">रुकावट हटने पर चलाएँ</string>
+    <string name="sound_resume_only_if_playback_was_interrupted">तभी चलाएँ जब गाना किसी रुकावट से रुका था।</string>
+    <string name="sound_wait_for_storage">स्टोरेज का इंतज़ार करें</string>
+    <string name="sound_delay_playback_until_removable_storage_is">मेमोरी कार्ड तैयार होने तक गाना चलाने से रुकें।</string>
+    <string name="sound_per_output_profiles">हर आउटपुट की अपनी सेटिंग्स</string>
+    <string name="sound_appix_may_use_different_audio_output">जुड़े हुए डिवाइस के हिसाब से Appix अलग आउटपुट ड्राइवर इस्तेमाल कर सकता है।</string>
+    <string name="sound_for_the_active_named_bluetooth_or">चालू ब्लूटूथ या USB डिवाइस के लिए + बटन से अलग प्रोफ़ाइल बनाई जा सकती है।</string>
+    <string name="sound_delete_output_profile">आउटपुट प्रोफ़ाइल हटाएँ</string>
+    <string name="sound_other_output_devices">दूसरे आउटपुट डिवाइस</string>
+    <string name="sound_create_output_profile_for_x">%1$s के लिए आउटपुट प्रोफ़ाइल बनाएँ</string>
+    <string name="sound_other">अन्य</string>
+    <string name="sound_advanced_tweaks">बारीक सेटिंग्स</string>
+    <string name="sound_output_detection_speaker_override_and_emulated">आउटपुट की पहचान, स्पीकर बंद रखना और मीडिया स्ट्रीम की नक़ल</string>
+    <string name="sound_delete_profile">प्रोफ़ाइल हटाएँ?</string>
+    <string name="sound_x_the_output_profile_will_be">%1$s — यह आउटपुट प्रोफ़ाइल हट जाएगी और सामान्य आउटपुट सेटिंग्स इस्तेमाल होंगी।</string>
+    <string name="sound_delete">हटाएँ</string>
+    <string name="sound_active">चालू</string>
+    <string name="sound_active_x">चालू (%1$s)</string>
+    <string name="sound_restore_x_defaults">%1$s के डिफ़ॉल्ट वापस लाएँ</string>
+    <string name="sound_output_status">आउटपुट की स्थिति</string>
+    <string name="sound_chromecast_enabled">Chromecast चालू</string>
+    <string name="sound_independent_cast_route_not_a_local">अलग Cast रास्ता; फ़ोन का आउटपुट ड्राइवर नहीं।</string>
+    <string name="sound_use_x">%1$s इस्तेमाल करें</string>
+    <string name="sound_method">तरीक़ा</string>
+    <string name="sound_canonical_driver">असली ड्राइवर</string>
+    <string name="sound_detail">जानकारी</string>
+    <string name="sound_device_settings">डिवाइस की सेटिंग्स</string>
+    <string name="sound_format_buffer_delay_processing_and_bit">फ़ॉर्मैट, बफ़र, देरी, प्रोसेसिंग और Bit Perfect</string>
+    <string name="sound_named_device_profile">नाम वाले डिवाइस की प्रोफ़ाइल</string>
+    <string name="sound_device_name">डिवाइस का नाम</string>
+    <string name="sound_creates_an_independent_profile_for_a">नाम वाले ब्लूटूथ, USB या दूसरे डिवाइस के लिए अलग प्रोफ़ाइल बनाता है।</string>
+    <string name="sound_named_device">+ नाम वाला डिवाइस</string>
+    <string name="sound_no_headroom">हेडरूम नहीं</string>
+    <string name="sound_no_equ_tone_2">इक्वलाइज़र/टोन नहीं</string>
+    <string name="sound_dsd_output">DSD आउटपुट</string>
+    <string name="sound_sacd_iso_x_requested_unsupported_dac">SACD ISO: %1$s माँगा गया है। DAC जो फ़ॉर्मैट नहीं चला सकता, वह नहीं बजेगा।</string>
+    <string name="sound_pcm_fallback_packed_dop_raw_dsd">PCM में चलेगा। DoP या raw DSD के लिए Bit-perfect या USB Exclusive चाहिए।</string>
+    <string name="sound_audiophiles">ऑडियोफ़ाइल</string>
+    <string name="sound_audio_info">ऑडियो की जानकारी</string>
+    <string name="sound_calls_interruptions">कॉल और रुकावटें</string>
+    <string name="sound_equalizer_settings">इक्वलाइज़र सेटिंग्स</string>
+    <string name="sound_resampler_dither">रीसैंपलर और डिथर</string>
+    <string name="sound_volume_control_dvc">वॉल्यूम कंट्रोल (DVC)</string>
+    <string name="sound_audio_outputs">ऑडियो आउटपुट</string>
+    <string name="sound_search_audio">ऑडियो में खोजें</string>
+    <string name="sound_no_audio_settings_match_x">\"%1$s\" से मिलती कोई ऑडियो सेटिंग नहीं।</string>
+    <string name="sound_close_audio_info">ऑडियो की जानकारी बंद करें</string>
+    <string name="sound_output">आउटपुट</string>
+    <string name="sound_usb_dac_wired_bluetooth_speaker_and">USB DAC, तार वाला, ब्लूटूथ, स्पीकर और Chromecast, हर एक की अपनी प्रोफ़ाइल; DSD आउटपुट</string>
+    <string name="sound_bit_perfect_mode_64_bit_pipeline">Bit Perfect मोड, 64-bit प्रोसेसिंग, सैंपल रेट, DSD</string>
+    <string name="sound_dac_hardware_volume_bluetooth_absolute_volume">DAC का हार्डवेयर वॉल्यूम, ब्लूटूथ का अपना वॉल्यूम, हेडरूम</string>
+    <string name="sound_output_sample_rate_sox_filter_dither">आउटपुट सैंपल रेट, SoX फ़िल्टर, डिथर</string>
+    <string name="sound_sound">साउंड</string>
+    <string name="sound_equalizer">इक्वलाइज़र</string>
+    <string name="sound_eq_presets_and_bands_bass_treble">EQ प्रीसेट और बैंड, बेस और ट्रेबल, कंप्रेसर, रिवर्ब, AutoEQ</string>
+    <string name="sound_sound_character">साउंड कैरेक्टर</string>
+    <string name="sound_shape_the_sound_by_character_warmth">आवाज़ का मिज़ाज (गर्माहट, खुलापन, बेस) और स्पेशियल इफ़ेक्ट बदलें</string>
+    <string name="sound_playback">प्लेबैक</string>
+    <string name="sound_pause_or_lower_the_music_for">कॉल, सूचना और रास्ता बताने पर संगीत रोकें या धीमा करें</string>
+    <string name="sound_info_advanced">जानकारी और बारीक सेटिंग्स</string>
+    <string name="sound_what_is_playing_and_how_source">अभी क्या और कैसे चल रहा है: गाना, प्रोसेसिंग और आउटपुट। प्लेयर के क्वालिटी निशान को दबाए रखने पर भी खुलता है</string>
+    <string name="sound_volume_steps_musicfx_thread_priority_preset">वॉल्यूम के चरण, MusicFX, थ्रेड की प्राथमिकता, प्रीसेट रीसेट</string>
+    <string name="sound_source">स्रोत</string>
+    <string name="sound_processing">प्रोसेसिंग</string>
+    <string name="sound_the_same_settings_appear_on_each">यही सेटिंग्स हर आउटपुट के अपने पेज पर भी हैं; वहाँ का बदलाव यहाँ भी लागू होता है</string>
+    <string name="sound_these_settings_are_only_supported_by_2">ये सेटिंग्स सिर्फ़ उन्हीं ड्राइवर पर चलती हैं जो इन्हें चला सकते हैं। असर के लिए ऐसा ड्राइवर चुनें</string>
+    <string name="sound_bit_perfect_modes">Bit Perfect मोड</string>
+    <string name="sound_current_signal">अभी का सिग्नल</string>
+    <string name="sound_track">गाना</string>
+    <string name="sound_processing_pipeline">प्रोसेसिंग</string>
+    <string name="sound_64_bit_floating_point">64-bit फ़्लोटिंग पॉइंट</string>
+    <string name="sound_32_bit_floating_point">32-bit फ़्लोटिंग पॉइंट</string>
+    <string name="sound_output_sample_rate">आउटपुट सैंपल रेट</string>
+    <string name="sound_follows_each_track">हर गाने के हिसाब से</string>
+    <string name="sound_output_profile_selection">आउटपुट प्रोफ़ाइल के हिसाब से</string>
+    <string name="sound_dsd_remastering">DSD में बदलना</string>
+    <string name="sound_48k_allowed">48k की इजाज़त</string>
+    <string name="sound_44_1k_family">44.1k वाले</string>
+    <string name="sound_disabled">बंद</string>
+    <string name="sound_dsp_gains_and_crossfade">DSP, गेन और क्रॉसफ़ेड</string>
+    <string name="sound_temporarily_bypassed">अभी बंद हैं</string>
+    <string name="sound_available">उपलब्ध</string>
+    <string name="sound_64_bit_pipeline">64-bit प्रोसेसिंग</string>
+    <string name="sound_work_out_the_equalizer_sound_character">इक्वलाइज़र, साउंड कैरेक्टर, रिवर्ब और लिमिटर का हिसाब 64-bit float में। बंद: 32-bit float।</string>
+    <string name="sound_float_64_bit_is_fully_transparent">Float 64-bit में हर सैंपल फ़ॉर्मैट पूरा रहता है, एक भी bit नहीं खोता</string>
+    <string name="sound_changes_the_sound_only_while_the">आवाज़ तभी बदलती है जब इक्वलाइज़र या कोई इफ़ेक्ट चालू हो</string>
+    <string name="sound_follow_track_sample_rate">गाने के सैंपल रेट पर चलें</string>
+    <string name="sound_select_a_supported_output_rate_for">एक ही रेट की जगह हर गाने के लिए सही आउटपुट रेट चुनें।</string>
+    <string name="sound_in_follow_track_mode_the_player">इस मोड में प्लेयर गाने का सैंपल रेट सूची के ऐसे रेट से मिलाता है जो डिवाइस चला सके, नहीं तो उससे अगले बड़े चुने हुए रेट में बदलता है</string>
+    <string name="sound_dsd_remastering_2">DSD में बदलना</string>
+    <string name="sound_remasters_pcm_to_dsd_5th_order">PCM को DSD में बदलता है (DoP या नेटिव, USB Exclusive)। अभी बंद: Perfect Bit Perfect में कुछ नहीं बदला जाता।</string>
+    <string name="sound_remasters_pcm_to_dsd_5th_order_2">PCM को DSD में बदलता है (DoP या नेटिव, USB Exclusive)। DSP के बाद लगता है; Perfect Bit Perfect में बंद रहता है।</string>
+    <string name="sound_keeps_the_full_dsp_chain_in">PCM गानों की सारी प्रोसेसिंग PCM में होती है और नतीजा DSD में बदलकर भेजा जाता है। इससे बारीकी नहीं बढ़ती; सबसे शुद्ध PCM के लिए बंद रखें। DSD गाने हमेशा जैसे हैं वैसे ही भेजे जाते हैं</string>
+    <string name="sound_this_option_overrides_sample_rate_and">यह विकल्प सैंपल रेट और चुने हुए सैंपल रेट की जगह ले लेता है।</string>
+    <string name="sound_if_the_dac_does_not_take">DAC चुना हुआ DSD रेट न ले सके तो उससे नीचे वाला रेट इस्तेमाल होता है।</string>
+    <string name="sound_target_dsd_sample_rate">कौन से DSD सैंपल रेट पर</string>
+    <string name="sound_allow_48_khz_based_dsd">48 kHz वाले DSD की इजाज़त दें</string>
+    <string name="sound_48_khz_family_tracks_use_48">48 kHz वाले गाने 44.1 kHz वाले DSD रेट की जगह 48 kHz वाले रेट (जैसे 3.072 MHz) इस्तेमाल करते हैं।</string>
+    <string name="sound_dsd_remaster_gain">DSD बदलते समय गेन</string>
+    <string name="sound_attenuates_the_signal_before_pcm_to">PCM को DSD में बदलने से पहले आवाज़ कम करता है, ताकि तेज़ गानों के लिए जगह रहे। आवाज़ फटे तो इसे घटाएँ। डिफ़ॉल्ट -2.0 dB।</string>
+    <string name="sound_direct_decoder_to_output_path_enables">गाना सीधे आउटपुट तक जाता है। DSD गानों के लिए DSD आउटपुट चालू होता है। कोई इक्वलाइज़र या DSP नहीं</string>
+    <string name="sound_intended_for_dap_and_usb_dacs">उन DAP और USB DAC के लिए जिनमें अपना वॉल्यूम कंट्रोल है</string>
+    <string name="sound_dsd_bitstream_is_directly_sent_to">आउटपुट चला सके और इजाज़त हो तो DSD सीधे भेजा जाता है</string>
+    <string name="sound_follow_track">गाने के हिसाब से</string>
+    <string name="sound_48k_dsd_family">48k वाला DSD</string>
+    <string name="sound_standard_pcm_pipeline">सामान्य PCM</string>
+    <string name="sound_system_workarounds">सिस्टम से जुड़े उपाय</string>
+    <string name="sound_volume_steps">वॉल्यूम के चरण</string>
+    <string name="sound_system_default">सिस्टम का डिफ़ॉल्ट</string>
+    <string name="sound_x_steps">%1$s चरण</string>
+    <string name="sound_how_many_steps_the_volume_keys">वॉल्यूम बटन और स्लाइडर में कितने चरण हों। 0 पर सिस्टम का डिफ़ॉल्ट रहता है।</string>
+    <string name="sound_offer_the_playback_session_to_android">Android के अपने साउंड इफ़ेक्ट (MusicFX, Dolby, SoundAlive) को इस ऐप की आवाज़ पर चलने दें।</string>
+    <string name="sound_pause_resume_on_volume">वॉल्यूम से रोकें/चलाएँ</string>
+    <string name="sound_pause_when_volume_is_set_to">वॉल्यूम 0 होने पर रोकें, 0 से बढ़ाने पर फिर चलाएँ।</string>
+    <string name="sound_audio_thread_priority">ऑडियो थ्रेड की प्राथमिकता</string>
+    <string name="sound_force_audio_on_focus_change">रुकावट पर भी चलाते रहें</string>
+    <string name="sound_keep_audio_running_on_devices_which">जो डिवाइस ग़लत वक़्त पर रोकते हैं, उन पर आवाज़ चलती रखें।</string>
+    <string name="sound_preset_maintenance">प्रीसेट की देखभाल</string>
+    <string name="sound_reset_equalizer_presets">इक्वलाइज़र प्रीसेट रीसेट करें</string>
+    <string name="sound_reset_reverb_presets">रिवर्ब प्रीसेट रीसेट करें</string>
+    <string name="sound_lowest">सबसे कम</string>
+    <string name="sound_low">कम</string>
+    <string name="sound_high">ज़्यादा</string>
+    <string name="sound_higher">और ज़्यादा</string>
+    <string name="sound_highest">सबसे ज़्यादा</string>
+    <string name="sound_output_detection">आउटपुट की पहचान</string>
+    <string name="sound_show_appix_for_usb_dacs">USB DAC जुड़ने पर Appix खोलें</string>
+    <string name="sound_automatically_open_appix_when_a_usb">USB DAC जोड़ते ही Appix अपने आप खुले। डिवाइस याद रहता है, इसलिए आगे से जोड़ने की अनुमति बार-बार नहीं माँगी जाती</string>
+    <string name="sound_force_speaker_off_for_hi_res">स्पीकर बंद रखें (Hi-Res आउटपुट के लिए)</string>
+    <string name="sound_enable_this_if_the_speaker_doesnt">कॉल या सूचना के बाद स्पीकर बंद न हो तो इसे चालू करें।</string>
+    <string name="sound_emulate_media_stream_for_hi_res">मीडिया स्ट्रीम की नक़ल (Hi-Res आउटपुट के लिए)</string>
+    <string name="sound_enable_this_if_volume_or_other">लॉक स्क्रीन पर या स्क्रीन बंद होने पर वॉल्यूम या दूसरे बटन काम न करें तो इसे चालू करें</string>
+    <string name="sound_audio_outputs_detection_log">आउटपुट पहचान का लॉग</string>
+    <string name="sound_live_audiodeviceinfo_dac_descriptor_and_route">डिवाइस, DAC और आउटपुट बदलने की चालू जानकारी</string>
+    <string name="sound_collecting_live_diagnostics">जानकारी जुटाई जा रही है…</string>
+    <string name="sound_back">वापस</string>
+    <string name="sound_search_audio_settings">ऑडियो सेटिंग्स खोजें</string>
+    <string name="sound_close_settings">सेटिंग्स बंद करें</string>
+    <string name="sound_clear_search">खोज साफ़ करें</string>
+    <string name="sound_reset_this_section_to_its_factory">इस हिस्से को शुरुआती सेटिंग्स पर लाएँ?</string>
+    <string name="sound_restore">वापस लाएँ</string>
+    <string name="sound_presets_bands_bass_treble_autoeq">प्रीसेट, बैंड, बेस और ट्रेबल, AutoEQ</string>
+    <string name="sound_untouched_output_to_a_dac_64">DAC तक बिना छुआ आउटपुट, 64-bit प्रोसेसिंग, DSD</string>
+    <string name="sound_usb_dac_wired_bluetooth_and_speaker">USB DAC, तार वाले, ब्लूटूथ और स्पीकर की प्रोफ़ाइल</string>
+    <string name="sound_all_audio_settings">सारी ऑडियो सेटिंग्स</string>
+    <string name="sound_volume_resampler_fades_calls_and_advanced">वॉल्यूम, रीसैंपलर, फ़ेड, कॉल और बारीक सेटिंग्स</string>
+    <string name="sound_crossfade">क्रॉसफ़ेड</string>
+    <string name="sound_pause">रोकें</string>
+    <string name="sound_duck">धीमा करें</string>
+    <string name="sound_ignore">अनदेखा करें</string>
+    <string name="sound_hidden">छिपे हुए</string>
+    <string name="sound_graphic">ग्राफ़िक</string>
+    <string name="sound_parametric">पैरामेट्रिक</string>
+    <string name="sound_standard">सामान्य</string>
+    <string name="sound_alternative_wide_screens">दूसरा (चौड़ी स्क्रीन के लिए)</string>
+    <string name="sound_minimum">मिनिमम</string>
+    <string name="sound_intermediate">बीच का</string>
+    <string name="sound_linear">लीनियर</string>
+    <string name="sound_software">सॉफ़्टवेयर</string>
+    <string name="sound_auto_hardware">अपने आप/हार्डवेयर</string>
+    <string name="sound_speaker">स्पीकर</string>
+    <string name="sound_wired_headset_aux">तार वाला हेडसेट / AUX</string>
+    <string name="sound_bluetooth">ब्लूटूथ</string>
+    <string name="sound_other_output_devices_2">दूसरे आउटपुट डिवाइस</string>
+    <string name="sound_named_device_2">नाम वाला डिवाइस</string>
+    <string name="sound_status_unknown">स्थिति पता नहीं</string>
+    <string name="sound_connected">जुड़ा है</string>
+    <string name="sound_disconnected">जुड़ा नहीं है</string>
+    <string name="sound_unsupported">नहीं चल सकता</string>
+    <string name="sound_error">गड़बड़ी</string>
+    <string name="sound_same_as_the_song">गाने जैसा ही</string>
+    <string name="sound_small">छोटा</string>
+    <string name="sound_large">बड़ा</string>
+    <string name="sound_custom">अपना</string>
+    <string name="sound_native_optimized_output">तेज़ नेटिव आउटपुट</string>
+    <string name="sound_device_high_resolution_output">डिवाइस का Hi-Res आउटपुट</string>
+    <string name="sound_low_latency_android_output">कम देरी वाला Android आउटपुट</string>
+    <string name="sound_direct_usb_dac_output">USB DAC तक सीधा आउटपुट</string>
+    <string name="sound_java_based_android_output">Android का सामान्य आउटपुट</string>
+    <string name="sound_network_cast_output">नेटवर्क Cast आउटपुट</string>
+    <string name="sound_format">फ़ॉर्मैट</string>
+    <string name="sound_source_rate">गाने का रेट</string>
+    <string name="sound_channels">चैनल</string>
+    <string name="sound_source_depth">गाने की bit गहराई</string>
+    <string name="sound_device">डिवाइस</string>
+    <string name="sound_output_stream_rate">आउटपुट का रेट</string>
+    <string name="sound_output_stream_depth">आउटपुट की bit गहराई</string>
+    <string name="sound_sharing">साझा या अकेला</string>
+    <string name="sound_driver_detail">ड्राइवर की जानकारी</string>
+    <string name="sound_no_active_track">कोई गाना नहीं चल रहा</string>
+    <string name="sound_effects_off_release_to_return">इफ़ेक्ट बंद · छोड़ने पर वापस</string>
+    <string name="sound_undo">पहले जैसा करें</string>
+    <string name="sound_hold_to_hear_without_effects">बिना इफ़ेक्ट सुनने के लिए दबाए रखें</string>
+    <string name="sound_eq">EQ</string>
+    <string name="sound_character">कैरेक्टर</string>
+    <string name="sound_balance">बैलेंस</string>
+    <string name="sound_reverb">रिवर्ब</string>
+    <string name="sound_preamp">प्रीऐम्प</string>
+    <string name="sound_x_band">%1$s बैंड</string>
+    <string name="sound_add_band">बैंड जोड़ें</string>
+    <string name="sound_long_press_value_to_edit">अंक बदलने के लिए उसे दबाए रखें</string>
+    <string name="sound_more">और</string>
+    <string name="sound_limiter">लिमिटर</string>
+    <string name="sound_bass">बेस</string>
+    <string name="sound_treble">ट्रेबल</string>
+    <string name="sound_bit_perfect_effects_bypassed">Bit Perfect · इफ़ेक्ट बंद हैं</string>
+    <string name="sound_saved_only_eq_not_in_the">सिर्फ़ सेव · EQ अभी आवाज़ पर नहीं लग रहा</string>
+    <string name="sound_x_band_eq">%1$s-बैंड EQ</string>
+    <string name="sound_x_band_parametric">%1$s-बैंड पैरामेट्रिक</string>
+    <string name="sound_tempo">रफ़्तार</string>
+    <string name="sound_mono">मोनो</string>
+    <string name="sound_locked">लॉक है</string>
+    <string name="sound_ready">तैयार</string>
+    <string name="sound_effects_off">इफ़ेक्ट बंद</string>
+    <string name="sound_lock">लॉक करें</string>
+    <string name="sound_save_assign">सेव/असाइन</string>
+    <string name="sound_rename">नाम बदलें</string>
+    <string name="sound_share">शेयर करें</string>
+    <string name="sound_export">एक्सपोर्ट</string>
+    <string name="sound_import">इंपोर्ट</string>
+    <string name="sound_freq">आवृत्ति</string>
+    <string name="sound_gain">गेन</string>
+    <string name="sound_turn_band_off">बैंड बंद करें</string>
+    <string name="sound_turn_band_on">बैंड चालू करें</string>
+    <string name="sound_unlock_band">बैंड का लॉक खोलें</string>
+    <string name="sound_lock_band">बैंड लॉक करें</string>
+    <string name="sound_band_colour">बैंड का रंग</string>
+    <string name="sound_delete_band">बैंड हटाएँ</string>
+    <string name="sound_select_bands">बैंड चुनें</string>
+    <string name="sound_selected">चुना हुआ</string>
+    <string name="sound_not_selected">नहीं चुना</string>
+    <string name="sound_band_x_q">बैंड %1$s Q</string>
+    <string name="sound_band_x_frequency">बैंड %1$s की फ़्रीक्वेंसी</string>
+    <string name="sound_band_x_gain">बैंड %1$s का गेन</string>
+    <string name="sound_preamp_db">प्रीऐम्प (dB)</string>
+    <string name="sound_24_to_24_db">−24 से +24 dB</string>
+    <string name="sound_45_to_45_db">−45 से +45 dB</string>
+    <string name="sound_bass_2">बेस (%)</string>
+    <string name="sound_treble_2">ट्रेबल (%)</string>
+    <string name="sound_0_to_100">0 से 100%</string>
+    <string name="sound_gain_db">गेन (dB)</string>
+    <string name="sound_x_to_x_db">−%1$s से +%2$s dB</string>
+    <string name="sound_x_to_x">−%1$s से +%2$s</string>
+    <string name="sound_0_10_to_12">0.10 से 12</string>
+    <string name="sound_frequency_hz">फ़्रीक्वेंसी (Hz)</string>
+    <string name="sound_20_to_20000_hz_1_5k">20 से 20000 Hz (1.5k भी चलेगा)</string>
+    <string name="sound_stereo_expand">स्टीरियो फैलाव</string>
+    <string name="sound_reset">रीसेट</string>
+    <string name="sound_volume">वॉल्यूम</string>
+    <string name="sound_1_00_left_to_1_00">−1.00 (बायाँ) से 1.00 (दायाँ)</string>
+    <string name="sound_stereo_expand_2">स्टीरियो फैलाव (%)</string>
+    <string name="sound_0_50x_to_3_00x">0.50x से 3.00x</string>
+    <string name="sound_volume_2">वॉल्यूम (%)</string>
+    <string name="sound_save">सेव करें</string>
+    <string name="sound_mix">मिक्स</string>
+    <string name="sound_0_00_to_1_00">0.00 से 1.00</string>
+    <string name="sound_save_reverb">रिवर्ब सेव करें</string>
+    <string name="sound_name">नाम</string>
+    <string name="sound_neutral">न्यूट्रल</string>
+    <string name="sound_range">सीमा</string>
+    <string name="sound_search">खोजें</string>
+    <string name="sound_damp">डैंप</string>
+    <string name="sound_filter">फ़िल्टर</string>
+    <string name="sound_fade">फ़ेड</string>
+    <string name="sound_pre_delay">प्री-डिले</string>
+    <string name="sound_pre_delay_mix">प्री-डिले मिक्स</string>
+    <string name="sound_size">आकार</string>
+    <string name="sound_peak">पीक</string>
+    <string name="sound_low_shelf">लो शेल्फ़</string>
+    <string name="sound_high_shelf">हाई शेल्फ़</string>
+    <string name="sound_low_pass">लो पास</string>
+    <string name="sound_high_pass">हाई पास</string>
+    <string name="sound_notch">नॉच</string>
+    <string name="sound_band_pass">बैंड पास</string>
+    <string name="sound_user">आपके</string>
+    <string name="sound_built_in">पहले से मौजूद</string>
+    <string name="sound_assigned">असाइन किए</string>
+    <string name="sound_overall_temperature">कुल मिज़ाज</string>
+    <string name="sound_cool_bright">ठंडा/चमकीला</string>
+    <string name="sound_warm_dark">गर्म/गहरा</string>
+    <string name="sound_bass_extension">बेस की गहराई</string>
+    <string name="sound_light">हल्का</string>
+    <string name="sound_deep">गहरा</string>
+    <string name="sound_bass_texture">बेस की बनावट</string>
+    <string name="sound_fast">तेज़</string>
+    <string name="sound_thumpy">दमदार</string>
+    <string name="sound_note_thickness">सुरों की मोटाई</string>
+    <string name="sound_crisp">साफ़</string>
+    <string name="sound_thick">मोटा</string>
+    <string name="sound_voice">आवाज़</string>
+    <string name="sound_recessed_crisp">पीछे/साफ़</string>
+    <string name="sound_forward_radio_edit">आगे/रेडियो जैसा</string>
+    <string name="sound_female_overtones">महिला आवाज़ की मिठास</string>
+    <string name="sound_detoxed">सादी</string>
+    <string name="sound_intoxicating">मीठी</string>
+    <string name="sound_sibilance_lf">\"स\" की आवाज़ (नीचे)</string>
+    <string name="sound_sibilance_hf">\"स\" की आवाज़ (ऊपर)</string>
+    <string name="sound_soft">नरम</string>
+    <string name="sound_impulse_response">चोट का असर</string>
+    <string name="sound_slow_musical">धीमा/संगीतमय</string>
+    <string name="sound_fast_hard">तेज़/सख़्त</string>
+    <string name="sound_air">खुलापन</string>
+    <string name="sound_on">चालू</string>
+    <string name="sound_off">बंद</string>
+    <string name="sound_hold_to_share">शेयर करने के लिए दबाए रखें</string>
+    <string name="sound_share_x_preset">%1$s प्रीसेट शेयर करें</string>
+    <string name="sound_open_x">%1$s खोलें</string>
+    <string name="sound_share_peq_preset">PEQ प्रीसेट शेयर करें</string>
+    <string name="sound_share_sound_character_preset">साउंड कैरेक्टर प्रीसेट शेयर करें</string>
+    <string name="sound_share_x">%1$s शेयर करें</string>
+    <string name="sound_preset_file_could_not_be_prepared">प्रीसेट फ़ाइल नहीं बन सकी।</string>
+    <string name="sound_no_application_can_share_this_preset">इस प्रीसेट को शेयर करने वाला कोई ऐप नहीं है</string>
+    <string name="sound_preset_import_failed_the_file_cant">प्रीसेट इंपोर्ट नहीं हुआ। फ़ाइल पढ़ी नहीं जा सकी।</string>
+    <string name="sound_default_preset">डिफ़ॉल्ट प्रीसेट</string>
+    <string name="sound_preset_could_not_be_read">प्रीसेट पढ़ा नहीं जा सका</string>
+    <string name="sound_autoeq_presets_are_not_ready_yet">AutoEq प्रीसेट अभी तैयार नहीं हैं</string>
+    <string name="sound_this_autoeq_preset_cant_be_read">यह AutoEq प्रीसेट पढ़ा नहीं जा सकता</string>
+    <string name="sound_preset_exported">प्रीसेट एक्सपोर्ट हो गया</string>
+    <string name="sound_export_failed">एक्सपोर्ट नहीं हुआ</string>
+    <string name="sound_sound_character_preset_saved">साउंड कैरेक्टर प्रीसेट सेव हो गया</string>
+    <string name="sound_save_assign_preset">प्रीसेट सेव/असाइन करें</string>
+    <string name="sound_my_preset">मेरा प्रीसेट</string>
+    <string name="sound_saved_x">\"%1$s\" सेव हो गया</string>
+    <string name="sound_rename_preset">प्रीसेट का नाम बदलें</string>
+    <string name="sound_the_equalizer_returns_to_flat_all">इक्वलाइज़र Flat हो जाएगा: सारे बैंड, प्रीऐम्प और टोन शून्य पर आ जाएँगे।</string>
+    <string name="sound_detailed_info_about_the_audio_processing">ऑडियो कैसे चल रहा है, इसकी पूरी चालू जानकारी</string>
+    <string name="sound_equalizer_tone_compressor_reverb_autoeq">इक्वलाइज़र, टोन, कंप्रेसर, रिवर्ब, AutoEQ</string>
+    <string name="sound_sox_vhq_resampler_cutoff_phase_target">SoX VHQ का कटऑफ़, फ़ेज़, सैंपल रेट और डिथर</string>
+    <string name="sound_wired_headset_speaker_bluetooth_usb_dac">तार वाला हेडसेट, स्पीकर, ब्लूटूथ, USB DAC, Chromecast और दूसरे आउटपुट</string>
+    <string name="sound_64_bit_audio_pipeline_follow_track">64-bit प्रोसेसिंग, गाने का सैंपल रेट, DSD, Perfect Bit Perfect</string>
+    <string name="sound_64_bit_audio_pipeline">64-bit ऑडियो प्रोसेसिंग</string>
+    <string name="sound_64_bit_processing_for_the_equalizer">इक्वलाइज़र और इफ़ेक्ट के लिए 64-bit प्रोसेसिंग</string>
+    <string name="sound_use_the_tracks_own_supported_output">गाने का अपना सैंपल रेट इस्तेमाल करें</string>
+    <string name="sound_pcm_to_dsd_remastering_mode_target">PCM को DSD में बदलना, रेट और गेन</string>
+    <string name="sound_bypass_dsp_gains_and_crossfade_without">सेटिंग्स बदले बिना DSP, गेन और क्रॉसफ़ेड बंद करें</string>
+    <string name="sound_follow_track_auto_or_a_fixed">गाने के हिसाब से, अपने आप या एक तय रेट</string>
+    <string name="sound_auto_16_bit_24_bit_32">अपने आप, 16-bit, 24-bit, 32-bit या Float32 आउटपुट</string>
+    <string name="sound_output_buffer_and_delay_tuning">आउटपुट का बफ़र और देरी</string>
+    <string name="sound_direct_usb_dac_driver_volume_dsd">USB DAC का सीधा ड्राइवर, वॉल्यूम, DSD और Exclusive आउटपुट</string>
+    <string name="sound_wired_output_driver_format_and_processing">तार वाले आउटपुट का ड्राइवर, फ़ॉर्मैट और प्रोसेसिंग</string>
+    <string name="sound_phone_speaker_output_driver_and_processing">फ़ोन के स्पीकर का ड्राइवर और प्रोसेसिंग</string>
+    <string name="sound_bluetooth_output_driver_codec_and_processing">ब्लूटूथ का ड्राइवर, कोडेक और प्रोसेसिंग</string>
+    <string name="sound_cast_output_local_hardware_toggles_do">Cast आउटपुट; फ़ोन के हार्डवेयर विकल्प लागू नहीं होते</string>
+    <string name="sound_additional_output_routes_and_named_devices">बाक़ी आउटपुट और नाम वाले डिवाइस</string>
+    <string name="sound_aaudio_audiotrack_hi_res_opensl_es">AAudio, AudioTrack, Hi-Res, OpenSL ES या USB Exclusive</string>
+    <string name="sound_hardware_or_software_volume_for_the">चालू आउटपुट के लिए हार्डवेयर या सॉफ़्टवेयर वॉल्यूम</string>
+    <string name="sound_bypassed_tpdf_or_shaped_integer_dither">बंद, TPDF या noise-shaped डिथर</string>
+    <string name="sound_reset_filters">फ़िल्टर रीसेट करें</string>
+    <string name="sound_sound_character_2">साउंड कैरेक्टर</string>
+    <string name="sound_balance_tempo">बैलेंस और रफ़्तार</string>
+    <string name="sound_apply">लगाएँ</string>
+    <string name="sound_my_room">मेरा कमरा</string>
+    <string name="sound_auditorium">सभागार</string>
+    <string name="sound_great_hall">बड़ा हॉल</string>
+    <string name="sound_small_room">छोटा कमरा</string>
+    <string name="sound_echo">गूँज</string>
+    <string name="sound_light_reverb">हल्का रिवर्ब</string>
+    <string name="sound_scene">मंच</string>
+    <string name="sound_stadium">स्टेडियम</string>
+    <string name="sound_studio">स्टूडियो</string>
+    <string name="sound_auto">अपने आप</string>
+    <string name="addon_guide_title">शुरू करें</string>
+    <string name="addon_guide_sign_in">साइन इन करें</string>
+    <string name="addon_guide_plan">प्लान चुनें</string>
+    <string name="addon_guide_plan_hint">नीचे \"प्लान देखें\" दबाएँ और अपनी पसंद का चुनें।</string>
+    <string name="addon_guide_link">Apple Music जोड़ें</string>
+    <string name="addon_guide_link_hint">नीचे अपनी Apple ID डालें। फिर Apple आपको 6 अंकों का कोड भेजेगा।</string>
+    <string name="addon_guide_play">संगीत चलाएँ</string>
+    <string name="addon_guide_play_hint">आपका ऐडऑन अपने आप जुड़ जाता है। होम खोलें और गाना चलाएँ।</string>
+    <string name="sound_keeps_the_usb_stream_running_with">जब कुछ न चल रहा हो तब भी USB स्ट्रीम ख़ामोशी के साथ चालू रखता है, ताकि DAC सोए नहीं और प्लेयर न रुके। बैटरी ज़्यादा खर्च होती है</string>
+    <string name="sound_send_a_short_burst_of_silence">पहली बार चलाने से पहले थोड़ी ख़ामोशी भेजें। अगर जोड़ते ही आवाज़ बिगड़ी आती है या नहीं आती, तो इसे चालू करें</string>
+    <string name="sound_send_pcm_dsd_warm_up_silence">फ़ॉर्मैट या सैंपल रेट बदलने पर जिन USB DAC की आवाज़ बिगड़ती है, उन्हें पहले PCM/DSD ख़ामोशी भेजें</string>
+    <string name="sound_set_the_usb_sample_rate_with">पहले स्ट्रीमिंग इंटरफ़ेस को Alt-0 पर लाकर USB सैंपल रेट लगाएँ। उन USB DAC के लिए चालू करें जिनमें जोड़ने के बाद ख़ामोशी या बिगड़ी आवाज़ आती है</string>
+    <string name="sound_direct_decoder_to_output_path_no">गाना सीधे आउटपुट तक: कोई इक्वलाइज़र, DSP या रीसैंपलिंग नहीं</string>
+    <string name="sound_between_songs">गानों के बीच</string>
+    <string name="sound_buttons_and_gestures">बटन और जेस्चर</string>
+    <string name="sound_what_plays_next">आगे क्या चलेगा</string>
+    <string name="sound_closing_the_app">ऐप बंद करने पर</string>
+    <string name="sound_skip_buttons">आगे-पीछे करने के बटन</string>
+    <string name="sound_x_seconds">%1$s सेकंड</string>
+    <string name="sound_your_own_1_600_seconds">अपनी पसंद का (1-600 सेकंड)</string>
+    <string name="sound_use">लागू करें</string>
+    <string name="sound_header_lyrics">बोल</string>
+    <string name="sound_cover_art">कवर आर्ट</string>
+    <string name="sound_player_look">प्लेयर का रूप</string>
+    <string name="sound_reduce_now_playing_motion">Now Playing की हलचल कम करें</string>
+    <string name="sound_animated_cover_in_mini_player">मिनी प्लेयर में चलता कवर</string>
+    <string name="sound_theme_and_text">थीम और टेक्स्ट</string>
+    <string name="sound_motion_and_display">हलचल और डिस्प्ले</string>
+    <string name="sound_graphics_preset">ग्राफ़िक्स प्रीसेट</string>
+    <string name="sound_backup_and_restore">बैकअप और रीस्टोर</string>
+    <string name="sound_music_on_this_phone">इस फ़ोन का संगीत</string>
+    <string name="sound_header_cache">कैश</string>
+    <string name="sound_header_library">लाइब्रेरी</string>
+    <string name="sound_hide_music">संगीत छिपाएँ</string>
+    <string name="sound_troubleshooting">समस्या हल करना</string>
+    <string name="sound_header_streaming">स्ट्रीमिंग</string>
+</resources>

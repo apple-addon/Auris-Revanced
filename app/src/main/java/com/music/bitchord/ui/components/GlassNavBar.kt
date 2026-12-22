@@ -1,0 +1,243 @@
+/*
+ * The bar's structure and its inline/expanded behaviour are
+ * EchoMusicApp/Echo-Music's AppFloatingNavBar + FloatingMiniPlayer (GPL-3.0),
+ * over the FloatingTabBar vendored in [com.music.bitchord.ui.components.floatingtabbar].
+ * BitChord's own tabs, song model, transport and haptics are wired through it in
+ * place of Echo's Screens routing and PlayerConnection.
+ */
+@file:OptIn(ExperimentalSharedTransitionApi::class)
+
+package com.music.bitchord.ui.components
+
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.music.bitchord.data.model.MINI_ART_PX
+import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.ui.components.floatingtabbar.FloatingTabBar
+import com.music.bitchord.ui.components.floatingtabbar.FloatingTabBarDefaults
+import com.music.bitchord.ui.components.floatingtabbar.FloatingTabBarScrollConnection
+import com.music.bitchord.ui.haptics.Haptic
+import com.music.bitchord.ui.haptics.rememberHaptics
+import com.music.bitchord.ui.player.PlayerDock
+
+@Composable
+internal fun GlassNowPlaying(
+    song: Song,
+    isInline: Boolean,
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    contentColor: Color,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onExpand: () -> Unit,
+    controlsLocked: Boolean,
+    onBlockedControl: () -> Unit,
+    dock: PlayerDock?,
+    pull: MiniPlayerPull?,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberHaptics()
+    val pressSource = remember { MutableInteractionSource() }
+    val isPressed by pressSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 1.04f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "accessoryPressScale",
+    )
+
+    val art = MiniArt.of(isInline)
+    val glyphSlot = if (isInline) 32.dp else 40.dp
+    val glyphSize = if (isInline) 24.dp else 32.dp
+
+    Box(
+        // Inline, the accessory is stretched to the row's height by the tab bar
+        // (`fillMaxHeight` on a row measured at IntrinsicSize.Max), and this row
+        // is shorter than that — the tab pill beside it, with a 25dp glyph in
+        // 10dp of padding, is the tallest thing in the row and sets the height.
+        // A Box defaults to TopStart, so the artwork and the transport sat a
+        // couple of dp above the pill's centre line. Expanded the Box wraps its
+        // content, so centring is a no-op there.
+        contentAlignment = Alignment.Center,
+        // The row sees the height the pill is stretched to, so the cover can sit
+        // on the centre of that pill's end cap rather than the row's.
+        propagateMinConstraints = true,
+        // The gestures and the tap belong to the whole glass surface, not the
+        // row centred in it. Inline, that row is shorter than the pill it sits
+        // in, and a pull started in the strip above or below it went nowhere —
+        // on a bar only 45dp tall to begin with.
+        modifier = Modifier
+            .playerDockPill(dock)
+            // Outside the press scale, which it lifts along with everything else.
+            .miniPlayerGestures(
+                pull = pull,
+                onNext = {
+                    haptics.play(Haptic.SkipNext)
+                    onNext()
+                },
+                onPrevious = {
+                    haptics.play(Haptic.SkipPrevious)
+                    onPrevious()
+                },
+                locked = controlsLocked,
+                onBlocked = onBlockedControl,
+            )
+            .graphicsLayer {
+                // Level while the panel is up: the player's cover flies to and
+                // from the artwork laid out inside this, and a press still
+                // easing back would move that target from under it.
+                val factor = if (dock?.panelShown == true) 1f else pressScale
+                scaleX = factor
+                scaleY = factor
+            }
+            .then(modifier)
+            .clickable(
+                interactionSource = pressSource,
+                indication = null,
+                onClick = onExpand,
+            ),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .miniArtPadding(art),
+        ) {
+            androidx.compose.foundation.layout.Box(
+                Modifier
+                    .size(art.size)
+                    // Whichever of the two densities is on screen is the one
+                    // the player flies to: only one is composed at rest.
+                    .playerDockArt(dock, art.corner)
+                    .clip(art.shape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            ) {
+                AsyncImage(
+                    model = rememberRemoteArtworkUrl(song)?.artworkAt(MINI_ART_PX),
+                    contentDescription = null,
+                    modifier = Modifier.matchParentSize(),
+                )
+                MiniArtClip(song, isPlaying, Modifier.matchParentSize()) { dock?.coversMiniArt == true }
+            }
+            Spacer(Modifier.width(art.gap))
+            if (isInline) {
+                Text(
+                    text = song.title,
+                    // The same size the expanded row sets it in. Collapsing the
+                    // bar drops the artist line and the skip button, not the
+                    // title's weight in the row — a title that shrank as well
+                    // would read as a different component rather than the same
+                    // one folded up, and the shared element carrying it between
+                    // the two states has one less thing to interpolate.
+                    //
+                    // It costs nothing in height: the row is stretched to the
+                    // tab pill's 45dp either way, and titleMedium's line box
+                    // still clears the 32dp artwork beside it.
+                    style = MaterialTheme.typography.titleMedium,
+                    color = contentColor,
+                    // The inline row shares its width with the tab pill and the
+                    // Search circle, so most titles will not fit at this size.
+                    // Cut with an ellipsis rather than wrapped or scaled.
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                Column(Modifier.weight(1f)) {
+                    ExplicitSongTitle(
+                        song = song,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = contentColor,
+                    )
+                    Text(
+                        text = song.artist,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = contentColor.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (isLoading) {
+                Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        color = contentColor,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(if (isInline) 18.dp else 22.dp),
+                    )
+                }
+            } else {
+                IconButton(
+                    onClick = {
+                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                        onPlayPause()
+                    },
+                    modifier = Modifier.size(glyphSlot),
+                ) {
+                    MiniPlayPauseGlyph(
+                        isPlaying = isPlaying,
+                        tint = contentColor,
+                        modifier = Modifier.size(glyphSize),
+                        live = song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE,
+                    )
+                }
+            }
+            // Dropped inline: the collapsed row is sharing its width with the
+            // tab pill and the Search circle, and the title is what has to
+            // survive that, not a second transport button.
+            if (!isInline) {
+                Spacer(Modifier.width(8.dp))
+                IconButton(
+                    onClick = {
+                        haptics.play(Haptic.SkipNext)
+                        onNext()
+                    },
+                    // Nothing to skip to on a live station.
+                    enabled = !controlsLocked && song.radioKind != com.music.bitchord.data.model.RADIO_KIND_LIVE,
+                    modifier = Modifier.size(glyphSlot),
+                ) {
+                    val faded = controlsLocked || song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE
+                    MiniPlayerNextGlyph(
+                        tint = contentColor.copy(alpha = if (faded) 0.3f else 1f),
+                    )
+                }
+            }
+        }
+    }
+}

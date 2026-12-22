@@ -1,0 +1,469 @@
+package com.music.bitchord.playback.reference
+
+import android.content.Context
+import android.media.AudioDeviceInfo
+import android.media.AudioFormat
+import android.media.AudioTrack
+import androidx.annotation.OptIn
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.audio.AudioOutput
+import androidx.media3.exoplayer.audio.AudioOutputProvider
+import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider
+import androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider
+import androidx.media3.exoplayer.audio.ForwardingAudioOutputProvider
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.playback.AudioOutputStatus
+import com.music.bitchord.playback.audio.drivers.AudioTrackHiResOutputProvider
+import com.music.bitchord.playback.audio.drivers.OutputDriver
+import com.music.bitchord.playback.audio.drivers.OutputDriverTelemetry
+import com.music.bitchord.playback.output.NativeAudioOutput
+import com.music.bitchord.playback.output.NativeOutputSharing
+import com.music.bitchord.playback.output.NativeOutputTelemetry
+import com.music.bitchord.playback.usb.DecentUsbAudioOutput
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Media3 output provider for the app's one engine.
+ *
+ * The [UnifiedAudioGraphRouter] picks one route and this provider hands Media3
+ * exactly one output for it: [DecentUsbAudioOutput] (the app's UAC2 driver)
+ * for a USB DAC, in Bit Perfect or with the processed DSP stream, and the
+ * selected Android driver (AudioTrack, Hi-Res, AAudio, OpenSL ES) otherwise.
+ */
+@OptIn(UnstableApi::class)
+class AurisAudioOutputProvider(
+    context: Context,
+    private val isAudible: () -> Boolean = { true },
+    activeDevice: () -> AudioDeviceInfo? = { null },
+    private val router: UnifiedAudioGraphRouter = UnifiedAudioGraphRouter(),
+    /**
+     * True while [PrecisionAudioSink]'s usbdevfs session owns a granted DAC.
+     * The provider then keeps Media3 on AudioTrack: DefaultAudioSink has no
+     * 24/32-bit integer path of its own, and opening the decent terminal here
+     * as well would give the endpoint two owners.
+     */
+    private val legacyUsbExclusive: () -> Boolean = { false },
+) : ForwardingAudioOutputProvider(
+    AudioTrackAudioOutputProvider.Builder(context.applicationContext)
+        // Ask the platform for its fast path. Without this the media
+        // AudioTrack is opened on the deep-buffer output and its minimum
+        // buffer alone is ~800 ms, so a live EQ move is heard long after the
+        // slider stops.
+        .setAudioTrackBuilderModifier { builder, _ ->
+            builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+        }
+        // Media3's default multiplies the platform minimum buffer by 8. On
+        // this device that becomes a four-second AudioTrack, so every
+        // EQ/reverb change is heard seconds after the slider. Keep it to a
+        // normal 100 ms target, capped at 200 ms.
+        .setAudioTrackBufferSizeProvider(
+            DefaultAudioTrackBufferSizeProvider.Builder()
+                .setMinPcmBufferDurationUs(5_000)
+                .setTargetPcmBufferDurationUs(25_000)
+                .setMaxPcmBufferDurationUs(100_000)
+                .setPcmBufferMultiplicationFactor(1)
+                .build(),
+        )
+        .build(),
+) {
+    private val appContext = context.applicationContext
+    private val hiRes = AudioTrackHiResOutputProvider(context, activeDevice)
+    private val nativeOutputs = mutableMapOf<Int, NativeAudioOutput>()
+    private val decentOutputs = mutableMapOf<Int, DecentUsbAudioOutput>()
+
+    /** The one graph route this provider currently dispatches on. */
+    private fun route(): UnifiedAudioGraphRouter.GraphRoute {
+        val resolved = router.currentRoute()
+        return if (legacyUsbExclusive() &&
+            (resolved == UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB ||
+                resolved == UnifiedAudioGraphRouter.GraphRoute.DSP_TO_USB)
+        ) {
+            // The sink writes integer PCM straight to usbdevfs; this terminal
+            // is only the paused fallback.
+            UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK
+        } else {
+            resolved
+        }
+    }
+
+    override fun getFormatSupport(formatConfig: AudioOutputProvider.FormatConfig): AudioOutputProvider.FormatSupport =
+        when (route()) {
+            UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB,
+            UnifiedAudioGraphRouter.GraphRoute.DSP_TO_USB -> decentFormatSupport(formatConfig)
+            UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK -> when (selectedDriver()) {
+            OutputDriver.HI_RES -> hiRes.getFormatSupport(formatConfig)
+            OutputDriver.AAUDIO, OutputDriver.OPENSL_ES -> {
+                if (formatConfig.format.channelCount > 2) {
+                    // Dolby Atmos decodes to 5.1. The native AAudio/OpenSL
+                    // endpoints are stereo-only in practice on the built-in
+                    // speaker; opening a six-channel stream there starts and
+                    // then dies. Let the Android mixer carry multichannel.
+                    super.getFormatSupport(formatConfig)
+                } else if (AppSettings.playbackSpeed.value != 1f) {
+                    AudioOutputProvider.FormatSupport.UNSUPPORTED
+                } else {
+                    // Native PCM outputs have no offload/tunneling implementation.
+                    super.getFormatSupport(formatConfig).buildUpon()
+                        .setIsFormatSupportedForOffload(false)
+                        .setIsGaplessSupportedForOffload(false)
+                        .setIsSpeedChangeSupportedForOffload(false)
+                        .build()
+                }
+            }
+                else -> super.getFormatSupport(formatConfig)
+            }
+        }
+
+    override fun getOutputConfig(formatConfig: AudioOutputProvider.FormatConfig): AudioOutputProvider.OutputConfig =
+        when (route()) {
+            UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB,
+            UnifiedAudioGraphRouter.GraphRoute.DSP_TO_USB -> decentOutputConfig(formatConfig)
+            UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK -> when (selectedDriver()) {
+            OutputDriver.HI_RES -> hiRes.getOutputConfig(formatConfig)
+            OutputDriver.AAUDIO, OutputDriver.OPENSL_ES -> {
+                if (formatConfig.format.channelCount > 2) {
+                    return super.getOutputConfig(formatConfig)
+                }
+                val config = super.getOutputConfig(formatConfig)
+                val problem = nativeConfigurationProblem(config)
+                if (problem != null) {
+                    throw AudioOutputProvider.ConfigurationException(problem)
+                }
+                config
+            }
+                else -> super.getOutputConfig(formatConfig)
+            }
+        }
+
+    /** Lets the equalizer shorten this output's queue while it is open. */
+    private fun AudioOutput.followed(config: AudioOutputProvider.OutputConfig): AudioOutput {
+        (this as? androidx.media3.exoplayer.audio.AudioTrackAudioOutput)
+            ?.let { com.music.bitchord.playback.audio.QuickEffects.follow(it.audioTrack) }
+        return if (com.music.bitchord.BuildConfig.DEBUG) {
+            com.music.bitchord.playback.audio.OutputMeter(this, config.encoding, Integer.bitCount(config.channelMask), config.sampleRate)
+        } else {
+            this
+        }
+    }
+
+    override fun getAudioOutput(outputConfig: AudioOutputProvider.OutputConfig): AudioOutput {
+        when (route()) {
+            UnifiedAudioGraphRouter.GraphRoute.PURE_BIT_PERFECT_USB,
+            UnifiedAudioGraphRouter.GraphRoute.DSP_TO_USB -> {
+                // Bit Perfect and the processed DSP stream both
+                // terminate on the decent UAC2 driver. The router performs the
+                // arbiter handoff; the output claims DECENT_UAC2_DRIVER itself
+                // and a rejection is fail-closed (no endpoint is opened).
+                router.handoffFor(route())
+                try {
+                    val output = DecentUsbAudioOutput(
+                        context = appContext,
+                        config = outputConfig,
+                        arbiter = router.arbiter,
+                        deviceFingerprint = { router.arbiter.diagnostics().fingerprint },
+                        // "Decent UAC2" is displayed only once PCM has actually
+                        // gone out over usbdevfs — never while the AudioTrack /
+                        // System mixer path is the one carrying audio.
+                        onOwnsEndpoint = {
+                            ReferenceEngineLoader.markDriver(
+                                telemetry(outputConfig, "Decent UAC2 (usbdevfs)", "Exclusive"),
+                            )
+                            AudioOutputStatus.publishExclusiveUsb(
+                                active = true,
+                                detail = "${outputConfig.sampleRate} Hz integer PCM via usbdevfs, " +
+                                    "AudioFlinger not in the path",
+                            )
+                        },
+                        onReleasedEndpoint = { reason ->
+                            AudioOutputStatus.publishExclusiveUsb(active = false, detail = reason)
+                        },
+                    ).open()
+                    val key = System.identityHashCode(output)
+                    decentOutputs[key] = output
+                    output.addListener(object : AudioOutput.Listener {
+                        override fun onUnderrun() = Unit
+                        override fun onPositionAdvancing(presentationTimeUs: Long) = Unit
+                        override fun onOffloadDataRequest() = Unit
+                        override fun onOffloadPresentationEnded() = Unit
+                        override fun onReleased() {
+                            decentOutputs.remove(key)
+                        }
+                    })
+                    return output
+                } catch (error: Exception) {
+                    // Fail-closed to the AudioTrack output below: no granted
+                    // DAC means the shared mixer path, never a half-open USB
+                    // session. The arbiter handoff is rolled back too, and the
+                    // exact failure is surfaced (never a fake "Decent UAC2").
+                    val reason = "INIT FAILED: Decent UAC2: ${error.message ?: error.javaClass.simpleName}"
+                    router.handoffFor(UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK)
+                    ReferenceEngineLoader.markDriver(
+                        telemetry(outputConfig, "Decent UAC2 (usbdevfs)", "Unavailable", reason),
+                    )
+                    AudioOutputStatus.publishExclusiveUsb(active = false, detail = reason)
+                    return super.getAudioOutput(outputConfig).followed(outputConfig).also {
+                        ReferenceEngineLoader.markDriver(telemetry(outputConfig, "AudioTrack", "Shared"))
+                    }
+                }
+            }
+            UnifiedAudioGraphRouter.GraphRoute.FALLBACK_AUDIOTRACK -> when (selectedDriver()) {
+            OutputDriver.HI_RES -> {
+                return hiRes.getAudioOutput(outputConfig).followed(outputConfig).also {
+                    ReferenceEngineLoader.markDriver(
+                        telemetry(
+                            outputConfig,
+                            "AudioTrack Hi-Res",
+                            if (hiRes.lastDirect) "Direct requested" else "Shared / unverified",
+                            if (hiRes.lastDirect) {
+                                "Direct flag accepted by the builder; endpoint path not independently verified"
+                            } else {
+                                "HAL direct profile unavailable; shared fallback"
+                            },
+                        ),
+                    )
+                }
+            }
+            OutputDriver.AAUDIO, OutputDriver.OPENSL_ES -> {
+                if (Integer.bitCount(outputConfig.channelMask) > 2) {
+                    return super.getAudioOutput(outputConfig).followed(outputConfig)
+                }
+                val driver = selectedDriver()
+                nativeConfigurationProblem(outputConfig)?.let { problem ->
+                    val failure = IllegalStateException(problem)
+                    markNativeFailure(driver, outputConfig, problem)
+                    throw AudioOutputProvider.InitializationException(failure)
+                }
+                try {
+                    val output = when (driver) {
+                        OutputDriver.AAUDIO -> NativeAudioOutput.openAAudio(outputConfig)
+                        OutputDriver.OPENSL_ES -> NativeAudioOutput.openOpenSlEs(outputConfig)
+                        else -> error("Not a native output driver")
+                    }
+                    val key = System.identityHashCode(output)
+                    nativeOutputs[key] = output
+                    nativeRegistrations[key] = NativeRegistration(output, isAudible)
+                    output.addListener(object : AudioOutput.Listener {
+                        override fun onUnderrun() = refreshNativeOutputTelemetry()
+                        override fun onPositionAdvancing(presentationTimeUs: Long) = Unit
+                        override fun onOffloadDataRequest() = Unit
+                        override fun onOffloadPresentationEnded() = Unit
+                        override fun onReleased() {
+                            nativeRegistrations.remove(key)
+                            refreshNativeOutputTelemetry()
+                        }
+                    })
+                    publishNativeTelemetry(output.telemetry())
+                    return output
+                } catch (error: Exception) {
+                    val detail = "INIT FAILED: ${driver.label}: ${error.message ?: error.javaClass.simpleName}"
+                    markNativeFailure(driver, outputConfig, detail)
+                    throw AudioOutputProvider.InitializationException(error)
+                }
+            }
+                else -> Unit
+            }
+        }
+
+        return super.getAudioOutput(outputConfig).followed(outputConfig).also {
+            ReferenceEngineLoader.markDriver(telemetry(outputConfig, "AudioTrack", "Shared"))
+        }
+    }
+
+    /**
+     * Decent UAC2 driver (Bit Perfect / DSP -> USB): raw integer PCM
+     * only — S16_LE/S24_3LE/S32_LE. PCM_FLOAT has no raw wire path here and
+     * stays fail-closed rather than going through float math.
+     */
+    private fun decentFormatSupport(formatConfig: AudioOutputProvider.FormatConfig): AudioOutputProvider.FormatSupport {
+        if (formatConfig.format.sampleMimeType != MimeTypes.AUDIO_RAW ||
+            !isUsbIntegerEncoding(formatConfig.format.pcmEncoding)
+        ) {
+            return AudioOutputProvider.FormatSupport.UNSUPPORTED
+        }
+        return super.getFormatSupport(formatConfig).buildUpon()
+            .setIsFormatSupportedForOffload(false)
+            .setIsGaplessSupportedForOffload(false)
+            .setIsSpeedChangeSupportedForOffload(false)
+            .build()
+    }
+
+    private fun decentOutputConfig(formatConfig: AudioOutputProvider.FormatConfig): AudioOutputProvider.OutputConfig {
+        if (formatConfig.format.sampleMimeType != MimeTypes.AUDIO_RAW ||
+            !isUsbIntegerEncoding(formatConfig.format.pcmEncoding)
+        ) {
+            throw AudioOutputProvider.ConfigurationException(decentUnsupportedReason(formatConfig))
+        }
+        // Keep the negotiated integer encoding so the driver writes the
+        // matching raw wire format.
+        return super.getOutputConfig(formatConfig).buildUpon()
+            .setEncoding(formatConfig.format.pcmEncoding)
+            .setIsOffload(false)
+            .setIsTunneling(false)
+            .setUseOffloadGapless(false)
+            .build()
+    }
+
+    private fun decentUnsupportedReason(formatConfig: AudioOutputProvider.FormatConfig): String = when {
+        formatConfig.format.sampleMimeType != MimeTypes.AUDIO_RAW ->
+            "Decent UAC2 output accepts only raw PCM (AUDIO_RAW) input, got ${formatConfig.format.sampleMimeType}"
+        formatConfig.format.pcmEncoding == AudioFormat.ENCODING_PCM_FLOAT ->
+            "Decent UAC2 output is raw integer PCM only (S16_LE/S24_3LE/S32_LE); " +
+                "PCM_FLOAT has no fail-closed wire path on this endpoint"
+        else ->
+            "Decent UAC2 output accepts PCM16/PCM24_PACKED/PCM32, got pcmEncoding=${formatConfig.format.pcmEncoding}"
+    }
+
+    /** Raw integer PCM the app's UAC2 driver writes as-is: 16, 24-packed or 32-bit. */
+    private fun isUsbIntegerEncoding(encoding: Int): Boolean =
+        encoding == AudioFormat.ENCODING_PCM_16BIT ||
+            encoding == AudioFormat.ENCODING_PCM_24BIT_PACKED ||
+            encoding == AudioFormat.ENCODING_PCM_32BIT
+
+    private fun selectedDriver(): OutputDriver =
+        if (legacyUsbExclusive()) OutputDriver.AUDIO_TRACK else AppSettings.outputDriver.value
+
+    private fun nativeConfigurationProblem(config: AudioOutputProvider.OutputConfig): String? = when {
+        AppSettings.playbackSpeed.value != 1f ->
+            "AAudio and OpenSL ES currently require 1.0x playback speed; choose AudioTrack for speed changes"
+        config.encoding != AudioFormat.ENCODING_PCM_FLOAT ->
+            "AAudio and OpenSL ES require the Media3 Float32 PCM path"
+        config.isOffload || config.isTunneling ->
+            "AAudio and OpenSL ES do not implement offload or tunneling"
+        // Media3 marks the config as using playback parameters whenever its
+        // AudioTrack playback-param path is enabled, even at 1.0x. The native
+        // output retains those parameters without applying them; rejecting
+        // that harmless 1.0x marker made every buffer retry configure and
+        // produced the rapid play/pause loop. Real speed changes are rejected
+        // by the 1.0x check above.
+        Integer.bitCount(config.channelMask) !in 1..32 ->
+            "Native output channel mask is empty or exceeds 32 channels"
+        else -> null
+    }
+
+    private fun markNativeFailure(
+        driver: OutputDriver,
+        config: AudioOutputProvider.OutputConfig,
+        detail: String,
+    ) {
+        ReferenceEngineLoader.markDriver(
+            telemetry(config, driver.label, driver.sharingLabel, detail),
+        )
+    }
+
+    private fun telemetry(
+        config: AudioOutputProvider.OutputConfig,
+        driver: String,
+        sharing: String,
+        detail: String? = null,
+    ): OutputDriverTelemetry {
+        val channels = Integer.bitCount(config.channelMask).coerceAtLeast(1)
+        val bits = when (config.encoding) {
+            AudioFormat.ENCODING_PCM_16BIT -> 16
+            AudioFormat.ENCODING_PCM_24BIT_PACKED -> 24
+            AudioFormat.ENCODING_PCM_32BIT -> 32
+            AudioFormat.ENCODING_PCM_FLOAT -> 32
+            else -> 0
+        }
+        val bytesPerFrame = channels * when (config.encoding) {
+            AudioFormat.ENCODING_PCM_16BIT -> 2
+            AudioFormat.ENCODING_PCM_24BIT_PACKED -> 3
+            else -> 4
+        }
+        val frames = if (bytesPerFrame > 0) config.bufferSize / bytesPerFrame else 0
+        return OutputDriverTelemetry(
+            driver = driver,
+            sharing = sharing,
+            sampleRateHz = config.sampleRate,
+            bitDepth = bits,
+            // Buffer telemetry is a transport fact, not the decoder's
+            // multi-second prefetch: clamp the reported window to 10-80 ms.
+            bufferMs = if (config.sampleRate > 0) {
+                clampBufferTelemetryMs(frames * 1000 / config.sampleRate)
+            } else {
+                0
+            },
+            xruns = null,
+            detail = detail,
+        )
+    }
+
+    /** Silences every live native endpoint before its replacement opens. */
+    fun stopForSwitch() {
+        nativeOutputs.values.toList().forEach { output ->
+            runCatching { output.releaseForSwitch() }
+        }
+        nativeOutputs.clear()
+    }
+
+    override fun release() {
+        // NativeAudioOutput.release() detaches its handle immediately and
+        // closes it on a daemon thread, so this loop is cheap even when the
+        // sink is swapping providers under a playing track.
+        nativeOutputs.values.toList().forEach { output -> runCatching { output.release() } }
+        nativeOutputs.clear()
+        decentOutputs.values.toList().forEach { output -> runCatching { output.release() } }
+        decentOutputs.clear()
+        hiRes.release()
+        super.release()
+    }
+
+    private class NativeRegistration(
+        val output: NativeAudioOutput,
+        val isAudible: () -> Boolean,
+    )
+
+    companion object {
+        /**
+         * Buffer telemetry is always reported inside the 10-80 ms transport
+         * band. A zero stays "not measured"; anything larger (a 4000 ms
+         * decoder/prefetch buffer leaking into the sink row) is clamped.
+         */
+        internal fun clampBufferTelemetryMs(rawMs: Int): Int =
+            if (rawMs <= 0) 0 else rawMs.coerceIn(MIN_BUFFER_TELEMETRY_MS, MAX_BUFFER_TELEMETRY_MS)
+
+        private const val MIN_BUFFER_TELEMETRY_MS = 10
+        private const val MAX_BUFFER_TELEMETRY_MS = 80
+
+        private val nativeRegistrations = ConcurrentHashMap<Int, NativeRegistration>()
+        private val mutableNativeTelemetry = MutableStateFlow<NativeOutputTelemetry?>(null)
+
+        /** Live native endpoint facts; null means no native endpoint has reported them. */
+        val nativeOutputTelemetry: StateFlow<NativeOutputTelemetry?> = mutableNativeTelemetry.asStateFlow()
+
+        /** Polls the audible native stream without guessing any missing driver fact. */
+        @JvmStatic
+        fun refreshNativeOutputTelemetry() {
+            val registration = nativeRegistrations.values.firstOrNull { registration ->
+                runCatching { registration.isAudible() }.getOrDefault(false)
+            } ?: nativeRegistrations.values.firstOrNull()
+            if (registration == null) {
+                mutableNativeTelemetry.value = null
+                return
+            }
+            runCatching { publishNativeTelemetry(registration.output.telemetry()) }
+        }
+
+        private fun publishNativeTelemetry(value: NativeOutputTelemetry) {
+            mutableNativeTelemetry.value = value
+            ReferenceEngineLoader.markDriver(
+                OutputDriverTelemetry(
+                    driver = value.driverName,
+                    sharing = when (value.sharing) {
+                        NativeOutputSharing.SHARED -> "Shared"
+                        NativeOutputSharing.EXCLUSIVE -> "Exclusive"
+                        NativeOutputSharing.UNKNOWN -> "Not reported"
+                    },
+                    sampleRateHz = value.sampleRateHz ?: 0,
+                    bitDepth = value.bitsPerSample ?: 0,
+                    bufferMs = 0,
+                    xruns = value.xruns,
+                    detail = value.failure,
+                ),
+            )
+        }
+    }
+}

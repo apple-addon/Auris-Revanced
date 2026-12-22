@@ -1,0 +1,1388 @@
+package com.music.bitchord.ui.screens
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.ScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Tune
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import com.music.bitchord.ui.components.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.ui.components.AurisSlider
+import com.music.bitchord.ui.components.MessageState
+import com.music.bitchord.ui.components.SearchField
+import com.music.bitchord.ui.performance.resolvePerformanceRefreshRate
+import com.music.bitchord.ui.performance.supportedPerformanceRefreshRates
+import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.R
+import com.music.bitchord.data.stats.Backup
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+/**
+ * Grouped settings, in the shape phones have taught people to expect: inset
+ * cards of rows, a leading glyph per row, the current value on the right, and a
+ * plain-language footer under any group whose effect isn't obvious from its
+ * title. Anything with more than two choices opens a sheet rather than pushing
+ * a row of chips into the layout.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    /** The window's width, for the gates that depend on it. */
+    windowWidth: Dp,
+    onAudioEditor: (com.music.bitchord.ui.audio.AudioEditorTarget) -> Unit,
+    audioHubOpen: Boolean = false,
+    onAudioHubOpenChange: (Boolean) -> Unit = {},
+    /** Full-screen audio editor rendered over Settings without unmounting it. */
+    editorOverlay: @Composable () -> Unit = {},
+    onOpenReplay: () -> Unit,
+    onLyricsSources: () -> Unit,
+    onTranslationLanguage: () -> Unit,
+    onSources: () -> Unit,
+    onAppLanguage: () -> Unit,
+    onSupport: () -> Unit,
+    contentPadding: PaddingValues,
+    /** The profile card at the top of the index. */
+    onOpenAccounts: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    /** The category this page is showing, or null for the category index. */
+    category: String? = null,
+    /** Opens a category's page. */
+    onOpenCategory: (String) -> Unit = {},
+    /** The back swipe over an open category, which leans that page alone. */
+    categoryBack: com.music.bitchord.PageBackGesture? = null,
+    /** Brings a Spotify playlist into the account's own playlists. */
+    onImportSpotifyPlaylist: () -> Unit = {},
+) {
+    // Opened over a page whose search box had the keyboard up (Search's ⋮
+    // menu): that box took focus back as the menu closed and the keyboard
+    // rose over Settings (2026-12-15, user). Settings starts with nothing
+    // focused; cleared again after the menu's exit, which hands focus back late.
+    val settingsFocus = androidx.compose.ui.platform.LocalFocusManager.current
+    val settingsKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        repeat(3) {
+            settingsFocus.clearFocus(force = true)
+            settingsKeyboard?.hide()
+            kotlinx.coroutines.delay(150)
+        }
+    }
+    val context = LocalContext.current
+
+    val performanceRefreshRate by AppSettings.performanceRefreshRate.collectAsStateWithLifecycle()
+    val currentDisplay = LocalView.current.display
+    val supportedRefreshRates = remember(currentDisplay) {
+        currentDisplay.supportedPerformanceRefreshRates()
+    }
+    val selectedPerformanceRefreshRate = remember(currentDisplay, performanceRefreshRate) {
+        currentDisplay.resolvePerformanceRefreshRate(performanceRefreshRate)
+    }
+
+    LaunchedEffect(selectedPerformanceRefreshRate, performanceRefreshRate) {
+        if (selectedPerformanceRefreshRate != performanceRefreshRate) {
+            AppSettings.setPerformanceRefreshRate(selectedPerformanceRefreshRate)
+        }
+    }
+
+    // Filters the rows below — see [SettingsSearch]. Blank shows everything,
+    // exactly as if the field weren't there.
+    var searchQuery by remember { mutableStateOf("") }
+    // Which sheet or dialog is open; see [SettingsSheets].
+    val sheets = remember { SettingsSheets() }
+    // What the last export or import did, shown on the row that did it rather
+    // than as a toast: a backup is the one action here whose outcome nobody can
+    // check by looking at the app afterwards. Held per direction, or an import's
+    // result reports itself under the word "Export".
+    var exportStatus by remember { mutableStateOf<String?>(null) }
+    var importStatus by remember { mutableStateOf<String?>(null) }
+    val backupScope = rememberCoroutineScope()
+
+    val batterySettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        sheets.showPerformanceConfirmation = true
+    }
+    val localMusicFolderPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { folder ->
+        if (folder == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                folder,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        }
+        AppSettings.setLocalMusicFolderUri(folder.toString())
+    }
+
+    /**
+     * Both halves go through the system document picker rather than a path of
+     * this app's own choosing. That is what puts the file somewhere the user can
+     * actually find it — Drive, Files, a folder they already back up — and it
+     * means neither direction needs a storage permission, since the grant
+     * arrives with the document they picked.
+     */
+    val exportPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { target ->
+        if (target == null) return@rememberLauncherForActivityResult
+        backupScope.launch {
+            exportStatus = Backup.exportTo(context, target).fold(
+                onSuccess = { months ->
+                    context.getString(R.string.export_succeeded, context.countOfMonths(months))
+                },
+                onFailure = {
+                    context.getString(R.string.export_failed, it.message ?: context.getString(R.string.unknown_error))
+                },
+            )
+        }
+    }
+    val importPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { source ->
+        if (source == null) return@rememberLauncherForActivityResult
+        backupScope.launch {
+            importStatus = Backup.importFrom(context, source).fold(
+                onSuccess = {
+                    context.getString(R.string.import_succeeded, context.countOfMonths(it.months), it.from)
+                },
+                onFailure = {
+                    context.getString(R.string.import_failed, it.message ?: context.getString(R.string.unknown_error))
+                },
+            )
+        }
+    }
+
+    // The category this page is showing, or null for the index. On the index
+    // with a query, the rows of every category are asked — that is what makes
+    // the search reach across all of them.
+    val currentPage = SettingsPage.forCategoryId(category)
+    val searchActive = searchQuery.isNotBlank()
+    // The hub belongs to the Audio category; leaving the category closes it.
+    LaunchedEffect(currentPage) {
+        if (currentPage != SettingsPage.GENERAL) onAudioHubOpenChange(false)
+    }
+
+    // Shared by every page, so a page entered while another slides away
+    // still knows where it came from.
+    val openedOn = remember { SettingsPage.forCategoryId(category)?.id ?: SETTINGS_INDEX_PAGE }
+    val visited = remember { mutableSetOf<String>() }
+    val shownPage = remember { arrayOfNulls<String>(1) }
+    val motionMode by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
+
+    // A category slides in over the index and back out of it, as Apple's
+    // Settings does and as every other page of the app moves. It used to
+    // swap in one frame: Back from a category put the whole index on screen
+    // at once, which read as a jerk rather than a return (2026-12-12).
+    androidx.compose.animation.AnimatedContent(
+        targetState = category,
+        transitionSpec = {
+            if (motionMode == com.music.bitchord.data.settings.MotionMode.OFF) {
+                androidx.compose.animation.EnterTransition.None togetherWith
+                    androidx.compose.animation.ExitTransition.None
+            } else {
+                val slide = com.music.bitchord.ui.motion.MotionSpec.page(motionMode)
+                // The same curves as the app's own page push (MainActivity's
+                // root stack), so a category opens and closes exactly as an
+                // album page does: the page going under is in shade by the
+                // time the new one is half in, and comes back up on the
+                // push's own easing.
+                val dim = com.music.bitchord.ui.motion.AppMotion.tween<Float>(
+                    motionMode,
+                    fullMs = SETTINGS_PUSH_MS,
+                    easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f),
+                )
+                val dimUnder = com.music.bitchord.ui.motion.AppMotion.tween<Float>(
+                    motionMode,
+                    fullMs = SETTINGS_PUSH_MS / 2,
+                    easing = androidx.compose.animation.core.LinearOutSlowInEasing,
+                )
+                val back = targetState == null
+                if (!back) {
+                    androidx.compose.animation.slideInHorizontally(slide) { it } togetherWith (
+                        androidx.compose.animation.slideOutHorizontally(slide) { -it / 3 } +
+                            androidx.compose.animation.fadeOut(dimUnder, targetAlpha = SETTINGS_UNDER_ALPHA)
+                        )
+                } else {
+                    (
+                        androidx.compose.animation.slideInHorizontally(slide) { -it / 3 } +
+                            androidx.compose.animation.fadeIn(dim, initialAlpha = SETTINGS_UNDER_ALPHA)
+                        ) togetherWith androidx.compose.animation.slideOutHorizontally(slide) { it }
+                }.apply { targetContentZIndex = if (back) -1f else 1f }
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+        label = "settingsPage",
+    ) { pageCategory ->
+    val pageTransition = transition
+    val pageFill = MaterialTheme.colorScheme.background
+    val openPage = SettingsPage.forCategoryId(pageCategory)
+    // Made fresh on every pass rather than remembered: it tallies the rows
+    // that answered to the query, and that tally has to start from zero each
+    // time the query changes. One per page, so the page sliding away does not
+    // count toward the one arriving.
+    val acrossPages = openPage == null && searchActive
+    val gathered = remember(searchQuery, acrossPages) {
+        if (acrossPages) androidx.compose.runtime.mutableStateMapOf<Int, SettingsResult>() else null
+    }
+    val search = SettingsSearch(searchQuery, gathered)
+    // A category's rows are composed on its own page, and on the index while a
+    // search is reaching into every category.
+    fun shows(category: SettingsCategory) =
+        openPage?.categories?.contains(category) == true || (openPage == null && searchActive)
+
+    // Which page is on screen, and therefore which list the scroll offset
+    // belongs to. The index and each category are different lists, and an
+    // offset that belonged to one of them means nothing in another.
+    val scrollPage = openPage?.id ?: SETTINGS_INDEX_PAGE
+    // The page Settings opened on, for as long as Settings stays open. Opened
+    // afresh from elsewhere in the app, that page starts at its top, as
+    // Apple's does: the remembered offset left the large title half under
+    // the status bar and the back button over the search field on every
+    // open. Coming back to a page from inside Settings still finds the place
+    // it was left.
+    val firstVisit = remember(scrollPage) { visited.add(scrollPage) }
+    // Going *into* a category from the index starts it at its top; only
+    // coming back *out* to a page finds the place it was left (2026-12-12).
+    // Subpages open over the category, which stays mounted, so returning from
+    // one keeps its place without needing this.
+    val enteredDeeper = remember(scrollPage) {
+        val from = shownPage[0]
+        from != null && from != scrollPage && scrollPage != SETTINGS_INDEX_PAGE
+    }
+    SideEffect { shownPage[0] = scrollPage }
+    val scrollState = rememberSettingsScroll(
+        scrollPage,
+        searchQuery,
+        fromTop = enteredDeeper || (firstVisit && scrollPage == openedOn),
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            // The back swipe's preview, the same as a pushed album page's:
+            // shrinks and leans away from the edge being swiped.
+            .graphicsLayer {
+                val back = categoryBack
+                val p = if (back != null && pageCategory != null && back.key == pageCategory) back.progress.value else 0f
+                if (p > 0f) {
+                    val scale = 1f - com.music.bitchord.PAGE_BACK_SHRINK * p
+                    scaleX = scale
+                    scaleY = scale
+                    val lean = (size.width / 20f - 8.dp.toPx()).coerceAtLeast(0f) * p
+                    translationX = if (back!!.fromLeft) lean else -lean
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape((32f * p).dp)
+                    clip = true
+                }
+            }
+            // Opaque while it slides, or the page under it shows through
+            // the gutters. Only then: at rest the root's own fill is the
+            // floor, and a second one is overdraw on every frame.
+            .drawBehind {
+                if (pageTransition.isRunning || pageTransition.currentState != pageTransition.targetState) {
+                    drawRect(pageFill)
+                }
+            }
+            .verticalScroll(scrollState)
+            .padding(contentPadding),
+    ) {
+        Text(
+            text = openPage?.let { stringResource(it.titleRes) }
+                ?: stringResource(R.string.settings),
+            style = MaterialTheme.typography.displayLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
+        )
+        SearchField(
+            query = searchQuery,
+            onQueryChange = { searchQuery = it },
+            onSubmit = {},
+            placeholder = stringResource(R.string.settings_search_hint),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
+        )
+
+        // The catalogue switch lives on the Provider page with the other two
+        // axes. It used to be a card here, which made the index carry one
+        // provider choice while Appearance and Recommendations waited a page
+        // deeper — three answers to one question, split across two screens.
+        if (openPage == null && !searchActive) {
+            // The index: one row per category. Each opens a page of its own;
+            // the search field above reaches into all of them at once.
+            SettingsCategoryIndex(
+                onOpen = onOpenCategory,
+                onOpenAudiophiles = {
+                    onAudioEditor(
+                        com.music.bitchord.ui.audio.AudioEditorTarget.Page(
+                            com.music.bitchord.ui.audiophile.AudiophileAudioPage.HOME,
+                        ),
+                    )
+                },
+                onSupport = onSupport,
+                onOpenAccounts = onOpenAccounts,
+            )
+        }
+        // The category pages show each row's title alone; the line under it
+        // is for the pages one level down (2026-12-14, user: too much text).
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalShowRowSubtitles provides false,
+            LocalSettingsHighlight provides searchQuery.trim(),
+        ) {
+        if (shows(SettingsCategory.AUDIO)) SettingsPlace(SettingsCategory.AUDIO) {
+            AudioSettings(
+                search = search,
+                // The audio pages live under Audiophiles now; on General
+                // they are only reached by a search from the index.
+                showAudiophileRows = openPage == null,
+                sheets = sheets,
+                onSources = onSources,
+                onAudioEditor = onAudioEditor,
+            )
+        }
+        if (shows(SettingsCategory.DOWNLOADS)) SettingsPlace(SettingsCategory.DOWNLOADS) {
+            DownloadsSettings(
+                search = search,
+                sheets = sheets,
+            )
+        }
+        if (shows(SettingsCategory.PROVIDER)) SettingsPlace(SettingsCategory.PROVIDER) {
+            ProviderSettings(
+                search = search,
+                sheets = sheets,
+                onSources = onSources,
+            )
+        }
+        if (shows(SettingsCategory.APPEARANCE)) SettingsPlace(SettingsCategory.APPEARANCE) {
+            AppearanceSettings(
+                search = search,
+                sheets = sheets,
+            )
+        }
+        if (shows(SettingsCategory.PERFORMANCE)) SettingsPlace(SettingsCategory.PERFORMANCE) {
+            PerformanceSettings(
+                search = search,
+                sheets = sheets,
+                selectedPerformanceRefreshRate = selectedPerformanceRefreshRate,
+                supportedRefreshRates = supportedRefreshRates,
+            )
+        }
+        // Language closes the Appearance page.
+        if (shows(SettingsCategory.LANGUAGE)) SettingsPlace(SettingsCategory.LANGUAGE) {
+            LanguageSettings(
+                search = search,
+                onAppLanguage = onAppLanguage,
+            )
+        }
+        if (shows(SettingsCategory.PLAYBACK)) SettingsPlace(SettingsCategory.PLAYBACK) {
+            PlaybackSettings(
+                search = search,
+                sheets = sheets,
+            )
+        }
+        if (shows(SettingsCategory.NOW_PLAYING)) SettingsPlace(SettingsCategory.NOW_PLAYING) {
+            NowPlayingSettings(
+                search = search,
+                sheets = sheets,
+                windowWidth = windowWidth,
+                onLyricsSources = onLyricsSources,
+                onTranslationLanguage = onTranslationLanguage,
+            )
+        }
+        if (shows(SettingsCategory.HOME_LIBRARY)) SettingsPlace(SettingsCategory.HOME_LIBRARY) {
+            HomeLibrarySettings(
+                search = search,
+                sheets = sheets,
+                onImportSpotifyPlaylist = onImportSpotifyPlaylist,
+                onOpenReplay = onOpenReplay,
+            )
+        }
+        if (shows(SettingsCategory.STORAGE)) SettingsPlace(SettingsCategory.STORAGE) {
+            StorageSettings(
+                search = search,
+                sheets = sheets,
+                localMusicFolderPicker = localMusicFolderPicker,
+            )
+        }
+        if (shows(SettingsCategory.DATA)) SettingsPlace(SettingsCategory.DATA) {
+            DataSettings(
+                search = search,
+                sheets = sheets,
+                exportPicker = exportPicker,
+                exportStatus = exportStatus,
+                importStatus = importStatus,
+            )
+        }
+        if (shows(SettingsCategory.ADVANCED)) SettingsPlace(SettingsCategory.ADVANCED) {
+            AdvancedSettings(
+                search = search,
+            )
+        }
+        }
+        // Only for a search that found nothing. Without a query nothing has
+        // been searched for, so nothing has missed — even on a page such as
+        // Auris Pass, which has no searchable rows at all.
+        //
+        // Read after every group, Support included, so the answer covers all
+        // of them. When it shows, no group drew a row, so it is the last thing
+        // on the page.
+        gathered?.let { SettingsSearchResults(it) }
+        if (search.foundNothing) {
+            MessageState(stringResource(R.string.settings_search_empty, searchQuery))
+        }
+        // The version line is the page's colophon, not a setting: it belongs to
+        // the whole list, so it goes when the list is narrowed to a few rows.
+        if (searchQuery.isBlank() && openPage == null) {
+            SettingsColophon()
+        }
+    }
+    }
+
+    SettingsDialogs(
+        sheets = sheets,
+        importPicker = importPicker,
+        batterySettingsLauncher = batterySettingsLauncher,
+    )
+    // Composed last so the editor sits above the hub dialog. Settings itself
+    // stays mounted underneath: no page transition, no flash of the category.
+    editorOverlay()
+}
+
+
+/** The length of the dim under a sliding Settings page, as the app's own push. */
+private const val SETTINGS_PUSH_MS = 300
+
+/** How far the page under a pushed Settings page dims, as the app's own push. */
+private const val SETTINGS_UNDER_ALPHA = 0.25f
+
+/**
+ * The scroll state of one settings page, kept per page and restored where
+ * the listener left it.
+ */
+@Composable
+private fun rememberSettingsScroll(scrollPage: String, searchQuery: String, fromTop: Boolean): ScrollState {
+    val searchActive = searchQuery.isNotBlank()
+    // Read before creating the state: initialising at zero and restoring after
+    // first layout made every return from a subpage visibly jump from the top.
+    val restoredOffset = remember(scrollPage) {
+        if (fromTop) 0 else AppSettings.settingsScrollOffset(scrollPage)
+    }
+    // A fresh scroll state per page, already at its saved offset. ScrollState
+    // clamps this to the measured range after layout, so short/changed pages
+    // need no second scroll pass.
+    val scrollState = rememberSaveable(scrollPage, saver = ScrollState.Saver) {
+        // A filtered list is a different page shape; it starts at its top.
+        ScrollState(if (searchQuery.isBlank()) restoredOffset else 0)
+    }
+    // Written out as the listener scrolls, so the place survives the app
+    // being closed rather than only a page change. Debounced, because a drag
+    // produces an offset every frame and none of them is worth a write.
+    //
+    // Not while a search is running: what is on screen then is a different
+    // list, and its top is not a place in the page.
+    LaunchedEffect(scrollState, scrollPage, searchActive) {
+        if (searchActive) return@LaunchedEffect
+        snapshotFlow { scrollState.value }
+            .distinctUntilChanged()
+            .debounce(SCROLL_SAVE_DEBOUNCE_MS)
+            .collect { AppSettings.saveSettingsScrollOffset(scrollPage, it) }
+    }
+    // …and written out again the moment the page is left, so the last drag
+    // before leaving is not lost to the debounce.
+    DisposableEffect(scrollState, scrollPage, searchActive) {
+        onDispose {
+            if (!searchActive) AppSettings.saveSettingsScrollOffset(scrollPage, scrollState.value)
+        }
+    }
+    // The query this page last acted on; null until its first composition,
+    // and again after Activity recreation, when rememberSaveable has already
+    // put the scroll position back.
+    var lastQuery by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(searchQuery, scrollState, scrollPage) {
+        val action = searchScrollFor(lastQuery, searchQuery)
+        lastQuery = searchQuery
+        when (action) {
+            SearchScroll.STAY -> Unit
+            // What is left after a keystroke is a different list, and the
+            // offset the last one was scrolled to means nothing in it.
+            SearchScroll.TOP -> scrollState.scrollTo(0)
+            SearchScroll.RESTORE -> {
+                // The page's own list is back, so its own place in it
+                // applies. Not before that list has been laid out: until
+                // then maxValue is still the filtered list's, often 0, and
+                // clamping to it would land on the top (which the scroll
+                // saver would then store). So wait a frame for the full
+                // list's layout, and for a height to scroll in. A full list
+                // that fits the screen never gets one, and stays at the top,
+                // which is then the only place there is.
+                val saved = AppSettings.settingsScrollOffset(scrollPage)
+                if (saved > 0) {
+                    withFrameNanos { }
+                    snapshotFlow { scrollState.maxValue }.first { it > 0 }
+                }
+                scrollState.scrollTo(saved.coerceAtMost(scrollState.maxValue))
+            }
+        }
+    }
+    return scrollState
+}
+
+/** What a change of search query does to a settings page's scroll position. */
+internal enum class SearchScroll { STAY, TOP, RESTORE }
+
+/**
+ * Blank, not empty, as everywhere else: a query of spaces filters nothing
+ * (see [SettingsSearch]), so it neither scrolls the page to the top nor counts
+ * as a search being cleared. [previous] is the query the page last acted on,
+ * or null on its first composition.
+ */
+internal fun searchScrollFor(previous: String?, current: String): SearchScroll = when {
+    // A filtered list: its top, whatever the last list was scrolled to.
+    current.isNotBlank() -> SearchScroll.TOP
+    // First composition, or blank to blank: nothing was filtered, so the
+    // page is where it should be.
+    previous == null || previous.isBlank() -> SearchScroll.STAY
+    // A search was cleared: back to the page's own place.
+    else -> SearchScroll.RESTORE
+}
+
+
+/** "Auris 3.0  Discord  Website": the version line under the index. */
+@Composable
+private fun SettingsColophon() {
+    // Asked here rather than by the screen, so the package manager is only
+    // consulted on the page that shows the answer.
+    val context = LocalContext.current
+    val version = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "1.0"
+    }
+    Text(
+        text = buildAnnotatedString {
+            append("Appix $version")
+        },
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 24.dp, bottom = 8.dp),
+    )
+}
+
+
+/**
+ * The language the app itself is set to, or null for the system's.
+ *
+ * Remembered per configuration: on Android 13 and later the answer comes
+ * from the system's LocaleManager, a call across processes, and a change of
+ * app language always arrives as a new configuration.
+ */
+@Composable
+internal fun rememberAppLocale(): Locale? {
+    val configuration = LocalConfiguration.current
+    return remember(configuration) { AppCompatDelegate.getApplicationLocales().get(0) }
+}
+/** "3 months of listening" — the unit a backup is actually measured in. */
+private fun Context.countOfMonths(months: Int): String = if (months == 0) {
+    getString(R.string.no_listening_history)
+} else {
+    resources.getQuantityString(R.plurals.listening_month_count, months, months)
+}
+
+/**
+ * The page key for the settings index — the list of categories, as opposed to
+ * any one category's own page.
+ */
+private const val SETTINGS_INDEX_PAGE = "index"
+
+/**
+ * How long a scroll has to be still before its offset is written down.
+ *
+ * A drag produces an offset on every frame; none of them is worth a write, and
+ * the one that matters — where the listener stopped — is the last.
+ */
+private const val SCROLL_SAVE_DEBOUNCE_MS = 400L
+
+// ---- Building blocks --------------------------------------------------------
+
+internal val GroupShape = RoundedCornerShape(14.dp)
+internal val GROUP_INSET = 16.dp
+internal val ROW_INSET = 16.dp
+internal val ICON_SIZE = 22.dp
+internal val ICON_GAP = 14.dp
+
+/** Where a row's text starts — dividers are inset to match, as on iOS. */
+internal val TEXT_INSET = ROW_INSET + ICON_SIZE + ICON_GAP
+
+/**
+ * What is typed into the field under the Settings title, and whether anything
+ * on the screen has answered to it.
+ *
+ * A blank query matches everything, so the screen with the field untouched is
+ * the screen as it was before there was a field. Rows ask [matches] as they
+ * are composed; the empty state at the foot of the list reads [anyMatch] after
+ * every group has had its turn, which is why this is made fresh on each pass
+ * rather than remembered.
+ *
+ * [anyMatch] answers only while a query is typed. With a blank one it is true
+ * once any group has drawn a row, and still false on a page that draws none,
+ * such as Auris Pass, so the empty state asks [foundNothing] instead.
+ */
+internal class SettingsSearch(
+    query: String,
+    /**
+     * Where the groups that answered are gathered when the search reaches
+     * across every page: drawn together at the end, best match first, rather
+     * than each where its page would put it. Null on a page of its own.
+     */
+    val results: androidx.compose.runtime.snapshots.SnapshotStateMap<Int, SettingsResult>? = null,
+) {
+    // Trimmed, because a trailing space is a typo rather than a search for
+    // something ending in one — and on a phone keyboard it is one keystroke
+    // away from every word typed.
+    val needle = query.trim()
+
+    /**
+     * How well a row answers, lower is better: its title starting with the
+     * words, a word of its title starting with them, its title holding them,
+     * another of its words holding them, and last only its group's name.
+     */
+    fun score(header: String?, keywords: Array<out String?>): Int {
+        if (needle.isEmpty()) return 0
+        val title = keywords.firstOrNull { !it.isNullOrBlank() }.orEmpty()
+        return when {
+            title.startsWith(needle, ignoreCase = true) -> 0
+            title.split(' ', '-', '/', '(').any { it.startsWith(needle, ignoreCase = true) } -> 1
+            title.contains(needle, ignoreCase = true) -> 2
+            keywords.any { it?.contains(needle, ignoreCase = true) == true } -> 3
+            else -> 4
+        }
+    }
+
+    var anyMatch = false
+        private set
+
+    fun matches(vararg keywords: String?): Boolean {
+        val hit = needle.isEmpty() ||
+            keywords.any { it?.contains(needle, ignoreCase = true) == true }
+        if (hit) anyMatch = true
+        return hit
+    }
+
+    /**
+     * Whether a typed query found nothing: what the empty state asks. False
+     * for a blank query, however few rows the page drew.
+     */
+    val foundNothing: Boolean
+        get() = needle.isNotEmpty() && !anyMatch
+}
+
+/** Collects the rows of one group that survived the search. */
+internal class SettingsGroupScope(
+    private val search: SettingsSearch,
+    private val header: String?,
+    /** Draws the group again; see [drawn]. */
+    private val redraw: () -> Unit = {},
+) {
+    class Entry(val divided: Boolean, val score: Int, val content: @Composable () -> Unit)
+
+    val entries = mutableListOf<Entry>()
+
+    /**
+     * True once the group has taken its rows. The rows can be collected again
+     * on their own, when a setting they depend on changes (Crossfade's length
+     * is there only in Manual); the group must then be drawn again too, or the
+     * row came and went only when the page was reopened.
+     */
+    var drawn = false
+
+    /**
+     * One searchable setting. [keywords] is everything somebody might type
+     * looking for it: its title at least, plus whatever its subtitle or the
+     * controls under it say that the title doesn't — "Spotify", say, for the
+     * canvas link that lives under Animated cover art.
+     *
+     * [divided] is false for the rows drawn as part of the row above them
+     * rather than as settings in their own right, so they keep hugging their
+     * parent when both survive the filter.
+     */
+    fun row(
+        vararg keywords: String?,
+        divided: Boolean = true,
+        content: @Composable () -> Unit,
+    ) {
+        if (drawn) {
+            redraw()
+            return
+        }
+        // The header counts for every row beneath it: searching "playback"
+        // should turn up the playback group entire, not nothing at all.
+        if (search.matches(header, *keywords)) entries += Entry(divided, search.score(header, keywords), content)
+    }
+}
+
+/**
+ * A [SettingsGroup] whose rows are filtered by the search field, and which
+ * takes itself off the screen when none of them are left. Dividers fall
+ * between the rows that survived rather than around the gaps left by the ones
+ * that didn't, so a filtered card is indistinguishable from a hand-written one.
+ */
+@Composable
+internal fun SearchableSettingsGroup(
+    search: SettingsSearch,
+    /** The category these rows belong to; its title is the group's header. */
+    category: SettingsCategory? = null,
+    header: String? = null,
+    footer: String? = null,
+    topSpacing: Dp = 26.dp,
+    content: @Composable SettingsGroupScope.() -> Unit,
+) {
+    val resolvedHeader = header?.let { com.music.bitchord.ui.audio.audioText(it) } ?: category?.let { stringResource(it.titleRes) }
+    val group = androidx.compose.runtime.currentRecomposeScope
+    val scope = SettingsGroupScope(search, resolvedHeader, redraw = group::invalidate)
+    scope.content()
+    scope.drawn = true
+    val results = search.results
+    if (results != null) {
+        // Reaching across every page: handed to the list at the end instead
+        // of drawn here. Keyed by this call, so a group drawn again (a switch
+        // in it flipped) replaces its own answer rather than adding a second.
+        val key = androidx.compose.runtime.currentCompositeKeyHash
+        if (scope.entries.isEmpty()) {
+            results.remove(key)
+        } else {
+            val place = LocalSettingsPlace.current
+            results[key] = SettingsResult(
+                place = listOfNotNull(place, resolvedHeader?.takeUnless { it.equals(place, ignoreCase = true) })
+                    .joinToString(" › "),
+                score = scope.entries.minOf { it.score },
+                order = results[key]?.order ?: results.size,
+                entries = scope.entries.toList(),
+            )
+        }
+        return
+    }
+    if (scope.entries.isEmpty()) return
+    SettingsGroup(header = resolvedHeader, footer = footer, topSpacing = topSpacing) {
+        SettingsEntries(scope.entries)
+    }
+}
+
+/** One group's rows that answered a search across every page, and where they live. */
+internal class SettingsResult(
+    val place: String,
+    val score: Int,
+    val order: Int,
+    val entries: List<SettingsGroupScope.Entry>,
+)
+
+/** The page a group belongs to, named over its results when a search reaches across every page. */
+internal val LocalSettingsPlace = androidx.compose.runtime.staticCompositionLocalOf<String?> { null }
+
+/** The words being searched for, marked in each row's title. */
+internal val LocalSettingsHighlight = androidx.compose.runtime.staticCompositionLocalOf { "" }
+
+@Composable
+internal fun SettingsPlace(category: SettingsCategory, content: @Composable () -> Unit) {
+    val page = SettingsPage.entries.firstOrNull { category in it.categories }
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalSettingsPlace provides stringResource(page?.titleRes ?: category.titleRes),
+        content = content,
+    )
+}
+
+/**
+ * A search across every page: the groups that answered, best first, each
+ * under the page and group it lives in, with what each row does written
+ * under it. A group keeps all its rows together, so a slider stays under its
+ * switch.
+ */
+@Composable
+internal fun SettingsSearchResults(results: Map<Int, SettingsResult>) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalShowRowSubtitles provides true) {
+        results.values.sortedWith(compareBy({ it.score }, { it.order })).forEach { result ->
+            SettingsGroup(header = result.place.ifBlank { null }) { SettingsEntries(result.entries) }
+        }
+    }
+}
+
+@Composable
+private fun SettingsEntries(entries: List<SettingsGroupScope.Entry>) {
+    run {
+        entries.forEachIndexed { index, entry ->
+            when {
+                index > 0 && entry.divided -> RowDivider()
+                // An undivided row is drawn tight to the top because something
+                // it belongs to is usually above it. Filtered down to itself it
+                // has nothing to sit under, so it is given that room back.
+                index == 0 && !entry.divided -> Spacer(Modifier.height(10.dp))
+            }
+            entry.content()
+        }
+    }
+}
+
+/**
+ * The index: one row per category, each opening its own page.
+ *
+ * This is the map of the settings. The search field above reaches across every
+ * category, so the index is only what is shown when nothing has been typed.
+ */
+@Composable
+private fun SettingsCategoryIndex(
+    onOpen: (String) -> Unit,
+    onOpenAudiophiles: () -> Unit,
+    onSupport: () -> Unit,
+    onOpenAccounts: () -> Unit,
+) {
+    val unread by com.music.bitchord.data.support.SupportInbox.unread.collectAsStateWithLifecycle()
+    val session by com.music.bitchord.auth.AppAuth.session.collectAsStateWithLifecycle()
+    ProfileCard(onOpen = onOpenAccounts)
+    LaunchedEffect(session?.subject) { if (session != null) com.music.bitchord.data.support.SupportInbox.load() }
+    SettingsGroup(topSpacing = 14.dp) {
+        SettingsPage.entries.forEachIndexed { index, page ->
+            if (index > 0) RowDivider()
+            SettingsRow(
+                icon = if (page == SettingsPage.GENERAL) Icons.Rounded.Settings else page.categories.first().icon,
+                title = stringResource(page.titleRes),
+                onClick = { onOpen(page.id) },
+                trailing = { Chevron() },
+            )
+            // Every audio page (outputs, Bit Perfect, sound, playback) has a
+            // place of its own on the index, straight under General.
+            if (page == SettingsPage.GENERAL) {
+                RowDivider()
+                SettingsRow(
+                    icon = Icons.Rounded.GraphicEq,
+                    title = stringResource(R.string.settings_category_audiophiles),
+                    onClick = onOpenAudiophiles,
+                    trailing = { Chevron() },
+                )
+            }
+        }
+        RowDivider()
+        SettingsRow(
+            icon = Icons.AutoMirrored.Rounded.HelpOutline,
+            title = stringResource(R.string.support_and_help),
+            onClick = onSupport,
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    UnreadCount(unread)
+                    Chevron()
+                }
+            },
+        )
+    }
+}
+
+/** The glyph shown beside a category on the index. */
+private val SettingsCategory.icon: ImageVector
+    get() = when (this) {
+        SettingsCategory.AUDIO -> Icons.Rounded.GraphicEq
+        SettingsCategory.PLAYBACK -> Icons.Rounded.PlayArrow
+        SettingsCategory.PROVIDER -> Icons.Rounded.MusicNote
+        SettingsCategory.DOWNLOADS -> Icons.Rounded.Download
+        SettingsCategory.NOW_PLAYING -> Icons.Rounded.MusicNote
+        SettingsCategory.HOME_LIBRARY -> Icons.Rounded.Home
+        SettingsCategory.APPEARANCE -> Icons.Rounded.Palette
+        SettingsCategory.PERFORMANCE -> Icons.Rounded.Speed
+        SettingsCategory.STORAGE -> Icons.Rounded.Storage
+        SettingsCategory.DATA -> Icons.Rounded.BarChart
+        SettingsCategory.LANGUAGE -> Icons.Rounded.Language
+        SettingsCategory.ADVANCED -> Icons.Rounded.Tune
+    }
+
+/**
+ * One inset card of rows, with an uppercase header above and an optional
+ * plain-language [footer] below. Rows are separated by [RowDivider].
+ */
+@Composable
+internal fun SettingsGroup(    header: String? = null,
+    footer: String? = null,
+    /** Room above the card, where there is no [header] to provide it. */
+    topSpacing: Dp = 26.dp,
+    content: @Composable () -> Unit,
+) {
+    if (header != null) {
+        Text(
+            text = if (header.contains('\u203A')) header else header.uppercase(Locale.ROOT),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(
+                start = GROUP_INSET + 4.dp,
+                end = GROUP_INSET,
+                top = 26.dp,
+                bottom = 8.dp,
+            ),
+        )
+    } else {
+        Spacer(Modifier.height(topSpacing))
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = GROUP_INSET)
+            .clip(GroupShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        content()
+    }
+    if (footer != null) {
+        Text(
+            text = footer,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(
+                start = GROUP_INSET + 4.dp,
+                end = GROUP_INSET + 4.dp,
+                top = 8.dp,
+            ),
+        )
+    }
+}
+
+@Composable
+internal fun RowDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = TEXT_INSET),
+        thickness = 0.5.dp,
+        color = MaterialTheme.colorScheme.outline,
+    )
+}
+
+/**
+ * The standard row: glyph, title, optional subtitle, and on the right either
+ * [trailing] (a switch, say) or the current [value] followed by a chevron.
+ *
+ * [iconPainter] is for the handful of rows whose glyph is a drawable rather
+ * than a Material icon — the Dolby double-D, which is a mark and not something
+ * to approximate with the nearest speaker outline. Exactly one of it and [icon]
+ * is expected; the painter wins where both are given.
+ */
+@Composable
+internal fun SettingsRow(
+    icon: ImageVector? = null,
+    title: String,
+    subtitle: String? = null,
+    subtitleContent: (@Composable () -> Unit)? = null,
+    value: String? = null,
+    badge: String? = null,
+    enabled: Boolean = true,
+    iconPainter: Painter? = null,
+    onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    /**
+     * How many lines the title may take before it is cut short. One for
+     * nearly every row; a title that must stay whole, such as one naming
+     * both services, wraps rather than losing its end at large font sizes.
+     */
+    titleMaxLines: Int = 1,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .alpha(if (enabled) 1f else 0.45f)
+            .heightIn(min = 52.dp)
+            // Tighter where the description line is hidden: a lone title in
+            // the full-height row read as gaps (2026-12-14, user).
+            .padding(
+                horizontal = ROW_INSET,
+                vertical = if (LocalShowRowSubtitles.current) 12.dp else 4.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (iconPainter != null) {
+            Icon(
+                painter = iconPainter,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(ICON_SIZE),
+            )
+        } else if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(ICON_SIZE),
+            )
+        }
+        Spacer(Modifier.width(ICON_GAP))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = marked(title, LocalSettingsHighlight.current, MaterialTheme.colorScheme.primary),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = titleMaxLines,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (badge != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Badge(badge)
+                }
+            }
+            val showSubtitle = LocalShowRowSubtitles.current
+            if (showSubtitle && subtitleContent != null) {
+                subtitleContent()
+            } else if (showSubtitle && subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 5,
+                )
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        if (trailing != null) {
+            trailing()
+        } else if (value != null || onClick != null) {
+            if (value != null) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+            Chevron()
+        }
+    }
+}
+
+/**
+ * A toggle that reads as part of the option above it rather than a setting
+ * of its own: no icon, no divider, and pulled up close against its parent
+ * instead of getting the same breathing room a full [SettingsRow] gets.
+ */
+@Composable
+internal fun SettingsSubRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    badge: String? = null,
+    subtitle: String? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(start = ROW_INSET, end = ROW_INSET, top = 0.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (badge != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Badge(badge)
+                }
+            }
+            if (subtitle != null && LocalShowRowSubtitles.current) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 5,
+                )
+            }
+        }
+        SettingsSwitch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+        )
+    }
+}
+
+/** Marks the connection whose ceiling is actually in force right now. */
+@Composable
+internal fun Badge(text: String) {
+    Text(
+        text = text.uppercase(Locale.ROOT),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .clip(RoundedCornerShape(5.dp))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
+
+@Composable
+internal fun Chevron() {
+    Icon(
+        Icons.Rounded.ChevronRight,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+        modifier = Modifier.size(20.dp),
+    )
+}
+
+/**
+ * The switch on every settings row: Material's, with the track and its border
+ * in the accent colour. One function rather than the same four lines at every
+ * row, which kept a copy of the colour call in each row's bytecode.
+ */
+@Composable
+internal fun SettingsSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    enabled: Boolean = true,
+) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+    )
+}
+
+/** A continuous setting: label and current value on one line, track beneath. */
+@Composable
+internal fun SliderRow(
+    icon: ImageVector,
+    title: String,
+    value: String,
+    sliderValue: Float,
+    onSliderValue: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    subtitle: String? = null,
+) {
+    Column(Modifier.padding(start = ROW_INSET, end = ROW_INSET, top = 12.dp, bottom = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(ICON_SIZE),
+            )
+            Spacer(Modifier.width(ICON_GAP))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                if (subtitle != null && LocalShowRowSubtitles.current) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        AurisSlider(
+            value = sliderValue,
+            onValueChange = onSliderValue,
+            valueRange = valueRange,
+            steps = steps,
+            modifier = Modifier.padding(start = ICON_SIZE + ICON_GAP),
+        )
+    }
+}
+
+/** Sign out: centered, accent-coloured, no glyph — the shape of a real one. */
+@Composable
+internal fun DestructiveRow(
+    label: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 15.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
+/** Sliding pill selector, for the handful of settings with two or three states. */
+@Composable
+internal fun SegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val haptics = LocalHapticFeedback.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.outline)
+            // Enough of a margin for the track to read as a track. At 2dp the
+            // selected pill sat all but flush against the container's own edge,
+            // so the two rounded rectangles merged into one shape and the
+            // control stopped looking like something with a position in it.
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        options.forEachIndexed { index, label ->
+            val chosen = index == selectedIndex
+            val pill by animateColorAsState(
+                targetValue = if (chosen) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    Color.Transparent
+                },
+                animationSpec = tween(160),
+                label = "segmentPill",
+            )
+            val labelColor by animateColorAsState(
+                targetValue = if (chosen) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                animationSpec = tween(160),
+                label = "segmentLabel",
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(pill)
+                    .clickable(enabled = enabled) {
+                        if (!chosen) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(index)
+                        }
+                    }
+                    .padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = labelColor,
+                    // Four segments on a phone leave ~85dp each. "Now Playing"
+                    // on one line was clipped to "Now" and the rest of the word
+                    // simply vanished — the label has to be allowed to wrap.
+                    maxLines = 2,
+                    textAlign = TextAlign.Center,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Whether [SettingsRow] and [SliderRow] draw their subtitle line. */
+internal val LocalShowRowSubtitles = androidx.compose.runtime.staticCompositionLocalOf { true }
+
+/** [text] with every place it holds [words] in [colour], semi-bold: what a search found. */
+internal fun marked(text: String, words: String, colour: androidx.compose.ui.graphics.Color): androidx.compose.ui.text.AnnotatedString =
+    androidx.compose.ui.text.buildAnnotatedString {
+        append(text)
+        if (words.isBlank()) return@buildAnnotatedString
+        var from = 0
+        while (true) {
+            val at = text.indexOf(words, from, ignoreCase = true)
+            if (at < 0) break
+            addStyle(
+                androidx.compose.ui.text.SpanStyle(color = colour, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                at,
+                at + words.length,
+            )
+            from = at + words.length
+        }
+    }

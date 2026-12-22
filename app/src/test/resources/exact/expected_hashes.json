@@ -1,0 +1,89 @@
+{
+  "fixtures": {
+    "fixture_192000_s32_stereo.wav": {
+      "dataSizeBytes": 15360000,
+      "durationSeconds": 10,
+      "fileName": "fixture_192000_s32_stereo.wav",
+      "fileSha256": "35f5eec8e0a80d8ceec7acecbcfb7db76b1755080d5fce436758e17f843a5286",
+      "fileSizeBytes": 15360044,
+      "format": {
+        "audioFormat": 1,
+        "bitsPerSample": 32,
+        "blockAlign": 8,
+        "byteRate": 1536000,
+        "bytesPerSample": 4,
+        "channels": 2,
+        "container": "WAV",
+        "headerSizeBytes": 44,
+        "sampleRate": 192000
+      },
+      "frames": 1920000,
+      "pcmSha256": "c27ee48c256a41a92dae5bf9211a2a076e03fc2ee701cb163fe126b6f68f4ef8",
+      "resourcePath": "app/src/test/resources/exact/fixture_192000_s32_stereo.wav"
+    },
+    "fixture_44100_s16_stereo.wav": {
+      "dataSizeBytes": 1764000,
+      "durationSeconds": 10,
+      "fileName": "fixture_44100_s16_stereo.wav",
+      "fileSha256": "974ef3ef2aae86fe8f1243862687c7508d31533c24e5f36ced9433805b4f85d8",
+      "fileSizeBytes": 1764044,
+      "format": {
+        "audioFormat": 1,
+        "bitsPerSample": 16,
+        "blockAlign": 4,
+        "byteRate": 176400,
+        "bytesPerSample": 2,
+        "channels": 2,
+        "container": "WAV",
+        "headerSizeBytes": 44,
+        "sampleRate": 44100
+      },
+      "frames": 441000,
+      "pcmSha256": "c6ad6e8ae506db756864839fa4dc148c3fa8cdc0d3e734fb564197b7b815dcad",
+      "resourcePath": "app/src/test/resources/exact/fixture_44100_s16_stereo.wav"
+    },
+    "fixture_96000_s24_stereo.wav": {
+      "dataSizeBytes": 5760000,
+      "durationSeconds": 10,
+      "fileName": "fixture_96000_s24_stereo.wav",
+      "fileSha256": "d4e439984e7ec3bb90c5bd6ba7a3c6cf9ef2aec8a6ba93a3811c672e8074d6ac",
+      "fileSizeBytes": 5760044,
+      "format": {
+        "audioFormat": 1,
+        "bitsPerSample": 24,
+        "blockAlign": 6,
+        "byteRate": 576000,
+        "bytesPerSample": 3,
+        "channels": 2,
+        "container": "WAV",
+        "headerSizeBytes": 44,
+        "sampleRate": 96000
+      },
+      "frames": 960000,
+      "pcmSha256": "753c547426aee5595a8fc7bcc9dba8e054129a91b3d5217b10e8b609801a57aa",
+      "resourcePath": "app/src/test/resources/exact/fixture_96000_s24_stereo.wav"
+    }
+  },
+  "generator": "scripts/generate_exact_fixtures.py",
+  "schemaVersion": 1,
+  "seed": 42,
+  "signal": {
+    "channels": 2,
+    "durationSeconds": 10,
+    "impulse": "full-scale positive impulse on both channels",
+    "impulseFrame": 0,
+    "noise": {
+      "channels": "independent draws for L and R",
+      "distribution": "TPDF: u1 + u2 with u ~ U(-0.5, 0.5)",
+      "frameRange": "5*sampleRate+1..10*sampleRate-1",
+      "levelDbfs": -90.0
+    },
+    "quantization": "round half away from zero, clamp to signed range",
+    "sine": {
+      "channels": "identical on L and R",
+      "frameRange": "1..5*sampleRate (inclusive)",
+      "frequencyHz": 1000.0,
+      "levelDbfs": -0.5
+    }
+  }
+}
