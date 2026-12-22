@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.data.canvas.CanvasArtwork
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -34,5 +35,40 @@ class AppleClipStripTest {
     fun bottomIsThreeByFourUnlessTheBannerIsShorter() {
         assertEquals(1440f, appleClipBottom(1080f, 1570f))
         assertEquals(1200f, appleClipBottom(1080f, 1200f))
+    }
+
+    /** The flat colour is the average of the four quarter points, not of every pixel. */
+    @Test
+    fun flatColourIsReadAtFourPoints() {
+        val w = 140
+        val h = 11
+        assertEquals(0xFF336699.toInt(), AppleClipStrip.flat(IntArray(w * h) { 0xFF336699.toInt() }, w, h))
+        // A bright column between the points counts for nothing.
+        val striped = IntArray(w * h) { if (it % w in 60..80) 0xFFFFFFFF.toInt() else 0xFF101010.toInt() }
+        assertEquals(0xFF101010.toInt(), AppleClipStrip.flat(striped, w, h))
+    }
+
+    /** The square card stands on the clip only while the listener wants the full-screen colours there. */
+    @Test
+    fun theSwitchDecidesTheSquareCardsColours() {
+        for (clip in listOf(CanvasArtwork(url = "tall", squareUrl = "square"), CanvasArtwork(url = "square"))) {
+            assertTrue(clipOwnsBackdrop(clip, banner = false, cardFollows = true))
+            assertTrue(!clipOwnsBackdrop(clip, banner = false, cardFollows = false))
+            assertTrue(clipOwnsBackdrop(clip, banner = true, cardFollows = true))
+            assertTrue(clipOwnsBackdrop(clip, banner = true, cardFollows = false))
+        }
+        assertTrue(!clipOwnsBackdrop(null, banner = true, cardFollows = true))
+    }
+
+    @Test
+    fun aClipsColoursAreRememberedAndTheLeastUsedLetGo() {
+        val memory = LastUsed<String>(2)
+        memory.put("a", "1")
+        memory.put("b", "2")
+        assertEquals("1", memory.get("a"))
+        memory.put("c", "3")
+        assertEquals("1", memory.get("a"))
+        assertEquals(null, memory.get("b"))
+        assertEquals(null, memory.get(null))
     }
 }

@@ -1,6 +1,7 @@
 package com.music.bitchord.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -115,6 +116,33 @@ object AppleCollectionScheme {
         return Color(ch(16), ch(8), ch(0))
     }
 
+    /**
+     * The first layer of a bar floating over a page: the page's fill, its
+     * saturation raised to 2.2, over the blur behind the bar. With
+     * [barMaterial] over it, the bar is a shade of the page (`y58.m27830f`).
+     */
+    fun barTint(page: Color): Color {
+        val rgb = page.toArgb()
+        val r = rgb shr 16 and 0xFF
+        val g = rgb shr 8 and 0xFF
+        val b = rgb and 0xFF
+        val grey = (1f - BAR_SATURATION) * (0.213f * r + 0.715f * g + 0.072f * b)
+        fun ch(c: Int) = ((grey + BAR_SATURATION * c) / 255f).coerceIn(0f, 1f)
+        return Color(ch(r), ch(g), ch(b), barStrength(page))
+    }
+
+    /** The second layer: `apple_material_background`, dark or light by the page's type. */
+    fun barMaterial(page: Color): Color =
+        (if (takesWhiteType(page)) Color(0xFF262628) else Color(0xFFF5F5F7)).copy(alpha = barStrength(page))
+
+    /** The bar as it looks at rest on the bare [page], for one that is drawn as a solid. */
+    fun barSurface(page: Color): Color =
+        barMaterial(page).compositeOver(barTint(page).compositeOver(page.copy(alpha = 1f)))
+
+    private fun barStrength(page: Color): Float = if (takesWhiteType(page)) 0.6f else 0.55f
+
+    private const val BAR_SATURATION = 2.2f
+
     /** Apple's `m19322b`: relative luminance with its own weights. */
     private fun luminance(rgb: Int): Float =
         linear(rgb and 0xFF) * 0.060609758f +
@@ -175,3 +203,7 @@ object AppleCollectionScheme {
     }
 
 }
+
+/** Whether a page going from [from] to [to] changes between black and white type. */
+fun fillFlipsType(from: Color, to: Color): Boolean =
+    AppleCollectionScheme.takesWhiteType(from) != AppleCollectionScheme.takesWhiteType(to)

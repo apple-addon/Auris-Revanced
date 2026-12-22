@@ -63,6 +63,7 @@ internal fun ProviderSettings(
 ) {
     val axes by AppSettings.providerAxes.collectAsStateWithLifecycle()
     val applePlayerTheme by AppSettings.applePlayerTheme.collectAsStateWithLifecycle()
+    val squareCoverClipColours by AppSettings.squareCoverClipColours.collectAsStateWithLifecycle()
     val applePagePalette by AppSettings.applePagePalette.collectAsStateWithLifecycle()
 
     // The look switches are usable while the listener has the Auris Apple
@@ -129,6 +130,30 @@ internal fun ProviderSettings(
                 },
                 onClick = {
                     if (looksReady) AppSettings.setApplePlayerTheme(!applePlayerTheme)
+                },
+            )
+        }
+
+        // Nothing to choose while the player wears Appix's own mesh.
+        val squareColoursReady = looksReady && applePlayerTheme
+        val squareColoursTitle = stringResource(R.string.provider_square_cover_colours)
+        row(squareColoursTitle, "player", "square", "cover", "full screen", "colours", "background", "gradient") {
+            SettingsRow(
+                icon = Icons.Rounded.Palette,
+                title = squareColoursTitle,
+                subtitle = stringResource(R.string.provider_square_cover_colours_subtitle),
+                enabled = squareColoursReady,
+                trailing = {
+                    SettingsSwitch(
+                        checked = squareCoverClipColours && squareColoursReady,
+                        enabled = squareColoursReady,
+                        onCheckedChange = { wanted ->
+                            AppSettings.setSquareCoverClipColours(wanted)
+                        },
+                    )
+                },
+                onClick = {
+                    if (squareColoursReady) AppSettings.setSquareCoverClipColours(!squareCoverClipColours)
                 },
             )
         }

@@ -283,6 +283,7 @@ object Http {
             .retryOnConnectionFailure(true)
             .dispatcher(Dispatcher().apply { maxRequestsPerHost = 16 })
             .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
+            .eventListenerFactory(NetTiming.factory)
             .addInterceptor(offlineInterceptor)
             .addInterceptor(webDavInterceptor)
             .apply {

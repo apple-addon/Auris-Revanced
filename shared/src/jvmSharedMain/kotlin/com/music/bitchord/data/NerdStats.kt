@@ -79,8 +79,15 @@ object NerdStats {
         if (it.readyAtMs != null) it else it.copy(readyAtMs = System.nanoTime() / 1_000_000)
     }
 
-    fun onFirstAudio(mediaId: String?) = markTiming(mediaId) {
-        if (it.firstAudioAtMs != null) it else it.copy(firstAudioAtMs = System.nanoTime() / 1_000_000)
+    /**
+     * [heardAgoMs]: how long before this call the sound really began. The
+     * player only says the audio is moving once the platform's timestamps
+     * confirm it, which on some outputs is 50-150 ms after the first sample
+     * was heard; it passes the moment playout started, and that is the one
+     * that counts.
+     */
+    fun onFirstAudio(mediaId: String?, heardAgoMs: Long = 0L) = markTiming(mediaId) {
+        if (it.firstAudioAtMs != null) it else it.copy(firstAudioAtMs = System.nanoTime() / 1_000_000 - heardAgoMs)
     }
 
     fun timingFor(mediaId: String?): TrackTiming? = mediaId?.let(timings::get)

@@ -608,13 +608,6 @@ object Innertube {
         put("isAudioOnly", true)
     }
 
-    /** Timed caption transcript used as a last-resort lyrics source. */
-    suspend fun transcript(videoId: String): JsonObject = postMusic("get_transcript") {
-        // get_transcript expects a tiny protobuf: field 1, length, video id.
-        val bytes = byteArrayOf(10, videoId.toByteArray().size.toByte()) + videoId.toByteArray()
-        put("params", Base64.getEncoder().encodeToString(bytes))
-    }
-
     suspend fun search(query: String, params: String? = null): JsonObject =
         postMusic("search") {
             put("query", query)

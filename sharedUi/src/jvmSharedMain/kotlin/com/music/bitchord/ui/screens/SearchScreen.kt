@@ -260,6 +260,24 @@ fun SearchScreen(
             onFocusHandled()
         }
     }
+    // A finger moving the list puts the keyboard away, as in Apple's app: it
+    // stood over half the results for as long as they were read. The field
+    // keeps its words and its focus, so a tap on it brings the keyboard back.
+    LaunchedEffect(listState, keyboardController) {
+        listState.interactionSource.interactions.collect {
+            if (it is androidx.compose.foundation.interaction.DragInteraction.Start) keyboardController?.hide()
+        }
+    }
+    LaunchedEffect(query) {
+        if (query.isNotEmpty()) com.music.bitchord.data.TransitionLog.note { "search: ${query.length} letters typed" }
+    }
+    LaunchedEffect(results, topResults, predictions) {
+        if (results != null || topResults.isNotEmpty() || predictions.isNotEmpty()) com.music.bitchord.data.TransitionLog.note {
+            val rows = (results as? UiState.Success)?.data?.size
+            "search shows ${predictions.size} words, ${topResults.size} top results, " +
+                (rows?.let { "$it rows" } ?: if (results is UiState.Loading) "loading" else "no rows")
+        }
+    }
     // Search keeps one list state while its contents change. Reset it for each
     // new request so choosing a recent search cannot inherit the history's
     // previous scroll position (or a previous result page's position).

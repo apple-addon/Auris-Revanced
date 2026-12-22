@@ -263,4 +263,18 @@ class AppleLinkMappingTest {
             assertNull(it, com.music.bitchord.data.apple.parseSharedAppleLink(it))
         }
     }
+
+    /** A link brings no cover, so the page takes it from its own answer. */
+    @Test
+    fun aPageOpenedFromALinkFindsItsCover() {
+        val art = "https://is1-ssl.mzstatic.com/image/thumb/Music/a.jpg"
+        fun meta(own: String? = null, hero: String? = null, editorial: Boolean = false) =
+            com.music.bitchord.data.apple.ApplePageMeta(artworkURL = own, heroArtworkURL = hero, heroIsEditorial = editorial)
+        val cover = { m: com.music.bitchord.data.apple.ApplePageMeta?, s: String? -> com.music.bitchord.data.apple.pageCover(m, s) }
+        assertEquals("$art/600x600bb.jpg", cover(meta(own = "$art/600x600bb.jpg", hero = "x"), "song"))
+        assertEquals("$art/600x600bb.jpg", cover(meta(hero = "$art/1200x1600bb.jpg"), "song"))
+        // The tall page picture is never squeezed into a square cover.
+        assertEquals("song", cover(meta(hero = "$art/1200x1600bb.jpg", editorial = true), "song"))
+        assertNull(cover(null, null))
+    }
 }

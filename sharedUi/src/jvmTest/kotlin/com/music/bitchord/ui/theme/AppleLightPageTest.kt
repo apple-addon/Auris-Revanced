@@ -60,4 +60,23 @@ class AppleLightPageTest {
         assertEquals(Color.White, page.onBackground)
         assertEquals(Color.White.copy(alpha = 0.14f), page.elevated)
     }
+
+    /** White type never fades in over a page that is still white. */
+    @Test
+    fun aFillThatFlipsTheTypeIsNotFaded() {
+        assertTrue(fillFlipsType(Color(0xFFF5F5F5), Color(0xFF010101)))
+        assertTrue(!fillFlipsType(Color(0xFF000000), Color(0xFF003545)))
+        assertTrue(!fillFlipsType(Color.White, Color(0xFFE0EBEF)))
+    }
+
+    /** Karan Aujla's page is 55,34,29 and Apple's bar over it measured 51,36,36. */
+    @Test
+    fun aBarIsAShadeOfThePageUnderIt() {
+        val bar = AppleCollectionScheme.barSurface(Color(55, 34, 29))
+        fun near(want: Int, got: Float) = assertTrue(kotlin.math.abs(want - got * 255f) <= 4f, "$want against ${got * 255f}")
+        near(51, bar.red); near(36, bar.green); near(36, bar.blue)
+        // A light page keeps a light bar.
+        assertTrue(!AppleCollectionScheme.takesWhiteType(AppleCollectionScheme.barSurface(Color(0xFFE8DCC8))))
+        assertEquals(0.55f, AppleCollectionScheme.barTint(Color(0xFFE8DCC8)).alpha, 0.01f)
+    }
 }

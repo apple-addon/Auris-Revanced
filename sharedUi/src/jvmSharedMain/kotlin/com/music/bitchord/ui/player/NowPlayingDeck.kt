@@ -155,8 +155,6 @@ internal fun PortraitControlDeck(
                     playhead = lyricsPlayhead,
                     isPlaying = isPlaying && position.advancing,
                     durationMs = durationMs,
-                    lyricsUnavailable = lyricsUnavailable,
-                    loadingText = lyricsLoadingText,
                     // Still visible over the queue, so still a valid way in:
                     // opens the same full lyrics panel it always has, closing
                     // the queue behind it the same way the "Up next" glyph

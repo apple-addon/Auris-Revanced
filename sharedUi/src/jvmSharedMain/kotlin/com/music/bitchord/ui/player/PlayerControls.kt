@@ -426,8 +426,8 @@ internal val SCRUBBER_LABEL_GAP = 0.dp
  *
  * The badge used to get only its glyph row, about 17dp, 2dp below a seek box
  * the width of the screen. A tap aimed at the word that landed a little high
- * started a scrub, and the scrub starts on the finger going down. 28dp gives
- * the badge a target as tall as the seek box above it.
+ * started a scrub, and the scrub starts on the finger going down. The slot
+ * starts right where the seek box ends and is taller than the glyphs.
  */
 internal val SCRUBBER_LABEL_SLOT = 22.dp
 

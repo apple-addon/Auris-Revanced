@@ -20,6 +20,7 @@ import com.music.bitchord.ui.screens.audioQualityLabel
  */
 @Composable
 internal fun PlaybackBasicsSettings(
+    search: com.music.bitchord.ui.screens.SettingsSearch,
     onSources: () -> Unit,
     onRequestSeamlessUpgrade: () -> Unit,
     onPickQuality: (com.music.bitchord.ui.screens.QualityTarget) -> Unit,
@@ -34,75 +35,82 @@ internal fun PlaybackBasicsSettings(
     com.music.bitchord.data.apple.PlanGate.access.collectAsStateWithLifecycle().value
     val metered by AppSettings.meteredConnection.collectAsStateWithLifecycle()
 
-    com.music.bitchord.ui.screens.SettingsGroup(header = "Streaming") {
-        com.music.bitchord.ui.screens.SettingsRow(
-            icon = Icons.Rounded.Wifi,
-            title = stringResource(R.string.on_wifi),
-            badge = stringResource(R.string.in_use).takeIf { metered == false },
-            value = wifiQuality.withinPlan().audioQualityLabel(),
-            onClick = { onPickQuality(com.music.bitchord.ui.screens.QualityTarget.WIFI) },
-        )
-        com.music.bitchord.ui.screens.RowDivider()
-        com.music.bitchord.ui.screens.SettingsRow(
-            icon = Icons.Rounded.SignalCellularAlt,
-            title = stringResource(R.string.on_mobile_data),
-            badge = stringResource(R.string.in_use).takeIf { metered == true },
-            value = cellularQuality.withinPlan().audioQualityLabel(),
-            onClick = { onPickQuality(com.music.bitchord.ui.screens.QualityTarget.CELLULAR) },
-        )
-        com.music.bitchord.ui.screens.RowDivider()
-        com.music.bitchord.ui.screens.SettingsRow(
-            title = stringResource(R.string.source),
-            subtitle = stringResource(R.string.sources_subtitle),
-            onClick = onSources,
-        )
-        com.music.bitchord.ui.screens.RowDivider()
-        com.music.bitchord.ui.screens.SettingsRow(
-            title = stringResource(R.string.offline_mode),
-            subtitle = stringResource(R.string.offline_mode_subtitle),
-            badge = when {
-                offlineOn -> stringResource(R.string.in_use)
-                detectedOffline -> stringResource(R.string.offline_mode_detected)
-                else -> null
-            },
-            onClick = { AppSettings.setOfflineMode(!offlineOn) },
-            trailing = {
-                Switch(checked = offlineOn, onCheckedChange = AppSettings::setOfflineMode)
-            },
-        )
-        com.music.bitchord.ui.screens.RowDivider()
-        com.music.bitchord.ui.screens.SettingsRow(
-            title = stringResource(R.string.seamless_quality_upgrades),
-            subtitle = stringResource(R.string.seamless_quality_upgrades_subtitle),
-            onClick = {
-                if (seamless) AppSettings.setSeamlessQualityUpgrade(false)
-                else onRequestSeamlessUpgrade()
-            },
-            trailing = {
-                Switch(
-                    checked = seamless,
-                    onCheckedChange = { enabled ->
-                        if (enabled) onRequestSeamlessUpgrade() else AppSettings.setSeamlessQualityUpgrade(false)
-                    },
-                )
-            },
-        )
-        com.music.bitchord.ui.screens.RowDivider()
-        com.music.bitchord.ui.screens.SettingsRow(
-            title = stringResource(R.string.auto_upgrade_local_storage),
-            subtitle = stringResource(
-                if (detectedOffline) R.string.auto_upgrade_local_storage_offline_subtitle
-                else R.string.auto_upgrade_local_storage_subtitle,
-            ),
-            enabled = !detectedOffline,
-            onClick = { AppSettings.setAutoUpgradeLocalStorage(!autoUpgrade) },
-            trailing = {
-                Switch(
-                    checked = autoUpgrade,
-                    enabled = !detectedOffline,
-                    onCheckedChange = AppSettings::setAutoUpgradeLocalStorage,
-                )
-            },
-        )
+    com.music.bitchord.ui.screens.SearchableSettingsGroup(search = search, header = "Streaming") {
+        row(stringResource(R.string.on_wifi), "wifi", "wi-fi", "quality", "lossless", "dolby", "atmos", stringResource(R.string.audio_quality)) {
+            com.music.bitchord.ui.screens.SettingsRow(
+                icon = Icons.Rounded.Wifi,
+                title = stringResource(R.string.on_wifi),
+                badge = stringResource(R.string.in_use).takeIf { metered == false },
+                value = wifiQuality.withinPlan().audioQualityLabel(),
+                onClick = { onPickQuality(com.music.bitchord.ui.screens.QualityTarget.WIFI) },
+            )
+        }
+        row(stringResource(R.string.on_mobile_data), "mobile data", "cellular", "quality", "lossless", "dolby", "atmos", stringResource(R.string.audio_quality)) {
+            com.music.bitchord.ui.screens.SettingsRow(
+                icon = Icons.Rounded.SignalCellularAlt,
+                title = stringResource(R.string.on_mobile_data),
+                badge = stringResource(R.string.in_use).takeIf { metered == true },
+                value = cellularQuality.withinPlan().audioQualityLabel(),
+                onClick = { onPickQuality(com.music.bitchord.ui.screens.QualityTarget.CELLULAR) },
+            )
+        }
+        row(stringResource(R.string.source), stringResource(R.string.sources_subtitle), "addon") {
+            com.music.bitchord.ui.screens.SettingsRow(
+                title = stringResource(R.string.source),
+                subtitle = stringResource(R.string.sources_subtitle),
+                onClick = onSources,
+            )
+        }
+        row(stringResource(R.string.offline_mode), stringResource(R.string.offline_mode_subtitle)) {
+            com.music.bitchord.ui.screens.SettingsRow(
+                title = stringResource(R.string.offline_mode),
+                subtitle = stringResource(R.string.offline_mode_subtitle),
+                badge = when {
+                    offlineOn -> stringResource(R.string.in_use)
+                    detectedOffline -> stringResource(R.string.offline_mode_detected)
+                    else -> null
+                },
+                onClick = { AppSettings.setOfflineMode(!offlineOn) },
+                trailing = {
+                    Switch(checked = offlineOn, onCheckedChange = AppSettings::setOfflineMode)
+                },
+            )
+        }
+        row(stringResource(R.string.seamless_quality_upgrades), stringResource(R.string.seamless_quality_upgrades_subtitle)) {
+            com.music.bitchord.ui.screens.SettingsRow(
+                title = stringResource(R.string.seamless_quality_upgrades),
+                subtitle = stringResource(R.string.seamless_quality_upgrades_subtitle),
+                onClick = {
+                    if (seamless) AppSettings.setSeamlessQualityUpgrade(false)
+                    else onRequestSeamlessUpgrade()
+                },
+                trailing = {
+                    Switch(
+                        checked = seamless,
+                        onCheckedChange = { enabled ->
+                            if (enabled) onRequestSeamlessUpgrade() else AppSettings.setSeamlessQualityUpgrade(false)
+                        },
+                    )
+                },
+            )
+        }
+        row(stringResource(R.string.auto_upgrade_local_storage), "local", "upgrade") {
+            com.music.bitchord.ui.screens.SettingsRow(
+                title = stringResource(R.string.auto_upgrade_local_storage),
+                subtitle = stringResource(
+                    if (detectedOffline) R.string.auto_upgrade_local_storage_offline_subtitle
+                    else R.string.auto_upgrade_local_storage_subtitle,
+                ),
+                enabled = !detectedOffline,
+                onClick = { AppSettings.setAutoUpgradeLocalStorage(!autoUpgrade) },
+                trailing = {
+                    Switch(
+                        checked = autoUpgrade,
+                        enabled = !detectedOffline,
+                        onCheckedChange = AppSettings::setAutoUpgradeLocalStorage,
+                    )
+                },
+            )
+        }
     }
 }

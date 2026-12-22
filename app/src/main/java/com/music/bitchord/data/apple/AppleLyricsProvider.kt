@@ -15,6 +15,24 @@ import com.music.bitchord.data.sources.SourceRegistry
 object AppleLyricsProvider {
     private val SONG_ID = Regex("""\d{5,}""")
 
+    /** Whether this track is one of Apple Music's own, by its id. */
+    suspend fun owns(videoId: String): Boolean {
+        val (configId, songId) = SourceRegistry.parseTrackKey(videoId) ?: return false
+        return SONG_ID.matches(songId) && (AppleManifestLocator.isAppleConfig(configId) || looksOwn(videoId))
+    }
+
+    /**
+     * [owns] from what is known already, for the player's thread. Right after
+     * launch, or with no network, that may be nothing: an Apple-shaped id then
+     * counts as Apple's, so that nobody else is asked for one of its songs.
+     */
+    fun looksOwn(videoId: String): Boolean {
+        val (configId, songId) = SourceRegistry.parseTrackKey(videoId) ?: return false
+        if (!SONG_ID.matches(songId)) return false
+        return AppleManifestLocator.isAppleConfigCached(configId)
+            ?: (AppleManifestLocator.isInstalledKnown() != false)
+    }
+
     suspend fun lyrics(videoId: String, title: String = "", artist: String = ""): List<LyricLine>? {
         val handle = AppleSources.handle() ?: return null
         // A song from another catalogue that played from the Apple addon
@@ -26,7 +44,15 @@ object AppleLyricsProvider {
             ?: return null
         val (configId, songId) = SourceRegistry.parseTrackKey(key) ?: return null
         if (configId != handle.configId || !SONG_ID.matches(songId)) return null
-        val response = AppleCatalogue.lyrics(handle.baseUrl, songId).getOrNull() ?: return null
+        // Asked twice when the connection dropped it: no other source stands
+        // in for Apple's. "Apple has none" is an answer and is not asked again.
+        val first = AppleCatalogue.lyrics(handle.baseUrl, songId)
+        val response = if (first.exceptionOrNull() is java.io.IOException) {
+            kotlinx.coroutines.delay(700)
+            AppleCatalogue.lyrics(handle.baseUrl, songId).getOrNull()
+        } else {
+            first.getOrNull()
+        } ?: return null
         if (response.ttml.isBlank()) return null
         return TtmlLyrics.parse(response.ttml).takeIf { it.isNotEmpty() }
     }

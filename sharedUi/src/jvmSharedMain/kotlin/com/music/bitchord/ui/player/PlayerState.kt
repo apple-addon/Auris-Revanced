@@ -102,13 +102,19 @@ fun rememberCanvasArtwork(song: Song, isPlaying: Boolean = true): CanvasArtwork?
         // hand by the time the sound starts (it waited 0.7 s for the album
         // and then for the sound before asking, ~4 s on a first song).
         val byId = canvas == null && PlayerPlatform.host.canvasById(song)
+        val asked = System.nanoTime()
+        val unknown = canvas == null
+        com.music.bitchord.data.TransitionLog.note { "clip " + if (!unknown) "already known" else if (byId) "asked for by id" else "to be searched for" }
         val early = if (byId) async { PlayerPlatform.host.canvasFor(song) } else null
         if (canvas == null && !byId && song.albumName == null) delay(ALBUM_SETTLE_MS)
         // A new clip is a catalogue search and then a video download, and a
         // track that has just been tapped or skipped to is still fetching its
         // own first audio over the same link. Decoration waits for the sound
         // (or 8 s), and a track skipped past before then never searches.
-        if (canvas == null) {
+        // An answer asked for by id is already on its way and is taken as it
+        // lands: opened on a paused song, the player stood on the still
+        // cover's colours for those 8 s and then changed.
+        if (canvas == null && early == null) {
             withTimeoutOrNull(CANVAS_AFTER_AUDIO_MAX_MS) {
                 androidx.compose.runtime.snapshotFlow { playing.value }.first { it }
             }
@@ -116,6 +122,9 @@ fun rememberCanvasArtwork(song: Song, isPlaying: Boolean = true): CanvasArtwork?
         // Keep what an earlier pass found if this one comes back empty, rather
         // than pulling a playing clip out from under itself.
         canvas = (early?.await() ?: PlayerPlatform.host.canvasFor(song)) ?: canvas
+        if (unknown) com.music.bitchord.data.TransitionLog.note {
+            (if (canvas == null) "no clip" else "clip found") + " after ${(System.nanoTime() - asked) / 1_000_000} ms"
+        }
     }
 
     return canvas
@@ -245,6 +254,7 @@ internal class PlayerArtwork(
     /** Fed from each painter drawing [request]. */
     fun onState(state: AsyncImagePainter.State) {
         if (state is AsyncImagePainter.State.Success && !loaded) {
+            com.music.bitchord.data.TransitionLog.note { "player cover in, from ${state.result.dataSource}" }
             com.music.bitchord.data.TrackLog.d(
                 "BitChord",
                 "TIMING cover shown from ${state.result.dataSource} ${url?.takeLast(28)}",

@@ -59,7 +59,7 @@ internal fun AudioSettings(
         row("Equalizer", "eq", "bass", "treble", "tone", "preset", "autoeq", "reverb", "compressor") {
             SettingsRow(
                 icon = Icons.Rounded.Equalizer,
-                title = "Equalizer",
+                title = com.music.bitchord.ui.audio.audioText("Equalizer"),
                 subtitle = "Presets, bands, bass & treble, AutoEQ",
                 onClick = {
                     onAudioEditor(
@@ -72,7 +72,7 @@ internal fun AudioSettings(
         row("Bit Perfect", "bitperfect", "64-bit", "dsd", "sample rate", "hi-res") {
             SettingsRow(
                 icon = Icons.Rounded.HighQuality,
-                title = "Bit Perfect",
+                title = com.music.bitchord.ui.audio.audioText("Bit Perfect"),
                 subtitle = "Untouched output to a DAC, 64-bit pipeline, DSD",
                 onClick = { onAudioEditor(AudioEditorTarget.Page(AudiophileAudioPage.BIT_PERFECT)) },
                 trailing = { Chevron() },
@@ -81,7 +81,7 @@ internal fun AudioSettings(
         row("Audio Outputs", "usb dac", "dac", "bluetooth", "wired", "speaker", "output", "chromecast") {
             SettingsRow(
                 icon = Icons.Rounded.Headphones,
-                title = "Audio Outputs",
+                title = com.music.bitchord.ui.audio.audioText("Audio Outputs"),
                 subtitle = "USB DAC, wired, Bluetooth and speaker profiles",
                 onClick = { onAudioEditor(AudioEditorTarget.Page(AudiophileAudioPage.OUTPUTS)) },
                 trailing = { Chevron() },
@@ -101,7 +101,7 @@ internal fun AudioSettings(
         ) {
             SettingsRow(
                 icon = Icons.Rounded.GraphicEq,
-                title = "All audio settings",
+                title = com.music.bitchord.ui.audio.audioText("All audio settings"),
                 subtitle = "Volume, resampler, fades, calls and advanced",
                 onClick = { onAudioEditor(AudioEditorTarget.Page(AudiophileAudioPage.HOME)) },
                 trailing = { Chevron() },
@@ -111,6 +111,7 @@ internal fun AudioSettings(
     // Streaming/output basics stay on the Audio quality page; only engine
     // configuration lives behind the Audio hub.
     PlaybackBasicsSettings(
+        search = search,
         onSources = onSources,
         onRequestSeamlessUpgrade = { sheets.showSeamlessUpgradeConfirmation = true },
         onPickQuality = { sheets.pickingQuality = it },

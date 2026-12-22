@@ -26,9 +26,12 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.music.bitchord.data.TransitionLog
+import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.ui.graphics.argbPixels
 import com.music.bitchord.ui.graphics.imageBitmapOf
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -97,22 +100,33 @@ internal object AppleClipStrip {
             }
         }
         val blurred = AppleMotionFrames.gaussianBlur(pixels, w, h, AppleMotionFrames.BLUR_RADIUS)
-        var r = 0L
-        var g = 0L
-        var b = 0L
         for (i in blurred.indices) {
             val p = blurred[i]
-            val pr = scrim(p shr 16 and 0xFF)
-            val pg = scrim(p shr 8 and 0xFF)
-            val pb = scrim(p and 0xFF)
-            r += pr
-            g += pg
-            b += pb
-            blurred[i] = argb(pr, pg, pb)
+            blurred[i] = argb(scrim(p shr 16 and 0xFF), scrim(p shr 8 and 0xFF), scrim(p and 0xFF))
         }
-        val n = blurred.size.toFloat()
-        val mean = argb((r / n).roundToInt(), (g / n).roundToInt(), (b / n).roundToInt())
-        return Pixels(blurred, w, h, mean)
+        return Pixels(blurred, w, h, flat(blurred, w, h))
+    }
+
+    /**
+     * The flat colour: Apple resizes the strip to 2 x 2 and averages those
+     * four. The Toolkit's `resize` reads 4 x 4 pixels at each of the four
+     * points (a cubic, not an average of everything), so this does too.
+     */
+    internal fun flat(src: IntArray, w: Int, h: Int): Int {
+        fun cubic(a: Float, b: Float, c: Float, d: Float, x: Float) =
+            b + 0.5f * x * (c - a + x * (2f * a - 5f * b + 4f * c - d + x * (3f * (b - c) + d - a)))
+        fun at(shift: Int, ox: Int, oy: Int): Int {
+            val fx = (ox + 0.5f) * w / 2f - 0.5f
+            val fy = (oy + 0.5f) * h / 2f - 0.5f
+            val x0 = floor(fx).toInt()
+            val y0 = floor(fy).toInt()
+            fun px(x: Int, y: Int) =
+                (src[y.coerceIn(0, h - 1) * w + x.coerceIn(0, w - 1)] shr shift and 0xFF).toFloat()
+            fun row(y: Int) = cubic(px(x0 - 1, y), px(x0, y), px(x0 + 1, y), px(x0 + 2, y), fx - x0)
+            return cubic(row(y0 - 1), row(y0), row(y0 + 1), row(y0 + 2), fy - y0).roundToInt().coerceIn(0, 255)
+        }
+        fun channel(shift: Int) = ((at(shift, 0, 0) + at(shift, 1, 0) + at(shift, 0, 1) + at(shift, 1, 1)) / 4f).roundToInt()
+        return argb(channel(16), channel(8), channel(0))
     }
 
     /** `player_motion_color_overlay_black_scrim` (0x59, 35 %), then `_white_scrim` (0x0a, 4 %). */
@@ -189,6 +203,15 @@ internal fun appleClipLegibility(playerHeight: Float): Brush {
 /** `player_motion_barrier_margin`: how far up the picture the reflection reaches. */
 internal val APPLE_CLIP_BAND = 150.dp
 
+/**
+ * Whether [canvas] stands on its own reflection. The full-screen cover always
+ * does. The square card does while [cardFollows], the listener's switch for
+ * giving it the full-screen cover's colours; off, it keeps the still cover's
+ * turning copies, which can put orange under a cover that ends in black.
+ */
+internal fun clipOwnsBackdrop(canvas: CanvasArtwork?, banner: Boolean, cardFollows: Boolean): Boolean =
+    canvas != null && (banner || cardFollows)
+
 /** How often Apple reads the video back. */
 internal const val APPLE_CLIP_REFRESH_MS = 42L
 
@@ -211,12 +234,34 @@ internal class AppleClipState {
      */
     var held by mutableStateOf<ClipStrip?>(null)
 
+    /** Whether any strip has been on screen since the player was made. */
+    val shown get() = current != null || previous != null
+
     /** How far the reflection, rather than the turning cover, is under the picture. */
     fun share(): Float = when {
         current != null -> if (previous != null) 1f else fade.value
         previous != null -> 1f - fade.value
         else -> 0f
     }
+}
+
+/**
+ * The last strip each clip was seen on, so a player opened again stands on its
+ * clip's colours from the first frame. It used to start on the still cover's
+ * (orange, or black under a cover that ends in black) and cut to the clip's
+ * once the video had a frame, two seconds in.
+ */
+private val ClipStripMemory = LastUsed<ClipStrip>(24)
+
+/** The [size] values used most recently, by key. */
+internal class LastUsed<T : Any>(private val size: Int) {
+    private val kept = object : LinkedHashMap<Any, T>(size, 0.75f, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<Any, T>) = this.size > this@LastUsed.size
+    }
+
+    @Synchronized fun get(key: Any?): T? = key?.let { kept[it] }
+
+    @Synchronized fun put(key: Any, value: T) { kept[key] = value }
 }
 
 /** Keeps [state] on the clip's newest frame; null [clipKey] fades it away. */
@@ -231,8 +276,29 @@ internal fun AppleClipStrips(
     heroHeight: () -> Float,
 ) {
     val stillNow by rememberUpdatedState(still)
+    // A player that opens on its clip has nothing on screen to fade from: faded,
+    // the still cover's colours showed through for the first half second.
+    val opensOnClip = remember(state) { clipKey != null }
+    // Known before the player's first frame, where the clip was seen before.
+    remember(state) {
+        ClipStripMemory.get(clipKey)?.let {
+            state.current = it
+            state.held = it
+            TransitionLog.note { "clip colour ${TransitionLog.hex(it.mean)} remembered, there from the first frame" }
+        }
+        true
+    }
     LaunchedEffect(state, clipKey, frames.takeIf { clipKey != null }) {
         fun CoroutineScope.switchTo(next: ClipStrip?) {
+            val atOnce = opensOnClip && next != null && !state.shown
+            TransitionLog.note {
+                "clip colour ${state.current?.let { TransitionLog.hex(it.mean) } ?: "none"} > " +
+                    "${next?.let { TransitionLog.hex(it.mean) } ?: "none"} " + if (atOnce) "at once" else "fades"
+            }
+            if (atOnce) {
+                state.current = next
+                return
+            }
             state.previous = state.current ?: state.previous.takeIf { next == null }
             state.current = next
             if (next == null && state.previous == null) return
@@ -247,29 +313,51 @@ internal fun AppleClipStrips(
             if (state.current != null || state.previous != null) switchTo(null)
             return@LaunchedEffect
         }
-        var first = true
-        var heldFromVideo = false
+        val known = ClipStripMemory.get(clipKey)
+        if (known != null && state.current !== known) {
+            switchTo(known)
+            state.held = known
+        }
+        var first = known == null
+        var fromVideo = false
         val setting = snapshotFlow { Triple(stillNow, playerWidth(), heroHeight()) }
         combine(frames, setting) { frame, at -> frame to at }.conflate().collect { (frame, at) ->
             val (cover, width, hero) = at
+            // The still only stands in until something of the video is known.
+            if (frame == null && (known != null || fromVideo)) return@collect
             val source = frame ?: cover ?: return@collect
             val strip = withContext(Dispatchers.Default) {
                 AppleClipStrip.build(source, width, hero, appleClipBottom(width, hero))
             } ?: return@collect
-            if (first) switchTo(strip) else state.current = strip
-            if (first || (frame != null && !heldFromVideo)) state.held = strip
-            if (frame != null) heldFromVideo = true
+            // The video's first frame fades in over what stood in for it.
+            val videoStarts = frame != null && !fromVideo
+            if (first || videoStarts) {
+                TransitionLog.note { "clip colour read from the " + if (frame != null) "video" else "still cover" }
+                switchTo(strip)
+                state.held = strip
+            } else {
+                state.current = strip
+            }
+            if (frame != null) {
+                fromVideo = true
+                ClipStripMemory.put(clipKey, strip)
+            }
             first = false
         }
     }
 }
 
-/** The reflection and the flat colour under it. */
+/**
+ * The reflection and the flat colour under it. [banner] is how far the picture
+ * is out of its square card: the card hides where the reflection would start,
+ * so behind a card the flat colour is the whole backdrop.
+ */
 @Composable
 internal fun AppleClipBackdrop(
     state: AppleClipState,
     heroHeight: () -> Float,
     alpha: () -> Float,
+    banner: () -> Float,
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier.fillMaxSize()) {
@@ -278,10 +366,13 @@ internal fun AppleClipBackdrop(
         if (shown <= 0.001f || hero < 1f) return@Canvas
         val bottom = appleClipBottom(size.width, hero)
         val current = state.current
-        state.previous?.let {
-            drawClipStrip(it, bottom, if (current != null) shown else shown * (1f - state.fade.value))
+        val reflected = banner().coerceIn(0f, 1f)
+        fun draw(strip: ClipStrip, strength: Float) {
+            if (reflected < 1f) drawRect(Color(strip.mean), alpha = strength.coerceIn(0f, 1f))
+            drawClipStrip(strip, bottom, strength * reflected)
         }
-        current?.let { drawClipStrip(it, bottom, shown * state.fade.value) }
+        state.previous?.let { draw(it, if (current != null) shown else shown * (1f - state.fade.value)) }
+        current?.let { draw(it, shown * state.fade.value) }
     }
 }
 
@@ -304,6 +395,24 @@ internal fun DrawScope.drawClipStrip(strip: ClipStrip, bottom: Float, alpha: Flo
         filterQuality = FilterQuality.Low,
     )
     half()
+    // Above the picture's mask the strip is only seen while the picture is on
+    // its way to or from its card, and its own top edge was a hard line across
+    // the screen there. It comes out of the flat colour instead.
+    val stripTop = (edge - dstSize.height).toFloat()
+    val maskTop = bottom - APPLE_CLIP_BAND.toPx()
+    if (maskTop > stripTop) {
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to Color(strip.mean),
+                1f to Color(strip.mean).copy(alpha = 0f),
+                startY = stripTop,
+                endY = maskTop,
+            ),
+            topLeft = Offset(0f, stripTop),
+            size = Size(size.width, maskTop - stripTop),
+            alpha = alpha,
+        )
+    }
     scale(1f, -1f, pivot = Offset(0f, edge.toFloat())) { half() }
     // `motion_color_gradient_overlay`: the mean, solid 40 % of the way down.
     val mean = Color(strip.mean)

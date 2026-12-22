@@ -145,6 +145,8 @@
     </plurals>
     <string name="provider_apple_player_theme">Apple Music player theme</string>
     <string name="provider_apple_player_theme_subtitle">Use Apple\'s artwork-tinted player. Off uses Appix\'s mesh and colours.</string>
+    <string name="provider_square_cover_colours">Full-screen colours in square</string>
+    <string name="provider_square_cover_colours_subtitle">The square cover gets the same background as the full-screen cover. Off uses the still cover\'s own colours.</string>
     <string name="provider_apple_page_palette">Apple Music page colours</string>
     <string name="provider_apple_page_palette_subtitle">Use Apple\'s artwork-tinted pages and meshes. Off uses Appix\'s native colours.</string>
     <string name="apple_new_tab">New</string>
@@ -514,9 +516,6 @@
     <string name="like">Like</string>
     <string name="listening_history">Listening history</string>
     <string name="lyrics_sources_order">Sources are tried in this order. Drag to reorder them. The first source with lyrics wins unless syllable lyrics are prioritized.</string>
-    <string name="paxsenix_api_key">PaxSenix API key</string>
-    <string name="paxsenix_api_key_configured">PaxSenix API key — configured</string>
-    <string name="paxsenix_api_key_missing">PaxSenix API key — optional, not configured</string>
     <string name="addon_url_description">Paste the addon’s URL — either its root or its manifest.json. Appix reads what it can search and stream, then asks it for tracks over plain HTTP.</string>
     <string name="monthly_listeners">%1$s monthly listeners</string>
     <string name="name">Name</string>
@@ -1064,20 +1063,22 @@
     <string name="favourite_songs">Favourite Songs</string>
     <string name="local_library">Local</string>
     <string name="local_all_songs">All Songs</string>
+    <string name="local_choose_folders">Choose Folders</string>
+    <plurals name="local_show_folders">
+        <item quantity="one">Show %d folder</item>
+        <item quantity="other">Show %d folders</item>
+    </plurals>
+    <string name="apple_page_missing">Apple Music does not have this page.</string>
     <string name="local_add_folders">Add Folders</string>
-    <string name="local_add_folders_hint">Choose folders on this phone that have music in them. Each one becomes a playlist that always shows every song inside it.</string>
-    <string name="local_add_n_folders">Add %1$d</string>
+    <string name="local_add_folders_hint">Only the ticked folders show in the app, each with its own card. You can change this at any time.</string>
     <string name="local_folder_scanning">Looking for folders with music…</string>
     <string name="local_no_music_folders">No folders with music were found on this phone.</string>
-    <string name="local_folder_added">Added</string>
-    <string name="local_include_subfolders">Include subfolders</string>
     <string name="local_select_all">Select All</string>
     <string name="local_folder_kind">Folder · %1$s</string>
     <string name="local_playlist_kind">Playlist · %1$s</string>
     <string name="local_remove_folder">Remove from Local</string>
     <string name="local_rename_folder">Rename</string>
     <string name="local_folder_removed">Removed “%1$s”. The files are untouched.</string>
-    <string name="local_folders_added">Added %1$d folders</string>
     <string name="local_folder_empty">No songs in this folder right now.</string>
     <string name="local_rescan">Rescan</string>
     <string name="podcasts">Podcasts</string>
@@ -1837,4 +1838,27 @@
     <string name="sound_send_pcm_dsd_warm_up_silence">Send PCM/DSD warm-up silence for USB DACs that may produce distorted audio after format or sample-rate changes</string>
     <string name="sound_set_the_usb_sample_rate_with">Set the USB sample rate with the streaming interface dropped to Alt-0 first. Enable this for USB DACs that play silence or distorted audio after a connection</string>
     <string name="sound_direct_decoder_to_output_path_no">Direct decoder-to-output path: no Equalizer, no DSP, no resampling</string>
+    <string name="sound_between_songs">Between songs</string>
+    <string name="sound_buttons_and_gestures">Buttons &amp; gestures</string>
+    <string name="sound_what_plays_next">What plays next</string>
+    <string name="sound_closing_the_app">Closing the app</string>
+    <string name="sound_skip_buttons">Skip buttons</string>
+    <string name="sound_x_seconds">%1$s seconds</string>
+    <string name="sound_your_own_1_600_seconds">Your own (1-600 seconds)</string>
+    <string name="sound_use">Use</string>
+    <string name="sound_header_lyrics">Lyrics</string>
+    <string name="sound_cover_art">Cover art</string>
+    <string name="sound_player_look">Player look</string>
+    <string name="sound_reduce_now_playing_motion">Reduce Now Playing Motion</string>
+    <string name="sound_animated_cover_in_mini_player">Animated Cover in Mini Player</string>
+    <string name="sound_theme_and_text">Theme &amp; text</string>
+    <string name="sound_motion_and_display">Motion &amp; display</string>
+    <string name="sound_graphics_preset">Graphics preset</string>
+    <string name="sound_backup_and_restore">Backup &amp; restore</string>
+    <string name="sound_music_on_this_phone">Music on this phone</string>
+    <string name="sound_header_cache">Cache</string>
+    <string name="sound_header_library">Library</string>
+    <string name="sound_hide_music">Hide music</string>
+    <string name="sound_troubleshooting">Troubleshooting</string>
+    <string name="sound_header_streaming">Streaming</string>
 </resources>

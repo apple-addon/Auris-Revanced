@@ -159,7 +159,13 @@ fun Modifier.liquidGlass(
     /** Disable for surfaces that draw their own elevation shadow. */
     outerShadow: Boolean = true,
 ): Modifier {
+    // A bar over a coloured page is a shade of that page; see [PageShadedBars].
+    // A tint the listener chose for the glass still wins.
+    val page = LocalBarPageFill.current.takeIf { it.isSpecified && !config.surfaceTintColor.isSpecified }
     if (!isGlassAllowed()) {
+        if (page != null) {
+            return this.clip(shape).background(com.music.bitchord.ui.theme.AppleCollectionScheme.barSurface(page))
+        }
         val dark = glassUsesDarkAppearance()
         val base = com.music.bitchord.ui.theme.GlassTintTokens.glassBaseColor(dark)
         val tint = config.surfaceTintColor.takeIf { it.isSpecified }
@@ -176,12 +182,16 @@ fun Modifier.liquidGlass(
     val blurPx = with(density) { blurRadiusDp.dp.toPx() } * resolutionScale
     val saturation = glassSaturation(config.vibrancy)
     val ambientColor = LocalAmbientBackgroundColor.current.value
-    val isDark = glassUsesDarkAppearance()
-    val baseSurfaceColor = com.music.bitchord.ui.theme.GlassTintTokens.glassBaseColor(isDark)
+    val isDark = if (page != null) com.music.bitchord.ui.theme.AppleCollectionScheme.takesWhiteType(page) else glassUsesDarkAppearance()
+    val pageTint = page?.let(com.music.bitchord.ui.theme.AppleCollectionScheme::barTint)
+    val pageMaterial = page?.let(com.music.bitchord.ui.theme.AppleCollectionScheme::barMaterial)
+    val baseSurfaceColor = pageTint ?: com.music.bitchord.ui.theme.GlassTintTokens.glassBaseColor(isDark)
     // A configured tint already carries the chosen opacity. Painting the base
     // beneath it made the transparency slider barely visible, especially when
     // the default tint and base were the same color.
-    val baseSurfaceOpacity = if (config.surfaceTintColor.isSpecified) 0f else if (isDark) {
+    val baseSurfaceOpacity = if (config.surfaceTintColor.isSpecified) 0f else if (pageTint != null) {
+        pageTint.alpha
+    } else if (isDark) {
         com.music.bitchord.ui.theme.GlassTintTokens.BaseSurfaceOpacityDark
     } else {
         com.music.bitchord.ui.theme.GlassTintTokens.BaseSurfaceOpacityLight
@@ -190,11 +200,13 @@ fun Modifier.liquidGlass(
     val isHeroContext = ambientColor.isSpecified && !ambientColor.isHueless()
     val tintColor = when {
         config.surfaceTintColor.isSpecified -> config.surfaceTintColor
+        pageMaterial != null -> pageMaterial
         isHeroContext -> ambientColor
         else -> com.music.bitchord.ui.theme.GlassTintTokens.neutralTintColor(isDark)
     }
     val tintOpacity = when {
         config.surfaceTintColor.isSpecified -> config.surfaceOpacity.coerceIn(0f, 1f)
+        pageMaterial != null -> 1f
         isHeroContext -> com.music.bitchord.ui.theme.GlassTintTokens.heroTintOpacity(isDark)
         else -> 1f
     }

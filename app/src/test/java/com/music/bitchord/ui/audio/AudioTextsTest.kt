@@ -73,4 +73,30 @@ class AudioTextsTest {
         assertEquals(listOf("Buffer Size"), found.map { it.title })
         assertTrue(AudioSettingsSearchIndex.search("buffer") { "x" }.any { it.title == "Buffer Size" })
     }
+
+    /** A text put into Urdu letters but left in English in the Hindi file, or the reverse, was forgotten. */
+    @Test
+    fun noTextIsTranslatedInOneLanguageOnly() {
+        val root = main.absoluteFile.parentFile!!.parentFile!!.parentFile!!
+        fun texts(folder: File, language: String): Map<String, String> {
+            val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+                .parse(File(folder, "values-$language/strings.xml")).getElementsByTagName("string")
+            return (0 until nodes.length).map { nodes.item(it) as Element }.associate { it.getAttribute("name") to it.textContent }
+        }
+        val hindi = Regex("[\\u0900-\\u097f]")
+        val urdu = Regex("[\\u0600-\\u06ff]")
+        val word = Regex("[a-z]{3}")
+        // Names and marks left as they are in Urdu.
+        val sameInUrdu = setOf("liquid_glass", "pipeline_bit_exact", "bit_depth", "hi_res_lossless")
+        listOf(File(main, "res"), File(root, "sharedUi/src/commonMain/composeResources")).forEach { folder ->
+            val hi = texts(folder, "hi")
+            val ur = texts(folder, "ur")
+            val english = hi.filter { (name, text) ->
+                word.containsMatchIn(text) && !hindi.containsMatchIn(text) && urdu.containsMatchIn(ur[name].orEmpty())
+            }.keys + ur.filter { (name, text) ->
+                word.containsMatchIn(text) && !urdu.containsMatchIn(text) && hindi.containsMatchIn(hi[name].orEmpty())
+            }.keys - sameInUrdu
+            assertEquals(folder.path, emptySet<String>(), english)
+        }
+    }
 }

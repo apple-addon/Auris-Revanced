@@ -109,6 +109,7 @@ internal class TransportFades(
 
     /** A seek in the playing song through Fade on Seek: out, jump, and in again. */
     fun seek(player: Player, positionMs: Long) {
+        com.music.bitchord.data.TransitionLog.note { "seek asked: to $positionMs, loaded to ${player.bufferedPosition}" }
         pendingSeek?.let { waiting ->
             if (waiting.player === player) {
                 waiting.positionMs = positionMs
@@ -120,7 +121,10 @@ internal class TransportFades(
             return
         }
         pendingSeek = PendingSeek(player, player.currentMediaItem, positionMs)
-        ramp(player, player.volume, 0f, SEEK_FADE_MS) {
+        // Out only as far as a click-free cut, as a skip does: the new place
+        // cannot be read until the jump, and every millisecond of fading out
+        // was one more before the listener heard it. In is the full fade.
+        ramp(player, player.volume, 0f, minOf(SEEK_FADE_MS, SKIP_CUT_MS)) {
             runPendingSeek()
             ramp(player, 0f, level(), SEEK_FADE_MS, whenPlaying = true)
         }

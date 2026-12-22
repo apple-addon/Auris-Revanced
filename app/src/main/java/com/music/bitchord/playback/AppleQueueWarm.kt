@@ -1,5 +1,10 @@
 package com.music.bitchord.playback
 
+import com.music.bitchord.data.settings.AppSettings
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+
 import com.music.bitchord.data.apple.AppleCatalogue
 import com.music.bitchord.data.apple.AppleSources
 import com.music.bitchord.data.sources.SourceRegistry
@@ -91,7 +96,36 @@ internal object AppleQueueWarm {
         val ids = found.mapNotNull { it?.ifBlank { null } }.distinct()
         if (ids.isEmpty() || ids == lastSent) return
         lastSent = ids
-        AppleCatalogue.warmQueue(baseUrl, ids)
+        AppleCatalogue.warmQueue(baseUrl, ids, SourceResolver.requestForNow().wantsAtmos)
+    }
+
+    /**
+     * Tells the addon, from the start and on every change, whether this
+     * listener plays Dolby Atmos. It used to learn that only from the first
+     * Dolby song asked for, so an album opened before then was readied in
+     * lossless and its first Dolby song took 2.1 s instead of 0.6 s
+     * (2026-12-21). An empty list readies nothing; the queue is told again in
+     * the new format at the next song change.
+     */
+    fun watchFormat() {
+        scope.launch {
+            combine(
+                AppSettings.audioQualityWifi,
+                AppSettings.audioQualityCellular,
+                AppSettings.meteredConnection,
+            ) { _, _, metered ->
+                // Offline: nothing to tell. A new network is a new address to
+                // the addon, so it is told again then too.
+                metered?.let { it to SourceResolver.requestForNow().wantsAtmos }
+            }
+                .filterNotNull()
+                .distinctUntilChanged()
+                .collect { (_, atmos) ->
+                    lastSent = emptyList()
+                    val handle = AppleSources.handle() ?: return@collect
+                    AppleCatalogue.warmQueue(handle.baseUrl, emptyList(), atmos)
+                }
+        }
     }
 
     private const val LOOKUP_AFTER_MS = 400L

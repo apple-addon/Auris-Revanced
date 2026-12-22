@@ -560,8 +560,8 @@ internal object AppleSources {
         AppleCatalogue.stations(handle.baseUrl)
 
     /** Apple's live stations — continuous streams rather than song queues. */
-    suspend fun liveStations(handle: Handle): Result<List<AppleStation>> =
-        AppleCatalogue.liveStations(handle.baseUrl)
+    suspend fun liveStations(handle: Handle, refresh: Boolean = false): Result<List<AppleStation>> =
+        AppleCatalogue.liveStations(handle.baseUrl, refresh = refresh)
 
     /** Apple's station search. */
     suspend fun searchStations(
@@ -629,8 +629,8 @@ internal object AppleSources {
      * streams from other people, with the broadcaster's own name under the
      * station's.
      */
-    suspend fun internationalStations(handle: Handle, limit: Int = 12): Result<List<RadioStation>> =
-        AppleCatalogue.internationalStations(handle.baseUrl, limit).map { rows ->
+    suspend fun internationalStations(handle: Handle, limit: Int = 12, refresh: Boolean = false): Result<List<RadioStation>> =
+        AppleCatalogue.internationalStations(handle.baseUrl, limit, refresh).map { rows ->
             rows.map { it.station() }
         }
 

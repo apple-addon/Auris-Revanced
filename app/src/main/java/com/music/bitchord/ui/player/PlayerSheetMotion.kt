@@ -156,6 +156,7 @@ class PlayerSheetMotion(
         }
         settle?.cancel()
         closing = false
+        com.music.bitchord.data.TransitionLog.open { "player opens" }
         // The page may scroll or fold while the panel travels. One open/close
         // uses one pill rect; otherwise the mini row visibly stretches.
         dock.beginPanelTravel()
@@ -188,6 +189,7 @@ class PlayerSheetMotion(
     /** Whatever asked for the player to go — back, a page opened from it — this is how it goes. */
     fun close() {
         if (!shown() || closing) return
+        com.music.bitchord.data.TransitionLog.open { "player closes" }
         closing = true
         settle?.cancel()
         dismissPull = false
@@ -209,6 +211,7 @@ class PlayerSheetMotion(
             // Only upwards starts one, and only from a closed player: a
             // downward drag on the bar has nothing to pull.
             if (delta >= 0f || shown()) return
+            com.music.bitchord.data.TransitionLog.open { "player is pulled up" }
             settle?.cancel()
             closing = false
             dock.beginPanelTravel()
@@ -237,6 +240,7 @@ class PlayerSheetMotion(
         // A flick decides on its own, either way; otherwise it is where the
         // finger left it.
         val open = if (flick) speed < 0f else held < travel / 2f
+        com.music.bitchord.data.TransitionLog.open { "player is let go and " + if (open) "opens" else "closes" }
         if (!open) {
             closing = true
         } else if (closing) {

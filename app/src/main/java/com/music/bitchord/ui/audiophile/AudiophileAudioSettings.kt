@@ -411,6 +411,12 @@ private fun AudioInfoDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        // Pop-ups never dim the page behind them (the app's rule): the
+        // window's own dim greyed the whole of Audiophiles (2026-12-22, user).
+        val dialogView = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect {
+            (dialogView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.setDimAmount(0f)
+        }
         Surface(
             modifier = Modifier
                 .fillMaxWidth()

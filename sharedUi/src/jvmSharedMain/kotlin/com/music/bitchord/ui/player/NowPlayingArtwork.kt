@@ -341,7 +341,17 @@ internal fun BoxScope.PortraitSleeve(
                     val y = rect.top.roundToInt()
                     dockFrame.portalLeft = (geometry.boxLeftPx + x).toFloat()
                     dockFrame.portalScale = 1f
-                    dockFrame.portalTop = (y - geometry.bannerTopPx).toFloat()
+                    // The box this sleeve sits in is lifted by the panel's
+                    // header lift (a draw-time translation, see the player),
+                    // and the portal draws outside the box, so it has to
+                    // carry that lift itself. Without it the cover flew in
+                    // 64dp low whenever the player opened on the queue or
+                    // the lyrics, sat over the shuffle button, and jumped up
+                    // as the flight ended (2026-12-22, user). Blended by the
+                    // flight, so the cover still starts exactly on the mini
+                    // player's.
+                    dockFrame.portalTop = (y - geometry.bannerTopPx).toFloat() -
+                        PANEL_HEADER_LIFT.toPx() * p() * dockT().coerceIn(0f, 1f)
                     placeable.place(x, y)
                 }
             }

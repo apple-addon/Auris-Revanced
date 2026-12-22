@@ -630,7 +630,13 @@ internal fun AndroidCanvasArtworkPlayer(
     val reportRendered by rememberUpdatedState(onRenderedChanged)
     // Read where the frame is handed over, so a caller that swaps its lambda
     // does not restart a capture.
-    val reportFrame by rememberUpdatedState(onFrameCaptured)
+    // A view that has drawn nothing yet reads back as plain black. Passed on, it
+    // was taken for the clip's own colour and the whole player stood on black.
+    val reportFrame by rememberUpdatedState(
+        onFrameCaptured?.let { sink -> { frame: ImageBitmap ->
+            if (frame.isBlank()) com.music.bitchord.data.TransitionLog.note { "blank clip frame ignored" } else sink(frame)
+        } },
+    )
     // Whether anyone reads frames at all. Most clips — a Home tile, a detail
     // page's header, the radio card, the landscape sleeve — are only shown,
     // and used to pay for a copy off the GPU on every fade-in and a thread of
@@ -644,6 +650,7 @@ internal fun AndroidCanvasArtworkPlayer(
     }
     LaunchedEffect(rendered, copyThread, pageAnimationActive) {
         reportRendered(rendered)
+        if (rendered) com.music.bitchord.data.TransitionLog.note { "clip on screen" }
         if (!rendered || copyThread == null || !pageAnimationActive) return@LaunchedEffect
         // Let the surface actually paint the frame that just triggered this
         // before reading it back — grabbing it the instant the callback fires
@@ -1141,6 +1148,15 @@ private suspend fun TextureView.captureLiveFrame(
     return bitmap
 }
 
+private fun ImageBitmap.isBlank(): Boolean {
+    val pixels = IntArray(width * height)
+    readPixels(pixels)
+    return isBlankFrame(pixels)
+}
+
+/** Nothing drawn: every pixel black to the last bit, which no decoded picture is. */
+internal fun isBlankFrame(pixels: IntArray): Boolean = pixels.all { it and 0xFFFFFF == 0 }
+
 /**
  * Big enough that averaging it is stable, small enough that reading it back off
  * the GPU is not an event. Every consumer reduces this to a handful of colours.
@@ -1525,6 +1541,9 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
     }
     val holeKey = remember { Any() }
     val surface = remember { arrayOfNulls<android.view.SurfaceView>(1) }
+    // The surface went while the window was still visible, and the player
+    // was not told: see the surface callback below.
+    val lostSurface = remember { booleanArrayOf(false) }
     val placed = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     val measure = remember {
         {
@@ -1581,6 +1600,18 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
                 // the player is released a little later.
                 view.holder.addCallback(object : android.view.SurfaceHolder.Callback {
                     override fun surfaceCreated(holder: android.view.SurfaceHolder) {
+                        // A surface lost while the window still counted as
+                        // visible (to Recents, or the screen going off) was
+                        // never taken back, and the holder hands back the
+                        // same Surface object: the player took it for the
+                        // one it already had, kept drawing into the dead
+                        // one, and the tile stayed black until it was
+                        // scrolled away and back (2026-12-22, user). Taken
+                        // back here first, so the new surface is new to it.
+                        if (lostSurface[0]) {
+                            lostSurface[0] = false
+                            player.clearVideoSurface(holder.surface)
+                        }
                         player.setVideoSurface(holder.surface)
                     }
 
@@ -1601,7 +1632,16 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
                         // that is the case not to wait in.
                         if (view.windowVisibility != android.view.View.VISIBLE) {
                             player.clearVideoSurface(holder.surface)
+                        } else {
+                            // Not taken back now (that is the wait not to
+                            // pay), so it is taken back when a surface
+                            // comes again: see surfaceCreated.
+                            lostSurface[0] = true
                         }
+                        // The surface it comes back to is empty: the still
+                        // shows until a frame is in it. Left on, the tile
+                        // was a black square on every return to the app.
+                        shown = false
                     }
                 })
             }

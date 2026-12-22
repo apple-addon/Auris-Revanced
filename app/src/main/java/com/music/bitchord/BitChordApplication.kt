@@ -70,6 +70,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         // crash report with a stack in it is the difference between a bug that
         // can be fixed and one that can only be guessed at; see [CrashLog].
         CrashLog.install(this)
+        // Debug builds say where a slow request's time went; see [NetTiming].
+        com.music.bitchord.data.NetTiming.enabled = BuildConfig.DEBUG
+        com.music.bitchord.playback.AppleQueueWarm.watchFormat()
         // New releases download and install themselves while the app is idle.
         com.music.bitchord.data.AutoUpdater.start(this)
         // Where Radio's and New's last pages are kept for the next launch's
@@ -174,6 +177,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         LyricsTranslation.cacheDir = cacheDir
         // The only lyrics source that uses the listener's own Apple account.
         // The addon holds the token; the shared repository gets a fetcher.
+        LyricsRepository.isAppleSong = AppleLyricsProvider::owns
         LyricsRepository.appleProvider = { videoId, title, artist -> AppleLyricsProvider.lyrics(videoId, title, artist) }
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
@@ -311,6 +315,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         // What's already saved to Downloads, so the song menu can say so
         // without a media-store query per row.
         Downloads.init(this)
+        com.music.bitchord.data.canvas.AppleArtistArtRepository.init(this)
         // A playlist downloaded whole is a promise about a moving thing: the
         // songs added to it since are downloaded too. See
         // [DownloadedPlaylistSync] — it throttles itself and never runs

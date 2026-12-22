@@ -9,10 +9,7 @@ import com.music.bitchord.data.lyrics.LyricWord
 import com.music.bitchord.data.lyrics.LyricsSource
 import com.music.bitchord.data.lyrics.ProviderLyrics
 import com.music.bitchord.data.lyrics.PaxSenix
-import com.music.bitchord.data.lyrics.normalizePaxSenixApiKey
 import com.music.bitchord.data.lyrics.toEnhancedLrc
-import com.music.bitchord.data.lyrics.youtubeStrings
-import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,51 +17,19 @@ import org.junit.Test
 class ProviderLyricsTest {
 
     @Test
-    fun `the imported providers are exposed`() {
-        assertEquals(18, LyricsSource.entries.size)
-        assertTrue(LyricsSource.offered.containsAll(listOf(
-            LyricsSource.BETTER_LYRICS_PORTATO,
-            LyricsSource.PAXSENIX_SPOTIFY,
-            LyricsSource.PAXSENIX_MUSIXMATCH,
-            LyricsSource.YOUTUBE_TRANSCRIPT,
-            LyricsSource.YOUTUBE_MUSIC,
-        )))
-    }
-
-    @Test
-    fun `hidden providers are kept but never offered`() {
-        assertTrue(LyricsSource.entries.containsAll(listOf(LyricsSource.SIMP_MUSIC, LyricsSource.MEGALOBIZ)))
-        assertTrue(LyricsSource.offered.none { it.hidden })
-        assertEquals(LyricsSource.APPLE_MUSIC, LyricsSource.offered.first())
-    }
-
-    @Test
-    fun `a saved order drops hidden sources and puts a new first source on top`() {
-        // What a previous build saved: every source it had, LRCLIB dragged to
-        // the top, and the two now-hidden ones still in it. Missing sources
-        // are slotted in beside the one they were declared behind rather than
-        // wherever the old list happened to be.
-        val saved = listOf(LyricsSource.LRCLIB) +
-            (LyricsSource.entries - LyricsSource.APPLE_MUSIC - LyricsSource.LRC_RED -
-                LyricsSource.LRCLIB)
-        val ordered = LyricsSource.ordered(saved)
+    fun `Apple and the three that work best are all there is`() {
         assertEquals(
-            listOf(
-                LyricsSource.APPLE_MUSIC,
-                LyricsSource.LRC_RED,
-                LyricsSource.LRCLIB,
-                LyricsSource.BINI_LYRICS,
-            ),
-            ordered.take(4),
+            listOf(LyricsSource.APPLE_MUSIC, LyricsSource.LRC_RED, LyricsSource.PAXSENIX, LyricsSource.LRCLIB),
+            LyricsSource.offered,
         )
-        assertEquals(LyricsSource.offered.toSet(), ordered.toSet())
-        assertEquals(ordered.size, ordered.distinct().size)
     }
 
     @Test
-    fun `a new source lands right after its declared neighbour`() {
-        val saved = LyricsSource.offered - LyricsSource.BETTER_LYRICS_PORTATO
-        assertEquals(LyricsSource.offered, LyricsSource.ordered(saved))
+    fun `a saved order keeps its own order and gains what it lacks beside its neighbour`() {
+        assertEquals(
+            listOf(LyricsSource.APPLE_MUSIC, LyricsSource.LRC_RED, LyricsSource.LRCLIB, LyricsSource.PAXSENIX),
+            LyricsSource.ordered(listOf(LyricsSource.LRCLIB, LyricsSource.PAXSENIX)),
+        )
     }
 
     @Test
@@ -114,57 +79,6 @@ class ProviderLyricsTest {
         assertEquals("sing along", lines.first().text)
         assertEquals(1_400L, lines.first().words[1].startMs)
         assertEquals(2_200L, lines.first().words[1].endMs)
-    }
-
-    @Test
-    fun `PaxSenix accepts bare and bearer-prefixed API keys`() {
-        assertEquals("secret", normalizePaxSenixApiKey(" secret "))
-        assertEquals("secret", normalizePaxSenixApiKey("Bearer secret"))
-        assertEquals("secret", normalizePaxSenixApiKey("bearer   secret "))
-    }
-
-    @Test
-    fun `PaxSenix general fallback selects one candidate instead of repeating all`() {
-        val raw = """
-            {"lyrics":[
-              {"id":"wrong","trackName":"Out of Touch","artistName":"Other","duration":201,
-               "syncedLyrics":"[00:01.00]wrong line\n[00:02.00]wrong again"},
-              {"id":"right","trackName":"Out of Time","artistName":"The Weeknd","duration":201,
-               "syncedLyrics":"[00:01.00]first line\n[00:02.00]second line"},
-              {"id":"duplicate","trackName":"Out of Time (Remix)","artistName":"The Weeknd","duration":240,
-               "syncedLyrics":"[00:01.00]first line\n[00:02.00]second line"}
-            ]}
-        """.trimIndent()
-
-        val lines = PaxSenix.parseLrcGet(raw, "Out of Time", "The Weeknd", 201_000L)!!
-            .filterNot { it.isGap }
-        assertEquals(listOf("first line", "second line"), lines.map { it.text })
-        assertEquals(listOf(1_000L, 2_000L), lines.map { it.timeMs })
-    }
-
-    @Test
-    fun `PaxSenix general fallback treats string array entries as separate LRC documents`() {
-        val raw = """
-            {"lyrics":[
-              "[00:01.00]wrong first\n[00:40.00]wrong last",
-              "[00:01.00]right first\n[03:19.00]right last",
-              "[00:01.00]right first\n[03:19.00]right last"
-            ]}
-        """.trimIndent()
-
-        val lines = PaxSenix.parseLrcGet(raw, "Song", "Artist", 200_000L)!!
-            .filterNot { it.isGap }
-        assertEquals(listOf("right first", "right last"), lines.map { it.text })
-        assertEquals(listOf(1_000L, 199_000L), lines.map { it.timeMs })
-    }
-
-    @Test
-    fun `YouTube nested text objects are traversed without crashing`() {
-        val response = Json.parseToJsonElement(
-            """{"text":{"runs":[{"text":"Lyrics"}]}}"""
-        )
-
-        assertEquals(listOf("Lyrics"), response.youtubeStrings())
     }
 
     // ---- Syllables, provider by provider -------------------------------------

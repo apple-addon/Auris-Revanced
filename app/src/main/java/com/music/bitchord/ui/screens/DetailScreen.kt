@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.recordHeaderPicture
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.music.bitchord.data.apple.LATEST_RELEASE_VIEW
@@ -206,6 +207,7 @@ import com.music.bitchord.ui.theme.onArtworkPage
 import com.music.bitchord.ui.theme.withAppleArtistPage
 import com.music.bitchord.ui.theme.withAppleInk
 import com.music.bitchord.ui.theme.withApplePageBackground
+import com.music.bitchord.ui.theme.fillFlipsType
 import kotlin.math.roundToInt
 import java.util.Locale
 import java.time.Duration
@@ -219,7 +221,7 @@ private const val SONGS_PER_COLUMN = 4
 private const val ARTIST_ROW_MAX_ITEMS = 5
 
 /** The artist photo, very slightly taller than it is wide. */
-private const val ARTIST_PHOTO_RATIO = 0.95f
+private const val ARTIST_PHOTO_RATIO = 1f
 
 /** A release's sleeve, given a little more height than the artist photo. */
 private const val SLEEVE_RATIO = 0.92f
@@ -521,15 +523,30 @@ fun DetailScreen(
     // Apple Music's hero photo and title logo for this artist, found by name.
     // Null until (and unless) it arrives; the YouTube header stands in meanwhile.
     var appleArt by remember(page.browseId) {
-        mutableStateOf(if (isArtist) AppleArtistArtRepository.cached(page.title) else null)
+        mutableStateOf(if (isArtist) AppleArtistArtRepository.cached(page.title, page.browseId) else null)
     }
+    // The page's own answer brings the header with it, before Apple's web page does.
+    if (isArtist) {
+        LaunchedEffect(page.browseId, page.title) {
+            AppleArtistArtRepository.updates.collect {
+                AppleArtistArtRepository.cached(page.title, page.browseId)?.let { appleArt = it }
+            }
+        }
+    }
+    // Until the answer is in, the page's colour is not known: counted as known,
+    // a white page was kept as this artist's own colour and shown next time.
+    var artistArtAsked by remember(page.browseId) { mutableStateOf(false) }
     // Opened from a track, the title is the whole credit ("A, B & C") until the
     // page loads and swaps in the one artist's name. Searching a credit finds
     // nobody, so a title that reads as several artists waits for that swap; any
     // other name starts the moment the page opens.
     val nameSettled = !page.title.looksLikeCredit() || page.songs !is UiState.Loading
     LaunchedEffect(page.browseId, page.title, nameSettled) {
-        if (isArtist && nameSettled) appleArt = AppleArtistArtRepository.artFor(page.title) ?: appleArt
+        // Apple's id names the artist by itself; only a name has to settle first.
+        if (isArtist && (nameSettled || page.appleCatalogue)) {
+            appleArt = AppleArtistArtRepository.artFor(page.title, page.browseId) ?: appleArt
+            artistArtAsked = true
+        }
     }
     // Spotify publishes listeners only on the artist page, not in its API.
     // Fetched in the background so a miss costs the page nothing.
@@ -563,7 +580,9 @@ fun DetailScreen(
     // Light mode's fill is made from the artwork's own colour, dark mode's is
     // the addon's finished one: each waits for the colour it will use.
     val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val awaitingAppleWash = applePagePalette &&
+    val awaitingAppleWash = applePagePalette && page.appleCatalogue && isArtist &&
+        appleArt == null && !artistArtAsked ||
+        applePagePalette &&
         page.appleCatalogue &&
         (if (darkTheme) page.pageBackgroundColor else page.artworkBgColor).isNullOrBlank() &&
         // Apple has no colour for this cover, so there is none to wait for.
@@ -597,7 +616,7 @@ fun DetailScreen(
     // new still eases in, slowly enough to read as the page warming up rather
     // than switching.
     val colourContext = androidx.compose.ui.platform.LocalContext.current
-    val colourKey = if (darkTheme) page.browseId else "light:${page.browseId}"
+    val colourKey = com.music.bitchord.ui.components.PagePalettes.colourKey(page.browseId, darkTheme)
     val remembered = remember(colourKey) {
         com.music.bitchord.ui.components.PageColourMemory.get(colourContext, colourKey)
             ?.takeIf { applePagePalette }
@@ -617,8 +636,24 @@ fun DetailScreen(
     val washAnim = remember(page.browseId) {
         androidx.compose.animation.Animatable(remembered?.second ?: shownWash)
     }
-    LaunchedEffect(shownBackground) { backgroundAnim.animateTo(shownBackground, colourFade) }
-    LaunchedEffect(shownWash) { washAnim.animateTo(shownWash, colourFade) }
+    // Type changes colour at once. A fill that has to cross from one that takes
+    // black type to one that takes white (a dark page over the light theme) is
+    // set at once too: faded, white type stood on a white page until it was done.
+    LaunchedEffect(shownBackground) {
+        if (fillFlipsType(backgroundAnim.value, shownBackground)) backgroundAnim.snapTo(shownBackground)
+        else backgroundAnim.animateTo(shownBackground, colourFade)
+    }
+    LaunchedEffect(colourSettled) {
+        if (colourSettled) com.music.bitchord.data.TransitionLog.note { "page content is in" }
+    }
+    LaunchedEffect(shownWash) {
+        if (washAnim.value != shownWash) com.music.bitchord.data.TransitionLog.note {
+            "page colour ${com.music.bitchord.data.TransitionLog.hex(washAnim.value.toArgb())} > ${com.music.bitchord.data.TransitionLog.hex(shownWash.toArgb())} " +
+                if (fillFlipsType(washAnim.value, shownWash)) "at once" else "fades"
+        }
+        if (fillFlipsType(washAnim.value, shownWash)) washAnim.snapTo(shownWash)
+        else washAnim.animateTo(shownWash, colourFade)
+    }
     LaunchedEffect(colourKey, colourSettled, targetPalette.background, targetPalette.wash) {
         if (colourSettled && applePagePalette) {
             com.music.bitchord.ui.components.PageColourMemory.put(
@@ -633,8 +668,21 @@ fun DetailScreen(
             com.music.bitchord.ui.components.PagePalettes.liveFill[page.browseId] = it
         }
     }
-    val pageBackground = backgroundAnim.value
-    val pageWash = washAnim.value
+    // A fill that is about to be set at once is set in this very frame: the
+    // type has already turned, and for a frame it stood white on white.
+    val pageBackground = if (fillFlipsType(backgroundAnim.value, shownBackground)) shownBackground else backgroundAnim.value
+    val pageWash = if (fillFlipsType(washAnim.value, shownWash)) shownWash else washAnim.value
+    // What a page turning from light to dark fades out of, over everything on
+    // it, so a new page comes up out of the empty one instead of snapping in.
+    val veil = remember(page.browseId, shownWash) {
+        washAnim.value.takeIf { fillFlipsType(it, shownWash) }?.let { it to androidx.compose.animation.core.Animatable(1f) }
+    }
+    LaunchedEffect(veil) { veil?.second?.animateTo(0f, androidx.compose.animation.core.tween(PAGE_VEIL_MS)) }
+    @Suppress("NAME_SHADOWING")
+    val modifier = modifier.drawWithContent {
+        drawContent()
+        veil?.let { (colour, alpha) -> if (alpha.value > 0f) drawRect(colour, alpha = alpha.value) }
+    }
     // While the page wears its remembered fill, so does its type.
     val inked = if (!darkTheme && !colourSettled && remembered != null && page.appleCatalogue) {
         targetPalette.withAppleInk(shownWash)
@@ -654,6 +702,13 @@ fun DetailScreen(
         val open = com.music.bitchord.ui.components.PagePalettes.darkUnderBar
         if (darkUnderBar) open[page.browseId] = true
         onDispose { open.remove(page.browseId) }
+    }
+    // The bars floating over a page in a colour of its own take a shade of it.
+    val barFill = shownWash.takeIf { applePagePalette && !isAppleEditorial && it != appScheme.background }
+    androidx.compose.runtime.SideEffect {
+        val said = barFill ?: androidx.compose.ui.graphics.Color.Unspecified
+        val fills = com.music.bitchord.ui.components.PagePalettes.barFill
+        if (fills[colourKey] != said) fills[colourKey] = said
     }
     // What the page is actually filled with (an Apple release page is the
     // flat wash), for a sheet raised from this page's own ⋯ to wear.
@@ -707,6 +762,7 @@ fun DetailScreen(
     // list. When no filter is active, matches contains the full running order
     // and plays the complete release/playlist from the tapped position.
     val queue = remember(matches) { matches.map { it.value } }
+    val opening = firstFramesOf(matches.isNotEmpty(), listState)
     ArrangePageEffects(page.browseId)
     val arranging = Arranging.on(page.browseId)
     val arrangeDrag = rememberArrangeDrag(listState, arranging)
@@ -931,8 +987,13 @@ fun DetailScreen(
                     // the glass bar — the image is the top of the page, not a card on it.
                     contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
                 ) {
+            // A page Apple does not have, or that could not be loaded, with no
+            // name of its own: the message is the page, not a Play button over it.
+            val nothingHere = page.songs is UiState.Error && page.title.isBlank()
             item(key = "header") {
-                if (isAppleEditorial) {
+                if (nothingHere) {
+                    Spacer(Modifier.height(artHeight * 0.6f))
+                } else if (isAppleEditorial) {
                     EditorialGenreHeader(
                         title = page.title,
                         heroes = page.editorialHeroes,
@@ -1235,7 +1296,7 @@ fun DetailScreen(
                     if (arranging != null && arrangeDrag != null) arrangeRows(arranging, arrangeDrag) { row ->
                         ArrangedSongRow(row as Song, page, palette, downloadedTint)
                     } else itemsIndexed(
-                        items = matches,
+                        items = if (opening) matches.take(OPENING_ROWS) else matches,
                         key = { _, entry -> "${entry.index}_${entry.value.videoId}" },
                         contentType = { _, _ -> LazyContent.SONG_ROW },
                     ) { position, entry ->
@@ -2245,6 +2306,7 @@ private fun AppleLibraryShelfCategory(
             )
         }
     }
+    val opening = firstFramesOf(items.isNotEmpty(), listState)
     val posterGrid = collection in setOf(
         "movies", "documentaries", "concerts",
         "tv-shows", "tv-and-movies", "tv_and_movies",
@@ -2340,7 +2402,11 @@ private fun AppleLibraryShelfCategory(
                     // first row's divider.
                     item(key = "apple-library-category:list-top") { Spacer(Modifier.height(22.dp)) }
                     itemsIndexed(
-                        items = if (arranging != null) items.filter(pinnedLocal) else items,
+                        items = when {
+                            arranging != null -> items.filter(pinnedLocal)
+                            opening -> items.take(OPENING_ROWS)
+                            else -> items
+                        },
                         key = { index, item ->
                             "apple-library-category:row:$index:${item.browseId ?: item.videoId ?: item.title}"
                         },
@@ -3702,8 +3768,18 @@ private fun PageBackground(
     // slow phone warm while the user reads a track list.
     val density = LocalDensity.current
     val artHeightPx = with(density) { artHeight.toPx() }
-    val headerVisible by remember(artHeightPx) {
-        derivedStateOf { listState.headerTop(artHeightPx) + artHeightPx > 0f }
+    // An artist's picture runs on under the name and the buttons as its own
+    // reflection, as in Apple Music. Any other page ends in a plain fade.
+    val reflected = page.type == BrowseType.ARTIST && !reduceDynamicBlur &&
+        com.music.bitchord.ui.components.headerReflectionSupported
+    val headerEndPx = if (reflected) {
+        artHeightPx * com.music.bitchord.ui.components.HeaderReflectionGeometry.SOLID
+    } else {
+        artHeightPx
+    }
+    val picture = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val headerVisible by remember(artHeightPx, headerEndPx) {
+        derivedStateOf { listState.headerTop(artHeightPx) + headerEndPx > 0f }
     }
 
     Box(modifier.clipToBounds()) {
@@ -3711,9 +3787,29 @@ private fun PageBackground(
             Modifier
                 .fillMaxWidth()
                 .height(artHeight)
-                .offset { IntOffset(0, listState.headerTop(artHeight.toPx()).roundToInt()) },
+                .offset { IntOffset(0, listState.headerTop(artHeight.toPx()).roundToInt()) }
+                .then(if (reflected) Modifier.recordHeaderPicture(picture) else Modifier),
         ) {
             val before = settledArt?.takeIf { it != art }
+            // A page nobody opened before: a small copy of the picture, a
+            // twentieth of the bytes, stands there while the full one loads.
+            val quick = remember(art) { headerPreview(art) }.takeIf { before == null && settledArt != art }
+            if (before == null) {
+                // An artist's empty header is the page itself: a lighter block
+                // here ended in a hard edge where its reflection begins.
+                Box(Modifier.matchParentSize().background(if (reflected) palette.wash else palette.elevated))
+            }
+            if (quick != null) {
+                AsyncImage(
+                    model = quick,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    onState = {
+                        if (it is AsyncImagePainter.State.Success) com.music.bitchord.data.TransitionLog.note { "header preview in, from ${it.result.dataSource}" }
+                    },
+                    modifier = Modifier.matchParentSize().graphicsLayer { alpha = arrival },
+                )
+            }
             if (before != null) {
                 AsyncImage(
                     model = before,
@@ -3734,12 +3830,12 @@ private fun PageBackground(
                 onState = {
                     if (it is AsyncImagePainter.State.Success) {
                         artworkArrivalDrawn(page.browseId)
+                        com.music.bitchord.data.TransitionLog.note { "header picture in, from ${it.result.dataSource}" }
                         settledArt = art
                     }
                 },
                 modifier = Modifier
                     .matchParentSize()
-                    .then(if (before == null) Modifier.background(palette.elevated) else Modifier)
                     .artworkArrival(page.browseId, corner = 0.dp, wash = palette.wash)
                     // The arrival: a hair of overshoot that settles, and the
                     // opacity with it. Drawn rather than composed, so nothing
@@ -3768,7 +3864,7 @@ private fun PageBackground(
             // picture loses its detail before it loses its colour — a merge
             // rather than a fade to a flat tint. The same request as the sharp
             // copy, so it is a memory-cache hit and lands on the same frame.
-            if (softenFoot) {
+            if (softenFoot && !reflected) {
                 AsyncImage(
                     model = settledArt ?: art,
                     contentDescription = null,
@@ -3798,7 +3894,7 @@ private fun PageBackground(
             // left where the artwork stops. Eased rather than run straight: a
             // gradient that changes slope at a stop shows a line at that stop,
             // however close the colours either side of it are.
-            Box(
+            if (!reflected) Box(
                 Modifier
                     .matchParentSize()
                     .background(
@@ -3811,6 +3907,42 @@ private fun PageBackground(
                         ),
                     ),
             )
+        }
+        // The reflection reaches past the picture, so it has a layer of its own
+        // that travels with it. The page's colour comes in over both.
+        if (reflected) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(with(density) { headerEndPx.toDp() })
+                    .offset { IntOffset(0, listState.headerTop(artHeight.toPx()).roundToInt()) },
+            ) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    Box(Modifier.matchParentSize().layout { measurable, constraints ->
+                        val width = constraints.maxWidth
+                        val from = com.music.bitchord.ui.components.HeaderReflectionGeometry
+                            .top(width.toFloat(), artHeightPx).roundToInt()
+                        val shown = measurable.measure(
+                            Constraints.fixed(width, (constraints.maxHeight - from).coerceAtLeast(0)),
+                        )
+                        layout(width, constraints.maxHeight) { shown.place(0, from) }
+                    }) {
+                        com.music.bitchord.ui.components.HeaderReflection(picture, artHeightPx, Modifier.matchParentSize())
+                    }
+                }
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                1f to palette.wash,
+                                startY = artHeightPx * com.music.bitchord.ui.components.HeaderReflectionGeometry.FADE_FROM,
+                                endY = headerEndPx,
+                            ),
+                        ),
+                )
+            }
         }
     }
 }
@@ -3856,7 +3988,7 @@ private fun ActionRow(
     /** The artist header's subscribe state, or null where it isn't offered. */
     subscription: SubscriptionState? = null,
     onToggleSubscription: (() -> Unit)? = null,
-    /** Apple's fill for the Play circle; null leaves it white. */
+    /** Apple's fill for the Play circle; null gives it the page's type colour: white, or black on a page still in the light theme. */
     playColor: Color? = null,
 ) {
     Row(
@@ -3881,7 +4013,7 @@ private fun ActionRow(
             iconOnly = true,
             size = ARTIST_PLAY_BUTTON,
             iconScale = ARTIST_PLAY_ICON_SCALE,
-            containerColor = playColor ?: Color.White,
+            containerColor = playColor ?: palette.onBackground.copy(alpha = 1f),
             cutout = true,
         )
 
@@ -4020,8 +4152,8 @@ private fun CircleIconButton(
                 if (lightFill) {
                     Modifier
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
-                        .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
+                        .background(palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
+                        .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
                 } else {
                     Modifier.lightweightLiquidGlass(
                         shape = CircleShape,
@@ -4524,8 +4656,8 @@ private fun TopReleaseCard(
             // A light veil rather than the dark glass: Apple's containers read
             // slightly white against the page, and a dark panel reads as a hole.
             .clip(shape)
-            .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), shape)
-            .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), shape)
+            .background(palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), shape)
+            .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), shape)
             .clip(shape)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .padding(16.dp),
@@ -4537,7 +4669,7 @@ private fun TopReleaseCard(
             modifier = Modifier
                 .size(88.dp)
                 .clip(coverShape)
-                .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_COVER_EDGE_ALPHA), coverShape)
+                .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_COVER_EDGE_ALPHA), coverShape)
                 .background(palette.elevated),
         )
         Spacer(Modifier.width(14.dp))
@@ -4571,8 +4703,8 @@ private fun TopReleaseCard(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
-                    .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
+                    .background(palette.onBackground.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
+                    .border(1.dp, palette.onBackground.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
                     .clickable {
                         haptics.play(if (saved) Haptic.ToggleOff else Haptic.ToggleOn)
                         onToggleSaved()
@@ -4980,6 +5112,7 @@ private fun HeaderClip(
     }
 }
 
+
 /** The list clips' size rule (ApplePageHeader.listClipPx), so renditions match. */
 private fun headerClipPx(px: Int): Int = (px * 5 / 4).coerceIn(360, 1080)
 
@@ -5014,3 +5147,44 @@ private fun ArrangedSongRow(song: Song, page: DetailPage, palette: ArtworkPalett
 private fun writtenOut(date: String): String = runCatching {
     java.time.LocalDate.parse(date.take(10)).format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.getDefault()))
 }.getOrDefault(date.take(10))
+
+/** How long a page takes to come up out of the empty one it opened as. */
+private const val PAGE_VEIL_MS = 220
+
+private val HEADER_SIZE = Regex("""/(\d+)x(\d+)([a-zA-Z.-]*\.(?:jpg|jpeg|png|webp))$""")
+
+/** The same Apple picture 320 px wide, or null when it is not Apple's or is small already. */
+internal fun headerPreview(url: String?): String? {
+    if (url == null || !url.contains("mzstatic.com")) return null
+    val size = HEADER_SIZE.find(url) ?: return null
+    val (w, h, rest) = size.destructured
+    val width = w.toInt()
+    if (width <= 640) return null
+    return url.substring(0, size.range.first) + "/320x${(h.toInt() * 320 / width).coerceAtLeast(1)}$rest"
+}
+
+/** The rows a page draws in the frames it is only just sliding in on. */
+private const val OPENING_ROWS = 4
+
+/**
+ * True for the first frames a list has something to show.
+ *
+ * Every row on the screen used to be built in the one frame the page started to
+ * move in, which held that frame for 30 to 50 ms. The rows below the fourth come
+ * two frames later, while the page is still almost entirely off the screen. A
+ * list that opens scrolled down, as on the way back to it, gets them all at once.
+ */
+@Composable
+internal fun firstFramesOf(
+    ready: Boolean,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+): Boolean {
+    var opening by remember(ready) {
+        mutableStateOf(listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0)
+    }
+    LaunchedEffect(ready) {
+        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
+        opening = false
+    }
+    return opening
+}

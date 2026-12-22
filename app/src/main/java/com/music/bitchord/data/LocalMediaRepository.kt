@@ -144,7 +144,6 @@ object LocalMediaRepository {
                     val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
                     val dateAddedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
                     val dateModifiedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
-                    val albumArtBaseUri = Uri.parse("content://media/external/audio/albumart")
 
                     while (cursor.moveToNext()) {
                         val id = cursor.getLong(idCol)
@@ -153,11 +152,8 @@ object LocalMediaRepository {
                         val albumId = cursor.getLong(albumIdCol)
                         val tags = ScannedTags(
                             albumName = cursor.getString(albumCol).cleanTag(),
-                            artworkUrl = if (albumId > 0) {
-                                ContentUris.withAppendedId(albumArtBaseUri, albumId).toString()
-                            } else {
-                                null
-                            },
+                            // The file's own picture, not its album's: see [trackArtUri].
+                            artworkUrl = trackArtUri(id),
                             dateAddedSeconds = cursor.getLong(dateAddedCol),
                             dateModifiedSeconds = cursor.getLong(dateModifiedCol),
                         )
@@ -231,7 +227,10 @@ object LocalMediaRepository {
      * the last result instead of walking every audio row on the device again.
      */
     suspend fun getLocalMusic(context: Context): List<Song> =
-        getLocalMusicPage(context, Int.MAX_VALUE, 0)
+        LocalFolderPlaylists.shown(getAllLocalMusic(context)) { "$it/".contains("/${DownloadStore.FOLDER}/") }
+
+    /** [getLocalMusic] with the folders the listener left out, for the folder picker. */
+    suspend fun getAllLocalMusic(context: Context): List<Song> = getLocalMusicPage(context, Int.MAX_VALUE, 0)
 
     /**
      * A page of local music, in the same order [getLocalMusic] returns.
@@ -396,7 +395,6 @@ object LocalMediaRepository {
                 val dateAddedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
                 val dateModifiedCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_MODIFIED)
 
-                val albumArtBaseUri = Uri.parse("content://media/external/audio/albumart")
 
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idCol)
@@ -417,7 +415,8 @@ object LocalMediaRepository {
                         ?: "Track $id"
                     val artist = rawArtist.takeUnless { it.isNullOrBlank() || it == "<unknown>" } ?: "Unknown Artist"
                     val albumName = rawAlbum.takeUnless { it.isNullOrBlank() || it == "<unknown>" }
-                    val artworkUrl = if (albumId > 0) ContentUris.withAppendedId(albumArtBaseUri, albumId).toString() else null
+                    // The file's own picture, not its album's: see [trackArtUri].
+                    val artworkUrl = trackArtUri(id)
                     val durationText = durationMs.takeIf { it > 0 }?.let(::formatDuration)
 
                     songs.add(
@@ -592,3 +591,17 @@ object LocalMediaRepository {
         return String.format(Locale.ROOT, "%d:%02d", minutes, secs)
     }
 }
+
+/**
+ * A local song's cover: the picture inside that file (or the cover image in
+ * its folder, which the system falls back to), asked for by the song's own id.
+ *
+ * Not `audio/albumart/<album id>`. The system groups songs into an album by
+ * their album tag and folder, and gives the whole album one picture, taken
+ * from whichever of its files it read first. Songs with a missing or shared
+ * album tag in one folder all landed in one "album", so one song's cover was
+ * shown on all of them (2026-12-22: Kai Po Che's on AZUL and Naal Nachna,
+ * which carry pictures of their own).
+ */
+internal fun trackArtUri(mediaId: Long): String? =
+    if (mediaId > 0) "content://media/external/audio/media/$mediaId/albumart" else null

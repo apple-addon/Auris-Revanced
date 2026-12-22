@@ -26,6 +26,7 @@ import java.util.Locale
  * [background] and [accent] are Apple's own colours for the photograph (as
  * ARGB), so the page can be tinted without decoding the image to find them.
  */
+@kotlinx.serialization.Serializable
 data class AppleArtistArt(
     val heroUrl: String,
     val logoUrl: String?,
@@ -63,7 +64,89 @@ object AppleArtistArtRepository {
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
             "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
-    private class Entry(val art: AppleArtistArt?)
+    private const val PREFS = "artist_art"
+    private const val KEPT_ON_DEVICE = 200
+    private const val FRESH_MS = 3 * 24 * 60 * 60 * 1000L
+
+    private class Entry(val art: AppleArtistArt?, val at: Long = System.currentTimeMillis()) {
+        val fresh get() = System.currentTimeMillis() - at in 0..FRESH_MS
+    }
+
+    private var prefs: android.content.SharedPreferences? = null
+
+    /** Artists seen before open in their own picture and colours, also after a restart. */
+    fun init(context: android.content.Context) {
+        prefs = context.applicationContext.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+    }
+
+    /** What an artist is kept under: Apple's id where the page has one, else the name. */
+    internal fun keyFor(artistName: String, browseId: String?): String =
+        appleId(browseId)?.let { "id:$it" } ?: artistName.normalized()
+
+    internal fun appleId(browseId: String?): String? = browseId
+        ?.takeIf { it.startsWith(com.music.bitchord.data.apple.AppleSources.ARTIST_PREFIX) }
+        ?.removePrefix(com.music.bitchord.data.apple.AppleSources.ARTIST_PREFIX)
+        ?.takeIf { id -> id.isNotEmpty() && id.all { it.isDigit() } }
+
+    /**
+     * The header that came with the artist's own page. It is there with the
+     * songs, seconds before Apple's web page; that is still read once after it,
+     * for the Play button's colour, which only it has.
+     */
+    fun offer(browseId: String, header: com.music.bitchord.data.apple.AppleArtistHeader) {
+        val key = "id:" + (appleId(browseId) ?: return)
+        if (known(key) != null) return
+        keep(key, Entry(fromPage(header) ?: return, at = 0))
+        com.music.bitchord.data.TransitionLog.note { "artist header: came with the page" }
+        _updates.value++
+    }
+
+    internal fun fromPage(header: com.music.bitchord.data.apple.AppleArtistHeader): AppleArtistArt? {
+        if (header.width <= 0 || header.height <= 0) return null
+        val background = header.background.toArgb() ?: return null
+        val logo = header.logo?.takeIf { header.logoWidth > 0 && header.logoHeight > 0 }
+            ?.fill(LOGO_WIDTH, (LOGO_WIDTH.toLong() * header.logoHeight / header.logoWidth).toInt(), "png")
+        return AppleArtistArt(
+            heroUrl = header.url.fill(HERO_WIDTH, (HERO_WIDTH.toLong() * header.height / header.width).toInt(), "jpg")
+                ?: return null,
+            logoUrl = logo,
+            logoAspect = if (logo != null) header.logoWidth.toFloat() / header.logoHeight else 1f,
+            videoUrl = header.video?.takeIf { it.startsWith("http") },
+            background = background,
+            accent = header.accent.toArgb() ?: background,
+            keyColor = null,
+        )
+    }
+
+    private fun known(key: String): Entry? {
+        if (key.isEmpty()) return null
+        synchronized(cache) { cache[key] }?.let { return it }
+        val kept = prefs?.getString(key, null)?.let(::decode) ?: return null
+        synchronized(cache) { cache[key] = kept }
+        return kept
+    }
+
+    private fun keep(key: String, entry: Entry) {
+        synchronized(cache) { cache[key] = entry }
+        val store = prefs ?: return
+        val edit = store.edit()
+        // An arbitrary half goes when it is full: a forgotten artist costs one lookup.
+        if (store.all.size >= KEPT_ON_DEVICE) store.all.keys.take(KEPT_ON_DEVICE / 2).forEach { edit.remove(it) }
+        edit.putString(key, encode(entry.art, entry.at)).apply()
+    }
+
+    @kotlinx.serialization.Serializable
+    private class Kept(val at: Long, val art: AppleArtistArt? = null)
+
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+    internal fun encode(art: AppleArtistArt?, at: Long): String =
+        json.encodeToString(Kept.serializer(), Kept(at, art))
+
+    private fun decode(text: String): Entry? = decodeArt(text)?.let { (at, art) -> Entry(art, at) }
+
+    internal fun decodeArt(text: String): Pair<Long, AppleArtistArt?>? =
+        runCatching { json.decodeFromString(Kept.serializer(), text) }.getOrNull()?.let { it.at to it.art }
 
     private val cache = object : LinkedHashMap<String, Entry>(CACHE_SIZE, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>) =
@@ -84,25 +167,37 @@ object AppleArtistArtRepository {
      * name never looked up *and* for one known to have nothing, which is the
      * same thing to a caller that is only deciding what to draw first.
      */
-    fun cached(artistName: String): AppleArtistArt? {
-        val key = artistName.normalized()
-        return synchronized(cache) { cache[key] }?.art
-    }
+    fun cached(artistName: String, browseId: String? = null): AppleArtistArt? =
+        known(keyFor(artistName, browseId))?.art
 
-    /** The header art for [artistName], or null when Apple has none. Never throws. */
-    suspend fun artFor(artistName: String): AppleArtistArt? {
-        val key = artistName.normalized()
+    /**
+     * The header art for an artist, or null when Apple has none. Never throws.
+     * With Apple's own id in [browseId] the name is not searched for: that was
+     * a second request ahead of the page itself, and iTunes slows it at will.
+     */
+    suspend fun artFor(artistName: String, browseId: String? = null): AppleArtistArt? {
+        val key = keyFor(artistName, browseId)
         if (key.isEmpty()) return null
-        synchronized(cache) { cache[key] }?.let { return it.art }
+        val before = known(key)
+        if (before != null && before.fresh) {
+            com.music.bitchord.data.TransitionLog.note { "artist header: kept" }
+            return before.art
+        }
+        val asked = System.nanoTime()
 
         // Null here is a network hiccup, not an answer — only a settled result
         // (including a genuine "no logo") is worth remembering.
         val entry = withContext(Dispatchers.IO) {
-            runCatching { lookup(artistName, key) }
+            runCatching {
+                val id = appleId(browseId)
+                if (id != null) get("https://music.apple.com/us/artist/$id")?.let { Entry(parse(it)) }
+                else lookup(artistName, key)
+            }
                 .onFailure { Log.d(TAG, "lookup failed for $artistName: $it") }
                 .getOrNull()
-        } ?: return null
-        synchronized(cache) { cache[key] = entry }
+        } ?: return before?.art
+        com.music.bitchord.data.TransitionLog.note { "artist header: web page read in ${(System.nanoTime() - asked) / 1_000_000} ms" }
+        keep(key, entry)
         _updates.value++
         return entry.art
     }

@@ -17,6 +17,23 @@ object PagePalettes {
     /** The fill an open page is showing this frame, mid-fade included. */
     val liveFill = mutableStateMapOf<String, androidx.compose.ui.graphics.Color>()
 
+    /**
+     * The fill each page seen settled on, [Color.Unspecified] for the app's own:
+     * the floating bars take a shade of it. Kept after the page is gone, and by
+     * the same key as [PageColourMemory]: dropped with the page, Back drew the
+     * bars in the app's colours for the frame before the page said its own.
+     */
+    val barFill = mutableStateMapOf<String, Color>()
+
+    fun colourKey(browseId: String, darkTheme: Boolean) = if (darkTheme) browseId else "light:$browseId"
+
+    /** The fill under the bars for [browseId]: what it said, else what it wore last time, else null for the app's own. */
+    fun barFillFor(context: Context, browseId: String, darkTheme: Boolean, appBackground: Color): Color? {
+        val key = colourKey(browseId, darkTheme)
+        val fill = barFill[key] ?: PageColourMemory.get(context, key)?.second ?: return null
+        return fill.takeIf { it != Color.Unspecified && it != appBackground }
+    }
+
     /** Open pages whose fill is dark while the app is in light mode. */
     val darkUnderBar = mutableStateMapOf<String, Boolean>()
 }

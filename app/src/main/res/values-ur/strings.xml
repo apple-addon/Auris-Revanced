@@ -84,7 +84,7 @@
     <string name="settings_categories">زمرے</string>
     <string name="settings_category_audio">آڈیو</string>
     <string name="settings_category_general">عمومی</string>
-    <string name="settings_category_audiophiles">Audiophiles</string>
+    <string name="settings_category_audiophiles">آڈیوفائل</string>
     <string name="settings_category_playback">پلے بیک</string>
     <string name="settings_category_downloads">ڈاؤن لوڈز</string>
     <string name="settings_category_now_playing">ابھی چل رہا ہے</string>
@@ -141,6 +141,8 @@
     </plurals>
     <string name="provider_apple_player_theme">Apple Music پلیئر تھیم</string>
     <string name="provider_apple_player_theme_subtitle">Apple کا آرٹ ورک کے رنگ والا پلیئر استعمال کریں۔ بند ہونے پر Appix کا میش اور رنگ۔</string>
+    <string name="provider_square_cover_colours">مربع کور پر فل سکرین رنگ</string>
+    <string name="provider_square_cover_colours_subtitle">مربع کور کے پیچھے بھی وہی رنگ ہوں گے جو فل سکرین کور کے پیچھے ہوتے ہیں۔ بند ہونے پر ساکن کور کے اپنے رنگ۔</string>
     <string name="provider_apple_page_palette">Apple Music صفحات کے رنگ</string>
     <string name="provider_apple_page_palette_subtitle">Apple کے آرٹ ورک کے رنگ والے صفحات اور میش استعمال کریں۔ بند ہونے پر Appix کے اپنے رنگ۔</string>
     <string name="apple_new_tab">نیا</string>
@@ -507,9 +509,6 @@
     <string name="like">پسند</string>
     <string name="listening_history">سننے کی تاریخ</string>
     <string name="lyrics_sources_order">ذرائع اسی ترتیب سے آزمائے جاتے ہیں۔ ترتیب بدلنے کے لیے کھینچیں۔ بول والا پہلا ذریعہ جیتتا ہے، جب تک کہ لفظ بہ لفظ بول کو ترجیح نہ دی گئی ہو۔</string>
-    <string name="paxsenix_api_key">PaxSenix API کلید</string>
-    <string name="paxsenix_api_key_configured">PaxSenix API کلید — ترتیب دی گئی</string>
-    <string name="paxsenix_api_key_missing">PaxSenix API کلید — اختیاری، ترتیب نہیں دی گئی</string>
     <string name="addon_url_description">ایڈ آن کا URL چسپاں کریں — اس کی جڑ یا اس کا manifest.json۔ Appix پڑھتی ہے کہ یہ کیا تلاش اور اسٹریم کر سکتا ہے، پھر سادہ HTTP پر اس سے ٹریکس مانگتی ہے۔</string>
     <string name="monthly_listeners">%1$s ماہانہ سامعین</string>
     <string name="name">نام</string>
@@ -972,20 +971,22 @@
     <string name="favourite_songs">پسندیدہ گانے</string>
     <string name="local_library">مقامی</string>
     <string name="local_all_songs">تمام گانے</string>
+    <string name="local_choose_folders">فولڈرز چنیں</string>
+    <plurals name="local_show_folders">
+        <item quantity="one">%d فولڈر دکھائیں</item>
+        <item quantity="other">%d فولڈرز دکھائیں</item>
+    </plurals>
+    <string name="apple_page_missing">Apple Music پر یہ صفحہ نہیں ہے۔</string>
     <string name="local_add_folders">فولڈرز شامل کریں</string>
-    <string name="local_add_folders_hint">اس فون پر وہ فولڈرز چنیں جن میں موسیقی ہے۔ ہر ایک ایسی پلے لسٹ بن جاتا ہے جو ہمیشہ اس کے اندر کا ہر گانا دکھاتی ہے۔</string>
-    <string name="local_add_n_folders">%1$d شامل کریں</string>
+    <string name="local_add_folders_hint">ایپ میں صرف نشان لگے ہوئے فولڈرز دکھتے ہیں، ہر ایک اپنے کارڈ کے ساتھ۔ اسے کبھی بھی بدلا جا سکتا ہے۔</string>
     <string name="local_folder_scanning">موسیقی والے فولڈرز تلاش ہو رہے ہیں…</string>
     <string name="local_no_music_folders">اس فون پر موسیقی والا کوئی فولڈر نہیں ملا۔</string>
-    <string name="local_folder_added">شامل ہو گیا</string>
-    <string name="local_include_subfolders">ذیلی فولڈرز شامل کریں</string>
     <string name="local_select_all">سب منتخب کریں</string>
     <string name="local_folder_kind">فولڈر · %1$s</string>
     <string name="local_playlist_kind">پلے لسٹ · %1$s</string>
     <string name="local_remove_folder">مقامی سے ہٹائیں</string>
     <string name="local_rename_folder">نام بدلیں</string>
     <string name="local_folder_removed">“%1$s” ہٹا دیا گیا۔ فائلیں جوں کی توں ہیں۔</string>
-    <string name="local_folders_added">%1$d فولڈرز شامل ہو گئے</string>
     <string name="local_folder_empty">اس فولڈر میں ابھی کوئی گانا نہیں۔</string>
     <string name="local_rescan">دوبارہ اسکین کریں</string>
     <string name="podcasts">پوڈکاسٹس</string>
@@ -1748,4 +1749,27 @@
     <string name="sound_send_pcm_dsd_warm_up_silence">فارمیٹ یا سیمپل ریٹ بدلنے پر جن USB DAC کی آواز بگڑتی ہے، انہیں پہلے PCM/DSD خاموشی بھیجیں</string>
     <string name="sound_set_the_usb_sample_rate_with">پہلے سٹریمنگ انٹرفیس کو Alt-0 پر لا کر USB سیمپل ریٹ لگائیں۔ ان USB DAC کے لیے آن کریں جن میں جوڑنے کے بعد خاموشی یا بگڑی آواز آتی ہے</string>
     <string name="sound_direct_decoder_to_output_path_no">گانا سیدھا آؤٹ پٹ تک: کوئی ایکولائزر، DSP یا ری سیمپلنگ نہیں</string>
+    <string name="sound_between_songs">گانوں کے درمیان</string>
+    <string name="sound_buttons_and_gestures">بٹن اور اشارے</string>
+    <string name="sound_what_plays_next">آگے کیا چلے گا</string>
+    <string name="sound_closing_the_app">ایپ بند کرنے پر</string>
+    <string name="sound_skip_buttons">آگے پیچھے کرنے کے بٹن</string>
+    <string name="sound_x_seconds">%1$s سیکنڈ</string>
+    <string name="sound_your_own_1_600_seconds">اپنی پسند کا (1-600 سیکنڈ)</string>
+    <string name="sound_use">لاگو کریں</string>
+    <string name="sound_header_lyrics">بول</string>
+    <string name="sound_cover_art">کور آرٹ</string>
+    <string name="sound_player_look">پلیئر کی شکل</string>
+    <string name="sound_reduce_now_playing_motion">Now Playing کی حرکت کم کریں</string>
+    <string name="sound_animated_cover_in_mini_player">منی پلیئر میں متحرک کور</string>
+    <string name="sound_theme_and_text">تھیم اور متن</string>
+    <string name="sound_motion_and_display">حرکت اور ڈسپلے</string>
+    <string name="sound_graphics_preset">گرافکس پری سیٹ</string>
+    <string name="sound_backup_and_restore">بیک اپ اور بحالی</string>
+    <string name="sound_music_on_this_phone">اس فون کی موسیقی</string>
+    <string name="sound_header_cache">کیش</string>
+    <string name="sound_header_library">لائبریری</string>
+    <string name="sound_hide_music">موسیقی چھپائیں</string>
+    <string name="sound_troubleshooting">مسئلہ حل کرنا</string>
+    <string name="sound_header_streaming">اسٹریمنگ</string>
 </resources>

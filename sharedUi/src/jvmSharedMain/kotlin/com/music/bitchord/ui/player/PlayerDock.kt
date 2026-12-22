@@ -229,6 +229,9 @@ class PlayerDock {
      */
     var panelColor by mutableStateOf(PANEL_FALLBACK_COLOR)
 
+    /** The colour under a playing cover, when the player stands on one: it is what the panel opens into. */
+    var clipColor by mutableStateOf<Color?>(null)
+
     /** From the panel's root, once placed: where its window starts on screen. */
     fun panelPlaced(coordinates: LayoutCoordinates) {
         val origin = coordinates.localToScreen(Offset.Zero)

@@ -72,6 +72,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.translate
@@ -105,12 +106,12 @@ import kotlin.math.roundToInt
 /** Actions of the equalizer's ⋮ menu that need the host (files, sharing). */
 enum class PawsEqMenuAction { SAVE_ASSIGN, RENAME, SHARE, EXPORT, IMPORT, RESTORE_DEFAULTS }
 
-internal val PawsDialogColors = darkColorScheme(
+internal val PawsDialogColors get() = (if (PawsTheme.light) androidx.compose.material3.lightColorScheme() else darkColorScheme()).copy(
     primary = PawsColors.Green,
-    surface = Color(0xFF1E1E1E),
-    onSurface = Color.White,
-    surfaceContainer = Color(0xFF242424),
-    background = Color.Black,
+    surface = pawsTone(Color(0xFF1E1E1E)),
+    onSurface = pawsTone(Color.White),
+    surfaceContainer = pawsTone(Color(0xFF242424)),
+    background = pawsTone(Color.Black),
 )
 
 /**
@@ -165,8 +166,30 @@ fun PawsEqScreen(
         }
     }
 
+    FollowAppThemeForPaws()
+    // Opens and closes as a page does: slides in whole from the right edge
+    // on the app's page spring and back out the same way, rather than the
+    // dialog window's own fade, which no other page of Settings used
+    // (2026-12-22, user).
+    val pageSlide = remember { androidx.compose.animation.core.Animatable(1f) }
+    val slideScope = rememberCoroutineScope()
+    val motionMode by com.music.bitchord.data.settings.AppSettings.effectiveMotionMode.collectAsState()
+    val slideOn = motionMode != com.music.bitchord.data.settings.MotionMode.OFF
+    LaunchedEffect(Unit) {
+        if (slideOn) pageSlide.animateTo(0f, PAWS_PAGE_SPRING) else pageSlide.snapTo(0f)
+    }
+    var leaving by remember { mutableStateOf(false) }
+    val leave: () -> Unit = {
+        if (!leaving) {
+            leaving = true
+            slideScope.launch {
+                if (slideOn) pageSlide.animateTo(1f, PAWS_PAGE_SPRING)
+                onClose()
+            }
+        }
+    }
     Dialog(
-        onDismissRequest = onClose,
+        onDismissRequest = leave,
         properties = DialogProperties(
             dismissOnBackPress = true,
             dismissOnClickOutside = false,
@@ -174,12 +197,26 @@ fun PawsEqScreen(
             decorFitsSystemWindows = false,
         ),
     ) {
+        // The slide is the whole motion: no window fade on top of it, and no
+        // dim over the page it slides across.
+        val dialogView = androidx.compose.ui.platform.LocalView.current
+        SideEffect {
+            (dialogView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { window ->
+                window.setWindowAnimations(0)
+                window.setDimAmount(0f)
+            }
+        }
         MaterialTheme(colorScheme = PawsDialogColors) {
             val tools = remember { PawsBandTools() }
             remember(model.effectiveBands()) { tools.adopt(model.effectiveBands().size) }
             val carding = page == PowerampEqPage.EQUALIZER && model.parametricMode && !locked
             LaunchedEffect(carding) { if (!carding) { tools.stopSelecting(); tools.colourFor = null } }
-            Box(Modifier.fillMaxSize().background(PawsColors.Page)) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { translationX = pageSlide.value * size.width }
+                    .background(PawsColors.Page),
+            ) {
             Column(
                 Modifier
                     .fillMaxSize()
@@ -195,7 +232,7 @@ fun PawsEqScreen(
                     comparing = comparing,
                     onUndo = { history.undo(android.os.SystemClock.uptimeMillis())?.let(onRestore) },
                     onCompare = { EffectsCompare.bypassed.value = it },
-                    onClose = onClose,
+                    onClose = leave,
                 )
                 Spacer(Modifier.height(6.dp))
                 when (page) {
@@ -272,7 +309,7 @@ private fun PawsHeader(
             )
         }
         PawsHeaderButton(enabled = canUndo, onClick = onUndo) {
-            Icon(Icons.AutoMirrored.Rounded.Undo, audioText("Undo"), tint = Color.White, modifier = Modifier.size(20.dp))
+            Icon(Icons.AutoMirrored.Rounded.Undo, audioText("Undo"), tint = pawsTone(Color.White), modifier = Modifier.size(20.dp))
         }
         val compareLabel = audioText("Hold to hear without effects")
         val latestCompare by androidx.compose.runtime.rememberUpdatedState(onCompare)
@@ -297,7 +334,7 @@ private fun PawsHeader(
             contentAlignment = Alignment.Center,
         ) { Text("A/B", style = PawsLabel) }
         PawsHeaderButton(enabled = true, onClick = onClose) {
-            Icon(Icons.Rounded.Close, audioText("Close"), tint = Color.White, modifier = Modifier.size(20.dp))
+            Icon(Icons.Rounded.Close, audioText("Close"), tint = pawsTone(Color.White), modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -334,7 +371,7 @@ private fun PawsTabBar(page: PowerampEqPage, onPage: (PowerampEqPage) -> Unit) {
                     .weight(1f)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(18.dp))
-                    .background(if (selected) Color(0xFF2C2C2C) else Color.Transparent)
+                    .background(if (selected) pawsTone(Color(0xFF2C2C2C)) else Color.Transparent)
                     .clickable { onPage(entry) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -343,7 +380,7 @@ private fun PawsTabBar(page: PowerampEqPage, onPage: (PowerampEqPage) -> Unit) {
                     entry,
                     selected = selected,
                     iconSize = 22.dp,
-                    cutout = if (selected) Color(0xFF2C2C2C) else PawsColors.Bar,
+                    cutout = if (selected) pawsTone(Color(0xFF2C2C2C)) else PawsColors.Bar,
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
@@ -351,7 +388,7 @@ private fun PawsTabBar(page: PowerampEqPage, onPage: (PowerampEqPage) -> Unit) {
                     style = PawsValue.copy(
                         fontSize = 11.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) Color.White else Color(0xFF8A8A8A),
+                        color = if (selected) pawsTone(Color.White) else pawsTone(Color(0xFF8A8A8A)),
                     ),
                     maxLines = 1,
                 )
@@ -556,7 +593,7 @@ private fun ColumnScope.PawsEqualizerPage(
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Rounded.Add, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.Add, null, tint = pawsTone(Color.White), modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(audioText("Add Band"), style = PawsLabel.copy(fontSize = 15.sp))
                         }
@@ -587,7 +624,7 @@ private fun ColumnScope.PawsEqualizerPage(
                     .background(PawsColors.Bar)
                     .clickable { menuOpen = true },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.MoreVert, audioText("More"), tint = Color.White, modifier = Modifier.size(20.dp)) }
+            ) { Icon(Icons.Rounded.MoreVert, audioText("More"), tint = pawsTone(Color.White), modifier = Modifier.size(20.dp)) }
             PawsEqMenu(
                 expanded = menuOpen,
                 locked = locked,
@@ -713,13 +750,13 @@ private fun PawsEqMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF262626),
+        containerColor = pawsTone(Color(0xFF262626)),
         shape = RoundedCornerShape(18.dp),
     ) {
         @Composable
         fun item(label: String, check: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
             DropdownMenuItem(
-                text = { Text(audioText(label), color = if (enabled) Color.White else PawsColors.TextOff, fontWeight = FontWeight.SemiBold) },
+                text = { Text(audioText(label), color = if (enabled) pawsTone(Color.White) else PawsColors.TextOff, fontWeight = FontWeight.SemiBold) },
                 trailingIcon = if (check) ({ Icon(Icons.Rounded.Check, null, tint = Color.White) }) else null,
                 enabled = enabled,
                 onClick = { onDismiss(); onClick() },
@@ -863,7 +900,7 @@ private fun PawsResponseStrip(
             val k = w / contentTotal
             val left = contentOffset * k
             drawRoundRect(
-                if (pressed) Color(0x33FFFFFF) else Color(0x11FFFFFF),
+                if (pressed) pawsTone(Color(0x33FFFFFF)) else pawsTone(Color(0x11FFFFFF)),
                 topLeft = Offset(left, 0f),
                 size = Size(contentVisible * k, h),
                 cornerRadius = CornerRadius(corner.toPx()),
@@ -871,13 +908,13 @@ private fun PawsResponseStrip(
         }
         // Grid: quarter lines, tenths across, then the 0 dB line.
         listOf(0.25f, 0.75f).forEach { f ->
-            drawLine(Color(0xFF262626), Offset(0f, h * f), Offset(w, h * f), strokeWidth = 1f)
+            drawLine(pawsTone(Color(0xFF262626)), Offset(0f, h * f), Offset(w, h * f), strokeWidth = 1f)
         }
         for (i in 1..9) {
             val x = w * i / 10f
-            drawLine(Color(0xFF1E1E1E), Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
+            drawLine(pawsTone(Color(0xFF1E1E1E)), Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
         }
-        drawLine(Color(0xFF555555), Offset(0f, h / 2f), Offset(w, h / 2f), strokeWidth = 1f)
+        drawLine(pawsTone(Color(0xFF555555)), Offset(0f, h / 2f), Offset(w, h / 2f), strokeWidth = 1f)
 
         // Bass and treble shelves.
         if (state.toneEnabled) {
@@ -899,8 +936,8 @@ private fun PawsResponseStrip(
                     close()
                 }
                 translate(top = g / 2f) {
-                    drawPath(area, Color(0x28FFFFFF))
-                    drawPath(outline, Color(0xAAFFFFFF), style = Stroke(g))
+                    drawPath(area, pawsTone(Color(0x28FFFFFF)))
+                    drawPath(outline, pawsTone(Color(0xAAFFFFFF)), style = Stroke(g))
                 }
             }
             shelf(state.bassGain, fromLeft = true)
@@ -1041,7 +1078,7 @@ private fun PawsBandCard(
     val colour by androidx.compose.animation.animateColorAsState(
         if (band.enabled) card else card.copy(alpha = 0.35f), label = "band card",
     )
-    val ink = if (band.enabled) pawsCardInk(card) else Color(0xCCFFFFFF)
+    val ink = if (band.enabled) pawsCardInk(card) else pawsTone(Color(0xCCFFFFFF))
     val live = enabled && band.enabled
     val pillAlpha = if (band.locked) 0.45f else 1f
     var shapeMenu by remember { mutableStateOf(false) }
@@ -1069,7 +1106,7 @@ private fun PawsBandCard(
                     .clickable(enabled = enabled) { shapeMenu = true },
                 contentAlignment = Alignment.Center,
             ) { PawsShapeIcon(band.shape) }
-            DropdownMenu(shapeMenu, { shapeMenu = false }, containerColor = Color(0xFF262626)) {
+            DropdownMenu(shapeMenu, { shapeMenu = false }, containerColor = pawsTone(Color(0xFF262626))) {
                 PowerampFilterShape.entries.forEach { shape ->
                     DropdownMenuItem(
                         leadingIcon = { PawsShapeIcon(shape) },
@@ -1458,7 +1495,7 @@ private fun ColumnScope.PawsReverbPage(
             Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f)) {
                 PawsOutlinePill(presetLabel, { menu = true }, Modifier.fillMaxWidth(), enabled = !locked)
-                DropdownMenu(menu, { menu = false }, containerColor = Color(0xFF262626)) {
+                DropdownMenu(menu, { menu = false }, containerColor = pawsTone(Color(0xFF262626))) {
                     PowerampReverbBuiltIns.ALL.forEach { builtIn ->
                         DropdownMenuItem(
                             text = { Text(builtIn.name, color = Color.White) },
@@ -1516,8 +1553,8 @@ internal fun PawsNameDialog(title: String, initial: String, onDismiss: () -> Uni
     var name by remember(initial) { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1E1E1E),
-        titleContentColor = Color.White,
+        containerColor = pawsTone(Color(0xFF1E1E1E)),
+        titleContentColor = pawsTone(Color.White),
         title = { Text(audioText(title)) },
         text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text(audioText("Name")) }) },
         dismissButton = { TextButton(onClick = onDismiss) { Text(audioText("Cancel")) } },
@@ -1549,7 +1586,7 @@ private fun ColumnScope.PawsMsebPage(
             Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f)) {
                 PawsOutlinePill(model.presetName.ifBlank { "Custom" }, { menu = true }, Modifier.fillMaxWidth(), enabled = !locked)
-                DropdownMenu(menu, { menu = false }, containerColor = Color(0xFF262626)) {
+                DropdownMenu(menu, { menu = false }, containerColor = pawsTone(Color(0xFF262626))) {
                     DropdownMenuItem(text = { Text(audioText("Neutral"), color = Color.White) }, onClick = {
                         menu = false; onChange(MsebState(enabled = model.enabled, presetName = "Neutral", range = model.range))
                     })
@@ -1669,7 +1706,7 @@ private fun PawsHSliderRow(
                 val mid = size.height / 2f
                 val zeroX = size.width * ((0f - range.start) / span)
                 val x = size.width * shown()
-                drawLine(Color(0xFF333333), Offset(0f, mid), Offset(size.width, mid), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(pawsTone(Color(0xFF333333)), Offset(0f, mid), Offset(size.width, mid), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
                 drawLine(PawsColors.Green.copy(alpha = 0.25f), Offset(zeroX, mid), Offset(x, mid), strokeWidth = 5.dp.toPx())
                 drawLine(PawsColors.Green, Offset(zeroX, mid), Offset(x, mid), strokeWidth = 2.dp.toPx())
                 drawLine(PawsColors.Tick, Offset(zeroX, mid - 7.dp.toPx()), Offset(zeroX, mid + 7.dp.toPx()), strokeWidth = 1.dp.toPx())
@@ -1677,7 +1714,7 @@ private fun PawsHSliderRow(
                 val h = 18.dp.toPx()
                 drawRoundRect(PawsColors.Thumb, Offset(x - w / 2f, mid - h / 2f), Size(w, h), CornerRadius(h / 2f))
                 drawRoundRect(PawsColors.ThumbEdge, Offset(x - w / 2f, mid - h / 2f), Size(w, h), CornerRadius(h / 2f), style = Stroke(1.dp.toPx()))
-                drawLine(Color(0xFFDADADA), Offset(x, mid - h * 0.25f), Offset(x, mid + h * 0.25f), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(pawsTone(Color(0xFFDADADA)), Offset(x, mid - h * 0.25f), Offset(x, mid + h * 0.25f), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
             }
             PawsStepButton(Icons.Rounded.Add, enabled) { onValue((value + step).coerceIn(range.start, range.endInclusive)) }
         }
@@ -1691,7 +1728,7 @@ private fun PawsHSliderRow(
 @Composable
 private fun PawsStepButton(icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(32.dp).clip(CircleShape).background(Color(0xFF222222)).clickable(enabled = enabled, onClick = onClick),
+        Modifier.size(32.dp).clip(CircleShape).background(pawsTone(Color(0xFF222222))).clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, null, tint = PawsColors.TextDim, modifier = Modifier.size(16.dp)) }
 }
@@ -1712,7 +1749,7 @@ internal fun PawsPresetPopup(
     onSelect: (AudioPreset) -> Unit,
     onAction: (ReferencePresetAction, AudioPreset?) -> Unit,
     onDismiss: () -> Unit,
-    surface: Modifier = Modifier.background(Color(0xFF262626)),
+    surface: Modifier = Modifier.background(pawsTone(Color(0xFF262626))),
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf<PowerampPresetFilter?>(null) }
@@ -1734,7 +1771,7 @@ internal fun PawsPresetPopup(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0x99000000))
+            .background(pawsTone(Color(0x99000000)))
             .pointerInput(Unit) { detectTapGestures { onDismiss() } },
     ) {
         Column(
@@ -1748,10 +1785,10 @@ internal fun PawsPresetPopup(
                 .padding(12.dp),
         ) {
             Row(
-                Modifier.fillMaxWidth().height(44.dp).clip(CircleShape).background(Color(0xFF1A1A1A)).padding(horizontal = 14.dp),
+                Modifier.fillMaxWidth().height(44.dp).clip(CircleShape).background(pawsTone(Color(0xFF1A1A1A))).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.Search, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(Icons.Rounded.Search, null, tint = pawsTone(Color.White), modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
                 androidx.compose.foundation.text.BasicTextField(
                     value = query,
@@ -1768,7 +1805,7 @@ internal fun PawsPresetPopup(
                 Icon(
                     Icons.Rounded.Close,
                     "Close",
-                    tint = Color.White,
+                    tint = pawsTone(Color.White),
                     modifier = Modifier.size(22.dp).clickable { if (query.isEmpty()) onDismiss() else query = "" },
                 )
             }
@@ -1784,8 +1821,8 @@ internal fun PawsPresetPopup(
                         Modifier
                             .height(30.dp)
                             .clip(CircleShape)
-                            .background(if (selected) Color(0xFF4A4A4A) else Color.Transparent)
-                            .border(1.dp, Color(0xFF5A5A5A), CircleShape)
+                            .background(if (selected) pawsTone(Color(0xFF4A4A4A)) else Color.Transparent)
+                            .border(1.dp, pawsTone(Color(0xFF5A5A5A)), CircleShape)
                             .clickable {
                                 filter = when {
                                     reset -> null
@@ -1847,7 +1884,7 @@ private fun PawsPresetRow(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (selected) Color(0xFF333333) else Color.Transparent)
+                .background(if (selected) pawsTone(Color(0xFF333333)) else Color.Transparent)
                 .pointerInput(preset.id) { detectTapGestures(onTap = { onSelect() }, onLongPress = { menu = true }) }
                 .padding(vertical = 8.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1855,7 +1892,7 @@ private fun PawsPresetRow(
             val curve = remember(bands) { bands?.let { PowerampEqResponse.previewResponseDb(it) } }
             Canvas(Modifier.width(60.dp).height(26.dp)) {
                 val mid = size.height / 2f
-                drawLine(Color(0xFF444444), Offset(0f, mid), Offset(size.width, mid), strokeWidth = 1.dp.toPx())
+                drawLine(pawsTone(Color(0xFF444444)), Offset(0f, mid), Offset(size.width, mid), strokeWidth = 1.dp.toPx())
                 curve?.let { values ->
                     val p = Path()
                     values.forEachIndexed { i, db ->
@@ -1878,9 +1915,9 @@ private fun PawsPresetRow(
                     Text(it, style = PawsValue.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (selected) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(20.dp))
+            if (selected) Icon(Icons.Rounded.Check, null, tint = pawsTone(Color.White), modifier = Modifier.size(20.dp))
         }
-        DropdownMenu(menu, { menu = false }, containerColor = Color(0xFF303030)) {
+        DropdownMenu(menu, { menu = false }, containerColor = pawsTone(Color(0xFF303030))) {
             DropdownMenuItem(text = { Text(audioText("Apply"), color = Color.White) }, onClick = { menu = false; onSelect() })
             DropdownMenuItem(text = { Text(audioText("Share"), color = Color.White) }, onClick = { menu = false; onAction(ReferencePresetAction.SHARE) })
             if (user) {
@@ -1912,3 +1949,9 @@ private fun ColumnScope.PawsFillColumn(content: @Composable ColumnScope.() -> Un
     }
 }
 
+/** The app's page push spring (see MotionSpec.page), for the equalizer's slide in and out. */
+private val PAWS_PAGE_SPRING = androidx.compose.animation.core.spring<Float>(
+    dampingRatio = com.music.bitchord.ui.motion.MotionSpec.PageDamping,
+    stiffness = com.music.bitchord.ui.motion.MotionSpec.PageStiffness,
+    visibilityThreshold = 0.001f,
+)

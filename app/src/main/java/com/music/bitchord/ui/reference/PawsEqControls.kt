@@ -41,6 +41,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -73,28 +74,53 @@ import kotlin.math.sin
  * The look of Poweramp's equalizer screen, measured from the reference
  * recording: black page, near-black panels, green faders, white pills.
  */
+/**
+ * Which way the equalizer is drawn: Poweramp's own black, or its light
+ * counterpart for the app's light theme (2026-12-22, user: the EQ and Sound
+ * Character stayed black in the white theme). Set from the app's theme by the
+ * screens that use these colours, before they draw.
+ */
+internal object PawsTheme {
+    @Volatile var light: Boolean = false
+}
+
+/**
+ * A neutral grey of the black design, as the light theme draws it: the same
+ * step from the page, the other way (black page to white, white ink to black,
+ * a near-black panel to a near-white one). Only greys go through here; the
+ * green faders, the value spectrum and the band colours are the same in both.
+ */
+internal fun pawsTone(colour: Color): Color =
+    if (!PawsTheme.light) colour else Color(1f - colour.red, 1f - colour.green, 1f - colour.blue, colour.alpha)
+
+/** Sets [PawsTheme] from the app's own theme for what composes below it. */
+@Composable
+internal fun FollowAppThemeForPaws() {
+    PawsTheme.light = androidx.compose.material3.MaterialTheme.colorScheme.background.luminance() > 0.5f
+}
+
 internal object PawsColors {
-    val Page = Color(0xFF000000)
-    val Bar = Color(0xFF1B1B1B)
-    val Panel = Color(0xFF151515)
-    val PillOff = Color(0xFF101010)
-    val Outline = Color(0xFFE6E6E6)
-    val Text = Color(0xFFFFFFFF)
-    val TextDim = Color(0xFFA8A8A8)
-    val TextOff = Color(0xFF6A6A6A)
-    val Track = Color(0xFF555555)
-    val Tick = Color(0xFF6A6A6A)
-    val Thumb = Color(0xFF262626)
-    val ThumbEdge = Color(0xFF454545)
-    val Green = Color(0xFF22E522)
-    val KnobBody = Color(0xFF242424)
-    val KnobEdge = Color(0xFF4A4A4A)
+    val Page get() = pawsTone(Color(0xFF000000))
+    val Bar get() = pawsTone(Color(0xFF1B1B1B))
+    val Panel get() = pawsTone(Color(0xFF151515))
+    val PillOff get() = pawsTone(Color(0xFF101010))
+    val Outline get() = pawsTone(Color(0xFFE6E6E6))
+    val Text get() = pawsTone(Color(0xFFFFFFFF))
+    val TextDim get() = pawsTone(Color(0xFFA8A8A8))
+    val TextOff get() = pawsTone(Color(0xFF6A6A6A))
+    val Track get() = pawsTone(Color(0xFF555555))
+    val Tick get() = pawsTone(Color(0xFF6A6A6A))
+    val Thumb get() = pawsTone(Color(0xFF262626))
+    val ThumbEdge get() = pawsTone(Color(0xFF454545))
+    val Green get() = if (PawsTheme.light) Color(0xFF12B012) else Color(0xFF22E522)
+    val KnobBody get() = pawsTone(Color(0xFF242424))
+    val KnobEdge get() = pawsTone(Color(0xFF4A4A4A))
     val Teal = Color(0xFF22E0B0)
     val Volume = Color(0xFFFF1A1A)
 }
 
-internal val PawsLabel = TextStyle(color = PawsColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-internal val PawsValue = TextStyle(color = PawsColors.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+internal val PawsLabel get() = TextStyle(color = PawsColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+internal val PawsValue get() = TextStyle(color = PawsColors.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
 
 /** Value-coloured knob arc: green at the start of travel, yellow, then red at the end. */
 internal fun pawsArcColour(fraction: Float): Color = pawsSpectrum(fraction)
@@ -262,7 +288,7 @@ internal fun PawsKnob(
         }
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Color(0xFF2C2C2C), PawsColors.KnobBody),
+                listOf(pawsTone(Color(0xFF2C2C2C)), PawsColors.KnobBody),
                 center = centre,
                 radius = radius,
             ),
@@ -275,7 +301,7 @@ internal fun PawsKnob(
         val outer = radius - radius * 0.14f
         val inner = radius - radius * 0.30f
         drawLine(
-            color = Color(0xFFE8E8E8),
+            color = pawsTone(Color(0xFFE8E8E8)),
             start = Offset(centre.x + (cos(a) * inner).toFloat(), centre.y + (sin(a) * inner).toFloat()),
             end = Offset(centre.x + (cos(a) * outer).toFloat(), centre.y + (sin(a) * outer).toFloat()),
             strokeWidth = 3.5.dp.toPx(),
@@ -467,17 +493,17 @@ private class PawsFaderGeometry(height: Float, density: androidx.compose.ui.unit
 
 /** Poweramp's Black theme colours for the EQ faders (styles.xml, ActivityTheme_Black). */
 private object PawsFaderColours {
-    val Lines13 = Color(0xFF5A5A5A)
-    val Hole = Color(0xFF3A3A3A)
-    val HolePressed = Color(0xFFCCCCCC)
-    val HoleDisabled = Color(0x77444444)
-    val ThumbBg = Color(0xFF222222)
-    val ThumbEdge = Color(0xFF484848)
-    val ThumbPressed = Color(0xFFFFFFFF)
-    val ThumbDisabled = Color(0x77444444)
-    val Indicator = Color(0xFFCCCCCC)
-    val IndicatorPressed = Color(0xFFFFFFFF)
-    val IndicatorDisabled = Color(0xFF333333)
+    val Lines13 get() = pawsTone(Color(0xFF5A5A5A))
+    val Hole get() = pawsTone(Color(0xFF3A3A3A))
+    val HolePressed get() = pawsTone(Color(0xFFCCCCCC))
+    val HoleDisabled get() = pawsTone(Color(0x77444444))
+    val ThumbBg get() = pawsTone(Color(0xFF222222))
+    val ThumbEdge get() = pawsTone(Color(0xFF484848))
+    val ThumbPressed get() = pawsTone(Color(0xFFFFFFFF))
+    val ThumbDisabled get() = pawsTone(Color(0x77444444))
+    val Indicator get() = pawsTone(Color(0xFFCCCCCC))
+    val IndicatorPressed get() = pawsTone(Color(0xFFFFFFFF))
+    val IndicatorDisabled get() = pawsTone(Color(0xFF333333))
 }
 
 private val PAWS_HOLE_GLOW = 3.dp
@@ -510,7 +536,7 @@ internal fun PawsTogglePill(
             .height(34.dp)
             .clip(CircleShape)
             .background(if (on) PawsColors.Green.copy(alpha = 0.16f) else PawsColors.PillOff)
-            .border(1.dp, if (on) PawsColors.Green.copy(alpha = 0.55f) else Color(0xFF2A2A2A), CircleShape)
+            .border(1.dp, if (on) PawsColors.Green.copy(alpha = 0.55f) else pawsTone(Color(0xFF2A2A2A)), CircleShape)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -518,7 +544,9 @@ internal fun PawsTogglePill(
             audioText(label),
             style = PawsLabel.copy(
                 fontSize = 14.sp,
-                color = if (on) Color(0xFFC8FFC8) else PawsColors.TextOff,
+                // Pale green reads on the black page; on the light one it
+                // vanished into its own tint, so a deep green there.
+                color = if (on) (if (PawsTheme.light) Color(0xFF0B6E0B) else Color(0xFFC8FFC8)) else PawsColors.TextOff,
             ),
             maxLines = 1,
         )
@@ -538,8 +566,8 @@ internal fun PawsOutlinePill(
         modifier = modifier
             .height(34.dp)
             .clip(CircleShape)
-            .background(Color(0xFF161616))
-            .border(1.dp, if (enabled) Color(0x55FFFFFF) else Color(0x22FFFFFF), CircleShape)
+            .background(pawsTone(Color(0xFF161616)))
+            .border(1.dp, if (enabled) pawsTone(Color(0x55FFFFFF)) else pawsTone(Color(0x22FFFFFF)), CircleShape)
             .pointerInput(enabled, onLongClick) {
                 detectTapGestures(
                     onTap = { if (enabled) onClick() },
@@ -589,7 +617,7 @@ internal fun PawsTag(label: String, value: String, modifier: Modifier = Modifier
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xE6000000))
+            .background(pawsTone(Color(0xE6000000)))
             .then(
                 if (onLongPress == null) Modifier
                 else Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { onLongPress() }) },
@@ -598,7 +626,7 @@ internal fun PawsTag(label: String, value: String, modifier: Modifier = Modifier
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(audioText(label), style = PawsLabel.copy(fontSize = 13.sp))
-        Text(value, style = PawsValue.copy(color = Color(0xFFDDDDDD), fontSize = 12.sp))
+        Text(value, style = PawsValue.copy(color = pawsTone(Color(0xFFDDDDDD)), fontSize = 12.sp))
     }
 }
 
@@ -619,7 +647,7 @@ internal fun PawsValueDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1E1E1E),
+        containerColor = pawsTone(Color(0xFF1E1E1E)),
         titleContentColor = PawsColors.Text,
         textContentColor = PawsColors.TextDim,
         title = { Text(audioText(title)) },
@@ -648,9 +676,9 @@ internal fun PawsTabIcon(
     selected: Boolean,
     modifier: Modifier = Modifier,
     iconSize: Dp = 30.dp,
-    cutout: Color = Color(0xFF1B1B1B),
+    cutout: Color = pawsTone(Color(0xFF1B1B1B)),
 ) {
-    val colour = if (selected) Color.White else Color(0xFF8A8A8A)
+    val colour = if (selected) pawsTone(Color.White) else pawsTone(Color(0xFF8A8A8A))
     Canvas(modifier.size(iconSize)) {
         val w = size.width
         val h = size.height

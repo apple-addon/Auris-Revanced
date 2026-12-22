@@ -75,7 +75,12 @@ object Rescue {
             // Someone is typing and watching: both are asked again sooner. The
             // addon answers a repeated search from the one under way, so it
             // costs Apple nothing.
-            val patience = when (request.url.pathSegments.lastOrNull()) {
+            val patience = if (request.url.queryParameter("refresh") == "1") {
+                // A refresh is the addon reading Apple afresh, 1-3 s by
+                // design, behind a page already on screen. Asked twice at
+                // 2.5 s it made Apple do it twice (2026-12-21).
+                maxOf(hedgeAfterMs * 3, 6_000L)
+            } else when (request.url.pathSegments.lastOrNull()) {
                 // A playlist's songs are kept on the addon and joined there too.
                 "suggest", "tracks" -> hedgeAfterMs * 2 / 5
                 "search" -> hedgeAfterMs * 4 / 5

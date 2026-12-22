@@ -127,7 +127,10 @@ private val APPLE_TAB_PADDING_BOTTOM = 3.dp
  * Stiffness 320 puts the whole movement at roughly a third of a second, quick
  * enough that the tap and the arrival feel like one event.
  */
-internal val GlassSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 320f)
+// Quicker and calmer since 2026-12-22 (user: the slide to a tab was too
+// slow): stiffness 500 and damping 0.8 land in about a quarter of a second
+// with only a trace past the mark.
+internal val GlassSpring = spring<Float>(dampingRatio = 0.8f, stiffness = 500f)
 
 /**
  * How far the indicator elongates along its travel, at full stride.

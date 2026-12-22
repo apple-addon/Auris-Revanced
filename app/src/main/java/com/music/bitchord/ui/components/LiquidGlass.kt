@@ -175,7 +175,6 @@ fun Modifier.liquidGlass(shape: CornerBasedShape): Modifier {
         frozen = {
             GlassMotion.sheet.frozen() ||
                 GlassMotion.nav.frozen() ||
-                GlassMotion.scroll.frozen() ||
                 appFrozen()
         },
     )

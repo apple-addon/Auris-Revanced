@@ -73,14 +73,19 @@ import com.music.bitchord.data.LocalMediaRepository.MusicFolder
 fun LocalFolderPickerSheet(
     folders: List<MusicFolder>?,
     message: String?,
-    alreadyAdded: Set<String>,
-    onAdd: (paths: List<String>, includeSubfolders: Boolean) -> Unit,
+    /** The folders shown now, or null when the listener has not chosen yet. */
+    shown: Set<String>?,
+    onDone: (paths: Set<String>, onOffer: Set<String>) -> Unit,
     onRescan: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var selected by remember { mutableStateOf(emptySet<String>()) }
-    var includeSubfolders by remember { mutableStateOf(true) }
-    val addable = folders.orEmpty().filter { it.path !in alreadyAdded }
+    // Everything is ticked to begin with: unticking the few that are not music
+    // is less work than finding the many that are.
+    var selected by remember(folders) {
+        val onOffer = folders.orEmpty().mapTo(HashSet()) { it.path }
+        mutableStateOf<Set<String>>(if (shown == null) onOffer else onOffer.filterTo(HashSet()) { it in shown })
+    }
+    val all = folders.orEmpty()
 
     Column(modifier.fillMaxWidth()) {
         Row(
@@ -88,15 +93,15 @@ fun LocalFolderPickerSheet(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.local_add_folders),
+                text = stringResource(R.string.local_choose_folders),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
             )
-            if (addable.isNotEmpty()) {
+            if (all.isNotEmpty()) {
                 TextButton(
                     onClick = {
-                        selected = if (selected.size == addable.size) emptySet() else addable.mapTo(HashSet()) { it.path }
+                        selected = if (selected.size == all.size) emptySet() else all.mapTo(HashSet()) { it.path }
                     },
                 ) { Text(stringResource(R.string.local_select_all)) }
             }
@@ -110,21 +115,6 @@ fun LocalFolderPickerSheet(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 8.dp),
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { includeSubfolders = !includeSubfolders }
-                .padding(horizontal = 22.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.local_include_subfolders),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(checked = includeSubfolders, onCheckedChange = { includeSubfolders = it })
-        }
         HorizontalDivider(
             modifier = Modifier.padding(top = 6.dp),
             thickness = 0.5.dp,
@@ -157,22 +147,18 @@ fun LocalFolderPickerSheet(
             )
             else -> LazyColumn(Modifier.heightIn(max = 440.dp)) {
                 items(folders, key = { it.path }) { folder ->
-                    val added = folder.path in alreadyAdded
                     val ticked = folder.path in selected
                     MusicFolderRow(
                         folder = folder,
-                        added = added,
                         ticked = ticked,
-                        onClick = {
-                            if (!added) selected = if (ticked) selected - folder.path else selected + folder.path
-                        },
+                        onClick = { selected = if (ticked) selected - folder.path else selected + folder.path },
                     )
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
         Button(
-            onClick = { onAdd(selected.toList(), includeSubfolders) },
+            onClick = { onDone(selected, all.mapTo(HashSet()) { it.path }) },
             enabled = selected.isNotEmpty(),
             modifier = Modifier
                 .fillMaxWidth()
@@ -180,9 +166,9 @@ fun LocalFolderPickerSheet(
         ) {
             Text(
                 if (selected.isEmpty()) {
-                    stringResource(R.string.local_add_folders)
+                    stringResource(R.string.local_choose_folders)
                 } else {
-                    stringResource(R.string.local_add_n_folders, selected.size)
+                    pluralStringResource(R.plurals.local_show_folders, selected.size, selected.size)
                 },
             )
         }
@@ -191,11 +177,11 @@ fun LocalFolderPickerSheet(
 }
 
 @Composable
-private fun MusicFolderRow(folder: MusicFolder, added: Boolean, ticked: Boolean, onClick: () -> Unit) {
+private fun MusicFolderRow(folder: MusicFolder, ticked: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = !added, onClick = onClick)
+            .clickable(onClick = onClick)
             .padding(horizontal = 22.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -240,20 +226,12 @@ private fun MusicFolderRow(folder: MusicFolder, added: Boolean, ticked: Boolean,
             )
         }
         Spacer(Modifier.width(12.dp))
-        if (added) {
-            Text(
-                text = stringResource(R.string.local_folder_added),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            Icon(
-                imageVector = if (ticked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                contentDescription = null,
-                tint = if (ticked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp),
-            )
-        }
+        Icon(
+            imageVector = if (ticked) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = if (ticked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp),
+        )
     }
 }
 

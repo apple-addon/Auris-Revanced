@@ -61,6 +61,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -124,6 +125,8 @@ fun SettingsScreen(
     category: String? = null,
     /** Opens a category's page. */
     onOpenCategory: (String) -> Unit = {},
+    /** The back swipe over an open category, which leans that page alone. */
+    categoryBack: com.music.bitchord.PageBackGesture? = null,
     /** Brings a Spotify playlist into the account's own playlists. */
     onImportSpotifyPlaylist: () -> Unit = {},
 ) {
@@ -255,12 +258,26 @@ fun SettingsScreen(
                     androidx.compose.animation.ExitTransition.None
             } else {
                 val slide = com.music.bitchord.ui.motion.MotionSpec.page(motionMode)
-                val dim = com.music.bitchord.ui.motion.AppMotion.tween<Float>(motionMode, fullMs = SETTINGS_PUSH_MS)
+                // The same curves as the app's own page push (MainActivity's
+                // root stack), so a category opens and closes exactly as an
+                // album page does: the page going under is in shade by the
+                // time the new one is half in, and comes back up on the
+                // push's own easing.
+                val dim = com.music.bitchord.ui.motion.AppMotion.tween<Float>(
+                    motionMode,
+                    fullMs = SETTINGS_PUSH_MS,
+                    easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f),
+                )
+                val dimUnder = com.music.bitchord.ui.motion.AppMotion.tween<Float>(
+                    motionMode,
+                    fullMs = SETTINGS_PUSH_MS / 2,
+                    easing = androidx.compose.animation.core.LinearOutSlowInEasing,
+                )
                 val back = targetState == null
                 if (!back) {
                     androidx.compose.animation.slideInHorizontally(slide) { it } togetherWith (
                         androidx.compose.animation.slideOutHorizontally(slide) { -it / 3 } +
-                            androidx.compose.animation.fadeOut(dim, targetAlpha = SETTINGS_UNDER_ALPHA)
+                            androidx.compose.animation.fadeOut(dimUnder, targetAlpha = SETTINGS_UNDER_ALPHA)
                         )
                 } else {
                     (
@@ -280,7 +297,11 @@ fun SettingsScreen(
     // that answered to the query, and that tally has to start from zero each
     // time the query changes. One per page, so the page sliding away does not
     // count toward the one arriving.
-    val search = SettingsSearch(searchQuery)
+    val acrossPages = openPage == null && searchActive
+    val gathered = remember(searchQuery, acrossPages) {
+        if (acrossPages) androidx.compose.runtime.mutableStateMapOf<Int, SettingsResult>() else null
+    }
+    val search = SettingsSearch(searchQuery, gathered)
     // A category's rows are composed on its own page, and on the index while a
     // search is reaching into every category.
     fun shows(category: SettingsCategory) =
@@ -314,6 +335,21 @@ fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            // The back swipe's preview, the same as a pushed album page's:
+            // shrinks and leans away from the edge being swiped.
+            .graphicsLayer {
+                val back = categoryBack
+                val p = if (back != null && pageCategory != null && back.key == pageCategory) back.progress.value else 0f
+                if (p > 0f) {
+                    val scale = 1f - com.music.bitchord.PAGE_BACK_SHRINK * p
+                    scaleX = scale
+                    scaleY = scale
+                    val lean = (size.width / 20f - 8.dp.toPx()).coerceAtLeast(0f) * p
+                    translationX = if (back!!.fromLeft) lean else -lean
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape((32f * p).dp)
+                    clip = true
+                }
+            }
             // Opaque while it slides, or the page under it shows through
             // the gutters. Only then: at rest the root's own fill is the
             // floor, and a second one is overdraw on every frame.
@@ -362,8 +398,11 @@ fun SettingsScreen(
         }
         // The category pages show each row's title alone; the line under it
         // is for the pages one level down (2026-12-14, user: too much text).
-        androidx.compose.runtime.CompositionLocalProvider(LocalShowRowSubtitles provides false) {
-        if (shows(SettingsCategory.AUDIO)) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalShowRowSubtitles provides false,
+            LocalSettingsHighlight provides searchQuery.trim(),
+        ) {
+        if (shows(SettingsCategory.AUDIO)) SettingsPlace(SettingsCategory.AUDIO) {
             AudioSettings(
                 search = search,
                 // The audio pages live under Audiophiles now; on General
@@ -374,26 +413,26 @@ fun SettingsScreen(
                 onAudioEditor = onAudioEditor,
             )
         }
-        if (shows(SettingsCategory.DOWNLOADS)) {
+        if (shows(SettingsCategory.DOWNLOADS)) SettingsPlace(SettingsCategory.DOWNLOADS) {
             DownloadsSettings(
                 search = search,
                 sheets = sheets,
             )
         }
-        if (shows(SettingsCategory.PROVIDER)) {
+        if (shows(SettingsCategory.PROVIDER)) SettingsPlace(SettingsCategory.PROVIDER) {
             ProviderSettings(
                 search = search,
                 sheets = sheets,
                 onSources = onSources,
             )
         }
-        if (shows(SettingsCategory.APPEARANCE)) {
+        if (shows(SettingsCategory.APPEARANCE)) SettingsPlace(SettingsCategory.APPEARANCE) {
             AppearanceSettings(
                 search = search,
                 sheets = sheets,
             )
         }
-        if (shows(SettingsCategory.PERFORMANCE)) {
+        if (shows(SettingsCategory.PERFORMANCE)) SettingsPlace(SettingsCategory.PERFORMANCE) {
             PerformanceSettings(
                 search = search,
                 sheets = sheets,
@@ -402,19 +441,19 @@ fun SettingsScreen(
             )
         }
         // Language closes the Appearance page.
-        if (shows(SettingsCategory.LANGUAGE)) {
+        if (shows(SettingsCategory.LANGUAGE)) SettingsPlace(SettingsCategory.LANGUAGE) {
             LanguageSettings(
                 search = search,
                 onAppLanguage = onAppLanguage,
             )
         }
-        if (shows(SettingsCategory.PLAYBACK)) {
+        if (shows(SettingsCategory.PLAYBACK)) SettingsPlace(SettingsCategory.PLAYBACK) {
             PlaybackSettings(
                 search = search,
                 sheets = sheets,
             )
         }
-        if (shows(SettingsCategory.NOW_PLAYING)) {
+        if (shows(SettingsCategory.NOW_PLAYING)) SettingsPlace(SettingsCategory.NOW_PLAYING) {
             NowPlayingSettings(
                 search = search,
                 sheets = sheets,
@@ -423,7 +462,7 @@ fun SettingsScreen(
                 onTranslationLanguage = onTranslationLanguage,
             )
         }
-        if (shows(SettingsCategory.HOME_LIBRARY)) {
+        if (shows(SettingsCategory.HOME_LIBRARY)) SettingsPlace(SettingsCategory.HOME_LIBRARY) {
             HomeLibrarySettings(
                 search = search,
                 sheets = sheets,
@@ -431,14 +470,14 @@ fun SettingsScreen(
                 onOpenReplay = onOpenReplay,
             )
         }
-        if (shows(SettingsCategory.STORAGE)) {
+        if (shows(SettingsCategory.STORAGE)) SettingsPlace(SettingsCategory.STORAGE) {
             StorageSettings(
                 search = search,
                 sheets = sheets,
                 localMusicFolderPicker = localMusicFolderPicker,
             )
         }
-        if (shows(SettingsCategory.DATA)) {
+        if (shows(SettingsCategory.DATA)) SettingsPlace(SettingsCategory.DATA) {
             DataSettings(
                 search = search,
                 sheets = sheets,
@@ -447,7 +486,7 @@ fun SettingsScreen(
                 importStatus = importStatus,
             )
         }
-        if (shows(SettingsCategory.ADVANCED)) {
+        if (shows(SettingsCategory.ADVANCED)) SettingsPlace(SettingsCategory.ADVANCED) {
             AdvancedSettings(
                 search = search,
             )
@@ -460,6 +499,7 @@ fun SettingsScreen(
         // Read after every group, Support included, so the answer covers all
         // of them. When it shows, no group drew a row, so it is the last thing
         // on the page.
+        gathered?.let { SettingsSearchResults(it) }
         if (search.foundNothing) {
             MessageState(stringResource(R.string.settings_search_empty, searchQuery))
         }
@@ -663,11 +703,36 @@ internal val TEXT_INSET = ROW_INSET + ICON_SIZE + ICON_GAP
  * once any group has drawn a row, and still false on a page that draws none,
  * such as Auris Pass, so the empty state asks [foundNothing] instead.
  */
-internal class SettingsSearch(query: String) {
+internal class SettingsSearch(
+    query: String,
+    /**
+     * Where the groups that answered are gathered when the search reaches
+     * across every page: drawn together at the end, best match first, rather
+     * than each where its page would put it. Null on a page of its own.
+     */
+    val results: androidx.compose.runtime.snapshots.SnapshotStateMap<Int, SettingsResult>? = null,
+) {
     // Trimmed, because a trailing space is a typo rather than a search for
     // something ending in one — and on a phone keyboard it is one keystroke
     // away from every word typed.
-    private val needle = query.trim()
+    val needle = query.trim()
+
+    /**
+     * How well a row answers, lower is better: its title starting with the
+     * words, a word of its title starting with them, its title holding them,
+     * another of its words holding them, and last only its group's name.
+     */
+    fun score(header: String?, keywords: Array<out String?>): Int {
+        if (needle.isEmpty()) return 0
+        val title = keywords.firstOrNull { !it.isNullOrBlank() }.orEmpty()
+        return when {
+            title.startsWith(needle, ignoreCase = true) -> 0
+            title.split(' ', '-', '/', '(').any { it.startsWith(needle, ignoreCase = true) } -> 1
+            title.contains(needle, ignoreCase = true) -> 2
+            keywords.any { it?.contains(needle, ignoreCase = true) == true } -> 3
+            else -> 4
+        }
+    }
 
     var anyMatch = false
         private set
@@ -691,10 +756,20 @@ internal class SettingsSearch(query: String) {
 internal class SettingsGroupScope(
     private val search: SettingsSearch,
     private val header: String?,
+    /** Draws the group again; see [drawn]. */
+    private val redraw: () -> Unit = {},
 ) {
-    class Entry(val divided: Boolean, val content: @Composable () -> Unit)
+    class Entry(val divided: Boolean, val score: Int, val content: @Composable () -> Unit)
 
     val entries = mutableListOf<Entry>()
+
+    /**
+     * True once the group has taken its rows. The rows can be collected again
+     * on their own, when a setting they depend on changes (Crossfade's length
+     * is there only in Manual); the group must then be drawn again too, or the
+     * row came and went only when the page was reopened.
+     */
+    var drawn = false
 
     /**
      * One searchable setting. [keywords] is everything somebody might type
@@ -711,9 +786,13 @@ internal class SettingsGroupScope(
         divided: Boolean = true,
         content: @Composable () -> Unit,
     ) {
+        if (drawn) {
+            redraw()
+            return
+        }
         // The header counts for every row beneath it: searching "playback"
         // should turn up the playback group entire, not nothing at all.
-        if (search.matches(header, *keywords)) entries += Entry(divided, content)
+        if (search.matches(header, *keywords)) entries += Entry(divided, search.score(header, keywords), content)
     }
 }
 
@@ -733,12 +812,79 @@ internal fun SearchableSettingsGroup(
     topSpacing: Dp = 26.dp,
     content: @Composable SettingsGroupScope.() -> Unit,
 ) {
-    val resolvedHeader = header ?: category?.let { stringResource(it.titleRes) }
-    val scope = SettingsGroupScope(search, resolvedHeader)
+    val resolvedHeader = header?.let { com.music.bitchord.ui.audio.audioText(it) } ?: category?.let { stringResource(it.titleRes) }
+    val group = androidx.compose.runtime.currentRecomposeScope
+    val scope = SettingsGroupScope(search, resolvedHeader, redraw = group::invalidate)
     scope.content()
+    scope.drawn = true
+    val results = search.results
+    if (results != null) {
+        // Reaching across every page: handed to the list at the end instead
+        // of drawn here. Keyed by this call, so a group drawn again (a switch
+        // in it flipped) replaces its own answer rather than adding a second.
+        val key = androidx.compose.runtime.currentCompositeKeyHash
+        if (scope.entries.isEmpty()) {
+            results.remove(key)
+        } else {
+            val place = LocalSettingsPlace.current
+            results[key] = SettingsResult(
+                place = listOfNotNull(place, resolvedHeader?.takeUnless { it.equals(place, ignoreCase = true) })
+                    .joinToString(" › "),
+                score = scope.entries.minOf { it.score },
+                order = results[key]?.order ?: results.size,
+                entries = scope.entries.toList(),
+            )
+        }
+        return
+    }
     if (scope.entries.isEmpty()) return
     SettingsGroup(header = resolvedHeader, footer = footer, topSpacing = topSpacing) {
-        scope.entries.forEachIndexed { index, entry ->
+        SettingsEntries(scope.entries)
+    }
+}
+
+/** One group's rows that answered a search across every page, and where they live. */
+internal class SettingsResult(
+    val place: String,
+    val score: Int,
+    val order: Int,
+    val entries: List<SettingsGroupScope.Entry>,
+)
+
+/** The page a group belongs to, named over its results when a search reaches across every page. */
+internal val LocalSettingsPlace = androidx.compose.runtime.staticCompositionLocalOf<String?> { null }
+
+/** The words being searched for, marked in each row's title. */
+internal val LocalSettingsHighlight = androidx.compose.runtime.staticCompositionLocalOf { "" }
+
+@Composable
+internal fun SettingsPlace(category: SettingsCategory, content: @Composable () -> Unit) {
+    val page = SettingsPage.entries.firstOrNull { category in it.categories }
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalSettingsPlace provides stringResource(page?.titleRes ?: category.titleRes),
+        content = content,
+    )
+}
+
+/**
+ * A search across every page: the groups that answered, best first, each
+ * under the page and group it lives in, with what each row does written
+ * under it. A group keeps all its rows together, so a slider stays under its
+ * switch.
+ */
+@Composable
+internal fun SettingsSearchResults(results: Map<Int, SettingsResult>) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalShowRowSubtitles provides true) {
+        results.values.sortedWith(compareBy({ it.score }, { it.order })).forEach { result ->
+            SettingsGroup(header = result.place.ifBlank { null }) { SettingsEntries(result.entries) }
+        }
+    }
+}
+
+@Composable
+private fun SettingsEntries(entries: List<SettingsGroupScope.Entry>) {
+    run {
+        entries.forEachIndexed { index, entry ->
             when {
                 index > 0 && entry.divided -> RowDivider()
                 // An undivided row is drawn tight to the top because something
@@ -834,7 +980,7 @@ internal fun SettingsGroup(    header: String? = null,
 ) {
     if (header != null) {
         Text(
-            text = header.uppercase(Locale.ROOT),
+            text = if (header.contains('\u203A')) header else header.uppercase(Locale.ROOT),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
@@ -940,7 +1086,7 @@ internal fun SettingsRow(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = title,
+                    text = marked(title, LocalSettingsHighlight.current, MaterialTheme.colorScheme.primary),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = titleMaxLines,
@@ -1222,3 +1368,21 @@ internal fun SegmentedControl(
 
 /** Whether [SettingsRow] and [SliderRow] draw their subtitle line. */
 internal val LocalShowRowSubtitles = androidx.compose.runtime.staticCompositionLocalOf { true }
+
+/** [text] with every place it holds [words] in [colour], semi-bold: what a search found. */
+internal fun marked(text: String, words: String, colour: androidx.compose.ui.graphics.Color): androidx.compose.ui.text.AnnotatedString =
+    androidx.compose.ui.text.buildAnnotatedString {
+        append(text)
+        if (words.isBlank()) return@buildAnnotatedString
+        var from = 0
+        while (true) {
+            val at = text.indexOf(words, from, ignoreCase = true)
+            if (at < 0) break
+            addStyle(
+                androidx.compose.ui.text.SpanStyle(color = colour, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                at,
+                at + words.length,
+            )
+            from = at + words.length
+        }
+    }

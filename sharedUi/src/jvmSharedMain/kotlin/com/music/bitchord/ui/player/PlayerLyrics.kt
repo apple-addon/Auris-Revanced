@@ -105,6 +105,7 @@ import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -399,8 +400,6 @@ private class ScrollRun(val id: Int, val delta: Float, val durationMs: Int) {
  */
 private val CONTROLS_SCROLL_SLOP = 20.dp
 
-private const val LYRICS_UNAVAILABLE_HOLD_MS = 5_000L
-private const val LYRICS_UNAVAILABLE_FADE_MS = 900
 
 /** The lyrics action discs' 34 dp, and a little air above them. */
 private val LYRICS_DISC_CLEARANCE = 40.dp
@@ -484,8 +483,9 @@ internal fun adjustedLyricsSeekTarget(lineTimeMs: Long, offsetMs: Int): Long =
     (lineTimeMs + offsetMs.toLong()).coerceAtLeast(0L)
 
 /**
- * The current lyric, one line, directly above the scrubber — or the line
- * saying why there isn't one.
+ * The current lyric, one line, directly above the scrubber. Empty while the
+ * lyrics are being looked up and when there are none: the lookup is background
+ * work and says nothing here. The lyrics page is where that is told.
  */
 @Composable
 internal fun CurrentLyricStrip(
@@ -494,8 +494,6 @@ internal fun CurrentLyricStrip(
     playhead: LyricPlayhead,
     isPlaying: Boolean,
     durationMs: Long,
-    lyricsUnavailable: Boolean,
-    loadingText: String,
     onClick: () -> Unit,
 ) {
     Box(
@@ -517,16 +515,8 @@ internal fun CurrentLyricStrip(
                 onClick = onClick,
                 modifier = Modifier.fillMaxWidth(),
             )
-        } else if (lyricsUnavailable) {
-            LyricsUnavailableLine(
-                trackKey = trackKey,
-                modifier = Modifier.fillMaxWidth(),
-            )
         } else {
-            LyricsLoadingLine(
-                text = loadingText,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            EmptyLyricLine(Modifier.fillMaxWidth())
         }
     }
 }
@@ -1655,6 +1645,12 @@ internal fun LyricsPanel(
     // as the panel leaves it rather than when its last word ends, so the dim,
     // the blur and the movement are one gesture.
     val focusLine = panelFocus.focusLine
+    LaunchedEffect(trackKey, focusLine) {
+        val line = lines.getOrNull(focusLine)
+        if (panelPlaying && isSynced && line != null && !line.isGap) com.music.bitchord.data.TransitionLog.note {
+            "lyrics page line due at ${line.timeMs}, shown at ${clock.longValue}, song at ${playhead.positionMs}"
+        }
+    }
     val listState = rememberLazyListState()
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress }.collect(onScrollingChange)
@@ -2625,6 +2621,11 @@ private fun CurrentLyricLine(
         derivedStateOf { lyricsFocus.currentLine(clock.longValue) }
     }
     val current = lines.getOrNull(index)
+    LaunchedEffect(trackKey, index) {
+        if (isPlaying && current != null && !current.isGap) com.music.bitchord.data.TransitionLog.note {
+            "player line due at ${current.timeMs}, shown at ${clock.longValue}, song at ${playhead.positionMs}"
+        }
+    }
     // Before the first line, and through instrumental breaks, show the note.
     val instrumental = current == null || current.isGap
     // Everything ahead of the first sung line is the intro — LRC files open on a
@@ -2727,50 +2728,14 @@ private fun CurrentLyricLine(
     }
 }
 
-/**
- * Stands in for [CurrentLyricLine] once a lookup has come back empty — shown
- * for a few seconds so it registers, then left to fade rather than snapping
- * out or lingering for the rest of the track.
- */
+/** Holds [CurrentLyricLine]'s place, empty, while there is nothing to sing along to. */
 @Composable
-private fun LyricsUnavailableLine(trackKey: Any, modifier: Modifier = Modifier) {
-    var visible by remember(trackKey) { mutableStateOf(true) }
-    LaunchedEffect(trackKey) {
-        delay(LYRICS_UNAVAILABLE_HOLD_MS)
-        visible = false
-    }
-    val alpha by animateFloatAsState(
-        targetValue = if (visible) LocalPlayerAlphas.current.secondary else 0f,
-        animationSpec = tween(durationMillis = LYRICS_UNAVAILABLE_FADE_MS),
-        label = "lyricsUnavailableAlpha",
-    )
+private fun EmptyLyricLine(modifier: Modifier = Modifier) {
     Text(
-        text = stringResource(Res.string.lyrics_not_available),
-        style = MaterialTheme.typography.titleMedium.copy(
-            shadow = Shadow(LocalPlayerInkGlow.current.value, blurRadius = 9f),
-        ),
-        color = LocalPlayerLyrics.current ?: LocalPlayerInk.current.value,
+        text = " ",
+        style = MaterialTheme.typography.titleMedium,
         maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier
-            .padding(vertical = 4.dp)
-            .graphicsLayer { this.alpha = alpha },
-    )
-}
-
-/** Stands in for [CurrentLyricLine] while a lookup is still in flight. */
-@Composable
-private fun LyricsLoadingLine(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium.copy(
-            shadow = Shadow(LocalPlayerInkGlow.current.value, blurRadius = 9f),
-        ),
-        color = (LocalPlayerLyrics.current ?: LocalPlayerInk.current.value)
-            .copy(alpha = LocalPlayerAlphas.current.secondary),
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier.padding(vertical = 4.dp),
+        modifier = modifier.padding(vertical = 4.dp).clearAndSetSemantics { },
     )
 }
 

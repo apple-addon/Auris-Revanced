@@ -326,8 +326,6 @@ internal fun LandscapeNowPlaying(
                                 playhead = lyricsPlayhead,
                                 isPlaying = isPlaying && position.advancing,
                                 durationMs = durationMs,
-                                lyricsUnavailable = lyricsUnavailable,
-                                loadingText = lyricsLoadingText,
                                 onClick = panels.openLyrics,
                             )
                         }

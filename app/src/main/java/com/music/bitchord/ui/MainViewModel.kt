@@ -1713,8 +1713,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // lands. They were read one after another and the page waited for
         // all three.
         launch {
-            val live = async { sources.liveStations(handle).getOrNull() }
-            val international = async { sources.internationalStations(handle).getOrNull() }
+            val live = async { sources.liveStations(handle, refresh).getOrNull() }
+            val international = async { sources.internationalStations(handle, refresh = refresh).getOrNull() }
             val liveRows = live.await()?.map { it.station() }
             val internationalRows = international.await()
             if (liveRows != null || internationalRows != null) {
@@ -2226,6 +2226,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private var lyricsFor: Pair<String, Set<LyricsSource>>? = null
 
+    /** The wait for a length that may never come, and whether the lookup went ahead without. */
+    private var lyricsLengthWait: Job? = null
+    private var lyricsAskedWithoutLength = false
+
     /**
      * Called as the playing track changes; cheap no-op when already loaded.
      *
@@ -2245,6 +2249,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         localUri: String? = null,
         /** A live station: its stream has no length and no place in a song to follow. */
         live: Boolean = false,
+        /** The length was waited for and is not coming: ask without it. */
+        withoutLength: Boolean = false,
     ) {
         val sources = if (AppSettings.syncedLyrics.value && !live) {
             AppSettings.lyricsSources.value
@@ -2252,7 +2258,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             emptySet()
         }
         val key = videoId to sources
-        if (lyricsFor == key) return
+        // Found without a length, by name: asked again once the length is
+        // known. Apple's are by the song's own id and stand.
+        val appleSong = com.music.bitchord.data.apple.AppleLyricsProvider.looksOwn(videoId)
+        val lengthNowKnown = lyricsAskedWithoutLength && durationMs > 0L && !appleSong &&
+            _lyricsSource.value != LyricsSource.APPLE_MUSIC
+        if (lyricsFor == key && !lengthNowKnown) return
+        lyricsLengthWait?.cancel()
         // The duration lands a beat after the track, and a database match needs
         // it. Turned away here rather than inside the job below: claiming the
         // lookup first and giving it up asynchronously means the very re-trigger
@@ -2262,8 +2274,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // pausing is when the duration is most likely to arrive a frame late.
         // A live station never has one, and is answered below instead: waiting
         // left "Lyrics are loading" up for as long as it played.
-        if (localUri == null && durationMs <= 0L && !live) return
+        //
+        // It may also never land: a song put back as the app opens is not
+        // prepared until it is played, and some carry no length of their own.
+        // The player said "Checking the lyric sheet" for as long as it was
+        // open. After a moment's wait the lookup goes ahead without one.
+        // An Apple song is asked for by its id: no length to wait for.
+        if (localUri == null && durationMs <= 0L && !live && !withoutLength && !appleSong) {
+            if (lyricsFor != null && lyricsFor?.first != videoId) {
+                lyricsFor = null
+                lyricsJob?.cancel()
+                _lyrics.value = null
+                _lyricsSource.value = null
+                _lyricsChecked.value = false
+            }
+            lyricsLengthWait = viewModelScope.launch {
+                delay(LYRICS_LENGTH_WAIT_MS)
+                loadLyrics(videoId, title, artist, 0L, album, withoutLength = true)
+            }
+            return
+        }
         lyricsFor = key
+        lyricsAskedWithoutLength = withoutLength
+        val askedAt = System.nanoTime()
+        com.music.bitchord.data.TransitionLog.note { "lyrics asked for" + if (withoutLength) " without a length" else "" }
         lyricsGeneration += 1
         val generation = lyricsGeneration
         currentLyricsRequest = LyricsRequest(videoId, title, artist, durationMs, album)
@@ -2272,7 +2306,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         manualLyricsJobs.clear()
         lyricsProviderResults.clear()
         _lyricsProviderStates.value =
-            LyricsSource.entries.associateWith { LyricsProviderState.NOT_FETCHED }
+            (if (appleSong) listOf(LyricsSource.APPLE_MUSIC) else LyricsSource.entries)
+                .associateWith { LyricsProviderState.NOT_FETCHED }
         _lyrics.value = null
         _lyricsSource.value = null
         lyricsJob?.cancel()
@@ -2299,7 +2334,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
             }
-            if (durationMs <= 0L) {
+            if (durationMs <= 0L && !withoutLength && !appleSong) {
                 // Duration arrives a beat after the track does; wait for it.
                 lyricsFor = null
                 return@launch
@@ -2317,6 +2352,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _lyrics.value = selected?.lines
             _lyricsSource.value = selected?.source
             _lyricsChecked.value = true
+            com.music.bitchord.data.TransitionLog.note {
+                "lyrics " + (selected?.let { "in, ${it.lines.size} lines from ${it.source}" } ?: "not found") +
+                    " after ${(System.nanoTime() - askedAt) / 1_000_000} ms"
+            }
         }
     }
 
@@ -4369,18 +4408,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Home pulled down reloads the app, not only Home (user, 2026-12-15): New,
      * Radio, Library, the stars and the search page are read again beside it,
-     * each replacing what it shows as it lands. The circle turns until all of
-     * them are in. A page that fails keeps what it had.
+     * each replacing what it shows as it lands. The circle is Home's: it
+     * stops when Home's own answer is in (user, 2026-12-21), and the others
+     * go on landing behind it. A page that fails keeps what it had.
      */
-    private suspend fun refreshWholeApp(identity: String?) = kotlinx.coroutines.supervisorScope {
+    private suspend fun refreshWholeApp(identity: String?) {
         searchCache.evictAll()
-        launch { refreshHome(identity) }
-        launch { fetchAppleBrowse(refresh = true) }
-        launch { fetchAppleRadio(refresh = true) }
-        loadAppleGenres()
-        launch { refreshAppleLibrary() }
-        refreshAppleFavourites(force = true)
+        // A second pull while the last one's other pages are still coming
+        // asks only Home again.
+        if (wholeAppRest?.isActive != true) {
+            wholeAppRest = viewModelScope.launch {
+                kotlinx.coroutines.supervisorScope {
+                    launch { fetchAppleBrowse(refresh = true) }
+                    launch { fetchAppleRadio(refresh = true) }
+                    loadAppleGenres()
+                    launch { refreshAppleLibrary() }
+                    refreshAppleFavourites(force = true)
+                }
+                com.music.bitchord.data.TransitionLog.note { "pull: the other pages are in" }
+            }
+        }
+        refreshHome(identity)
+        com.music.bitchord.data.TransitionLog.note { "pull: Home is in, the circle stops" }
     }
+
+    private var wholeAppRest: Job? = null
 
     /**
      * The Radio page's own load, under Apple's look.
@@ -7285,7 +7337,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         artworkUrl: String?,
         ordinaryCurator: Boolean,
     ) {
-        if (name.isBlank()) return
+        // A link brings no name: the page's own answer fills it in.
         val browseId = if (ordinaryCurator) {
             com.music.bitchord.data.apple.AppleSources.CURATOR_PREFIX + curatorId
         } else {
@@ -7727,6 +7779,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         appleMeta: com.music.bitchord.data.apple.ApplePageMeta? = null,
         songsRoomId: String? = null,
     ) {
+        appleMeta?.artistArt?.let { com.music.bitchord.data.canvas.AppleArtistArtRepository.offer(browseId, it) }
         if (appleMeta != null && com.music.bitchord.data.apple.ReleaseLooks.isRelease(browseId)) {
             com.music.bitchord.data.apple.ReleaseLooks.remember(
                 browseId,
@@ -7753,6 +7806,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // genre came to show a single row.
             val kept = if (sections.isEmpty() && it.sections.isNotEmpty()) it.sections else sections
             it.copy(
+                // A page opened from a link knows neither until it lands.
+                title = it.title.ifBlank { appleMeta?.title.orEmpty() },
+                thumbnailUrl = it.thumbnailUrl?.takeIf { url -> url.isNotBlank() }
+                    ?: com.music.bitchord.data.apple.pageCover(
+                        meta = appleMeta,
+                        firstSongCover = (songs as? UiState.Success)?.data?.firstOrNull()?.thumbnailUrl
+                            .takeIf { _ -> it.type == BrowseType.ALBUM },
+                    ),
                 songs = songs,
                 sections = kept,
                 songsRoomId = songsRoomId ?: it.songsRoomId,
@@ -7768,7 +7829,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 motionPreviewUrl = appleMeta?.motionPreviewURL ?: it.motionPreviewUrl,
                 motionTallPreviewUrl = appleMeta?.motionTallPreviewURL ?: it.motionTallPreviewUrl,
                 description = appleMeta?.description?.takeIf { value -> value.isNotBlank() }
-                    ?: appleMeta?.subtitle?.takeIf { value -> value.isNotBlank() }
+                    // An album's subtitle is its artist, already in the header.
+                    ?: appleMeta?.subtitle?.takeIf { value -> value.isNotBlank() && it.type != BrowseType.ALBUM }
                     ?: it.description,
                 genre = appleMeta?.genre?.takeIf { value -> value.isNotBlank() } ?: it.genre,
                 releaseDate = appleMeta?.releaseDate ?: it.releaseDate,
@@ -9117,6 +9179,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun Throwable.friendly(): String = when {
+        this is com.music.bitchord.data.apple.AppleMissingException -> text(R.string.apple_page_missing)
         message?.contains("resolve host", true) == true ||
             message?.contains("Unable to resolve", true) == true -> text(R.string.no_internet_connection)
         message?.contains("401") == true || message?.contains("403") == true -> text(
@@ -9237,6 +9300,9 @@ private const val FLOW_MOOD_POOL_SIZE = 240
  * what was never played.
  */
 private const val FLOW_RECENT_LIMIT = 50
+
+/** How long the lyrics wait for a song's length before they are looked up without it. */
+private const val LYRICS_LENGTH_WAIT_MS = 1_200L
 
 /** Coming back sooner than this reads nothing new from the addon's cache anyway. */
 /** Back in front after this long re-reads the tabs: 3 h, like the live reads (was 2 min until 2026-12-13). */

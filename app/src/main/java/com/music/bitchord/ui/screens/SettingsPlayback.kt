@@ -132,7 +132,7 @@ internal fun PlaybackSettings(
         }
     }
     SearchableSettingsGroup(search, SettingsCategory.PLAYBACK, header = "Buttons & gestures") {
-        val skipStepTitle = "Skip buttons"
+        val skipStepTitle = com.music.bitchord.ui.audio.audioText("Skip buttons")
         row(skipStepTitle, "skip", "seconds", "podcast", "episode", "interview", "video", "forward", "back") {
             val seekStep by AppSettings.seekStepSeconds.collectAsStateWithLifecycle()
             var picking by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
@@ -345,7 +345,7 @@ private fun SeekStepDialog(
         ?.takeIf { it in AppSettings.MIN_SEEK_STEP_SECONDS..AppSettings.MAX_SEEK_STEP_SECONDS }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { androidx.compose.material3.Text("Skip buttons") },
+        title = { androidx.compose.material3.Text(com.music.bitchord.ui.audio.audioText("Skip buttons")) },
         text = {
             androidx.compose.foundation.layout.Column {
                 choices.forEach { seconds ->
@@ -360,13 +360,13 @@ private fun SeekStepDialog(
                             selected = current == seconds && custom.isBlank(),
                             onClick = { onPick(seconds) },
                         )
-                        androidx.compose.material3.Text("$seconds seconds")
+                        androidx.compose.material3.Text(com.music.bitchord.ui.audio.audioText("%1\$s seconds", seconds.toString()))
                     }
                 }
                 androidx.compose.material3.OutlinedTextField(
                     value = custom,
                     onValueChange = { value -> custom = value.filter { it.isDigit() }.take(3) },
-                    label = { androidx.compose.material3.Text("Your own (1-600 seconds)") },
+                    label = { androidx.compose.material3.Text(com.music.bitchord.ui.audio.audioText("Your own (1-600 seconds)")) },
                     singleLine = true,
                     isError = custom.isNotBlank() && customSeconds == null,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -382,10 +382,10 @@ private fun SeekStepDialog(
             androidx.compose.material3.TextButton(
                 onClick = { customSeconds?.let(onPick) },
                 enabled = customSeconds != null,
-            ) { androidx.compose.material3.Text("Use") }
+            ) { androidx.compose.material3.Text(com.music.bitchord.ui.audio.audioText("Use")) }
         },
         dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) { androidx.compose.material3.Text("Cancel") }
+            androidx.compose.material3.TextButton(onClick = onDismiss) { androidx.compose.material3.Text(com.music.bitchord.ui.audio.audioText("Cancel")) }
         },
     )
 }

@@ -232,6 +232,7 @@ data class CastUi(
 private val NoQueueHistory = MutableStateFlow<List<Song>>(emptyList())
 private val NoReducePlayerMotion = MutableStateFlow(false)
 private val NoApplePlayerTheme = MutableStateFlow(true)
+private val DefaultSquareCoverClipColours = MutableStateFlow(true)
 
 object PlayerPlatform {
     @Volatile
@@ -291,6 +292,8 @@ interface PlayerSettingsSource {
     val reducePlayerMotion: StateFlow<Boolean> get() = NoReducePlayerMotion
     /** Apple's artwork-tinted player; false uses Auris's own mesh and colours. */
     val applePlayerTheme: StateFlow<Boolean> get() = NoApplePlayerTheme
+    /** The square cover takes the full-screen cover's colours; false keeps the still cover's. */
+    val squareCoverClipColours: StateFlow<Boolean> get() = DefaultSquareCoverClipColours
     val audioQualityCellular: StateFlow<AudioQuality>
     val audioQualityWifi: StateFlow<AudioQuality>
     val canvasOverCellular: StateFlow<Boolean>

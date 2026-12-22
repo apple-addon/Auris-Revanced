@@ -61,7 +61,10 @@ internal fun LyricsProviderSheet(
     modifier: Modifier = Modifier,
 ) {
     val savedOrder by PlayerSettings.lyricsSourceOrder.collectAsStateWithLifecycle()
-    val sources = remember(savedOrder) { LyricsSource.ordered(savedOrder) }
+    // An Apple Music song offers Apple alone: its states name no one else.
+    val sources = remember(savedOrder, states.keys) {
+        LyricsSource.ordered(savedOrder).filter { states.isEmpty() || it in states }
+    }
     var requestedSource by remember { mutableStateOf<LyricsSource?>(null) }
     LaunchedEffect(currentSource, requestedSource) {
         if (requestedSource != null && currentSource == requestedSource) onDismiss()

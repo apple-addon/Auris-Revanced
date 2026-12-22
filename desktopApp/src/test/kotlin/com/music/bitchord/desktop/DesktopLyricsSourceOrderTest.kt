@@ -10,10 +10,10 @@ class DesktopLyricsSourceOrderTest {
 
     @Test
     fun theChainIsTheStoredOrderNarrowedToWhatIsTicked() {
-        val order = listOf("BiniLyrics", "LRCLIB", "Genius")
+        val order = listOf("lrc.red", "LRCLIB", "PaxSenix")
         assertEquals(
-            listOf("BiniLyrics", "Genius"),
-            DesktopLyricsClient.enabledSources(order, setOf("Genius", "BiniLyrics")),
+            listOf("lrc.red", "PaxSenix"),
+            DesktopLyricsClient.enabledSources(order, setOf("PaxSenix", "lrc.red")),
         )
     }
 
@@ -28,8 +28,8 @@ class DesktopLyricsSourceOrderTest {
         val names = DesktopLyricsClient.sources.map { it.name }
         assertEquals(LyricsSource.offered.map { it.label }, names)
         assertTrue(names.all { lyricsSourceNamed(it) != null })
-        // The unsynced fallback is last by definition.
-        assertEquals("Genius", names.last())
+        // Whole lines only, so it comes after the word-synced ones.
+        assertEquals("LRCLIB", names.last())
     }
 
     @Test

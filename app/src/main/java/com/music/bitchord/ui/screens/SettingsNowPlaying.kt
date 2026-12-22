@@ -63,7 +63,7 @@ internal fun NowPlayingSettings(
         val syncedLyricsTitle = stringResource(R.string.synced_lyrics)
         // Same reasoning as Animated cover art above: the lyrics source and
         // translation rows are only here while this is on.
-        row(syncedLyricsTitle, "lyrics", "translation", "lrclib", "musixmatch") {
+        row(syncedLyricsTitle, "lyrics", "translation", "lrclib", "paxsenix") {
             SettingsRow(
                 icon = Icons.AutoMirrored.Rounded.Notes,
                 title = syncedLyricsTitle,
@@ -97,7 +97,7 @@ internal fun NowPlayingSettings(
                 )
             }
             val lyricsSourcesTitle = stringResource(R.string.lyrics_sources)
-            row(lyricsSourcesTitle, "lyrics", "lrclib", "musixmatch") {
+            row(lyricsSourcesTitle, "lyrics", "lrclib", "paxsenix") {
                 SettingsRow(
                     icon = Icons.Rounded.Language,
                     title = lyricsSourcesTitle,
@@ -170,14 +170,14 @@ internal fun NowPlayingSettings(
         if (animatedCanvas) {
             row("Reduce Now Playing Motion", "canvas", "motion") {
                 SettingsRow(
-                    title = "Reduce Now Playing Motion",
+                    title = com.music.bitchord.ui.audio.audioText("Reduce Now Playing Motion"),
                     trailing = { SettingsSwitch(checked = reducePlayerMotion, onCheckedChange = AppSettings::setReducePlayerMotion) },
                     onClick = { AppSettings.setReducePlayerMotion(!reducePlayerMotion) },
                 )
             }
             row("Animated Cover in Mini Player", "canvas", "mini") {
                 SettingsRow(
-                    title = "Animated Cover in Mini Player",
+                    title = com.music.bitchord.ui.audio.audioText("Animated Cover in Mini Player"),
                     trailing = { SettingsSwitch(checked = miniPlayerMotion, onCheckedChange = AppSettings::setMiniPlayerMotion) },
                     onClick = { AppSettings.setMiniPlayerMotion(!miniPlayerMotion) },
                 )

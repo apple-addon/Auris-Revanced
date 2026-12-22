@@ -36,7 +36,7 @@ internal fun PerformanceSettings(
         row("Graphics preset", "performance", "preset", "light", "balanced", "full", "smooth", "battery") {
             SettingsRow(
                 icon = BitChordIcons.Performance,
-                title = "Graphics preset",
+                title = com.music.bitchord.ui.audio.audioText("Graphics preset"),
                 subtitle = when (currentTier) {
                     com.music.bitchord.data.settings.PerformanceTier.LIGHT ->
                         "Light: smoothest on 60 Hz and budget phones. Motion covers, glass, live blur, glow and looping motion off"

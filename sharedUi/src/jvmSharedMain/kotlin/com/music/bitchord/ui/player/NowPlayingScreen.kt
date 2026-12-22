@@ -1364,6 +1364,7 @@ fun NowPlayingScreen(
     // v1.5's backdrop, kept behind a switch — see [PlayerSettings.legacyMeshGradient].
     val legacyMesh by PlayerSettings.legacyMeshGradient.collectAsStateWithLifecycle()
     val applePlayerTheme by PlayerSettings.applePlayerTheme.collectAsStateWithLifecycle()
+    val squareCoverClipColours by PlayerSettings.squareCoverClipColours.collectAsStateWithLifecycle()
     // The backdrop's colours, taken off the artwork's own arrangement rather
     // than quantised out of it — see [ArtworkMesh].
     //
@@ -2117,8 +2118,22 @@ fun NowPlayingScreen(
             if (clipStrips.held == null || panels.lyricsOpen || panels.queueOpen) publishPanel(next)
         }
     }
+    val shape = when {
+        panels.lyricsOpen -> "lyrics"
+        panels.queueOpen -> "queue"
+        heroMode -> "full cover"
+        else -> "card"
+    }
+    val shapeBefore = remember { arrayOf(shape) }
+    SideEffect {
+        if (shapeBefore[0] != shape) {
+            shapeBefore[0] = shape
+            com.music.bitchord.data.TransitionLog.open { "player shows its $shape" }
+        }
+    }
     val clipBackdropKey = canvas?.url?.takeIf {
-        applePlayerTheme && heroMode && !landscape && !tabletArtworkBackdrop && !spotifyCanvasOnPhone
+        applePlayerTheme && clipOwnsBackdrop(canvas, banner = heroMode, cardFollows = squareCoverClipColours) &&
+            !landscape && !tabletArtworkBackdrop && !spotifyCanvasOnPhone
     }
     AppleClipStrips(
         state = clipStrips,
@@ -2128,6 +2143,10 @@ fun NowPlayingScreen(
         playerWidth = { measures.playerBounds.width.toFloat() },
         heroHeight = { with(density) { measures.heroHeight.toPx() } },
     )
+    if (dock != null) {
+        val clipFill = clipStrips.held?.takeIf { clipBackdropKey != null }?.let { Color(it.mean) }
+        SideEffect { dock.clipColor = clipFill }
+    }
     val clipInk = clipStrips.held.takeIf { !panels.lyricsOpen && !panels.queueOpen }
     val clipInkNow = rememberUpdatedState(clipInk)
     LaunchedEffect(clipInk, fullArtworkBlurImage) {
@@ -2222,7 +2241,7 @@ fun NowPlayingScreen(
                 whiteWash = { if (appleBackdropUnwashed.value) 0f else inkStates.panelWhiteWash.value },
                 onShown = publishPanelInk,
                 lyrics = currentLyricsBackdrop.value,
-                covered = { clipStrips.current != null && clipStrips.share() >= 1f && heroT.value >= 1f && collapse.p() <= 0f },
+                covered = { clipStrips.current != null && clipStrips.share() >= 1f && collapse.p() <= 0f },
             )
         }
     }
@@ -2521,7 +2540,8 @@ fun NowPlayingScreen(
         AppleClipBackdrop(
             state = clipStrips,
             heroHeight = { with(density) { measures.heroHeight.toPx() } },
-            alpha = { heroT.value * (1f - collapse.p()) },
+            alpha = { 1f - collapse.p() },
+            banner = { heroT.value },
         )
 
         // Mount once, behind the controls. A known portrait aspect changes the

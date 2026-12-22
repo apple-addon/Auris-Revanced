@@ -45,9 +45,15 @@ import com.music.bitchord.ui.components.backdrop.catalog.utils.InteractiveHighli
 import com.music.bitchord.ui.components.floatingtabbar.FloatingTabBarScrollConnection
 import kotlin.math.roundToInt
 
-internal const val CollapseMorphMs = 560
-internal const val ExpandMorphMs = 470
-private val BarSurfaceExpandSpring = SpringEasing(zeta = 0.74f)
+internal const val CollapseMorphMs = 380
+internal const val ExpandMorphMs = 340
+// Both ways glide in and stop, with no overshoot (2026-12-22, user). The
+// selected tab's circle travels from its place in the row to the bar's end on
+// this curve, so an overshoot carried a far tab's icon past the circle and
+// back: Library's left its circle on every fold, while Home, which travels
+// almost nothing, looked right. Material's emphasized decelerate: quick off
+// the mark, a long soft landing, and never past 1.
+private val BarSurfaceExpandSpring = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /**
  * Whether the bar is drawn folded.
@@ -330,8 +336,8 @@ class FoldingTab(
 private val InlineRowHeight = 48.dp
 private val SearchRowHeight = 48.dp
 
-/** Collapse lands with a deeper overshoot than the expand. */
-private val FoldCollapseSpring = SpringEasing(zeta = 0.55f)
+/** The collapse: the same landing as the expand, see [BarSurfaceExpandSpring]. */
+private val FoldCollapseSpring = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private val FoldingIconSize = 32.dp
 
 @Composable

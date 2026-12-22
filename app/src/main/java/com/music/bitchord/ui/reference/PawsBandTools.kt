@@ -298,7 +298,7 @@ internal fun PawsCarryHandle(
         modifier
             .height(40.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xCC3C3C3C))
+            .background(pawsTone(Color(0xCC3C3C3C)))
             .semantics { contentDescription = "Drag to rearrange" }
             .pointerInput(id, list) {
                 detectHorizontalDragGestures(
@@ -323,7 +323,7 @@ internal fun PawsCarryHandle(
                         lineTo(mid + side * size.width / 2f, size.height / 2f)
                         close()
                     },
-                    Color.White,
+                    pawsTone(Color.White),
                 )
             }
         }
@@ -437,15 +437,15 @@ internal fun BoxScope.PawsBandOverlays(
         Row(
             Modifier
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF333333))
+                .background(pawsTone(Color(0xFF333333)))
                 .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Icon(notice.icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+            Icon(notice.icon, null, tint = pawsTone(Color.White), modifier = Modifier.size(22.dp))
             Column {
                 Text(notice.title, style = PawsLabel.copy(fontSize = 14.sp))
-                Text(notice.text, style = PawsValue.copy(color = Color(0xFFD0D0D0)))
+                Text(notice.text, style = PawsValue.copy(color = pawsTone(Color(0xFFD0D0D0))))
             }
         }
     }
@@ -467,7 +467,7 @@ private fun PawsSelectionBar(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .background(Color(0xFF232323))
+            .background(pawsTone(Color(0xFF232323)))
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
         Row(
@@ -488,7 +488,7 @@ private fun PawsSelectionBar(
             PawsBarIcon(Icons.AutoMirrored.Rounded.HelpOutline, "Help") { help = !help }
             PawsBarIcon(Icons.Rounded.Close, "Stop selecting", tools::stopSelecting)
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF343434)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(pawsTone(Color(0xFF343434))))
         AnimatedContent(help, label = "band help") { showing ->
             if (showing) {
                 Text(
@@ -523,7 +523,7 @@ private fun PawsBarOption(icon: ImageVector, label: String, enabled: Boolean, on
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Icon(icon, null, tint = pawsTone(Color.White), modifier = Modifier.size(20.dp))
         Text(label, style = PawsLabel)
     }
 }
@@ -531,7 +531,7 @@ private fun PawsBarOption(icon: ImageVector, label: String, enabled: Boolean, on
 @Composable
 private fun PawsBarIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
     Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, label, tint = Color.White, modifier = Modifier.size(20.dp))
+        Icon(icon, label, tint = pawsTone(Color.White), modifier = Modifier.size(20.dp))
     }
 }
 
@@ -547,7 +547,7 @@ private fun RowScope.PawsBarAction(icon: ImageVector, label: String, enabled: Bo
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        Icon(icon, null, tint = pawsTone(Color.White), modifier = Modifier.size(22.dp))
         Text(label, style = PawsLabel.copy(fontSize = 12.sp))
     }
 }
@@ -562,8 +562,8 @@ private fun PawsColourPicker(current: Int, onPick: (Int) -> Unit) {
             .fillMaxWidth()
             .heightIn(max = most)
             .clip(RoundedCornerShape(26.dp))
-            .background(Color(0xFF232323))
-            .border(1.dp, Color(0xFF383838), RoundedCornerShape(26.dp))
+            .background(pawsTone(Color(0xFF232323)))
+            .border(1.dp, pawsTone(Color(0xFF383838)), RoundedCornerShape(26.dp))
             .pointerInput(Unit) { detectTapGestures { } }
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -579,7 +579,7 @@ private fun PawsColourPicker(current: Int, onPick: (Int) -> Unit) {
 
 @Composable
 private fun RowScope.PawsSwatch(colour: Int, chosen: Boolean, onClick: () -> Unit) {
-    val ring by animateColorAsState(if (chosen) Color.White else Color(0x33FFFFFF), label = "swatch ring")
+    val ring by animateColorAsState(if (chosen) pawsTone(Color.White) else pawsTone(Color(0x33FFFFFF)), label = "swatch ring")
     Box(
         Modifier
             .weight(1f)
@@ -606,4 +606,4 @@ private fun RowScope.PawsSwatch(colour: Int, chosen: Boolean, onClick: () -> Uni
 }
 
 /** Marks on a card, dark on a bright colour and light on a deep one. */
-internal fun pawsCardInk(card: Color): Color = if (card.luminance() > 0.12f) Color(0xE6000000) else Color(0xCCFFFFFF)
+internal fun pawsCardInk(card: Color): Color = if (card.luminance() > 0.12f) (Color(0xE6000000)) else (Color(0xCCFFFFFF))

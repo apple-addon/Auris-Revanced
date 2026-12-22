@@ -148,11 +148,13 @@ object AppleCatalogue {
      * Asks the addon to get the next queue songs ready (playlist, index, key
      * and opening), so a skip of several lands on a song that starts at once.
      */
-    suspend fun warmQueue(baseUrl: String, songIds: List<String>): Result<AppleWarmResponse> =
+    suspend fun warmQueue(baseUrl: String, songIds: List<String>, atmos: Boolean): Result<AppleWarmResponse> =
         get(
             baseUrl,
             listOf("warm"),
-            mapOf("ids" to songIds.joinToString(","), "quality" to "lossless"),
+            // [atmos]: whether this listener plays Dolby Atmos, so the addon
+            // readies an opened album's songs in the format that will be asked.
+            mapOf("ids" to songIds.joinToString(","), "quality" to "lossless", "atmos" to if (atmos) "auto" else "none"),
             AppleWarmResponse.serializer(),
         )
 
@@ -1034,11 +1036,18 @@ object AppleCatalogue {
             .map { it.stations }
 
     /** Apple's live stations — continuous streams rather than song queues. */
-    suspend fun liveStations(baseUrl: String, limit: Int = 25): Result<List<AppleStation>> =
+    suspend fun liveStations(baseUrl: String, limit: Int = 25, refresh: Boolean = false): Result<List<AppleStation>> =
         get(
             baseUrl,
             listOf("radio", "live"),
-            mapOf("limit" to limit.toString()),
+            // A pull reads Apple, past the addon's copy and the phone's.
+            buildMap {
+                put("limit", limit.toString())
+                if (refresh) {
+                    put("refresh", "1")
+                    put("n", System.currentTimeMillis().toString())
+                }
+            },
             AppleStationList.serializer(),
             keepAs = "radio-live-$limit",
         ).map { it.stations }
@@ -1069,11 +1078,18 @@ object AppleCatalogue {
     suspend fun internationalStations(
         baseUrl: String,
         limit: Int = 12,
+        refresh: Boolean = false,
     ): Result<List<AppleStation>> =
         get(
             baseUrl,
             listOf("radio", "international"),
-            mapOf("limit" to limit.toString()),
+            buildMap {
+                put("limit", limit.toString())
+                if (refresh) {
+                    put("refresh", "1")
+                    put("n", System.currentTimeMillis().toString())
+                }
+            },
             AppleStationList.serializer(),
             keepAs = "radio-international-$limit",
         ).map { it.stations }
@@ -1321,6 +1337,7 @@ object AppleCatalogue {
                     if (response.code == 429) {
                         throw AppleBusyException(response.header("Retry-After")?.trim()?.toLongOrNull() ?: 5L)
                     }
+                    if (response.code == 404) throw AppleMissingException()
                     if (!response.isSuccessful) {
                         throw AppleException("Apple Music request failed (${response.code})")
                     }
@@ -1508,6 +1525,9 @@ object AppleCatalogue {
 /** A failure that came from the Apple side rather than from the app. */
 open class AppleException(message: String) : Exception(message)
 
+/** Apple answered that it has no such thing: asking again will not help. */
+class AppleMissingException : AppleException("Apple Music request failed (404)")
+
 /** Apple is taking no more searches for a moment; asking again after [retryAfterS] works. */
 class AppleBusyException(val retryAfterS: Long) :
     AppleException("Apple Music is busy. Trying again shortly.")
@@ -1542,6 +1562,19 @@ data class AppleRecommendationResponse(
     @kotlinx.serialization.SerialName("tracksRoomId") val tracksRoomId: String = "",
 )
 
+/**
+ * The square cover of a page that was opened without one, as from a link: the
+ * addon's own, else its header when that is the plain cover at another size,
+ * else the cover its first song carries.
+ */
+internal fun pageCover(meta: ApplePageMeta?, firstSongCover: String?): String? =
+    meta?.artworkURL?.takeIf { it.isNotBlank() }
+        ?: meta?.heroArtworkURL?.takeIf { it.isNotBlank() && !meta.heroIsEditorial }
+            ?.replace(PAGE_COVER_SIZE, "/600x600$1")
+        ?: firstSongCover?.takeIf { it.isNotBlank() }
+
+private val PAGE_COVER_SIZE = Regex("""/1200x1600([a-z]{0,3}\.(?:jpg|jpeg|png|webp))(?=$|\?)""")
+
 /** Apple's own metadata for one opened page. */
 @kotlinx.serialization.Serializable
 data class ApplePageMeta(
@@ -1560,6 +1593,8 @@ data class ApplePageMeta(
     /** "curators" or "apple-curators". */
     @kotlinx.serialization.SerialName("curatorType") val curatorType: String? = null,
     @kotlinx.serialization.SerialName("lastModified") val lastModified: String? = null,
+    /** The square cover, for a page opened without its card (a link). */
+    @kotlinx.serialization.SerialName("artworkURL") val artworkURL: String? = null,
     @kotlinx.serialization.SerialName("heroArtworkURL") val heroArtworkURL: String? = null,
     /** Whether [heroArtworkURL] is editorial art rather than the square cover. */
     @kotlinx.serialization.SerialName("heroIsEditorial") val heroIsEditorial: Boolean = false,
@@ -1578,6 +1613,22 @@ data class ApplePageMeta(
     @kotlinx.serialization.SerialName("audioBadges") val audioBadges: List<String> = emptyList(),
     @kotlinx.serialization.SerialName("digitalMaster") val digitalMaster: Boolean = false,
     @kotlinx.serialization.SerialName("inLibrary") val inLibrary: Boolean? = null,
+    /** An artist's header, on an artist's page. */
+    @kotlinx.serialization.SerialName("artistArt") val artistArt: AppleArtistHeader? = null,
+)
+
+/** The photo, logo, clip and colours at the top of an artist's page; the colours are RRGGBB. */
+@kotlinx.serialization.Serializable
+data class AppleArtistHeader(
+    val url: String = "",
+    val width: Int = 0,
+    val height: Int = 0,
+    val logo: String? = null,
+    val logoWidth: Int = 0,
+    val logoHeight: Int = 0,
+    val video: String? = null,
+    val background: String = "",
+    val accent: String = "",
 )
 
 /** The addon's answer to a typing suggestion request. */

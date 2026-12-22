@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -196,7 +197,14 @@ internal fun PlayerPanel(
     val materialNeeded by remember(dock, fillUntil) {
         derivedStateOf { dock != null && dock.panelFill(fillUntil) < 1f }
     }
-    val surfaceColor = MaterialTheme.colorScheme.surface
+    // The pill under the panel is a shade of the page it floats over, and the
+    // panel leaves and lands in that same shade.
+    val barPage = com.music.bitchord.ui.components.LocalBarPageFill.current
+    val surfaceColor = if (barPage.isSpecified) {
+        com.music.bitchord.ui.theme.AppleCollectionScheme.barSurface(barPage)
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
     val surface = when {
         dock == null || covered || !materialNeeded -> Modifier
         material == PanelPillMaterial.Glass -> Modifier.liquidGlass(shape)
@@ -244,7 +252,7 @@ internal fun PlayerPanel(
                 .then(if (motion != null) Modifier.playerPullDown(motion) else Modifier),
         ) {
             if (dock != null && !covered) {
-                val panelColor = dock.panelColor
+                val panelColor = dock.clipColor ?: dock.panelColor
                 Box(
                     Modifier
                         .matchParentSize()
@@ -265,7 +273,11 @@ internal fun PlayerPanel(
                                 (dock.openFraction() / rowUntil).coerceIn(0f, 1f)
                             }
                         },
-                ) { content() }
+                ) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        com.music.bitchord.ui.components.LocalBarPageFill provides Color.Unspecified,
+                    ) { content() }
+                }
                 if (dock != null && miniVisible) {
                     val density = LocalDensity.current
                     val windowWidth = LocalWindowInfo.current.containerSize.width
@@ -276,52 +288,54 @@ internal fun PlayerPanel(
                     // its artist line and skip button; the row does the same.
                     val inline = material == PanelPillMaterial.Glass &&
                         pill != null && pill.width < windowWidth * 0.8f
-                    PanelMiniRow(
-                        dock = dock,
-                        song = song,
-                        isPlaying = isPlaying,
-                        isLoading = isLoading,
-                        glass = material == PanelPillMaterial.Glass,
-                        inline = inline,
-                        controlsLocked = controlsLocked,
-                        onBlockedControl = onBlockedControl,
-                        onPlayPause = onPlayPause,
-                        onNext = onNext,
-                        onPrevious = onPrevious,
-                        motion = motion,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            // Where the pill itself is, not the top of the
-                            // shrinking panel: the cover flies to the pill's
-                            // art, and the row's title and buttons wait for
-                            // it there rather than riding the panel's edge.
-                            .offset {
-                                val at = dock.miniPillInWindow()
-                                val panel = dock.panelBounds(
-                                    Size(full.value.width.toFloat(), full.value.height.toFloat()),
-                                )
-                                if (at == null) {
-                                    IntOffset.Zero
-                                } else {
-                                    IntOffset(
-                                        (at.left - panel.left).roundToInt().coerceAtLeast(0),
-                                        (at.top - panel.top).roundToInt().coerceAtLeast(0),
+                    com.music.bitchord.ui.components.PageShadedBars(fill = { barPage }) {
+                        PanelMiniRow(
+                            dock = dock,
+                            song = song,
+                            isPlaying = isPlaying,
+                            isLoading = isLoading,
+                            glass = material == PanelPillMaterial.Glass,
+                            inline = inline,
+                            controlsLocked = controlsLocked,
+                            onBlockedControl = onBlockedControl,
+                            onPlayPause = onPlayPause,
+                            onNext = onNext,
+                            onPrevious = onPrevious,
+                            motion = motion,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                // Where the pill itself is, not the top of the
+                                // shrinking panel: the cover flies to the pill's
+                                // art, and the row's title and buttons wait for
+                                // it there rather than riding the panel's edge.
+                                .offset {
+                                    val at = dock.miniPillInWindow()
+                                    val panel = dock.panelBounds(
+                                        Size(full.value.width.toFloat(), full.value.height.toFloat()),
                                     )
+                                    if (at == null) {
+                                        IntOffset.Zero
+                                    } else {
+                                        IntOffset(
+                                            (at.left - panel.left).roundToInt().coerceAtLeast(0),
+                                            (at.top - panel.top).roundToInt().coerceAtLeast(0),
+                                        )
+                                    }
                                 }
-                            }
-                            .then(
-                                if (pill != null) {
-                                    Modifier.width(with(density) { pill.width.toDp() })
-                                } else {
-                                    Modifier.fillMaxWidth()
+                                .then(
+                                    if (pill != null) {
+                                        Modifier.width(with(density) { pill.width.toDp() })
+                                    } else {
+                                        Modifier.fillMaxWidth()
+                                    },
+                                )
+                                .height(rowHeight)
+                                .graphicsLayer {
+                                    alpha = ((rowInStart - dock.openFraction()) / (rowInStart - MINI_ROW_IN_FULL))
+                                        .coerceIn(0f, 1f)
                                 },
-                            )
-                            .height(rowHeight)
-                            .graphicsLayer {
-                                alpha = ((rowInStart - dock.openFraction()) / (rowInStart - MINI_ROW_IN_FULL))
-                                    .coerceIn(0f, 1f)
-                            },
-                    )
+                        )
+                    }
                 }
             }
         }

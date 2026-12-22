@@ -322,6 +322,19 @@ object AppSettings {
     /** Whether the active network charges for data. `null` while offline. */
     val meteredConnection = MutableStateFlow<Boolean?>(null)
 
+    /**
+     * Whether the phone is on mobile data, for the quality and download rules.
+     * Wi-Fi counts as Wi-Fi, as in Apple Music, even when Android calls it
+     * metered: a phone joined to another phone's hotspot showed "On Mobile
+     * Data" in use and played at that quality while the status bar said Wi-Fi.
+     */
+    internal fun meteredFor(caps: android.net.NetworkCapabilities?, androidSaysMetered: Boolean): Boolean = when {
+        caps == null -> androidSaysMetered
+        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> false
+        else -> androidSaysMetered
+    }
+
     // `losslessAudio` used to live here, behind a "Prefer lossless" switch on
     // the Sources screen. It is gone: sources are asked for their best and each
     // degrades on its own terms, so the switch's only real effect was to ask a
@@ -952,6 +965,13 @@ object AppSettings {
             .stateIn(kotlinx.coroutines.MainScope(), kotlinx.coroutines.flow.SharingStarted.Eagerly, applePagePalette.value)
     }
 
+    /**
+     * Whether the player's square cover stands on the same colours as the
+     * full-screen one: read off the bottom of its playing clip, instead of the
+     * still cover's turning copies. Only with [applePlayerTheme].
+     */
+    val squareCoverClipColours = MutableStateFlow(true)
+
     /** Restores the expanded player to the surface the listener left open. */
     val lastPlayerScreen = MutableStateFlow(LastPlayerScreen.MAIN)
 
@@ -987,8 +1007,6 @@ object AppSettings {
      */
     val prioritizeSyllableSync = MutableStateFlow(false)
 
-    /** User-issued credential required by api.paxsenix.org. */
-    val paxSenixApiKey = MutableStateFlow("")
 
     /**
      * Disk budget for cached audio. [AudioCache][com.music.bitchord.playback.AudioCache] evicts past it.
@@ -1725,6 +1743,7 @@ object AppSettings {
         zoomOutAlbumArt.value = prefs.getBoolean(KEY_ZOOM_OUT_ALBUM_ART, false)
         applePlayerTheme.value = prefs.getBoolean(KEY_APPLE_PLAYER_THEME, true)
         applePagePalette.value = prefs.getBoolean(KEY_APPLE_PAGE_PALETTE, true)
+        squareCoverClipColours.value = prefs.getBoolean(KEY_SQUARE_COVER_CLIP_COLOURS, true)
         lastPlayerScreen.value = runCatching {
             LastPlayerScreen.valueOf(
                 prefs.getString(KEY_LAST_PLAYER_SCREEN, null) ?: LastPlayerScreen.MAIN.name,
@@ -1734,8 +1753,8 @@ object AppSettings {
         lyricsSources.value = readLyricsSources()
         lyricsSourceOrder.value = readLyricsSourceOrder()
         prioritizeSyllableSync.value = prefs.getBoolean(KEY_PRIORITIZE_SYLLABLE_SYNC, false)
-        paxSenixApiKey.value = prefs.getString(KEY_PAXSENIX_API_KEY, "").orEmpty()
-        com.music.bitchord.data.lyrics.PaxSenix.setApiKey(paxSenixApiKey.value)
+        // The key for PaxSenix sources that are gone.
+        if (prefs.contains("paxsenix_api_key")) prefs.edit().remove("paxsenix_api_key").apply()
         audioCacheLimitBytes.value = clampCacheLimit(prefs.getLong(KEY_CACHE_LIMIT, DEFAULT_CACHE_LIMIT_BYTES))
         concurrentDownloads.value = prefs.getInt(KEY_CONCURRENT_DOWNLOADS, DEFAULT_CONCURRENT_DOWNLOADS)
             .coerceIn(MIN_CONCURRENT_DOWNLOADS, MAX_CONCURRENT_DOWNLOADS)
@@ -2004,7 +2023,8 @@ object AppSettings {
                 }
             }
             meteredConnection.value = runCatching {
-                if (manager.activeNetwork == null) null else manager.isActiveNetworkMetered
+                val active = manager.activeNetwork ?: return@runCatching null
+                meteredFor(manager.getNetworkCapabilities(active), manager.isActiveNetworkMetered)
             }.getOrNull()
         }
         refresh()
@@ -2570,7 +2590,8 @@ object AppSettings {
         val seen = prefs.getString(KEY_LYRICS_SOURCES_SEEN, null)
             ?.split(",")?.toSources()
             ?: LEGACY_SOURCES
-        return (chosen + LyricsSource.entries.filter { it !in seen }).filterNot { it.hidden }.toSet()
+        // Everything they had ticked may be gone from the app: then the default.
+        return (chosen + LyricsSource.entries.filter { it !in seen }).ifEmpty { LyricsSource.offered.toSet() }
     }
 
     private fun List<String>.toSources(): Set<LyricsSource> =
@@ -2582,14 +2603,8 @@ object AppSettings {
      * does not grow when [LyricsSource] does.
      */
     private val LEGACY_SOURCES = setOf(
-        LyricsSource.LYRICS_PLUS,
         LyricsSource.PAXSENIX,
-        LyricsSource.BETTER_LYRICS,
-        LyricsSource.SIMP_MUSIC,
-        LyricsSource.KUGOU,
         LyricsSource.LRCLIB,
-        LyricsSource.MUSIXMATCH,
-        LyricsSource.GENIUS,
     )
 
     fun setLyricsSourceOrder(value: List<LyricsSource>) {
@@ -2615,13 +2630,6 @@ object AppSettings {
     fun setPrioritizeSyllableSync(value: Boolean) {
         prioritizeSyllableSync.value = value
         prefs.edit().putBoolean(KEY_PRIORITIZE_SYLLABLE_SYNC, value).apply()
-    }
-
-    fun setPaxSenixApiKey(value: String) {
-        val normalized = com.music.bitchord.data.lyrics.normalizePaxSenixApiKey(value)
-        paxSenixApiKey.value = normalized
-        prefs.edit().putString(KEY_PAXSENIX_API_KEY, normalized).apply()
-        com.music.bitchord.data.lyrics.PaxSenix.setApiKey(normalized)
     }
 
     /**
@@ -2694,6 +2702,11 @@ object AppSettings {
     fun setApplePlayerTheme(value: Boolean) {
         applePlayerTheme.value = value
         prefs.edit().putBoolean(KEY_APPLE_PLAYER_THEME, value).apply()
+    }
+
+    fun setSquareCoverClipColours(value: Boolean) {
+        squareCoverClipColours.value = value
+        prefs.edit().putBoolean(KEY_SQUARE_COVER_CLIP_COLOURS, value).apply()
     }
 
     fun setApplePagePalette(value: Boolean) {
@@ -3499,7 +3512,7 @@ object AppSettings {
      */
     private val SECRETS = setOf(
         KEY_SPOTIFY_SPDC_TOKEN,
-        KEY_PAXSENIX_API_KEY,
+        "paxsenix_api_key",
         // The scrobbler is gone, but a phone that once used it still stores these.
         "lastfm_session_key",
         "lastfm_api_key",
@@ -3683,6 +3696,7 @@ object AppSettings {
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"
     private const val KEY_ZOOM_OUT_ALBUM_ART = "zoom_out_album_art"
     private const val KEY_APPLE_PLAYER_THEME = "apple_player_theme"
+    private const val KEY_SQUARE_COVER_CLIP_COLOURS = "square_cover_clip_colours"
     private const val KEY_APPLE_PAGE_PALETTE = "apple_page_palette"
     private const val KEY_LAST_PLAYER_SCREEN = "last_player_screen"
     private const val KEY_SYNCED_LYRICS = "synced_lyrics"
@@ -3690,7 +3704,6 @@ object AppSettings {
     private const val KEY_LYRICS_SOURCES_SEEN = "lyrics_sources_seen"
     private const val KEY_LYRICS_SOURCE_ORDER = "lyrics_source_order"
     private const val KEY_PRIORITIZE_SYLLABLE_SYNC = "prioritize_syllable_sync"
-    private const val KEY_PAXSENIX_API_KEY = "paxsenix_api_key"
     private const val KEY_FILTER_NON_MUSIC_AUDIO = "filter_non_music_audio"
     private const val KEY_SHOW_CACHE_FOLDER = "show_cache_folder"
     private const val KEY_LOCAL_MUSIC_SORT = "local_music_sort"

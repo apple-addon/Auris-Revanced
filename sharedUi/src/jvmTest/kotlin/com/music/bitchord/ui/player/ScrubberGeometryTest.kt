@@ -15,12 +15,14 @@ class ScrubberGeometryTest {
 
     @Test
     fun badgeTapTargetStartsBelowTheSeekTouchBox() {
-        assertTrue(badgeTapTop > seekBoxBottom, "badge tap top $badgeTapTop overlaps seek box ending at $seekBoxBottom")
+        assertTrue(badgeTapTop >= seekBoxBottom, "badge tap top $badgeTapTop overlaps seek box ending at $seekBoxBottom")
     }
 
     @Test
-    fun badgeTapTargetIsAsTallAsTheSeekTouchBox() {
-        assertTrue(SCRUBBER_LABEL_SLOT >= seekBoxBottom)
+    fun badgeTapTargetIsTallerThanItsGlyphRow() {
+        // The row of glyphs is about 17dp. The slot was 28dp until 2026-12-12,
+        // when the times and badge moved closer to the bar on purpose.
+        assertTrue(SCRUBBER_LABEL_SLOT >= 22.dp, "badge tap target is only $SCRUBBER_LABEL_SLOT tall")
     }
 
     @Test

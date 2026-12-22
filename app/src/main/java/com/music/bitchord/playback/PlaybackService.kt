@@ -1106,6 +1106,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            com.music.bitchord.data.TransitionLog.note { if (isPlaying) "sound starts" else "sound stops" }
             outputTweaks.onIsPlayingChanged()
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
@@ -1528,7 +1529,10 @@ class PlaybackService : MediaLibraryService() {
             playoutStartSystemTimeMs: Long,
         ) {
             val firstAudio = NerdStats.timingFor(eventTime.mediaId())?.firstAudioAtMs == null
-            NerdStats.onFirstAudio(eventTime.mediaId())
+            // When it was heard, which the player reports late: see [NerdStats.onFirstAudio].
+            val heardAgo = (System.currentTimeMillis() - playoutStartSystemTimeMs).coerceIn(0L, 1_000L)
+            NerdStats.onFirstAudio(eventTime.mediaId(), heardAgo)
+            com.music.bitchord.data.TransitionLog.note { "audio moves, heard ${heardAgo} ms ago" + if (firstAudio) NerdStats.timingLine(eventTime.mediaId())?.let { ": $it" }.orEmpty() else "" }
             if (firstAudio) {
                 NerdStats.timingLine(eventTime.mediaId())?.let { TrackLog.i("TTFS", it) }
             }
