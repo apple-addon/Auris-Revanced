@@ -271,6 +271,26 @@ private class Teardown {
 }
 
 /**
+ * Knows, by the time its surface is taken away, whether that is because the view itself is going.
+ * The framework calls [onDetachedFromWindow] first and drops the surface right after it; an app sent
+ * to the background loses the surface without being detached.
+ */
+private class LeavingTextureView(context: Context) : TextureView(context) {
+    var leaving = false
+        private set
+
+    override fun onAttachedToWindow() {
+        leaving = false
+        super.onAttachedToWindow()
+    }
+
+    override fun onDetachedFromWindow() {
+        leaving = true
+        super.onDetachedFromWindow()
+    }
+}
+
+/**
  * The looping video that plays over a track's cover art, sized to fill and
  * clipped by whatever laid it out.
  *
@@ -825,7 +845,7 @@ internal fun AndroidCanvasArtworkPlayer(
 
     AndroidView(
         factory = { viewContext ->
-            val texture = TextureView(viewContext).apply {
+            val texture = LeavingTextureView(viewContext).apply {
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -890,7 +910,9 @@ internal fun AndroidCanvasArtworkPlayer(
                         // is kept alive rather than handed back, so the
                         // decoder's teardown cannot block the thread that is
                         // drawing the screen while the player is closing.
-                        if (currentPausedForTransition || teardown.disposed) {
+                        // A closing page takes its views away before any of its
+                        // effects hear of it, so `disposed` alone comes too late.
+                        if (currentPausedForTransition || teardown.disposed || leaving) {
                             teardown.orphan = surface
                             return false
                         }
