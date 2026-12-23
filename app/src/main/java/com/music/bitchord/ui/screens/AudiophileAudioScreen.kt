@@ -43,6 +43,8 @@ import com.music.bitchord.ui.reference.PowerampReverbState
 internal fun AudiophileAudioScreen(
     contentPadding: PaddingValues,
     initialPage: AudiophileAudioPage = AudiophileAudioPage.HOME,
+    /** A page of Settings under the app's bars, not a window: see AudiophilePageChrome. */
+    inPage: Boolean = false,
     onExit: () -> Unit,
     onOpenPowerampEq: () -> Unit = {},
     onOpenHibyMseb: () -> Unit = {},
@@ -168,7 +170,8 @@ internal fun AudiophileAudioScreen(
             },
             onOpenPowerampEq = onOpenPowerampEq,
             onOpenHibyMseb = onOpenHibyMseb,
-            modifier = Modifier.fillMaxSize().padding(contentPadding),
+            modifier = if (inPage) Modifier.fillMaxSize() else Modifier.fillMaxSize().padding(contentPadding),
+            pagePadding = if (inPage) contentPadding else null,
         )
     }
 }

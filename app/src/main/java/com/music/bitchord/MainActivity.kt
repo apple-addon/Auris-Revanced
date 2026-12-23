@@ -268,7 +268,6 @@ import com.music.bitchord.ui.components.BottomTab
 import com.music.bitchord.ui.components.FLOATING_BAR_MAX_WIDTH
 import com.music.bitchord.ui.components.FloatingBottomBar
 import com.music.bitchord.ui.components.GlassFoldingNavBar
-import com.music.bitchord.ui.components.GlassNavBar
 import com.music.bitchord.ui.components.NavSearchState
 import com.music.bitchord.ui.components.floatingtabbar.FloatingTabBarScrollConnection
 import com.music.bitchord.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
@@ -435,6 +434,19 @@ class MainActivity : AppCompatActivity() {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** The density the pages were laid out at; see [com.music.bitchord.ui.theme.AppDensity]. */
+    private var pageDpi: Int? = null
+
+    override fun attachBaseContext(newBase: android.content.Context) {
+        pageDpi = com.music.bitchord.ui.theme.AppDensity.attach(this, newBase) { super.attachBaseContext(newBase) }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // A foldable opened or closed is another panel, with another density.
+        if (com.music.bitchord.ui.theme.AppDensity.dpiFor(baseContext) != pageDpi) recreate()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -757,6 +769,8 @@ private fun BitChordApp(
     appBackdrop: LayerBackdrop,
     viewModel: MainViewModel = viewModel(),
 ) {
+    // The app bar's Back for pages that keep a back stack of their own (Audiophiles).
+    val topBarBack = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current
     AccountSessionEffects(viewModel)
     val context = LocalContext.current
     // The three provider axes — look, recommendations, catalogue. Read here
@@ -2994,6 +3008,16 @@ private fun BitChordApp(
     // short page doesn't sit above a large fixed empty band — the reservation
     // is exactly the bars, no more.
     val floatingBarsHeight = remember { mutableIntStateOf(0) }
+    // The room the pages keep under the bars: the open bar's height. The live
+    // height above follows the bar as it folds and is the tap guard's; a page
+    // that followed it too had the end of its list pulled down and pushed back
+    // up under the finger on every fold, and was laid out again on each frame
+    // of it (user, 2026-12-22: Settings scrolling felt jittery). Apple's tab
+    // bar shrinks over content whose insets never move. Grows at once; shrinks
+    // only once the bar is open and has settled.
+    val contentBarsHeight = remember { mutableIntStateOf(0) }
+    val barsMeasured = remember { intArrayOf(0) }
+    val barUnfoldAt = remember { longArrayOf(0L) }
     // Read the changing height in layout, not in this root's composition: a
     // fold, search morph or arriving mini-player must not redraw every page.
     //
@@ -3010,14 +3034,14 @@ private fun BitChordApp(
         topWindowInset() + if (com.music.bitchord.ui.components.AppleChrome.active) 16.dp else 8.dp
     val pushedTopPadding = topBarContentPadding()
     val listDensity = LocalDensity.current
-    val tabListPadding: PaddingValues = remember(tabTopPadding, listDensity, floatingBarsHeight) {
+    val tabListPadding: PaddingValues = remember(tabTopPadding, listDensity, contentBarsHeight) {
         BarsContentPadding(top = tabTopPadding) {
-            with(listDensity) { floatingBarsHeight.intValue.toDp() } + 16.dp
+            with(listDensity) { contentBarsHeight.intValue.toDp() } + 16.dp
         }
     }
-    val listPadding: PaddingValues = remember(pushedTopPadding, listDensity, floatingBarsHeight) {
+    val listPadding: PaddingValues = remember(pushedTopPadding, listDensity, contentBarsHeight) {
         BarsContentPadding(top = pushedTopPadding) {
-            with(listDensity) { floatingBarsHeight.intValue.toDp() } + 16.dp
+            with(listDensity) { contentBarsHeight.intValue.toDp() } + 16.dp
         }
     }
 
@@ -3485,6 +3509,18 @@ private fun BitChordApp(
         // rather than inside the bar because the page's scroll is what drives it,
         // and the page is a sibling of the bar rather than a child.
         val navBarScroll = rememberFloatingTabBarScrollConnection()
+        // Once the bar has opened and settled, the pages take its height again:
+        // what changed under it while it was folded (a mini player gone) lands
+        // here. Read in a flow, so a fold never recomposes this root.
+        LaunchedEffect(navBarScroll) {
+            snapshotFlow { navBarScroll.isInline }.collectLatest { inline ->
+                if (!inline) {
+                    barUnfoldAt[0] = android.os.SystemClock.uptimeMillis()
+                    kotlinx.coroutines.delay(BAR_FOLD_SETTLE_MS + 50)
+                    contentBarsHeight.intValue = barsMeasured[0]
+                }
+            }
+        }
         // Home's "Sign in to YouTube" banner, once the user has dismissed it.
         val signInBannerDismissedState = rememberSaveable { mutableStateOf(false) }
         var signInBannerDismissed by signInBannerDismissedState
@@ -3515,7 +3551,6 @@ private fun BitChordApp(
         // solid (see [Modifier.liquidGlass]) and the whole-page layer recording
         // below goes with them, which is the part that costs a draw pass.
         val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-        val foldingNavBar by AppSettings.foldingNavBar.collectAsStateWithLifecycle()
         val partyServerStatus by ListenTogether.serverConnectionState.collectAsStateWithLifecycle()
         // Not keyed on the browse id and not remembered here: each page's choice
         // lives in AppSettings keyed by that page — Spotify-style, one playlist's
@@ -3532,9 +3567,11 @@ private fun BitChordApp(
 
         val clipboard = LocalClipboardManager.current
 
-        val useFoldingNav = foldingNavBar && glassActive
-
         val glassSamplesBackdrop = glassActive && !reduceDynamicBlur
+        androidx.compose.runtime.SideEffect {
+            com.music.bitchord.ui.ChromeInsets.glassShowsVideo = glassSamplesBackdrop
+            com.music.bitchord.ui.ChromeInsets.videoRunsUnder = glassActive
+        }
 
         val activeDock = playerDock.takeIf { !reducePlayerMotion }
 
@@ -3811,10 +3848,6 @@ private fun BitChordApp(
             }
         }
 
-        // The Classipod shell replaces tabs, bars and player sheets wholesale:
-        // same viewModel, same controller, same stores — only the chrome
-        // differs. Switching back lives in both shells' settings.
-        val appUi by com.music.bitchord.data.settings.AppSettings.appUi.collectAsStateWithLifecycle()
         // ---- The track menu ----
         // One body for all three faces of the track menu: the sheet a row's
         // ⋮ opens, the popup a held row lifts into, and the glass menu the
@@ -4287,35 +4320,7 @@ private fun BitChordApp(
                 },
             )
         }
-        if (appUi == com.music.bitchord.data.settings.AppUi.CLASSIPOD) {
-            com.music.bitchord.ui.classipod.ClassipodHost(
-                darkTheme = darkTheme,
-                viewModel = viewModel,
-                // The iPod shell takes the whole snapshot, as it always has.
-                player = player.snapshot,
-                controller = controller,
-                onPlaySongs = { songs, index, source -> playFrom(songs, index, source) },
-                onStartFlow = { startFlow(false) },
-                onQueueSongs = addSongsToQueue,
-                onPlayNext = playSongsNext,
-                onDownloadSong = downloadSong,
-                onOpenAccount = { nav.showAccounts = true },
-                onOpenDiscord = { sheets.showDiscord = true },
-                onOpenDiscordLogin = { sheets.showDiscordLogin = true },
-                onOpenEqualizer = {
-                    nav.settingsSubScreen = "reference:POWERAMP:EQUALIZER"
-                    nav.showSettings = true
-                },
-                onOpenLyricsSources = { sheets.showLyricsSources = true },
-                onOpenTranslationLanguage = { sheets.showTranslationLanguage = true },
-                onOpenAppLanguage = { sheets.showAppLanguage = true },
-                onOpenReplay = { nav.showReplay = true },
-                onOpenListenTogether = { nav.showListenTogether = true },
-                onOpenDownloads = { sheets.showDownloadManager = true },
-                queueNotice = queueNotice,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
+        run {
 
         // The pages' scroll and pull-to-refresh states, remembered out here
         // rather than in a page: a page slot leaves composition when its page
@@ -4958,7 +4963,12 @@ private fun BitChordApp(
                             nav.settingsSubScreen?.startsWith("audiophile:") == true ||
                                 nav.settingsSubScreen?.startsWith("reference:") == true ||
                                 nav.settingsSubScreen == "audiophile_audio" -> ({
-                                nav.settingsSubScreen = referenceEditorReturn(nav.settingsSubScreen)
+                                // Through the page's own Back, so a page inside
+                                // Audiophiles steps back to the one before it
+                                // instead of closing them all.
+                                topBarBack?.onBackPressedDispatcher?.onBackPressed() ?: run {
+                                    nav.settingsSubScreen = referenceEditorReturn(nav.settingsSubScreen)
+                                }
                             })
                             nav.showSettings && nav.settingsCategory != null -> ({
                                 nav.settingsCategory = null
@@ -5297,6 +5307,12 @@ private fun BitChordApp(
                                 .onSizeChanged {
                                     floatingBarsHeight.intValue = it.height
                                     com.music.bitchord.ui.ChromeInsets.bottomPx = it.height
+                                    barsMeasured[0] = it.height
+                                    val settled = !navBarScroll.isInline &&
+                                        android.os.SystemClock.uptimeMillis() - barUnfoldAt[0] > BAR_FOLD_SETTLE_MS
+                                    if (it.height > contentBarsHeight.intValue || settled) {
+                                        contentBarsHeight.intValue = it.height
+                                    }
                                 },
                         ) {
                             QueueActionNoticeHost(queueNotice)
@@ -5323,7 +5339,6 @@ private fun BitChordApp(
                                     com.music.bitchord.ui.components.rememberVideoBarState(it)
                                 }
                                 AppGlassNav(
-                                    useFoldingNav = useFoldingNav,
                                     tabs = tabs,
                                     selectedIndex = selectedTabIndex,
                                     onTabSelected = onTabSelected,
@@ -5380,6 +5395,7 @@ private fun BitChordApp(
                                 .fillMaxWidth()
                                 .onSizeChanged {
                                     floatingBarsHeight.intValue = it.height
+                                    contentBarsHeight.intValue = it.height
                                     com.music.bitchord.ui.ChromeInsets.bottomPx = it.height
                                 },
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -6100,22 +6116,11 @@ private fun RootPage(
                     // The page's own Back, outside the dialog: inside it, the
                     // dialog's window has a dispatcher of its own.
                     val pageBack = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current
-                    Dialog(
-                        onDismissRequest = { nav.settingsSubScreen = null },
-                        properties = DialogProperties(
-                            usePlatformDefaultWidth = false,
-                            decorFitsSystemWindows = false,
-                        ),
-                    ) {
-                        // The window's own dim is off: it would drop over
-                        // Settings at full strength in one frame. The shade
-                        // here follows the slide instead.
-                        val dialogWindow = (androidx.compose.ui.platform.LocalView.current.parent as?
-                            androidx.compose.ui.window.DialogWindowProvider)?.window
-                        androidx.compose.runtime.SideEffect {
-                            dialogWindow?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                            dialogWindow?.setWindowAnimations(0)
-                        }
+                    // A page of Settings, under the app's bars like the other
+                    // categories: bottom bar, mini player and the app's own
+                    // header stay (2026-12-22, user). It was a full-screen
+                    // window of its own with its own bar, search and close.
+                    Box(Modifier.fillMaxSize()) {
                         Box(
                             Modifier
                                 .fillMaxSize()
@@ -6130,18 +6135,25 @@ private fun RootPage(
                             color = MaterialTheme.colorScheme.background,
                         ) {
                             AudiophileAudioScreen(
-                                // Full-screen dialog: its own Scaffold owns the
-                                // top bar and system insets. The root list
-                                // padding here made the page a small inset box.
-                                contentPadding = PaddingValues(0.dp),
+                                // The lists scroll under the app's bars, so they
+                                // take the root list padding as every category does.
+                                contentPadding = listPadding,
+                                inPage = true,
                                 initialPage = page,
                                 // A second Back in quick succession reaches
-                                // the dialog again before it has gone, and was
-                                // dropped there. It belongs to the page
-                                // under it, so it is handed on.
+                                // the page again while it slides away. It
+                                // belongs to Settings under it, so it does
+                                // Settings' own Back. Handing it to the
+                                // dispatcher again came straight back here
+                                // now the page shares the app's window: a
+                                // loop that overflowed the stack (2026-12-22).
                                 onExit = {
                                     if (nav.settingsSubScreen == null) {
-                                        pageBack?.onBackPressedDispatcher?.onBackPressed()
+                                        if (nav.settingsCategory != null) {
+                                            nav.settingsCategory = null
+                                        } else {
+                                            nav.showSettings = false
+                                        }
                                     } else {
                                         nav.settingsSubScreen = null
                                     }
@@ -6175,6 +6187,7 @@ private fun RootPage(
                         initialPowerampPage = powerampPage,
                         editorOnly = true,
                         onEditorDismiss = { nav.settingsSubScreen = referenceEditorReturn(sub) },
+                        overApp = true,
                     )
                 }
             },
@@ -8935,6 +8948,9 @@ private fun DiscordLoginHost(
  * the pages it can be opened from (the Library grid, Genres).
  */
 @Stable
+/** How long the bar takes to open from folded; pages keep its room until then. */
+private const val BAR_FOLD_SETTLE_MS = 700L
+
 private class BarsContentPadding(
     private val top: Dp,
     private val bottom: () -> Dp,
@@ -9578,7 +9594,6 @@ private val PLAYER_PULL_FLING_VELOCITY = 400.dp
 
 @Composable
 private fun AppGlassNav(
-    useFoldingNav: Boolean,
     tabs: List<BottomTab>,
     selectedIndex: Int,
     onTabSelected: (Int) -> Unit,
@@ -9597,47 +9612,26 @@ private fun AppGlassNav(
     dock: PlayerDock?,
     pull: MiniPlayerPull?,
 ) {
-    if (useFoldingNav) {
-        GlassFoldingNavBar(
-            tabs = tabs,
-            selectedIndex = selectedIndex,
-            onTabSelected = onTabSelected,
-            scrollConnection = scrollConnection,
-            search = search,
-            placeholder = placeholder,
-            song = song,
-            isPlaying = isPlaying,
-            isLoading = isLoading,
-            onPlayPause = onPlayPause,
-            onNext = onNext,
-            onPrevious = onPrevious,
-            onExpand = onExpand,
-            controlsLocked = controlsLocked,
-            onBlockedControl = onBlockedControl,
-            dock = dock,
-            pull = pull,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    } else {
-        GlassNavBar(
-            tabs = tabs,
-            selectedIndex = selectedIndex,
-            onTabSelected = onTabSelected,
-            scrollConnection = scrollConnection,
-            song = song,
-            isPlaying = isPlaying,
-            isLoading = isLoading,
-            onPlayPause = onPlayPause,
-            onNext = onNext,
-            onPrevious = onPrevious,
-            onExpand = onExpand,
-            controlsLocked = controlsLocked,
-            onBlockedControl = onBlockedControl,
-            dock = dock,
-            pull = pull,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    GlassFoldingNavBar(
+        tabs = tabs,
+        selectedIndex = selectedIndex,
+        onTabSelected = onTabSelected,
+        scrollConnection = scrollConnection,
+        search = search,
+        placeholder = placeholder,
+        song = song,
+        isPlaying = isPlaying,
+        isLoading = isLoading,
+        onPlayPause = onPlayPause,
+        onNext = onNext,
+        onPrevious = onPrevious,
+        onExpand = onExpand,
+        controlsLocked = controlsLocked,
+        onBlockedControl = onBlockedControl,
+        dock = dock,
+        pull = pull,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 

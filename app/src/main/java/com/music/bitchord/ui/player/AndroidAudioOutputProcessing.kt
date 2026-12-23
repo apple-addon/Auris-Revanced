@@ -95,8 +95,10 @@ fun AndroidAudioOutputProcessing(
     onEditorDismiss: (() -> Unit)? = null,
     /** Set to show the hub's preset list alone, on this surface, in place of an editor. */
     presetsGlass: Modifier? = null,
+    /** See [PawsEqScreen]: for an editor opened from a page of the app's own window. */
+    overApp: Boolean = false,
 ) {
-    AudioOutputProcessingContent(initialEditor, initialPowerampPage, editorOnly, onEditorDismiss, presetsGlass)
+    AudioOutputProcessingContent(initialEditor, initialPowerampPage, editorOnly, onEditorDismiss, presetsGlass, overApp)
 }
 
 @Composable
@@ -106,6 +108,7 @@ private fun AudioOutputProcessingContent(
     editorOnly: Boolean,
     onEditorDismiss: (() -> Unit)?,
     presetsGlass: Modifier?,
+    overApp: Boolean,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -166,6 +169,7 @@ private fun AudioOutputProcessingContent(
     val autoEqPreviewCache = remember { LinkedHashMap<String, List<PowerampEqBand>>(64, 0.75f, true) }
 
     LaunchedEffect(Unit) {
+        val opened = android.os.SystemClock.uptimeMillis()
         val loaded = withContext(Dispatchers.IO) {
             runCatching {
                 val db = AutoEqDatabase.open(context)
@@ -174,13 +178,26 @@ private fun AudioOutputProcessingContent(
                     db.close()
                     error("AutoEq asset has ${entries.size} rows, expected ${AutoEqDatabase.PACKAGED_ROWS}")
                 }
-                db to entries
+                // All 17,703 rows become presets here, off the main thread:
+                // done on it they stalled the editor's slide in for about
+                // 100 ms (2026-12-22, user: it sticks before sliding in).
+                Triple(db, entries.size, entries.map { autoEqEntryToAudioPreset(it) })
             }
         }
-        loaded.onSuccess { (db, entries) ->
+        // Only the preset browser reads these, so they wait for the page's
+        // slide in to finish rather than recompose the editor during it.
+        val settle = 900L - (android.os.SystemClock.uptimeMillis() - opened)
+        try {
+            if (settle > 0) kotlinx.coroutines.delay(settle)
+        } catch (gone: kotlinx.coroutines.CancellationException) {
+            // Closed before the wait was over: the database it opened goes too.
+            loaded.getOrNull()?.first?.let { runCatching { it.close() } }
+            throw gone
+        }
+        loaded.onSuccess { (db, count, presets) ->
             autoEqDb = db
-            autoEqPresets = entries.map { autoEqEntryToAudioPreset(it) }
-            autoEqStatus = "${entries.size} presets from packaged auto_eq.db"
+            autoEqPresets = presets
+            autoEqStatus = "$count presets from packaged auto_eq.db"
         }.onFailure {
             autoEqStatus = "AutoEq unavailable: ${it.message ?: "unknown error"}"
         }
@@ -486,6 +503,7 @@ private fun AudioOutputProcessingContent(
             when (editor) {
                 OutputEditor.POWERAMP, OutputEditor.MSEB -> {
                     PawsEqScreen(
+                        overApp = overApp,
                         // The Volume knob is the listener's real level, the one
                         // the player bar and the hardware keys move — not the
                         // copy stored in the EQ snapshot, which goes stale.

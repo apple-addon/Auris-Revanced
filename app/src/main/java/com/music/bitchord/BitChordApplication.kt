@@ -93,6 +93,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         // while the main thread is busy with the Keystore open and the inits
         // in between, so each init finds its file ready or nearly so.
         prefetchPreferences()
+        com.music.bitchord.ui.theme.AppleUiFont.warm(this)
         // The encrypted credential store, opened on a thread of its own from
         // here and joined below, where [authStore] is assigned. Opening it is
         // Keystore work — a master key and a Tink keyset unwrapped — and it
@@ -312,6 +313,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         // by [Song.toMediaItem], so it has to be open before the restart
         // snapshot below is turned back into queue items.
         OriginalVersion.init(this)
+        LastPlayed.preload()
         // What's already saved to Downloads, so the song menu can say so
         // without a media-store query per row.
         Downloads.init(this)

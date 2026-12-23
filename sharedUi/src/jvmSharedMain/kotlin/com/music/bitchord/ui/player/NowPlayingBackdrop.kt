@@ -114,13 +114,20 @@ internal fun BoxScope.PortraitBackdrop(
     // queue panels must not crossfade the blurred artwork over it.
     // The legacy backdrop is the mesh's own older cousin — [legacyMesh] is
     // settled by the player, where the landscape and tablet answers are known.
+    // Ready within the player's first moments, it is simply there: faded in, it
+    // came up out of black while the sheet was still rising.
+    val openedAt = remember { kotlin.time.TimeSource.Monotonic.markNow() }
     val fullArtworkBackdropAlpha by animateFloatAsState(
         targetValue = if (
             !legacyMesh &&
             (tablet || panelOpen || artworkTint) &&
             (tablet || blurReady)
         ) 1f else 0f,
-        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        animationSpec = if (openedAt.elapsedNow().inWholeMilliseconds < BACKDROP_AT_ONCE_MS) {
+            androidx.compose.animation.core.snap()
+        } else {
+            tween(durationMillis = 360, easing = FastOutSlowInEasing)
+        },
         label = "fullArtworkBackdropCrossfade",
     )
     // Which of the two backdrops is drawn at all, asked of the crossfade
@@ -423,3 +430,6 @@ private fun LegacyMeshBackdrop(
         whiteWash = inkWhiteWash,
     )
 }
+
+/** How long after the player opens its background may still appear without a fade. */
+private const val BACKDROP_AT_ONCE_MS = 700L

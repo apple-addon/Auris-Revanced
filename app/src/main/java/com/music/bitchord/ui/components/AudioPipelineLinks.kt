@@ -72,8 +72,19 @@ private fun PipelineSettingsPage(page: AudiophileAudioPage, onClose: () -> Unit)
         }
         if (leaving) onClose()
     }
+    val backContext = androidx.compose.ui.platform.LocalContext.current
+    val handedOn = remember { booleanArrayOf(false) }
     Dialog(
-        onDismissRequest = { leaving = true },
+        onDismissRequest = {
+            if (!leaving) {
+                leaving = true
+            } else if (!handedOn[0]) {
+                // A second Back while it slides away: see handBackToApp.
+                handedOn[0] = true
+                onClose()
+                handBackToApp(backContext)
+            }
+        },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window

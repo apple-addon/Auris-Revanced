@@ -1749,7 +1749,7 @@ class PlaybackService : MediaLibraryService() {
         exoPlayer.addAnalyticsListener(formatListener)
 
         startMediaSession(exoPlayer)
-        attachCast()
+        attachCastOnceSettled()
 
         // restoreQueue has published the widget and startMediaSession the
         // custom layout, both from these inputs; see [observeCustomLayoutInputs].
@@ -2214,7 +2214,20 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** Starts Cast and adopts a receiver that outlived the app. Last in [onCreate]. */
+    /**
+     * [attachCast], once Home stands still. Its trips to Play Services took 25 ms
+     * or more out of Home's first half second (S22, 2026-12-23). Anything that
+     * offers casting before then starts it itself: [CastController.ensureStarted].
+     */
+    private fun attachCastOnceSettled() {
+        scope.launch {
+            delay(CAST_AFTER_START_MS)
+            androidx.compose.runtime.snapshotFlow { com.music.bitchord.ui.ScrollActivity.active }.first { !it }
+            attachCast()
+        }
+    }
+
+    /** Starts Cast and adopts a receiver that outlived the app. */
     private fun attachCast() {
         // Last, so a receiver that outlived the app is adopted by a service
         // whose queue is already restored.
@@ -4065,9 +4078,11 @@ class PlaybackService : MediaLibraryService() {
         lane: OutputLane,
         blendTrim: BlendTrimProcessor,
         ownsSession: Boolean,
+        started: androidx.media3.exoplayer.PlaybackLooperProvider? = PlayerThreads.take(),
         onSink: (DefaultAudioSink, AurisAudioOutputProvider, () -> AurisAudioOutputProvider) -> Unit =
             { _, _, _ -> },
     ): ExoPlayer = ExoPlayer.Builder(this)
+        .apply { started?.let { setPlaybackLooperProvider(it) } }
         .setRenderersFactory(
             silenceSkippingRenderers(lane, blendTrim, onSink),
         )
@@ -4081,6 +4096,8 @@ class PlaybackService : MediaLibraryService() {
         // press before that steps to the previous one.
         .setMaxSeekToPreviousPositionMs(BACK_RESTARTS_AFTER_MS)
         .build()
+        // The player holds its thread itself now, and ends it on release.
+        .also { started?.releaseLooper() }
         .also { outputTweaks.onPlayerBuilt(it) }
 
     /**
@@ -11735,6 +11752,9 @@ class PlaybackService : MediaLibraryService() {
             .build()
 
     private companion object {
+        /** How long after the service starts Cast is brought up. */
+        private const val CAST_AFTER_START_MS = 2_000L
+
         val NATIVE_PCM_DRIVERS = setOf(OutputDriver.AAUDIO, OutputDriver.OPENSL_ES)
 
         /**

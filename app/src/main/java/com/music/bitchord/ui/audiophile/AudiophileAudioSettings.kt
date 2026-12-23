@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.audiophile
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.draw.drawBehind
@@ -58,6 +61,7 @@ fun AudiophileAudioSettingsScreen(
     onOpenPowerampEq: () -> Unit = {},
     onOpenHibyMseb: () -> Unit = {},
     modifier: Modifier = Modifier,
+    pagePadding: PaddingValues? = null,
 ) {
     // Back reads the page as it is now, not as it was at the last frame.
     // Two Backs in quick succession both arrived before the page they led to
@@ -108,6 +112,7 @@ fun AudiophileAudioSettingsScreen(
         onOpenPowerampEq = onOpenPowerampEq,
         onOpenHibyMseb = onOpenHibyMseb,
         modifier = modifier,
+        pagePadding = pagePadding,
     )
 }
 
@@ -122,16 +127,22 @@ fun AudiophileAudioSettingsScreen(
     onOpenPowerampEq: () -> Unit = {},
     onOpenHibyMseb: () -> Unit = {},
     modifier: Modifier = Modifier,
+    /** Set when shown as a page of Settings: see [AudiophilePageChrome]. */
+    pagePadding: PaddingValues? = null,
 ) {
     var searchOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    // Whether the field should hold the keyboard. Not its focus itself: the
+    // old field gives focus up as it leaves, before the new one asks again.
+    val searchWanted = remember { booleanArrayOf(false) }
     val pageStates = rememberSaveableStateHolder()
     val pageTrail = remember { mutableListOf<String>() }
     // Hardware back follows the same stack as the top-bar arrow: close the
     // search first, then child -> launch root -> Settings.
     BackHandler {
-        if (searchOpen) {
+        if (searchOpen || searchQuery.isNotEmpty()) {
             searchOpen = false
+            searchWanted[0] = false
             searchQuery = ""
         } else {
             callbacks.navigation.onBack()
@@ -168,11 +179,82 @@ fun AudiophileAudioSettingsScreen(
         )
         return
     }
+    // As a page of Settings: the app's own bar carries Back, and the title
+    // and search field open each page's list, as on the other categories.
+    val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val searchContext = androidx.compose.ui.platform.LocalContext.current
+    val searchFound = if (pagePadding != null && searchQuery.isNotBlank()) {
+        AudioSettingsSearchIndex.search(searchQuery) { audioText(searchContext, it) }
+    } else {
+        null
+    }
+    val pageChrome = pagePadding?.let { padding ->
+        AudiophilePageChrome(
+            padding = padding,
+            results = searchFound?.let { found ->
+                {
+                    if (found.isEmpty()) {
+                        item(key = "audiophile-search-empty") {
+                            Text(
+                                text = audioText("No audio settings match \"%1\$s\".", searchQuery),
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        found.forEach { entry ->
+                            item(key = "audiophile-search:" + entry.title + entry.subtitle) {
+                                AudioSettingNavRow(
+                                    title = entry.title,
+                                    subtitle = entry.subtitle,
+                                    onClick = {
+                                        searchWanted[0] = false
+                                        searchQuery = ""
+                                        entry.route?.let(callbacks.navigation.onOpenOutputRoute)
+                                            ?: entry.page?.let(callbacks.navigation.onOpenPage)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+        ) {
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.displayLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
+                )
+                com.music.bitchord.ui.components.SearchField(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    onSubmit = {},
+                    focusRequester = searchFocus,
+                    placeholder = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.settings_search_hint),
+                    modifier = Modifier
+                        .padding(start = 20.dp, end = 20.dp, bottom = 4.dp)
+                        .onFocusChanged { if (it.hasFocus) searchWanted[0] = true },
+                )
+            }
+            // Results and the page are two lists, so the field is made anew
+            // when one replaces the other: typing carries on in the new one.
+            LaunchedEffect(Unit) {
+                if (searchWanted[0]) runCatching { searchFocus.requestFocus() }
+            }
+        }
+    }
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = if (pageChrome != null) {
+            androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
+        } else {
+            androidx.compose.material3.ScaffoldDefaults.contentWindowInsets
+        },
         topBar = {
-            AudioSettingsTopBar(
+            if (pageChrome == null) AudioSettingsTopBar(
                 title = if (searchOpen) "Search Audio" else title,
                 onBack = callbacks.navigation.onBack,
                 onSearchClick = {
@@ -183,11 +265,12 @@ fun AudiophileAudioSettingsScreen(
             )
         },
     ) { contentPadding ->
+        androidx.compose.runtime.CompositionLocalProvider(LocalAudiophilePageChrome provides pageChrome) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(contentPadding)
-                .navigationBarsPadding(),
+                .then(if (pageChrome == null) Modifier.navigationBarsPadding() else Modifier),
         ) {
             if (searchOpen) {
                 AudioSettingsSearchField(
@@ -364,6 +447,7 @@ fun AudiophileAudioSettingsScreen(
                 }
                 }
             }
+        }
         }
     }
 }

@@ -105,6 +105,12 @@ class LayerBackdrop internal constructor(
             translate(-offset.x, -offset.y)
         }) {
             drawLayer(graphicsLayer)
+            // Moving covers play beneath the window, through holes in the page:
+            // their copies go into those holes, for the glass to blur.
+            val origin = layerCoordinates.positionInWindow()
+            withTransform({ translate(-origin.x, -origin.y) }) {
+                com.music.bitchord.ui.components.VideoUnderlays.drawInto(this)
+            }
         }
     }
 

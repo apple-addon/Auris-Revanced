@@ -79,18 +79,7 @@ val SFProDisplay = FontFamily(
  * ships (res/font/sf_pro_android_ui.ttf; @font/regular, medium, semibold,
  * bold are its 'wght' 400/500/600/700 instances).
  */
-@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-val SFProAndroidUi = FontFamily(
-    listOf(400, 500, 600, 700, 800).map { w ->
-        Font(
-            R.font.sf_pro_android_ui,
-            FontWeight(w),
-            variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
-                androidx.compose.ui.text.font.FontVariation.weight(w),
-            ),
-        )
-    },
-)
+val SFProAndroidUi = FontFamily(listOf(400, 500, 600, 700, 800).map { AppleUiFont(FontWeight(it)) })
 
 /**
  * Apple's type as Apple's app sets it: no tracking anywhere (its styles set
@@ -151,8 +140,8 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
  * The app's own theme.
  *
  * The face is the listener's to choose: the default is the one Apple Music
- * sets its text in, and the others — the platform's, a serif, the Classipod
- * face, one of their own — are all here.
+ * sets its text in, and the others — the platform's, a serif, one of their
+ * own — are all here.
  */
 @Composable
 fun BitChordTheme(

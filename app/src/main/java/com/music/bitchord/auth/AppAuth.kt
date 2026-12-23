@@ -74,7 +74,8 @@ data class AuthCallback(
  * Chrome Custom Tabs. The callback lands on `auris://auth/callback` with a
  * one-time code; this object posts it to `/portal/auth/exchange` and stores
  * the returned account state. A verified active subscription's Apple Music
- * addon is added to Sources automatically.
+ * addon is added to Sources once per sign-in (user, 2026-12-23): after that
+ * Sources belongs to the listener. See [AccountAddonState].
  */
 object AppAuth {
     private const val WEBSITE = AurisModuleIdentity.WEBSITE
@@ -106,7 +107,13 @@ object AppAuth {
     fun init(context: Context, authStore: AuthStore) {
         appContext = context.applicationContext
         store = authStore
-        _session.value = decodeSession(store.appLoginJson)
+        val saved = decodeSession(store.appLoginJson)
+        _session.value = saved
+        // Signed in before this was kept: those versions put the addon in at
+        // every start, so whatever is in Sources now is how it is meant to be.
+        if (saved != null && store.accountAddonState == null) {
+            addonState = if (saved.active && addonBase(saved) != null) AccountAddonState.APPLIED else AccountAddonState.WAITING
+        }
         showKeptPlan()
     }
 
@@ -213,6 +220,7 @@ object AppAuth {
             // Put the addon into Sources before the session is published, so
             // the first frame after login already sees the Apple source.
             val readyNow = session.active && SourceRegistry.ready.value
+            addonState = if (session.active && addonBase(session) != null) AccountAddonState.SIGNING_IN else AccountAddonState.WAITING
             if (readyNow) installAddon(session)
             storeSession(session)
             if (readyNow) {
@@ -252,14 +260,16 @@ object AppAuth {
             // Signed out, or into another account, while the server answered.
             if (_session.value !== current) return
             _error.value = null
-            if (current.active && !updated.active) removeAutoAddon(current)
+            // Taken out with the plan, so it comes back with the plan.
+            if (current.active && !updated.active && removeAutoAddon(current)) addonState = AccountAddonState.WAITING
             val readyNow = updated.active && SourceRegistry.ready.value
-            if (readyNow) installAddon(updated, reEnable = !quiet)
+            val previousBase = addonBase(current)
+            if (readyNow) installAddon(updated, previousBase)
             storeSession(updated)
             if (readyNow) {
                 finishAddonInstall(updated)
             } else if (updated.active) {
-                syncAddon(updated, reEnable = !quiet)
+                syncAddon(updated, previousBase)
             }
             _revision.value += 1
         } catch (e: Exception) {
@@ -280,6 +290,7 @@ object AppAuth {
         _error.value = null
         _pendingLink.value = null
         runCatching { removeAutoAddon(old) }
+        store.accountAddonState = null
         _revision.value += 1
     }
 
@@ -310,13 +321,12 @@ object AppAuth {
     }
 
     /**
-     * Called at startup after [SourceRegistry] is ready: an active saved login
-     * gets its Apple Music addon added/enabled without user action.
+     * Called at startup after [SourceRegistry] is ready: finishes a sign-in
+     * whose addon could not be put in yet. Otherwise Sources stays as it is.
      */
     suspend fun syncSavedAddon(context: Context) {
         val session = _session.value ?: return
-        // A start is not a sign-in: an addon switched off in Sources stays off.
-        syncAddon(session, reEnable = false)
+        syncAddon(session)
     }
 
     /**
@@ -330,37 +340,38 @@ object AppAuth {
         if (stale || expired) refresh(context, quiet = true)
     }
 
-    private suspend fun syncAddon(session: AppLoginSession, reEnable: Boolean = true) {
+    private suspend fun syncAddon(session: AppLoginSession, previousBase: String? = null) {
         if (!session.active) return
         if (addonBase(session) == null) return
         if (!SourceRegistry.ready.value) {
             withTimeoutOrNull(10_000L) { SourceRegistry.ready.first { it } } ?: return
         }
-        installAddon(session, reEnable)
+        installAddon(session, previousBase)
         finishAddonInstall(session)
     }
 
+    private var addonState: AccountAddonState
+        get() = AccountAddonState.entries.firstOrNull { it.name == store.accountAddonState } ?: AccountAddonState.WAITING
+        set(value) {
+            store.accountAddonState = value.name
+        }
+
     /**
-     * Adds or re-enables the paid addon in the in-memory source list. Kept
+     * Puts the paid addon into the in-memory source list, once per sign-in;
+     * afterwards only follows a new link of the account's own. Kept
      * synchronous and waiter-free and called before the session is published
      * on the hot login path, so Home's first load sees the Apple source.
      */
-    private fun installAddon(session: AppLoginSession, reEnable: Boolean = true): Boolean {
-        if (!session.active) return false
-        val base = addonBase(session) ?: return false
-        if (!SourceRegistry.ready.value) return false
+    private fun installAddon(session: AppLoginSession, previousBase: String? = null) {
+        if (!session.active) return
+        val base = addonBase(session) ?: return
+        if (!SourceRegistry.ready.value) return
         val normalized = AddonClient.normalizeBase(base)
-        val configs = SourceRegistry.configs.value
-        val existing = configs.firstOrNull {
-            it.kind == SourceKind.ADDON &&
-                AddonClient.normalizeBase(it.baseUrl) == normalized
-        } ?: configs.firstOrNull {
-            it.kind == SourceKind.ADDON &&
-                it.baseUrl.contains("/a/sh_") &&
-                com.music.bitchord.data.apple.AppleManifestLocator.isOwnHost(it.baseUrl)
-        }
-        if (existing == null) {
-            SourceRegistry.add(
+        val state = addonState
+        val place = accountAddonPlace(SourceRegistry.configs.value, normalized, previousBase, state)
+        when (place) {
+            AccountAddonPlace.Leave -> Unit
+            AccountAddonPlace.Add -> SourceRegistry.add(
                 SourceConfig(
                     kind = SourceKind.ADDON,
                     label = "Apple Music",
@@ -368,19 +379,16 @@ object AppAuth {
                     enabled = true,
                 ),
             )
-            return true
-        }
-        if (AddonClient.normalizeBase(existing.baseUrl) != normalized || (reEnable && !existing.enabled)) {
-            SourceRegistry.update(
-                existing.copy(
+            is AccountAddonPlace.Update -> SourceRegistry.update(
+                place.config.copy(
                     baseUrl = normalized,
-                    enabled = existing.enabled || reEnable,
-                    label = existing.label.ifBlank { "Apple Music" },
+                    // One switched off later stays off, also with a new link.
+                    enabled = place.config.enabled || state != AccountAddonState.APPLIED,
+                    label = place.config.label.ifBlank { "Apple Music" },
                 ),
             )
-            return true
         }
-        return false
+        addonState = AccountAddonState.APPLIED
     }
 
     /**
@@ -399,17 +407,19 @@ object AppAuth {
         }
     }
 
-    private fun removeAutoAddon(session: AppLoginSession?) {
-        val base = session?.let(::addonBase) ?: return
-        if (!SourceRegistry.ready.value) return
+    /** Takes the account's own addon out; false when it was not there. */
+    private fun removeAutoAddon(session: AppLoginSession?): Boolean {
+        val base = session?.let(::addonBase) ?: return false
+        if (!SourceRegistry.ready.value) return false
         val normalized = AddonClient.normalizeBase(base)
         val config = SourceRegistry.configs.value.firstOrNull {
             it.kind == SourceKind.ADDON &&
                 AddonClient.normalizeBase(it.baseUrl) == normalized &&
                 !it.stock
-        } ?: return
+        } ?: return false
         SourceRegistry.remove(config.id)
         com.music.bitchord.data.apple.AppleManifestLocator.invalidate()
+        return true
     }
 
     private fun addonBase(session: AppLoginSession): String? {
@@ -489,4 +499,52 @@ object AppAuth {
             )
         }.getOrNull()
     }
+}
+
+/**
+ * How far the signed-in account's addon has come.
+ *
+ * It is put into Sources at a sign-in and never by itself after that (user,
+ * 2026-12-23). It used to go in at every start and every account check, over
+ * any other Appix link: one pasted into Sources worked until the app was next
+ * opened, and one removed there came back.
+ */
+internal enum class AccountAddonState {
+    /** Just signed in: the account's addon goes in, in place of an older Appix link. */
+    SIGNING_IN,
+
+    /** The account had none to give yet (no plan, Apple not linked): goes in once it has, unless another is there by then. */
+    WAITING,
+
+    /** Done. Sources is the listener's; only a new link for the account's own row is followed. */
+    APPLIED,
+}
+
+/** What to do with the signed-in account's addon among the sources. */
+internal sealed interface AccountAddonPlace {
+    data class Update(val config: SourceConfig) : AccountAddonPlace
+    data object Add : AccountAddonPlace
+    data object Leave : AccountAddonPlace
+}
+
+/** Where the account's link [base] goes; [previousBase] is the link the account had before, if it changed. */
+internal fun accountAddonPlace(
+    configs: List<SourceConfig>,
+    base: String,
+    previousBase: String?,
+    state: AccountAddonState,
+): AccountAddonPlace {
+    val addons = configs.filter { it.kind == SourceKind.ADDON }
+    fun row(url: String?) = url?.takeIf { it.isNotBlank() }?.let(AddonClient::normalizeBase)
+        ?.let { wanted -> addons.firstOrNull { AddonClient.normalizeBase(it.baseUrl) == wanted } }
+    val current = row(base)
+    val previous = row(previousBase)
+    if (state == AccountAddonState.APPLIED) {
+        return if (current == null && previous != null) AccountAddonPlace.Update(previous) else AccountAddonPlace.Leave
+    }
+    (current ?: previous)?.let { return AccountAddonPlace.Update(it) }
+    val another = addons.firstOrNull {
+        it.baseUrl.contains("/a/sh_") && com.music.bitchord.data.apple.AppleManifestLocator.isOwnHost(it.baseUrl)
+    } ?: return AccountAddonPlace.Add
+    return if (state == AccountAddonState.SIGNING_IN) AccountAddonPlace.Update(another) else AccountAddonPlace.Leave
 }

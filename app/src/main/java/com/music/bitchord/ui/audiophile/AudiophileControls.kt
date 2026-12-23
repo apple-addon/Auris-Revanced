@@ -36,16 +36,36 @@ import com.music.bitchord.ui.audio.theme.AudioSettingsTokens
 import java.util.Locale
 import kotlin.math.roundToInt
 
+/**
+ * Set while Audiophiles is a page of Settings rather than a window of its own
+ * (2026-12-22, user): every page's list then starts with [header] (the large
+ * title and the search field, as on Settings' categories) and is padded clear
+ * of the app's bars, so it scrolls under them like the other categories.
+ */
+internal class AudiophilePageChrome(
+    val padding: PaddingValues,
+    /** A search's answers, drawn in place of the page's rows under the same header. */
+    val results: (LazyListScope.() -> Unit)? = null,
+    val header: @Composable () -> Unit,
+)
+
+internal val LocalAudiophilePageChrome =
+    androidx.compose.runtime.compositionLocalOf<AudiophilePageChrome?> { null }
+
 @Composable
 internal fun AudiophilePageList(
     modifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
+    val chrome = LocalAudiophilePageChrome.current
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(vertical = 8.dp),
-        content = content,
-    )
+        contentPadding = chrome?.padding ?: PaddingValues(vertical = 8.dp),
+    ) {
+        if (chrome != null) item(key = "audiophile-page-header") { chrome.header() }
+        // The same list keeps the same field: typing never rebuilds it.
+        chrome?.results?.invoke(this) ?: content()
+    }
 }
 
 @Composable

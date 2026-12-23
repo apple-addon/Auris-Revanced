@@ -81,7 +81,6 @@
     <string name="clear">صاف کریں</string>
     <string name="settings_search_hint">ترتیبات میں تلاش کریں</string>
     <string name="settings_search_empty">“%1$s” سے کوئی ترتیب نہیں ملتی</string>
-    <string name="settings_categories">زمرے</string>
     <string name="settings_category_audio">آڈیو</string>
     <string name="settings_category_general">عمومی</string>
     <string name="settings_category_audiophiles">آڈیوفائل</string>
@@ -279,8 +278,6 @@
     <string name="liquid_glass_unavailable">Android 12 یا نیا درکار ہے</string>
     <string name="liquid_glass_intensity">Liquid Glass کی شدت</string>
     <string name="liquid_glass_intensity_subtitle">دھندلاہٹ اور انعطاف کو گھٹاتا بڑھاتا ہے؛ کم رکھنے سے رینڈرنگ سستی ہوتی ہے، جس سے کمزور ڈیوائسز پر شیشے کی اٹکن ختم ہوتی ہے</string>
-    <string name="folding_nav_bar">تہہ ہونے والا نیویگیشن بار</string>
-    <string name="folding_nav_bar_subtitle">Convx طرز کا بار جو ایک قطار میں تہہ ہو جاتا ہے اور اسی میں تلاش کرتا ہے۔ بند کرنے سے پچھلا شیشے والا بار واپس آتا ہے۔</string>
     <string name="animated_cover_art">متحرک کور آرٹ</string>
     <string name="synced_lyrics">ہم وقت بول</string>
     <string name="synced_lyrics_subtitle">گائے جاتے ہوئے الفاظ کو پلیئر پر روشن کرتا ہے</string>
@@ -899,8 +896,6 @@
     <string name="flow_recent">حالیہ</string>
     <string name="flow_personal">ذاتی</string>
     <string name="flow_adventurous">مہم جو</string>
-    <string name="app_ui">انٹرفیس</string>
-    <string name="app_ui_subtitle">Appix کا جدید UI یا Classipod کلک وہیل UI</string>
     <string name="save_cover_art">کور آرٹ محفوظ کریں</string>
     <string name="cover_saved">%1$s محفوظ ہو گیا</string>
     <string name="cover_save_failed">کور آرٹ محفوظ نہیں ہو سکا</string>
@@ -920,7 +915,6 @@
     <string name="font_default">ڈیفالٹ (SF Pro)</string>
     <string name="font_system">سسٹم</string>
     <string name="font_serif">سیرف</string>
-    <string name="font_rounded">گول</string>
     <string name="font_custom">آپ کا اپنا فونٹ…</string>
     <string name="custom_now_playing">ابھی چل رہا ہے</string>
     <string name="custom_now_playing_help">آرٹ ورک کے مطابق چلنے کے لیے کسی کردار کو خودکار پر چھوڑ دیں: متن کور کا ثانوی رنگ استعمال کرتا ہے، پڑھنے کے قابل رہنے کے لیے تھوڑا روشن یا گہرا کیا گیا۔ یہاں چنے گئے رنگ صرف پلیئر پر لاگو ہوتے ہیں۔</string>

@@ -332,6 +332,14 @@ fun SettingsScreen(
         searchQuery,
         fromTop = enteredDeeper || (firstVisit && scrollPage == openedOn),
     )
+    // Whole at once where nothing slides, and where the page opens scrolled
+    // down: its place can only be found again with every row above it there.
+    val rowTurns = rememberRowTurns(
+        scrollPage,
+        whole = searchActive || scrollState.value > 0 ||
+            motionMode == com.music.bitchord.data.settings.MotionMode.OFF,
+    )
+    androidx.compose.runtime.CompositionLocalProvider(LocalRowTurns provides rowTurns) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -506,8 +514,9 @@ fun SettingsScreen(
         // The version line is the page's colophon, not a setting: it belongs to
         // the whole list, so it goes when the list is narrowed to a few rows.
         if (searchQuery.isBlank() && openPage == null) {
-            SettingsColophon()
+            InTurn { SettingsColophon() }
         }
+    }
     }
     }
 
@@ -838,8 +847,10 @@ internal fun SearchableSettingsGroup(
         return
     }
     if (scope.entries.isEmpty()) return
-    SettingsGroup(header = resolvedHeader, footer = footer, topSpacing = topSpacing) {
-        SettingsEntries(scope.entries)
+    InTurn {
+        SettingsGroup(header = resolvedHeader, footer = footer, topSpacing = topSpacing) {
+            SettingsEntries(scope.entries)
+        }
     }
 }
 
@@ -885,14 +896,16 @@ internal fun SettingsSearchResults(results: Map<Int, SettingsResult>) {
 private fun SettingsEntries(entries: List<SettingsGroupScope.Entry>) {
     run {
         entries.forEachIndexed { index, entry ->
-            when {
-                index > 0 && entry.divided -> RowDivider()
-                // An undivided row is drawn tight to the top because something
-                // it belongs to is usually above it. Filtered down to itself it
-                // has nothing to sit under, so it is given that room back.
-                index == 0 && !entry.divided -> Spacer(Modifier.height(10.dp))
+            InTurn {
+                when {
+                    index > 0 && entry.divided -> RowDivider()
+                    // An undivided row is drawn tight to the top because something
+                    // it belongs to is usually above it. Filtered down to itself it
+                    // has nothing to sit under, so it is given that room back.
+                    index == 0 && !entry.divided -> Spacer(Modifier.height(10.dp))
+                }
+                entry.content()
             }
-            entry.content()
         }
     }
 }
@@ -914,8 +927,9 @@ private fun SettingsCategoryIndex(
     val session by com.music.bitchord.auth.AppAuth.session.collectAsStateWithLifecycle()
     ProfileCard(onOpen = onOpenAccounts)
     LaunchedEffect(session?.subject) { if (session != null) com.music.bitchord.data.support.SupportInbox.load() }
-    SettingsGroup(header = stringResource(R.string.settings_categories)) {
+    SettingsGroup(topSpacing = 14.dp) {
         SettingsPage.entries.forEachIndexed { index, page ->
+            InTurn {
             if (index > 0) RowDivider()
             SettingsRow(
                 icon = if (page == SettingsPage.GENERAL) Icons.Rounded.Settings else page.categories.first().icon,
@@ -934,7 +948,9 @@ private fun SettingsCategoryIndex(
                     trailing = { Chevron() },
                 )
             }
+            }
         }
+        InTurn {
         RowDivider()
         SettingsRow(
             icon = Icons.AutoMirrored.Rounded.HelpOutline,
@@ -947,6 +963,7 @@ private fun SettingsCategoryIndex(
                 }
             },
         )
+        }
     }
 }
 

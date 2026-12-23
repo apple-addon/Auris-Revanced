@@ -24,6 +24,8 @@ object ReleaseLooks {
         val motionTallUrl: String?,
         val motionPreviewUrl: String?,
         val motionTallPreviewUrl: String?,
+        /** The cover's own colour as Apple publishes it: light mode's page is made from it. */
+        val artworkColour: String? = null,
     )
 
     /** An album or playlist page, Apple's or the listener's library copy. */
@@ -56,6 +58,7 @@ object ReleaseLooks {
                 motionTallUrl = look.motionTallUrl ?: old.motionTallUrl,
                 motionPreviewUrl = look.motionPreviewUrl ?: old.motionPreviewUrl,
                 motionTallPreviewUrl = look.motionTallPreviewUrl ?: old.motionTallPreviewUrl,
+                artworkColour = look.artworkColour ?: old.artworkColour,
             )
         }
     }
@@ -73,6 +76,7 @@ object ReleaseLooks {
                 motionTall = item.motionTallUrl,
                 motionPreview = item.motionPreviewUrl,
                 motionTallPreview = item.motionTallPreviewUrl,
+                artworkColour = item.artworkBgColor,
             ),
         )
     }
@@ -138,6 +142,7 @@ object ReleaseLooks {
         motionTall: String?,
         motionPreview: String?,
         motionTallPreview: String?,
+        artworkColour: String? = null,
     ): Look {
         val frame = motionTallPreview
             // Only while the page's own picture is not known.
@@ -160,6 +165,9 @@ object ReleaseLooks {
             motionTallUrl = motionTall.takeUnless { otherClip },
             motionPreviewUrl = motionPreview,
             motionTallPreviewUrl = motionTallPreview.takeUnless { otherClip },
+            // A moving cover brings its own type colour, which can turn the
+            // light page dark: only the page's answer has it.
+            artworkColour = artworkColour?.takeIf { it.isNotBlank() && motion == null && motionTall == null },
         )
     }
 }

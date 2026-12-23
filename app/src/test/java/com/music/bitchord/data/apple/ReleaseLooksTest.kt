@@ -23,6 +23,14 @@ class ReleaseLooksTest {
     }
 
     @Test
+    fun `a card's own colour reaches the page unless its cover moves`() {
+        fun colourOf(tall: String?) =
+            ReleaseLooks.look(null, false, "#112233", null, tall, null, null, artworkColour = "#8FC4D6").artworkColour
+        assertEquals("#8FC4D6", colourOf(tall = null))
+        assertEquals(null, colourOf(tall = "https://x/t.m3u8"))
+    }
+
+    @Test
     fun `a plain cover without Apple's colour is read off the cover`() {
         val id = AppleSources.CPAGE_PREFIX + "pl.test1"
         assertTrue(ReleaseLooks.headerUnknown(id))

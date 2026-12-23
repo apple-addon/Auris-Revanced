@@ -1,5 +1,10 @@
 package com.music.bitchord.ui.player
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import com.music.bitchord.data.model.ROW_ART_PX
+import com.music.bitchord.data.model.MINI_ART_PX
+import coil3.request.CachePolicy
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -151,28 +156,74 @@ fun rememberFullArtworkBlurImage(
     var image by remember(key) { mutableStateOf(key?.let(fullBlurCache::get)) }
 
     LaunchedEffect(key, artPx, prepare) {
-        if (!prepare || imageUrl == null || key == null || image != null) return@LaunchedEffect
-        val request = ImageRequest.Builder(context)
-            // Same URL as the player's 1200px sleeve, so this is a small decode
-            // from Coil's shared fetch/disk result rather than another download.
-            .data(imageUrl.artworkAt(artPx))
-            .size(FULL_BLUR_SOURCE_PX)
-            .forPixelAccess()
-            .build()
-        val result = SingletonImageLoader.get(context).execute(request)
-        val bitmap = (result as? SuccessResult)?.image?.toImageBitmap() ?: return@LaunchedEffect
+        if (!prepare || imageUrl == null || image != null) return@LaunchedEffect
+        image = fullArtworkBlur(context, imageUrl, artPx, day)
+    }
+    // The last cover's stays up until this one's is made: the backdrop then
+    // turns from one to the other, with no black in between.
+    val held = remember { arrayOfNulls<ImageBitmap>(1) }
+    image?.let { held[0] = it }
+    return image ?: held[0].takeIf { imageUrl != null }
+}
+
+/** One cover's blur at a time: the bar prepares what the player then asks for. */
+private val fullBlurLock = Mutex()
+
+/**
+ * The blurred cover of [imageUrl], from the cache or made now. Main thread.
+ *
+ * Read from any copy the phone holds, at 128 px: the bar's thumbnail does as
+ * well as the player's 1200 px sleeve. It used to be read from that sleeve
+ * alone, and a player opened just after its song started stood on black for as
+ * long as the download took, 1.6 s in the user's recording (2026-12-23).
+ */
+private suspend fun fullArtworkBlur(
+    context: coil3.PlatformContext,
+    imageUrl: String,
+    artPx: Int,
+    day: Boolean,
+): ImageBitmap? {
+    val key = if (day) "day:$imageUrl" else imageUrl
+    fullBlurCache[key]?.let { return it }
+    return fullBlurLock.withLock {
+        fullBlurCache[key]?.let { return@withLock it }
+        val loader = SingletonImageLoader.get(context)
+        suspend fun read(px: Int, download: Boolean): ImageBitmap? {
+            val request = ImageRequest.Builder(context)
+                .data(imageUrl.artworkAt(px))
+                .size(FULL_BLUR_SOURCE_PX)
+                .forPixelAccess()
+                .apply { if (!download) networkCachePolicy(CachePolicy.DISABLED) }
+                .build()
+            return (loader.execute(request) as? SuccessResult)?.image?.toImageBitmap()
+        }
+        val bitmap = listOf(artPx, MINI_ART_PX, CARD_ART_PX, ROW_ART_PX).distinct()
+            .firstNotNullOfOrNull { read(it, download = false) }
+            ?: read(MINI_ART_PX, download = true)
+            ?: read(artPx, download = true)
+            ?: return@withLock null
         // Apple's backdrop, first frame, at a phone's proportions: what is
         // painted before the backdrop has measured itself, and what the ink
         // is first judged against. The cover itself is kept beside it for
         // [AppleMotionBackdrop] to turn.
         val ready = withContext(Dispatchers.Default) {
             AppleMotionFrames.frame(bitmap, STILL_FRAME_W, STILL_FRAME_H, 0L, 72f, 3.5f, day = day)
-        } ?: return@LaunchedEffect
+        } ?: return@withLock null
         appleFrameSources[ready] = bitmap
         fullBlurCache[key] = ready
-        image = ready
+        com.music.bitchord.data.TransitionLog.note { "player background ready" }
+        ready
     }
-    return image
+}
+
+/** Has the player's background ready for [imageUrl] while its song is only in the bar. */
+@Composable
+fun PreparePlayerBackdrop(imageUrl: String?) {
+    val context = LocalPlatformContext.current
+    val day = appleBackdropIsDay()
+    LaunchedEffect(imageUrl, day) {
+        if (imageUrl != null) fullArtworkBlur(context, imageUrl, MINI_ART_PX, day)
+    }
 }
 
 /**

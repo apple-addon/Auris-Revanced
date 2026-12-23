@@ -40,6 +40,7 @@ internal fun MiniArtClip(
      */
     hidden: () -> Boolean = { false },
 ) {
+    com.music.bitchord.ui.player.PreparePlayerBackdrop(rememberRemoteArtworkUrl(song))
     val enabled by com.music.bitchord.data.settings.AppSettings.miniPlayerMotion.collectAsStateWithLifecycle()
     if (!enabled) return
     val canvas = rememberCanvasArtwork(song, isPlaying) ?: return

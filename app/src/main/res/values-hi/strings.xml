@@ -1045,7 +1045,6 @@
     <string name="podcasts">पॉडकास्ट</string>
     <string name="liquid_glass_haptics">Liquid Glass कंपन</string>
     <string name="liquid_glass_haptics_subtitle">ग्लास नेविगेशन, स्विच, स्लाइडर और मेन्यू पर हल्का कंपन</string>
-    <string name="settings_categories">श्रेणियाँ</string>
     <string name="settings_category_audio">ऑडियो</string>
     <string name="settings_category_general">सामान्य</string>
     <string name="settings_category_audiophiles">ऑडियोफ़ाइल</string>
@@ -1085,8 +1084,6 @@
     <string name="seamless_quality_upgrades_subtitle">चल रहे गाने की बेहतर कॉपी मिलने पर उसे धीरे से लॉसलेस में बदलें</string>
     <string name="enable_seamless_upgrades_title">बिना रुके क्वालिटी अपग्रेड चालू करें?</string>
     <string name="enable_seamless_upgrades_confirmation">Appix थोड़ा रुकने के बजाय बेहतर कॉपी को दूसरे डिकोडर पर शुरू करेगा और आख़िरी दो सेकंड को मिला देगा। अगर दोनों रिकॉर्डिंग अलग-अलग मास्टर से हैं, तो उतनी देर आवाज़ दोहरी या बदली हुई लग सकती है। उन दो सेकंड में CPU भी थोड़ा ज़्यादा लगता है। यह शुरू में बंद रहता है; सादा, बिना आवाज़ का बदलाव चाहिए तो इसे बंद ही रहने दें।</string>
-    <string name="folding_nav_bar">सिमटने वाला नेविगेशन बार</string>
-    <string name="folding_nav_bar_subtitle">Convx जैसा बार, जो एक पंक्ति में सिमट जाता है और वहीं खोजता है। बंद करने पर पहले वाला ग्लास बार लौट आता है।</string>
     <string name="discord_button_link">लिंक (खाली छोड़ने पर डिफ़ॉल्ट पेज रहता है)</string>
     <string name="discord_button_link_placeholder">https://…</string>
     <string name="offline_download_refusal">ऑफ़लाइन मोड चालू है, इसलिए कुछ डाउनलोड नहीं हो सकता। इसे सेटिंग में बंद करें।</string>
@@ -1130,8 +1127,6 @@
     <string name="flow_recent">हाल की</string>
     <string name="flow_personal">अपनी पसंद</string>
     <string name="flow_adventurous">कुछ नया</string>
-    <string name="app_ui">इंटरफ़ेस</string>
-    <string name="app_ui_subtitle">Appix का आधुनिक रूप या Classipod का क्लिक-व्हील रूप</string>
     <string name="save_cover_art">कवर सहेजें</string>
     <string name="cover_saved">%1$s सहेजा गया</string>
     <string name="cover_save_failed">कवर सहेजा नहीं जा सका</string>
@@ -1151,7 +1146,6 @@
     <string name="font_default">डिफ़ॉल्ट (SF Pro)</string>
     <string name="font_system">सिस्टम</string>
     <string name="font_serif">सेरिफ़</string>
-    <string name="font_rounded">गोल</string>
     <string name="font_custom">आपका अपना फ़ॉन्ट…</string>
     <string name="custom_now_playing">अभी चल रहा है</string>
     <string name="custom_now_playing_help">कवर के रंग अपनाने के लिए इसे “स्वचालित” पर रहने दें: पढ़ने में आसानी के लिए रंग थोड़ा हल्का या गहरा किया जाता है। यहाँ चुने रंग केवल प्लेयर पर लागू होते हैं।</string>

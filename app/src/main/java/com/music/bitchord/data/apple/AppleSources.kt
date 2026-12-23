@@ -993,6 +993,7 @@ private fun AppleItem.rememberLook(browseId: String?) {
             motionTall = motionTallURL,
             motionPreview = motionPreviewURL,
             motionTallPreview = motionTallPreviewURL,
+            artworkColour = artworkBgColor,
         ),
     )
 }

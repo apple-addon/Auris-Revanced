@@ -4484,6 +4484,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** The Appix links last in use, kept while none is, and whether the sources were read yet. */
+    private var appleLinks: Set<String> = emptySet()
+    private var addonsRead = false
+
     init {
         // The network coming back is the other moment the Apple pages may be
         // short of their catalogue: at launch the addon is often asked before
@@ -4516,9 +4520,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     configs.filter { it.enabled && it.baseUrl.isNotBlank() }.map { it.baseUrl }.toSet()
                 }
                 .distinctUntilChanged()
-                .drop(1)
-                .collect {
+                .collect { urls ->
+                    val links = urls.filterTo(mutableSetOf()) {
+                        com.music.bitchord.data.apple.AppleManifestLocator.isOwnHost(it)
+                    }
+                    val another = appleLinks.isNotEmpty() && links.isNotEmpty() && links != appleLinks
+                    if (links.isNotEmpty()) appleLinks = links
+                    if (!addonsRead) {
+                        addonsRead = true
+                        return@collect
+                    }
                     com.music.bitchord.data.apple.AppleManifestLocator.invalidate()
+                    // Another Appix link is another Apple account: its Home,
+                    // Library and Radio replace the last one's. They used to
+                    // stay up until the next pull or start (2026-12-23).
+                    if (another) {
+                        refreshWholeApp(listenerKey())
+                        return@collect
+                    }
                     if (_home.value is UiState.Error) loadHome()
                     if (_appleLibrary.value is UiState.Error) loadAppleLibrary()
                     if (_appleRadio.value is UiState.Error) loadAppleRadio()
@@ -7473,6 +7492,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             heroArtworkUrl = look?.heroUrl,
             heroIsEditorial = look?.heroIsEditorial == true,
             pageBackgroundColor = look?.pageColour,
+            artworkBgColor = look?.artworkColour,
             motionArtworkUrl = look?.motionUrl,
             motionTallUrl = look?.motionTallUrl,
             motionPreviewUrl = look?.motionPreviewUrl,
@@ -7701,6 +7721,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             heroArtworkUrl = look?.heroUrl ?: item.heroArtworkUrl,
             heroIsEditorial = look?.heroIsEditorial == true || look?.heroUrl == null && item.heroArtworkUrl != null,
             pageBackgroundColor = look?.pageColour ?: item.pageBackgroundColor,
+            artworkBgColor = look?.artworkColour,
             motionArtworkUrl = look?.motionUrl ?: item.motionArtworkUrl,
             // A look without the card's clip knows the page plays another one.
             motionTallUrl = if (look != null) look.motionTallUrl else item.motionTallUrl,

@@ -40,6 +40,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -107,6 +110,7 @@ fun AppleHomeScreen(
     // Apple's Home is refreshable in 7.0.3 (`listen_now_refresh_layout`).
     // A reload keeps the last valid page in the ViewModel until Apple supplies
     // a complete replacement.
+    val opening = rememberOpeningShelves((state as? UiState.Success)?.data?.size ?: 0, listState)
     PullToRefresh(
         refreshing = refreshing,
         onRefresh = onRefresh,
@@ -141,6 +145,7 @@ fun AppleHomeScreen(
                 }
                 is UiState.Success -> {
                     page.data.forEachIndexed { index, shelf ->
+                        if (index >= opening.given) return@forEachIndexed
                         appleHomeShelf(
                             index = index,
                             shelf = shelf,
@@ -153,6 +158,51 @@ fun AppleHomeScreen(
             }
         }
     }
+}
+
+/** How many of Home's shelves are due; see [rememberOpeningShelves]. */
+internal class OpeningShelves(whole: Boolean) {
+    var given by mutableIntStateOf(if (whole) Int.MAX_VALUE else 1)
+        private set
+
+    /** Lets the next shelf in; false once the rest may come together. */
+    fun advance(): Boolean {
+        if (given < ON_SCREEN) given++ else given = Int.MAX_VALUE
+        return given != Int.MAX_VALUE
+    }
+
+    companion object {
+        /** More shelves than fit on a phone's screen. */
+        const val ON_SCREEN = 5
+
+        /** Home has been drawn since the app started. */
+        internal var done = false
+    }
+}
+
+/**
+ * Home's shelves on the first showing after the app starts: from the top down,
+ * one a frame. All that fit the screen used to be built in one frame, 80 to
+ * 110 ms on a budget phone (S22, 2026-12-23). Coming back to Home, or opening
+ * it scrolled down, draws it whole as ever.
+ */
+@Composable
+private fun rememberOpeningShelves(shelves: Int, listState: LazyListState): OpeningShelves {
+    val opening = remember {
+        OpeningShelves(
+            whole = OpeningShelves.done || listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0,
+        )
+    }
+    LaunchedEffect(shelves > 0) {
+        if (shelves > 0) {
+            OpeningShelves.done = true
+            while (opening.given != Int.MAX_VALUE) {
+                withFrameNanos { }
+                opening.advance()
+            }
+        }
+    }
+    return opening
 }
 
 /** A vertical song shelf belongs to the page's outer list, not to one eagerly composed shelf item. */

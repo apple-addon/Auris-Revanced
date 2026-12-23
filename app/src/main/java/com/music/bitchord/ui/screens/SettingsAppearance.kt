@@ -23,7 +23,6 @@ import androidx.compose.material.icons.rounded.Palette
 import com.music.bitchord.data.settings.AccentChoice
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.AppleChrome
-import com.music.bitchord.data.settings.AppUi
 import com.music.bitchord.data.settings.MotionMode
 import com.music.bitchord.data.settings.ThemeMode
 import com.music.bitchord.ui.components.isGlassSupported
@@ -44,11 +43,9 @@ internal fun AppearanceSettings(
     val motionPrefetchOverCellular by AppSettings.motionPrefetchOverCellular.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val liquidGlassIntensity by AppSettings.liquidGlassIntensity.collectAsStateWithLifecycle()
-    val foldingNavBar by AppSettings.foldingNavBar.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val accent by AppSettings.accentChoice.collectAsStateWithLifecycle()
-    val appUi by AppSettings.appUi.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     SearchableSettingsGroup(search, SettingsCategory.APPEARANCE, header = "Theme & text") {
         val themeTitle = stringResource(R.string.theme)
@@ -80,25 +77,10 @@ internal fun AppearanceSettings(
                 )
             }
         }
-        val appUiTitle = stringResource(R.string.app_ui)
-        row(appUiTitle, "interface", "ipod", "classipod") {
-            SettingsRow(
-                icon = Icons.Rounded.MusicNote,
-                title = appUiTitle,
-                subtitle = stringResource(R.string.app_ui_subtitle),
-            )
-            SegmentedControl(
-                options = AppUi.entries.map { it.label },
-                selectedIndex = AppUi.entries.indexOf(appUi),
-                onSelect = { AppSettings.setAppUi(AppUi.entries[it]) },
-                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-            )
-        }
         val fontsTitle = stringResource(R.string.custom_fonts)
         val fontValue = when (appFont) {
             AppFonts.CHOICE_SYSTEM -> stringResource(R.string.font_system)
             AppFonts.CHOICE_SERIF -> stringResource(R.string.font_serif)
-            AppFonts.CHOICE_ROUNDED -> stringResource(R.string.font_rounded)
             AppFonts.CHOICE_CUSTOM -> stringResource(R.string.font_custom)
             else -> stringResource(R.string.font_default)
         }
@@ -168,23 +150,6 @@ internal fun AppearanceSettings(
                 },
                 onClick = { AppSettings.setLiquidGlassHaptics(!liquidGlassHaptics) },
             )
-        }
-        if (liquidGlassSupported) {
-            val foldingNavTitle = stringResource(R.string.folding_nav_bar)
-            row(foldingNavTitle, "glass", "fold", "nav") {
-                SettingsRow(
-                    icon = Icons.Rounded.ViewWeek,
-                    title = foldingNavTitle,
-                    subtitle = stringResource(R.string.folding_nav_bar_subtitle),
-                    trailing = {
-                        SettingsSwitch(
-                            checked = foldingNavBar,
-                            onCheckedChange = AppSettings::setFoldingNavBar,
-                        )
-                    },
-                    onClick = { AppSettings.setFoldingNavBar(!foldingNavBar) },
-                )
-            }
         }
     }
     SearchableSettingsGroup(search, SettingsCategory.APPEARANCE, header = "Motion & display") {

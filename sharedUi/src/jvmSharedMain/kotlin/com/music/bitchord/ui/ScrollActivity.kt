@@ -68,11 +68,18 @@ fun Modifier.observeScrollActivity(scope: CoroutineScope): Modifier = nestedScro
  *
  * A clip on a SurfaceView is drawn by the system compositor beneath the window,
  * so a glass bar over it shows the video sharp instead of blurring it. Clips
- * play only where no chrome lies over them; see the list clip player.
+ * play only where no chrome lies over them; see the list clip player. Bars that
+ * can blur a copy of the clip ([glassShowsVideo]) are the exception.
  */
 object ChromeInsets {
     var topPx by mutableIntStateOf(0)
     var bottomPx by mutableIntStateOf(0)
+
+    /** Whether the bottom bars fill a clip's hole themselves; see [com.music.bitchord.ui.components.VideoUnderlays]. */
+    var glassShowsVideo by mutableStateOf(false)
+
+    /** Whether a clip may run on under the bottom bars: they fill its hole, or are solid and sample nothing. */
+    var videoRunsUnder by mutableStateOf(false)
 }
 
 /**

@@ -107,6 +107,11 @@ class AuthStore(context: Context) {
         get() = prefs.getString(KEY_DASHBOARD, null)
         set(value) = prefs.edit().putString(KEY_DASHBOARD, value).apply()
 
+    /** How far the signed-in account's addon has come: an [AccountAddonState] name. */
+    var accountAddonState: String?
+        get() = prefs.getString(KEY_ACCOUNT_ADDON, null)
+        set(value) = prefs.edit().putString(KEY_ACCOUNT_ADDON, value).apply()
+
     /** When this app last opened a sign-in page; a callback is accepted only after one. */
     var appLoginStartedAt: Long
         get() = prefs.getLong(KEY_APP_LOGIN_STARTED, 0L)
@@ -234,6 +239,7 @@ class AuthStore(context: Context) {
         private const val KEY_CHANNEL_AUTH_USER = "channel_auth_user"
         private const val KEY_APP_LOGIN = "app_login_session_v1"
         private const val KEY_DASHBOARD = "addon_dashboard_v1"
+        private const val KEY_ACCOUNT_ADDON = "account_addon_state"
         private const val KEY_APP_LOGIN_STARTED = "app_login_started_at"
         private const val KEY_DISCORD_TOKEN = "discord_token"
         private const val KEY_WEBDAV_PASSWORD = "webdav_password"

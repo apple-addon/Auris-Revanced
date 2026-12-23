@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.reference
 
+import androidx.compose.ui.unit.Dp
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -141,6 +142,8 @@ fun PawsEqScreen(
     onMsebAction: (HiByPresetAction) -> Unit,
     onClose: () -> Unit,
     responsePreviewFor: (suspend (AudioPreset) -> List<PowerampEqBand>?)? = null,
+    /** Opened from a page of the app's own window: drawn over it there, with no window of its own. */
+    overApp: Boolean = false,
 ) {
     val context = LocalContext.current
     var page by rememberSaveable { mutableStateOf(initialPage) }
@@ -176,39 +179,44 @@ fun PawsEqScreen(
     val motionMode by com.music.bitchord.data.settings.AppSettings.effectiveMotionMode.collectAsState()
     val slideOn = motionMode != com.music.bitchord.data.settings.MotionMode.OFF
     LaunchedEffect(Unit) {
-        if (slideOn) pageSlide.animateTo(0f, PAWS_PAGE_SPRING) else pageSlide.snapTo(0f)
+        if (slideOn) {
+            // The first frame makes the editor's window and nothing in it; the
+            // rest follows a part a frame (PawsParts). Sliding from the first of them let the spring's
+            // clock run through that wait, so the page showed up most of the
+            // way in, stuck, then finished (2026-12-22, user). It waits off
+            // screen until they are drawn, then slides the whole way.
+            androidx.compose.runtime.withFrameNanos { }
+            pageSlide.animateTo(0f, PAWS_PAGE_SPRING)
+        } else {
+            pageSlide.snapTo(0f)
+        }
     }
     var leaving by remember { mutableStateOf(false) }
+    val leavingJob = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+    val handedOn = remember { booleanArrayOf(false) }
+    val back = remember { com.music.bitchord.ui.components.PageBack() }
     val leave: () -> Unit = {
         if (!leaving) {
             leaving = true
-            slideScope.launch {
+            leavingJob[0] = slideScope.launch {
                 if (slideOn) pageSlide.animateTo(1f, PAWS_PAGE_SPRING)
                 onClose()
             }
+        } else if (!handedOn[0]) {
+            // A second Back while it slides away: done now, and that Back
+            // belongs to the page underneath — see handBackToApp.
+            handedOn[0] = true
+            leavingJob[0]?.cancel()
+            back.letGo()
+            onClose()
+            com.music.bitchord.ui.components.handBackToApp(context)
         }
     }
-    Dialog(
-        onDismissRequest = leave,
-        properties = DialogProperties(
-            dismissOnBackPress = true,
-            dismissOnClickOutside = false,
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
-        // The slide is the whole motion: no window fade on top of it, and no
-        // dim over the page it slides across.
-        val dialogView = androidx.compose.ui.platform.LocalView.current
-        SideEffect {
-            (dialogView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { window ->
-                window.setWindowAnimations(0)
-                window.setDimAmount(0f)
-            }
-        }
+    PawsWindow(overApp, back, leave) {
         MaterialTheme(colorScheme = PawsDialogColors) {
             val tools = remember { PawsBandTools() }
             remember(model.effectiveBands()) { tools.adopt(model.effectiveBands().size) }
+            val opening = rememberPawsParts(Unit, whole = !slideOn)
             val carding = page == PowerampEqPage.EQUALIZER && model.parametricMode && !locked
             LaunchedEffect(carding) { if (!carding) { tools.stopSelecting(); tools.colourFor = null } }
             Box(
@@ -224,7 +232,7 @@ fun PawsEqScreen(
                     .navigationBarsPadding()
                     .padding(horizontal = 12.dp),
             ) {
-                PawsHeader(
+                Box(Modifier.fillMaxWidth().height(56.dp)) { PawsPart(opening, 1) { PawsHeader(
                     title = page.label,
                     status = if (comparing) audioText(audioText("Effects off · release to return")) else pawsStatusLine(model, processing, locked) { audioText(context, it) },
                     canUndo = history.canUndo && !locked,
@@ -233,10 +241,11 @@ fun PawsEqScreen(
                     onUndo = { history.undo(android.os.SystemClock.uptimeMillis())?.let(onRestore) },
                     onCompare = { EffectsCompare.bypassed.value = it },
                     onClose = leave,
-                )
+                ) } }
                 Spacer(Modifier.height(6.dp))
                 when (page) {
                     PowerampEqPage.EQUALIZER -> PawsEqualizerPage(
+                        parts = rememberPawsParts(page, whole = !slideOn),
                         state = model,
                         presetName = presetName,
                         processing = processing,
@@ -247,13 +256,13 @@ fun PawsEqScreen(
                         onMenu = onMenu,
                         tools = tools,
                     )
-                    PowerampEqPage.MSEB -> PawsMsebPage(mseb, locked, onMsebChange, onMsebAction)
+                    PowerampEqPage.MSEB -> PawsMsebPage(rememberPawsParts(page, whole = !slideOn), mseb, locked, onMsebChange, onMsebAction)
                     PowerampEqPage.PLAYBACK -> PawsPlaybackPage(model, locked, onStateChange)
                     PowerampEqPage.REVERB -> PawsReverbPage(model, locked, onStateChange)
                 }
                 Spacer(Modifier.height(8.dp))
                 // Tabs at the bottom, in thumb reach (2026-12-15 redesign).
-                PawsTabBar(page = page, onPage = { page = it })
+                Box(Modifier.fillMaxWidth().height(60.dp)) { PawsPart(opening, 1) { PawsTabBar(page = page, onPage = { page = it }) } }
                 Spacer(Modifier.height(8.dp))
             }
             Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -271,6 +280,40 @@ fun PawsEqScreen(
                 )
             }
         }
+    }
+}
+
+/** What the editor is drawn in: the app's own window, or one of its own over the player's. */
+@Composable
+private fun PawsWindow(
+    overApp: Boolean,
+    back: com.music.bitchord.ui.components.PageBack,
+    onBack: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    if (overApp) {
+        com.music.bitchord.ui.components.PageOverApp(back, onBack, content)
+        return
+    }
+    Dialog(
+        onDismissRequest = onBack,
+        properties = DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        // The slide is the whole motion: no window fade on top of it, and no
+        // dim over the page it slides across.
+        val dialogView = androidx.compose.ui.platform.LocalView.current
+        SideEffect {
+            (dialogView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { window ->
+                window.setWindowAnimations(0)
+                window.setDimAmount(0f)
+            }
+        }
+        content()
     }
 }
 
@@ -418,12 +461,59 @@ private fun PawsPanel(modifier: Modifier = Modifier, content: @Composable Column
     )
 }
 
+/**
+ * How much of a page is built: one more part in each frame, from its first.
+ *
+ * All the faders, knobs and rows used to be built in the frame the page started
+ * to slide in: 143 to 183 ms on a budget phone, felt as a stick before the
+ * slide (2026-12-23, user). A part a frame is there before the page has slid
+ * far enough to show it.
+ */
+internal class PawsParts(whole: Boolean) {
+    var built by androidx.compose.runtime.mutableIntStateOf(if (whole) ALL else 0)
+        private set
+
+    /** Lets the next part in; false once there is none left. */
+    fun advance(): Boolean {
+        if (built < ALL) built++
+        return built < ALL
+    }
+
+    companion object {
+        /** More parts than any page has. */
+        const val ALL = 24
+    }
+}
+
+@Composable
+private fun rememberPawsParts(page: Any, whole: Boolean): PawsParts {
+    val parts = remember(page) { PawsParts(whole) }
+    LaunchedEffect(parts) {
+        while (parts.built < PawsParts.ALL) {
+            androidx.compose.runtime.withFrameNanos { }
+            parts.advance()
+        }
+    }
+    return parts
+}
+
+/** The part band [index] comes in: two at a time, and those beyond the screen with the last. */
+internal fun pawsBandPart(index: Int): Int = minOf(5 + index / 2, 11)
+
+/** Draws [content] once part [turn] of the page is due, holding [room] for it until then. */
+@Composable
+private fun PawsPart(parts: PawsParts, turn: Int, room: Dp = 0.dp, content: @Composable () -> Unit) {
+    val due by remember(parts, turn) { androidx.compose.runtime.derivedStateOf { parts.built >= turn } }
+    if (due) content() else if (room > 0.dp) Spacer(Modifier.width(room))
+}
+
 // ---------------------------------------------------------------------------
 // Page 1: equalizer and tone
 // ---------------------------------------------------------------------------
 
 @Composable
 private fun ColumnScope.PawsEqualizerPage(
+    parts: PawsParts,
     state: PowerampEqState,
     presetName: String,
     processing: PowerampProcessingState,
@@ -447,9 +537,9 @@ private fun ColumnScope.PawsEqualizerPage(
     // Sized from this screen, not from the phone the reference was filmed
     // on: the preamp panel and exactly eight bands fill the width, and the
     // tone knobs scale with it.
-    val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+    val screenW = com.music.bitchord.ui.theme.windowWidthDp()
     // A phone on its side has no height for both: faders left, the rest right.
-    val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp
+    val screenH = com.music.bitchord.ui.theme.windowHeightDp()
     val sideways = screenW > screenH && screenH < 520.dp
     val bankW = if (sideways) screenW - EQ_SIDE_WIDTH - 12.dp else screenW
     val preampW = (screenW * 0.135f).coerceIn(50.dp, 60.dp)
@@ -482,7 +572,7 @@ private fun ColumnScope.PawsEqualizerPage(
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                PawsFader(
+                PawsPart(parts, 4) { PawsFader(
                     value = state.preampDb,
                     range = -maxOf(15f, maxDb)..maxOf(15f, maxDb),
                     onValueChange = { onStateChange(PowerampEqReducer.setPreamp(state, it)) },
@@ -492,7 +582,7 @@ private fun ColumnScope.PawsEqualizerPage(
                     description = "Preamp",
                     onLongPress = { editing = PawsEdit.Preamp },
                 )
-                PawsCaption("Preamp", pawsDb(state.preampDb), compact = tight, onLongPress = { editing = PawsEdit.Preamp })
+                PawsCaption("Preamp", pawsDb(state.preampDb), compact = tight, onLongPress = { editing = PawsEdit.Preamp }) }
             }
         }
         LazyRow(
@@ -507,7 +597,7 @@ private fun ColumnScope.PawsEqualizerPage(
                         Modifier.width(bandW).fillMaxHeight().padding(vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        PawsFader(
+                        PawsPart(parts, pawsBandPart(index)) { PawsFader(
                             value = band.gainDb,
                             range = -maxDb..maxDb,
                             onValueChange = { v -> setBand(index) { it.copy(gainDb = v) } },
@@ -523,7 +613,7 @@ private fun ColumnScope.PawsEqualizerPage(
                             pawsBandValue(band.gainDb, maxDb, eqSettings.eqValueLabels),
                             compact = tight,
                             onLongPress = { editing = PawsEdit.Gain(index) },
-                        )
+                        ) }
                     }
                 }
             } else {
@@ -531,7 +621,8 @@ private fun ColumnScope.PawsEqualizerPage(
                 items(places, key = { tools.ids[it] }) { index ->
                     val id = tools.ids[index]
                     val carried = tools.carried == id
-                    PawsBandCard(
+                    // A card is most of the screen's width: one at a time.
+                    PawsPart(parts, minOf(5 + index, 11), room = 160.dp) { PawsBandCard(
                         index = index,
                         band = channelBands[index],
                         channel = state.channelMode,
@@ -573,7 +664,7 @@ private fun ColumnScope.PawsEqualizerPage(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         },
-                    )
+                    ) }
                 }
                 item(key = "add") {
                     Column(
@@ -608,6 +699,7 @@ private fun ColumnScope.PawsEqualizerPage(
     }
 
     val controls: @Composable () -> Unit = {
+    PawsPart(parts, 2) {
     PawsResponseStrip(state = state, bands = channelBands, maxDb = maxDb, listState = listState)
     Spacer(Modifier.height(if (sideways) 6.dp else 12.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -634,6 +726,8 @@ private fun ColumnScope.PawsEqualizerPage(
             )
         }
     }
+    }
+    PawsPart(parts, 3) {
     Spacer(Modifier.height(if (sideways) 6.dp else 10.dp))
     Row(
         Modifier
@@ -668,6 +762,7 @@ private fun ColumnScope.PawsEqualizerPage(
                 PawsCaption(label, pawsToneValue(value, eqSettings.toneValueLabels), onLongPress = { editing = edit })
             }
         }
+    }
     }
     }
 
@@ -802,8 +897,8 @@ private fun PawsResponseStrip(
     maxDb: Float,
     listState: androidx.compose.foundation.lazy.LazyListState,
 ) {
-    val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-    val screenW = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp
+    val screenH = com.music.bitchord.ui.theme.windowHeightDp().value.toInt()
+    val screenW = minOf(com.music.bitchord.ui.theme.windowWidthDp(), com.music.bitchord.ui.theme.windowHeightDp()).value.toInt()
     // eq_frs_height for portrait phones, from Poweramp's dimens buckets.
     val stripHeight = when {
         screenW >= 360 && screenH >= 730 -> 64.dp
@@ -1329,7 +1424,7 @@ private fun ColumnScope.PawsPlaybackPage(
             turning = null
         }
     }
-    val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+    val screenW = com.music.bitchord.ui.theme.windowWidthDp()
     val small = (screenW * 0.23f).coerceIn(76.dp, 100.dp)
     val big = (screenW * 0.32f).coerceIn(104.dp, 140.dp)
     PawsFillColumn {
@@ -1467,7 +1562,7 @@ private fun ColumnScope.PawsReverbPage(
         PowerampReverbKnob.DAMP, PowerampReverbKnob.FILTER, PowerampReverbKnob.FADE,
         PowerampReverbKnob.PRE_DELAY, PowerampReverbKnob.PRE_DELAY_MIX, PowerampReverbKnob.SIZE,
     )
-    val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+    val screenW = com.music.bitchord.ui.theme.windowWidthDp()
     val knobD = (screenW * 0.20f).coerceIn(68.dp, 88.dp)
     val mixD = (screenW * 0.27f).coerceIn(88.dp, 116.dp)
     PawsFillColumn {
@@ -1570,6 +1665,7 @@ internal fun PawsNameDialog(title: String, initial: String, onDismiss: () -> Uni
 
 @Composable
 private fun ColumnScope.PawsMsebPage(
+    parts: PawsParts,
     mseb: MsebState,
     locked: Boolean,
     onChange: (MsebState) -> Unit,
@@ -1581,7 +1677,7 @@ private fun ColumnScope.PawsMsebPage(
     var menu by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Int?>(null) }
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        PawsPart(parts, 2) { Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             PawsTogglePill("Character", model.enabled, { onChange(model.copy(enabled = !model.enabled)) }, width = 104.dp, enabled = !locked)
             Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f)) {
@@ -1597,7 +1693,7 @@ private fun ColumnScope.PawsMsebPage(
             }
             Spacer(Modifier.width(8.dp))
             PawsOutlinePill("Reset", { onChange(MsebReducer.reset(model)) }, enabled = !locked)
-        }
+        } }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(audioText("Range"), style = PawsValue)
             MsebReducer.SLIDE_RANGES.forEach { option ->
@@ -1613,7 +1709,7 @@ private fun ColumnScope.PawsMsebPage(
                 .background(PawsColors.Panel)
                 .padding(start = 10.dp, end = 10.dp, bottom = 12.dp),
         ) {
-        PawsHSliderRow(
+        PawsPart(parts, 3) { PawsHSliderRow(
             label = "Preamp",
             value = model.preampDb,
             valueText = String.format(Locale.US, "%+.1f dB", model.preampDb),
@@ -1623,9 +1719,9 @@ private fun ColumnScope.PawsMsebPage(
             step = 0.5f,
             onValue = { onChange(MsebReducer.setPreamp(model, it)) },
             onLongPress = { editing = -1 },
-        )
+        ) }
         MsebControl.entries.forEachIndexed { index, control ->
-            PawsHSliderRow(
+            PawsPart(parts, 3 + index / 2) { PawsHSliderRow(
                 label = control.label,
                 value = model.valueInRange(index),
                 valueText = String.format(Locale.US, "%+d", model.values[index].roundToInt()),
@@ -1635,7 +1731,7 @@ private fun ColumnScope.PawsMsebPage(
                 step = 1f,
                 onValue = { onChange(MsebReducer.setValue(model, index, it.roundToInt().toFloat())) },
                 onLongPress = { editing = index },
-            )
+            ) }
         }
         }
         Spacer(Modifier.height(12.dp))

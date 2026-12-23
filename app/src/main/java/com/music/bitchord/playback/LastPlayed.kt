@@ -41,7 +41,19 @@ object LastPlayed {
     /** Moved on by each synchronous boundary; a queued write from before it is dropped. */
     private var generation = 0L
 
+    /**
+     * The snapshot read ahead by [preload], until something is written: the
+     * service reads it on the main thread between Home's first frames.
+     */
+    @Volatile private var early: java.util.concurrent.Future<Snapshot?>? = null
+
+    /** Reads the last queue in the background, for the [load] that follows. */
+    fun preload() {
+        early = writer.submit<Snapshot?> { read() }
+    }
+
     private fun enqueue(write: () -> Unit) {
+        early = null
         val queuedAt = synchronized(lock) { generation }
         writer.execute {
             synchronized(lock) {
@@ -51,6 +63,7 @@ object LastPlayed {
     }
 
     private inline fun boundary(write: () -> Unit) {
+        early = null
         synchronized(lock) {
             generation++
             write()
@@ -82,6 +95,7 @@ object LastPlayed {
             tracks = songs.subList(bounds.first, bounds.last + 1).map { StoredTrack.from(it) },
         )
         val storedIndex = safeIndex - bounds.first
+        early = null
         val queuedAt = synchronized(lock) { generation }
         writer.execute {
             val encoded = runCatching {
@@ -136,9 +150,16 @@ object LastPlayed {
     }
 
     fun load(): Snapshot? {
+        val ready = early
+        early = null
+        if (ready != null) runCatching { ready.get() }.onSuccess { return it }
         // Let any routine write already queued land first, so a load straight
         // after a save sees it. Normally empty: load runs at a cold start.
         runCatching { writer.submit {}.get() }
+        return read()
+    }
+
+    private fun read(): Snapshot? {
         val raw = prefs.getString(KEY_QUEUE, null) ?: return null
         val stored = runCatching { json.decodeFromString<StoredQueue>(raw) }.getOrNull()
             ?: return null

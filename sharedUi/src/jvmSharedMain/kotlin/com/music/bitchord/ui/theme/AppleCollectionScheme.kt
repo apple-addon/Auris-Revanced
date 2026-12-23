@@ -117,6 +117,19 @@ object AppleCollectionScheme {
     }
 
     /**
+     * The dark-mode fill for a cover of colour [artworkBgHex]: its hue, with
+     * the lightness held to 0.18-0.30 and the chroma to 0.125. The addon sends
+     * this finished (`_apple_page_bg`); made here too, so a page can wear it
+     * before the addon has answered.
+     */
+    fun darkPage(artworkBgHex: String?): Color? {
+        val (lightness, a, b) = oklab(parse(artworkBgHex) ?: return null)
+        val chroma = sqrt(a * a + b * b)
+        val keep = if (chroma > 0.125f) 0.125f / chroma else 1f
+        return Color(0xFF000000.toInt() or rgbOf(lightness.coerceIn(0.18f, 0.30f), a * keep, b * keep))
+    }
+
+    /**
      * The first layer of a bar floating over a page: the page's fill, its
      * saturation raised to 2.2, over the blur behind the bar. With
      * [barMaterial] over it, the bar is a shade of the page (`y58.m27830f`).

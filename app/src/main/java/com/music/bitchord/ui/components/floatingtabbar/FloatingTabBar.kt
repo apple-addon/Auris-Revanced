@@ -299,13 +299,22 @@ class FloatingTabBarScrollConnection(
         // Horizontal only is left alone: a shelf carousel moves nothing that
         // sits behind the glass.
         if (available.y != 0f) GlassMotion.scroll.moved()
+        return Offset.Zero
+    }
 
+    // The fold follows what the page actually scrolled, not what the finger
+    // offered it. Counted before the scroll, a pull into the bounce at either
+    // end, or any swipe on a page too short to scroll, folded and opened the
+    // bar while the page stood still (user, 2026-12-22: Settings felt jittery).
+    // Apple's bar moves only with the content.
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
         // If behavior is Never, don't change state
         if (inlineBehavior == FloatingTabBarInlineBehavior.Never) {
             return Offset.Zero
         }
 
-        val scrollDelta = available.y
+        val scrollDelta = consumed.y
+        if (scrollDelta == 0f) return Offset.Zero
 
         // Reset accumulated scroll if changing direction
         if ((accumulatedScroll > 0 && scrollDelta < 0) || (accumulatedScroll < 0 && scrollDelta > 0)) {

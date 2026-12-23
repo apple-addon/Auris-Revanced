@@ -1545,13 +1545,27 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
     // was not told: see the surface callback below.
     val lostSurface = remember { booleanArrayOf(false) }
     val placed = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
-    val measure = remember {
+    // The copy the glass bars blur while the clip lies under them: see
+    // [com.music.bitchord.ui.components.VideoUnderlays].
+    val underlay = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    var underGlass by remember { mutableStateOf(false) }
+    var copied by remember(url) { mutableStateOf(false) }
+    val measure = remember(url) {
         {
             placed[0]?.takeIf { it.isAttached }?.let { coordinates ->
                 val bounds = coordinates.boundsInWindow()
                 val limitTop = com.music.bitchord.ui.ChromeInsets.topPx.toFloat()
-                val limitBottom = coordinates.findRootCoordinates().size.height -
-                    com.music.bitchord.ui.ChromeInsets.bottomPx.toFloat()
+                val windowBottom = coordinates.findRootCoordinates().size.height.toFloat()
+                val barTop = windowBottom - com.music.bitchord.ui.ChromeInsets.bottomPx
+                val glass = com.music.bitchord.ui.ChromeInsets.glassShowsVideo
+                underGlass = glass && bounds.height > 0f && bounds.bottom > barTop
+                val at = coordinates.positionInWindow()
+                underlay.topLeft = androidx.compose.ui.unit.IntOffset(at.x.roundToInt(), at.y.roundToInt())
+                // Bars that blur the clip themselves hide none of it, once
+                // there is a copy for them to blur.
+                val runsUnder = com.music.bitchord.ui.ChromeInsets.videoRunsUnder
+                val limitBottom = if (runsUnder) windowBottom else barTop
+                val cutBottom = if (runsUnder && (copied || !glass)) windowBottom else barTop
                 // Most of the card clear of the bars, not all of it: a row
                 // resting half under the tab bar used to stay still until it
                 // was scrolled fully clear, and flip to moving at that instant.
@@ -1566,7 +1580,7 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
                     val y = coordinates.positionInWindow().y
                     val height = coordinates.size.height
                     val from = (limitTop - y).toInt().coerceIn(0, height)
-                    val to = (limitBottom - y).toInt().coerceIn(from, height)
+                    val to = (cutBottom - y).toInt().coerceIn(from, height)
                     val cut = if (from == 0 && to == height) {
                         null
                     } else {
@@ -1581,8 +1595,35 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
     // The bars change size with the page at rest too (the mini player folds).
     LaunchedEffect(measure) {
         androidx.compose.runtime.snapshotFlow {
-            com.music.bitchord.ui.ChromeInsets.topPx to com.music.bitchord.ui.ChromeInsets.bottomPx
+            listOf(
+                com.music.bitchord.ui.ChromeInsets.topPx,
+                com.music.bitchord.ui.ChromeInsets.bottomPx,
+                com.music.bitchord.ui.ChromeInsets.glassShowsVideo,
+                com.music.bitchord.ui.ChromeInsets.videoRunsUnder,
+            )
         }.collect { measure() }
+    }
+    val visible = shown && clear && pageSettled && pageAnimationActive && !covered
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    LaunchedEffect(url, visible, underGlass, foreground) {
+        if (!visible || !underGlass || !foreground) return@LaunchedEffect
+        while (isActive) {
+            surface[0]?.copyForGlass()?.let { picture ->
+                val image = picture.asImageBitmap()
+                val size = surface[0]?.let { IntSize(it.width, it.height) } ?: return@let
+                underlay.record(density, androidx.compose.ui.unit.LayoutDirection.Ltr, size) {
+                    drawImage(image, dstSize = size, blendMode = androidx.compose.ui.graphics.BlendMode.DstOver)
+                }
+                com.music.bitchord.ui.components.VideoUnderlays.set(holeKey, underlay)
+                com.music.bitchord.ui.components.VideoUnderlays.pictureChanged()
+                if (!copied) {
+                    copied = true
+                    measure()
+                }
+            }
+            // On the same beat for every clip, so the bars draw once for all.
+            delay(GLASS_COPY_MS - SystemClock.uptimeMillis() % GLASS_COPY_MS)
+        }
     }
     AndroidView(
         factory = { viewContext ->
@@ -1659,7 +1700,7 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
             // Settings and back. At zero alpha (API 29+, this app's floor) the
             // surface, its hole and its last frame all stay, and showing it
             // again is a property change.
-            view.alpha = if (shown && clear && pageSettled && pageAnimationActive && !covered) 1f else 0f
+            view.alpha = if (visible) 1f else 0f
         },
         // Nothing to hand back here: see the surface callback above.
         onRelease = {},
@@ -1669,8 +1710,37 @@ private fun AndroidListClip(url: String, isPlaying: Boolean, maxVideoPx: Int, mo
         },
     )
     androidx.compose.runtime.DisposableEffect(holeKey) {
-        onDispose { com.music.bitchord.ui.components.VideoHoles.set(holeKey, null) }
+        onDispose {
+            com.music.bitchord.ui.components.VideoHoles.set(holeKey, null)
+            com.music.bitchord.ui.components.VideoUnderlays.set(holeKey, null)
+        }
     }
+}
+
+/** How often the glass bars get a new copy of a clip under them: 15 times a second, all under a heavy blur. */
+private const val GLASS_COPY_MS = 66L
+/** The copy's width. The blur leaves nothing a larger one would add. */
+private const val GLASS_COPY_PX = 96
+
+/** The frame on this surface, small; null while it has none. */
+private suspend fun android.view.SurfaceView.copyForGlass(): Bitmap? {
+    if (width <= 0 || height <= 0 || !holder.surface.isValid) return null
+    val bitmap = Bitmap.createBitmap(
+        GLASS_COPY_PX,
+        (GLASS_COPY_PX * height / width).coerceIn(1, GLASS_COPY_PX * 4),
+        Bitmap.Config.ARGB_8888,
+    )
+    val result = runCatching {
+        suspendCancellableCoroutine { continuation ->
+            PixelCopy.request(
+                this,
+                bitmap,
+                { copied -> if (continuation.isActive) continuation.resume(copied) },
+                handler ?: Handler(android.os.Looper.getMainLooper()),
+            )
+        }
+    }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else PixelCopy.ERROR_UNKNOWN }
+    return bitmap.takeIf { result == PixelCopy.SUCCESS }
 }
 
 /** How long a held copy waits after a seek before reading the frame it moved to. */

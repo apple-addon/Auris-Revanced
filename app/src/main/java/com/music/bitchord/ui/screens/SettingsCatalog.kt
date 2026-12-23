@@ -166,12 +166,10 @@ object SettingsCatalog {
         ),
         SettingsCategory.APPEARANCE to listOf(
             "appearance.theme",
-            "appearance.app_ui",
             "appearance.fonts",
             "appearance.script_fonts",
             "appearance.liquid_glass",
             "appearance.liquid_glass_intensity",
-            "appearance.folding_nav_bar",
             "appearance.reduce_animation",
             "appearance.reduce_dynamic_blur",
             "appearance.liquid_glass_haptics",

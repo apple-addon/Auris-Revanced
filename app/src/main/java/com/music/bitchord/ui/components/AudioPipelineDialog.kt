@@ -314,6 +314,7 @@ fun AudioPipelineDialog(
     var link by remember { mutableStateOf<PipelineLink?>(null) }
 
     AudioPopupCard(
+        followTheme = true,
         hazeState = hazeState,
         title = stringResource(R.string.audio_pipeline),
         subtitle = stringResource(R.string.audio_pipeline_subtitle),

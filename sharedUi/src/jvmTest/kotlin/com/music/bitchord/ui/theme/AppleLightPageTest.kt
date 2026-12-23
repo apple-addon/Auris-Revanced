@@ -27,6 +27,21 @@ class AppleLightPageTest {
         assertNull(AppleCollectionScheme.lightPage(null))
     }
 
+    /** The addon's own answers (`_apple_page_bg`): the app's stand-in must be the same colour. */
+    @Test
+    fun darkFillsMatchTheAddon() {
+        mapOf(
+            "#004E83" to 0x002E61, "#F2F2F2" to 0x2E2E2E, "#FF2D55" to 0x5D0014, "#0A0A0A" to 0x121212, "#808080" to 0x2E2E2E, "#FFD60A" to 0x422900, "#9AA5B1" to 0x262F38, "#2B1D12" to 0x2B1D12,
+        ).forEach { (artwork, expected) ->
+            val got = AppleCollectionScheme.darkPage(artwork)!!.toArgb()
+            for (shift in listOf(16, 8, 0)) {
+                val off = abs((got shr shift and 0xFF) - (expected shr shift and 0xFF))
+                assertTrue(off <= 1, "$artwork gave ${Integer.toHexString(got)}")
+            }
+        }
+        assertNull(AppleCollectionScheme.darkPage("none"))
+    }
+
     /** A light blue, #8FC4D6, counts as light by itself, as dark with the white type it comes with. */
     @Test
     fun aMovingCoversTypeColourDecides() {

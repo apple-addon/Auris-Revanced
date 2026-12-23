@@ -212,16 +212,6 @@ enum class ThemeMode(val label: String) {
 /** The colour of switches, links and selected items in Apple's look: system blue, or Apple Music's red. */
 enum class AccentChoice { BLUE, RED }
 
-/**
- * Which interface shell the app wears. BitChord is the full modern UI;
- * Classipod is the iPod Classic re-creation (click wheel + LCD) running on
- * the same playback, library, Flow and sources underneath. Switchable both
- * ways, from either shell's settings.
- */
-enum class AppUi(val label: String) {
-    BITCHORD("Appix"), CLASSIPOD("Classipod")
-}
-
 /** Stable persisted ordering for each on-device music library. */
 enum class LocalMusicSort {
     TITLE_ASC,
@@ -653,8 +643,6 @@ object AppSettings {
     val themeMode = MutableStateFlow(ThemeMode.SYSTEM)
     val accentChoice = MutableStateFlow(AccentChoice.BLUE)
 
-    /** Which shell the app wears — see [AppUi]. Defaults to the modern UI. */
-    val appUi = MutableStateFlow(AppUi.BITCHORD)
 
     /** Keep playing similar music once the queue runs out. */
     val autoplay = MutableStateFlow(true)
@@ -755,13 +743,6 @@ object AppSettings {
     /** Real backdrop-sampled glass (blur, lens refraction) on the floating nav bar, Android 12+ only. */
     val liquidGlass = MutableStateFlow(false)
 
-    /**
-     * Convx's folding nav bar and inline search, default on wherever liquid
-     * glass is enabled. Off keeps the previous glass bar and its top-bar
-     * search field as the legacy layout; with liquid glass off the app keeps
-     * its non-glass bars regardless of this value.
-     */
-    val foldingNavBar = MutableStateFlow(true)
 
     /**
      * Whether the Apple look is on *and* the app is kept to Apple's
@@ -1635,13 +1616,6 @@ object AppSettings {
         accentChoice.value = runCatching {
             AccentChoice.valueOf(prefs.getString(KEY_ACCENT, null) ?: "BLUE")
         }.getOrDefault(AccentChoice.BLUE)
-        appUi.value = runCatching {
-            AppUi.valueOf(prefs.getString(KEY_APP_UI, null) ?: "BITCHORD")
-        }.getOrDefault(AppUi.BITCHORD)
-        classipodColorway.value = prefs.getString(KEY_CLASSIPOD_COLORWAY, "Silver").orEmpty()
-            .ifBlank { "Silver" }
-        classipodClicks.value = prefs.getBoolean(KEY_CLASSIPOD_CLICKS, true)
-        classipodWheelSteps.value = prefs.getInt(KEY_CLASSIPOD_WHEEL_STEPS, 36).coerceIn(12, 72)
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
         playerAccentColor.value = prefs.getInt(KEY_PLAYER_ACCENT, RESET_COLOR)
             .takeUnless { it == RESET_COLOR }
@@ -1695,7 +1669,6 @@ object AppSettings {
         smartVersionAlignment.value = prefs.getBoolean(KEY_SMART_VERSION_ALIGNMENT, true)
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, lowEndDevice)
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, false)
-        foldingNavBar.value = prefs.getBoolean(KEY_FOLDING_NAV_BAR, true)
         liquidGlassIntensity.value = prefs.getFloat(KEY_LIQUID_GLASS_INTENSITY, 1f)
             .coerceIn(MIN_LIQUID_GLASS_INTENSITY, MAX_LIQUID_GLASS_INTENSITY)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, !lowEndDevice)
@@ -1758,7 +1731,9 @@ object AppSettings {
         audioCacheLimitBytes.value = clampCacheLimit(prefs.getLong(KEY_CACHE_LIMIT, DEFAULT_CACHE_LIMIT_BYTES))
         concurrentDownloads.value = prefs.getInt(KEY_CONCURRENT_DOWNLOADS, DEFAULT_CONCURRENT_DOWNLOADS)
             .coerceIn(MIN_CONCURRENT_DOWNLOADS, MAX_CONCURRENT_DOWNLOADS)
-        appFont.value = prefs.getString(KEY_APP_FONT, KEY_APP_FONT_DEFAULT) ?: KEY_APP_FONT_DEFAULT
+        // "rounded" was the Classipod face, gone with it (2026-12-22).
+        appFont.value = (prefs.getString(KEY_APP_FONT, KEY_APP_FONT_DEFAULT) ?: KEY_APP_FONT_DEFAULT)
+            .takeUnless { it == "rounded" } ?: KEY_APP_FONT_DEFAULT
         customFontPath.value = prefs.getString(KEY_CUSTOM_FONT_PATH, null)
         showCacheFolder.value = prefs.getBoolean(KEY_SHOW_CACHE_FOLDER, false)
         spotifySpdcToken.value = prefs.getString(KEY_SPOTIFY_SPDC_TOKEN, "").orEmpty()
@@ -2261,37 +2236,6 @@ object AppSettings {
         prefs.edit().putString(KEY_ACCENT, value.name).apply()
     }
 
-    fun setAppUi(value: AppUi) {
-        appUi.value = value
-        prefs.edit().putString(KEY_APP_UI, value.name).apply()
-    }
-
-    // ── Classipod ─────────────────────────────────────────────────────────
-
-    /** iPod faceplate colorway, one of ClassipodTheme.COLORWAYS keys. */
-    val classipodColorway = MutableStateFlow("Silver")
-
-    /** Click sounds on wheel actions. */
-    val classipodClicks = MutableStateFlow(true)
-
-    /** Rotary steps per full wheel turn: Calm 24, Normal 36, Twitchy 48. */
-    val classipodWheelSteps = MutableStateFlow(36)
-
-    fun setClassipodColorway(value: String) {
-        classipodColorway.value = value
-        prefs.edit().putString(KEY_CLASSIPOD_COLORWAY, value).apply()
-    }
-
-    fun setClassipodClicks(value: Boolean) {
-        classipodClicks.value = value
-        prefs.edit().putBoolean(KEY_CLASSIPOD_CLICKS, value).apply()
-    }
-
-    fun setClassipodWheelSteps(value: Int) {
-        classipodWheelSteps.value = value.coerceIn(12, 72)
-        prefs.edit().putInt(KEY_CLASSIPOD_WHEEL_STEPS, classipodWheelSteps.value).apply()
-    }
-
     fun setMotionMode(value: MotionMode) {
         motionMode.value = value
         if (value != MotionMode.FULL) highPerformanceMode.value = false
@@ -2418,10 +2362,6 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LIQUID_GLASS, value).apply()
     }
 
-    fun setFoldingNavBar(value: Boolean) {
-        foldingNavBar.value = value
-        prefs.edit().putBoolean(KEY_FOLDING_NAV_BAR, value).apply()
-    }
 
 
     fun setLiquidGlassIntensity(value: Float) {
@@ -3620,10 +3560,6 @@ object AppSettings {
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_ACCENT = "accent_choice"
-    private const val KEY_APP_UI = "app_ui"
-    private const val KEY_CLASSIPOD_COLORWAY = "classipod_colorway"
-    private const val KEY_CLASSIPOD_CLICKS = "classipod_clicks"
-    private const val KEY_CLASSIPOD_WHEEL_STEPS = "classipod_wheel_steps"
     private const val KEY_AUTOPLAY = "autoplay"
     private const val KEY_TRANSPORT_SMOOTHNESS = "transport_smoothness"
     private const val KEY_PLAYER_ACCENT = "player_accent_color"
@@ -3671,7 +3607,6 @@ object AppSettings {
     private const val KEY_SMART_VERSION_ALIGNMENT = "smart_version_alignment"
     private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
-    private const val KEY_FOLDING_NAV_BAR = "folding_nav_bar"
 
     private const val KEY_LIQUID_GLASS_INTENSITY = "liquid_glass_intensity"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"

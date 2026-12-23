@@ -11,8 +11,8 @@ import java.io.File
  *
  * The default is the one Apple Music itself is set in. The others are here
  * because a listener who wants a different face should not have to leave the
- * app: a serif for long lyrics, the Classipod face for the older shell, and a
- * face of their own from anywhere on the device.
+ * app: a serif for long lyrics, and a face of their own from anywhere on the
+ * device.
  *
  * A face is only read once and then kept: loading a ten-megabyte font on
  * every recomposition would be the app's own fault for asking.
@@ -28,22 +28,12 @@ object AppFonts {
     /** The platform's serif. */
     const val CHOICE_SERIF = "serif"
 
-    /** The Classipod face — the older shell's, which is rounder. */
-    const val CHOICE_ROUNDED = "rounded"
-
     /** A face the listener chose, from their own files. */
     const val CHOICE_CUSTOM = "custom"
 
     /** Every choice, in the order the picker lists them. */
-    val CHOICES = listOf(CHOICE_DEFAULT, CHOICE_SYSTEM, CHOICE_SERIF, CHOICE_ROUNDED, CHOICE_CUSTOM)
+    val CHOICES = listOf(CHOICE_DEFAULT, CHOICE_SYSTEM, CHOICE_SERIF, CHOICE_CUSTOM)
 
-    /** The Classipod face. */
-    val Rounded: FontFamily by lazy {
-        FontFamily(
-            Font(R.font.classipod_sans_regular, FontWeight.Normal),
-            Font(R.font.classipod_sans_bold, FontWeight.Bold),
-        )
-    }
 
     /** The face a listener brought, if it is still there. */
     @Volatile
@@ -59,7 +49,6 @@ object AppFonts {
     fun family(choice: String, customPath: String?): FontFamily = when (choice) {
         CHOICE_SYSTEM -> FontFamily.Default
         CHOICE_SERIF -> FontFamily.Serif
-        CHOICE_ROUNDED -> Rounded
         CHOICE_CUSTOM -> custom(customPath) ?: SFProDisplay
         else -> SFProDisplay
     }

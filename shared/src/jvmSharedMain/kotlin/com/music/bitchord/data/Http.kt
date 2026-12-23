@@ -123,6 +123,28 @@ object Http {
      * Read off [com.music.bitchord.data.webdav.WebDavAuth] rather than prefs
      * so the network layer never touches storage: AppSettings publishes here.
      */
+    /**
+     * This install, named to the Auris servers only. Every phone on an account
+     * plays through one slot, which saw them all as one listener: one phone
+     * starting a song cut the other's song off, and both stalled (user,
+     * 2026-12-22). A random name per run of the app, carried in the
+     * User-Agent because that is the header the gate passes through.
+     */
+    private val listenerId: String = java.util.UUID.randomUUID().toString().replace("-", "").take(16)
+    private val OWN_HOSTS = setOf(
+        "music.csproject.org",
+        "apple-addon.duckdns.org",
+        "addon-utility.csproject.org",
+        "addon-utility.duckdns.org",
+    )
+    private val listenerInterceptor = okhttp3.Interceptor { chain ->
+        val request = chain.request()
+        if (request.url.host.lowercase() !in OWN_HOSTS) return@Interceptor chain.proceed(request)
+        val agent = request.header("User-Agent") ?: "okhttp/${okhttp3.OkHttp.VERSION}"
+        if (agent.contains("AppixListener/")) return@Interceptor chain.proceed(request)
+        chain.proceed(request.newBuilder().header("User-Agent", "$agent AppixListener/$listenerId").build())
+    }
+
     private val webDavInterceptor = okhttp3.Interceptor { chain ->
         val request = chain.request()
         if (request.header("Authorization") == null &&
@@ -285,6 +307,7 @@ object Http {
             .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
             .eventListenerFactory(NetTiming.factory)
             .addInterceptor(offlineInterceptor)
+            .addInterceptor(listenerInterceptor)
             .addInterceptor(webDavInterceptor)
             .apply {
                 cache?.let { disk ->

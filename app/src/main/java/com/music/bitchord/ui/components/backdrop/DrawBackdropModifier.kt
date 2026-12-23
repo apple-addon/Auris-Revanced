@@ -310,7 +310,14 @@ private class DrawBackdropNode(
     }
 
     // LayerBackdrop content redraws live through its RenderNode reference; geometry changes invalidate it.
-    private fun currentBackdropVersion(): Int? = (backdrop as? LayerBackdrop)?.geometryVersion
+    // The covers' copies are drawn by reference too, so only one joining or
+    // leaving needs a new recording; a new picture only needs a new drawing.
+    private fun currentBackdropVersion(): Int? {
+        val underlays = com.music.bitchord.ui.components.VideoUnderlays
+        val members = underlays.members
+        underlays.picture
+        return (backdrop as? LayerBackdrop)?.let { it.geometryVersion * 31 + members }
+    }
 
     /** Position of this surface within the backdrop source's coordinate space. */
     private fun currentBackdropOffset(): Offset? {

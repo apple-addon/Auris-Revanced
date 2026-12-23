@@ -82,7 +82,6 @@
     <string name="clear">Clear</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="settings_search_empty">No settings match “%1$s”</string>
-    <string name="settings_categories">Categories</string>
     <string name="settings_category_audio">Audio</string>
     <string name="settings_category_general">General</string>
     <string name="settings_category_audiophiles">Audiophiles</string>
@@ -283,8 +282,6 @@
     <string name="liquid_glass_unavailable">Requires Android 12 or newer</string>
     <string name="liquid_glass_intensity">Liquid Glass intensity</string>
     <string name="liquid_glass_intensity_subtitle">Scales the blur and refraction; lower is cheaper to render, which fixes glass stutter on low-end devices</string>
-    <string name="folding_nav_bar">Folding nav bar</string>
-    <string name="folding_nav_bar_subtitle">Convx-style bar that folds into a single row and searches inline. Off restores the previous glass bar.</string>
     <string name="animated_cover_art">Animated cover art</string>
     <string name="synced_lyrics">Synced lyrics</string>
     <string name="synced_lyrics_subtitle">Lights up the words on the player as they’re sung</string>
@@ -982,8 +979,6 @@
 
 
     <!-- Interface shell -->
-    <string name="app_ui">Interface</string>
-    <string name="app_ui_subtitle">Appix modern UI or Classipod click-wheel UI</string>
 
     <!-- Cover art -->
     <string name="save_cover_art">Save cover art</string>
@@ -1010,7 +1005,6 @@
     <string name="font_default">Default (SF Pro)</string>
     <string name="font_system">System</string>
     <string name="font_serif">Serif</string>
-    <string name="font_rounded">Rounded</string>
     <string name="font_custom">Your own font…</string>
 
     <string name="custom_now_playing">Now Playing</string>

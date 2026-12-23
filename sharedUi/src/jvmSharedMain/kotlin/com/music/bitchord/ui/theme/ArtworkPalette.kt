@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.theme
 
+import com.music.bitchord.data.model.MINI_ART_PX
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.snap
@@ -262,10 +263,49 @@ private val bottomRowCache = object : LinkedHashMap<String, Color>(0, 0.75f, tru
     override fun removeEldestEntry(eldest: Map.Entry<String, Color>) = size > SEED_CACHE_ENTRIES
 }
 
+/**
+ * The colour of the whole cover, averaged, as "#RRGGBB": near enough to the one
+ * Apple publishes for it to stand in until that arrives. Only read from a copy
+ * the phone already holds: a page opened from a card has that card's picture,
+ * and a download would take as long as Apple's own answer. Null until then.
+ */
+@Composable
+fun rememberCoverAverage(imageUrl: String?): String? {
+    val context = LocalPlatformContext.current
+    var average by remember(imageUrl) { mutableStateOf(imageUrl?.let(averageCache::get)) }
+    LaunchedEffect(imageUrl) {
+        if (imageUrl == null || average != null) return@LaunchedEffect
+        val loader = SingletonImageLoader.get(context)
+        val bitmap = listOf(CARD_ART_PX, ROW_ART_PX, MINI_ART_PX).firstNotNullOfOrNull { px ->
+            val request = ImageRequest.Builder(context)
+                .data(imageUrl.artworkAt(px))
+                .size(PALETTE_PX)
+                .forPixelAccess()
+                .networkCachePolicy(CachePolicy.DISABLED)
+                .build()
+            (loader.execute(request) as? SuccessResult)?.image?.toImageBitmap()
+        } ?: return@LaunchedEffect
+        val found = withContext(Dispatchers.Default) { bitmap.rowsColor(bitmap.height) } ?: return@LaunchedEffect
+        val hex = "#" + (found.toArgb() and 0xFFFFFF).toString(16).padStart(6, '0')
+        averageCache[imageUrl] = hex
+        average = hex
+    }
+    return average
+}
+
+/** Averages already read, by URL; main thread only, like [seedCache]. */
+private val averageCache = object : LinkedHashMap<String, String>(0, 0.75f, true) {
+    override fun removeEldestEntry(eldest: Map.Entry<String, String>) = size > SEED_CACHE_ENTRIES
+}
+
 /** Mean of the bottom [BOTTOM_ROWS_BAND] of the picture, edge pixels only. */
-private fun ImageBitmap.bottomRowsColor(): Color? {
+private fun ImageBitmap.bottomRowsColor(): Color? =
+    rowsColor((height * BOTTOM_ROWS_BAND).toInt())
+
+/** Mean of the bottom [rows] rows. */
+private fun ImageBitmap.rowsColor(rows: Int): Color? {
     if (width <= 0 || height <= 0) return null
-    val band = (height * BOTTOM_ROWS_BAND).toInt().coerceIn(1, height)
+    val band = rows.coerceIn(1, height)
     val pixels = IntArray(width * band)
     readPixels(pixels, startX = 0, startY = height - band, width = width, height = band)
     var red = 0L

@@ -5,6 +5,10 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Stable
@@ -127,21 +131,36 @@ fun MediaItem.claimedDurationMs(): Long {
 internal fun playbackDurationMs(playerDurationMs: Long, claimedDurationMs: Long): Long =
     if (playerDurationMs > 0L) playerDurationMs else claimedDurationMs.coerceAtLeast(0L)
 
+/** Home's own rows are on screen by then; never longer than [CONNECT_WITHIN_MS], drawn or not. */
+private const val CONNECT_AFTER_FRAMES = 10
+private const val CONNECT_WITHIN_MS = 450L
+
 /** Binds to [PlaybackService] for the lifetime of the composition. */
 @Composable
 fun rememberMediaController(): MediaController? {
     val context = LocalContext.current
     var controller by remember { mutableStateOf<MediaController?>(null) }
 
+    val scope = rememberCoroutineScope()
     DisposableEffect(context) {
-        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
-        future.addListener(
-            { controller = runCatching { future.get() }.getOrNull() },
-            ContextCompat.getMainExecutor(context),
-        )
+        PlayerThreads.warm()
+        var future: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
+        // Connecting creates the service on this same thread. Asked for in the
+        // first frame, it came between that one and the frame with Home's own
+        // rows, which then waited 140 to 180 ms (S22, 2026-12-23).
+        val connecting = scope.launch {
+            withTimeoutOrNull(CONNECT_WITHIN_MS) { repeat(CONNECT_AFTER_FRAMES) { withFrameNanos { } } }
+            val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+            future = MediaController.Builder(context, token).buildAsync().also {
+                it.addListener(
+                    { controller = runCatching { it.get() }.getOrNull() },
+                    ContextCompat.getMainExecutor(context),
+                )
+            }
+        }
         onDispose {
-            MediaController.releaseFuture(future)
+            connecting.cancel()
+            future?.let(MediaController::releaseFuture)
             controller = null
         }
     }
@@ -396,8 +415,8 @@ class PlayerReads internal constructor(
         derivedStateOf(structuralEqualityPolicy()) { read(source.value) }
 
     /**
-     * The whole snapshot, for a reader that really takes all of it (the
-     * Classipod shell). Reading this subscribes to every field.
+     * The whole snapshot, for a reader that really takes all of it.
+     * Reading this subscribes to every field.
      */
     val snapshot: PlayerState get() = source.value
 

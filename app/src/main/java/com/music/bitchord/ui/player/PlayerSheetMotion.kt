@@ -128,6 +128,9 @@ class PlayerSheetMotion(
      */
     private var closing = false
 
+    /** On its way down already: a Back now is for the page under the player. */
+    val isClosing: Boolean get() = closing
+
     private fun travel(): Float =
         dock.travel().takeIf { it > 0f } ?: (windowInfo?.containerSize?.height ?: 0).toFloat()
 

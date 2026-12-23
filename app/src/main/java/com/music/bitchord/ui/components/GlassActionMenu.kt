@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -125,7 +124,6 @@ fun GlassActionMenu(
     val hairline = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
     val shape = RoundedCornerShape(MENU_RADIUS)
 
-    val configuration = LocalConfiguration.current
     // Handles only: their values are read while the menu is placed, so a bar
     // appearing or going relayouts the menu without recomposing it.
     val safeDrawing = WindowInsets.safeDrawing
@@ -170,7 +168,7 @@ fun GlassActionMenu(
                     // dies with "measured with an infinity maximum height
                     // constraints", so clamp it to the screen height first.
                     val heightPx = constraints.maxHeight.takeIf { it < Constraints.Infinity }
-                        ?: configuration.screenHeightDp.dp.roundToPx()
+                        ?: windowInfo.containerSize.height
                     val marginPx = MENU_MARGIN.roundToPx()
                     val gapPx = MENU_GAP.roundToPx()
                     // Never under a side cutout or a side navigation bar

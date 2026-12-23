@@ -62,8 +62,12 @@ internal fun AudioPopupCard(
     doneLabel: String,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    // True when the content inside follows the app's light/dark theme through
+    // [pawsTone] (Audio Pipeline): the card and its header then turn light too.
+    followTheme: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val tone: (Color) -> Color = { if (followTheme) com.music.bitchord.ui.reference.pawsTone(it) else it }
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
 
     Box(
@@ -84,14 +88,14 @@ internal fun AudioPopupCard(
                 .clip(POPUP_CARD_SHAPE)
                 .then(
                     if (reduceDynamicBlur) {
-                        Modifier.background(Color(0xFF121212))
+                        Modifier.background(tone(Color(0xFF121212)))
                     } else {
                         Modifier
                             .liveMenuFrost(
                                 state = hazeState,
-                                style = HazeMaterials.regular(Color(0xFF141414)),
+                                style = HazeMaterials.regular(tone(Color(0xFF141414))),
                             )
-                            .background(Color(0xFF121212).copy(alpha = 0.9f))
+                            .background(tone(Color(0xFF121212)).copy(alpha = 0.9f))
                     }
                 )
                 // Swallows the tap before it reaches the scrim behind, so
@@ -114,7 +118,7 @@ internal fun AudioPopupCard(
                         fontSize = 17.sp,
                         fontWeight = FontWeight.W600,
                     ),
-                    color = Color.White,
+                    color = tone(Color.White),
                     textAlign = TextAlign.Center,
                 )
                 Text(
@@ -124,7 +128,7 @@ internal fun AudioPopupCard(
                         fontSize = 13.sp,
                         lineHeight = 17.sp,
                     ),
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = tone(Color.White).copy(alpha = 0.7f),
                     textAlign = TextAlign.Center,
                 )
             }

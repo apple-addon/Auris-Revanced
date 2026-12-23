@@ -254,7 +254,6 @@ internal fun FontSheet(onDismiss: () -> Unit) {
                 stringResource(R.string.font_default),
                 stringResource(R.string.font_system),
                 stringResource(R.string.font_serif),
-                stringResource(R.string.font_rounded),
                 stringResource(R.string.font_custom),
             )
             AppFonts.CHOICES.forEachIndexed { index, value ->

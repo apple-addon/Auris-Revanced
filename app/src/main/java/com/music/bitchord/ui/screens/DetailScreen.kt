@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -622,10 +623,36 @@ fun DetailScreen(
             ?.takeIf { applePagePalette }
     }
     val colourSettled = !awaitingAppleWash && page.songs !is UiState.Loading
+    // A page nobody opened before, waiting for Apple's colour: the cover it was
+    // opened from gives nearly the same one, through the same formula, instead
+    // of the theme's black for as long as the answer takes (2026-12-23, user).
+    val coverAverage = com.music.bitchord.ui.theme.rememberCoverAverage(
+        page.thumbnailUrl.takeIf { awaitingAppleWash && remembered == null },
+    )
+    val expectedFill = remember(coverAverage, darkTheme, isArtist) {
+        val scheme = com.music.bitchord.ui.theme.AppleCollectionScheme
+        when {
+            coverAverage == null -> null
+            isArtist -> com.music.bitchord.ui.theme.parseAppleHexColor(coverAverage)?.let(scheme::artistPage)
+            darkTheme -> scheme.darkPage(coverAverage)
+            else -> scheme.lightPage(coverAverage)
+        }
+    }.takeIf { awaitingAppleWash }
+    val emptyFill = MaterialTheme.colorScheme.background
+    val openedAt = remember(page.browseId) { android.os.SystemClock.uptimeMillis() }
+    // While the page is still sliding in, its first colour is simply there.
+    fun arriving(from: androidx.compose.ui.graphics.Color) =
+        from == emptyFill && android.os.SystemClock.uptimeMillis() - openedAt < PAGE_ARRIVAL_MS
     // Until the page's own colour is known, hold the remembered one rather
     // than fading to the theme's black and back.
-    val shownBackground = if (!colourSettled && remembered != null) remembered.first else targetPalette.background
-    val shownWash = if (!colourSettled && remembered != null) remembered.second else targetPalette.wash
+    val shownBackground = when {
+        !colourSettled && remembered != null -> remembered.first
+        else -> expectedFill ?: targetPalette.background
+    }
+    val shownWash = when {
+        !colourSettled && remembered != null -> remembered.second
+        else -> expectedFill ?: targetPalette.wash
+    }
     val colourFade = androidx.compose.animation.core.tween<androidx.compose.ui.graphics.Color>(
         durationMillis = 300,
         easing = androidx.compose.animation.core.FastOutSlowInEasing,
@@ -640,7 +667,7 @@ fun DetailScreen(
     // black type to one that takes white (a dark page over the light theme) is
     // set at once too: faded, white type stood on a white page until it was done.
     LaunchedEffect(shownBackground) {
-        if (fillFlipsType(backgroundAnim.value, shownBackground)) backgroundAnim.snapTo(shownBackground)
+        if (fillFlipsType(backgroundAnim.value, shownBackground) || arriving(backgroundAnim.value)) backgroundAnim.snapTo(shownBackground)
         else backgroundAnim.animateTo(shownBackground, colourFade)
     }
     LaunchedEffect(colourSettled) {
@@ -651,7 +678,7 @@ fun DetailScreen(
             "page colour ${com.music.bitchord.data.TransitionLog.hex(washAnim.value.toArgb())} > ${com.music.bitchord.data.TransitionLog.hex(shownWash.toArgb())} " +
                 if (fillFlipsType(washAnim.value, shownWash)) "at once" else "fades"
         }
-        if (fillFlipsType(washAnim.value, shownWash)) washAnim.snapTo(shownWash)
+        if (fillFlipsType(washAnim.value, shownWash) || arriving(washAnim.value)) washAnim.snapTo(shownWash)
         else washAnim.animateTo(shownWash, colourFade)
     }
     LaunchedEffect(colourKey, colourSettled, targetPalette.background, targetPalette.wash) {
@@ -684,7 +711,7 @@ fun DetailScreen(
         veil?.let { (colour, alpha) -> if (alpha.value > 0f) drawRect(colour, alpha = alpha.value) }
     }
     // While the page wears its remembered fill, so does its type.
-    val inked = if (!darkTheme && !colourSettled && remembered != null && page.appleCatalogue) {
+    val inked = if (!darkTheme && !colourSettled && (remembered != null || expectedFill != null) && page.appleCatalogue) {
         targetPalette.withAppleInk(shownWash)
     } else {
         targetPalette
@@ -2877,7 +2904,9 @@ private fun AppleNotesPreview(title: String, text: String, ink: Color) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .fillMaxHeight(0.78f)
+                        // As tall as the text, up to most of the screen: a
+                        // short note left a page of white under it (2026-12-22).
+                        .heightIn(max = com.music.bitchord.ui.theme.windowHeightDp() * 0.78f)
                         .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
                         .background(sheet.background)
                         .clickable(
@@ -2886,7 +2915,8 @@ private fun AppleNotesPreview(title: String, text: String, ink: Color) {
                         ) {}
                         .padding(horizontal = 20.dp),
                 ) {
-                    Text(
+                    // A page named in its art has no title: no empty line for it.
+                    if (title.isNotBlank()) Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp),
                         color = sheet.onBackground,
@@ -2900,10 +2930,10 @@ private fun AppleNotesPreview(title: String, text: String, ink: Color) {
                         style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 24.sp),
                         color = sheet.onBackground,
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState())
                             .navigationBarsPadding()
-                            .padding(bottom = 24.dp),
+                            .padding(top = if (title.isBlank()) 20.dp else 0.dp, bottom = 24.dp),
                     )
                 }
             }
@@ -5147,6 +5177,9 @@ private fun ArrangedSongRow(song: Song, page: DetailPage, palette: ArtworkPalett
 private fun writtenOut(date: String): String = runCatching {
     java.time.LocalDate.parse(date.take(10)).format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.getDefault()))
 }.getOrDefault(date.take(10))
+
+/** About as long as a page takes to slide in. */
+private const val PAGE_ARRIVAL_MS = 450L
 
 /** How long a page takes to come up out of the empty one it opened as. */
 private const val PAGE_VEIL_MS = 220

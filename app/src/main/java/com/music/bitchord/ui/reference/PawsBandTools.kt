@@ -68,7 +68,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -555,7 +554,7 @@ private fun RowScope.PawsBarAction(icon: ImageVector, label: String, enabled: Bo
 /** Every colour on one sheet: ours, then Poweramp's. Each tap is seen on the card at once. */
 @Composable
 private fun PawsColourPicker(current: Int, onPick: (Int) -> Unit) {
-    val most = (LocalConfiguration.current.screenHeightDp * 0.56f).dp
+    val most = com.music.bitchord.ui.theme.windowHeightDp() * 0.56f
     Column(
         Modifier
             .widthIn(max = 380.dp)

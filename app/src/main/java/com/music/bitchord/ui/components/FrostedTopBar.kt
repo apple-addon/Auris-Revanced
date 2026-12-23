@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.layout.positionInRoot
@@ -448,7 +450,12 @@ fun TopBarAccountButton(
             kotlinx.coroutines.delay(INBOX_CHECK_MS)
         }
     }
-    IconButton(onClick = onOpen, modifier = modifier) {
+    val name = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.settings)
+    IconButton(
+        onClick = onOpen,
+        // A picture alone: a screen reader had nothing to say for it.
+        modifier = modifier.semantics { contentDescription = name },
+    ) {
         androidx.compose.foundation.layout.Box {
             AppleAccountAvatar(size = AVATAR_SIZE)
             if (unread > 0) {

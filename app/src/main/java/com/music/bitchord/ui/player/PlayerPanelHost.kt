@@ -1,6 +1,5 @@
 package com.music.bitchord.ui.player
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -85,7 +84,37 @@ internal fun PlayerPanelHost(
     // Back is the app's to carry out, like every other close. Composed ahead
     // of the player, so the player's own handlers — the lyrics and the queue
     // putting themselves away first — are newer and are asked before this one.
-    BackHandler { if (reducePlayerMotion) onDismiss() else motion.close() }
+    //
+    // A second Back while the player is already going down is the page
+    // under it's (an album, say): close() has nothing left to do, and that
+    // Back was swallowed here (2026-12-22, user). This callback steps aside
+    // for that one Back and hands it on, so it lands where it would have.
+    val backOwner = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current
+    val backLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val dismissNow by androidx.compose.runtime.rememberUpdatedState(onDismiss)
+    val reduceNow by androidx.compose.runtime.rememberUpdatedState(reducePlayerMotion)
+    val playerBack = remember(motion, backOwner) {
+        object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    reduceNow -> dismissNow()
+                    motion.isClosing -> {
+                        isEnabled = false
+                        try {
+                            backOwner?.onBackPressedDispatcher?.onBackPressed()
+                        } finally {
+                            isEnabled = true
+                        }
+                    }
+                    else -> motion.close()
+                }
+            }
+        }
+    }
+    DisposableEffect(playerBack, backLifecycle) {
+        backOwner?.onBackPressedDispatcher?.addCallback(backLifecycle, playerBack)
+        onDispose { playerBack.remove() }
+    }
 
     // Where the panel's root starts in the window, so the button's window
     // coordinates can be turned into the menu's.
