@@ -55,6 +55,7 @@ fun ThinSlider(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     onValueChangeFinished: (() -> Unit)? = null,
+    motionMode: com.music.bitchord.data.settings.MotionMode = com.music.bitchord.data.settings.MotionMode.FULL,
     /**
      * Sends the same travelling sheen across the bar while a version swap is crossfading.
      * Kept separate from [loading]: a mix is playback feedback, not a wait state.
@@ -90,9 +91,9 @@ fun ThinSlider(
     var dragging by remember { mutableStateOf(false) }
     val height by animateDpAsState(
         targetValue = if (dragging) activeHeight else idleHeight,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
+        animationSpec = com.music.bitchord.ui.motion.MotionSpec.snappy(
+            motionMode,
+            visibilityThreshold = 0.05.dp,
         ),
         label = "sliderHeight",
     )

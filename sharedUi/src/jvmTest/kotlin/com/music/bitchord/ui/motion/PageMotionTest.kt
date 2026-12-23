@@ -1,0 +1,210 @@
+package com.music.bitchord.ui.motion
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.BroadcastFrameClock
+import com.music.bitchord.data.settings.MotionMode
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
+
+/** Pages that open with depth, sheets under a finger, and what a movement does when it is turned round. */
+class PageMotionTest {
+    private val clock = BroadcastFrameClock()
+    private var now = 0L
+
+    private suspend fun frames(count: Int, ms: Float = 1000f / 120f, each: () -> Unit = {}) = repeat(count) {
+        repeat(8) { yield() }
+        now += (ms * 1_000_000f).toLong()
+        clock.sendFrame(now)
+        repeat(8) { yield() }
+        each()
+    }
+
+    @Test
+    fun theTierFollowsTheSettingAndWhatTheScreenCanDo() {
+        assertEquals(PageTier.FLAGSHIP, resolvePageTier(MotionMode.FULL, 120f))
+        assertEquals(PageTier.FLAGSHIP, resolvePageTier(MotionMode.FULL, 90f))
+        assertEquals(PageTier.BUDGET, resolvePageTier(MotionMode.FULL, 60f))
+        assertEquals(PageTier.BUDGET, resolvePageTier(MotionMode.FULL, 60.000004f))
+        assertEquals(PageTier.BUDGET, resolvePageTier(MotionMode.REDUCED, 120f))
+    }
+
+    @Test
+    fun aPageAtRestIsWholeAndUnmoved() {
+        for (tier in PageTier.entries) {
+            assertEquals(1f, PageZoom.scale(0f, tier))
+            assertEquals(1f, PageZoom.strength(1f, tier))
+            assertEquals(0f, PageZoom.strength(0f, tier))
+            assertEquals(0f, PageZoom.shade(0f, tier, light = false))
+        }
+        assertEquals(0.92f, PageZoom.scale(1f, PageTier.FLAGSHIP), 1e-4f)
+        assertEquals(0.96f, PageZoom.scale(-1f, PageTier.FLAGSHIP), 1e-4f)
+        assertEquals(0.96f, PageZoom.scale(1f, PageTier.BUDGET), 1e-4f)
+        // The budget tier moves one page only.
+        assertEquals(1f, PageZoom.scale(-1f, PageTier.BUDGET))
+        assertEquals(0f, PageZoom.shade(-1f, PageTier.BUDGET, light = false))
+        assertTrue(PageZoom.shade(-1f, PageTier.FLAGSHIP, light = true) < PageZoom.shade(-1f, PageTier.FLAGSHIP, light = false))
+    }
+
+    @Test
+    fun theScreenIsNeverNearlyEmptyBetweenTwoPages() {
+        for (tier in PageTier.entries) for (step in 0..100) {
+            val open = step / 100f
+            val solid = PageZoom.strength(open, tier)
+            val seen = solid + (1f - solid) * (1f - PageZoom.shade(-open, tier, light = false))
+            assertTrue(seen > 0.7f, "$tier at $open: $seen")
+        }
+    }
+
+    @Test
+    fun backHalfWayKeepsTheSpeed() = runBlocking(clock) {
+        val scope = CoroutineScope(coroutineContext)
+        val place = PagePlace(scope)
+        place.go(open = true, MotionMode.FULL, PageTier.FLAGSHIP)
+        val seen = mutableListOf<Float>()
+        frames(9) { seen += place.value }
+        val before = seen[8] - seen[7]
+        var gone = false
+        place.go(open = false, MotionMode.FULL, PageTier.FLAGSHIP) { gone = true }
+        frames(1)
+        frames(1)
+        val first = place.value
+        // Still on its way in for a moment: turned round, not stopped dead.
+        assertTrue(before < -0.02f, "was moving: $before")
+        assertTrue(first < seen[8], "went on from ${seen[8]} to $first")
+        frames(120)
+        assertEquals(1f, place.value)
+        assertTrue(gone)
+    }
+
+    @Test
+    fun aMovementEndsWhereItIsGoingAndNotLongAfter() = runBlocking(clock) {
+        val at = Animatable(1f)
+        val job = launch { at.landOn(0f, PageZoom.opening(MotionMode.FULL, PageTier.BUDGET), PageZoom.AT_REST) }
+        var count = 0
+        while (job.isActive && count < 200) {
+            frames(1)
+            count++
+        }
+        assertEquals(0f, at.value)
+        assertTrue(count < 55, "$count frames at 120 Hz")
+    }
+
+    @Test
+    fun aCoversPlaceIsWhereItWillBeAtFullSize() {
+        val page = androidx.compose.ui.geometry.Size(1000f, 2000f)
+        val rest = androidx.compose.ui.geometry.Offset(100f, 300f)
+        val seen = androidx.compose.ui.geometry.Offset(500f + (100f - 500f) * 0.92f, 1000f + (300f - 1000f) * 0.92f)
+        val found = atRest(seen, page, 0.92f)
+        assertEquals(rest.x, found.x, 0.01f)
+        assertEquals(rest.y, found.y, 0.01f)
+    }
+
+    @Test
+    fun aSlowFrameDoesNotMakeAPageJumpIn() = runBlocking(clock) {
+        for (tier in PageTier.entries) {
+            val frame = if (tier == PageTier.FLAGSHIP) 1000f / 120f else 1000f / 60f
+            val place = PagePlace(CoroutineScope(coroutineContext))
+            place.go(open = true, MotionMode.FULL, tier)
+            var last = 0f
+            var biggest = 0f
+            // The frames in which a page is built, as they were on the S24 and the POCO.
+            for (ms in listOf(27f, 20f, 25f, 17f, 25f, 13f) + List(150) { frame }) {
+                frames(1, ms)
+                val now = PageZoom.strength(1f - place.value, tier)
+                biggest = maxOf(biggest, now - last)
+                last = now
+            }
+            assertEquals(1f, last)
+            assertEquals(0f, place.value)
+            assertTrue(biggest < 0.36f, "$tier: $biggest of the page in one frame")
+        }
+    }
+
+    @Test
+    fun noMotionMeansAtOnce() = runBlocking(clock) {
+        val place = PagePlace(CoroutineScope(coroutineContext))
+        var there = false
+        place.go(open = true, MotionMode.OFF, PageTier.BUDGET) { there = true }
+        frames(2)
+        assertEquals(0f, place.value)
+        assertTrue(there)
+    }
+
+    @Test
+    fun aSheetComesUpWithoutGoingPastItsPlace() = runBlocking(clock) {
+        val at = Animatable(1000f)
+        val job = launch { at.animateTo(0f, MotionSpec.sheetPx(MotionMode.FULL, 1f)) }
+        var least = 1000f
+        var count = 0
+        while (job.isActive && count < 200) {
+            frames(1) { least = minOf(least, at.value) }
+            count++
+        }
+        assertTrue(least >= -0.5f, "went to $least")
+        assertTrue(count < 120, "settled within a second: $count frames")
+    }
+
+    @Test
+    fun aFingersSpeedIsMadeSafe() {
+        assertEquals(0f, MotionSpec.thrown(Float.NaN, 100f))
+        assertEquals(0f, MotionSpec.thrown(Float.POSITIVE_INFINITY, 100f))
+        assertEquals(100f, MotionSpec.thrown(5_000f, 100f))
+        assertEquals(-100f, MotionSpec.thrown(-5_000f, 100f))
+        assertEquals(42f, MotionSpec.thrown(42f, 100f))
+    }
+
+    @Test
+    fun aSheetGoesOnAFlickOrPastAQuarter() {
+        val flick = 400f
+        assertTrue(drawerCloses(y = 10f, height = 1000f, velocity = 900f, flick))
+        assertTrue(drawerCloses(y = 260f, height = 1000f, velocity = 0f, flick))
+        assertFalse(drawerCloses(y = 240f, height = 1000f, velocity = 0f, flick))
+        // Pulled far down and thrown back up: it stays.
+        assertFalse(drawerCloses(y = 700f, height = 1000f, velocity = -900f, flick))
+        assertFalse(drawerCloses(y = 0f, height = 0f, velocity = 0f, flick))
+    }
+
+    @Test
+    fun aSheetIsUnderTheFingerAndCanBeCaughtOnItsWayOut() = runBlocking(clock) {
+        val sheet = DrawerMotion(CoroutineScope(coroutineContext)).apply { flick = 400f; fastest = 8_000f }
+        assertEquals(0f, sheet.shown(), "no shade before it has been measured")
+        sheet.measured(1000)
+        frames(140)
+        assertEquals(0f, sheet.offset)
+        assertEquals(1f, sheet.shown())
+        assertEquals(120f, sheet.by(120f))
+        assertEquals(120f, sheet.offset)
+        assertEquals(-120f, sheet.by(-500f), "never above open")
+        sheet.by(100f)
+        var dismissed = 0
+        sheet.letGo(1_200f) { dismissed++ }
+        assertEquals(1, dismissed)
+        var caught = 0
+        var gone = false
+        sheet.onCaught = { caught++ }
+        sheet.leave { gone = true }
+        frames(12)
+        assertTrue(sheet.offset > 100f)
+        val held = sheet.offset
+        assertEquals(0f, sheet.by(0f))
+        assertEquals(1, caught)
+        frames(5)
+        assertEquals(held, sheet.offset, "stays where the finger has it")
+        sheet.letGo(-900f) { dismissed++ }
+        frames(200)
+        assertEquals(0f, sheet.offset)
+        assertEquals(1, dismissed)
+        assertFalse(gone)
+        sheet.leave { gone = true }
+        frames(200)
+        assertTrue(gone)
+        assertTrue(abs(sheet.offset - 1000f) < 1f)
+    }
+}

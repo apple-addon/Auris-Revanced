@@ -17,6 +17,7 @@ import androidx.compose.runtime.snapshotFlow
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.sign
+import com.music.bitchord.ui.motion.landOn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -228,18 +229,29 @@ internal class TrackChangeMotion(initialKey: String, private val scope: Coroutin
             reduced -> grabbedAt + total * REDUCED_FOLLOW
             else -> grabbedAt + cardSwipeOffset(total, widthPx * CARD_KNEE)
         }
+        // Past its knee the cover moves less than the finger, and so slower than it.
+        gain = if (banner || reduced) 0f else {
+            cardSwipeOffset(total + 1f, widthPx * CARD_KNEE) - cardSwipeOffset(total, widthPx * CARD_KNEE)
+        }
         if (threshold > 0f) dragHint.floatValue = total / threshold
     }
 
-    /** Released short of a skip, or cancelled: back to the middle, track unchanged. */
-    fun springBack() {
+    /** How much of the finger's movement the cover makes where it stands. */
+    private var gain = 1f
+
+    /** Released short of a skip, or cancelled: back to the middle, track unchanged, at the finger's [velocity]. */
+    fun springBack(velocity: Float = 0f) {
         val from = endDrag()
         job = scope.launch {
             settle.snapTo(from)
             if (reduced) {
                 settle.animateTo(0f, tween(REDUCED_RETURN_MS))
             } else {
-                settle.animateTo(0f, spring(SPRING_BACK_DAMPING, ART_STIFFNESS))
+                settle.animateTo(
+                    0f,
+                    com.music.bitchord.ui.motion.MotionSpec.snappy(com.music.bitchord.data.settings.MotionMode.FULL, 0.5f),
+                    velocity * gain,
+                )
             }
         }
     }
@@ -248,8 +260,9 @@ internal class TrackChangeMotion(initialKey: String, private val scope: Coroutin
      * Released past a skip towards [direction]. The art keeps going and leaves;
      * the track change that follows brings the next cover in. If none comes —
      * previous restarted the song instead — the art comes back the way it left.
+     * It leaves at the finger's own [velocity], so a flick carries on as it was going.
      */
-    fun commit(direction: Int) {
+    fun commit(direction: Int, velocity: Float = 0f) {
         val from = endDrag()
         expect(direction)
         exitDir = direction
@@ -258,7 +271,7 @@ internal class TrackChangeMotion(initialKey: String, private val scope: Coroutin
             if (reduced) {
                 settle.animateTo(0f, tween(REDUCED_RETURN_MS))
             } else {
-                exitTo(direction)
+                exitTo(direction, velocity * gain)
             }
         }
         exitJob = exit
@@ -331,7 +344,7 @@ internal class TrackChangeMotion(initialKey: String, private val scope: Coroutin
         }
     }
 
-    private suspend fun exitTo(direction: Int) {
+    private suspend fun exitTo(direction: Int, thrown: Float? = null) {
         if (banner) {
             val target = -direction * widthPx * BANNER_EXIT_FRACTION
             // Children of the caller, so cancelling the change stops both.
@@ -339,6 +352,14 @@ internal class TrackChangeMotion(initialKey: String, private val scope: Coroutin
                 launch { fade.animateTo(0f, tween(EXIT_MS, easing = FastOutLinearInEasing)) }
                 settle.animateTo(target, tween(EXIT_MS, easing = FastOutLinearInEasing))
             }
+        } else if (thrown != null) {
+            val target = -direction * widthPx
+            settle.landOn(
+                target = target,
+                spec = com.music.bitchord.ui.motion.MotionSpec.tab(com.music.bitchord.data.settings.MotionMode.FULL),
+                within = widthPx * (1f - GONE_AT),
+                velocity = if (thrown * target > 0f) thrown else 0f,
+            )
         } else {
             settle.animateTo(-direction * widthPx, tween(EXIT_MS, easing = FastOutLinearInEasing))
         }
@@ -412,6 +433,9 @@ internal const val COMMIT_WAIT_MS = 500L
 internal const val COVER_WAIT_MS = 300L
 
 private const val EXIT_MS = 180
+
+/** A thrown cover counts as gone from here on, as a share of the width: what is left of it is in the page's margin. */
+private const val GONE_AT = 0.9f
 private const val ENTER_FADE_MS = 160
 private const val HINT_FADE_MS = 150
 private const val REDUCED_RETURN_MS = 150

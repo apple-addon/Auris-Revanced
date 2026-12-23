@@ -151,6 +151,30 @@ class TrackChangeMotionTest {
         assertEquals("b", motion.shownKey)
     }
 
+    /** Frames until the cover let go of at a fifth of the width is gone. */
+    private fun framesToLeave(velocity: Float): Int {
+        var frames = 0
+        withMotion { motion, _ ->
+            motion.dragStart()
+            motion.drag(-200f, threshold = 72f)
+            motion.commit(1, velocity)
+            while (motion.offset() > -900f && frames < 200) {
+                delay(1)
+                frames++
+            }
+        }
+        return frames
+    }
+
+    @Test
+    fun aFlickedCoverLeavesAtTheFingersSpeed() {
+        val flicked = framesToLeave(-6_000f)
+        val still = framesToLeave(0f)
+        assertTrue(flicked < still, "flicked $flicked, let go still $still")
+        // Thrown the other way it only starts from rest: it never comes back first.
+        assertTrue(framesToLeave(6_000f) <= still + 4)
+    }
+
     @Test
     fun aShortSwipeSpringsBackAndChangesNothing() = withMotion { motion, s ->
         motion.dragStart()

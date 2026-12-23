@@ -354,16 +354,12 @@ fun LocalMusicScreen(
         }
 
         // ── Content ──────────────────────────────────────────────────────────
+        val swapMode by com.music.bitchord.data.settings.AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
+        val swapTier = com.music.bitchord.ui.motion.LocalPageTier.current
         AnimatedContent(
             targetState = if (inDrillDown) "drill:$drillDownLabel" else "tab:$selectedTab",
             transitionSpec = {
-                if (targetState.startsWith("drill:")) {
-                    (slideInHorizontally { it } + fadeIn()) togetherWith
-                        (slideOutHorizontally { -it / 3 } + fadeOut())
-                } else {
-                    (slideInHorizontally { -it / 3 } + fadeIn()) togetherWith
-                        (slideOutHorizontally { it } + fadeOut())
-                }
+                com.music.bitchord.ui.motion.contentSwap(swapMode, swapTier)
             },
             label = "local_music_content",
             modifier = Modifier.fillMaxSize(),

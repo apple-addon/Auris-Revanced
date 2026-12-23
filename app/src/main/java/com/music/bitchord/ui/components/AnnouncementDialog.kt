@@ -26,6 +26,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.drawBehind
+import com.music.bitchord.ui.motion.popZoom
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,10 +62,12 @@ fun AnnouncementDialog(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(ALERT_CORNER)
 
+    val pop = com.music.bitchord.ui.motion.rememberPopMotion()
+    val popTier = com.music.bitchord.ui.motion.LocalPageTier.current
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SCRIM_COLOR)
+            .drawBehind { drawRect(SCRIM_COLOR, alpha = 1f - pop.value) }
             // Informational, so backing out is always allowed; the link is an
             // invitation, never a requirement.
             .clickable(
@@ -75,6 +79,7 @@ fun AnnouncementDialog(
     ) {
         Column(
             modifier = Modifier
+                .popZoom(popTier) { pop.value }
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(

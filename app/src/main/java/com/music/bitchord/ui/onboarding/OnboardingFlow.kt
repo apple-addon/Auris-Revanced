@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.BitChordApplication
 import com.music.bitchord.auth.SpotifyLoginScreen
 import com.music.bitchord.auth.WebSessionMode
@@ -293,12 +294,12 @@ fun SetupWizard(
                     onBack = { if (step > 0) step-- },
                     onSkip = ::dismiss,
                 )
+                val stepMode by com.music.bitchord.data.settings.AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
+                val stepTier = com.music.bitchord.ui.motion.LocalPageTier.current
                 AnimatedContent(
                     targetState = step,
                     transitionSpec = {
-                        val forward = targetState > initialState
-                        (slideInHorizontally { if (forward) it / 4 else -it / 4 } + fadeIn(tween(220))) togetherWith
-                            (slideOutHorizontally { if (forward) -it / 4 else it / 4 } + fadeOut(tween(160)))
+                        com.music.bitchord.ui.motion.contentSwap(stepMode, stepTier)
                     },
                     label = "onboardingStep",
                     modifier = Modifier.weight(1f),

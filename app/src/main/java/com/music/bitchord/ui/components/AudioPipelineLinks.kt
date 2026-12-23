@@ -23,6 +23,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.graphics.luminance
+import com.music.bitchord.ui.motion.LocalPageTier
+import com.music.bitchord.ui.motion.PageShade
+import com.music.bitchord.ui.motion.pageZoom
+import com.music.bitchord.ui.motion.rememberPagePlace
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.audiophile.AudiophileAudioPage
 import com.music.bitchord.ui.motion.MotionSpec
@@ -57,20 +62,13 @@ internal fun PipelineLinkTarget(link: PipelineLink, hazeState: HazeState, onClos
 @Composable
 private fun PipelineSettingsPage(page: AudiophileAudioPage, onClose: () -> Unit) {
     val motion by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
-    val slide = remember { Animatable(1f) }
+    val tier = LocalPageTier.current
+    val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val place = rememberPagePlace()
     var leaving by remember { mutableStateOf(false) }
     var editor by remember { mutableStateOf<ReferenceAudioEditor?>(null) }
     LaunchedEffect(leaving) {
-        val target = if (leaving) 1f else 0f
-        if (motion == com.music.bitchord.data.settings.MotionMode.OFF) {
-            slide.snapTo(target)
-        } else {
-            slide.animateTo(
-                target,
-                MotionSpec.spring(motion, MotionSpec.PageStiffness, MotionSpec.PageDamping, 0.001f),
-            )
-        }
-        if (leaving) onClose()
+        if (leaving) place.go(open = false, motion, tier) { onClose() } else place.go(open = true, motion, tier)
     }
     val backContext = androidx.compose.ui.platform.LocalContext.current
     val handedOn = remember { booleanArrayOf(false) }
@@ -92,15 +90,11 @@ private fun PipelineSettingsPage(page: AudiophileAudioPage, onClose: () -> Unit)
             window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             window?.setWindowAnimations(0)
         }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .drawBehind { drawRect(Color.Black.copy(alpha = 0.45f * (1f - slide.value).coerceIn(0f, 1f))) },
-        )
+        PageShade(tier, light) { place.value - 1f }
         Surface(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { translationX = slide.value * size.width },
+                .pageZoom(tier) { place.value },
             color = MaterialTheme.colorScheme.background,
         ) {
             AudiophileAudioScreen(

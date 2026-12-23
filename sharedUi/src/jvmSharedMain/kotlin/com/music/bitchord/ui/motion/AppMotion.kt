@@ -82,13 +82,17 @@ object MotionSpec {
     val SnappyStiffness = stiffness(0.30f)
     const val SnappyDamping = 0.88f
 
-    /** Sheets and panels following a finger: a touch softer than a page. */
+    /** Sheets and panels following a finger: a touch softer than a page, never past the edge they rest on. */
     val SheetStiffness = stiffness(0.45f)
-    const val SheetDamping = 0.92f
+    const val SheetDamping = 1f
 
     /** Small state morphs (play/pause, toggles, press release): a hint of life. */
     val LivelyStiffness = stiffness(0.34f)
     const val LivelyDamping = 0.72f
+
+    /** Menus growing out of what was pressed. */
+    val MenuStiffness = stiffness(0.34f)
+    const val MenuDamping = 0.84f
 
     /** Spring for [T], or a snap when the listener turned motion off. */
     fun <T> spring(
@@ -116,6 +120,56 @@ object MotionSpec {
 
     fun <T> lively(mode: MotionMode, visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
         spring(mode, LivelyStiffness, LivelyDamping, visibilityThreshold)
+
+    fun <T> menu(mode: MotionMode, visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
+        spring(mode, MenuStiffness, MenuDamping, visibilityThreshold)
+
+    /** A page on a 0..1 scale. */
+    fun pageFraction(mode: MotionMode): FiniteAnimationSpec<Float> =
+        frameSafe(spring(mode, PageStiffness, PageDamping, 0.0005f))
+
+    /** The player and the sheets, in pixels. */
+    fun sheetPx(mode: MotionMode, endPx: Float = 0.5f): FiniteAnimationSpec<Float> =
+        frameSafe(spring(mode, SheetStiffness, SheetDamping, endPx))
+
+    /** A tab change, a cover leaving: as quick as a press, with no overshoot. */
+    fun tab(mode: MotionMode): FiniteAnimationSpec<Float> =
+        frameSafe(spring(mode, SnappyStiffness, 1f, 0.001f))
+
+    /** A finger's speed made safe to hand to a spring: not-a-number and infinity are 0, the rest is held to [max]. */
+    fun thrown(velocity: Float, max: Float): Float =
+        if (velocity.isNaN() || velocity.isInfinite()) 0f else velocity.coerceIn(-max, max)
+}
+
+/** How far a control sinks under the finger. */
+object PressSize {
+    const val GLYPH = 0.86f
+    const val DISC = 0.90f
+    const val ROW = 0.975f
+}
+
+/** Thrown from a movement's own frame to end it there. */
+internal object Landed : kotlinx.coroutines.CancellationException("landed") {
+    private fun readResolve(): Any = Landed
+}
+
+/**
+ * [androidx.compose.animation.core.Animatable.animateTo] that is over as soon as it is [within] reach of
+ * [target], instead of running a spring's unseen tail (and [frameSafe]'s slack after it).
+ */
+suspend fun androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>.landOn(
+    target: Float,
+    spec: FiniteAnimationSpec<Float>,
+    within: Float,
+    velocity: Float = this.velocity,
+) {
+    try {
+        animateTo(target, spec, velocity) {
+            if (kotlin.math.abs(value - target) <= within) throw Landed
+        }
+    } catch (landed: Landed) {
+        snapTo(target)
+    }
 }
 
 /** Reduced motion keeps simple transitions; decorative loops require FULL. */
@@ -184,9 +238,12 @@ fun Modifier.pressFeedback(
  * short one, and the slide carries on from where it was, as if the frame had
  * been on time. Frames at 60, 90 or 120 Hz are all well inside the step and
  * run exactly as before.
+ *
+ * [stepNanos] is that limit. A movement whose visible part is short needs a smaller one: a page's
+ * dissolve lasts 48 ms, and one frame of 25 ms took it from a tenth to over a half (S24, 2026-12-23).
  */
-internal fun <T> frameSafe(spec: FiniteAnimationSpec<T>): FiniteAnimationSpec<T> =
-    if (spec is androidx.compose.animation.core.SnapSpec<*>) spec else FrameSafeSpec(spec)
+fun <T> frameSafe(spec: FiniteAnimationSpec<T>, stepNanos: Long = FRAME_SAFE_STEP_NANOS): FiniteAnimationSpec<T> =
+    if (spec is androidx.compose.animation.core.SnapSpec<*>) spec else FrameSafeSpec(spec, stepNanos)
 
 /** Two 60 Hz frames: the most a slide moves on in one frame. */
 private const val FRAME_SAFE_STEP_NANOS = 34_000_000L
@@ -196,12 +253,12 @@ private const val FRAME_SAFE_STEP_NANOS = 34_000_000L
  */
 private const val FRAME_SAFE_SLACK_NANOS = 150_000_000L
 
-private class FrameSafeSpec<T>(private val inner: FiniteAnimationSpec<T>) : FiniteAnimationSpec<T> {
+private class FrameSafeSpec<T>(private val inner: FiniteAnimationSpec<T>, private val step: Long) : FiniteAnimationSpec<T> {
     override fun <V : androidx.compose.animation.core.AnimationVector> vectorize(
         converter: androidx.compose.animation.core.TwoWayConverter<T, V>,
-    ): androidx.compose.animation.core.VectorizedFiniteAnimationSpec<V> = FrameSafeVectorized(inner.vectorize(converter))
+    ): androidx.compose.animation.core.VectorizedFiniteAnimationSpec<V> = FrameSafeVectorized(inner.vectorize(converter), step)
 
-    override fun equals(other: Any?): Boolean = other is FrameSafeSpec<*> && other.inner == inner
+    override fun equals(other: Any?): Boolean = other is FrameSafeSpec<*> && other.inner == inner && other.step == step
     override fun hashCode(): Int = inner.hashCode() * 31 + 7
 }
 
@@ -211,6 +268,7 @@ private class FrameSafeSpec<T>(private val inner: FiniteAnimationSpec<T>) : Fini
  */
 private class FrameSafeVectorized<V : androidx.compose.animation.core.AnimationVector>(
     private val inner: androidx.compose.animation.core.VectorizedFiniteAnimationSpec<V>,
+    private val step: Long,
 ) : androidx.compose.animation.core.VectorizedFiniteAnimationSpec<V> {
     private var lastReal = -1L
     private var virtual = 0L
@@ -221,9 +279,9 @@ private class FrameSafeVectorized<V : androidx.compose.animation.core.AnimationV
         if (playTimeNanos >= getDurationNanos(initial, target, velocity)) return playTimeNanos
         if (lastReal < 0 || playTimeNanos < lastReal) {
             // First frame, or time went back (a seek): start from there.
-            virtual = playTimeNanos.coerceAtMost(FRAME_SAFE_STEP_NANOS)
+            virtual = playTimeNanos.coerceAtMost(step)
         } else {
-            virtual += (playTimeNanos - lastReal).coerceAtMost(FRAME_SAFE_STEP_NANOS)
+            virtual += (playTimeNanos - lastReal).coerceAtMost(step)
         }
         lastReal = playTimeNanos
         return virtual.coerceAtMost(playTimeNanos)

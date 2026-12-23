@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.ui.motion.landOn
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.player.PlayerBackHandler
@@ -49,6 +50,7 @@ import com.music.bitchord.ui.theme.ArtworkPalette
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.ui.utils.containSheetGestures
 import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.launch
 
 // The app's menus and pickers as pop-ups over the blurred page, in place of the
 // sheets that used to slide up from the bottom (2026-12-16, user). Settings
@@ -147,8 +149,27 @@ internal fun GlassPopup(
             if (reduceAnimation) tween(140, easing = LinearEasing) else spring(dampingRatio = 0.86f, stiffness = 380f),
         )
     }
+    // Back or a tap beside it: the card goes the way it came, from wherever it is. A second one is done waiting.
+    val leaveScope = androidx.compose.runtime.rememberCoroutineScope()
+    val leaving = remember { booleanArrayOf(false) }
+    val dismissNow by androidx.compose.runtime.rememberUpdatedState(onDismissRequest)
+    val leave: () -> Unit = {
+        if (leaving[0] || reduceAnimation) {
+            dismissNow()
+        } else {
+            leaving[0] = true
+            leaveScope.launch {
+                progress.landOn(
+                    0f,
+                    com.music.bitchord.ui.motion.MotionSpec.tab(com.music.bitchord.data.settings.MotionMode.FULL),
+                    within = 0.03f,
+                )
+                dismissNow()
+            }
+        }
+    }
     // Over the player too, whose own back handling outranks a plain one.
-    PlayerBackHandler(enabled = true, onBack = onDismissRequest)
+    PlayerBackHandler(enabled = true, onBack = leave)
     com.music.bitchord.ui.HoldMotionCovers()
 
     val scheme = MaterialTheme.colorScheme
@@ -174,7 +195,7 @@ internal fun GlassPopup(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = onDismissRequest,
+                    onClick = leave,
                 ),
         )
         BoxWithConstraints(

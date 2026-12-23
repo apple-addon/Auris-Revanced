@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.music.bitchord.ui.motion.pressFeedback
 import com.music.bitchord.data.model.MINI_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.artworkAt
@@ -522,24 +523,30 @@ private fun PanelMiniRow(
                     )
                 }
             } else {
+                val playSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 IconButton(
                     onClick = {
                         haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
                         onPlayPause()
                     },
                     modifier = Modifier.size(glyphSlot),
+                    interactionSource = playSource,
                 ) {
                     MiniPlayPauseGlyph(
                         isPlaying = isPlaying,
                         tint = contentColor,
-                        modifier = Modifier.size(glyphSize),
+                        modifier = Modifier
+                            .pressFeedback(playSource, com.music.bitchord.ui.motion.PressSize.GLYPH)
+                            .size(glyphSize),
                         live = song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE,
                     )
                 }
             }
             if (!inline) {
                 Spacer(Modifier.width(8.dp))
+                val nextSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 IconButton(
+                    interactionSource = nextSource,
                     onClick = {
                         haptics.play(Haptic.SkipNext)
                         onNext()
@@ -549,7 +556,9 @@ private fun PanelMiniRow(
                     modifier = Modifier.size(glyphSlot),
                 ) {
                     val faded = controlsLocked || song.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE
-                    MiniPlayerNextGlyph(tint = contentColor.copy(alpha = if (faded) 0.3f else 1f))
+                    Box(Modifier.pressFeedback(nextSource, com.music.bitchord.ui.motion.PressSize.GLYPH)) {
+                        MiniPlayerNextGlyph(tint = contentColor.copy(alpha = if (faded) 0.3f else 1f))
+                    }
                 }
             }
         }

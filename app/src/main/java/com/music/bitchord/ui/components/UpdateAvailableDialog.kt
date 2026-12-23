@@ -38,6 +38,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.halilibo.richtext.markdown.Markdown
 import com.halilibo.richtext.ui.RichTextStyle
 import com.halilibo.richtext.ui.material3.RichText
+import androidx.compose.ui.draw.drawBehind
+import com.music.bitchord.ui.motion.popZoom
 import com.music.bitchord.R
 import com.music.bitchord.data.AppUpdateChecker
 import com.music.bitchord.data.settings.AppSettings
@@ -100,10 +102,12 @@ fun UpdateAvailableDialog(
     val state by AppUpdateChecker.download.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(ALERT_CORNER)
 
+    val pop = com.music.bitchord.ui.motion.rememberPopMotion()
+    val popTier = com.music.bitchord.ui.motion.LocalPageTier.current
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SCRIM_COLOR)
+            .drawBehind { drawRect(SCRIM_COLOR, alpha = 1f - pop.value) }
             // Tapping the scrim reads the same as Remind Me Later — nothing
             // about this update is mandatory, so backing out of it should be as
             // easy as getting into it. Mid-download it only closes the sheet;
@@ -117,6 +121,7 @@ fun UpdateAvailableDialog(
     ) {
         Column(
             modifier = Modifier
+                .popZoom(popTier) { pop.value }
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(

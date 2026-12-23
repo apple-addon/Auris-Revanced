@@ -39,6 +39,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.zIndex
+import com.music.bitchord.ui.motion.popZoom
+import com.music.bitchord.ui.motion.PageShade
+import com.music.bitchord.ui.motion.pagePlace
+import com.music.bitchord.ui.motion.pageStack
+import com.music.bitchord.ui.motion.pageZoom
 import com.music.bitchord.ui.audio.AudioSettingsSearchIndex
 import com.music.bitchord.ui.audio.audioText
 import com.music.bitchord.ui.audio.components.AudioSettingNavRow
@@ -172,13 +179,17 @@ fun AudiophileAudioSettingsScreen(
         AudiophileAudioPage.BIT_PERFECT -> "Bit Perfect"
         AudiophileAudioPage.ADVANCED_TWEAKS -> "Advanced Tweaks"
     }
-    if (uiState.page == AudiophileAudioPage.AUDIO_INFO) {
+    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { uiState.page == AudiophileAudioPage.AUDIO_INFO }) {
         AudioInfoDialog(
             info = audioInfo,
             onDismiss = callbacks.navigation.onBack,
         )
-        return
     }
+    // The card opens over the page it was asked for on, which stays where it is behind it.
+    val underInfo = remember { arrayOf(AudiophileAudioPage.HOME) }
+    if (uiState.page != AudiophileAudioPage.AUDIO_INFO) underInfo[0] = uiState.page
+    @Suppress("NAME_SHADOWING")
+    val uiState = if (uiState.page == AudiophileAudioPage.AUDIO_INFO) uiState.copy(page = underInfo[0]) else uiState
     // As a page of Settings: the app's own bar carries Back, and the title
     // and search field open each page's list, as on the other categories.
     val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -323,23 +334,18 @@ fun AudiophileAudioSettingsScreen(
                     // earlier visit is restored.
                     remember(pageKey) { pageStates.removeState(pageKey) }
                 }
-                // Each page slides in over the one before and back off it,
-                // as Settings' categories and every other page of the app
-                // move. It used to swap in a single frame both ways.
+                // Each page opens over the one before and goes back off it as
+                // Settings' categories and every other page of the app do. It used to swap in a single frame both ways.
                 val motionMode by com.music.bitchord.data.settings.AppSettings.effectiveMotionMode
                     .collectAsStateWithLifecycle()
                 val pageForward = remember { booleanArrayOf(true) }
+                val pageTier = com.music.bitchord.ui.motion.LocalPageTier.current
                 pageForward[0] = forward
                 val pageFill = MaterialTheme.colorScheme.background
                 androidx.compose.animation.AnimatedContent(
                     targetState = pageKey,
                     transitionSpec = com.music.bitchord.latestTransitionSpec {
-                        if (motionMode == com.music.bitchord.data.settings.MotionMode.OFF) {
-                            androidx.compose.animation.EnterTransition.None togetherWith
-                                androidx.compose.animation.ExitTransition.None
-                        } else {
-                            com.music.bitchord.ui.motion.pagePush(motionMode, back = !pageForward[0])
-                        }
+                        pageStack(back = !pageForward[0])
                     },
                     modifier = Modifier.fillMaxSize(),
                     label = "audiophilePage",
@@ -347,9 +353,12 @@ fun AudiophileAudioSettingsScreen(
                 val shownPage = runCatching { AudiophileAudioPage.valueOf(shownKey.substringBefore(':')) }
                     .getOrDefault(uiState.page)
                 val slideTransition = transition
+                val place = slideTransition.pagePlace(motionMode, pageTier) { !pageForward[0] }
+                PageShade(pageTier, light = pageFill.luminance() > 0.5f, Modifier.zIndex(1f)) { place.value }
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .pageZoom(pageTier) { place.value }
                         // Opaque while it moves, or the page under it shows
                         // through its gutters; at rest the scaffold fills.
                         .drawBehind {
@@ -499,10 +508,17 @@ private fun AudioInfoDialog(
         // window's own dim greyed the whole of Audiophiles (2026-12-22, user).
         val dialogView = androidx.compose.ui.platform.LocalView.current
         androidx.compose.runtime.SideEffect {
-            (dialogView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.setDimAmount(0f)
+            (dialogView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let {
+                it.setDimAmount(0f)
+                // The card has a way in and out of its own.
+                it.setWindowAnimations(0)
+            }
         }
+        val pop = com.music.bitchord.ui.motion.rememberPopMotion()
+        val popTier = com.music.bitchord.ui.motion.LocalPageTier.current
         Surface(
             modifier = Modifier
+                .popZoom(popTier) { pop.value }
                 .fillMaxWidth()
                 .padding(horizontal = 18.dp)
                 .heightIn(max = 680.dp),

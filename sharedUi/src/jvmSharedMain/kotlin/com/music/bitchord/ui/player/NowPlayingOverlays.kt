@@ -82,7 +82,7 @@ internal fun PlayerOverlays(
     onAddToQueue: (Song) -> Unit,
     onPlayNext: (Song) -> Unit,
 ) {
-    if (overlays.audioOutput) {
+    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { overlays.audioOutput }, { overlays.audioOutput = true }) {
         AudioOutputSheet(
             hazeState = hazeState,
             accountName = accountName,
@@ -96,7 +96,7 @@ internal fun PlayerOverlays(
     if (overlays.eqHub) {
         PlayerPlatform.host.EqHubDialog(onDismiss = { overlays.eqHub = false })
     }
-    if (overlays.lyricsProviders) {
+    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { overlays.lyricsProviders }, { overlays.lyricsProviders = true }) {
         LyricsProviderSheet(
             hazeState = hazeState,
             currentSource = lyricsSource,
@@ -105,20 +105,20 @@ internal fun PlayerOverlays(
             onDismiss = { overlays.lyricsProviders = false },
         )
     }
-    if (overlays.audioPipeline) {
+    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { overlays.audioPipeline }, { overlays.audioPipeline = true }) {
         AudioPipelineDialog(
             hazeState = hazeState,
             isPlaying = isPlaying,
             onDismiss = { overlays.audioPipeline = false },
         )
     }
-    if (overlays.cast) {
+    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { overlays.cast }, { overlays.cast = true }) {
         PlayerPlatform.host.CastDialog(
             hazeState = hazeState,
             onDismiss = { overlays.cast = false },
         )
     }
-    if (overlays.listenTogetherMembers) {
+    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { overlays.listenTogetherMembers }, { overlays.listenTogetherMembers = true }) {
         ListenTogetherMembersSheet(
             hazeState = hazeState,
             onDismiss = { overlays.listenTogetherMembers = false },
@@ -128,13 +128,13 @@ internal fun PlayerOverlays(
             },
         )
     }
-    if (lyricsOffsetOpen) {
+    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { lyricsOffsetOpen }) {
         LyricsOffsetSheet(
             hazeState = hazeState,
             onDismiss = onDismissLyricsOffset,
         )
     }
-    overlays.lyricsShare?.let { request ->
+    com.music.bitchord.ui.motion.KeepWhileLeaving(overlays.lyricsShare, { overlays.lyricsShare = it }) { request ->
         PlayerPlatform.host.LyricsShareSheet(
             hazeState = hazeState,
             request = request,

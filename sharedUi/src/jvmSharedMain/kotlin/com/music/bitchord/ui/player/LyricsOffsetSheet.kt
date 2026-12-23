@@ -52,6 +52,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.draw.drawBehind
+import com.music.bitchord.ui.motion.drawerDrag
+import com.music.bitchord.ui.motion.drawerPlace
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.ui.utils.containSheetGestures
 import com.music.bitchord.ui.components.liveMenuFrost
@@ -80,27 +83,15 @@ internal fun LyricsOffsetSheet(
 ) {
     val offsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
-    var drag by remember { mutableFloatStateOf(0f) }
-    var height by remember { mutableIntStateOf(0) }
-    val drawerOffset by animateFloatAsState(
-        targetValue = drag,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "lyricsOffsetDrawerOffset",
-    )
-    val scrimAlpha = if (height > 0) {
-        (1f - drawerOffset / height).coerceIn(0f, 1f)
-    } else {
-        1f
-    }
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
+    val motion = com.music.bitchord.ui.motion.rememberDrawerMotion()
+    val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .containSheetGestures()
-            .background(ScrimColor.copy(alpha = ScrimColor.alpha * scrimAlpha))
+            .drawBehind { drawRect(ScrimColor, alpha = motion.shown()) }
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -108,17 +99,12 @@ internal fun LyricsOffsetSheet(
             ),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        AnimatedVisibility(
-            visible = shown,
-            enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
-            exit = slideOutVertically(tween(180)) { it },
-        ) {
+        Box(contentAlignment = Alignment.BottomCenter) {
             Column(
                 modifier = Modifier
                     .widthIn(max = DrawerMaxWidth)
                     .fillMaxWidth()
-                    .onSizeChanged { height = it.height }
-                    .offset { IntOffset(0, drawerOffset.roundToInt()) }
+                    .drawerPlace(motion)
                     .clip(DrawerShape)
                     .then(
                         if (reduceDynamicBlur) {
@@ -137,18 +123,7 @@ internal fun LyricsOffsetSheet(
                         interactionSource = remember { MutableInteractionSource() },
                         onClick = {},
                     )
-                    .pointerInput(height) {
-                        detectVerticalDragGestures(
-                            onDragEnd = {
-                                if (height > 0 && drag > height * DismissDragFraction) {
-                                    onDismiss()
-                                } else {
-                                    drag = 0f
-                                }
-                            },
-                            onDragCancel = { drag = 0f },
-                        ) { _, delta -> drag = (drag + delta).coerceAtLeast(0f) }
-                    }
+                    .drawerDrag(motion) { dismiss() }
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp)
                     .padding(top = 10.dp, bottom = 20.dp),
@@ -209,6 +184,7 @@ internal fun LyricsOffsetSheet(
                             PlayerSettings.setLyricsOffsetMs(offsetMs - StepMs)
                         }
                         ThinSlider(
+                motionMode = com.music.bitchord.ui.motion.rememberMotionMode(),
                             value = offsetToFraction(offsetMs),
                             onValueChange = { PlayerSettings.setLyricsOffsetMs(fractionToOffset(it)) },
                             idleHeight = 6.dp,

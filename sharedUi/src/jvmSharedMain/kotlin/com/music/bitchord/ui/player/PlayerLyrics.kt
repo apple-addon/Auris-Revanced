@@ -116,6 +116,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.ui.motion.pressFeedback
 import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.ui.components.isRtlText
 import com.music.bitchord.sharedui.resources.*
@@ -1244,17 +1245,19 @@ internal fun TranslationToggleButton(
         targetValue = if (active) 0.34f else 0.18f,
         label = "translateDisc",
     )
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .size(34.dp)
-            .clip(CircleShape)
-            .background(ink.copy(alpha = discAlpha))
             .clickable(
                 enabled = enabled,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = source,
                 indication = null,
                 onClick = onClick,
-            ),
+            )
+            .pressFeedback(source, com.music.bitchord.ui.motion.PressSize.DISC)
+            .clip(CircleShape)
+            .background(ink.copy(alpha = discAlpha)),
         contentAlignment = Alignment.Center,
     ) {
         if (state is LyricsTranslationUiState.Loading) {
@@ -1296,17 +1299,19 @@ internal fun RomanizationToggleButton(
         targetValue = if (active) 0.34f else 0.18f,
         label = "romanizeDisc",
     )
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .size(34.dp)
-            .clip(CircleShape)
-            .background(ink.copy(alpha = discAlpha))
             .clickable(
                 enabled = enabled,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = source,
                 indication = null,
                 onClick = onClick,
-            ),
+            )
+            .pressFeedback(source, com.music.bitchord.ui.motion.PressSize.DISC)
+            .clip(CircleShape)
+            .background(ink.copy(alpha = discAlpha)),
         contentAlignment = Alignment.Center,
     ) {
         if (state is LyricsTranslationUiState.Loading) {

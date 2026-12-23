@@ -45,6 +45,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.zIndex
+import com.music.bitchord.ui.motion.PageShade
+import com.music.bitchord.ui.motion.pagePlace
+import com.music.bitchord.ui.motion.pageZoom
 import com.music.bitchord.ui.components.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -246,51 +251,23 @@ fun SettingsScreen(
     val shownPage = remember { arrayOfNulls<String>(1) }
     val motionMode by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
 
-    // A category slides in over the index and back out of it, as Apple's
-    // Settings does and as every other page of the app moves. It used to
+    // A category opens over the index and goes back off it as every other
+    // page of the app does (see PageZoom). It used to
     // swap in one frame: Back from a category put the whole index on screen
     // at once, which read as a jerk rather than a return (2026-12-12).
     androidx.compose.animation.AnimatedContent(
         targetState = category,
         transitionSpec = {
-            if (motionMode == com.music.bitchord.data.settings.MotionMode.OFF) {
-                androidx.compose.animation.EnterTransition.None togetherWith
-                    androidx.compose.animation.ExitTransition.None
-            } else {
-                val slide = com.music.bitchord.ui.motion.MotionSpec.page(motionMode)
-                // The same curves as the app's own page push (MainActivity's
-                // root stack), so a category opens and closes exactly as an
-                // album page does: the page going under is in shade by the
-                // time the new one is half in, and comes back up on the
-                // push's own easing.
-                val dim = com.music.bitchord.ui.motion.AppMotion.tween<Float>(
-                    motionMode,
-                    fullMs = SETTINGS_PUSH_MS,
-                    easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f),
-                )
-                val dimUnder = com.music.bitchord.ui.motion.AppMotion.tween<Float>(
-                    motionMode,
-                    fullMs = SETTINGS_PUSH_MS / 2,
-                    easing = androidx.compose.animation.core.LinearOutSlowInEasing,
-                )
-                val back = targetState == null
-                if (!back) {
-                    androidx.compose.animation.slideInHorizontally(slide) { it } togetherWith (
-                        androidx.compose.animation.slideOutHorizontally(slide) { -it / 3 } +
-                            androidx.compose.animation.fadeOut(dimUnder, targetAlpha = SETTINGS_UNDER_ALPHA)
-                        )
-                } else {
-                    (
-                        androidx.compose.animation.slideInHorizontally(slide) { -it / 3 } +
-                            androidx.compose.animation.fadeIn(dim, initialAlpha = SETTINGS_UNDER_ALPHA)
-                        ) togetherWith androidx.compose.animation.slideOutHorizontally(slide) { it }
-                }.apply { targetContentZIndex = if (back) -1f else 1f }
-            }
+            com.music.bitchord.ui.motion.pageStack(back = targetState == null)
         },
         modifier = modifier.fillMaxWidth(),
         label = "settingsPage",
     ) { pageCategory ->
     val pageTransition = transition
+    val pageTier = com.music.bitchord.ui.motion.LocalPageTier.current
+    // Only the index has pages over it, so what goes to a category goes forward and what goes to the index goes back.
+    val place = pageTransition.pagePlace(motionMode, pageTier) { category == null }
+    androidx.compose.runtime.DisposableEffect(pageCategory) { onDispose { categoryBack?.left(pageCategory) } }
     val pageFill = MaterialTheme.colorScheme.background
     val openPage = SettingsPage.forCategoryId(pageCategory)
     // Made fresh on every pass rather than remembered: it tallies the rows
@@ -339,25 +316,12 @@ fun SettingsScreen(
         whole = searchActive || scrollState.value > 0 ||
             motionMode == com.music.bitchord.data.settings.MotionMode.OFF,
     )
+    PageShade(pageTier, light = pageFill.luminance() > 0.5f, Modifier.zIndex(1f)) { place.value }
     androidx.compose.runtime.CompositionLocalProvider(LocalRowTurns provides rowTurns) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            // The back swipe's preview, the same as a pushed album page's:
-            // shrinks and leans away from the edge being swiped.
-            .graphicsLayer {
-                val back = categoryBack
-                val p = if (back != null && pageCategory != null && back.key == pageCategory) back.progress.value else 0f
-                if (p > 0f) {
-                    val scale = 1f - com.music.bitchord.PAGE_BACK_SHRINK * p
-                    scaleX = scale
-                    scaleY = scale
-                    val lean = (size.width / 20f - 8.dp.toPx()).coerceAtLeast(0f) * p
-                    translationX = if (back!!.fromLeft) lean else -lean
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape((32f * p).dp)
-                    clip = true
-                }
-            }
+            .pageZoom(pageTier, pull = { categoryBack?.pull(pageCategory) ?: 0f }) { place.value }
             // Opaque while it slides, or the page under it shows through
             // the gutters. Only then: at rest the root's own fill is the
             // floor, and a second one is overdraw on every frame.
@@ -530,12 +494,6 @@ fun SettingsScreen(
     editorOverlay()
 }
 
-
-/** The length of the dim under a sliding Settings page, as the app's own push. */
-private const val SETTINGS_PUSH_MS = 300
-
-/** How far the page under a pushed Settings page dims, as the app's own push. */
-private const val SETTINGS_UNDER_ALPHA = 0.25f
 
 /**
  * The scroll state of one settings page, kept per page and restored where

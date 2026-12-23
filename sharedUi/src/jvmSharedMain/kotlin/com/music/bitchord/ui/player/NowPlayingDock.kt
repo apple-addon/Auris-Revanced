@@ -321,12 +321,14 @@ internal fun Modifier.skipSwipeGesture(
                 onDragEnd = {
                     if (ignored) return@detectHorizontalDragGestures
                     holding = false
+                    val speed = releaseVelocity(
+                        velocity = velocity.calculateVelocity().x,
+                        sinceLastMoveMs = (System.nanoTime() - lastMoveNanos) / 1_000_000L,
+                    )
+                    val thrown = com.music.bitchord.ui.motion.MotionSpec.thrown(speed, MAX_THROW_WIDTHS * size.width)
                     val direction = trackSwipeDirection(
                         total = total,
-                        velocity = releaseVelocity(
-                            velocity = velocity.calculateVelocity().x,
-                            sinceLastMoveMs = (System.nanoTime() - lastMoveNanos) / 1_000_000L,
-                        ),
+                        velocity = speed,
                         threshold = swipeThreshold,
                         flingVelocity = flingVelocity,
                     )
@@ -336,25 +338,25 @@ internal fun Modifier.skipSwipeGesture(
                         // move on.
                         controlsLocked -> {
                             if (direction != 0) onBlockedControl()
-                            motion.springBack()
+                            motion.springBack(thrown)
                         }
                         // Nowhere to go: back it comes, as for a short drag.
-                        direction == 1 && !motion.hasNext -> motion.springBack()
+                        direction == 1 && !motion.hasNext -> motion.springBack(thrown)
                         // The same two buzzes the transport glyphs give, so swiping
                         // the sleeve and tapping skip feel like one gesture with two
                         // spellings. The art leaves before the call, so it is already
                         // moving the frame the finger lifts.
                         direction == 1 -> {
                             haptics.play(Haptic.SkipNext)
-                            motion.commit(1)
+                            motion.commit(1, thrown)
                             onNext()
                         }
                         direction == -1 -> {
                             haptics.play(Haptic.SkipPrevious)
-                            motion.commit(-1)
+                            motion.commit(-1, thrown)
                             onPrevious()
                         }
-                        else -> motion.springBack()
+                        else -> motion.springBack(thrown)
                     }
                 },
                 onHorizontalDrag = { change, delta ->
@@ -381,3 +383,6 @@ internal fun Modifier.skipSwipeGesture(
  */
 internal fun creditsDockTarget(target: Rect, anchor: Offset, offset: Float): Offset =
     Offset(target.left - anchor.x, target.top - anchor.y - offset)
+
+/** The fastest a cover is thrown, in widths a second: faster than this the eye sees only that it is gone. */
+private const val MAX_THROW_WIDTHS = 12f

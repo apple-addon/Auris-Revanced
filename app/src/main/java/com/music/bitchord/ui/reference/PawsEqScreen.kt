@@ -98,6 +98,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.graphics.luminance
+import com.music.bitchord.ui.motion.popZoom
+import com.music.bitchord.ui.motion.PageZoom
+import com.music.bitchord.ui.motion.landOn
+import com.music.bitchord.ui.motion.pageZoom
 import com.music.bitchord.playback.audio.EffectsCompare
 import com.music.bitchord.ui.audio.audioText
 import kotlinx.coroutines.launch
@@ -170,14 +175,15 @@ fun PawsEqScreen(
     }
 
     FollowAppThemeForPaws()
-    // Opens and closes as a page does: slides in whole from the right edge
-    // on the app's page spring and back out the same way, rather than the
+    // Opens and closes as a page does, with the app's own zoom, rather than the
     // dialog window's own fade, which no other page of Settings used
     // (2026-12-22, user).
     val pageSlide = remember { androidx.compose.animation.core.Animatable(1f) }
     val slideScope = rememberCoroutineScope()
     val motionMode by com.music.bitchord.data.settings.AppSettings.effectiveMotionMode.collectAsState()
     val slideOn = motionMode != com.music.bitchord.data.settings.MotionMode.OFF
+    val pageTier = com.music.bitchord.ui.motion.LocalPageTier.current
+    val lightUnder = MaterialTheme.colorScheme.background.luminance() > 0.5f
     LaunchedEffect(Unit) {
         if (slideOn) {
             // The first frame makes the editor's window and nothing in it; the
@@ -186,7 +192,7 @@ fun PawsEqScreen(
             // way in, stuck, then finished (2026-12-22, user). It waits off
             // screen until they are drawn, then slides the whole way.
             androidx.compose.runtime.withFrameNanos { }
-            pageSlide.animateTo(0f, PAWS_PAGE_SPRING)
+            pageSlide.landOn(0f, PageZoom.opening(motionMode, pageTier), PageZoom.AT_REST)
         } else {
             pageSlide.snapTo(0f)
         }
@@ -199,7 +205,7 @@ fun PawsEqScreen(
         if (!leaving) {
             leaving = true
             leavingJob[0] = slideScope.launch {
-                if (slideOn) pageSlide.animateTo(1f, PAWS_PAGE_SPRING)
+                if (slideOn) pageSlide.landOn(1f, PageZoom.opening(motionMode, pageTier), PageZoom.AT_REST)
                 onClose()
             }
         } else if (!handedOn[0]) {
@@ -219,10 +225,11 @@ fun PawsEqScreen(
             val opening = rememberPawsParts(Unit, whole = !slideOn)
             val carding = page == PowerampEqPage.EQUALIZER && model.parametricMode && !locked
             LaunchedEffect(carding) { if (!carding) { tools.stopSelecting(); tools.colourFor = null } }
+            com.music.bitchord.ui.motion.PageShade(pageTier, lightUnder) { pageSlide.value - 1f }
             Box(
                 Modifier
                     .fillMaxSize()
-                    .graphicsLayer { translationX = pageSlide.value * size.width }
+                    .pageZoom(pageTier) { pageSlide.value }
                     .background(PawsColors.Page),
             ) {
             Column(
@@ -269,7 +276,7 @@ fun PawsEqScreen(
                 PawsBandOverlays(tools, model, onStateChange)
             }
             }
-            if (presetsOpen) {
+            com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { presetsOpen }) {
                 PawsPresetPopup(
                     presets = presets,
                     selectedPresetId = selectedPresetId,
@@ -1849,7 +1856,10 @@ internal fun PawsPresetPopup(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf<PowerampPresetFilter?>(null) }
-    BackHandler(onBack = onDismiss)
+    val presence = com.music.bitchord.ui.motion.LocalOverlayPresence.current
+    val pop = com.music.bitchord.ui.motion.rememberPopMotion()
+    val popTier = com.music.bitchord.ui.motion.LocalPageTier.current
+    BackHandler(enabled = presence?.leaving != true, onBack = onDismiss)
     val visible = remember(presets, query, filter) {
         val f = filter
         if (f == null) {
@@ -1867,13 +1877,13 @@ internal fun PawsPresetPopup(
     Box(
         Modifier
             .fillMaxSize()
-            .background(pawsTone(Color(0x99000000)))
             .pointerInput(Unit) { detectTapGestures { onDismiss() } },
     ) {
         Column(
             Modifier
                 .statusBarsPadding()
                 .padding(start = 12.dp, end = 12.dp, top = 70.dp, bottom = 90.dp)
+                .popZoom(popTier) { pop.value }
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
                 .then(surface)
@@ -2045,9 +2055,3 @@ private fun ColumnScope.PawsFillColumn(content: @Composable ColumnScope.() -> Un
     }
 }
 
-/** The app's page push spring (see MotionSpec.page), for the equalizer's slide in and out. */
-private val PAWS_PAGE_SPRING = androidx.compose.animation.core.spring<Float>(
-    dampingRatio = com.music.bitchord.ui.motion.MotionSpec.PageDamping,
-    stiffness = com.music.bitchord.ui.motion.MotionSpec.PageStiffness,
-    visibilityThreshold = 0.001f,
-)

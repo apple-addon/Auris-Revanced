@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.music.bitchord.ui.motion.drawerDrag
+import com.music.bitchord.ui.motion.drawerPlace
+import com.music.bitchord.ui.motion.rememberDrawerScroll
 import com.music.bitchord.ui.components.recordHeaderPicture
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -171,7 +175,6 @@ import com.music.bitchord.data.model.artworkAt
 import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.data.model.isSameTrackAs
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.ui.components.ARRIVAL_OVERSHOOT
 import com.music.bitchord.ui.components.AppleLargeTitle
 import com.music.bitchord.ui.components.artworkArrival
 import com.music.bitchord.ui.components.artworkArrivalDrawn
@@ -188,7 +191,6 @@ import com.music.bitchord.ui.components.SongRow
 import com.music.bitchord.ui.components.SearchPlayingBars
 import com.music.bitchord.ui.components.libraryGrid
 import com.music.bitchord.ui.components.lightweightLiquidGlass
-import com.music.bitchord.ui.components.rememberArrivalProgress
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.components.detailSkeleton
 import com.music.bitchord.ui.components.feedSkeleton
@@ -216,6 +218,7 @@ import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToLong
+import kotlinx.coroutines.flow.first
 
 private const val MAX_ARTIST_SONGS = 20
 private const val SONGS_PER_COLUMN = 4
@@ -1323,7 +1326,7 @@ fun DetailScreen(
                     if (arranging != null && arrangeDrag != null) arrangeRows(arranging, arrangeDrag) { row ->
                         ArrangedSongRow(row as Song, page, palette, downloadedTint)
                     } else itemsIndexed(
-                        items = if (opening) matches.take(OPENING_ROWS) else matches,
+                        items = if (opening < matches.size) matches.take(opening) else matches,
                         key = { _, entry -> "${entry.index}_${entry.value.videoId}" },
                         contentType = { _, _ -> LazyContent.SONG_ROW },
                     ) { position, entry ->
@@ -2431,7 +2434,7 @@ private fun AppleLibraryShelfCategory(
                     itemsIndexed(
                         items = when {
                             arranging != null -> items.filter(pinnedLocal)
-                            opening -> items.take(OPENING_ROWS)
+                            opening < items.size -> items.take(opening)
                             else -> items
                         },
                         key = { index, item ->
@@ -2880,7 +2883,7 @@ private fun AppleNotesPreview(title: String, text: String, ink: Color) {
             )
         }
     }
-    if (open) {
+    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { open }, { open = true }) {
         // Apple's sheet wears the app's theme: white by day, black by night.
         val sheet = LocalAppScheme.current ?: MaterialTheme.colorScheme
         androidx.compose.ui.window.Dialog(
@@ -2892,10 +2895,19 @@ private fun AppleNotesPreview(title: String, text: String, ink: Color) {
                 decorFitsSystemWindows = false,
             ),
         ) {
+            val notesView = androidx.compose.ui.platform.LocalView.current
+            androidx.compose.runtime.SideEffect {
+                (notesView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let {
+                    it.setDimAmount(0f)
+                    it.setWindowAnimations(0)
+                }
+            }
+            val sheetMotion = com.music.bitchord.ui.motion.rememberDrawerMotion()
             Box(
                 contentAlignment = Alignment.BottomCenter,
                 modifier = Modifier
                     .fillMaxSize()
+                    .drawBehind { drawRect(Color.Black, alpha = 0.4f * sheetMotion.shown()) }
                     .clickable(
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null,
@@ -2907,6 +2919,9 @@ private fun AppleNotesPreview(title: String, text: String, ink: Color) {
                         // As tall as the text, up to most of the screen: a
                         // short note left a page of white under it (2026-12-22).
                         .heightIn(max = com.music.bitchord.ui.theme.windowHeightDp() * 0.78f)
+                        .drawerPlace(sheetMotion)
+                        .nestedScroll(rememberDrawerScroll(sheetMotion) { open = false })
+                        .drawerDrag(sheetMotion) { open = false }
                         .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
                         .background(sheet.background)
                         .clickable(
@@ -3777,11 +3792,9 @@ private fun PageBackground(
     modifier: Modifier = Modifier,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    // The picture's arrival: a quarter of a second of settle when the page
-    // opens, skipped outright where the listener has asked for no motion or the
-    // device has been judged too slow to spend frames on it.
-    val reduceMotion by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val arrival = rememberArrivalProgress(page.browseId, enabled = !reduceMotion)
+    // The picture has no arrival of its own: the page grows and fades in as one
+    // piece, and a second fade in here left a grey block where the picture
+    // belongs for a quarter of a second after the text beside it.
     // Not under a canvas: a still blurred over the foot of a moving clip would
     // freeze the bottom of the video into the wrong picture.
     val softenFoot = canvas == null && !reduceDynamicBlur &&
@@ -3837,7 +3850,7 @@ private fun PageBackground(
                     onState = {
                         if (it is AsyncImagePainter.State.Success) com.music.bitchord.data.TransitionLog.note { "header preview in, from ${it.result.dataSource}" }
                     },
-                    modifier = Modifier.matchParentSize().graphicsLayer { alpha = arrival },
+                    modifier = Modifier.matchParentSize(),
                 )
             }
             if (before != null) {
@@ -3845,7 +3858,7 @@ private fun PageBackground(
                     model = before,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize().graphicsLayer { alpha = arrival },
+                    modifier = Modifier.matchParentSize(),
                 )
             }
             AsyncImage(
@@ -3853,10 +3866,7 @@ private fun PageBackground(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 // The sleeve a card's cover flies into — see ArtworkFlight — and
-                // the moment it has drawn is the moment that cover may let go of
-                // it. The arrival below is for a page opened *without* a cover in
-                // the air, where there is nothing to land; the two are never seen
-                // at once.
+                // the moment it has drawn is the moment that cover may let go of it.
                 onState = {
                     if (it is AsyncImagePainter.State.Success) {
                         artworkArrivalDrawn(page.browseId)
@@ -3866,16 +3876,7 @@ private fun PageBackground(
                 },
                 modifier = Modifier
                     .matchParentSize()
-                    .artworkArrival(page.browseId, corner = 0.dp, wash = palette.wash)
-                    // The arrival: a hair of overshoot that settles, and the
-                    // opacity with it. Drawn rather than composed, so nothing
-                    // about this is re-measured on any frame of it.
-                    .graphicsLayer {
-                        val scale = 1f + ARRIVAL_OVERSHOOT * (1f - arrival)
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = arrival
-                    },
+                    .artworkArrival(page.browseId, corner = 0.dp, wash = palette.wash),
             )
 
             // Above the still art but below the scrim, so the scrim that
@@ -3910,13 +3911,7 @@ private fun PageBackground(
                         }
                         // Rectangle keeps the edges clamped to the picture's own
                         // colour rather than fading to transparent at the foot.
-                        .blur(SOFT_FOOT_BLUR, BlurredEdgeTreatment.Rectangle)
-                        // The same arrival as the sharp copy, and the same
-                        // opacity: a softened sleeve that came up to full
-                        // strength while the picture under it was still
-                        // settling would show the join for the length of the
-                        // animation.
-                        .graphicsLayer { alpha = arrival },
+                        .blur(SOFT_FOOT_BLUR, BlurredEdgeTreatment.Rectangle),
                 )
             }
 
@@ -5118,8 +5113,8 @@ private fun List<Song>.playtime(): String? {
  * page sat on its still cover for seconds on mobile data. At the header's
  * size it uses the list rule, the same rendition the page's card prefetched
  * (see CanvasCache.prefetchOpening), and starts from those bytes when the
- * card was on screen. The full player is kept, rather than the list one,
- * for the header's scale and fade on arrival.
+ * card was on screen. The full player is kept, rather than the list one:
+ * it fades and scales with the page, a clip on a surface of its own does not.
  */
 @androidx.compose.runtime.Composable
 private fun HeaderClip(
@@ -5196,28 +5191,57 @@ internal fun headerPreview(url: String?): String? {
     return url.substring(0, size.range.first) + "/320x${(h.toInt() * 320 / width).coerceAtLeast(1)}$rest"
 }
 
-/** The rows a page draws in the frames it is only just sliding in on. */
-private const val OPENING_ROWS = 4
+/** The rows a page starts with. */
+private const val OPENING_ROWS = 2
+
+/** The longest the rest of a list waits for its page to stand still. */
+private const val OPENING_ROWS_WAIT_MS = 700L
+
+/** As many as a screen shows under a header: then the rest at once. */
+private const val OPENING_ROWS_ENOUGH = 12
 
 /**
- * True for the first frames a list has something to show.
+ * How many rows a list may draw: a few in its first frame, more in each one after, then all of them.
  *
  * Every row on the screen used to be built in the one frame the page started to
- * move in, which held that frame for 30 to 50 ms. The rows below the fourth come
- * two frames later, while the page is still almost entirely off the screen. A
- * list that opens scrolled down, as on the way back to it, gets them all at once.
+ * move in, which held that frame for 30 to 50 ms, and later all but four in the
+ * third frame (17 to 20 ms, 2026-12-23). Now no single frame carries them: the
+ * last row a screen shows is there after about six, while the page is still faint.
+ * A list that opens scrolled down, as on the way back to it, gets them all at once.
+ *
+ * The rest waits until the page stands still or is scrolled: with the whole list there, rows beyond the
+ * screen are made ready too (see `pageListState`), and that work ran into the page's own movement (S22).
  */
 @Composable
 internal fun firstFramesOf(
     ready: Boolean,
     listState: androidx.compose.foundation.lazy.LazyListState,
-): Boolean {
-    var opening by remember(ready) {
-        mutableStateOf(listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0)
+): Int {
+    var allowed by remember(ready) {
+        mutableStateOf(
+            if (listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0) OPENING_ROWS else Int.MAX_VALUE,
+        )
     }
+    val settled = remember { mutableStateOf(false) }
+    WatchPageSettled(settled)
+    // A row takes the S22 6 ms to build, and a frame of its has 11.
+    val aFrame = if (com.music.bitchord.ui.motion.LocalPageTier.current == com.music.bitchord.ui.motion.PageTier.FLAGSHIP) 2 else 1
     LaunchedEffect(ready) {
-        repeat(2) { androidx.compose.runtime.withFrameNanos { } }
-        opening = false
+        while (allowed < OPENING_ROWS_ENOUGH) {
+            androidx.compose.runtime.withFrameNanos { }
+            allowed += aFrame
+        }
+        kotlinx.coroutines.withTimeoutOrNull(OPENING_ROWS_WAIT_MS) {
+            androidx.compose.runtime.snapshotFlow { settled.value || listState.isScrollInProgress }.first { it }
+        }
+        allowed = Int.MAX_VALUE
     }
-    return opening
+    return allowed
+}
+
+/** On its own, so that a page is not composed again when it comes to rest and when it starts to leave. */
+@Composable
+private fun WatchPageSettled(into: androidx.compose.runtime.MutableState<Boolean>) {
+    val settled = com.music.bitchord.ui.LocalPageSettled.current
+    androidx.compose.runtime.SideEffect { into.value = settled }
 }

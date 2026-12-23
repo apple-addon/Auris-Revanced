@@ -29,13 +29,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.motion.popZoom
 import com.music.bitchord.ui.utils.containSheetGestures
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 
 private val POPUP_CARD_SHAPE = RoundedCornerShape(ALERT_CORNER)
-private val POPUP_SCRIM_COLOR = Color.Black.copy(alpha = 0.4f)
 private val POPUP_WIDTH = 320.dp
 private val POPUP_CONTENT_MAX_HEIGHT = 420.dp
 
@@ -44,7 +44,10 @@ private val POPUP_CONTENT_MAX_HEIGHT = 420.dp
  * [AudioPipelineDialog] was drawn in, lifted out so the Cast picker is the same
  * object rather than a second one made to look like it.
  *
- * A scrim that dismisses, a card that swallows the tap so touching it does not,
+ * It grows in and goes back out the way a page does, and leaves the player
+ * around it as it is: no shade.
+ *
+ * A tap beside it dismisses, a card that swallows the tap so touching it does not,
  * a centred title and subtitle, a scrolling body, and a full-width closing
  * action. Fixed to the player's own dark palette rather than the theme-adaptive
  * one the settings dialogs use, since everything on the player is white alphas
@@ -69,12 +72,13 @@ internal fun AudioPopupCard(
 ) {
     val tone: (Color) -> Color = { if (followTheme) com.music.bitchord.ui.reference.pawsTone(it) else it }
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val pop = com.music.bitchord.ui.motion.rememberPopMotion()
+    val tier = com.music.bitchord.ui.motion.LocalPageTier.current
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .containSheetGestures()
-            .background(POPUP_SCRIM_COLOR)
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -84,6 +88,7 @@ internal fun AudioPopupCard(
     ) {
         Column(
             modifier = Modifier
+                .popZoom(tier) { pop.value }
                 .width(POPUP_WIDTH)
                 .clip(POPUP_CARD_SHAPE)
                 .then(

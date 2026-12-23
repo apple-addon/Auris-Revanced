@@ -474,6 +474,7 @@ private fun VolumeRow(routeKey: Any) {
         )
         Spacer(Modifier.width(12.dp))
         ThinSlider(
+                motionMode = com.music.bitchord.ui.motion.rememberMotionMode(),
             value = level,
             onValueChange = {
                 dragging = true
