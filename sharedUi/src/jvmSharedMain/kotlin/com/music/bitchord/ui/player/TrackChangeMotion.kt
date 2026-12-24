@@ -142,6 +142,10 @@ internal class TrackChangeMotion(initialKey: String, private val scope: Coroutin
     var reduced = false
     /** Whether the player is open and still enough for the art to move at all. */
     var canAnimate: () -> Boolean = { true }
+    /** Whether the player can be seen at all, folded into its header or not. */
+    var onScreen: () -> Boolean = { false }
+    /** The playing track's own cover, whatever is shown. */
+    var live: () -> PlayerArtwork? = { null }
     /** Whether the new track's cover has decoded. */
     var coverLoaded: () -> Boolean = { true }
     /** Whether there is a next track for a swipe to go to. */
@@ -164,9 +168,26 @@ internal class TrackChangeMotion(initialKey: String, private val scope: Coroutin
      * and the backdrop may show there only through a picture still fading.
      */
     fun alpha(): Float {
+        if (under != null) return 1f
         val alpha = fade.value
         return if (banner) alpha * bannerCoverage(offset(), widthPx) else alpha
     }
+
+    /**
+     * The cover of the track before, whole, while the new one comes up over it. The full cover used to go
+     * out into the plain backdrop first, and for a moment the player stood there with no picture (2026-12-24).
+     */
+    var under by mutableStateOf<PlayerArtwork?>(null)
+        private set
+    /** The track [under] belongs to. */
+    var underKey: String? = null
+        private set
+    /** Where [under] stands, in pixels: where the finger left it. */
+    var underOffset = 0f
+        private set
+
+    /** How far the new cover has come up over [under]. */
+    fun over(): Float = if (under != null) fade.value else 1f
 
     /** How far along a skip the drag is, signed: past ±1 a release skips. */
     fun hint(): Float = if (dragging) dragHint.floatValue else hintSettle.value
@@ -268,10 +289,11 @@ internal class TrackChangeMotion(initialKey: String, private val scope: Coroutin
         exitDir = direction
         val exit = scope.launch {
             settle.snapTo(from)
-            if (reduced) {
-                settle.animateTo(0f, tween(REDUCED_RETURN_MS))
-            } else {
-                exitTo(direction, velocity * gain)
+            when {
+                reduced -> settle.animateTo(0f, tween(REDUCED_RETURN_MS))
+                // Held where it is: the next cover comes up over it.
+                banner -> Unit
+                else -> exitTo(direction, velocity * gain)
             }
         }
         exitJob = exit
@@ -280,7 +302,11 @@ internal class TrackChangeMotion(initialKey: String, private val scope: Coroutin
             delay(COMMIT_WAIT_MS)
             // No change came: the same song, back from the side it left by.
             exitDir = 0
-            if (!reduced) enter(fromDirection = -direction)
+            when {
+                reduced -> Unit
+                banner -> settle.animateTo(0f, spring(1f, ART_STIFFNESS))
+                else -> enter(fromDirection = -direction)
+            }
         }
     }
 
@@ -313,12 +339,15 @@ internal class TrackChangeMotion(initialKey: String, private val scope: Coroutin
         waitJob?.cancel()
         job?.cancel()
 
-        if (!canAnimate() || dragging) {
+        val moves = canAnimate()
+        val dissolves = !dragging && (if (moves) banner || reduced else onScreen())
+        if ((!moves || dragging) && !dissolves) {
             // Nothing to watch: closed, collapsed, or under the finger. The
             // cover just changes; a drag in progress carries on with it.
             exitJob?.cancel()
             exitDir = 0
             shownKey = key
+            under = null
             if (!dragging) scope.launch { snapRest() }
             return
         }
@@ -326,17 +355,12 @@ internal class TrackChangeMotion(initialKey: String, private val scope: Coroutin
         val exiting = exitJob?.takeIf { exitDir != 0 }
         exitDir = 0
         job = scope.launch {
-            if (reduced) {
-                // A dip through the backdrop rather than a slide: one picture
-                // at a time, nothing moving sideways.
+            if (dissolves) {
                 exiting?.join()
-                settle.snapTo(0f)
-                fade.animateTo(0f, tween(REDUCED_FADE_MS, easing = LinearEasing))
-                shownKey = key
-                awaitCover()
-                fade.animateTo(1f, tween(REDUCED_FADE_MS, easing = LinearEasing))
+                dissolve(key, if (moves && !reduced) direction * widthPx * BANNER_ENTER_FRACTION else 0f)
                 return@launch
             }
+            under = null
             if (exiting != null) exiting.join() else exitTo(direction)
             shownKey = key
             awaitCover()
@@ -344,15 +368,38 @@ internal class TrackChangeMotion(initialKey: String, private val scope: Coroutin
         }
     }
 
+    /** The new cover comes up over the old one, from [start] pixels aside; nothing of the screen is ever bare. */
+    private suspend fun dissolve(key: String, start: Float) {
+        // Skipped again before the last one was half there: what is seen is still the one before it.
+        val stays = under != null && fade.value < 0.5f
+        val old = if (stays) under else lastShown
+        val next = live()
+        if (old == null || next === old) {
+            // Nothing to come up over, or two songs of one album: the picture stays as it is.
+            shownKey = key
+            under = null
+            fade.snapTo(1f)
+            settle.animateTo(0f, spring(1f, ART_STIFFNESS))
+            return
+        }
+        if (!stays) {
+            underKey = shownKey
+            underOffset = settle.value
+        }
+        fade.snapTo(0f)
+        settle.snapTo(start)
+        under = old
+        shownKey = key
+        awaitCover(DISSOLVE_WAIT_MS)
+        coroutineScope {
+            launch { fade.animateTo(1f, tween(DISSOLVE_MS, easing = LinearEasing)) }
+            settle.animateTo(0f, spring(1f, ART_STIFFNESS))
+        }
+        under = null
+    }
+
     private suspend fun exitTo(direction: Int, thrown: Float? = null) {
-        if (banner) {
-            val target = -direction * widthPx * BANNER_EXIT_FRACTION
-            // Children of the caller, so cancelling the change stops both.
-            coroutineScope {
-                launch { fade.animateTo(0f, tween(EXIT_MS, easing = FastOutLinearInEasing)) }
-                settle.animateTo(target, tween(EXIT_MS, easing = FastOutLinearInEasing))
-            }
-        } else if (thrown != null) {
+        if (thrown != null) {
             val target = -direction * widthPx
             settle.landOn(
                 target = target,
@@ -367,7 +414,7 @@ internal class TrackChangeMotion(initialKey: String, private val scope: Coroutin
 
     /** In from the side [fromDirection] points away from: the next cover from the right. */
     private suspend fun enter(fromDirection: Int) {
-        val start = fromDirection * widthPx * (if (banner) BANNER_EXIT_FRACTION else ENTER_FRACTION)
+        val start = fromDirection * widthPx * ENTER_FRACTION
         settle.snapTo(start)
         fade.snapTo(0f)
         coroutineScope {
@@ -377,11 +424,12 @@ internal class TrackChangeMotion(initialKey: String, private val scope: Coroutin
     }
 
     /** Until the new cover is ready to be seen, or long enough that the placeholder will do. */
-    private suspend fun awaitCover() {
-        withTimeoutOrNull(COVER_WAIT_MS) { snapshotFlow { coverLoaded() }.first { it } }
+    private suspend fun awaitCover(longest: Long = COVER_WAIT_MS) {
+        withTimeoutOrNull(longest) { snapshotFlow { coverLoaded() }.first { it } }
     }
 
     private suspend fun snapRest() {
+        under = null
         settle.snapTo(0f)
         fade.snapTo(1f)
     }
@@ -391,6 +439,7 @@ internal class TrackChangeMotion(initialKey: String, private val scope: Coroutin
         waitJob?.cancel()
         exitJob?.cancel()
         exitDir = 0
+        under = null
         if (fade.value < 1f || shownKey != lastKey) {
             shownKey = lastKey
             scope.launch { fade.snapTo(1f) }
@@ -416,8 +465,10 @@ internal const val REDUCED_FOLLOW = 0.35f
 internal const val BANNER_ZOOM = 1.04f
 /** How much of the finger's travel the banner's picture takes. */
 internal const val BANNER_FOLLOW = 0.15f
-/** How far the banner's picture travels as it fades out, and comes in from. */
+/** The farthest a banner picture may stand from its place: see [bannerCoverage]. */
 internal const val BANNER_EXIT_FRACTION = 0.12f
+/** How far to its side the next banner picture starts as it comes up over the last. */
+internal const val BANNER_ENTER_FRACTION = 0.05f
 /** Where the card comes in from, as a share of the window: about 0.4 of the card. */
 internal const val ENTER_FRACTION = 0.35f
 
@@ -432,6 +483,10 @@ internal const val COMMIT_WAIT_MS = 500L
 /** How long the new cover is waited for before coming in on the placeholder. */
 internal const val COVER_WAIT_MS = 300L
 
+/** How long the old cover stays for a new one that is still on its way. */
+internal const val DISSOLVE_WAIT_MS = 900L
+private const val DISSOLVE_MS = 220
+
 private const val EXIT_MS = 180
 
 /** A thrown cover counts as gone from here on, as a share of the width: what is left of it is in the page's margin. */
@@ -439,8 +494,5 @@ private const val GONE_AT = 0.9f
 private const val ENTER_FADE_MS = 160
 private const val HINT_FADE_MS = 150
 private const val REDUCED_RETURN_MS = 150
-/** Each half of Reduce animation's dip: out, then the new cover in. */
-private const val REDUCED_FADE_MS = 110
 private const val ENTER_DAMPING = 0.85f
-private const val SPRING_BACK_DAMPING = 0.75f
 private const val ART_STIFFNESS = 400f

@@ -48,6 +48,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -2058,6 +2059,8 @@ object AppSettings {
         // offline so a working network always clears the banner.
         networkScope.launch {
             while (isActive) {
+                // Asleep while there is a network: this used to wake the phone every two seconds, always.
+                streamingAvailableFlow.first { !it }
                 delay(2_000)
                 if (!streamingAvailableFlow.value) refresh()
             }
@@ -3033,11 +3036,6 @@ object AppSettings {
         val clamped = value.coerceIn(MIN_CONCURRENT_DOWNLOADS, MAX_CONCURRENT_DOWNLOADS)
         concurrentDownloads.value = clamped
         prefs.edit().putInt(KEY_CONCURRENT_DOWNLOADS, clamped).apply()
-    }
-
-    fun setPreferUsbDac(value: Boolean) {
-        preferUsbDac.value = value
-        prefs.edit().putBoolean(KEY_PREFER_USB_DAC, value).apply()
     }
 
     fun setExportDownloads(value: Boolean) {

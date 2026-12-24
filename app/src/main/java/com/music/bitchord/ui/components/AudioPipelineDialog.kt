@@ -3,7 +3,6 @@ package com.music.bitchord.ui.components
 import com.music.bitchord.ui.reference.FollowAppThemeForPaws
 import com.music.bitchord.ui.reference.pawsTone
 import android.media.AudioFormat
-import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing

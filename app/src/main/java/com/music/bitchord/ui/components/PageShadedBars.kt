@@ -27,10 +27,9 @@ val LocalBarPageFill = compositionLocalOf { Color.Unspecified }
  */
 @Composable
 fun PageShadedBars(fill: () -> Color?, content: @Composable () -> Unit) {
-    // The bars turn with the page, not ahead of it: at the first frame of a
-    // slide the old page is still the whole screen, and it stood under the new
-    // page's bars. The rebuild also no longer lands on the slide's first and
-    // heaviest frame.
+    // The bars turn with the page, not ahead of it: at the first frame the old
+    // page is still the whole screen, and it stood under the new page's bars.
+    // The rebuild also no longer lands on the movement's first and heaviest frame.
     val wanted = fill() ?: Color.Unspecified
     var page by remember { androidx.compose.runtime.mutableStateOf(wanted) }
     androidx.compose.runtime.LaunchedEffect(wanted) {
@@ -68,8 +67,8 @@ fun PageShadedBars(fill: () -> Color?, content: @Composable () -> Unit) {
     }
 }
 
-/** About when a page sliding in or out covers half the screen. */
-private const val BARS_TURN_MS = 110L
+/** When the old page has gone and the new one is coming up (`PageFade`). At 110 ms the bars kept the old colour over a new page. */
+private const val BARS_TURN_MS = 45L
 
 private fun barName(fill: Color): String =
     if (fill.isSpecified) com.music.bitchord.data.TransitionLog.hex(fill.toArgb()) else "the app's own colour"

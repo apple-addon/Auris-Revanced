@@ -14,7 +14,6 @@ import com.music.bitchord.ui.motion.resolvePageTier
 import com.music.bitchord.ui.components.PageHold
 import com.music.bitchord.ui.components.held
 import com.music.bitchord.ui.components.holdOnTouch
-import androidx.compose.animation.core.animateFloat
 import com.music.bitchord.ui.screens.tvCatalogueShelves
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.res.vectorResource
@@ -45,15 +44,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -110,7 +102,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -326,8 +317,6 @@ import com.music.bitchord.ui.player.PlayerPlatform
 import com.music.bitchord.ui.player.PlayerSheetMotion
 import com.music.bitchord.ui.player.PlayerPanelHost
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.offset
 import com.music.bitchord.ui.components.MiniPlayerPull
@@ -356,7 +345,6 @@ import com.music.bitchord.ui.theme.BitChordTheme
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.ui.theme.withAppleArtistPage
 import com.music.bitchord.ui.theme.withApplePageBackground
-import com.music.bitchord.ui.motion.AppMotion
 import com.music.bitchord.ui.motion.LocalDecorativeMotionEnabled
 import com.music.bitchord.ui.LocalPageAnimationActive
 import com.music.bitchord.ui.observeScrollActivity
@@ -3118,9 +3106,13 @@ private fun BitChordApp(
             .takeIf { applePagePalette },
         keyColors = detailApple?.keyColors().takeIf { applePagePalette },
     )
+    val detailCover = com.music.bitchord.ui.theme.rememberArtistCoverColour(
+        detail?.browseId, detail?.thumbnailUrl,
+        wanted = applePagePalette && detail?.type == BrowseType.ARTIST && detail.appleCatalogue && detailApple?.keyColors() == null,
+    )
     val detailPalette = if (applePagePalette) {
         detailBasePalette.withApplePageBackground(detail?.pageBackgroundColor, detail?.artworkBgColor, darkTheme, detail?.artworkTextColor)
-            .withAppleArtistPage(detailApple?.keyColors()?.background)
+            .withAppleArtistPage(detailApple?.keyColors()?.background ?: detailCover)
     } else {
         detailBasePalette
     }
@@ -4626,7 +4618,11 @@ private fun BitChordApp(
                     motionMode = motionMode,
                 )
                 if (tabsPresent) {
-                    PageShade(pageTier, light = MaterialTheme.colorScheme.background.luminance() > 0.5f) {
+                    PageShade(
+                        pageTier,
+                        light = MaterialTheme.colorScheme.background.luminance() > 0.5f,
+                        uncovered = pageBack::uncovers,
+                    ) {
                         keptTabs.place?.value ?: 0f
                     }
                 }
@@ -4721,7 +4717,7 @@ private fun BitChordApp(
                             RootPage(key = key, inputs = shownInputs)
                         }
                         }
-                        PageShade(pageTier, light = pageFill.luminance() > 0.5f) { place.value }
+                        PageShade(pageTier, light = pageFill.luminance() > 0.5f, uncovered = pageBack::uncovers) { place.value }
                     }
                 }
                 }
@@ -4931,17 +4927,25 @@ private fun BitChordApp(
                         // Search owns one page field below the large page title.
                         // The top bar carries no second field.
                         accessory = null,
+                        actionsShown = {
+                            // Apple's rooms have a back button and nothing else, and so do
+                            // Settings. While Apple's search is open its field takes the top
+                            // of the page. Asked here, so that a typed letter reaches these
+                            // buttons and nothing around them.
+                            val room = detail != null && (
+                                com.music.bitchord.ui.screens.isAppleRoomGrid(detail) ||
+                                    com.music.bitchord.ui.screens.isAppleEditorialRoom(detail)
+                                )
+                            val typed by viewModel.query.collectAsStateWithLifecycle()
+                            val searching = searchPageAtTop && (nav.searchPageActive || typed.isNotEmpty())
+                            com.music.bitchord.ui.components.Arranging.session != null || nav.showListenTogether ||
+                                !room && !nav.showSettings && !nav.showAccounts && !searching
+                        },
                         actions = {
-                            // Apple's rooms have a back button and nothing else.
-                            if (detail != null && (
-                                    com.music.bitchord.ui.screens.isAppleRoomGrid(detail) ||
-                                        com.music.bitchord.ui.screens.isAppleEditorialRoom(detail)
-                                    )
-                            ) return@FrostedTopBar
                             // This is intentionally scoped to Listen together: the
                             // round-trip time is meaningful while coordinating a
                             // party, but would be noise in the rest of the app.
-                            if (nav.showListenTogether) {
+                            com.music.bitchord.ui.components.TopBarSlot(nav.showListenTogether) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.padding(horizontal = 8.dp),
@@ -4999,8 +5003,9 @@ private fun BitChordApp(
                             }
                             // Only worth surfacing where there's room for it and it won't
                             // be mistaken for a per-page action — Home, at rest.
-                            if (!nav.showSettings && !nav.showAccounts && !nav.showSources && !nav.showListenTogether &&
-                                detail == null && nav.selectedTab == TAB_HOME
+                            com.music.bitchord.ui.components.TopBarSlot(
+                                updateNotice != null && !nav.showSettings && !nav.showAccounts && !nav.showSources &&
+                                    !nav.showListenTogether && detail == null && nav.selectedTab == TAB_HOME,
                             ) {
                                 updateNotice?.let { update ->
                                     IconButton(onClick = { sheets.showUpdateDialog = true }) {
@@ -5018,39 +5023,97 @@ private fun BitChordApp(
                                 }
                             }
                             val arranging = com.music.bitchord.ui.components.Arranging.session != null
-                            if (arranging) com.music.bitchord.ui.components.ArrangeTopBarButtons()
-                            if (!arranging && !nav.showSettings && !nav.showAccounts) {
-                                // Left of the account photo, and only on Library itself:
-                                // a history is a record of what was played, which reads
-                                // as that tab's business rather than every tab's.
-                                if (!sheets.showHistory && !nav.showReplay && !sheets.showDiscord && sheets.libraryShowAll == null &&
-                                    detail == null && nav.selectedTab == TAB_LIBRARY
+                            com.music.bitchord.ui.components.TopBarSlot(arranging) {
+                                Row { com.music.bitchord.ui.components.ArrangeTopBarButtons() }
+                            }
+                            // The pages' own, which Settings has none of.
+                            val ofPages = !arranging && !nav.showSettings && !nav.showAccounts
+                            // Left of the account photo, and only on Library itself:
+                            // a history is a record of what was played, which reads
+                            // as that tab's business rather than every tab's.
+                            com.music.bitchord.ui.components.TopBarSlot(
+                                ofPages && !sheets.showHistory && !nav.showReplay && !sheets.showDiscord &&
+                                    sheets.libraryShowAll == null && detail == null && nav.selectedTab == TAB_LIBRARY,
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        sheets.showHistory = true
+                                        viewModel.loadHistory()
+                                    },
                                 ) {
-                                    IconButton(
-                                        onClick = {
-                                            sheets.showHistory = true
-                                            viewModel.loadHistory()
-                                        },
-                                    ) {
+                                    Icon(
+                                        Icons.Rounded.History,
+                                        contentDescription = stringResource(R.string.listening_history),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                            // Left of the account photo, and only on a Library
+                            // "Show all" grid — the same control the Downloads
+                            // folder offers (see `LocalSearchField`), adapted to
+                            // the one thing a playlist or album card carries: a
+                            // title.
+                            com.music.bitchord.ui.components.TopBarSlot(ofPages && sheets.libraryShowAll != null && detail == null) {
+                                com.music.bitchord.ui.components.MenuAnchor(
+                                    LibrarySort.entries.map { option ->
+                                        com.music.bitchord.ui.components.AnchoredMenu.Option(
+                                            label = option.localizedLabel(),
+                                            selected = option == librarySort,
+                                        ) { AppSettings.setLibrarySort(option) }
+                                    },
+                                ) { open ->
+                                    IconButton(onClick = open) {
                                         Icon(
-                                            Icons.Rounded.History,
-                                            contentDescription = stringResource(R.string.listening_history),
+                                            Icons.Rounded.Sort,
+                                            contentDescription = stringResource(R.string.sort_library),
                                             tint = MaterialTheme.colorScheme.onSurface,
                                         )
                                     }
                                 }
-                                // Left of the account photo, and only on a Library
-                                // "Show all" grid — the same control the Downloads
-                                // folder offers (see `LocalSearchField`), adapted to
-                                // the one thing a playlist or album card carries: a
-                                // title.
-                                if (sheets.libraryShowAll != null && detail == null) {
+                            }
+                            // Left of the account photo, and only on an album or
+                            // playlist page — an artist page has no single track
+                            // list to reorder, and the device folders already
+                            // carry this same control themselves (see
+                            // `LocalSearchField`).
+                            val appleNonSongCategory = detail?.browseId?.startsWith("apple:library:") == true &&
+                                detail.browseId != "apple:library:songs"
+                            // Genre and curator pages are shelves, not a track
+                            // list; Apple shows only its ⋮ there.
+                            val appleEditorialPage = detail?.browseId?.let { id ->
+                                id.startsWith(com.music.bitchord.data.apple.AppleSources.GENRE_PREFIX) ||
+                                    id.startsWith(com.music.bitchord.data.apple.AppleSources.CURATOR_PREFIX)
+                            } == true || detail?.editorialDestination != null
+                            // A library category (Playlists, Albums, …): Apple
+                            // keeps its sort up here, beside ⋮, and Playlists
+                            // has a "new playlist" button before it.
+                            // The one shown last, for as long as its button takes to go.
+                            val lastCategory = remember { arrayOf("" to 0L) }
+                            if (detail != null && appleNonSongCategory) {
+                                lastCategory[0] = detail.browseId.removePrefix("apple:library:") to detail.requestId
+                            }
+                            val inCategory = ofPages && detail != null && appleNonSongCategory
+                            val (categoryCollection, categoryRequest) = lastCategory[0]
+                            com.music.bitchord.ui.components.TopBarSlot(inCategory && categoryCollection == "playlists") {
+                                    IconButton(onClick = { sheets.newApplePlaylistOpen = true }) {
+                                        Icon(
+                                            Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                            contentDescription = stringResource(R.string.new_playlist),
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                }
+                            val categorySorts = com.music.bitchord.ui.screens.appleLibrarySortOptions(categoryCollection)
+                            com.music.bitchord.ui.components.TopBarSlot(inCategory && categorySorts.isNotEmpty()) {
+                                    val chosen = com.music.bitchord.ui.screens.AppleLibrarySortState.of(categoryRequest, categoryCollection)
                                     com.music.bitchord.ui.components.MenuAnchor(
-                                        LibrarySort.entries.map { option ->
+                                        categorySorts.map { option ->
                                             com.music.bitchord.ui.components.AnchoredMenu.Option(
-                                                label = option.localizedLabel(),
-                                                selected = option == librarySort,
-                                            ) { AppSettings.setLibrarySort(option) }
+                                                label = com.music.bitchord.ui.screens.appleLibrarySortLabel(option),
+                                                selected = option == chosen,
+                                            ) {
+                                                com.music.bitchord.ui.screens.AppleLibrarySortState.byRequest[categoryRequest] = option
+                                            }
                                         },
                                     ) { open ->
                                         IconButton(onClick = open) {
@@ -5062,87 +5125,34 @@ private fun BitChordApp(
                                         }
                                     }
                                 }
-                                // Left of the account photo, and only on an album or
-                                // playlist page — an artist page has no single track
-                                // list to reorder, and the device folders already
-                                // carry this same control themselves (see
-                                // `LocalSearchField`).
-                                val appleNonSongCategory = detail?.browseId?.startsWith("apple:library:") == true &&
-                                    detail.browseId != "apple:library:songs"
-                                // Genre and curator pages are shelves, not a track
-                                // list; Apple shows only its ⋮ there.
-                                val appleEditorialPage = detail?.browseId?.let { id ->
-                                    id.startsWith(com.music.bitchord.data.apple.AppleSources.GENRE_PREFIX) ||
-                                        id.startsWith(com.music.bitchord.data.apple.AppleSources.CURATOR_PREFIX)
-                                } == true || detail?.editorialDestination != null
-                                // A library category (Playlists, Albums, …): Apple
-                                // keeps its sort up here, beside ⋮, and Playlists
-                                // has a "new playlist" button before it.
-                                if (detail != null && appleNonSongCategory) {
-                                    val categoryCollection = detail.browseId.removePrefix("apple:library:")
-                                    if (categoryCollection == "playlists") {
-                                        IconButton(onClick = { sheets.newApplePlaylistOpen = true }) {
-                                            Icon(
-                                                Icons.AutoMirrored.Rounded.PlaylistAdd,
-                                                contentDescription = stringResource(R.string.new_playlist),
-                                                tint = MaterialTheme.colorScheme.onSurface,
-                                            )
-                                        }
-                                    }
-                                    val categorySorts = com.music.bitchord.ui.screens.appleLibrarySortOptions(categoryCollection)
-                                    if (categorySorts.isNotEmpty()) {
-                                        val chosen = com.music.bitchord.ui.screens.AppleLibrarySortState.of(detail.requestId, categoryCollection)
-                                        com.music.bitchord.ui.components.MenuAnchor(
-                                            categorySorts.map { option ->
-                                                com.music.bitchord.ui.components.AnchoredMenu.Option(
-                                                    label = com.music.bitchord.ui.screens.appleLibrarySortLabel(option),
-                                                    selected = option == chosen,
-                                                ) {
-                                                    com.music.bitchord.ui.screens.AppleLibrarySortState.byRequest[detail.requestId] = option
-                                                }
-                                            },
-                                        ) { open ->
-                                            IconButton(onClick = open) {
-                                                Icon(
-                                                    Icons.Rounded.Sort,
-                                                    contentDescription = stringResource(R.string.sort_library),
-                                                    tint = MaterialTheme.colorScheme.onSurface,
-                                                )
-                                            }
-                                        }
-                                    }
+                            com.music.bitchord.ui.components.TopBarSlot(
+                                ofPages && detail != null && !isLocalDetail && detail.type != BrowseType.ARTIST &&
+                                    !appleNonSongCategory && !appleEditorialPage,
+                            ) {
+                                // The menu itself is [FrostedSortMenu], composed
+                                // with the app's other frosted overlays further
+                                // down — in the main hierarchy, where the haze
+                                // can see the content it blurs.
+                                IconButton(onClick = { sheets.songSortMenuOpen = true }) {
+                                    Icon(
+                                        Icons.Rounded.Sort,
+                                        contentDescription = stringResource(R.string.sort_songs),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
                                 }
-                                if (detail != null && !isLocalDetail && detail.type != BrowseType.ARTIST &&
-                                    !appleNonSongCategory && !appleEditorialPage
-                                ) {
-                                    // The menu itself is [FrostedSortMenu], composed
-                                    // with the app's other frosted overlays further
-                                    // down — in the main hierarchy, where the haze
-                                    // can see the content it blurs.
-                                    IconButton(onClick = { sheets.songSortMenuOpen = true }) {
-                                        Icon(
-                                            Icons.Rounded.Sort,
-                                            contentDescription = stringResource(R.string.sort_songs),
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    }
-                                }
-                                // Left of the account photo, and only there while
-                                // there is a batch to report on — see
-                                // [TopBarDownloadButton], which decides that for
-                                // itself rather than being told.
-                                UnlessSearching(
-                                    query = viewModel.query,
-                                    searchPage = searchPageAtTop,
-                                    opened = nav.searchPageActive,
-                                ) {
+                            }
+                            // Left of the account photo, and only there while
+                            // there is a batch to report on — see
+                            // [TopBarDownloadButton], which decides that for
+                            // itself rather than being told.
+                            com.music.bitchord.ui.components.TopBarSlot(ofPages) {
                                 TopBarDownloadButton(onClick = { sheets.showDownloadManager = true })
-                                // Gone with the page it belongs to: the leaving page
-                                // offers its menu until its slide is over, and the dots
-                                // stood beside the next page's buttons until then.
-                                if (detail != null && !appleNonSongCategory) {
-                                    com.music.bitchord.ui.components.TopBarPageMenuButton()
-                                }
+                            }
+                            // Gone with the page it belongs to: the leaving page
+                            // offers its menu until its slide is over, and the dots
+                            // stood beside the next page's buttons until then.
+                            com.music.bitchord.ui.components.TopBarPageMenuButton(ofPages && detail != null && !appleNonSongCategory)
+                            com.music.bitchord.ui.components.TopBarSlot(ofPages) {
                                 TopBarAccountButton(
                                     account = accountState.value,
                                     onOpen = {
@@ -5151,7 +5161,6 @@ private fun BitChordApp(
                                         nav.showSettings = true
                                     },
                                 )
-                                }
                             }
                         },
                     )
@@ -5458,7 +5467,7 @@ private fun BitChordApp(
             replay.summary?.takeUnless { it.isEmpty }?.let { summary ->
                 val storyPlace = com.music.bitchord.ui.motion.rememberPopMotion()
                 val storyPresence = com.music.bitchord.ui.motion.LocalOverlayPresence.current
-                Box(Modifier.fillMaxSize().pageZoom(LocalPageTier.current, leaving = { storyPresence?.leaving == true }) { storyPlace.value }) {
+                Box(Modifier.fillMaxSize().pageZoom(LocalPageTier.current, leaving = { storyPresence?.leaving == true }, floor = androidx.compose.ui.graphics.Color.Black) { storyPlace.value }) {
                 ReplayStories(
                     summary = summary,
                     start = start,
@@ -6065,11 +6074,14 @@ private fun RootPage(
                     // header stay (2026-12-22, user). It was a full-screen
                     // window of its own with its own bar, search and close.
                     Box(Modifier.fillMaxSize()) {
-                        PageShade(hubTier, light = MaterialTheme.colorScheme.background.luminance() > 0.5f) { hubPlace.value - 1f }
                         Surface(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .pageZoom(hubTier, leaving = { hubSub == null }) { hubPlace.value }
+                                .pageZoom(
+                                    hubTier,
+                                    leaving = { hubSub == null },
+                                    floor = MaterialTheme.colorScheme.background,
+                                ) { hubPlace.value }
                                 .ignoresEarlyTaps { hubPlace.value },
                             color = MaterialTheme.colorScheme.background,
                         ) {
@@ -9748,15 +9760,16 @@ internal class TabPlace {
 
     /** How far to the side it stands when gone, as a share of the width. */
     private var reach = TAB_COMES_FROM
-    private var gain = TAB_COMES_GAIN
+    private var fade = com.music.bitchord.ui.motion.PageFade()
 
     val value: Float get() = at.value
     val visible: Boolean get() = kotlin.math.abs(at.value) < 1f
     fun shift(width: Float): Float = at.value * reach * width
-    fun strength(): Float = (gain * (1f - kotlin.math.abs(at.value))).coerceIn(0f, 1f)
+    fun strength(): Float = fade.strength(at.value)
 
     fun jump(to: Float) {
         at = androidx.compose.animation.core.Animatable(to)
+        fade = com.music.bitchord.ui.motion.PageFade()
     }
 
     /** About to come in from [side], or already on its way: then from where it is. */
@@ -9764,16 +9777,12 @@ internal class TabPlace {
         if (visible) return
         jump(side)
         reach = TAB_COMES_FROM
-        gain = TAB_COMES_GAIN
     }
 
     /** About to leave towards [side]; says where that is. One that had not arrived goes back the way it came. */
     fun leave(side: Float): Float {
         val now = at.value
-        if (now == 0f) {
-            reach = TAB_GOES_TO
-            gain = 1f
-        }
+        if (now == 0f) reach = TAB_GOES_TO
         return if (now > 0f) 1f else if (now < 0f) -1f else side
     }
 
@@ -9782,7 +9791,6 @@ internal class TabPlace {
 
 private const val TAB_COMES_FROM = 1f / 8f
 private const val TAB_GOES_TO = 1f / 10f
-private const val TAB_COMES_GAIN = 1.35f
 
 /**
  * Every tab visited so far, kept composed. Rebuilding a tab on each switch was
@@ -10334,22 +10342,6 @@ private fun ProviderSignInPage(
             ) { Text("Sign in to $name") }
         }
     }
-}
-
-/**
- * The bar's own buttons, gone while Apple's search is open: the field takes
- * the top of the page then, as in Apple's app. Its own composable so a typed
- * letter recomposes these buttons and nothing around them.
- */
-@Composable
-private fun UnlessSearching(
-    query: kotlinx.coroutines.flow.StateFlow<String>,
-    searchPage: Boolean,
-    opened: Boolean,
-    content: @Composable () -> Unit,
-) {
-    val typed by query.collectAsStateWithLifecycle()
-    if (!(searchPage && (opened || typed.isNotEmpty()))) content()
 }
 
 /** Whether Settings or another full page is drawn over the tabs. */

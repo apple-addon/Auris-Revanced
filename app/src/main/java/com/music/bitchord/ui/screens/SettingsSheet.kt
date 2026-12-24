@@ -3,7 +3,6 @@ package com.music.bitchord.ui.screens
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.togetherWith
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -67,7 +66,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -322,7 +320,8 @@ fun SettingsScreen(
         whole = searchActive || scrollState.value > 0 ||
             motionMode == com.music.bitchord.data.settings.MotionMode.OFF,
     )
-    PageShade(pageTier, light = pageFill.luminance() > 0.5f, Modifier.zIndex(1f)) { place.value }
+    val uncovered = { categoryBack?.uncovers() == true }
+    PageShade(pageTier, light = pageFill.luminance() > 0.5f, Modifier.zIndex(1f), uncovered) { place.value }
     androidx.compose.runtime.CompositionLocalProvider(LocalRowTurns provides rowTurns) {
     Column(
         modifier = Modifier
@@ -330,6 +329,7 @@ fun SettingsScreen(
             .pageZoom(
                 pageTier,
                 pull = { categoryBack?.pull(pageCategory) ?: 0f },
+                uncovered = uncovered,
                 leaving = { pageTransition.targetState != androidx.compose.animation.EnterExitState.Visible },
             ) { place.value }
             .ignoresEarlyTaps { place.value }

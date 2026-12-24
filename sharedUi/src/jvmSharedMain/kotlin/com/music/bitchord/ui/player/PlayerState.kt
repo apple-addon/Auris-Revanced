@@ -307,6 +307,34 @@ internal fun rememberPlayerArtwork(remoteArt: String?, artPx: Int): PlayerArtwor
 }
 
 /**
+ * Has the covers and backgrounds of the songs either side of this one ready while the player is open, so
+ * that a skip has them at once. The new cover used to be asked for only when its song had started, and the
+ * background followed the skip two seconds behind it (2026-12-24). After this song's own cover, one at a
+ * time and at the size the player draws: a few hundred KB each, once.
+ */
+@Composable
+internal fun NeighbourCovers(next: Song?, previous: Song?, artPx: Int, own: PlayerArtwork, atRest: () -> Boolean) {
+    val context = LocalPlatformContext.current
+    val day = appleBackdropIsDay()
+    val urls = listOf(rememberRemoteArtworkUrl(next), rememberRemoteArtworkUrl(previous)).filterNotNull()
+        .filter { it.artworkAt(artPx) != own.url }.distinct()
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(urls, artPx, own, day) {
+        if (urls.isEmpty()) return@LaunchedEffect
+        snapshotFlow { own.loaded && atRest() }.first { it }
+        delay(NEIGHBOUR_COVERS_AFTER_MS)
+        // Nobody sees a skip on a dark screen: then they wait for it to come back.
+        lifecycle.currentStateFlow.first { it.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) }
+        urls.forEach { url ->
+            fullArtworkBlur(context, url, MINI_ART_PX, day)
+            coil3.SingletonImageLoader.get(context).execute(PlayerArtwork(url.artworkAt(artPx), context, artPx).request)
+        }
+    }
+}
+
+private const val NEIGHBOUR_COVERS_AFTER_MS = 900L
+
+/**
  * The seek bar's own state: a drag in progress, and where the handle was
  * dropped until the player's position catches up with it.
  */

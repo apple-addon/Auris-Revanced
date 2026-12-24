@@ -37,9 +37,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -106,6 +112,11 @@ internal fun FoldingTabGroup(
     height: Dp,
     modifier: Modifier = Modifier,
     indicatorVisible: Boolean = true,
+    /**
+     * The selected tab stands under a raised lens of clear glass all the time, as it does while a finger
+     * holds it, instead of on a flat patch ("Glass" in Appearance, 2026-12-24, user).
+     */
+    raised: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val isLightTheme = !glassUsesDarkAppearance()
@@ -141,7 +152,7 @@ internal fun FoldingTabGroup(
                 valueRange = 0f..(tabsCount - 1).coerceAtLeast(0).toFloat(),
                 visibilityThreshold = 0.001f,
                 initialScale = 1f,
-                pressedScale = 78f / 56f,
+                pressedScale = RAISED_SCALE,
                 onDragStarted = {},
                 onDragStopped = {
                     val targetIndex = targetValue.fastRoundToInt().fastCoerceIn(0, tabsCount - 1)
@@ -172,9 +183,30 @@ internal fun FoldingTabGroup(
                 }
         }
 
+        val rest by animateFloatAsState(
+            targetValue = if (raised) 1f else 0f,
+            animationSpec = tween(260),
+            label = "raisedSlot",
+        )
+        // How far the slot is out of the bar: by the finger, or for good.
+        val lift: () -> Float = remember(dampedDragAnimation) { { maxOf(dampedDragAnimation.pressProgress, rest) } }
+        // Its size: a finger on one that stands out already still makes it swell a little.
+        val grown: (Float) -> Float = remember(dampedDragAnimation) {
+            { pressed -> maxOf(pressed, lerp(1f, RAISED_SCALE, rest)) * (1f + 0.05f * rest * dampedDragAnimation.pressProgress) }
+        }
+
+        // The slot's size against its place in the bar, a little drawn out along its way.
+        val slotScaleX: () -> Float = remember(dampedDragAnimation, grown) {
+            { grown(dampedDragAnimation.scaleX) / (1f - (dampedDragAnimation.velocity / 10f * 0.75f).fastCoerceIn(-0.2f, 0.2f)) }
+        }
+        val slotScaleY: () -> Float = remember(dampedDragAnimation, grown) {
+            { grown(dampedDragAnimation.scaleY) * (1f - (dampedDragAnimation.velocity / 10f * 0.25f).fastCoerceIn(-0.2f, 0.2f)) }
+        }
+
         val interactiveHighlight = remember(animationScope) {
             InteractiveHighlight(
                 animationScope = animationScope,
+                atRest = { rest },
                 position = { size, _ ->
                     Offset(
                         if (isLtr) (dampedDragAnimation.value + 0.5f) * tabWidth() + panelOffset
@@ -192,6 +224,26 @@ internal fun FoldingTabGroup(
                 .then(interactiveHighlight.modifier)
                 .height(height)
                 .fillMaxWidth()
+                .drawWithCache {
+                    val slot = Path()
+                    onDrawWithContent {
+                        if (lift() <= 0f) return@onDrawWithContent drawContent()
+                        // Under the raised slot the bar draws no tab of its own: the slot shows the tab itself,
+                        // larger, and over a dark page the one below was read through it as a second label.
+                        val across = 4.dp.toPx() + (dampedDragAnimation.value + 0.5f) * tabWidth()
+                        val halfWidth = tabWidth() * slotScaleX() / 2f
+                        val halfHeight = (height - 8.dp).toPx() * slotScaleY() / 2f
+                        val x = if (isLtr) across else size.width - across
+                        slot.rewind()
+                        slot.addRoundRect(
+                            RoundRect(
+                                x - halfWidth, size.height / 2f - halfHeight, x + halfWidth, size.height / 2f + halfHeight,
+                                CornerRadius(minOf(halfWidth, halfHeight)),
+                            ),
+                        )
+                        clipPath(slot, ClipOp.Difference) { this@onDrawWithContent.drawContent() }
+                    }
+                }
                 .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = content,
@@ -199,7 +251,7 @@ internal fun FoldingTabGroup(
 
         // The tabs again, tinted and invisible: what the slot shows the selected tab through.
         CompositionLocalProvider(
-            LocalLiquidBottomTabScale provides { lerp(1f, 1.2f, dampedDragAnimation.pressProgress) },
+            LocalLiquidBottomTabScale provides { lerp(1f, 1.2f, lift()) },
         ) {
             Row(
                 Modifier
@@ -230,9 +282,8 @@ internal fun FoldingTabGroup(
                     else size.width - (dampedDragAnimation.value + 1f) * tabWidth() + panelOffset
             }
         val slotGrowth = Modifier.layout { measurable, constraints ->
-            val velocity = dampedDragAnimation.velocity / 10f
-            val scaleX = dampedDragAnimation.scaleX / (1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f))
-            val scaleY = dampedDragAnimation.scaleY * (1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f))
+            val scaleX = slotScaleX()
+            val scaleY = slotScaleY()
             val width = constraints.maxWidth
             val slotHeight = constraints.maxHeight
             val grownWidth = (width * scaleX).roundToInt().coerceAtLeast(1)
@@ -244,7 +295,7 @@ internal fun FoldingTabGroup(
         }
         val slotLens: BackdropEffectScope.() -> Unit = remember(dampedDragAnimation) {
             {
-                val progress = dampedDragAnimation.pressProgress
+                val progress = lift()
                 lens(10.dp.toPx() * progress, 14.dp.toPx() * progress, chromaticAberration = true)
             }
         }
@@ -255,13 +306,13 @@ internal fun FoldingTabGroup(
         // the blur radius scaled to match, which the blur hides; pressed, it goes back
         // to full resolution for the sharp lens. Derived, so it flips once per press.
         val slotPressed by remember(dampedDragAnimation) {
-            derivedStateOf { dampedDragAnimation.pressProgress > 0f }
+            derivedStateOf { lift() > 0f }
         }
         val slotScale = if (slotPressed) 1f else MIN_GLASS_RESOLUTION_SCALE
         val slotEffects: BackdropEffectScope.() -> Unit = remember(dampedDragAnimation, slotScale, slotLens) {
             {
                 vibrancy()
-                blur(8.dp.toPx() * slotScale * (1f - dampedDragAnimation.pressProgress.coerceIn(0f, 1f)))
+                blur(8.dp.toPx() * slotScale * (1f - lift().coerceIn(0f, 1f)))
                 slotLens()
             }
         }
@@ -269,25 +320,25 @@ internal fun FoldingTabGroup(
         // as its own layer (the inner shadow re-recorded on every draw). Null skips them.
         val slotHighlight: () -> Highlight? = remember(dampedDragAnimation) {
             {
-                val progress = dampedDragAnimation.pressProgress
+                val progress = lift()
                 if (progress > 0f) Highlight.Default.copy(alpha = progress) else null
             }
         }
         val slotShadow: () -> Shadow? = remember(dampedDragAnimation) {
             {
-                val progress = dampedDragAnimation.pressProgress
+                val progress = lift()
                 if (progress > 0f) Shadow(alpha = progress) else null
             }
         }
         val slotInnerShadow: () -> InnerShadow? = remember(dampedDragAnimation) {
             {
-                val progress = dampedDragAnimation.pressProgress
+                val progress = lift()
                 if (progress > 0f) InnerShadow(radius = 8.dp * progress, alpha = progress) else null
             }
         }
         val slotSurface: DrawScope.() -> Unit = remember(dampedDragAnimation, containerColor, isLightTheme) {
             {
-                val progress = dampedDragAnimation.pressProgress
+                val progress = lift()
                 drawRect(containerColor, alpha = 1f - progress)
                 drawRect(
                     if (isLightTheme) Color.Black.copy(0.1f) else Color.White.copy(0.1f),
@@ -308,7 +359,7 @@ internal fun FoldingTabGroup(
                     layerBlock: (GraphicsLayerScope.() -> Unit)?,
                 ) {
                     with(backdrop) { drawBackdrop(density, coordinates, layerBlock) }
-                    val progress = dampedDragAnimation.pressProgress.coerceIn(0f, 1f)
+                    val progress = lift().coerceIn(0f, 1f)
                     if (progress > 0f) {
                         surfacePaint.alpha = progress
                         val canvas = drawContext.canvas
@@ -356,6 +407,9 @@ internal fun FoldingTabGroup(
         )
     }
 }
+
+/** How much larger than its place in the bar the slot is while it stands out of it. */
+private const val RAISED_SCALE = 78f / 56f
 
 /** One cell of [FoldingTabGroup]: icon over title, scaled with the slot while pressed. */
 @Composable

@@ -473,8 +473,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
                     .build()
             }
             // Covers arriving with a hard cut read as the list flickering as
-            // it scrolls; a short fade reads as them developing.
-            .crossfade(200)
+            // it scrolls; a short fade reads as them developing. Shorter than
+            // the page's own arrival, so a list is whole when it stands still.
+            .crossfade(120)
             .build()
 
     companion object {

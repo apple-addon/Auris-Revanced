@@ -5,7 +5,6 @@
 
 package com.music.bitchord.ui.components.foldingtabbar
 
-import androidx.compose.animation.core.Easing
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
@@ -18,20 +17,6 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tanh
-
-internal class SpringEasing(private val zeta: Float, private val omegaT: Float = 7.8f) : Easing {
-    private val root = kotlin.math.sqrt(1f - zeta * zeta)
-    private val end = raw(1f)
-
-    private fun raw(t: Float): Float {
-        val wd = omegaT * root * t
-        return 1f - kotlin.math.exp(-zeta * omegaT * t) *
-            (kotlin.math.cos(wd) + zeta / root * kotlin.math.sin(wd))
-    }
-
-    override fun transform(fraction: Float): Float =
-        if (fraction >= 1f) 1f else raw(fraction) + (1f - end) * fraction
-}
 
 internal fun Modifier.landingEcho(): Modifier = this
 

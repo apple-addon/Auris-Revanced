@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.togetherWith
 import androidx.compose.ui.draw.drawBehind
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Box
@@ -39,10 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.zIndex
 import com.music.bitchord.ui.motion.popZoom
-import com.music.bitchord.ui.motion.PageShade
 import com.music.bitchord.ui.motion.ignoresEarlyTaps
 import com.music.bitchord.ui.motion.pagePlace
 import com.music.bitchord.ui.motion.pageStack
@@ -355,7 +351,6 @@ fun AudiophileAudioSettingsScreen(
                     .getOrDefault(uiState.page)
                 val slideTransition = transition
                 val place = slideTransition.pagePlace(motionMode, pageTier) { !pageForward[0] }
-                PageShade(pageTier, light = pageFill.luminance() > 0.5f, Modifier.zIndex(1f)) { place.value }
                 Box(
                     Modifier
                         .fillMaxSize()

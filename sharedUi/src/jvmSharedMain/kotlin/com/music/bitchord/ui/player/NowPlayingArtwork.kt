@@ -541,7 +541,7 @@ internal fun BoxScope.PortraitSleeve(
         // size in the card and in the full-screen banner alike, so the two
         // never show as a doubled cover and the banner keeps its full size
         // with a clip playing (2026-12-13).
-        val pictureLayer: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
+        fun pictureLayer(art: PlayerArtwork, offset: () -> Float): androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
                 // The stage is taller by [HERO_ART_ZOOM],
                 // so in portrait Crop already supplies the
                 // scale the removed layer did. Where the
@@ -599,7 +599,7 @@ internal fun BoxScope.PortraitSleeve(
                 // A track change in the banner moves the picture inside
                 // its frame rather than the frame — see [bannerZoomFor] —
                 // and only as far as the banner is open.
-                val shift = trackMotion.offset() * geometry.bannerShare() * (1f - p()) * dockT()
+                val shift = offset() * geometry.bannerShare() * (1f - p()) * dockT()
                 val scale = lerpFloat(1f, bannerScale, banner) *
                     lerpFloat(cardZoom, 1f, banner) *
                     bannerZoomFor(shift, size.width)
@@ -639,140 +639,155 @@ internal fun BoxScope.PortraitSleeve(
                 // The zoom alone grows it downwards.
                 transformOrigin = TransformOrigin(0.5f, 0.5f * uncrop)
         }
-        AsyncImage(
-            // Decode at the sleeve's *expanded* size, always.
-            // Coil otherwise sizes the decode to however large
-            // this is when the request goes out — and changing
-            // track from the queue does that while the sleeve is
-            // collapsed to a thumbnail, leaving a thumbnail-sized
-            // bitmap to be blown back up when the queue closes.
-            // Skipping tracks with the transport keeps it sharp
-            // only because the sleeve happens to be full size at
-            // that moment.
-            //
-            // Asked for at the source's own size rather than the
-            // sleeve's: the banner is taller than the card is
-            // wide, and the one bitmap has to serve both shapes
-            // with nothing to upscale between them.
-            model = art.request,
-            contentDescription = null,
-            placeholder = art.smallRequest?.let { coil3.compose.rememberAsyncImagePainter(it) },
-            // Video thumbnails are 16:9; letterboxing them inside
-            // the square sleeve looks like a broken frame.
-            contentScale = ContentScale.Crop,
-            onLoading = art::onState,
-            onSuccess = art::onState,
-            onError = art::onState,
-            // TextureView-backed canvas frames can arrive
-            // before Coil has decoded the sleeve. Alpha alone
-            // doesn't hide this layer for that window: a
-            // TextureView composites through its own hardware
-            // layer, and on some devices that layer wins the
-            // stacking order against a sibling Compose layer
-            // even when that layer's alpha is zero — so the
-            // still image's empty placeholder still shows
-            // through, above a perfectly healthy animated
-            // cover. Skipping the draw call outright leaves
-            // nothing there to composite, in the wrong order
-            // or otherwise; the request stays mounted so
-            // loading still finishes in the background and
-            // [PlayerArtwork.loaded] still flips the moment it does.
-            modifier = Modifier
-                .fillMaxSize()
-                // In the banner, Crop still takes the tighter slice
-                // the old [HERO_ART_ZOOM] layer took — the stage is
-                // taller by exactly that factor, so the same source
-                // occupies the same pixels and only its bottom, which
-                // the credits now stand on, is uncovered. The sleeve
-                // keeps its fitted card; the crop is a banner idea.
-                //
-                // The layer is always on rather than only in the
-                // banner, because the two crops are one picture's
-                // two zoom levels and the listener can move between
-                // them: the crop is blended with the journey, so
-                // the picture grows into the banner and comes back
-                // out of it instead of jumping into it and out of
-                // it. A layer with no scale on it costs a transform
-                // and nothing else.
-                .graphicsLayer(pictureLayer)
-                .drawWithContent {
-                    if (art.loaded || !canvasRendered.value) drawContent()
-                    // The clip's latest held frame over the still, always:
-                    // see [CoverHandoff]. Under the video it is never seen;
-                    // while the cover flies to or from the bar it is the only
-                    // picture there is (the video view isn't in the flying
-                    // copy), and before the player's own clip has a frame it
-                    // is the bar's. Drawing it only until the clip rendered
-                    // put the still back for the rest of every open and close
-                    // (2026-12-13, user's recordings). Cropped as the still
-                    // is, in the same layer, so it sits exactly where the
-                    // clip does.
-                    (CoverHandoff.frameFor(canvas) ?: CoverHandoff.frameForSong(song.videoId))
-                        ?.let { frame -> drawCenterCrop(frame) }
-                }
-                // Tapping the picture switches between the card and
-                // the full-bleed banner.
-                //
-                // The switch is the preference itself, so the
-                // picture on screen and the switch in Settings
-                // cannot disagree, and the movement between the
-                // two is the player's own: the banner grows out of
-                // the card and the card grows back out of it.
-                //
-                // Not offered where there is nothing to switch
-                // between: a window the player does not fill has no
-                // full-bleed treatment, a tablet's picture is
-                // already edge to edge, and Spotify's Canvas owns
-                // the whole screen while it is playing. Nor on the
-                // header's thumbnail, which is the way back out of
-                // the queue or the lyrics.
-                //
-                // Watched rather than consumed: the artwork is
-                // also where a drag starts — up for the queue,
-                // down for the sheet — and a tap detector that
-                // took the press would take that gesture with it.
-                // This one takes nothing and only counts a press
-                // that never travelled, so the two can share the
-                // picture.
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        val start = down.position
-                        var travelled = false
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes
-                                .firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
-                                if (!travelled) {
-                                    if (p() <= 0.5f &&
-                                        !spotifyCanvasPresentation &&
-                                        playerFillsWindow(windowWidth)
-                                    ) {
-                                        haptics.play(Haptic.Tap)
-                                        if (canvasNow.value?.source ==
-                                            com.music.bitchord.data.canvas.CanvasSource.SPOTIFY
-                                        ) {
-                                            SpotifyCoverShape.square.value =
-                                                !SpotifyCoverShape.square.value
-                                        } else {
-                                            PlayerSettings.setFullBleedArtwork(
-                                                !fullBleedArtNow.value,
-                                            )
+        // The last track's cover stays under the new one until that has come up:
+        // see [TrackChangeMotion.under]. Keyed, so the picture on screen is the
+        // very same one when it goes under. Two songs of an album share theirs.
+        val under = trackMotion.under?.takeIf { it !== art }
+        listOfNotNull(under, art).forEach { drawn ->
+            androidx.compose.runtime.key(drawn) {
+                val current = drawn === art
+                AsyncImage(
+                    // Decode at the sleeve's *expanded* size, always.
+                    // Coil otherwise sizes the decode to however large
+                    // this is when the request goes out — and changing
+                    // track from the queue does that while the sleeve is
+                    // collapsed to a thumbnail, leaving a thumbnail-sized
+                    // bitmap to be blown back up when the queue closes.
+                    // Skipping tracks with the transport keeps it sharp
+                    // only because the sleeve happens to be full size at
+                    // that moment.
+                    //
+                    // Asked for at the source's own size rather than the
+                    // sleeve's: the banner is taller than the card is
+                    // wide, and the one bitmap has to serve both shapes
+                    // with nothing to upscale between them.
+                    model = drawn.request,
+                    contentDescription = null,
+                    placeholder = drawn.smallRequest?.let { coil3.compose.rememberAsyncImagePainter(it) },
+                    // Video thumbnails are 16:9; letterboxing them inside
+                    // the square sleeve looks like a broken frame.
+                    contentScale = ContentScale.Crop,
+                    onLoading = drawn::onState,
+                    onSuccess = drawn::onState,
+                    onError = drawn::onState,
+                    // TextureView-backed canvas frames can arrive
+                    // before Coil has decoded the sleeve. Alpha alone
+                    // doesn't hide this layer for that window: a
+                    // TextureView composites through its own hardware
+                    // layer, and on some devices that layer wins the
+                    // stacking order against a sibling Compose layer
+                    // even when that layer's alpha is zero — so the
+                    // still image's empty placeholder still shows
+                    // through, above a perfectly healthy animated
+                    // cover. Skipping the draw call outright leaves
+                    // nothing there to composite, in the wrong order
+                    // or otherwise; the request stays mounted so
+                    // loading still finishes in the background and
+                    // [PlayerArtwork.loaded] still flips the moment it does.
+                    modifier = Modifier
+                        .fillMaxSize()
+                        // In the banner, Crop still takes the tighter slice
+                        // the old [HERO_ART_ZOOM] layer took — the stage is
+                        // taller by exactly that factor, so the same source
+                        // occupies the same pixels and only its bottom, which
+                        // the credits now stand on, is uncovered. The sleeve
+                        // keeps its fitted card; the crop is a banner idea.
+                        //
+                        // The layer is always on rather than only in the
+                        // banner, because the two crops are one picture's
+                        // two zoom levels and the listener can move between
+                        // them: the crop is blended with the journey, so
+                        // the picture grows into the banner and comes back
+                        // out of it instead of jumping into it and out of
+                        // it. A layer with no scale on it costs a transform
+                        // and nothing else.
+                        .graphicsLayer { alpha = if (current && under != null) trackMotion.over() else 1f }
+                        .graphicsLayer(if (current) pictureLayer(drawn, trackMotion::offset) else pictureLayer(drawn) { trackMotion.underOffset })
+                        .drawWithContent {
+                            if (!current) {
+                                drawContent()
+                                CoverHandoff.frameForSong(trackMotion.underKey)?.let { frame -> drawCenterCrop(frame) }
+                                return@drawWithContent
+                            }
+                            if (drawn.loaded || !canvasRendered.value) drawContent()
+                            // The clip's latest held frame over the still, always:
+                            // see [CoverHandoff]. Under the video it is never seen;
+                            // while the cover flies to or from the bar it is the only
+                            // picture there is (the video view isn't in the flying
+                            // copy), and before the player's own clip has a frame it
+                            // is the bar's. Drawing it only until the clip rendered
+                            // put the still back for the rest of every open and close
+                            // (2026-12-13, user's recordings). Cropped as the still
+                            // is, in the same layer, so it sits exactly where the
+                            // clip does.
+                            (CoverHandoff.frameFor(canvas) ?: CoverHandoff.frameForSong(song.videoId))
+                                ?.let { frame -> drawCenterCrop(frame) }
+                        }
+                        // Tapping the picture switches between the card and
+                        // the full-bleed banner.
+                        //
+                        // The switch is the preference itself, so the
+                        // picture on screen and the switch in Settings
+                        // cannot disagree, and the movement between the
+                        // two is the player's own: the banner grows out of
+                        // the card and the card grows back out of it.
+                        //
+                        // Not offered where there is nothing to switch
+                        // between: a window the player does not fill has no
+                        // full-bleed treatment, a tablet's picture is
+                        // already edge to edge, and Spotify's Canvas owns
+                        // the whole screen while it is playing. Nor on the
+                        // header's thumbnail, which is the way back out of
+                        // the queue or the lyrics.
+                        //
+                        // Watched rather than consumed: the artwork is
+                        // also where a drag starts — up for the queue,
+                        // down for the sheet — and a tap detector that
+                        // took the press would take that gesture with it.
+                        // This one takes nothing and only counts a press
+                        // that never travelled, so the two can share the
+                        // picture.
+                        .then(if (!current) Modifier else Modifier.pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val start = down.position
+                                var travelled = false
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes
+                                        .firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) {
+                                        if (!travelled) {
+                                            if (p() <= 0.5f &&
+                                                !spotifyCanvasPresentation &&
+                                                playerFillsWindow(windowWidth)
+                                            ) {
+                                                haptics.play(Haptic.Tap)
+                                                if (canvasNow.value?.source ==
+                                                    com.music.bitchord.data.canvas.CanvasSource.SPOTIFY
+                                                ) {
+                                                    SpotifyCoverShape.square.value =
+                                                        !SpotifyCoverShape.square.value
+                                                } else {
+                                                    PlayerSettings.setFullBleedArtwork(
+                                                        !fullBleedArtNow.value,
+                                                    )
+                                                }
+                                            }
                                         }
+                                        break
+                                    }
+                                    if ((change.position - start).getDistance() >
+                                        viewConfiguration.touchSlop
+                                    ) {
+                                        travelled = true
                                     }
                                 }
-                                break
                             }
-                            if ((change.position - start).getDistance() >
-                                viewConfiguration.touchSlop
-                            ) {
-                                travelled = true
-                            }
-                        }
-                    }
-                },
-        )
+                        }),
+                )
+            }
+        }
 
         // Where the clip plays, card or banner: inside the same clip as
         // the still art, taking the sleeve's corners, shadow, paused shrink,
@@ -815,7 +830,7 @@ internal fun BoxScope.PortraitSleeve(
                     collapseStarted() || dockMoving() || !sheetSettled,
                 // On the view itself: a Compose layer's alpha over a
                 // TextureView isn't reliably composited.
-                presentationAlpha = { trackMotion.alpha() * cardClipReveal.value },
+                presentationAlpha = { trackMotion.alpha() * trackMotion.over() * cardClipReveal.value },
                 onRenderedChanged = { canvasRendered.value = it },
                 onFrameCaptured = {
                     if (!tabletArtworkBackdrop && !panels.lyricsOpen && !panels.queueOpen) {
@@ -826,7 +841,7 @@ internal fun BoxScope.PortraitSleeve(
                     tabletArtworkBackdrop || panels.lyricsOpen || panels.queueOpen || dockMoving() ||
                     !sheetSettled
                 ) null else liveRefreshMs,
-                modifier = Modifier.fillMaxSize().graphicsLayer(pictureLayer),
+                modifier = Modifier.fillMaxSize().graphicsLayer(pictureLayer(art, trackMotion::offset)),
             )
         }
     }

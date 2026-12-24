@@ -111,6 +111,7 @@ class TrackChangeMotionTest {
                     samples.offsets += motion.offset()
                     samples.alphas += motion.alpha()
                     samples.keys += motion.shownKey
+                    motion.under?.let { samples.overs += it to motion.over() }
                     delay(1)
                 }
             }
@@ -124,6 +125,9 @@ class TrackChangeMotionTest {
         val offsets = ArrayList<Float>()
         val alphas = ArrayList<Float>()
         val keys = ArrayList<String>()
+
+        /** The cover underneath and how far the new one had come up over it, while there was one. */
+        val overs = ArrayList<Pair<PlayerArtwork, Float>>()
     }
 
     private suspend fun settle(ms: Long = 900) {
@@ -219,33 +223,77 @@ class TrackChangeMotionTest {
         assertEquals(0f, motion.offset(), 0.5f)
     }
 
+    private fun cover(name: String) = PlayerArtwork(name, coil3.PlatformContext.INSTANCE, 100)
+
     @Test
-    fun theBannerPictureShiftsAndFadesInsideItsFrame() = withMotion({ banner = true }) { motion, s ->
-        motion.dragStart()
-        motion.drag(-5_000f, threshold = 72f)
-        assertEquals(-bannerSlack(1000f), motion.offset(), 1e-3f)
-        motion.commit(1)
-        motion.onTrackChanged("b", 1)
-        settle()
-        assertTrue(s.offsets.all { kotlin.math.abs(it) <= 1000f * BANNER_EXIT_FRACTION + 0.5f })
-        assertTrue(s.alphas.min() <= 0.01f, "faded through the backdrop")
-        assertEquals(1f, motion.alpha())
-        assertEquals(0f, motion.offset(), 0.5f)
-        // Whole only within the slack: no frame shows a bare edge under a whole picture.
-        val slack = bannerSlack(1000f)
-        s.offsets.zip(s.alphas).forEach { (offset, alpha) ->
-            if (kotlin.math.abs(offset) > slack + 0.5f) assertTrue(alpha < 1f, "whole at $offset")
+    fun theNextFullCoverComesUpOverTheLastOne() {
+        val a = cover("a")
+        val b = cover("b")
+        var playing = a
+        withMotion({ banner = true; live = { playing } }) { motion, s ->
+            assertTrue(motion.sleeveArt("a", a) === a)
+            motion.dragStart()
+            motion.drag(-5_000f, threshold = 72f)
+            assertEquals(-bannerSlack(1000f), motion.offset(), 1e-3f)
+            motion.commit(1)
+            delay(60)
+            assertEquals(1f, motion.alpha(), "held until the song has changed")
+            playing = b
+            motion.onTrackChanged("b", 1)
+            settle()
+            assertTrue(s.overs.isNotEmpty() && s.overs.all { it.first === a }, "the old one is under it")
+            assertEquals("a", motion.underKey)
+            assertTrue(s.overs.first().second < 0.3f, "it starts from nearly nothing")
+            assertTrue(s.overs.zipWithNext().all { (one, next) -> next.second >= one.second }, "and only comes up")
+            assertTrue(s.alphas.all { it == 1f }, "never a screen without a cover")
+            assertEquals(null, motion.under)
+            assertEquals(1f, motion.over())
+            assertEquals(0f, motion.offset(), 0.5f)
+            assertEquals("b", motion.shownKey)
         }
     }
 
     @Test
-    fun reduceAnimationDipsInPlaceWithoutMovingSideways() = withMotion({ reduced = true }) { motion, s ->
-        motion.onTrackChanged("b", 1)
-        settle()
-        assertTrue(s.offsets.all { it == 0f })
-        assertTrue(s.alphas.min() <= 0.01f)
-        assertEquals(1f, motion.alpha())
-        assertEquals("b", motion.shownKey)
+    fun twoSongsOfOneAlbumKeepTheirCoverStill() {
+        val a = cover("a")
+        withMotion({ banner = true; live = { a } }) { motion, s ->
+            motion.sleeveArt("a", a)
+            motion.onTrackChanged("b", 1)
+            settle()
+            assertTrue(s.offsets.all { it == 0f } && s.alphas.all { it == 1f })
+            assertEquals("b", motion.shownKey)
+            assertEquals(1f, motion.over())
+        }
+    }
+
+    @Test
+    fun aSkipWithTheLyricsOpenChangesTheCoverInItsPlace() {
+        val a = cover("a")
+        val b = cover("b")
+        withMotion({ canAnimate = { false }; onScreen = { true }; live = { b } }) { motion, s ->
+            motion.sleeveArt("a", a)
+            motion.onTrackChanged("b", 1)
+            settle()
+            assertTrue(s.overs.isNotEmpty() && s.overs.all { it.first === a })
+            assertTrue(s.offsets.all { it == 0f })
+            assertEquals(null, motion.under)
+        }
+    }
+
+    @Test
+    fun reduceAnimationChangesTheCoverInPlaceWithoutMovingSideways() {
+        val a = cover("a")
+        val b = cover("b")
+        withMotion({ reduced = true; live = { b } }) { motion, s ->
+            motion.sleeveArt("a", a)
+            motion.onTrackChanged("b", 1)
+            settle()
+            assertTrue(s.offsets.all { it == 0f })
+            assertTrue(s.overs.isNotEmpty() && s.overs.all { it.first === a })
+            assertTrue(s.alphas.all { it == 1f }, "never a player without a cover")
+            assertEquals("b", motion.shownKey)
+            assertEquals(null, motion.under)
+        }
     }
 
     @Test

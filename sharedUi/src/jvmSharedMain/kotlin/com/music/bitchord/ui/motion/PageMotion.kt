@@ -37,6 +37,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.dp
@@ -66,8 +68,8 @@ val LocalPageTier = staticCompositionLocalOf { PageTier.BUDGET }
 
 /**
  * Pages open with depth rather than from the side ("A Zoom", chosen 2026-12-24): the new page
- * grows to full size as it dissolves in, and the one behind steps back into shade. Back runs the
- * same way in reverse.
+ * grows to full size as it comes up, and the one behind steps back. Back runs the same way in reverse.
+ * The two are never seen through each other: see [PageFade].
  *
  * One number says where a page stands, its *place*: 0 is on screen, 1 is closed in front of the
  * screen (not opened yet, or gone back), -1 is behind another page. Position, size and strength are
@@ -126,10 +128,6 @@ object PageZoom {
     private val FLAGSHIP_STIFFNESS = stiffness(0.36f)
     private val BUDGET_STIFFNESS = stiffness(0.26f)
 
-    /** How solid a page is, [open] from 0 to 1. Solid early, so two pages are only seen together for a few frames. */
-    fun strength(open: Float, tier: PageTier): Float =
-        if (tier == PageTier.FLAGSHIP) ramp(open, 0.10f, 0.40f) else ramp(open, 0.05f, 0.50f)
-
     /** The size of a page at [place]. */
     fun scale(place: Float, tier: PageTier): Float = when {
         place > 0f -> 1f - (1f - if (tier == PageTier.FLAGSHIP) OVER_FROM else OVER_FROM_BUDGET) * place
@@ -142,7 +140,83 @@ object PageZoom {
         if (place >= 0f || tier != PageTier.FLAGSHIP) 0f
         else (if (light) SHADE_LIGHT else SHADE_DARK) * ramp(-place, 0f, 0.6f)
 
-    private fun ramp(value: Float, from: Float, to: Float): Float = ((value - from) / (to - from)).coerceIn(0f, 1f)
+    internal fun ramp(value: Float, from: Float, to: Float): Float = ((value - from) / (to - from)).coerceIn(0f, 1f)
+}
+
+/**
+ * How solid a page is while two of them change places: the one that goes is all but gone before the one that
+ * comes can be read. Laid over each other, two pages of text were a flicker on every page, tab and settings
+ * change (user, 2026-12-24), and one that only began to fade near the end of its movement made Back look late.
+ *
+ * It follows the page's own place and remembers where the movement under way began, so that one turned round
+ * half way goes on from the strength it has.
+ */
+@Stable
+class PageFade {
+    private var last = Float.NaN
+    private var from = 1f
+    private var had = 0f
+    private var hadFloor = 0f
+    private var comes = true
+    private var now = 0f
+    private var floorNow = 0f
+
+    /** At [place]: 0 is on screen, 1 or -1 is gone. [held] keeps the page whole, as under a Back swipe. */
+    fun strength(place: Float, held: Boolean = false): Float {
+        val far = abs(place).coerceAtMost(1f)
+        if (last.isNaN()) {
+            last = far
+            comes = far > 0f
+            from = if (comes) 1f else 0f
+            had = if (comes) 0f else 1f
+            hadFloor = had
+        }
+        if (far != last) {
+            val coming = far < last
+            if (coming != comes) {
+                comes = coming
+                from = last
+                had = now
+                hadFloor = floorNow
+            }
+            last = far
+        }
+        when {
+            held -> {
+                from = far
+                had = 1f
+                hadFloor = 1f
+                now = 1f
+                floorNow = 1f
+            }
+            far <= 0f -> { now = 1f; floorNow = 1f }
+            far >= 1f -> { now = 0f; floorNow = 0f }
+            comes -> {
+                val gone = 1f - far / from
+                now = had + (1f - had) * PageZoom.ramp(gone, COMES_FROM, COMES_TO)
+                floorNow = hadFloor + (1f - hadFloor) * PageZoom.ramp(gone, 0f, GOES_TO)
+            }
+            else -> {
+                val gone = (far - from) / (1f - from)
+                now = had * (1f - PageZoom.ramp(gone, 0f, GOES_TO))
+                floorNow = hadFloor * (1f - PageZoom.ramp(gone, COMES_FROM, COMES_TO))
+            }
+        }
+        return now
+    }
+
+    /** The fill under a page that opens over one which does not move itself: it covers that one first. */
+    fun floor(place: Float): Float {
+        strength(place)
+        return floorNow
+    }
+
+    private companion object {
+        /** The parts of a movement in which one page goes and the other comes. */
+        const val GOES_TO = 0.30f
+        const val COMES_FROM = 0.12f
+        const val COMES_TO = 0.55f
+    }
 }
 
 /** An offset between two places, one of which may be put [AWAY] for the fingers: as it is drawn. */
@@ -196,28 +270,47 @@ fun Modifier.ignoresEarlyTaps(place: () -> Float): Modifier = pointerInput(Unit)
  * album opening 4 ms before the zoom, 8 with it). The S22 gains most: 11 late frames an opening with the
  * strength put into each thing drawn instead, 6 with the picture. At rest there is none, and none of its memory.
  */
+@Composable
 fun Modifier.pageZoom(
     tier: PageTier,
     pull: () -> Float = { 0f },
     /** Whether the page in front is being pulled away, so that this one shows beside it. */
-    uncovered: () -> Boolean = { true },
+    uncovered: () -> Boolean = { false },
     /** Whether it is on its way out, to either side. */
     leaving: () -> Boolean = { false },
+    /** For a page that opens over everything by itself: its colour, which hides what is under it first. */
+    floor: Color = Color.Unspecified,
     place: () -> Float,
-): Modifier = letsTouchesThrough { PageZoom.letsThrough(place(), leaving()) }.graphicsLayer {
+): Modifier {
+    val fade = remember { PageFade() }
+    return letsTouchesThrough { PageZoom.letsThrough(place(), leaving()) }
+        .then(if (floor.isSpecified) Modifier.pageFloor(fade, floor, place) else Modifier)
+        .zoomed(tier, fade, pull, uncovered, place)
+}
+
+private fun Modifier.pageFloor(fade: PageFade, colour: Color, place: () -> Float): Modifier = drawBehind {
+    val at = place()
+    if (at != 0f) fade.floor(at).let { if (it > 0f) drawRect(colour, alpha = it) }
+}
+
+private fun Modifier.zoomed(
+    tier: PageTier,
+    fade: PageFade,
+    pull: () -> Float,
+    uncovered: () -> Boolean,
+    place: () -> Float,
+): Modifier = graphicsLayer {
     val at = place()
     val pulled = pull().coerceIn(0f, 1f)
+    val solid = fade.strength(at, held = at < 0f && uncovered())
     if (at == 0f && pulled == 0f) return@graphicsLayer
-    // Behind a page that is solid already: the weaker chips are spared drawing the screen twice.
-    if (tier == PageTier.BUDGET && at < 0f && PageZoom.strength(-at, tier) >= 1f && !uncovered()) {
-        alpha = 0f
-        return@graphicsLayer
-    }
+    alpha = solid
+    // Gone already: spared drawing the screen twice.
+    if (solid <= 0f) return@graphicsLayer
     val size = PageZoom.scale(at, tier) * (1f - PageZoom.PULL_SHRINK * pulled)
     scaleX = size
     scaleY = size
     compositingStrategy = CompositingStrategy.Offscreen
-    if (at > 0f) alpha = PageZoom.strength(1f - at, tier)
     val corner = max(
         if (at > 0f && tier == PageTier.FLAGSHIP) PageZoom.OPEN_CORNER * at else 0f,
         PageZoom.PULL_CORNER * pulled,
@@ -228,14 +321,18 @@ fun Modifier.pageZoom(
     }
 }
 
-/** The shade over a page that has gone behind another. A layer of its own, so the page is not drawn again for it. */
+/**
+ * The shade over the page a Back swipe uncovers. A layer of its own, so the page is not drawn again for it.
+ * Only then: in any other change the page behind is gone by itself, and the shade was a grey dip between two
+ * pages of a light theme.
+ */
 @Composable
-fun PageShade(tier: PageTier, light: Boolean, modifier: Modifier = Modifier, place: () -> Float) {
+fun PageShade(tier: PageTier, light: Boolean, modifier: Modifier = Modifier, uncovered: () -> Boolean, place: () -> Float) {
     if (tier != PageTier.FLAGSHIP) return
     Box(
         modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = PageZoom.shade(place(), tier, light) }
+            .graphicsLayer { alpha = if (uncovered()) PageZoom.shade(place(), tier, light) else 0f }
             .background(Color.Black),
     )
 }

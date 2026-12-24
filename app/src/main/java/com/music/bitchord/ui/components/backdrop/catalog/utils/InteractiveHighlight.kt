@@ -41,6 +41,8 @@ class InteractiveHighlight(
      * it spreads (the "let go" pulse in the reference clip). Off for buttons.
      */
     private val releasePulse: Boolean = false,
+    /** How much of it stays without a finger. */
+    private val atRest: () -> Float = { 0f },
 ) {
     private val pulse = Animatable(1f)
     private var pulseCenter = Offset.Zero
@@ -72,7 +74,7 @@ class InteractiveHighlight(
                 blendMode = BlendMode.Plus,
             )
         }
-        val progress = pressProgressAnimation.value
+        val progress = maxOf(pressProgressAnimation.value, atRest())
         if (progress > 0f) {
             // Plus blending lifts sampled luminance without replacing backdrop detail.
             drawRect(

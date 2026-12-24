@@ -852,8 +852,8 @@ private fun ArtworkCollage(summary: ReplaySummary, modifier: Modifier = Modifier
 /** [this] with every colour turned [degrees] around the wheel, tone untouched. */
 private fun MeshPalette.rotated(degrees: Float): MeshPalette {
     if (degrees == 0f) return this
-    return MeshPalette(
-        colors.map { color ->
+    return copy(
+        colors = colors.map { color ->
             val hsl = FloatArray(3)
             ColorUtils.colorToHSL(color.toArgb(), hsl)
             hsl[0] = (hsl[0] + degrees) % 360f

@@ -42,7 +42,8 @@ class TabPlaceTest {
         launch { home.moveTo(away, spec) }
         launch { radio.moveTo(0f, spec) }
         repeat(6) { frame() }
-        // Back to Home while Radio is still arriving.
+        // Back to Home while Radio is still arriving. The one that goes is gone in the first third of its
+        // way, so a slow phone's frame may take a good part of it: the same limit as a page's.
         var lastHome = home.strength() to home.shift(1000f)
         var lastRadio = radio.strength() to radio.shift(1000f)
         home.come(-1f)
@@ -54,8 +55,8 @@ class TabPlaceTest {
             frame()
             val h = home.strength() to home.shift(1000f)
             val r = radio.strength() to radio.shift(1000f)
-            assertTrue("home strength ${lastHome.first} > ${h.first}", abs(h.first - lastHome.first) < 0.3f)
-            assertTrue("radio strength ${lastRadio.first} > ${r.first}", abs(r.first - lastRadio.first) < 0.3f)
+            assertTrue("home strength ${lastHome.first} > ${h.first}", abs(h.first - lastHome.first) < 0.45f)
+            assertTrue("radio strength ${lastRadio.first} > ${r.first}", abs(r.first - lastRadio.first) < 0.45f)
             assertTrue(abs(h.second - lastHome.second) < 30f && abs(r.second - lastRadio.second) < 30f)
             lastHome = h
             lastRadio = r

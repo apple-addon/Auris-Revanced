@@ -1,6 +1,5 @@
 package com.music.bitchord.ui.components
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,22 +14,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.graphics.luminance
 import com.music.bitchord.ui.motion.LocalPageTier
-import com.music.bitchord.ui.motion.PageShade
 import com.music.bitchord.ui.motion.pageZoom
 import com.music.bitchord.ui.motion.rememberPagePlace
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.audiophile.AudiophileAudioPage
-import com.music.bitchord.ui.motion.MotionSpec
 import com.music.bitchord.ui.player.AndroidAudioOutputProcessing
 import com.music.bitchord.ui.player.PlayerBackHandler
 import com.music.bitchord.ui.player.ReferenceAudioEditor
@@ -63,7 +57,6 @@ internal fun PipelineLinkTarget(link: PipelineLink, hazeState: HazeState, onClos
 private fun PipelineSettingsPage(page: AudiophileAudioPage, onClose: () -> Unit) {
     val motion by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
     val tier = LocalPageTier.current
-    val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
     val place = rememberPagePlace()
     var leaving by remember { mutableStateOf(false) }
     var editor by remember { mutableStateOf<ReferenceAudioEditor?>(null) }
@@ -93,11 +86,10 @@ private fun PipelineSettingsPage(page: AudiophileAudioPage, onClose: () -> Unit)
             window?.setWindowAnimations(0)
         }
         com.music.bitchord.ui.motion.WindowLetsTouchesThrough(leaving)
-        PageShade(tier, light) { place.value - 1f }
         Surface(
             modifier = Modifier
                 .fillMaxSize()
-                .pageZoom(tier, leaving = { leaving }) { place.value },
+                .pageZoom(tier, leaving = { leaving }, floor = MaterialTheme.colorScheme.background) { place.value },
             color = MaterialTheme.colorScheme.background,
         ) {
             AudiophileAudioScreen(

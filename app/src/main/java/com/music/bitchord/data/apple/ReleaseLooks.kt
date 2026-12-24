@@ -26,6 +26,8 @@ object ReleaseLooks {
         val motionTallPreviewUrl: String?,
         /** The cover's own colour as Apple publishes it: light mode's page is made from it. */
         val artworkColour: String? = null,
+        /** The page itself has said what header it has; a card can leave it out. */
+        val answered: Boolean = false,
     )
 
     /** An album or playlist page, Apple's or the listener's library copy. */
@@ -59,6 +61,7 @@ object ReleaseLooks {
                 motionPreviewUrl = look.motionPreviewUrl ?: old.motionPreviewUrl,
                 motionTallPreviewUrl = look.motionTallPreviewUrl ?: old.motionTallPreviewUrl,
                 artworkColour = look.artworkColour ?: old.artworkColour,
+                answered = look.answered || old.answered,
             )
         }
     }
@@ -91,16 +94,18 @@ object ReleaseLooks {
             of(browseId)?.colourless == true
 
     /**
-     * An album or playlist nothing is known about yet. It may turn out to
-     * have the tall header, so its square cover waits for the answer. A
-     * listener's shared playlist (pl.u-) never has one.
+     * An album or playlist whose header is not known yet. It may turn out to
+     * be the tall one, so its square cover waits for the answer. A row of the
+     * library tells the page's colour and no more: the square cover stood
+     * there, went, and the tall one came (2026-12-24). A listener's shared
+     * playlist (pl.u-) never has one.
      */
     fun headerUnknown(browseId: String): Boolean =
         (
             browseId.startsWith(AppleSources.ALBUM_PREFIX) ||
                 browseId.startsWith(AppleSources.CPAGE_PREFIX + "pl.") &&
                 !browseId.startsWith(AppleSources.CPAGE_PREFIX + "pl.u-")
-            ) && of(browseId) == null
+            ) && of(browseId).let { it == null || !it.answered && it.heroUrl == null && it.motionTallUrl == null }
 
     /**
      * Whether a page's header is the full-width 3:4 one. Apple's rule: the
@@ -127,7 +132,7 @@ object ReleaseLooks {
             ?.let { FULL_TALL.replace(it, "/450x600") }
 
     private fun tells(look: Look) =
-        look.heroUrl != null || look.pageColour != null || look.motionUrl != null || look.motionTallUrl != null
+        look.heroUrl != null || look.pageColour != null || look.motionUrl != null || look.motionTallUrl != null || look.answered
 
     /**
      * A look from the addon's fields. A card that names only its moving cover

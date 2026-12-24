@@ -853,41 +853,6 @@ object BitChordIcons {
         }.build()
     }
 
-    /** A wide, thin chevron pointing down: the player's dismiss control. */
-    val PlayerChevronDown: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "bc_player_chevron_down",
-            defaultWidth = 24.dp, defaultHeight = 24.dp,
-            viewportWidth = 24f, viewportHeight = 24f,
-        ).apply {
-            path(
-                stroke = stroke,
-                strokeLineWidth = 2.2f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round,
-            ) {
-                moveTo(5.2f, 9.2f)
-                lineTo(12f, 15.5f)
-                lineTo(18.8f, 9.2f)
-            }
-        }.build()
-    }
-
-    /** Three dots, with no disc of their own — [AppleCircleButton] paints that. */
-    val PlayerEllipsis: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "bc_player_ellipsis",
-            defaultWidth = 24.dp, defaultHeight = 24.dp,
-            viewportWidth = 24f, viewportHeight = 24f,
-        ).apply {
-            path(fill = stroke) {
-                circle(5.9f, 12f, 1.75f)
-                circle(12f, 12f, 1.75f)
-                circle(18.1f, 12f, 1.75f)
-            }
-        }.build()
-    }
-
     /** Apple's sharp, five-point outline star. */
     val PlayerStar: ImageVector by lazy {
         ImageVector.Builder(
@@ -1088,88 +1053,6 @@ object BitChordIcons {
 
     val AppleAutoplay: ImageVector by lazy {
         appleNowPlayingGlyph("apple_np_autoplay", "M18.4536,18.2651C21.1602,18.2651 23.2041,16.2773 23.2041,13.6382C23.2041,10.999 21.1826,9.0337 18.4761,9.0337C16.668,9.0337 15.2192,9.9209 13.6133,12.0098C11.9063,9.8423 10.5249,9 8.7505,9C6.0439,9 4,10.9878 4,13.627C4,16.2661 6.0215,18.2314 8.728,18.2314C10.5249,18.2314 11.9512,17.3667 13.5908,15.2554C15.3315,17.4341 16.6904,18.2651 18.4536,18.2651ZM18.375,16.1426C17.2407,16.1426 16.3872,15.5361 14.8711,13.6382C16.1963,11.8188 17.1846,11.1113 18.3862,11.1113C19.8687,11.1113 20.9468,12.1782 20.9468,13.6157C20.9468,15.0645 19.8462,16.1426 18.375,16.1426ZM8.8179,16.1538C7.3467,16.1538 6.2573,15.0757 6.2573,13.6382C6.2573,12.1895 7.3467,11.1226 8.8179,11.1226C9.9634,11.1226 10.8281,11.7402 12.333,13.627C10.9966,15.4463 10.0195,16.1538 8.8179,16.1538Z")
-    }
-
-    /** Two crossing arrows, matching the wider, lighter player row. */
-    val PlayerShuffle: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "bc_player_shuffle",
-            defaultWidth = 24.dp, defaultHeight = 24.dp,
-            viewportWidth = 24f, viewportHeight = 24f,
-        ).apply {
-            path(
-                stroke = stroke,
-                strokeLineWidth = 1.9f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round,
-            ) {
-                moveTo(3.3f, 7.2f)
-                lineTo(6.7f, 7.2f)
-                lineTo(17.3f, 16.8f)
-                lineTo(19.2f, 16.8f)
-                moveTo(3.3f, 16.8f)
-                lineTo(6.7f, 16.8f)
-                lineTo(9.4f, 14.4f)
-                moveTo(13.9f, 9.6f)
-                lineTo(17.3f, 7.2f)
-                lineTo(19.2f, 7.2f)
-            }
-            path(fill = stroke) {
-                moveTo(17.7f, 5.0f); lineTo(21.0f, 7.2f); lineTo(17.7f, 9.4f); close()
-                moveTo(17.7f, 14.6f); lineTo(21.0f, 16.8f); lineTo(17.7f, 19.0f); close()
-            }
-        }.build()
-    }
-
-    /** A repeat loop with arrowheads on its straight runs. */
-    val PlayerRepeat: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "bc_player_repeat",
-            defaultWidth = 24.dp, defaultHeight = 24.dp,
-            viewportWidth = 24f, viewportHeight = 24f,
-        ).apply {
-            path(
-                stroke = stroke,
-                strokeLineWidth = 1.9f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round,
-            ) {
-                moveTo(8.2f, 7.2f)
-                lineTo(16.0f, 7.2f)
-                arcToRelative(4.8f, 4.8f, 0f, isMoreThanHalf = false, isPositiveArc = true, 0f, 9.6f)
-                lineTo(8.2f, 16.8f)
-                arcToRelative(4.8f, 4.8f, 0f, isMoreThanHalf = false, isPositiveArc = true, 0f, -9.6f)
-                close()
-            }
-            path(fill = stroke) {
-                moveTo(14.0f, 5.0f); lineTo(17.4f, 7.2f); lineTo(14.0f, 9.4f); close()
-                moveTo(10.4f, 14.6f); lineTo(7.0f, 16.8f); lineTo(10.4f, 19.0f); close()
-            }
-        }.build()
-    }
-
-    /** Autoplay's lemniscate, widened to sit with [PlayerRepeat]. */
-    val PlayerAutoplay: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "bc_player_autoplay",
-            defaultWidth = 24.dp, defaultHeight = 24.dp,
-            viewportWidth = 24f, viewportHeight = 24f,
-        ).apply {
-            path(
-                stroke = stroke,
-                strokeLineWidth = 1.9f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round,
-            ) {
-                moveTo(12f, 12f)
-                curveTo(10.12f, 9.1f, 8.7f, 8f, 7.1f, 8f)
-                arcToRelative(4f, 4f, 0f, isMoreThanHalf = false, isPositiveArc = false, 0f, 8f)
-                curveTo(8.7f, 16f, 10.12f, 14.9f, 12f, 12f)
-                curveTo(13.88f, 9.1f, 15.3f, 8f, 16.9f, 8f)
-                arcToRelative(4f, 4f, 0f, isMoreThanHalf = false, isPositiveArc = true, 0f, 8f)
-                curveTo(15.3f, 16f, 13.88f, 14.9f, 12f, 12f)
-            }
-        }.build()
     }
 
     private fun PathBuilder.circle(cx: Float, cy: Float, radius: Float) {

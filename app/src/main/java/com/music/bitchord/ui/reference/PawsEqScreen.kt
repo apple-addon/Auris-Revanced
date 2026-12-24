@@ -98,7 +98,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.graphics.luminance
 import com.music.bitchord.ui.motion.popZoom
 import com.music.bitchord.ui.motion.PageZoom
 import com.music.bitchord.ui.motion.landOn
@@ -184,7 +183,6 @@ fun PawsEqScreen(
     val motionMode by com.music.bitchord.data.settings.AppSettings.effectiveMotionMode.collectAsState()
     val slideOn = motionMode != com.music.bitchord.data.settings.MotionMode.OFF
     val pageTier = com.music.bitchord.ui.motion.LocalPageTier.current
-    val lightUnder = MaterialTheme.colorScheme.background.luminance() > 0.5f
     LaunchedEffect(Unit) {
         if (slideOn) {
             // The first frame makes the editor's window and nothing in it; the
@@ -228,11 +226,10 @@ fun PawsEqScreen(
             val carding = page == PowerampEqPage.EQUALIZER && model.parametricMode && !locked
             LaunchedEffect(carding) { if (!carding) { tools.stopSelecting(); tools.colourFor = null } }
             com.music.bitchord.ui.motion.WindowLetsTouchesThrough(leaving)
-            com.music.bitchord.ui.motion.PageShade(pageTier, lightUnder) { pageSlide.value - 1f }
             Box(
                 Modifier
                     .fillMaxSize()
-                    .pageZoom(pageTier, leaving = { leaving }) { pageSlide.value }
+                    .pageZoom(pageTier, leaving = { leaving }, floor = PawsColors.Page) { pageSlide.value }
                     .background(PawsColors.Page),
             ) {
             Column(

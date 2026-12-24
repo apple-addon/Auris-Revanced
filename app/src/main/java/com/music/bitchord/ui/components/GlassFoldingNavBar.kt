@@ -10,6 +10,7 @@
 
 package com.music.bitchord.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -146,6 +147,7 @@ private fun GlassFoldingNavBarChrome(
     // Selected tab is Apple's systemRed, not the glass ink — see GlassTintTokens.
     val selectedColor = com.music.bitchord.ui.theme.GlassTintTokens.selectedRedColor(glassUsesDarkAppearance())
     val unselectedColor = contentColor.copy(alpha = 0.65f)
+    val matteBar by com.music.bitchord.data.settings.AppSettings.matteBottomBar.collectAsStateWithLifecycle()
     val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = NavBarShape).bottomBarShine() }
     val glassHaptic = rememberLiquidGlassHaptics()
     val searchIndex = tabs.lastIndex
@@ -246,6 +248,7 @@ private fun GlassFoldingNavBarChrome(
                 containerColor = Color.Transparent,
                 height = NavBarRowHeight,
                 indicatorVisible = true,
+                raised = !matteBar,
             ) {
                 foldingTabs.forEach { tab ->
                     FoldingTabCell(onClick = tab.onClick, onLongClick = null) {

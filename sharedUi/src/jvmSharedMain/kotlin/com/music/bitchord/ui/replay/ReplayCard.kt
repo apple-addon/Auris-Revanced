@@ -106,6 +106,7 @@ fun ReplayCreditCard(
             .aspectRatio(CARD_RATIO)
             .shadow(16.dp, CardShape, clip = false)
             .clip(CardShape)
+            .background(CardGround)
             .clickable(onClick = onClick),
     ) {
         MeshGradientBackground(
@@ -298,6 +299,9 @@ private val EmbossShadow = Shadow(
 )
 
 private val CardShape = RoundedCornerShape(20.dp)
+
+/** Under the mesh, seen only until the cover's colours are read. */
+private val CardGround = Color(0xFF26262A)
 
 /** Whose card it is when there is no signed-in account to name. */
 

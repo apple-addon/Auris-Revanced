@@ -545,9 +545,24 @@ The counter measures how long each frame waited, not how even the movement is: o
 ### Top buttons and the bottom bar's glass (2026-12-24)
 
 - **Top buttons level with the title.** `topButtonsDrop()` in `FrostedTopBar.kt`: the row starts lower by the distance between its own middle and the middle of a 34sp title's capitals (20.7sp below the title's line), so it follows the phone's text size. `topBarHeight()` has it too, so pages with a back arrow, the room pages, an opened row's title, Audiophiles and the Equalizer moved with it. Seen level on the S24 FE, POCO and S22 on all five tabs.
-- **"Matte bottom bar"** (Settings > Appearance, on by default; `AppSettings.matteBottomBar`, `bottomBarShine()` in `LiquidGlass.kt`). Off: the bar, the mini player and the search field keep the lift the bar has behind a held tab (`HELD_SHEEN`, 8 % white added on top of the glass). One extra flat draw, no blur, no layer. On the S24 FE the bar at rest with it off has the same colours as the held bar with it on, at every point measured.
+- **"Matte bottom bar"**, now "Bottom bar: Black matte / Glass", see the third batch (Settings > Appearance, on by default; `AppSettings.matteBottomBar`, `bottomBarShine()` in `LiquidGlass.kt`). Off: the bar, the mini player and the search field keep the lift the bar has behind a held tab (`HELD_SHEEN`, 8 % white added on top of the glass). One extra flat draw, no blur, no layer. On the S24 FE the bar at rest with it off has the same colours as the held bar with it on, at every point measured.
 
 - **Speed (build `012d9dc2`):** the S22 is level with the build before. On the POCO, Home scrolling reads anything from 9 to 66 % of frames over 17 ms on the *same* build: new 8.9 %, old (`97a9664c`) 59.2 %, new again 66.3 %, one after the other. Its graphics chip has two speeds (about 15 and 18 ms a frame). Compare builds there only as new-old-new (`aba.sh`), never against another day. Home's 8 to 12 ms of graphics work a frame on the POCO is what is left to make lighter.
+
+### Third batch (2026-12-24, whole-app sweep)
+
+Build `743657c14e4535e8`, 2,237 tests. Checked frame by frame on the S22; the S24 FE was locked, the POCO not connected.
+
+- **Two pages are never seen through each other.** `PageFade` in `PageMotion.kt`: the old page is gone in the first 30 % of the movement, the new one comes between 12 and 55 %. Pages, tabs, Settings, Audiophiles, pipeline and Equalizer use it; each button of the top bar goes and comes with its own page (`TopBarSlot`).
+- **Lists do not push each other.** The songs of a short list (up to 100) are there in the first frame; until they are, placeholder rows of the very same height hold their place (`SongRowShape`), and so do the caption and the two lines of notes. Shelves below wait for the rows.
+- **One colour a page.** An artist page takes its final colour from its cover at once (`rememberArtistCoverColour`). Replay's mesh waits for the cover's colours instead of showing the app's purple.
+- **A header is never blank while its picture changes.** Apple's answer often names another tall picture than the card: the old one stays until the new one has come up over it (`TallPicture`; the artist header waits 160 ms before it lets go of its old one).
+- **The bars turn with the page:** 45 ms after the change starts (`BARS_TURN_MS`), was 110 ms, made for the old sliding pages.
+- **Skips.** The covers and backgrounds of the songs either side are fetched 0.9 s after the own cover, only with the player open and the screen on (`NeighbourCovers`). A tapped skip dissolves cover over cover. Lyrics and queue: one goes, then the other comes (`rememberPanelFades`).
+- **Bottom bar: "Black matte" or "Glass"** (was the "Matte bottom bar" switch; stored in the same `matteBottomBar`). Glass has a raised clear lens over the chosen tab (`FoldingTabGroup.kt`, `raised`). Its selected tab stays red with either accent, as it was before this branch.
+- **Battery.** The network re-check slept two seconds at a time for ever; now it sleeps until the network is lost.
+- **Removed as unused:** 2 files, 17 shared pictures, a few resources, about 25 functions and values, unused imports in the app and shared code.
+- **Speed:** level with the build before on the S22 (Home scrolling 48 % of frames over 17 ms against 45, opening a playlist 28 % against 25; one build read 66 % once and 48 % the next time, so single readings mean little).
 
 **Keep it:** `git switch Exclusive-V3 && git merge feat/motion-preview`.
 **Discard it:** `git switch Exclusive-V3 && git branch -D feat/motion-preview`, then rebuild and install `Exclusive-V3`. App data stays.

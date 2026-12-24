@@ -39,8 +39,6 @@ class PageMotionTest {
     fun aPageAtRestIsWholeAndUnmoved() {
         for (tier in PageTier.entries) {
             assertEquals(1f, PageZoom.scale(0f, tier))
-            assertEquals(1f, PageZoom.strength(1f, tier))
-            assertEquals(0f, PageZoom.strength(0f, tier))
             assertEquals(0f, PageZoom.shade(0f, tier, light = false))
         }
         assertEquals(0.92f, PageZoom.scale(1f, PageTier.FLAGSHIP), 1e-4f)
@@ -52,14 +50,81 @@ class PageMotionTest {
         assertTrue(PageZoom.shade(-1f, PageTier.FLAGSHIP, light = true) < PageZoom.shade(-1f, PageTier.FLAGSHIP, light = false))
     }
 
-    @Test
-    fun theScreenIsNeverNearlyEmptyBetweenTwoPages() {
-        for (tier in PageTier.entries) for (step in 0..100) {
-            val open = step / 100f
-            val solid = PageZoom.strength(open, tier)
-            val seen = solid + (1f - solid) * (1f - PageZoom.shade(-open, tier, light = false))
-            assertTrue(seen > 0.7f, "$tier at $open: $seen")
+    /** How solid the page that goes and the page that comes are, over a whole change, back or forth. */
+    private fun change(back: Boolean): List<Pair<Float, Float>> {
+        val goes = PageFade()
+        val comes = PageFade()
+        return (0..200).map { step ->
+            val moved = step / 200f
+            goes.strength(if (back) moved else -moved) to comes.strength(if (back) moved - 1f else 1f - moved)
         }
+    }
+
+    @Test
+    fun twoPagesAreNeverReadThroughEachOther() {
+        for (back in listOf(false, true)) {
+            val seen = change(back)
+            assertEquals(1f to 0f, seen.first())
+            assertEquals(0f to 1f, seen.last())
+            for ((goes, comes) in seen) {
+                assertTrue(minOf(goes, comes) <= 0.3f, "both at once: $goes and $comes")
+                // Nor is there a hole between them.
+                assertTrue(goes + comes > 0.4f, "nothing there: $goes and $comes")
+            }
+            // Back answers at once.
+            assertTrue(seen[20].first < 0.75f, "still ${seen[20].first} after a tenth of the way")
+        }
+    }
+
+    @Test
+    fun aPageTurnedRoundHalfWayGoesOnFromTheStrengthItHas() {
+        for (turn in listOf(0.95f, 0.7f, 0.4f, 0.1f)) {
+            val fade = PageFade()
+            var at = 1f
+            var last = fade.strength(at)
+            fun to(end: Float) {
+                val step = if (end < at) -0.01f else 0.01f
+                while (kotlin.math.abs(at - end) > 0.005f) {
+                    at += step
+                    val now = fade.strength(at)
+                    assertTrue(kotlin.math.abs(now - last) < 0.12f, "from $last to $now at $at, turned at $turn")
+                    last = now
+                }
+            }
+            to(turn)
+            to(1f)
+            assertEquals(0f, fade.strength(1f))
+            last = 0f
+            to(turn)
+            to(0f)
+            assertEquals(1f, fade.strength(0f))
+        }
+    }
+
+    @Test
+    fun thePageUnderABackSwipeIsThereWhole() {
+        val under = PageFade()
+        assertEquals(0f, under.strength(-1f), "behind another page there is nothing to draw")
+        assertEquals(1f, under.strength(-1f, held = true))
+        assertEquals(1f, under.strength(-0.5f, held = true))
+        // Let go of: it does not start again from nothing.
+        assertEquals(1f, under.strength(-0.4f))
+        assertEquals(1f, under.strength(0f))
+    }
+
+    @Test
+    fun aPageOverOneThatStaysHidesItBeforeItShowsItself() {
+        val fade = PageFade()
+        for (step in 0..100) {
+            val at = 1f - step / 100f
+            assertTrue(fade.floor(at) >= fade.strength(at))
+        }
+        // And on its way out it is gone before its floor lets the other through.
+        for (step in 0..100) {
+            val at = step / 100f
+            assertTrue(fade.floor(at) >= fade.strength(at))
+        }
+        assertEquals(0f, fade.floor(1f))
     }
 
     @Test
@@ -112,18 +177,19 @@ class PageMotionTest {
             val frame = if (tier == PageTier.FLAGSHIP) 1000f / 120f else 1000f / 60f
             val place = PagePlace(CoroutineScope(coroutineContext))
             place.go(open = true, MotionMode.FULL, tier)
+            val fade = PageFade()
             var last = 0f
             var biggest = 0f
             // The frames in which a page is built, as they were on the S24 and the POCO.
             for (ms in listOf(27f, 20f, 25f, 17f, 25f, 13f) + List(150) { frame }) {
                 frames(1, ms)
-                val now = PageZoom.strength(1f - place.value, tier)
+                val now = fade.strength(place.value)
                 biggest = maxOf(biggest, now - last)
                 last = now
             }
             assertEquals(1f, last)
             assertEquals(0f, place.value)
-            assertTrue(biggest < 0.36f, "$tier: $biggest of the page in one frame")
+            assertTrue(biggest < 0.45f, "$tier: $biggest of the page in one frame")
         }
     }
 

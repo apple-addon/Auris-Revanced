@@ -69,16 +69,6 @@ fun glassContentColor(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.Black else Color.White
 
 /**
- * Selected-tab indicator colour for a glass surface: the inverse of
- * [glassContentColor] rather than the same tint at lower alpha — white in
- * light theme, black in dark theme, so the pill reads as a shaded scrim
- * rather than as more of the same tint already on the glyph and label.
- */
-@Composable
-fun glassIndicatorColor(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.White else Color.Black
-
-/**
  * A lightweight visual match for liquid glass over a stable background.
  *
  * This keeps the same translucent tint, directional highlight and hairline as
@@ -183,7 +173,7 @@ fun Modifier.liquidGlass(shape: CornerBasedShape): Modifier {
 }
 
 /**
- * The lighter, shinier glass the bar has behind a held tab, for as long as "Matte bottom bar" is off: the bar, the
+ * The light a held tab gives the glass round it, for as long as Appearance > Bottom bar says "Glass": the bar, the
  * mini player and the search circle (2026-12-24, user). Goes after the glass and inside its shape.
  */
 @Composable

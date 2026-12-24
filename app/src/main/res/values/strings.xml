@@ -1076,8 +1076,10 @@
     <string name="local_folder_empty">No songs in this folder right now.</string>
     <string name="local_rescan">Rescan</string>
     <string name="podcasts">Podcasts</string>
-    <string name="matte_bottom_bar">Matte bottom bar</string>
-    <string name="matte_bottom_bar_subtitle">Turn off for a lighter, shinier glass on the bottom bar and mini player</string>
+    <string name="bottom_bar_look">Bottom bar</string>
+    <string name="bottom_bar_look_subtitle">How the glass of the bottom bar and the mini player looks</string>
+    <string name="bottom_bar_black_matte">Black matte</string>
+    <string name="bottom_bar_glass">Glass</string>
     <string name="liquid_glass_haptics">Liquid glass haptics</string>
     <string name="liquid_glass_haptics_subtitle">Haptic buzz on glass nav, toggles, sliders and menus</string>
     <string name="hide_status_bar_in_player">Hide status bar in player</string>

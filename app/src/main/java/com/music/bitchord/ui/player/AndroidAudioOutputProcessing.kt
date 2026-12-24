@@ -307,18 +307,6 @@ private fun AudioOutputProcessingContent(
         importLauncher.launch(arrayOf("text/plain", "application/octet-stream", "*/*"))
     }
 
-    val flatPoweramp = AudioPreset(
-        id = "flat",
-        name = "Flat",
-        tags = setOf(AudioPresetTag.BUILT_IN, AudioPresetTag.GRAPHIC),
-        previewGainsDb = PowerampEqDefaults.bands.map { it.gainDb },
-    )
-    val userPoweramp = AudioPreset(
-        id = "user",
-        name = powerampPresetName,
-        tags = setOf(AudioPresetTag.USER, if (poweramp.parametricMode) AudioPresetTag.PARAMETRIC else AudioPresetTag.GRAPHIC),
-        previewGainsDb = poweramp.bands.map { it.gainDb },
-    )
     // The hub's own reading of the path: bit-perfect is the one mode where the
     // controls are stored but not heard; everywhere else the exact app-side
     // chain runs, whatever the native hosts are doing.
@@ -442,9 +430,6 @@ private fun AudioOutputProcessingContent(
             ReferencePresetAction.RESET -> restoreDefaultsDialog = true
         }
     }
-
-    val neutralMseb = AudioPreset("neutral", "Neutral", setOf(AudioPresetTag.BUILT_IN))
-    val userMseb = AudioPreset("user", mseb.presetName, setOf(AudioPresetTag.USER))
 
     if (presetsGlass != null) {
         PawsPresetPopup(

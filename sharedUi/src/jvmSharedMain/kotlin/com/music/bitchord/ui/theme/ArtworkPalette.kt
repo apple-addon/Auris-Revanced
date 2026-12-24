@@ -293,6 +293,20 @@ fun rememberCoverAverage(imageUrl: String?): String? {
     return average
 }
 
+/**
+ * The photo colour of an artist Apple publishes none for: the average of the picture the page was opened
+ * with, kept for as long as the page is open whatever picture comes after it. Such a page took this colour
+ * while it waited, went black when the answer had none, and then took a third one from the header's own
+ * picture (2026-12-24, S22). Null while [wanted] is false or there is no picture.
+ */
+@Composable
+fun rememberArtistCoverColour(browseId: String?, imageUrl: String?, wanted: Boolean): Color? {
+    val average = rememberCoverAverage(imageUrl.takeIf { wanted })
+    val held = remember(browseId) { arrayOfNulls<Color>(1) }
+    if (held[0] == null) held[0] = parseAppleHexColor(average)
+    return held[0]
+}
+
 /** Averages already read, by URL; main thread only, like [seedCache]. */
 private val averageCache = object : LinkedHashMap<String, String>(0, 0.75f, true) {
     override fun removeEldestEntry(eldest: Map.Entry<String, String>) = size > SEED_CACHE_ENTRIES

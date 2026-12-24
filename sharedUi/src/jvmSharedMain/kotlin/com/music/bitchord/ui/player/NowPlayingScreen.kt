@@ -1632,44 +1632,6 @@ fun NowPlayingScreen(
     // of it — see [PlayerCollapse].
     val collapse = remember { PlayerCollapse(panels, animatedCollapse) }
 
-    // Whether the sleeve has finished getting out of the way, and how far the
-    // panel that replaces it has faded up since.
-    //
-    // The lyric sheet and the queue list are the two most expensive things this
-    // screen can compose — measuring every line of a song, or building a lazy
-    // list with drag-reorder state per row — and both used to be composed on
-    // the frame the panel was asked for, which is the frame the 420ms collapse
-    // above starts on. That put the single heaviest composition of the whole
-    // screen directly on top of the one animation the eye is following, and it
-    // read as the open stuttering.
-    //
-    // Held back until [p] has actually arrived, the expensive frame lands while
-    // nothing is moving, where a dropped frame costs nothing to look at, and
-    // the panel then fades up on its own short curve. The open is a little
-    // longer end to end and visibly smoother for it.
-    //
-    // Declared out here rather than beside either panel on purpose: an
-    // [animateFloatAsState] created at the moment its target becomes true is
-    // created *at* that target and has nothing left to animate. Living above
-    // both panels, this one is already at 0 when they mount.
-    //
-    // Followed off the snapshot rather than handed a target in composition:
-    // read here, [collapseDone] recomposed this whole screen on the first frame
-    // of every close — a sleeve already moving, and the heaviest pass this
-    // player has, landing on its second frame.
-    val panelFade = remember {
-        // Already up for a player opened onto a panel, as the animated value
-        // this replaces started at its first target.
-        Animatable(if (Snapshot.withoutReadObservation { collapse.done }) 1f else 0f)
-    }
-    LaunchedEffect(Unit) {
-        snapshotFlow { collapse.done }.collectLatest { settled ->
-            panelFade.animateTo(
-                if (settled) 1f else 0f,
-                tween(durationMillis = 200, easing = FastOutSlowInEasing),
-            )
-        }
-    }
     val fullBleedArt by PlayerSettings.fullBleedArtwork.collectAsStateWithLifecycle()
     // Whether the picture is drawn a little smaller inside its card — the
     // listener's own answer to a cover that is cropped too tightly.
@@ -1718,6 +1680,13 @@ fun NowPlayingScreen(
     // never fires again. Keyed on the cover there is nothing to reset: the
     // bitmap really is still loaded, so the state stays true.
     val art = rememberPlayerArtwork(remoteArt, artPx)
+    NeighbourCovers(
+        next = queue.getOrNull(queueIndex + 1),
+        previous = queue.getOrNull(queueIndex - 1),
+        artPx = artPx,
+        own = art,
+        atRest = { currentDock?.let { it.settled && it.openFraction() >= 1f } ?: true },
+    )
     // Sticky, unlike [PlayerArtwork.loaded]: the banner is the shape of the player rather
     // than a property of the track in it. Waiting on each new cover would
     // collapse the banner into a card and blow it back out on every skip —
@@ -2314,6 +2283,9 @@ fun NowPlayingScreen(
                 lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         }
     }
+    val playerOnScreen: () -> Boolean = remember(dock, dockFrame, lifecycle) {
+        { dockT() >= 1f && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
+    }
     val trackCoverLoaded: () -> Boolean = remember(art) { { art.loaded } }
     SideEffect {
         trackMotion.widthPx = with(density) { windowWidth.toPx() }
@@ -2321,6 +2293,8 @@ fun NowPlayingScreen(
         trackMotion.reduced = reduceAnimation
         trackMotion.hasNext = hasNext
         trackMotion.canAnimate = trackMotionVisible
+        trackMotion.onScreen = playerOnScreen
+        trackMotion.live = { art }
         trackMotion.coverLoaded = trackCoverLoaded
     }
     LaunchedEffect(song.videoId, queueIndex) { trackMotion.onTrackChanged(song.videoId, queueIndex) }
@@ -2603,7 +2577,7 @@ fun NowPlayingScreen(
                     // And with the art as the track changes: the clip leaves
                     // with its cover and the next one fades in over the new.
                     presentationAlpha = {
-                        (1f - 2f * collapse.p()).coerceIn(0f, 1f) * dockFade() * trackMotion.alpha() *
+                        (1f - 2f * collapse.p()).coerceIn(0f, 1f) * dockFade() * trackMotion.alpha() * trackMotion.over() *
                             clipReveal.value
                     },
                     onRenderedChanged = { clipState.rendered = it },
@@ -3323,24 +3297,6 @@ fun NowPlayingScreen(
                 // panel, and doesn't then listen for the sleeve leaving the
                 // header — which is its first frame of moving.
                 val lyricsPanelVisible = panels.lyricsOpen && collapse.done
-                if (lyricsPanelVisible || playerPrewarmStage >= 2) {
-                    PortraitLyricsPane(
-                        visible = lyricsPanelVisible,
-                        fade = { panelFade.value },
-                        panels = panels,
-                        lyrics = lyrics,
-                        lyricsTranslation = lyricsTranslation,
-                        song = song,
-                        lyricsPlayhead = lyricsPlayhead,
-                        lyricsUnavailable = lyricsUnavailable,
-                        isPlaying = isPlaying,
-                        position = position,
-                        onSeekToLine = seekToLyric,
-                        canPick = lyricsShareEnabled,
-                        lyricPicker = lyricPicker,
-                    )
-                }
-
                 // Toggles and the queue arrive after the sleeve has finished
                 // travelling, and leave before it starts coming back.
                 // Held back until the sleeve has settled, exactly as the lyric
@@ -3355,10 +3311,29 @@ fun NowPlayingScreen(
                 // for that frame was a recomposition on it.
                 val queuePanelVisible = !panels.lyricsOpen &&
                     (panels.queueDragging || (panels.queueOpen && collapse.queueShowing && collapse.done))
+                val panelFades = rememberPanelFades(lyricsPanelVisible, queuePanelVisible)
+                if (lyricsPanelVisible || playerPrewarmStage >= 2) {
+                    PortraitLyricsPane(
+                        visible = lyricsPanelVisible,
+                        fade = panelFades.lyrics,
+                        panels = panels,
+                        lyrics = lyrics,
+                        lyricsTranslation = lyricsTranslation,
+                        song = song,
+                        lyricsPlayhead = lyricsPlayhead,
+                        lyricsUnavailable = lyricsUnavailable,
+                        isPlaying = isPlaying,
+                        position = position,
+                        onSeekToLine = seekToLyric,
+                        canPick = lyricsShareEnabled,
+                        lyricPicker = lyricPicker,
+                    )
+                }
+
                 if (queuePanelVisible || playerPrewarmStage >= 3) {
                     PortraitQueuePane(
                         visible = queuePanelVisible,
-                        fade = { panelFade.value },
+                        fade = panelFades.queue,
                         panels = panels,
                         queue = queue,
                         queueIndex = queueIndex,

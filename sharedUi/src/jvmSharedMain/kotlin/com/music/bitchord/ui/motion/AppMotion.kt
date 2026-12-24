@@ -109,9 +109,6 @@ object MotionSpec {
     fun page(mode: MotionMode): FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset> =
         frameSafe(spring(mode, PageStiffness, PageDamping, androidx.compose.ui.unit.IntOffset(1, 1)))
 
-    fun snappyOffset(mode: MotionMode): FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset> =
-        frameSafe(spring(mode, SnappyStiffness, 1f, androidx.compose.ui.unit.IntOffset(1, 1)))
-
     fun <T> snappy(mode: MotionMode, visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
         spring(mode, SnappyStiffness, SnappyDamping, visibilityThreshold)
 
@@ -123,10 +120,6 @@ object MotionSpec {
 
     fun <T> menu(mode: MotionMode, visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
         spring(mode, MenuStiffness, MenuDamping, visibilityThreshold)
-
-    /** A page on a 0..1 scale. */
-    fun pageFraction(mode: MotionMode): FiniteAnimationSpec<Float> =
-        frameSafe(spring(mode, PageStiffness, PageDamping, 0.0005f))
 
     /** The player and the sheets, in pixels. */
     fun sheetPx(mode: MotionMode, endPx: Float = 0.5f): FiniteAnimationSpec<Float> =

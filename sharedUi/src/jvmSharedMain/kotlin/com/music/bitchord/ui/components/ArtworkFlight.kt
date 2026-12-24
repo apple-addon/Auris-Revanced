@@ -125,7 +125,6 @@ private class Flight(
     val fromCornerPx: Float,
     /** Where the page's sleeve is, once the page has answered. */
     var to: Rect? = null,
-    var toCornerPx: Float = 0f,
     var wash: Color = Color.Unspecified,
     var model: Any? = null,
     /** The card the picture leaves from or returns to; set last, because the layer waits on it. */

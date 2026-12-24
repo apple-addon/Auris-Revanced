@@ -1,30 +1,16 @@
 package com.music.bitchord.ui.components
 
-import androidx.compose.ui.unit.coerceAtLeast
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,26 +18,33 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import com.music.bitchord.ui.theme.stableStatusBarInsets
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,16 +56,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Account
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.theme.stableStatusBarInsets
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
@@ -188,6 +183,8 @@ fun FrostedTopBar(
      * Root tabs have no back button there for it to collide with.
      */
     accessory: (@Composable () -> Unit)? = null,
+    /** Whether the page has any [actions]: the ring goes with its page then, whole. Asked in a scope of its own. */
+    actionsShown: @Composable () -> Boolean = { true },
     actions: @Composable () -> Unit = {},
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -219,86 +216,19 @@ fun FrostedTopBar(
                 .padding(top = topWindowInset() + topButtonsDrop())
                 .height(TopBarContentHeight),
         ) {
-            /* Temporarily hidden: keep the scrolling center-title implementation
-             * intact so it can be restored without rebuilding its transitions.
-             *
-            // Artwork pages keep their large in-page heading and never create a
-            // duplicate title in the status bar, including in accessibility.
-            if (!artworkPageChrome) {
-                AnimatedContent(
-                    targetState = trailingTitle,
-                    transitionSpec = {
-                        (fadeIn(animationSpec = tween(260)) + slideInHorizontally(animationSpec = tween(260)) { it / 3 }) togetherWith
-                            (fadeOut(animationSpec = tween(200)) + slideOutHorizontally(animationSpec = tween(200)) { -it / 3 })
-                    },
-                    label = "topBarTitleAnimation",
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        // Reserve room for whatever flanks the title — and reserve
-                        // the *same* room on both sides. Equal is the whole point:
-                        // the title is centered within this padded box, so an inset
-                        // that differs end to end moves it off the bar's centre by
-                        // half that difference. Reserving what each side actually
-                        // needs (96dp for the wordmark, 56dp for the actions) put
-                        // every root tab's title 20dp right of centre, which is
-                        // visible against a status bar clock that is not.
-                        .padding(horizontal = max(leadingInset(onBack != null), ActionsInset))
-                        .fillMaxWidth()
-                        .graphicsLayer { alpha = titleAlpha },
-                ) { trailing ->
-                    if (trailing != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = trailing,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            }
-             */
             // On a pushed page the back affordance is always visible, since
-            // there is no large in-list header to fall back on.
-            if (onBack != null) {
+            // there is no large in-list header to fall back on. It comes and
+            // goes with its page: put there at once, it stood over the old
+            // page's title for the first frames of every opening.
+            val lastBack = remember { arrayOf(onBack) }
+            if (onBack != null) lastBack[0] = onBack
+            // The surface edge aligns with the floating navbar. The padding
+            // belongs outside the circle; its icon remains centred in the
+            // same 44dp control in every material.
+            WithItsPage(onBack != null, Modifier.align(Alignment.CenterStart).padding(start = BAR_GUTTER)) {
                 ArtworkPageBackButton(
-                    onClick = onBack,
+                    onClick = { if (onBack != null) lastBack[0]?.invoke() },
                     hazeState = backButtonHazeState,
-                    // The surface edge aligns with the floating navbar. The
-                    // padding belongs outside the circle; its icon remains
-                    // centred in the same 44dp control in every material.
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = BAR_GUTTER),
                 )
             }
             // No wordmark at the leading end: the root tabs carry it above
@@ -318,13 +248,60 @@ fun FrostedTopBar(
                     Box(Modifier.weight(1f)) { accessory() }
                     Spacer(Modifier.width(ACCESSORY_GAP))
                 }
-                ArtworkPageActions(hazeState = backButtonHazeState, content = actions)
+                val shown = actionsShown()
+                WithItsPage(shown) {
+                    CompositionLocalProvider(LocalTopBarLeaving provides !shown) {
+                        ArtworkPageActions(hazeState = backButtonHazeState, content = actions)
+                    }
+                }
             }
         }
         HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
         RefreshPuck(refreshing = refreshing, pullFraction = pullFraction)
     }
 }
+
+/** Fades a floating control in and out along with the page it belongs to, see [com.music.bitchord.ui.motion.PageFade]. */
+@Composable
+private fun WithItsPage(shown: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val still = com.music.bitchord.ui.motion.rememberMotionMode() == com.music.bitchord.data.settings.MotionMode.OFF
+    AnimatedVisibility(
+        visible = shown,
+        modifier = modifier,
+        enter = if (still) EnterTransition.None else fadeIn(tween(CONTROL_COMES_MS, delayMillis = CONTROL_WAITS_MS)),
+        exit = if (still) ExitTransition.None else fadeOut(tween(CONTROL_GOES_MS)),
+    ) { content() }
+}
+
+/** Whether the whole pill is on its way out: what is in it stays as it was. */
+private val LocalTopBarLeaving = compositionLocalOf { false }
+
+/**
+ * One button of the pill. It comes and goes together with its room, so the others move over and the ring
+ * never stands there empty: the picture used to vanish at once and leave a hollow ring closing behind it.
+ */
+@Composable
+internal fun TopBarSlot(shown: Boolean, content: @Composable () -> Unit) {
+    val leaving = LocalTopBarLeaving.current
+    val before = remember { booleanArrayOf(shown) }
+    val now = if (leaving) before[0] else shown
+    SideEffect { before[0] = now }
+    val still = com.music.bitchord.ui.motion.rememberMotionMode() == com.music.bitchord.data.settings.MotionMode.OFF
+    AnimatedVisibility(
+        visible = now,
+        enter = if (still) EnterTransition.None else {
+            expandHorizontally(tween(SLOT_MS), expandFrom = Alignment.End) + fadeIn(tween(CONTROL_COMES_MS, delayMillis = CONTROL_WAITS_MS))
+        },
+        exit = if (still) ExitTransition.None else {
+            shrinkHorizontally(tween(SLOT_MS), shrinkTowards = Alignment.End) + fadeOut(tween(CONTROL_GOES_MS))
+        },
+    ) { content() }
+}
+
+private const val CONTROL_GOES_MS = 80
+private const val CONTROL_WAITS_MS = 40
+private const val CONTROL_COMES_MS = 120
+private const val SLOT_MS = 200
 
 /** Circular floating back affordance, material-matched to the navbar. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
@@ -367,18 +344,8 @@ private fun ArtworkPageActions(
     Row(
         modifier = modifier
             .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState))
-            // Keep the right edge fixed while a new action opens room to its
-            // left. The surface itself therefore grows instead of jumping to
-            // its new width in a single frame.
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-                // The profile button stays put and the others come and go to
-                // its left; held by the start it slid through the pill.
-                alignment = Alignment.CenterEnd,
-            )
+            // Its width is its buttons' own: each opens and closes its room
+            // by itself, see [TopBarSlot].
             // One 48dp profile target with no inset is a true 48x48 circle.
             // Once another action exists, restore the navbar's PILL_INSET at
             // both edges. This is layout padding inside the surface, not an
@@ -507,26 +474,17 @@ private const val INBOX_CHECK_MS = 5 * 60_000L
 
 /** The three dots beside the profile button: the open page's own menu. Nothing when it has none. */
 @Composable
-internal fun TopBarPageMenuButton(modifier: Modifier = Modifier) {
-    val open = PageMenu.current ?: return
-    IconButton(onClick = open, modifier = modifier) {
-        Icon(
-            Icons.Rounded.MoreVert,
-            contentDescription = stringResource(R.string.more),
-            tint = MaterialTheme.colorScheme.onSurface,
-        )
+internal fun TopBarPageMenuButton(offered: Boolean) {
+    val menu = PageMenu.current
+    TopBarSlot(offered && menu != null) {
+        IconButton(onClick = { PageMenu.current?.invoke() }) {
+            Icon(
+                Icons.Rounded.MoreVert,
+                contentDescription = stringResource(R.string.more),
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
-}
-
-private fun androidx.compose.ui.layout.LayoutCoordinates?.boundsOnScreen(): IntRect {
-    val at = this?.takeIf { it.isAttached } ?: return IntRect.Zero
-    val corner = at.positionInRoot()
-    return IntRect(
-        corner.x.toInt(),
-        corner.y.toInt(),
-        corner.x.toInt() + at.size.width,
-        corner.y.toInt() + at.size.height,
-    )
 }
 
 /**

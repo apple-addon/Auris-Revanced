@@ -8,11 +8,9 @@ import androidx.compose.material.icons.rounded.BlurOff
 import androidx.compose.material.icons.rounded.Brightness4
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.MotionPhotosOff
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
-import androidx.compose.material.icons.rounded.ViewWeek
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -139,21 +137,20 @@ internal fun AppearanceSettings(
             }
         }
         if (liquidGlassSupported) {
-            val matteTitle = stringResource(R.string.matte_bottom_bar)
-            row(matteTitle, "glass", "matte", "navigation", "mini player", "shiny") {
+            val barTitle = stringResource(R.string.bottom_bar_look)
+            row(barTitle, "glass", "matte", "black", "navigation", "mini player", "shiny", "lens") {
                 SettingsRow(
                     icon = Icons.Rounded.BlurOn,
-                    title = matteTitle,
-                    subtitle = stringResource(R.string.matte_bottom_bar_subtitle),
+                    title = barTitle,
+                    subtitle = stringResource(R.string.bottom_bar_look_subtitle),
                     enabled = liquidGlass,
-                    trailing = {
-                        SettingsSwitch(
-                            checked = matteBottomBar,
-                            onCheckedChange = AppSettings::setMatteBottomBar,
-                            enabled = liquidGlass,
-                        )
-                    },
-                    onClick = { AppSettings.setMatteBottomBar(!matteBottomBar) },
+                )
+                SegmentedControl(
+                    options = listOf(stringResource(R.string.bottom_bar_black_matte), stringResource(R.string.bottom_bar_glass)),
+                    selectedIndex = if (matteBottomBar) 0 else 1,
+                    onSelect = { AppSettings.setMatteBottomBar(it == 0) },
+                    enabled = liquidGlass,
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
         }

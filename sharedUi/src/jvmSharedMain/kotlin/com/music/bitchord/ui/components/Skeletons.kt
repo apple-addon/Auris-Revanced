@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -125,14 +126,25 @@ private fun SectionHeaderSkeleton(index: Int = 0) {
  * [circular] matches the browse rows, where artists are drawn as circles.
  */
 @Composable
-fun SongRowSkeleton(index: Int = 0, circular: Boolean = false, modifier: Modifier = Modifier) {
+fun SongRowSkeleton(
+    index: Int = 0,
+    circular: Boolean = false,
+    modifier: Modifier = Modifier,
+    shape: SongRowShape = SongRowShape(),
+) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+            .padding(horizontal = PAGE_GUTTER, vertical = shape.padding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ShimmerBox(Modifier.size(52.dp), if (circular) CircleShape else RoundedCornerShape(8.dp))
+        if (shape.numbered) {
+            Box(Modifier.width(TRACK_NUMBER_WIDTH).height(shape.art), contentAlignment = Alignment.CenterStart) {
+                ShimmerBox(Modifier.size(12.dp), CircleShape)
+            }
+        } else {
+            ShimmerBox(Modifier.size(shape.art), if (circular) CircleShape else RoundedCornerShape(8.dp))
+        }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             SkeletonLine(fraction = TitleWidths[index % TitleWidths.size], height = 14.dp)
@@ -142,16 +154,29 @@ fun SongRowSkeleton(index: Int = 0, circular: Boolean = false, modifier: Modifie
     }
 }
 
+/** The measure of the rows a placeholder stands for, so that the songs come in at its very place. */
+@Immutable
+data class SongRowShape(
+    val art: Dp = 52.dp,
+    val padding: Dp = 8.dp,
+    /** An album's row: a number instead of a cover. */
+    val numbered: Boolean = false,
+)
+
 /** A run of track-row placeholders, for search hits and release track lists. */
 fun LazyListScope.songListSkeleton(
     count: Int = 8,
     keyPrefix: String = "skeleton:song",
     circular: Boolean = false,
     alpha: Float = 1f,
+    /** The rows of it whose songs are there already. */
+    from: Int = 0,
+    shape: SongRowShape = SongRowShape(),
 ) {
-    items(count, key = { "$keyPrefix:$it" }, contentType = { LazyContent.SKELETON }) { index ->
+    items((count - from).coerceAtLeast(0), key = { "$keyPrefix:${it + from}" }, contentType = { LazyContent.SKELETON }) { at ->
+        val index = at + from
         Box(Modifier.graphicsLayer { this.alpha = alpha }) {
-            SongRowSkeleton(index = index, circular = circular)
+            SongRowSkeleton(index = index, circular = circular, shape = shape)
         }
     }
 }
@@ -286,28 +311,6 @@ fun LazyListScope.feedSkeleton(shelves: Int = 3, firstIsHero: Boolean = true) {
 /** Appended to the feed while a further page of shelves is on its way. */
 fun LazyListScope.feedMoreSkeleton() {
     item(key = "skeleton:more", contentType = LazyContent.SKELETON) { ShelfSkeleton() }
-}
-
-/**
- * The Library page's row of Replay cards while the listening history is still
- * being read — two cards at the real ones' 300dp width, credit-card ratio and
- * corner, so the row lands in place rather than pushing the shelves down.
- */
-@Composable
-fun ReplayCardRowSkeleton(modifier: Modifier = Modifier) {
-    LazyRow(
-        modifier = modifier.padding(vertical = 6.dp),
-        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        userScrollEnabled = false,
-    ) {
-        items(2) {
-            ShimmerBox(
-                modifier = Modifier.width(300.dp).aspectRatio(1.586f),
-                shape = RoundedCornerShape(20.dp),
-            )
-        }
-    }
 }
 
 /** The signed-in library: saved collections, then the run of liked tracks. */

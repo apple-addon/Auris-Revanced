@@ -7812,7 +7812,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     motionTall = appleMeta.motionTallURL,
                     motionPreview = appleMeta.motionPreviewURL,
                     motionTallPreview = appleMeta.motionTallPreviewURL,
-                ),
+                ).copy(answered = true),
             )
         }
         // Apple stars a loved track on every page it appears on.
