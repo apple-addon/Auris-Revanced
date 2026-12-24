@@ -547,6 +547,8 @@ The counter measures how long each frame waited, not how even the movement is: o
 - **Top buttons level with the title.** `topButtonsDrop()` in `FrostedTopBar.kt`: the row starts lower by the distance between its own middle and the middle of a 34sp title's capitals (20.7sp below the title's line), so it follows the phone's text size. `topBarHeight()` has it too, so pages with a back arrow, the room pages, an opened row's title, Audiophiles and the Equalizer moved with it. Seen level on the S24 FE, POCO and S22 on all five tabs.
 - **"Matte bottom bar"** (Settings > Appearance, on by default; `AppSettings.matteBottomBar`, `bottomBarShine()` in `LiquidGlass.kt`). Off: the bar, the mini player and the search field keep the lift the bar has behind a held tab (`HELD_SHEEN`, 8 % white added on top of the glass). One extra flat draw, no blur, no layer. On the S24 FE the bar at rest with it off has the same colours as the held bar with it on, at every point measured.
 
+- **Speed (build `012d9dc2`):** the S22 is level with the build before. On the POCO, Home scrolling reads anything from 9 to 66 % of frames over 17 ms on the *same* build: new 8.9 %, old (`97a9664c`) 59.2 %, new again 66.3 %, one after the other. Its graphics chip has two speeds (about 15 and 18 ms a frame). Compare builds there only as new-old-new (`aba.sh`), never against another day. Home's 8 to 12 ms of graphics work a frame on the POCO is what is left to make lighter.
+
 **Keep it:** `git switch Exclusive-V3 && git merge feat/motion-preview`.
 **Discard it:** `git switch Exclusive-V3 && git branch -D feat/motion-preview`, then rebuild and install `Exclusive-V3`. App data stays.
 
