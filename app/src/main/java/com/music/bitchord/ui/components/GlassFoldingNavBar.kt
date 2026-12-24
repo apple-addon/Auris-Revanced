@@ -71,6 +71,7 @@ import com.music.bitchord.ui.components.foldingtabbar.FoldingTabBar
 import com.music.bitchord.ui.components.foldingtabbar.LocalTabInk
 import com.music.bitchord.ui.components.foldingtabbar.MarkedTabGroup
 import com.music.bitchord.data.settings.BottomBarLook
+import com.music.bitchord.data.settings.BottomBarTone
 import com.music.bitchord.ui.components.foldingtabbar.FoldingTabCell
 import com.music.bitchord.ui.components.foldingtabbar.FoldingTabGroup
 import com.music.bitchord.ui.components.foldingtabbar.FloatingTabBarDefaults
@@ -156,6 +157,7 @@ private fun GlassFoldingNavBarChrome(
     val selectedColor = com.music.bitchord.ui.theme.GlassTintTokens.selectedRedColor(glassUsesDarkAppearance())
     val unselectedColor = contentColor.copy(alpha = UNSELECTED_ALPHA)
     val look by com.music.bitchord.data.settings.AppSettings.bottomBarLook.collectAsStateWithLifecycle()
+    val tone by com.music.bitchord.data.settings.AppSettings.bottomBarTone.collectAsStateWithLifecycle()
     val glassSurface: @Composable () -> Modifier = { Modifier.barGlass(NavBarShape) }
     val glassHaptic = rememberLiquidGlassHaptics()
     val searchIndex = tabs.lastIndex
@@ -255,7 +257,7 @@ private fun GlassFoldingNavBarChrome(
                     }
                 }
             }
-            if (look == BottomBarLook.MATTE) {
+            if (look == BottomBarLook.CLASSIC) {
                 FoldingTabGroup(
                     selectedTabIndex = { selected },
                     onTabSelected = onSelected,
@@ -263,7 +265,7 @@ private fun GlassFoldingNavBarChrome(
                     surfaceBackdrop = surfaceBackdrop,
                     tabsCount = foldingTabs.size,
                     accentColor = selectedColor,
-                    containerColor = Color.Transparent,
+                    containerColor = tone.patch,
                     height = NavBarRowHeight,
                     indicatorVisible = true,
                     content = cells,

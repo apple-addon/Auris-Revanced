@@ -6,19 +6,11 @@ import com.music.bitchord.ui.components.backdrop.internal.RuntimeShaderEffect
 import com.music.bitchord.ui.components.backdrop.isRuntimeShaderSupported
 import org.intellij.lang.annotations.Language
 
-/**
- * The piece of glass round the chosen tab, in pixels of the bar. A marker that is not flowing has no tail
- * ([tailHalfWidth] 0) and stands alone.
- */
+/** The piece of glass round the chosen tab, in pixels of the bar. */
 internal class TabMarkerGlass {
     var x = 0f
     var halfWidth = 0f
     var halfHeight = 0f
-    var tailX = 0f
-    var tailHalfWidth = 0f
-    var tailHalfHeight = 0f
-    /** 0 to 1. */
-    var neck = 0f
     /** Radians; to the right is positive. */
     var lightAngle = 0f
     /** Half the marker's height at rest: what every size in the shader goes by. */
@@ -42,13 +34,9 @@ internal fun RuntimeShader.setTabMarker(width: Float, height: Float, glass: TabM
     // The look was drawn on a bar whose marker is 164 pixels high.
     val unit = glass.restHalfHeight / 82f
     val y = height / 2f / unit
-    val flows = glass.tailHalfWidth > 0f
-    val tailX = if (flows) glass.tailX else glass.x
     setFloatUniform("unit", unit)
     setFloatUniform("bar", width / unit, height / unit)
     setFloatUniform("lead", glass.x / unit, y, glass.halfWidth / unit, glass.halfHeight / unit)
-    setFloatUniform("tail", tailX / unit, y, glass.tailHalfWidth / unit, glass.tailHalfHeight / unit)
-    setFloatUniform("neck", glass.neck * 34f)
     setFloatUniform("swing", glass.lightAngle)
     setFloatUniform("crystal", if (glass.crystal) 1f else 0f)
     setFloatUniform("shine", if (glass.topShine) 1f else 0f)
@@ -61,8 +49,6 @@ uniform shader content;
 uniform float unit;
 uniform float2 bar;
 uniform float4 lead;
-uniform float4 tail;
-uniform float neck;
 uniform float swing;
 uniform float crystal;
 uniform float shine;
@@ -73,26 +59,7 @@ float capsule(float2 p, float2 c, float2 h) {
     return length(max(abs(p - c) - (h - r), 0.0)) - r;
 }
 
-float melt(float a, float b, float k) {
-    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
-    return mix(b, a, h) - k * h * (1.0 - h);
-}
-
-float outline(float2 p) {
-    float d = capsule(p, lead.xy, lead.zw);
-    if (tail.z > 3.0) {
-        float apart = abs(lead.x - tail.x);
-        float k = max(26.0 * clamp(apart / 60.0, 0.0, 1.0), 0.5);
-        float e = capsule(p, tail.xy, tail.zw);
-        if (neck > 0.5) {
-            float along = clamp((p.x - min(lead.x, tail.x)) / max(apart, 0.01), 0.0, 1.0);
-            float2 on = float2(min(lead.x, tail.x) + along * apart, lead.y);
-            e = melt(e, length(p - on) - neck, k);
-        }
-        d = melt(d, e, k);
-    }
-    return d;
-}
+float outline(float2 p) { return capsule(p, lead.xy, lead.zw); }
 
 // The bar at p, never past its edge: there is nothing to bend beyond it.
 float4 barAt(float2 p) {
@@ -114,8 +81,7 @@ float bell(float x) { return exp(-x * x); }
 
 half4 main(float2 at) {
     float2 p = at / unit;
-    float2 reach = float2(max(lead.z, tail.z) + abs(lead.x - tail.x) * 0.5 + 48.0, 132.0);
-    if (capsule(p, (lead.xy + tail.xy) * 0.5, reach) > 0.0) return half4(0.0);
+    if (capsule(p, lead.xy, float2(lead.z + 48.0, 132.0)) > 0.0) return half4(0.0);
 
     float d = outline(p);
     float2 n = float2(outline(p + float2(0.6, 0.0)) - outline(p - float2(0.6, 0.0)),
@@ -141,13 +107,9 @@ half4 main(float2 at) {
         light = rim * bell((t - 1.3) / 1.5) * 0.9 + rim * exp(-t / 9.0) * 0.2 + 0.13 * bell((t - 1.0) / 1.2);
         shade = 0.36 * exp(-max(d - 2.0 * n.y, 0.0) / 9.0);
     } else {
-        // Between two drops each has its own foot.
-        float w = tail.z > 3.0 ? smoothstep(-30.0, 30.0, distance(p, lead.xy) - distance(p, tail.xy)) : 0.0;
-        float2 middle = mix(lead.xy, tail.xy, w);
-        float2 half_ = max(mix(lead.zw, tail.zw, w), 1.0);
         float2 down = float2(sin(swing), cos(swing));
         float foot = dot(n, down);
-        float low = clamp(0.5 + 0.5 * dot((p - middle) / half_, down), 0.0, 1.0);
+        float low = clamp(0.5 + 0.5 * dot((p - lead.xy) / max(lead.zw, 1.0), down), 0.0, 1.0);
         c = saturated(c, 1.35);
         c = c + (a - c) * clamp(0.03 + 0.10 * low * low + bell((t - 5.0) / 5.0) * pow(max(foot, 0.0), 2.0) * 0.42, 0.0, 1.0);
         light = bell((t - 1.2) / 1.3) * (0.10 + 0.88 * pow(max(foot, 0.0), 1.3) + (1.0 - shine) * 0.45 * pow(max(-n.y, 0.0), 6.0));

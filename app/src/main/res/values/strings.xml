@@ -1083,10 +1083,14 @@
     <string name="app_icon_white_black">White on black</string>
     <string name="bottom_bar_look">Bottom bar</string>
     <string name="bottom_bar_look_subtitle">The glass of the bottom bar and the mini player, and what marks the open tab</string>
-    <string name="bottom_bar_black_matte">Black matte</string>
     <string name="bottom_bar_crystal">Crystal</string>
     <string name="bottom_bar_drop">Water drop</string>
     <string name="bottom_bar_liquid">Liquid drop</string>
+    <string name="bottom_bar_classic">Classic</string>
+    <string name="bottom_bar_tone">Bar colour</string>
+    <string name="bottom_bar_tone_subtitle">Automatic follows the app and the open page. Works with every bottom bar above.</string>
+    <string name="bottom_bar_tone_black">Black</string>
+    <string name="bottom_bar_tone_silver">Silver</string>
     <string name="liquid_glass_haptics">Liquid glass haptics</string>
     <string name="liquid_glass_haptics_subtitle">Haptic buzz on glass nav, toggles, sliders and menus</string>
     <string name="hide_status_bar_in_player">Hide status bar in player</string>

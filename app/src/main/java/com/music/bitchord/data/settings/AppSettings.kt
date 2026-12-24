@@ -213,21 +213,39 @@ enum class ThemeMode(val label: String) {
 /** The colour of switches, links and selected items in Apple's look: system blue, or Apple Music's red. */
 enum class AccentChoice { BLUE, RED }
 
-/** Appearance > Bottom bar (2026-12-24, user). All but [MATTE] are deep glass with a piece of glass round the open tab. */
+/**
+ * Appearance > Bottom bar, in the menu's order (2026-12-24, user). All but [CLASSIC] are deep glass with a piece of
+ * glass inside the bar round the open tab, which slides to the next one.
+ */
 enum class BottomBarLook {
-    /** Glass with a matte patch under the open tab. */
-    MATTE,
-    /** Cut glass with a bright, bent rim; it slides. */
+    /** Cut glass with a bright, bent rim. */
     CRYSTAL,
-    /** A drop of water, the light in its foot, and the crystal's reflection on top; it slides. */
+    /** A drop of water, the light in its foot, and the crystal's reflection on top. */
     DROP,
-    /** The same drop, flowing from tab to tab. */
+    /** The same drop without the reflection. */
     LIQUID,
+    /** The bar as it was before: a flat patch that lifts out over the bar's edges on its way to another tab. */
+    CLASSIC,
     ;
 
     companion object {
-        fun of(stored: String?, wasMatte: Boolean): BottomBarLook =
-            entries.firstOrNull { it.name == stored } ?: if (wasMatte) MATTE else CRYSTAL
+        /** "MATTE" was [CLASSIC]'s name while "Black matte" stood in this menu; black is a [BottomBarTone] now. */
+        fun of(stored: String?): BottomBarLook =
+            entries.firstOrNull { it.name == stored } ?: if (stored == "MATTE") CLASSIC else CRYSTAL
+    }
+}
+
+/** Appearance > Bar colour: whatever the [BottomBarLook], the bottom bar and the mini player are black or silver. */
+enum class BottomBarTone {
+    /** With the app's theme, and a shade of the page over a coloured one. */
+    AUTO,
+    BLACK,
+    /** The black bar with a soft white light all over it, a silvery grey; not a light bar (user, 2026-12-24). */
+    SILVER,
+    ;
+
+    companion object {
+        fun of(stored: String?): BottomBarTone = entries.firstOrNull { it.name == stored } ?: AUTO
     }
 }
 
@@ -646,7 +664,10 @@ object AppSettings {
     val liquidGlassHaptics = MutableStateFlow(true)
 
     /** The glass of the bottom bar and the mini player, and what stands round the chosen tab. */
-    val bottomBarLook = MutableStateFlow(BottomBarLook.MATTE)
+    val bottomBarLook = MutableStateFlow(BottomBarLook.CRYSTAL)
+
+    /** Whether those bars are black, silver, or go with the page. */
+    val bottomBarTone = MutableStateFlow(BottomBarTone.AUTO)
 
     /**
      * Hides the device status bar (clock, battery, notifications) while the
@@ -1632,10 +1653,8 @@ object AppSettings {
         // statement now. Leftover keys are ignored rather than migrated: there
         // is nothing for them to migrate *to*.
         liquidGlassHaptics.value = prefs.getBoolean(KEY_LIQUID_GLASS_HAPTICS, true)
-        bottomBarLook.value = BottomBarLook.of(
-            stored = prefs.getString(KEY_BOTTOM_BAR_LOOK, null),
-            wasMatte = prefs.getBoolean(KEY_MATTE_BOTTOM_BAR, true),
-        )
+        bottomBarLook.value = BottomBarLook.of(prefs.getString(KEY_BOTTOM_BAR_LOOK, null))
+        bottomBarTone.value = BottomBarTone.of(prefs.getString(KEY_BOTTOM_BAR_TONE, null))
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
         themeMode.value = ThemeMode.of(prefs.getString(KEY_THEME, null))
@@ -2237,6 +2256,11 @@ object AppSettings {
     fun setBottomBarLook(value: BottomBarLook) {
         bottomBarLook.value = value
         prefs.edit().putString(KEY_BOTTOM_BAR_LOOK, value.name).apply()
+    }
+
+    fun setBottomBarTone(value: BottomBarTone) {
+        bottomBarTone.value = value
+        prefs.edit().putString(KEY_BOTTOM_BAR_TONE, value.name).apply()
     }
 
     fun setLiquidGlassHaptics(value: Boolean) {
@@ -3582,8 +3606,7 @@ object AppSettings {
     private const val KEY_PLAYER_VOLUME = "player_volume"
     private const val KEY_LIQUID_GLASS_HAPTICS = "liquid_glass_haptics"
     private const val KEY_BOTTOM_BAR_LOOK = "bottom_bar_look"
-    /** Before there was more than one glass; only read. */
-    private const val KEY_MATTE_BOTTOM_BAR = "matte_bottom_bar"
+    private const val KEY_BOTTOM_BAR_TONE = "bottom_bar_tone"
     private const val KEY_HIDE_STATUS_BAR_IN_PLAYER = "hide_status_bar_in_player"
     /** Sticky: read back at every launch, written only by [setOfflineMode]. */
     private const val KEY_OFFLINE_MODE = "offline_mode"

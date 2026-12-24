@@ -37,8 +37,8 @@ internal object AppDensity {
     /** The width, in inches, of the glass that page was made for. */
     private const val PAGE_WIDTH_INCHES = 1220f / 445.6f
 
-    /** A page grows by this many times what the glass gains; the glass alone gains too little to see. */
-    private const val GROWTH = 3f
+    /** A page grows by this many times what the glass gains. 3 (the S24 FE 6 % larger) was a bit too big (user, 2026-12-24). */
+    private const val GROWTH = 1.5f
 
     /** Down to 360 dp across, the narrowest page phones commonly have. */
     private const val MAX_GROWTH = PAGE_WIDTH_DP / 360f

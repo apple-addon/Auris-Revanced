@@ -8,6 +8,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.music.bitchord.data.settings.BottomBarLook
+import com.music.bitchord.data.settings.BottomBarTone
+import androidx.compose.material.icons.rounded.Contrast
 import com.music.bitchord.ui.components.AnchoredMenu
 import com.music.bitchord.ui.components.MenuAnchor
 import androidx.compose.material.icons.rounded.BlurOn
@@ -46,6 +48,7 @@ internal fun AppearanceSettings(
 ) {
     val liquidGlassHaptics by AppSettings.liquidGlassHaptics.collectAsStateWithLifecycle()
     val bottomBarLook by AppSettings.bottomBarLook.collectAsStateWithLifecycle()
+    val bottomBarTone by AppSettings.bottomBarTone.collectAsStateWithLifecycle()
     val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectAsStateWithLifecycle()
     val motionMode by AppSettings.motionMode.collectAsStateWithLifecycle()
     val effectiveMotionMode by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
@@ -150,7 +153,7 @@ internal fun AppearanceSettings(
             val barTitle = stringResource(R.string.bottom_bar_look)
             val looks = BottomBarLook.entries.map { look -> look to stringResource(look.title) }
             row(
-                barTitle, "glass", "matte", "black", "navigation", "mini player", "crystal", "water drop", "liquid drop", "lens",
+                barTitle, "glass", "classic", "old", "navigation", "mini player", "crystal", "water drop", "liquid drop", "lens",
                 "selected tab",
             ) {
                 MenuAnchor(
@@ -182,6 +185,21 @@ internal fun AppearanceSettings(
                     )
                 }
             }
+        }
+        // Not part of the menu above: it goes with every look in it, and with the solid bars too.
+        val toneTitle = stringResource(R.string.bottom_bar_tone)
+        row(toneTitle, "bottom bar", "mini player", "black", "silver", "white", "grey", "matte", "color", "navigation") {
+            SettingsRow(
+                icon = Icons.Rounded.Contrast,
+                title = toneTitle,
+                subtitle = stringResource(R.string.bottom_bar_tone_subtitle),
+            )
+            SegmentedControl(
+                options = BottomBarTone.entries.map { stringResource(it.title) },
+                selectedIndex = bottomBarTone.ordinal,
+                onSelect = { AppSettings.setBottomBarTone(BottomBarTone.entries[it]) },
+                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+            )
         }
         val hapticsTitle = stringResource(R.string.liquid_glass_haptics)
         row(hapticsTitle, "haptics", "glass", "vibrate") {
@@ -293,8 +311,15 @@ private fun ThemeMode.localizedLabel(): String = stringResource(
 
 private val BottomBarLook.title: Int
     get() = when (this) {
-        BottomBarLook.MATTE -> R.string.bottom_bar_black_matte
         BottomBarLook.CRYSTAL -> R.string.bottom_bar_crystal
         BottomBarLook.DROP -> R.string.bottom_bar_drop
         BottomBarLook.LIQUID -> R.string.bottom_bar_liquid
+        BottomBarLook.CLASSIC -> R.string.bottom_bar_classic
+    }
+
+private val BottomBarTone.title: Int
+    get() = when (this) {
+        BottomBarTone.AUTO -> R.string.crossfade_automatic
+        BottomBarTone.BLACK -> R.string.bottom_bar_tone_black
+        BottomBarTone.SILVER -> R.string.bottom_bar_tone_silver
     }

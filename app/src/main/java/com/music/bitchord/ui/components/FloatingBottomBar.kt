@@ -237,14 +237,14 @@ fun FloatingBottomBar(
             .clip(pillShape)
             .then(
                 if (reduceDynamicBlur) {
-                    Modifier.background(container)
+                    Modifier.background(container).barSheen(pillShape)
                 } else if (useGlass) {
                     Modifier.barGlass(pillShape)
                 } else {
                     Modifier.optimizedHazeEffect(
                         state = hazeState,
                         style = HazeMaterials.regular(container),
-                    )
+                    ).barSheen(pillShape)
                 },
             )
             .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, pillShape)

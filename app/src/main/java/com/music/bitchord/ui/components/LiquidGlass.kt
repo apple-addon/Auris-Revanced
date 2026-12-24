@@ -174,11 +174,11 @@ fun Modifier.liquidGlass(shape: CornerBasedShape, deep: Boolean = false): Modifi
 }
 
 /**
- * The glass of the bottom bar, the mini player and the search circle. Everywhere but in "Black matte" it is the deep
+ * The glass of the bottom bar, the mini player and the search circle. Everywhere but in "Classic" it is the deep
  * glass a held tab used to show: the bar's own, its colours half as strong again (2026-12-24, user).
  */
 @Composable
 internal fun Modifier.barGlass(shape: CornerBasedShape): Modifier {
     val look by AppSettings.bottomBarLook.collectAsStateWithLifecycle()
-    return liquidGlass(shape, deep = look != com.music.bitchord.data.settings.BottomBarLook.MATTE)
+    return liquidGlass(shape, deep = look != com.music.bitchord.data.settings.BottomBarLook.CLASSIC).barSheen(shape)
 }

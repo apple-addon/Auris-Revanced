@@ -173,6 +173,7 @@ object SettingsCatalog {
             "appearance.reduce_animation",
             "appearance.reduce_dynamic_blur",
             "appearance.bottom_bar",
+            "appearance.bottom_bar_tone",
             "appearance.liquid_glass_haptics",
             "appearance.hide_status_bar",
             "appearance.app_icon",

@@ -524,8 +524,8 @@ fun SearchScreen(
                         itemsIndexed(
                             items = genres.chunked(2),
                             key = { index, row -> "genre-row:$index:${row.first().id}" },
-                        ) { _, row ->
-                            GenreGridRow(row = row, onGenreClick = onGenreClick)
+                        ) { index, row ->
+                            GenreGridRow(row = row, first = index == 0, onGenreClick = onGenreClick)
                         }
                     }
                     if (genres.isEmpty() && !searching) {
@@ -1607,12 +1607,12 @@ private fun SearchResult.lazyContentType(): String = when (this) {
  * stable gradient of its own rather than a hole, so the wall is whole.
  */
 @Composable
-private fun GenreGridRow(row: List<GenreTile>, onGenreClick: (GenreTile) -> Unit) {
+private fun GenreGridRow(row: List<GenreTile>, first: Boolean, onGenreClick: (GenreTile) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER)
-            .padding(bottom = AppleTokens.GridGutter),
+            .padding(top = if (first) GENRE_WALL_TOP else 0.dp, bottom = GENRE_GAP),
     ) {
         row.forEachIndexed { index, genre ->
             GenreCard(
@@ -1620,11 +1620,15 @@ private fun GenreGridRow(row: List<GenreTile>, onGenreClick: (GenreTile) -> Unit
                 modifier = Modifier.weight(1f),
                 onClick = { onGenreClick(genre) },
             )
-            if (index != row.lastIndex) Spacer(Modifier.width(AppleTokens.GridGutter))
+            if (index != row.lastIndex) Spacer(Modifier.width(GENRE_GAP))
         }
         if (row.size == 1) Spacer(Modifier.weight(1f))
     }
 }
+
+/** Between the tiles, and from the search field to the first of them (18 dp with the field's own 4), measured on Apple's page. */
+private val GENRE_GAP = 12.dp
+private val GENRE_WALL_TOP = 14.dp
 
 @Composable
 private fun GenreCard(genre: GenreTile, modifier: Modifier, onClick: () -> Unit) {
@@ -1653,15 +1657,18 @@ private fun GenreCard(genre: GenreTile, modifier: Modifier, onClick: () -> Unit)
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.52f)),
+        // Apple's own tiles are one flat colour behind the name; only a gradient of ours is darkened under it.
+        if (art.isNullOrBlank()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.52f)),
+                        ),
                     ),
-                ),
-        )
+            )
+        }
         Text(
             text = genre.name,
             style = MaterialTheme.typography.titleMedium.copy(

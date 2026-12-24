@@ -3666,6 +3666,7 @@ private fun BitChordApp(
                 com.music.bitchord.ui.components.PagePalettes.barFillFor(barContext, it, darkTheme, appBackground)
             }
         }
+        val bottomBarFill = com.music.bitchord.ui.components.rememberBottomBarFill(barPageFill)
 
         val songSort = detail?.browseId?.let { detailSongSorts[it] } ?: SongSort.DEFAULT
 
@@ -5244,7 +5245,7 @@ private fun BitChordApp(
                     com.music.bitchord.ui.screens.PlanPayment.leaving { selectTab(index) }
                 }
 
-                com.music.bitchord.ui.components.PageShadedBars(fill = barPageFill) {
+                com.music.bitchord.ui.components.PageShadedBars(fill = bottomBarFill) {
                     if (glassActive) Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -5436,7 +5437,7 @@ private fun BitChordApp(
             IsolatedScope {
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.music.bitchord.ui.components.LocalBarPageFill provides
-                        (barPageFill() ?: androidx.compose.ui.graphics.Color.Unspecified),
+                        (bottomBarFill() ?: androidx.compose.ui.graphics.Color.Unspecified),
                 ) {
                     PlayerPanelHost(
                         song = playerSong,

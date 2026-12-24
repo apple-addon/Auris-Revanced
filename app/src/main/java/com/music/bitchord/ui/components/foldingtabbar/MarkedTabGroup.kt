@@ -20,7 +20,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
@@ -93,9 +92,7 @@ internal fun MarkedTabGroup(
     ) {
         val drag = rememberTabDrag(selectedTabIndex, onTabSelected, tabsCount) { widthPx.floatValue }
         val panelOffset by drag.panelOffset
-        val marker = remember(look, tabsCount) {
-            TabMarkerMotion(selectedTabIndex().toFloat(), liquid = look == BottomBarLook.LIQUID)
-        }
+        val marker = remember(tabsCount) { TabMarkerMotion(selectedTabIndex().toFloat()) }
         LaunchedEffect(marker, drag) {
             marker.follow(
                 place = { drag.slot.targetValue },
@@ -121,11 +118,6 @@ internal fun MarkedTabGroup(
                 glass.x = at(marker.x)
                 glass.halfWidth = marker.halfWidth * tab * swell
                 glass.halfHeight = restHalfHeight * marker.height * swell
-                val flows = marker.tail > 0.03f
-                glass.tailX = if (flows) at(marker.tailX) else glass.x
-                glass.tailHalfWidth = if (flows) tab * 0.5f * marker.tail else 0f
-                glass.tailHalfHeight = if (flows) restHalfHeight * marker.tail else 0f
-                glass.neck = if (flows) marker.neck else 0f
                 glass.lightAngle = if (isLtr) marker.lightAngle else -marker.lightAngle
             }
         }
@@ -233,17 +225,11 @@ internal fun MarkedTabGroup(
 /** The marker's outline round [middle], as near to the shader's as plain shapes come. */
 private fun TabMarkerGlass.outline(path: Path, middle: Float) {
     path.rewind()
-    path.addCapsule(x, middle, halfWidth, halfHeight)
-    if (tailHalfWidth > 0f) {
-        path.addCapsule(tailX, middle, tailHalfWidth, tailHalfHeight)
-        val thick = neck * 34f * restHalfHeight / 82f
-        if (thick > 0.5f) path.addRect(Rect(minOf(x, tailX), middle - thick, maxOf(x, tailX), middle + thick))
-    }
-}
-
-private fun Path.addCapsule(x: Float, y: Float, halfWidth: Float, halfHeight: Float) {
-    addRoundRect(
-        RoundRect(x - halfWidth, y - halfHeight, x + halfWidth, y + halfHeight, CornerRadius(minOf(halfWidth, halfHeight))),
+    path.addRoundRect(
+        RoundRect(
+            x - halfWidth, middle - halfHeight, x + halfWidth, middle + halfHeight,
+            CornerRadius(minOf(halfWidth, halfHeight)),
+        ),
     )
 }
 

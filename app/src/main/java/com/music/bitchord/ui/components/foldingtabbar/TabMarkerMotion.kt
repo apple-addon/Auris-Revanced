@@ -8,12 +8,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.MotionDurationScale
 import com.music.bitchord.data.settings.MotionMode
 import kotlin.coroutines.coroutineContext
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.coroutines.flow.first
 
@@ -21,13 +18,12 @@ import kotlinx.coroutines.flow.first
  * Where the marker round the chosen tab of a glass bar is, and what shape it has on the way ("Bottom bar" in
  * Appearance; worked out with the user on pictures and a live sketch, 2026-12-24).
  *
- * Sliding, its front edge runs ahead and its back edge follows. Liquid, a drop pulls out of the old tab, hangs on
- * by a neck, lets go and fills the new one. Either way the light in it sways like water and comes to rest.
+ * It slides: its front edge runs ahead and its back edge follows. The light in it sways like water and comes to rest.
  *
  * Along the bar everything is in tabs (tab 2's middle is 2f), so it is the same on every phone; heights are parts of
  * the marker's own. Nothing here is composed: [frame] is read where the marker is drawn.
  */
-internal class TabMarkerMotion(start: Float, private val liquid: Boolean) {
+internal class TabMarkerMotion(start: Float) {
     private class Spring(var x: Float, var stiffness: Float, var damping: Float) {
         var v = 0f
         var to = x
@@ -41,10 +37,8 @@ internal class TabMarkerMotion(start: Float, private val liquid: Boolean) {
 
     private val left = Spring(start - HALF, 430f, 0.95f)
     private val right = Spring(start + HALF, 430f, 0.95f)
-    private val lead = Spring(start, LEAD_STIFFNESS, 0.86f)
     private val sway = Spring(0f, 150f, 0.24f)
     private var lastSpeed = 0f
-    private var from = start
     private var pressed = false
     private var mode = MotionMode.FULL
 
@@ -68,14 +62,6 @@ internal class TabMarkerMotion(start: Float, private val liquid: Boolean) {
     var height = 1f
         private set
 
-    /** What a liquid marker has left behind, 1 for all of it, and the neck between the two. */
-    var tailX = start
-        private set
-    var tail = 0f
-        private set
-    var neck = 0f
-        private set
-
     /** How far the light in it has swung, in radians. */
     var lightAngle = 0f
         private set
@@ -83,14 +69,9 @@ internal class TabMarkerMotion(start: Float, private val liquid: Boolean) {
     var settled = true
         private set
 
-    // A tap in the middle of a crossing: the shape goes over from what was on screen, it does not jump.
-    private val shape = FloatArray(4)
-    private val left0 = FloatArray(4)
-
     /** The marker heads for [tab]; [held] while a finger carries it. */
     fun aim(tab: Float, held: Boolean, motion: MotionMode = MotionMode.FULL) {
         mode = motion
-        val leap = tab != target && (!held || abs(tab - target) > 0.3f)
         if (tab == target && held == pressed) return
         val goesRight = tab > (left.x + right.x) / 2f
         if (motion == MotionMode.REDUCED) {
@@ -103,27 +84,17 @@ internal class TabMarkerMotion(start: Float, private val liquid: Boolean) {
             back.stiffness = if (held) 900f else 230f
             front.damping = 0.9f; back.damping = 0.98f
         }
-        lead.stiffness = if (held) 1200f else LEAD_STIFFNESS
-        if (leap || held != pressed) {
-            // The old rest is left behind as the tail. What was still on its way there melts into the new shape.
-            val whole = height > 0.97f && tail < 0.03f
-            val old = floatArrayOf(height, tailX, tail, neck)
-            from = lead.x
-            target = tab
-            form()
-            for (i in shape.indices) left0[i] = if (whole) 0f else old[i] - shape[i]
-        }
         target = tab
         pressed = held
-        left.to = tab - HALF; right.to = tab + HALF; lead.to = tab
+        left.to = tab - HALF; right.to = tab + HALF
         settled = false
         if (motion == MotionMode.OFF) land()
     }
 
     /** At its place at once. */
     fun land() {
-        left.rest(target - HALF); right.rest(target + HALF); lead.rest(target); sway.rest(0f)
-        lastSpeed = 0f; from = target; left0.fill(0f); settled = true
+        left.rest(target - HALF); right.rest(target + HALF); sway.rest(0f)
+        lastSpeed = 0f; settled = true
         show()
     }
 
@@ -131,10 +102,9 @@ internal class TabMarkerMotion(start: Float, private val liquid: Boolean) {
         if (settled) return
         val dt = min(seconds, 0.034f) / SUBSTEPS
         if (dt <= 0f) return
-        val flows = flows()
         repeat(SUBSTEPS) {
-            left.step(dt); right.step(dt); lead.step(dt)
-            val speed = if (flows) lead.v else (left.v + right.v) / 2f
+            left.step(dt); right.step(dt)
+            val speed = (left.v + right.v) / 2f
             if (mode == MotionMode.FULL) {
                 sway.v -= ((speed - lastSpeed) / dt * 0.4f).coerceIn(-190f, 190f) * dt
                 sway.step(dt)
@@ -144,10 +114,7 @@ internal class TabMarkerMotion(start: Float, private val liquid: Boolean) {
             }
             lastSpeed = speed
         }
-        val fade = exp(-min(seconds, 0.034f) / 0.05f)
-        for (i in left0.indices) left0[i] *= fade
-        val there = if (flows) lead.still() else left.still() && right.still()
-        if (there && abs(sway.x) < 0.01f && abs(sway.v) < 0.1f) land() else show()
+        if (left.still() && right.still() && abs(sway.x) < 0.01f && abs(sway.v) < 0.1f) land() else show()
     }
 
     /** Follows [place] frame by frame while there is something to move, and asks for no frame while there is not. */
@@ -171,44 +138,14 @@ internal class TabMarkerMotion(start: Float, private val liquid: Boolean) {
     fun covered(tab: Int): Float {
         // Read for its own sake: whoever draws a tab by this is drawn again with the next step.
         if (frame < 0) return 0f
-        val byLead = overlap(tab, x, halfWidth)
-        return if (tail > 0.03f) maxOf(byLead, overlap(tab, tailX, HALF * tail)) else byLead
-    }
-
-    private fun flows() = liquid && mode == MotionMode.FULL
-
-    private fun form() {
-        val way = target - from
-        val far = min(1f, abs(way) / 0.8f)
-        val done = if (abs(way) < 0.005f) 1f else ((lead.x - from) / way).coerceIn(0f, 1f)
-        shape[0] = 1f - (1f - mix(DROP_SIZE, 1f, smooth(0.25f, 1f, done))) * far
-        shape[1] = from + (lead.x - from) * 0.22f
-        // Next to no way to go: hardly anything can stay behind on it, however far along it is.
-        val behind = min(1f, abs(way) / 0.3f)
-        shape[2] = behind * (1f - smooth(0.08f, 0.78f, done))
-        shape[3] = behind * (1f - smooth(0.30f, 0.30f + 0.42f / sqrt(abs(way).coerceAtLeast(0.2f)), done))
+        return overlap(tab, x, halfWidth)
     }
 
     private fun show() {
-        if (flows()) {
-            form()
-            val way = target - from
-            val done = if (abs(way) < 0.005f) 1f else ((lead.x - from) / way).coerceIn(0f, 1f)
-            x = lead.x
-            height = (shape[0] + left0[0]).coerceIn(0.2f, 1f)
-            halfWidth = HALF * height * (1f + 0.10f * min(1f, abs(way)) * sin(PI.toFloat() * done))
-            tailX = shape[1] + left0[1]
-            tail = (shape[2] + left0[2]).coerceIn(0f, 1f)
-            neck = (shape[3] + left0[3]).coerceIn(0f, 1f)
-            // Closed again, or not out of it yet: one shape, nothing to join.
-            if (done >= 1f && left0[2] < 0.02f) tail = 0f
-        } else {
-            x = (left.x + right.x) / 2f
-            val half = (right.x - left.x) / 2f
-            halfWidth = half.coerceAtLeast(0.2f)
-            height = 1f - ((half - HALF) * 0.2555f).coerceIn(0f, 0.17f)
-            tailX = x; tail = 0f; neck = 0f
-        }
+        x = (left.x + right.x) / 2f
+        val half = (right.x - left.x) / 2f
+        halfWidth = half.coerceAtLeast(0.2f)
+        height = 1f - ((half - HALF) * 0.2555f).coerceIn(0f, 0.17f)
         lightAngle = sway.x
         val near = target.roundToInt()
         if (covered(near) > 0.6f) boldTab = near else if (covered(boldTab) < 0.4f) boldTab = -1
@@ -223,13 +160,9 @@ internal class TabMarkerMotion(start: Float, private val liquid: Boolean) {
         const val HALF = 0.5f
         /** Half the width of an icon with its name. */
         const val INK = 0.315f
-        /** The drop as it comes out, against the whole marker. */
-        const val DROP_SIZE = 0.42f
-        const val LEAD_STIFFNESS = 250f
         const val PLAIN_STIFFNESS = 900f
         const val SUBSTEPS = 4
 
-        fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
         fun smooth(a: Float, b: Float, x: Float): Float {
             val t = ((x - a) / (b - a)).coerceIn(0f, 1f)
             return t * t * (3f - 2f * t)

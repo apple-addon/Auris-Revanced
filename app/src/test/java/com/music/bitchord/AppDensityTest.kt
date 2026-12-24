@@ -52,9 +52,9 @@ class AppDensityTest {
         val s24 = width(1080, AppDensity.dpi(450, 450, 1080, 1080 / 386.4f))
         assertEquals(406.7f, poco, 0.6f)
         assertEquals("not smaller on a narrower phone", 406.7f, s22, 0.6f)
-        assertEquals("about the S24 FE's own size", 383f, s24, 1.5f)
+        assertEquals("a little larger on the S24 FE", 394f, s24, 1.5f)
         // The widest phones stop at a page 360 dp across.
-        assertEquals(360f, width(1440, AppDensity.dpi(600, 600, 1440, 2.95f)), 0.6f)
+        assertEquals(360f, width(1440, AppDensity.dpi(600, 600, 1440, 3.1f)), 0.6f)
     }
 
     @Test

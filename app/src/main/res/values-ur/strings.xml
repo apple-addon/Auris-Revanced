@@ -991,10 +991,14 @@
     <string name="app_icon_white_black">سیاہ پر سفید</string>
     <string name="bottom_bar_look">بوٹم بار</string>
     <string name="bottom_bar_look_subtitle">نیچے کی بار اور منی پلیئر کا شیشہ، اور کھلے ٹیب کا نشان</string>
-    <string name="bottom_bar_black_matte">بلیک میٹ</string>
     <string name="bottom_bar_crystal">کرسٹل</string>
     <string name="bottom_bar_drop">پانی کی بوند</string>
     <string name="bottom_bar_liquid">بہتی بوند</string>
+    <string name="bottom_bar_classic">کلاسک</string>
+    <string name="bottom_bar_tone">بار کا رنگ</string>
+    <string name="bottom_bar_tone_subtitle">خودکار میں رنگ ایپ اور کھلے صفحے کے ساتھ بدلتا ہے۔ اوپر کی ہر بوٹم بار کے ساتھ کام کرتا ہے۔</string>
+    <string name="bottom_bar_tone_black">سیاہ</string>
+    <string name="bottom_bar_tone_silver">سلور</string>
     <string name="liquid_glass_haptics">Liquid Glass ہیپٹکس</string>
     <string name="liquid_glass_haptics_subtitle">شیشے کے نیویگیشن، ٹوگلز، سلائیڈرز اور مینیوز پر ہلکی تھرتھراہٹ</string>
     <string name="hide_status_bar_in_player">پلیئر میں اسٹیٹس بار چھپائیں</string>
