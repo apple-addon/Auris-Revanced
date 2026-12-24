@@ -169,6 +169,8 @@ internal class TabMarkerMotion(start: Float, private val liquid: Boolean) {
 
     /** 0 to 1: how much of [tab]'s icon and name the glass covers. */
     fun covered(tab: Int): Float {
+        // Read for its own sake: whoever draws a tab by this is drawn again with the next step.
+        if (frame < 0) return 0f
         val byLead = overlap(tab, x, halfWidth)
         return if (tail > 0.03f) maxOf(byLead, overlap(tab, tailX, HALF * tail)) else byLead
     }

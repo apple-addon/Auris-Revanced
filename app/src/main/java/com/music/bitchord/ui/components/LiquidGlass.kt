@@ -169,6 +169,7 @@ fun Modifier.liquidGlass(shape: CornerBasedShape, deep: Boolean = false): Modifi
                 appFrozen()
         },
         deep = deep,
+        solid = AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
     )
 }
 

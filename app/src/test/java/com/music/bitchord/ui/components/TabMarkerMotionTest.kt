@@ -137,6 +137,20 @@ class TabMarkerMotionTest {
         assertEquals("not the tabs it passes", listOf(4, -1, 1), seen)
     }
 
+    /** On the phone the big icon stayed behind on the old tab: its size was read from what no drawing waits for. */
+    @Test
+    fun everythingDrawnByItIsDrawnAgainWhenItMoves() {
+        val m = TabMarkerMotion(4f, liquid = true)
+        fun readsState(read: () -> Unit): Boolean {
+            var seen = false
+            androidx.compose.runtime.snapshots.Snapshot.observe(readObserver = { seen = true }, block = read)
+            return seen
+        }
+        assertTrue("a tab's size", readsState { m.covered(4) })
+        assertTrue("the glass", readsState { m.frame })
+        assertTrue("the bold name", readsState { m.boldTab })
+    }
+
     @Test
     fun withoutAnimationsItIsSimplyThere() {
         val off = TabMarkerMotion(4f, liquid = true)
