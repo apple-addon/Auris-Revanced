@@ -985,9 +985,11 @@
     <string name="local_rescan">دوبارہ اسکین کریں</string>
     <string name="podcasts">پوڈکاسٹس</string>
     <string name="bottom_bar_look">بوٹم بار</string>
-    <string name="bottom_bar_look_subtitle">نیچے کی بار اور منی پلیئر کا شیشہ کیسا نظر آئے</string>
+    <string name="bottom_bar_look_subtitle">نیچے کی بار اور منی پلیئر کا شیشہ، اور کھلے ٹیب کا نشان</string>
     <string name="bottom_bar_black_matte">بلیک میٹ</string>
-    <string name="bottom_bar_glass">گلاس</string>
+    <string name="bottom_bar_crystal">کرسٹل</string>
+    <string name="bottom_bar_drop">پانی کی بوند</string>
+    <string name="bottom_bar_liquid">بہتی بوند</string>
     <string name="liquid_glass_haptics">Liquid Glass ہیپٹکس</string>
     <string name="liquid_glass_haptics_subtitle">شیشے کے نیویگیشن، ٹوگلز، سلائیڈرز اور مینیوز پر ہلکی تھرتھراہٹ</string>
     <string name="hide_status_bar_in_player">پلیئر میں اسٹیٹس بار چھپائیں</string>

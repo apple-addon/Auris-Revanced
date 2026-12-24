@@ -213,6 +213,24 @@ enum class ThemeMode(val label: String) {
 /** The colour of switches, links and selected items in Apple's look: system blue, or Apple Music's red. */
 enum class AccentChoice { BLUE, RED }
 
+/** Appearance > Bottom bar (2026-12-24, user). All but [MATTE] are deep glass with a piece of glass round the open tab. */
+enum class BottomBarLook {
+    /** Glass with a matte patch under the open tab. */
+    MATTE,
+    /** Cut glass with a bright, bent rim; it slides. */
+    CRYSTAL,
+    /** A drop of water, the light in its foot, and the crystal's reflection on top; it slides. */
+    DROP,
+    /** The same drop, flowing from tab to tab. */
+    LIQUID,
+    ;
+
+    companion object {
+        fun of(stored: String?, wasMatte: Boolean): BottomBarLook =
+            entries.firstOrNull { it.name == stored } ?: if (wasMatte) MATTE else CRYSTAL
+    }
+}
+
 /** Stable persisted ordering for each on-device music library. */
 enum class LocalMusicSort {
     TITLE_ASC,
@@ -627,8 +645,8 @@ object AppSettings {
     /** Haptic buzz on every liquid-glass interaction (nav, toggles, sliders, menus). */
     val liquidGlassHaptics = MutableStateFlow(true)
 
-    /** Off: the bottom bar and the mini player keep the lighter glass the bar has while a tab is held. */
-    val matteBottomBar = MutableStateFlow(true)
+    /** The glass of the bottom bar and the mini player, and what stands round the chosen tab. */
+    val bottomBarLook = MutableStateFlow(BottomBarLook.MATTE)
 
     /**
      * Hides the device status bar (clock, battery, notifications) while the
@@ -1614,7 +1632,10 @@ object AppSettings {
         // statement now. Leftover keys are ignored rather than migrated: there
         // is nothing for them to migrate *to*.
         liquidGlassHaptics.value = prefs.getBoolean(KEY_LIQUID_GLASS_HAPTICS, true)
-        matteBottomBar.value = prefs.getBoolean(KEY_MATTE_BOTTOM_BAR, true)
+        bottomBarLook.value = BottomBarLook.of(
+            stored = prefs.getString(KEY_BOTTOM_BAR_LOOK, null),
+            wasMatte = prefs.getBoolean(KEY_MATTE_BOTTOM_BAR, true),
+        )
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
         themeMode.value = ThemeMode.of(prefs.getString(KEY_THEME, null))
@@ -2213,9 +2234,9 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SKIP_SILENCE, value).apply()
     }
 
-    fun setMatteBottomBar(value: Boolean) {
-        matteBottomBar.value = value
-        prefs.edit().putBoolean(KEY_MATTE_BOTTOM_BAR, value).apply()
+    fun setBottomBarLook(value: BottomBarLook) {
+        bottomBarLook.value = value
+        prefs.edit().putString(KEY_BOTTOM_BAR_LOOK, value.name).apply()
     }
 
     fun setLiquidGlassHaptics(value: Boolean) {
@@ -3560,6 +3581,8 @@ object AppSettings {
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
     private const val KEY_PLAYER_VOLUME = "player_volume"
     private const val KEY_LIQUID_GLASS_HAPTICS = "liquid_glass_haptics"
+    private const val KEY_BOTTOM_BAR_LOOK = "bottom_bar_look"
+    /** Before there was more than one glass; only read. */
     private const val KEY_MATTE_BOTTOM_BAR = "matte_bottom_bar"
     private const val KEY_HIDE_STATUS_BAR_IN_PLAYER = "hide_status_bar_in_player"
     /** Sticky: read back at every launch, written only by [setOfflineMode]. */

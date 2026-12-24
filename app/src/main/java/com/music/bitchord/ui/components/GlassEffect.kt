@@ -158,6 +158,8 @@ fun Modifier.liquidGlass(
     rimTintColor: Color = Color.Unspecified,
     /** Disable for surfaces that draw their own elevation shadow. */
     outerShadow: Boolean = true,
+    /** Stronger colours in the finished glass, see [barGlass]. */
+    deep: Boolean = false,
 ): Modifier {
     // A bar over a coloured page is a shade of that page; see [PageShadedBars].
     // A tint the listener chose for the glass still wins.
@@ -308,6 +310,7 @@ fun Modifier.liquidGlass(
         onDrawSurface = surfaceBlock,
         backdropScale = resolutionScale,
         frozen = frozen,
+        surfaceFilter = if (deep) DeepGlass else null,
     ).then(
         if (applyEdgeEffects && darkRimAlpha > 0f) {
             Modifier.outerDarkRim(
@@ -325,6 +328,14 @@ fun Modifier.liquidGlass(
 /** Dark outer outline paired with [EdgeHighlightWidth]'s light rim: wider so
  *  it extends past it as the outermost layer, dimmer so it outlines without
  *  dirtying the glass. */
+/** Measured inside the old tab lens: the glass round it, 1.5 times as colourful and 3 % darker (within 1.3 of 255). */
+private val DeepGlass = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+    androidx.compose.ui.graphics.ColorMatrix().apply {
+        setToSaturation(1.5f)
+        for (row in 0..2) for (column in 0..2) this[row, column] *= 0.97f
+    },
+)
+
 /** Length of the light-to-dark glass crossfade. */
 private const val GlassThemeFadeMillis = 280
 

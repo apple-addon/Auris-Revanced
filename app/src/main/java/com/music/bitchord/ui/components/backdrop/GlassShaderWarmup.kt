@@ -2,6 +2,7 @@ package com.music.bitchord.ui.components.backdrop
 
 import android.os.Process
 import android.util.Log
+import com.music.bitchord.ui.components.backdrop.effects.setTabMarker
 import androidx.compose.ui.graphics.Color
 import com.music.bitchord.ui.components.backdrop.internal.AmbientHighlightShaderString
 import com.music.bitchord.ui.components.backdrop.internal.DefaultHighlightShaderString
@@ -71,7 +72,7 @@ import kotlin.concurrent.thread
  * later finds its shader already built and pays no SkSL parse on the UI
  * thread at all. Before that, each node owned a private cache, so this warmed
  * only Skia's compiler machinery and every surface compiled its own copy at
- * first draw anyway. The four sources are those the engine can reach; the
+ * first draw anyway. The five sources are those the engine can reach; the
  * glass pool's multi-shape shader went with the pool.
  *
  * Failure is non-fatal by contract, as in SpotiFLAC: any error is logged and
@@ -123,6 +124,12 @@ object GlassShaderWarmup {
     )
 
     private val shaders = listOf(
+        WarmupShader(
+            key = "TabMarker",
+            source = com.music.bitchord.ui.components.backdrop.effects.TabMarkerShaderString,
+        ) {
+            setTabMarker(974f, 180f, com.music.bitchord.ui.components.backdrop.effects.TabMarkerGlass().apply { restHalfHeight = 82f })
+        },
         WarmupShader(
             key = "Refraction",
             source = RoundedRectRefractionShaderString,

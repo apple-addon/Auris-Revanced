@@ -1044,9 +1044,11 @@
     <string name="delete_folder_confirmation">„%1$s“ हटाएँ? पुष्टि के लिए फिर से टैप करें।</string>
     <string name="podcasts">पॉडकास्ट</string>
     <string name="bottom_bar_look">बॉटम बार</string>
-    <string name="bottom_bar_look_subtitle">नीचे के बार और मिनी प्लेयर का ग्लास कैसा दिखे</string>
+    <string name="bottom_bar_look_subtitle">नीचे के बार और मिनी प्लेयर का ग्लास, और खुले टैब का निशान</string>
     <string name="bottom_bar_black_matte">ब्लैक मैट</string>
-    <string name="bottom_bar_glass">ग्लास</string>
+    <string name="bottom_bar_crystal">क्रिस्टल</string>
+    <string name="bottom_bar_drop">पानी की बूँद</string>
+    <string name="bottom_bar_liquid">बहती बूँद</string>
     <string name="liquid_glass_haptics">Liquid Glass कंपन</string>
     <string name="liquid_glass_haptics_subtitle">ग्लास नेविगेशन, स्विच, स्लाइडर और मेन्यू पर हल्का कंपन</string>
     <string name="settings_category_audio">ऑडियो</string>

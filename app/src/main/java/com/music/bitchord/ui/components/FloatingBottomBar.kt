@@ -239,7 +239,7 @@ fun FloatingBottomBar(
                 if (reduceDynamicBlur) {
                     Modifier.background(container)
                 } else if (useGlass) {
-                    Modifier.liquidGlass(shape = pillShape).bottomBarShine()
+                    Modifier.barGlass(pillShape)
                 } else {
                     Modifier.optimizedHazeEffect(
                         state = hazeState,

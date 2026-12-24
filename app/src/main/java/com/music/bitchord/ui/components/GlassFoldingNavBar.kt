@@ -16,6 +16,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -66,6 +68,9 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.ui.SearchSource
 import com.music.bitchord.ui.components.backdrop.catalog.utils.InteractiveHighlight
 import com.music.bitchord.ui.components.foldingtabbar.FoldingTabBar
+import com.music.bitchord.ui.components.foldingtabbar.LocalTabInk
+import com.music.bitchord.ui.components.foldingtabbar.MarkedTabGroup
+import com.music.bitchord.data.settings.BottomBarLook
 import com.music.bitchord.ui.components.foldingtabbar.FoldingTabCell
 import com.music.bitchord.ui.components.foldingtabbar.FoldingTabGroup
 import com.music.bitchord.ui.components.foldingtabbar.FloatingTabBarDefaults
@@ -122,6 +127,9 @@ fun GlassFoldingNavBar(
     )
 }
 
+/** How strong the icons and names of the other tabs are. */
+private const val UNSELECTED_ALPHA = 0.65f
+
 @Composable
 private fun GlassFoldingNavBarChrome(
     tabs: List<BottomTab>,
@@ -146,9 +154,9 @@ private fun GlassFoldingNavBarChrome(
     val contentColor = glassContentColor()
     // Selected tab is Apple's systemRed, not the glass ink — see GlassTintTokens.
     val selectedColor = com.music.bitchord.ui.theme.GlassTintTokens.selectedRedColor(glassUsesDarkAppearance())
-    val unselectedColor = contentColor.copy(alpha = 0.65f)
-    val matteBar by com.music.bitchord.data.settings.AppSettings.matteBottomBar.collectAsStateWithLifecycle()
-    val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = NavBarShape).bottomBarShine() }
+    val unselectedColor = contentColor.copy(alpha = UNSELECTED_ALPHA)
+    val look by com.music.bitchord.data.settings.AppSettings.bottomBarLook.collectAsStateWithLifecycle()
+    val glassSurface: @Composable () -> Modifier = { Modifier.barGlass(NavBarShape) }
     val glassHaptic = rememberLiquidGlassHaptics()
     val searchIndex = tabs.lastIndex
 
@@ -235,27 +243,43 @@ private fun GlassFoldingNavBarChrome(
             val selected by rememberUpdatedState(
                 foldingTabs.indexOfFirst { it.key == selectedIndex }.coerceAtLeast(0),
             )
-            FoldingTabGroup(
-                selectedTabIndex = { selected },
-                onTabSelected = { index ->
-                    glassHaptic()
-                    foldingTabs.getOrNull(index)?.onClick?.invoke()
-                },
-                backdrop = LocalAppBackdrop.current,
-                surfaceBackdrop = surfaceBackdrop,
-                tabsCount = foldingTabs.size,
-                accentColor = selectedColor,
-                containerColor = Color.Transparent,
-                height = NavBarRowHeight,
-                indicatorVisible = true,
-                raised = !matteBar,
-            ) {
-                foldingTabs.forEach { tab ->
-                    FoldingTabCell(onClick = tab.onClick, onLongClick = null) {
+            val onSelected: (Int) -> Unit = { index ->
+                glassHaptic()
+                foldingTabs.getOrNull(index)?.onClick?.invoke()
+            }
+            val cells: @Composable RowScope.() -> Unit = {
+                foldingTabs.forEachIndexed { index, tab ->
+                    FoldingTabCell(index = index, onClick = tab.onClick, onLongClick = null) {
                         tab.icon()
                         tab.title()
                     }
                 }
+            }
+            if (look == BottomBarLook.MATTE) {
+                FoldingTabGroup(
+                    selectedTabIndex = { selected },
+                    onTabSelected = onSelected,
+                    backdrop = LocalAppBackdrop.current,
+                    surfaceBackdrop = surfaceBackdrop,
+                    tabsCount = foldingTabs.size,
+                    accentColor = selectedColor,
+                    containerColor = Color.Transparent,
+                    height = NavBarRowHeight,
+                    indicatorVisible = true,
+                    content = cells,
+                )
+            } else {
+                MarkedTabGroup(
+                    look = look,
+                    selectedTabIndex = { selected },
+                    onTabSelected = onSelected,
+                    surfaceBackdrop = surfaceBackdrop,
+                    tabsCount = foldingTabs.size,
+                    accentColor = selectedColor,
+                    plainAlpha = UNSELECTED_ALPHA,
+                    height = NavBarRowHeight,
+                    content = cells,
+                )
             }
         },
     ) {
@@ -269,20 +293,23 @@ private fun GlassFoldingNavBarChrome(
             tab(
                 key = index,
                 title = {
+                    // In a bar with marked tabs the glass gives the tab its colour, see [MarkedTabGroup].
+                    val ink = LocalTabInk.current
+                    val bold by remember(ink, isSelected) { derivedStateOf { ink?.bold?.invoke(index) ?: isSelected } }
                     Text(
                         text = tab.label,
-                        color = if (isSelected) selectedColor else unselectedColor,
+                        color = if (isSelected && ink == null) selectedColor else unselectedColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         fontSize = if (dense) 9.5.sp else 10.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
                     )
                 },
                 icon = {
                     Icon(
                         imageVector = tab.icon,
                         contentDescription = tab.label,
-                        tint = if (isSelected) selectedColor else unselectedColor,
+                        tint = if (isSelected && LocalTabInk.current == null) selectedColor else unselectedColor,
                         modifier = Modifier.size(if (dense) 26.dp else 28.dp),
                     )
                 },
@@ -413,8 +440,7 @@ private fun NavBarSearchInputBar(
             .padding(top = 6.dp)
             .height(NavBarSearchBarHeight)
             .clip(NavBarShape)
-            .liquidGlass(shape = NavBarShape)
-            .bottomBarShine()
+            .barGlass(NavBarShape)
             .padding(start = 11.dp, end = 10.dp),
     ) {
         Box(

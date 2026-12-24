@@ -22,9 +22,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/** How much lighter a glass surface gets all over while it is held. */
-internal const val HELD_SHEEN = 0.08f
-
 /**
  * Draws a press-driven additive sheen. Drawing and gesture modifiers are separate so the
  * sheen can cover a recorded glass layer while its hit target remains on the moving indicator.
@@ -34,15 +31,13 @@ class InteractiveHighlight(
     private val position: (size: Size, offset: Offset) -> Offset = { _, offset -> offset },
     private val radiusScale: Float = 1.5f,
     // Overall lift and finger-spot strength. Menus (iOS 27) use a much brighter bloom.
-    private val sheenAlpha: Float = HELD_SHEEN,
+    private val sheenAlpha: Float = 0.08f,
     private val spotAlpha: Float = 0.15f,
     /**
      * iOS 27 menus: letting go sends a soft glow ring out from the finger that fades as
      * it spreads (the "let go" pulse in the reference clip). Off for buttons.
      */
     private val releasePulse: Boolean = false,
-    /** How much of it stays without a finger. */
-    private val atRest: () -> Float = { 0f },
 ) {
     private val pulse = Animatable(1f)
     private var pulseCenter = Offset.Zero
@@ -74,7 +69,7 @@ class InteractiveHighlight(
                 blendMode = BlendMode.Plus,
             )
         }
-        val progress = maxOf(pressProgressAnimation.value, atRest())
+        val progress = pressProgressAnimation.value
         if (progress > 0f) {
             // Plus blending lifts sampled luminance without replacing backdrop detail.
             drawRect(

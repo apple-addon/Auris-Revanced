@@ -1,5 +1,15 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.rounded.UnfoldMore
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import com.music.bitchord.data.settings.BottomBarLook
+import com.music.bitchord.ui.components.AnchoredMenu
+import com.music.bitchord.ui.components.MenuAnchor
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -35,7 +45,7 @@ internal fun AppearanceSettings(
     sheets: SettingsSheets,
 ) {
     val liquidGlassHaptics by AppSettings.liquidGlassHaptics.collectAsStateWithLifecycle()
-    val matteBottomBar by AppSettings.matteBottomBar.collectAsStateWithLifecycle()
+    val bottomBarLook by AppSettings.bottomBarLook.collectAsStateWithLifecycle()
     val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectAsStateWithLifecycle()
     val motionMode by AppSettings.motionMode.collectAsStateWithLifecycle()
     val effectiveMotionMode by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
@@ -138,20 +148,39 @@ internal fun AppearanceSettings(
         }
         if (liquidGlassSupported) {
             val barTitle = stringResource(R.string.bottom_bar_look)
-            row(barTitle, "glass", "matte", "black", "navigation", "mini player", "shiny", "lens") {
-                SettingsRow(
-                    icon = Icons.Rounded.BlurOn,
-                    title = barTitle,
-                    subtitle = stringResource(R.string.bottom_bar_look_subtitle),
-                    enabled = liquidGlass,
-                )
-                SegmentedControl(
-                    options = listOf(stringResource(R.string.bottom_bar_black_matte), stringResource(R.string.bottom_bar_glass)),
-                    selectedIndex = if (matteBottomBar) 0 else 1,
-                    onSelect = { AppSettings.setMatteBottomBar(it == 0) },
-                    enabled = liquidGlass,
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                )
+            val looks = BottomBarLook.entries.map { look -> look to stringResource(look.title) }
+            row(
+                barTitle, "glass", "matte", "black", "navigation", "mini player", "crystal", "water drop", "liquid drop", "lens",
+                "selected tab",
+            ) {
+                MenuAnchor(
+                    options = looks.map { (look, name) ->
+                        AnchoredMenu.Option(name, selected = look == bottomBarLook) { AppSettings.setBottomBarLook(look) }
+                    },
+                ) { open ->
+                    SettingsRow(
+                        icon = Icons.Rounded.BlurOn,
+                        title = barTitle,
+                        subtitle = stringResource(R.string.bottom_bar_look_subtitle),
+                        enabled = liquidGlass,
+                        onClick = open,
+                        trailing = {
+                            Text(
+                                text = stringResource(bottomBarLook.title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                Icons.Rounded.UnfoldMore,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        },
+                    )
+                }
             }
         }
         val hapticsTitle = stringResource(R.string.liquid_glass_haptics)
@@ -251,3 +280,11 @@ private fun ThemeMode.localizedLabel(): String = stringResource(
         ThemeMode.DARK -> R.string.dark
     },
 )
+
+private val BottomBarLook.title: Int
+    get() = when (this) {
+        BottomBarLook.MATTE -> R.string.bottom_bar_black_matte
+        BottomBarLook.CRYSTAL -> R.string.bottom_bar_crystal
+        BottomBarLook.DROP -> R.string.bottom_bar_drop
+        BottomBarLook.LIQUID -> R.string.bottom_bar_liquid
+    }

@@ -9,7 +9,6 @@
  */
 package com.music.bitchord.ui.components
 
-import androidx.compose.ui.draw.drawWithContent
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -149,7 +148,7 @@ fun Modifier.lightweightLiquidGlass(
  * freeze is enough on its own.
  */
 @Composable
-fun Modifier.liquidGlass(shape: CornerBasedShape): Modifier {
+fun Modifier.liquidGlass(shape: CornerBasedShape, deep: Boolean = false): Modifier {
     // The provider's flag is read here in composition and closed over, not
     // read inside the lambda: CompositionLocals belong to composition, and
     // the frozen lambda runs in the draw phase.
@@ -169,21 +168,16 @@ fun Modifier.liquidGlass(shape: CornerBasedShape): Modifier {
                 GlassMotion.nav.frozen() ||
                 appFrozen()
         },
+        deep = deep,
     )
 }
 
 /**
- * The light a held tab gives the glass round it, for as long as Appearance > Bottom bar says "Glass": the bar, the
- * mini player and the search circle (2026-12-24, user). Goes after the glass and inside its shape.
+ * The glass of the bottom bar, the mini player and the search circle. Everywhere but in "Black matte" it is the deep
+ * glass a held tab used to show: the bar's own, its colours half as strong again (2026-12-24, user).
  */
 @Composable
-internal fun Modifier.bottomBarShine(): Modifier {
-    val matte by com.music.bitchord.data.settings.AppSettings.matteBottomBar.collectAsStateWithLifecycle()
-    return if (matte) this else drawWithContent {
-        drawRect(
-            androidx.compose.ui.graphics.Color.White.copy(alpha = com.music.bitchord.ui.components.backdrop.catalog.utils.HELD_SHEEN),
-            blendMode = androidx.compose.ui.graphics.BlendMode.Plus,
-        )
-        drawContent()
-    }
+internal fun Modifier.barGlass(shape: CornerBasedShape): Modifier {
+    val look by AppSettings.bottomBarLook.collectAsStateWithLifecycle()
+    return liquidGlass(shape, deep = look != com.music.bitchord.data.settings.BottomBarLook.MATTE)
 }

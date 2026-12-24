@@ -1077,9 +1077,11 @@
     <string name="local_rescan">Rescan</string>
     <string name="podcasts">Podcasts</string>
     <string name="bottom_bar_look">Bottom bar</string>
-    <string name="bottom_bar_look_subtitle">How the glass of the bottom bar and the mini player looks</string>
+    <string name="bottom_bar_look_subtitle">The glass of the bottom bar and the mini player, and what marks the open tab</string>
     <string name="bottom_bar_black_matte">Black matte</string>
-    <string name="bottom_bar_glass">Glass</string>
+    <string name="bottom_bar_crystal">Crystal</string>
+    <string name="bottom_bar_drop">Water drop</string>
+    <string name="bottom_bar_liquid">Liquid drop</string>
     <string name="liquid_glass_haptics">Liquid glass haptics</string>
     <string name="liquid_glass_haptics_subtitle">Haptic buzz on glass nav, toggles, sliders and menus</string>
     <string name="hide_status_bar_in_player">Hide status bar in player</string>

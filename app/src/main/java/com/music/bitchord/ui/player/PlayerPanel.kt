@@ -74,7 +74,7 @@ import com.music.bitchord.ui.components.GLASS_EDGE_WIDTH
 import com.music.bitchord.ui.components.MiniPlayerNextGlyph
 import com.music.bitchord.ui.components.MiniPlayPauseGlyph
 import com.music.bitchord.ui.components.glassContentColor
-import com.music.bitchord.ui.components.liquidGlass
+import com.music.bitchord.ui.components.barGlass
 import com.music.bitchord.ui.components.MiniArt
 import com.music.bitchord.ui.components.miniArtPadding
 import com.music.bitchord.ui.components.miniPlayerGestures
@@ -208,7 +208,7 @@ internal fun PlayerPanel(
     }
     val surface = when {
         dock == null || covered || !materialNeeded -> Modifier
-        material == PanelPillMaterial.Glass -> Modifier.liquidGlass(shape)
+        material == PanelPillMaterial.Glass -> Modifier.barGlass(shape)
         material == PanelPillMaterial.Frost -> Modifier
             .clip(shape)
             .optimizedHazeEffect(state = hazeState, style = HazeMaterials.thin(surfaceColor))
