@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.zIndex
 import com.music.bitchord.ui.motion.popZoom
 import com.music.bitchord.ui.motion.PageShade
+import com.music.bitchord.ui.motion.ignoresEarlyTaps
 import com.music.bitchord.ui.motion.pagePlace
 import com.music.bitchord.ui.motion.pageStack
 import com.music.bitchord.ui.motion.pageZoom
@@ -358,7 +359,8 @@ fun AudiophileAudioSettingsScreen(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .pageZoom(pageTier) { place.value }
+                        .pageZoom(pageTier, leaving = { slideTransition.targetState != androidx.compose.animation.EnterExitState.Visible }) { place.value }
+                        .ignoresEarlyTaps { place.value }
                         // Opaque while it moves, or the page under it shows
                         // through its gutters; at rest the scaffold fills.
                         .drawBehind {

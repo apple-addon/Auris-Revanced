@@ -341,7 +341,7 @@ This is P-24. Audio Info (P-22) and the "Read more" notes (P-23) no longer wait 
 | F-06 | U LongPressOrigin 161-206 | each row reads the press in composition; the scale itself is already in the layer → one `Modifier.Node` | small, about 50 places: test alone |
 | F-07 | S GlassActionMenu 89, HeldContextMenu 97, AudioPipelineDialog 259 | each reads the system's animation scale again → `rememberMotionMode()` | clean-up |
 | F-08 | small default animations (section 7) | ignore the app's Off → pass the mode | correctness |
-| F-09 | S MainActivity 656-669 | holds the screen at its highest rate all the time the app is open → let it rest after a few idle seconds | **measured on the S24: about 40 % less on Home at rest, nothing on a still page. Numbers below. Your decision** |
+| F-09 | S MainActivity 656-669 | holds the screen at its highest rate all the time the app is open → let it rest after a few idle seconds | **approved 2026-12-23 and built** (`RateRest.kt`); numbers below |
 | F-10 | S ListenTogetherSheets 105-126 | endless glow, read in composition, in every mode → decorative only, read in the layer | small; only while that sheet is open |
 
 ### F-09 The numbers (measured 2026-12-24, app code unchanged)
@@ -356,11 +356,12 @@ High performance mode switched on and off in the app, nobody touching the screen
 | S22, Home (mode is off there) | not tested | 60 Hz |
 
 - **What it means:** on a still page Samsung lowers the rate by itself, so our setting costs nothing. On Home the moving covers keep the screen awake and our setting then holds it at 120 Hz. That costs about 110 to 140 mA, roughly 40 % of what the phone draws there. The covers themselves need far less than 60 frames a second.
-- **Proposal:** drop the request after about 3 seconds without a touch or a page movement, and ask for 120 again on the first touch. "High performance mode" stays on in Settings.
-- **Not known yet:** whether the first frames of a scroll come at 60 Hz after such a rest. That is the check before keeping it: frame log of the first scroll after 5 seconds of rest, no more late frames than today.
+- **Built:** the request goes 3 seconds after the last touch and comes back with the next one. It stays while a list still runs or another window (an editor, a dialog) has the touches. "High performance mode" stays on in Settings; its line now says "less at rest".
+- **The first touch must not lay out the window.** Asking through the window (`preferredRefreshRate`) cost 3 to 11 ms about 45 ms after the finger on the S24. On Android 15 and newer the first touch only sets the view's own request; the window's follows once nothing has moved for 0.7 s.
+- **First scroll after a rest (S24 FE, 6 s without a touch, 2026-12-24):** 12.3 % of the frames took 17 ms or more (4 scrolls: 1, 20, 17 and 12 %), against 7.5 % for scrolls while in use (3 scrolls) and 16.7 % in the first version, which had the window laid out again on the first touch. At rest the screen's drawing rate reads 30 Hz; right after the touch 120 Hz. So the first scroll is still a little less even than the next ones.
 - **How sure:** 14 readings per case and one off test on Home; the ranges overlap a little (225 to 457 against 145 to 298 mA). The direction is clear, the exact size is not. The POCO was on a USB cable, so its battery readings say little, and its screen stays at 120 Hz with our setting off as well.
 
-### F-11 The glass bar fills the graphics memory (new, found in the phone logs)
+### F-11 The glass bar filled the graphics memory (found in the phone logs; approved 2026-12-23, fixed)
 
 *Measured* 2026-12-24 with Android's own list (`dumpsys gfxinfo`), app freshly started:
 
@@ -376,8 +377,9 @@ High performance mode switched on and off in the app, nobody touching the screen
 After an evening of use the POCO held **1,462 surfaces and 740 MB of graphics memory**, 90 minutes after the last touch. The S24 held 592 and 118 MB.
 
 - **What is proven:** folding the glass bar leaves about 55 to 60 surfaces behind each time it folds and opens again, and rest does not free them. The plain bar leaves none.
-- **Likely reason, not proven:** the bar and its pill change size on every frame of the fold (`S FoldingTabBar` 262-345, `S FoldingTabGroup` 236-248), so the glass is recorded at a new size each frame (`S DrawBackdropModifier` 363-402).
-- **Likely fix:** record the glass at a few fixed sizes and cut it to shape while drawing. The look and the fold's curve stay the same.
+- **Reason, proven by switching the parts off one by one:** the rim and the shadow were drawn with a blur mask (`BlurMaskFilter`). Android keeps the blurred copy for every size it has seen, and the bar has a new size on every frame of a fold. The blur of the page behind the glass was not the cause.
+- **Fix** (`S backdrop/internal/SoftEdge.kt`): the rim is a few sharp lines whose strengths add up to the blurred one; the shadow is one small picture, stretched, from a store of at most 64.
+- **After it:** POCO 49 at the start, 75 after 16 folds, 51 to 88 after 8 tab changes; S24 45, 63 after 8 folds, 46. Before: about 460 after 4 folds. The bar at rest differs by at most 6 of 255 from the old drawing.
 - **Why it matters:** less memory for covers, and Android closes a big app sooner in the background.
 - **Check:** `/root/appix-tools/trace/gpu_leak.sh`; the count must stay level after 20 folds.
 
@@ -530,7 +532,20 @@ The counter measures how long each frame waited, not how even the movement is: o
 | P-19, search results inside Audiophiles; the Discord editor | small, no complaint about them |
 | The Settings page behind the Audiophiles hub | gets darker but does not step back |
 | P-24 / T1-11, film, TV and video pages | own branch later, as planned |
-| F-09 and F-11 | waiting for your answer |
+
+### Second batch (2026-12-24)
+
+| Your words | What it was | Now |
+|---|---|---|
+| tab glass is slow | it swelled, crossed, and only then went flat: about 540 ms | it travels and goes flat in one movement: flat in its slot after about 170 to 210 ms, with the page (`DampedDragAnimation.kt`) |
+| out of an album, tap a playlist, a song plays | the closing page stayed on top for about half a second, unseen, and took every touch | whatever is leaving lets touches through at once (`letsTouchesThrough` in `PageMotion.kt`): pages, tabs, Settings, Audiophiles, Equalizer, pipeline, pop-ups, menus, sheets below half way |
+| second tap of a double tap played a song | the page that had just appeared under the finger took it | taps in the first moments of an opening page are ignored (`ignoresEarlyTaps`) |
+| Back sometimes jumped | a Settings swipe began where the last one had ended; a page opened again during its own closing stayed small for 0.6 s | both start from rest (`PageBackGesture.begin`, `reopened`) |
+
+### Top buttons and the bottom bar's glass (2026-12-24)
+
+- **Top buttons level with the title.** `topButtonsDrop()` in `FrostedTopBar.kt`: the row starts lower by the distance between its own middle and the middle of a 34sp title's capitals (20.7sp below the title's line), so it follows the phone's text size. `topBarHeight()` has it too, so pages with a back arrow, the room pages, an opened row's title, Audiophiles and the Equalizer moved with it. Seen level on the S24 FE, POCO and S22 on all five tabs.
+- **"Matte bottom bar"** (Settings > Appearance, on by default; `AppSettings.matteBottomBar`, `bottomBarShine()` in `LiquidGlass.kt`). Off: the bar, the mini player and the search field keep the lift the bar has behind a held tab (`HELD_SHEEN`, 8 % white added on top of the glass). One extra flat draw, no blur, no layer. On the S24 FE the bar at rest with it off has the same colours as the held bar with it on, at every point measured.
 
 **Keep it:** `git switch Exclusive-V3 && git merge feat/motion-preview`.
 **Discard it:** `git switch Exclusive-V3 && git branch -D feat/motion-preview`, then rebuild and install `Exclusive-V3`. App data stays.
@@ -583,11 +598,7 @@ A browser shows the feel, not the phone's frame times. Drawings of the contents 
 | Player, play and pause, seek bar, sheets, pages and Back, tab change, song swipe | approved as shown in the sandbox; play and pause must stay smooth, so its shape change is untouched and only the press was added |
 | Tab change (P-09) | approved with its small sideways nudge |
 | Also wanted | playlist opening and scrolling: see section 10 |
-
-**Open:**
-
-1. **F-09:** may the app drop to a lower rate after about 3 seconds without a touch? Proposed: yes, as its own small batch with the check in section 6.
-2. **F-11**, the glass bar's memory and drawing cost: may I fix it? Proposed: yes.
+| F-09 and F-11 | approved 2026-12-23, built: see section 6 |
 
 ## 14. Sources
 

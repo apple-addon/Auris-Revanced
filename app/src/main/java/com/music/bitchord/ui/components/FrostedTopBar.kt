@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.setValue
@@ -110,7 +111,25 @@ private val ACCESSORY_GAP = 8.dp
  */
 @Composable
 fun topBarHeight(): Dp =
-    topWindowInset() + TopBarContentHeight
+    topWindowInset() + topButtonsDrop() + TopBarContentHeight
+
+/** Where a tab's large title starts under the status bar; Apple Music 7.0.3's place (measured). */
+val rootTitleTop: Dp
+    get() = if (AppleChrome.active) 16.dp else 8.dp
+
+/**
+ * How much lower than the status bar's edge the row of buttons starts, so that their middle is level with the
+ * large title's: Home, and with it every page (2026-12-24, user). They sat about 11dp above it.
+ *
+ * From the listener's own text size, since the title grows with it: the capitals of a 34sp title in its 38sp
+ * line have their middle 20.7sp below the top of that line (measured on the S24).
+ */
+@Composable
+fun topButtonsDrop(): Dp {
+    if (!AppleChrome.active) return 0.dp
+    val titleMiddle = rootTitleTop + with(androidx.compose.ui.platform.LocalDensity.current) { 20.7f.sp.toDp() }
+    return (titleMiddle - TopBarContentHeight / 2).coerceAtLeast(0.dp)
+}
 
 /**
  * The inset the top of the window has to clear.
@@ -197,7 +216,7 @@ fun FrostedTopBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = topWindowInset())
+                .padding(top = topWindowInset() + topButtonsDrop())
                 .height(TopBarContentHeight),
         ) {
             /* Temporarily hidden: keep the scrolling center-title implementation

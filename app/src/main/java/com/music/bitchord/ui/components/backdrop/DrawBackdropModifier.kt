@@ -9,6 +9,7 @@
  */
 package com.music.bitchord.ui.components.backdrop
 
+import com.music.bitchord.ui.motion.asDrawn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -325,7 +326,7 @@ private class DrawBackdropNode(
         val sourceCoordinates = source.layerCoordinates ?: return null
         val selfCoordinates = layoutCoordinates ?: return null
         return try {
-            sourceCoordinates.localPositionOf(selfCoordinates)
+            sourceCoordinates.localPositionOf(selfCoordinates).asDrawn()
         } catch (_: Exception) {
             null
         }

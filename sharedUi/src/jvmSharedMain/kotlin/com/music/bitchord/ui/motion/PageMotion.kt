@@ -1,5 +1,12 @@
 package com.music.bitchord.ui.motion
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
@@ -67,6 +74,20 @@ val LocalPageTier = staticCompositionLocalOf { PageTier.BUDGET }
  * all worked out from it, so Back can turn a page round anywhere and keep its speed.
  */
 object PageZoom {
+    /** From here on an opening page is there to be touched. */
+    private const val SOLID_AT = 0.35f
+
+    /** A tap this early in a page's opening was meant for the page before it. */
+    internal const val TAPS_FROM = 0.03f
+
+    /**
+     * Whether a finger goes through a page at [place]. One that leaves lets everything through from the first
+     * moment: it stays on top until its movement ends, long after the eye has lost it, and it took every tap in
+     * that time. Back from an album and a quick tap on a playlist played the album's song (2026-12-24).
+     */
+    fun letsThrough(place: Float, leaving: Boolean): Boolean =
+        if (leaving) abs(place) < 1f else place > SOLID_AT
+
     private const val OVER_FROM = 0.92f
     private const val OVER_FROM_BUDGET = 0.96f
     private const val UNDER_TO = 0.96f
@@ -124,6 +145,48 @@ object PageZoom {
     private fun ramp(value: Float, from: Float, to: Float): Float = ((value - from) / (to - from)).coerceIn(0f, 1f)
 }
 
+/** An offset between two places, one of which may be put [AWAY] for the fingers: as it is drawn. */
+fun Offset.asDrawn(): Offset = when {
+    x > AWAY / 2 -> Offset(x - AWAY, y)
+    x < -AWAY / 2 -> Offset(x + AWAY, y)
+    else -> this
+}
+
+/** How far away a page is put for the fingers. A power of two, so that drawing it back loses nothing. */
+internal const val AWAY = 16_384f
+
+/**
+ * Lets touches through to what lies behind while [through] says so. Nothing moves on the screen: for the
+ * fingers it is far off, and it is drawn back where it was.
+ */
+fun Modifier.letsTouchesThrough(through: () -> Boolean): Modifier = this
+    .drawWithContent {
+        if (through()) {
+            translate(left = -AWAY) { this@drawWithContent.drawContent() }
+        } else {
+            drawContent()
+        }
+    }
+    .graphicsLayer { translationX = if (through()) AWAY else 0f }
+
+/**
+ * Ignores a tap that lands while a page is still opening: the second tap of a double tap on a card
+ * played the song that had just appeared under it. A drag that starts then is a drag.
+ */
+fun Modifier.ignoresEarlyTaps(place: () -> Float): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (place() <= PageZoom.TAPS_FROM) return@awaitEachGesture
+        var far = false
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) far = true
+            if (!far && change.changedToUp()) change.consume()
+        } while (change.pressed)
+    }
+}
+
 /**
  * Draws a page where [place] says it stands. [pull] is a Back swipe that has it by the edge, 0 to 1.
  * Read in the layer only: nothing recomposes, is laid out or is drawn again while a page moves.
@@ -138,8 +201,10 @@ fun Modifier.pageZoom(
     pull: () -> Float = { 0f },
     /** Whether the page in front is being pulled away, so that this one shows beside it. */
     uncovered: () -> Boolean = { true },
+    /** Whether it is on its way out, to either side. */
+    leaving: () -> Boolean = { false },
     place: () -> Float,
-): Modifier = graphicsLayer {
+): Modifier = letsTouchesThrough { PageZoom.letsThrough(place(), leaving()) }.graphicsLayer {
     val at = place()
     val pulled = pull().coerceIn(0f, 1f)
     if (at == 0f && pulled == 0f) return@graphicsLayer
@@ -250,7 +315,9 @@ class PageRest {
     var scale: () -> Float = { 1f }
 
     /** Where [found], somewhere on this page, is in the window once the page is full size. */
-    fun inWindow(found: LayoutCoordinates): Rect {
+    fun inWindow(found: LayoutCoordinates): Rect = whereDrawn(found).let { if (it.left > AWAY / 2) it.translate(-AWAY, 0f) else it }
+
+    private fun whereDrawn(found: LayoutCoordinates): Rect {
         val size = found.size.toSize()
         val outer = box?.takeIf { it.isAttached }
         val now = scale()

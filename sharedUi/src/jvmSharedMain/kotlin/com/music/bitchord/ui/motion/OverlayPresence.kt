@@ -70,6 +70,20 @@ internal fun OverlayPresence?.Animated() {
     }
 }
 
+/**
+ * Where this stands in a window of its own, lets touches through that window while [through]: a card on
+ * its way out took the next tap, meant for the page under it. The app's own window is left alone.
+ */
+@Composable
+expect fun WindowLetsTouchesThrough(through: Boolean)
+
+/** [letsTouchesThrough] from the moment whatever this belongs to is on its way out. */
+@Composable
+fun Modifier.letsTouchesThroughOnTheWayOut(): Modifier {
+    val presence = LocalOverlayPresence.current ?: return this
+    return letsTouchesThrough { presence.leaving }
+}
+
 /** A card's place as it grows in and goes back out: a page's own numbers, for something smaller. */
 @Composable
 fun rememberPopMotion(): PagePlace {
@@ -79,6 +93,7 @@ fun rememberPopMotion(): PagePlace {
     val tier = LocalPageTier.current
     presence.Animated()
     val leaving = presence?.leaving == true
+    WindowLetsTouchesThrough(leaving)
     LaunchedEffect(leaving) {
         if (leaving) place.go(open = false, mode, tier) { presence?.gone() } else place.go(open = true, mode, tier)
     }

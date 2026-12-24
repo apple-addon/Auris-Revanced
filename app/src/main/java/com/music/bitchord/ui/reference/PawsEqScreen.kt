@@ -102,6 +102,7 @@ import androidx.compose.ui.graphics.luminance
 import com.music.bitchord.ui.motion.popZoom
 import com.music.bitchord.ui.motion.PageZoom
 import com.music.bitchord.ui.motion.landOn
+import com.music.bitchord.ui.motion.letsTouchesThrough
 import com.music.bitchord.ui.motion.pageZoom
 import com.music.bitchord.playback.audio.EffectsCompare
 import com.music.bitchord.ui.audio.audioText
@@ -204,6 +205,7 @@ fun PawsEqScreen(
     val leave: () -> Unit = {
         if (!leaving) {
             leaving = true
+            back.leaving = true
             leavingJob[0] = slideScope.launch {
                 if (slideOn) pageSlide.landOn(1f, PageZoom.opening(motionMode, pageTier), PageZoom.AT_REST)
                 onClose()
@@ -225,11 +227,12 @@ fun PawsEqScreen(
             val opening = rememberPawsParts(Unit, whole = !slideOn)
             val carding = page == PowerampEqPage.EQUALIZER && model.parametricMode && !locked
             LaunchedEffect(carding) { if (!carding) { tools.stopSelecting(); tools.colourFor = null } }
+            com.music.bitchord.ui.motion.WindowLetsTouchesThrough(leaving)
             com.music.bitchord.ui.motion.PageShade(pageTier, lightUnder) { pageSlide.value - 1f }
             Box(
                 Modifier
                     .fillMaxSize()
-                    .pageZoom(pageTier) { pageSlide.value }
+                    .pageZoom(pageTier, leaving = { leaving }) { pageSlide.value }
                     .background(PawsColors.Page),
             ) {
             Column(
@@ -239,6 +242,8 @@ fun PawsEqScreen(
                     .navigationBarsPadding()
                     .padding(horizontal = 12.dp),
             ) {
+                // Level with the buttons at the top of every other page.
+                Spacer(Modifier.height(maxOf(0.dp, com.music.bitchord.ui.components.topButtonsDrop() - 2.dp)))
                 Box(Modifier.fillMaxWidth().height(56.dp)) { PawsPart(opening, 1) { PawsHeader(
                     title = page.label,
                     status = if (comparing) audioText(audioText("Effects off · release to return")) else pawsStatusLine(model, processing, locked) { audioText(context, it) },
@@ -1877,6 +1882,7 @@ internal fun PawsPresetPopup(
     Box(
         Modifier
             .fillMaxSize()
+            .letsTouchesThrough { presence?.leaving == true }
             .pointerInput(Unit) { detectTapGestures { onDismiss() } },
     ) {
         Column(

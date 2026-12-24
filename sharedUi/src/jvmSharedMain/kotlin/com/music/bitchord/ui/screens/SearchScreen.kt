@@ -331,7 +331,8 @@ fun SearchScreen(
         val exitSearch = onExitSearch?.takeIf { searching }
         Column(modifier = Modifier.padding(top = if (exitSearch != null) searchTopPadding else topPadding)) {
             if (title != null && exitSearch == null) {
-                AppleLargeTitle(title = title, topPadding = 0.dp, bottomPadding = 4.dp)
+                // Room for the account button, which is level with the title and taller than it.
+                AppleLargeTitle(title = title, topPadding = 0.dp, bottomPadding = 12.dp)
             }
             if (showField) {
                 Box(

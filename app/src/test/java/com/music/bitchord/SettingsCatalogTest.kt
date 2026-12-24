@@ -136,6 +136,7 @@ class SettingsCatalogTest {
             "appearance.theme", "appearance.fonts", "appearance.script_fonts",
             "appearance.liquid_glass", "appearance.liquid_glass_intensity", 
             "appearance.reduce_animation", "appearance.reduce_dynamic_blur",
+            "appearance.matte_bottom_bar",
             "appearance.liquid_glass_haptics", "appearance.hide_status_bar",
             "performance.high_performance_mode", "performance.refresh_rate",
             "storage.show_cache_folder", "storage.song_cache_limit", "storage.clear_song_cache",

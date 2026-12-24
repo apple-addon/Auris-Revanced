@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.ui.motion.letsTouchesThrough
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -145,6 +146,7 @@ fun PlayerDrawer(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .letsTouchesThrough { motion.gone }
             .containSheetGestures()
             .drawBehind { drawRect(SCRIM_COLOR, alpha = motion.shown()) }
             .clickable(

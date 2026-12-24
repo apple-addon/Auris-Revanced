@@ -92,7 +92,7 @@ fun AudioSettingsTopBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 8.dp, top = 10.dp),
+                    .padding(start = 16.dp, end = 8.dp, top = com.music.bitchord.ui.components.topButtonsDrop() + 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(

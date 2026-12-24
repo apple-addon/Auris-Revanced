@@ -146,7 +146,7 @@ private fun GlassFoldingNavBarChrome(
     // Selected tab is Apple's systemRed, not the glass ink — see GlassTintTokens.
     val selectedColor = com.music.bitchord.ui.theme.GlassTintTokens.selectedRedColor(glassUsesDarkAppearance())
     val unselectedColor = contentColor.copy(alpha = 0.65f)
-    val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = NavBarShape) }
+    val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = NavBarShape).bottomBarShine() }
     val glassHaptic = rememberLiquidGlassHaptics()
     val searchIndex = tabs.lastIndex
 
@@ -411,6 +411,7 @@ private fun NavBarSearchInputBar(
             .height(NavBarSearchBarHeight)
             .clip(NavBarShape)
             .liquidGlass(shape = NavBarShape)
+            .bottomBarShine()
             .padding(start = 11.dp, end = 10.dp),
     ) {
         Box(

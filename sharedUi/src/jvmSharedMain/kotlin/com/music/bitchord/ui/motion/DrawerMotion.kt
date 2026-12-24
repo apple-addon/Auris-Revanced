@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.motion
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.runtime.Composable
@@ -63,6 +65,10 @@ class DrawerMotion internal constructor(private val scope: CoroutineScope) {
     private var speed = 0f
     private var job: Job? = null
     private var leaving = false
+
+    /** Leaving and more than half way down: touches are for what is behind it, see [letsTouchesThrough]. */
+    var gone by mutableStateOf(false)
+        internal set
 
     val offset: Float get() = if (y.isNaN()) 0f else y
 
@@ -150,6 +156,10 @@ fun rememberDrawerMotion(): DrawerMotion {
     presence.Animated()
     val leaving = presence?.leaving == true
     LaunchedEffect(leaving) { if (leaving) motion.leave { presence?.gone() } else motion.stay() }
+    // Until it is half way down it can still be caught.
+    val low by remember { derivedStateOf { motion.shown() < 0.5f } }
+    WindowLetsTouchesThrough(leaving && low)
+    motion.gone = leaving && low
     return motion
 }
 

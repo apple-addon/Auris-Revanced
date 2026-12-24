@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.ui.motion.letsTouchesThrough
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -90,6 +91,7 @@ internal fun LyricsOffsetSheet(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .letsTouchesThrough { motion.gone }
             .containSheetGestures()
             .drawBehind { drawRect(ScrimColor, alpha = motion.shown()) }
             .clickable(

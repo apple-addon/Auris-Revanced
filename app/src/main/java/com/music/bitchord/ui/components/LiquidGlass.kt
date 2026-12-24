@@ -9,6 +9,8 @@
  */
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerBasedShape
@@ -178,4 +180,20 @@ fun Modifier.liquidGlass(shape: CornerBasedShape): Modifier {
                 appFrozen()
         },
     )
+}
+
+/**
+ * The lighter, shinier glass the bar has behind a held tab, for as long as "Matte bottom bar" is off: the bar, the
+ * mini player and the search circle (2026-12-24, user). Goes after the glass and inside its shape.
+ */
+@Composable
+internal fun Modifier.bottomBarShine(): Modifier {
+    val matte by com.music.bitchord.data.settings.AppSettings.matteBottomBar.collectAsStateWithLifecycle()
+    return if (matte) this else drawWithContent {
+        drawRect(
+            androidx.compose.ui.graphics.Color.White.copy(alpha = com.music.bitchord.ui.components.backdrop.catalog.utils.HELD_SHEEN),
+            blendMode = androidx.compose.ui.graphics.BlendMode.Plus,
+        )
+        drawContent()
+    }
 }

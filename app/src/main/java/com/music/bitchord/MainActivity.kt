@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.luminance
 import com.music.bitchord.ui.motion.LocalPageTier
 import com.music.bitchord.ui.motion.PageShade
 import com.music.bitchord.ui.motion.PageZoom
+import com.music.bitchord.ui.motion.ignoresEarlyTaps
 import com.music.bitchord.ui.motion.landOn
 import com.music.bitchord.ui.motion.pagePlace
 import com.music.bitchord.ui.motion.pageStack
@@ -533,7 +534,14 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             LaunchedEffect(highPerformance, performanceRefreshRate, composeView) {
-                applyPerformanceMode(highPerformance, performanceRefreshRate, composeView)
+                rateRest.apply = { fast -> applyPerformanceMode(highPerformance && fast, performanceRefreshRate, composeView) }
+                rateRest.wake = {
+                    // Android raises the rate for a touch by itself there; this keeps it up.
+                    val can = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+                    if (can) requestViewRate(true, composeView.display.resolvePerformanceRefreshRate(performanceRefreshRate), composeView)
+                    can
+                }
+                rateRest.start(wanted = highPerformance)
             }
             // The status bar is the player's business and nobody else's: it is
             // taken off the player's own window while the player is up, and
@@ -675,12 +683,15 @@ class MainActivity : AppCompatActivity() {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             window.setFrameRatePowerSavingsBalanced(!enabled)
-            composeView.requestedFrameRate = if (enabled) {
-                supportedRefreshRate.toFloat()
-            } else {
-                View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
-            }
+            requestViewRate(enabled, supportedRefreshRate, composeView)
         }
+    }
+
+    /** The half of [applyPerformanceMode] that leaves the window alone, and so costs no layout. */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private fun requestViewRate(enabled: Boolean, supportedRefreshRate: Int, composeView: View) {
+        composeView.requestedFrameRate =
+            if (enabled) supportedRefreshRate.toFloat() else View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
     }
 
     /**
@@ -696,10 +707,36 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    /** Lets the display's fast rate go while nobody touches the screen; see [RateRest]. */
+    private val rateHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val rateRest = com.music.bitchord.ui.RateRest(
+        later = { ms, then ->
+            rateHandler.removeCallbacksAndMessages(null)
+            if (then != null) rateHandler.postDelayed(then, ms)
+        },
+        busy = { com.music.bitchord.ui.ScrollActivity.active },
+    )
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        rateRest.used()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // A window of its own (an editor, a card) hears its touches itself: the rate stays up meanwhile.
+        rateRest.elsewhere(!hasFocus)
+    }
+
     /** Every touch is noted before the page hears it, so a menu knows which button it hangs from. */
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
             com.music.bitchord.ui.components.LongPressOrigin.touchDown(ev.x, ev.y)
+            rateRest.finger(true)
+        } else if (ev.actionMasked == android.view.MotionEvent.ACTION_UP ||
+            ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL
+        ) {
+            rateRest.finger(false)
         }
         return super.dispatchTouchEvent(ev)
     }
@@ -3047,7 +3084,7 @@ private fun BitChordApp(
     // opening over it, and back up on return (user's video, 2026-12-16).
     // Apple Music 7.0.3 starts its large title 8dp lower than ours did (measured).
     val tabTopPadding =
-        topWindowInset() + if (com.music.bitchord.ui.components.AppleChrome.active) 16.dp else 8.dp
+        topWindowInset() + com.music.bitchord.ui.components.rootTitleTop
     val pushedTopPadding = topBarContentPadding()
     val listDensity = LocalDensity.current
     val tabListPadding: PaddingValues = remember(tabTopPadding, listDensity, contentBarsHeight) {
@@ -3679,11 +3716,12 @@ private fun BitChordApp(
             val gestureKey = viewModel.detailStack.value.lastOrNull()?.stackKey()
             // From where the finger is: the last swipe's end is still in there, and Back by button says nothing.
             pageBack.progress.snapTo(0f)
-            pageBack.key = gestureKey
+            pageBack.begin(gestureKey)
             try {
                 events.collect { event ->
                     pageBack.progress.snapTo(event.progress)
                 }
+                pageBack.released = true
                 viewModel.closeDetail()
                 // Kept on the leaving page through its slide, then cleared.
                 pageBackScope.launch {
@@ -3752,11 +3790,13 @@ private fun BitChordApp(
             val kind = settingsSwipe
             val gesture = if (kind == "category") nav.settingsCategoryBack else pageBack
             val gestureKey = if (kind == "category") nav.settingsCategory else settingsRootKey
-            gesture.key = gestureKey
+            gesture.progress.snapTo(0f)
+            gesture.begin(gestureKey)
             try {
                 events.collect { event ->
                     gesture.progress.snapTo(event.progress)
                 }
+                gesture.released = true
                 when (kind) {
                     "category" -> nav.settingsCategory = null
                     "settings" -> nav.showSettings = false
@@ -4608,6 +4648,7 @@ private fun BitChordApp(
                 ) { key ->
                     if (key == TABS_HOST_KEY) {
                         keptTabs.uncovered = pageBack::uncovers
+                        keptTabs.leaving = { transition.targetState != androidx.compose.animation.EnterExitState.Visible }
                         KeptTabsStandIn(
                             kept = keptTabs,
                             settled = transition.currentState == androidx.compose.animation.EnterExitState.Visible &&
@@ -4652,6 +4693,9 @@ private fun BitChordApp(
                         val pageTransition = transition
                         val place = pageTransition.pagePlace(zoomMode, pageTier) { pageDirection < 0 }
                         androidx.compose.runtime.DisposableEffect(key) { onDispose { pageBack.left(key) } }
+                        if (pageTransition.targetState == androidx.compose.animation.EnterExitState.Visible) {
+                            LaunchedEffect(Unit) { pageBack.reopened(key, PageZoom.spring(motionMode, pageTier)) }
+                        }
                         val pageRest = remember { com.music.bitchord.ui.motion.PageRest() }
                         pageRest.scale = { PageZoom.scale(place.value, pageTier) }
                         CompositionLocalProvider(com.music.bitchord.ui.motion.LocalPageRest provides pageRest) {
@@ -4663,7 +4707,9 @@ private fun BitChordApp(
                                     pageTier,
                                     pull = { if (reducePlayerMotion) 0f else pageBack.pull(key) },
                                     uncovered = pageBack::uncovers,
+                                    leaving = { pageTransition.targetState != androidx.compose.animation.EnterExitState.Visible },
                                 ) { place.value }
+                                .ignoresEarlyTaps { place.value }
                                 .drawBehind {
                                     if (pageTransition.isRunning ||
                                         pageTransition.currentState != pageTransition.targetState
@@ -5411,7 +5457,8 @@ private fun BitChordApp(
         com.music.bitchord.ui.motion.KeepWhileLeaving(nav.replayStory) { start ->
             replay.summary?.takeUnless { it.isEmpty }?.let { summary ->
                 val storyPlace = com.music.bitchord.ui.motion.rememberPopMotion()
-                Box(Modifier.fillMaxSize().pageZoom(LocalPageTier.current) { storyPlace.value }) {
+                val storyPresence = com.music.bitchord.ui.motion.LocalOverlayPresence.current
+                Box(Modifier.fillMaxSize().pageZoom(LocalPageTier.current, leaving = { storyPresence?.leaving == true }) { storyPlace.value }) {
                 ReplayStories(
                     summary = summary,
                     start = start,
@@ -5964,6 +6011,7 @@ private fun RootPage(
                 // Keep the Settings page and category alive underneath the
                 // editor so back returns to the same page and scroll offset.
                 nav.showSettings = true
+                nav.editorTurn++
                 nav.settingsSubScreen = when (target) {
                     is com.music.bitchord.ui.audio.AudioEditorTarget.Page ->
                         "audiophile:${target.page.name}"
@@ -6021,7 +6069,8 @@ private fun RootPage(
                         Surface(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .pageZoom(hubTier) { hubPlace.value },
+                                .pageZoom(hubTier, leaving = { hubSub == null }) { hubPlace.value }
+                                .ignoresEarlyTaps { hubPlace.value },
                             color = MaterialTheme.colorScheme.background,
                         ) {
                             AudiophileAudioScreen(
@@ -6050,9 +6099,11 @@ private fun RootPage(
                                 },
                                 // Opened from the hub, so Back comes back to it.
                                 onOpenPowerampEq = {
+                                    nav.editorTurn++
                                     nav.settingsSubScreen = "reference:POWERAMP:EQUALIZER$REFERENCE_FROM_HUB"
                                 },
                                 onOpenHibyMseb = {
+                                    nav.editorTurn++
                                     nav.settingsSubScreen = "reference:MSEB$REFERENCE_FROM_HUB"
                                 },
                             )
@@ -6072,13 +6123,15 @@ private fun RootPage(
                             parts.getOrElse(1) { "EQUALIZER" },
                         )
                     }.getOrDefault(com.music.bitchord.ui.reference.PowerampEqPage.EQUALIZER)
-                    com.music.bitchord.ui.player.AndroidAudioOutputProcessing(
-                        initialEditor = editor,
-                        initialPowerampPage = powerampPage,
-                        editorOnly = true,
-                        onEditorDismiss = { nav.settingsSubScreen = referenceEditorReturn(sub) },
-                        overApp = true,
-                    )
+                    androidx.compose.runtime.key(sub, nav.editorTurn) {
+                        com.music.bitchord.ui.player.AndroidAudioOutputProcessing(
+                            initialEditor = editor,
+                            initialPowerampPage = powerampPage,
+                            editorOnly = true,
+                            onEditorDismiss = { if (nav.settingsSubScreen == sub) nav.settingsSubScreen = referenceEditorReturn(sub) },
+                            overApp = true,
+                        )
+                    }
                 }
             },
             onOpenReplay = {
@@ -7031,7 +7084,7 @@ val appleWall = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
             onHistoryClear = viewModel::clearSearchHistory,
             onTypeaheadLongPress = pageActions.openSongMenu,
             contentPadding = listPadding,
-            topPadding = topWindowInset() + if (com.music.bitchord.ui.components.AppleChrome.active) 16.dp else 8.dp,
+            topPadding = topWindowInset() + com.music.bitchord.ui.components.rootTitleTop,
             // One field, under the large Search title. The nav never opens a
             // second inline field while this page is showing.
             showField = true,
@@ -8955,6 +9008,9 @@ internal class RootNav {
     // SettingsSheet mounted underneath and back navigation restores scroll.
     // null = no sub-screen overlay; non-null = that key is rendered as overlay.
     var settingsSubScreen by mutableStateOf<String?>(null)
+
+    /** Counts the openings of an audio editor: one asked for while the last is still closing is a new one. */
+    var editorTurn by androidx.compose.runtime.mutableIntStateOf(0)
     var showAccounts by mutableStateOf(false)
     var showSources by mutableStateOf(false)
     var showListenTogether by mutableStateOf(false)
@@ -9658,6 +9714,9 @@ private class KeptTabs {
 
     /** Whether a Back swipe is pulling the page in front of them aside. */
     var uncovered: () -> Boolean = { true }
+
+    /** Whether a page is opening over them. */
+    var leaving: () -> Boolean = { false }
     var standIns by androidx.compose.runtime.mutableIntStateOf(0)
     var settled by mutableStateOf(true)
 }
@@ -9819,7 +9878,7 @@ private fun KeptTabPages(
                             Modifier
                                 .fillMaxSize()
                                 .onGloballyPositioned { tabsRest.box = it }
-                                .pageZoom(pageTier, uncovered = { kept.uncovered() }) { kept.place?.value ?: 0f }
+                                .pageZoom(pageTier, uncovered = { kept.uncovered() }, leaving = { kept.leaving() }) { kept.place?.value ?: 0f }
                                 .graphicsLayer {
                                     translationX = place.shift(size.width)
                                     alpha = place.strength()
@@ -9892,9 +9951,24 @@ class PageBackGesture {
     /** Whether a page is being pulled aside now, so that the one behind it shows. */
     fun uncovers(): Boolean = key != null && progress.value > 0f
 
+    /** The finger has let go and the page is closing. */
+    var released = false
+
+    fun begin(page: String?) {
+        released = false
+        key = page
+    }
+
     /** The page called [page] has left the screen, and the swipe with it. */
     fun left(page: String?) {
         if (key == page) key = null
+    }
+
+    /** [page] was closed by this swipe and is wanted again before it had gone: back to full size with it, at once. */
+    suspend fun reopened(page: String?, spec: androidx.compose.animation.core.FiniteAnimationSpec<Float>) {
+        if (page == null || key != page || !released) return
+        progress.animateTo(0f, spec)
+        if (key == page && released) key = null
     }
 }
 

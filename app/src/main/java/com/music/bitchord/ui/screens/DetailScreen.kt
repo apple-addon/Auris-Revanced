@@ -4949,7 +4949,7 @@ private fun OpenedShelfTitle(title: String, color: Color) {
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(top = com.music.bitchord.ui.components.topWindowInset())
+            .padding(top = com.music.bitchord.ui.components.topWindowInset() + com.music.bitchord.ui.components.topButtonsDrop())
             .height(com.music.bitchord.ui.components.TopBarContentHeight),
         contentAlignment = Alignment.Center,
     ) {

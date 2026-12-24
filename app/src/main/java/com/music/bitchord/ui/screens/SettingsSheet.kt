@@ -48,6 +48,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.zIndex
 import com.music.bitchord.ui.motion.PageShade
+import com.music.bitchord.ui.motion.ignoresEarlyTaps
 import com.music.bitchord.ui.motion.pagePlace
 import com.music.bitchord.ui.motion.pageZoom
 import com.music.bitchord.ui.components.Switch
@@ -268,6 +269,11 @@ fun SettingsScreen(
     // Only the index has pages over it, so what goes to a category goes forward and what goes to the index goes back.
     val place = pageTransition.pagePlace(motionMode, pageTier) { category == null }
     androidx.compose.runtime.DisposableEffect(pageCategory) { onDispose { categoryBack?.left(pageCategory) } }
+    if (pageTransition.targetState == androidx.compose.animation.EnterExitState.Visible) {
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            categoryBack?.reopened(pageCategory, com.music.bitchord.ui.motion.PageZoom.spring(motionMode, pageTier))
+        }
+    }
     val pageFill = MaterialTheme.colorScheme.background
     val openPage = SettingsPage.forCategoryId(pageCategory)
     // Made fresh on every pass rather than remembered: it tallies the rows
@@ -321,7 +327,12 @@ fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .pageZoom(pageTier, pull = { categoryBack?.pull(pageCategory) ?: 0f }) { place.value }
+            .pageZoom(
+                pageTier,
+                pull = { categoryBack?.pull(pageCategory) ?: 0f },
+                leaving = { pageTransition.targetState != androidx.compose.animation.EnterExitState.Visible },
+            ) { place.value }
+            .ignoresEarlyTaps { place.value }
             // Opaque while it slides, or the page under it shows through
             // the gutters. Only then: at rest the root's own fill is the
             // floor, and a second one is overdraw on every frame.

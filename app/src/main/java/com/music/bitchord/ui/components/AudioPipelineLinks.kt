@@ -67,6 +67,8 @@ private fun PipelineSettingsPage(page: AudiophileAudioPage, onClose: () -> Unit)
     val place = rememberPagePlace()
     var leaving by remember { mutableStateOf(false) }
     var editor by remember { mutableStateOf<ReferenceAudioEditor?>(null) }
+    // One asked for while the last is still closing is a new one.
+    var editorTurn by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     LaunchedEffect(leaving) {
         if (leaving) place.go(open = false, motion, tier) { onClose() } else place.go(open = true, motion, tier)
     }
@@ -90,27 +92,30 @@ private fun PipelineSettingsPage(page: AudiophileAudioPage, onClose: () -> Unit)
             window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             window?.setWindowAnimations(0)
         }
+        com.music.bitchord.ui.motion.WindowLetsTouchesThrough(leaving)
         PageShade(tier, light) { place.value - 1f }
         Surface(
             modifier = Modifier
                 .fillMaxSize()
-                .pageZoom(tier) { place.value },
+                .pageZoom(tier, leaving = { leaving }) { place.value },
             color = MaterialTheme.colorScheme.background,
         ) {
             AudiophileAudioScreen(
                 contentPadding = PaddingValues(),
                 initialPage = page,
                 onExit = { leaving = true },
-                onOpenPowerampEq = { editor = ReferenceAudioEditor.POWERAMP },
-                onOpenHibyMseb = { editor = ReferenceAudioEditor.MSEB },
+                onOpenPowerampEq = { editorTurn++; editor = ReferenceAudioEditor.POWERAMP },
+                onOpenHibyMseb = { editorTurn++; editor = ReferenceAudioEditor.MSEB },
             )
         }
         editor?.let {
-            AndroidAudioOutputProcessing(
-                initialEditor = it,
-                editorOnly = true,
-                onEditorDismiss = { editor = null },
-            )
+            androidx.compose.runtime.key(editorTurn) {
+                AndroidAudioOutputProcessing(
+                    initialEditor = it,
+                    editorOnly = true,
+                    onEditorDismiss = { editor = null },
+                )
+            }
         }
     }
 }

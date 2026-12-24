@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -36,6 +37,7 @@ internal fun AppearanceSettings(
     sheets: SettingsSheets,
 ) {
     val liquidGlassHaptics by AppSettings.liquidGlassHaptics.collectAsStateWithLifecycle()
+    val matteBottomBar by AppSettings.matteBottomBar.collectAsStateWithLifecycle()
     val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectAsStateWithLifecycle()
     val motionMode by AppSettings.motionMode.collectAsStateWithLifecycle()
     val effectiveMotionMode by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
@@ -133,6 +135,25 @@ internal fun AppearanceSettings(
                     valueRange = AppSettings.MIN_LIQUID_GLASS_INTENSITY..
                         AppSettings.MAX_LIQUID_GLASS_INTENSITY,
                     steps = 8,
+                )
+            }
+        }
+        if (liquidGlassSupported) {
+            val matteTitle = stringResource(R.string.matte_bottom_bar)
+            row(matteTitle, "glass", "matte", "navigation", "mini player", "shiny") {
+                SettingsRow(
+                    icon = Icons.Rounded.BlurOn,
+                    title = matteTitle,
+                    subtitle = stringResource(R.string.matte_bottom_bar_subtitle),
+                    enabled = liquidGlass,
+                    trailing = {
+                        SettingsSwitch(
+                            checked = matteBottomBar,
+                            onCheckedChange = AppSettings::setMatteBottomBar,
+                            enabled = liquidGlass,
+                        )
+                    },
+                    onClick = { AppSettings.setMatteBottomBar(!matteBottomBar) },
                 )
             }
         }

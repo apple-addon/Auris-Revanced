@@ -626,6 +626,9 @@ object AppSettings {
     /** Haptic buzz on every liquid-glass interaction (nav, toggles, sliders, menus). */
     val liquidGlassHaptics = MutableStateFlow(true)
 
+    /** Off: the bottom bar and the mini player keep the lighter glass the bar has while a tab is held. */
+    val matteBottomBar = MutableStateFlow(true)
+
     /**
      * Hides the device status bar (clock, battery, notifications) while the
      * main player is open.
@@ -1610,6 +1613,7 @@ object AppSettings {
         // statement now. Leftover keys are ignored rather than migrated: there
         // is nothing for them to migrate *to*.
         liquidGlassHaptics.value = prefs.getBoolean(KEY_LIQUID_GLASS_HAPTICS, true)
+        matteBottomBar.value = prefs.getBoolean(KEY_MATTE_BOTTOM_BAR, true)
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
         themeMode.value = ThemeMode.of(prefs.getString(KEY_THEME, null))
@@ -2204,6 +2208,11 @@ object AppSettings {
     fun setSkipSilence(value: Boolean) {
         skipSilence.value = value
         prefs.edit().putBoolean(KEY_SKIP_SILENCE, value).apply()
+    }
+
+    fun setMatteBottomBar(value: Boolean) {
+        matteBottomBar.value = value
+        prefs.edit().putBoolean(KEY_MATTE_BOTTOM_BAR, value).apply()
     }
 
     fun setLiquidGlassHaptics(value: Boolean) {
@@ -3553,6 +3562,7 @@ object AppSettings {
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
     private const val KEY_PLAYER_VOLUME = "player_volume"
     private const val KEY_LIQUID_GLASS_HAPTICS = "liquid_glass_haptics"
+    private const val KEY_MATTE_BOTTOM_BAR = "matte_bottom_bar"
     private const val KEY_HIDE_STATUS_BAR_IN_PLAYER = "hide_status_bar_in_player"
     /** Sticky: read back at every launch, written only by [setOfflineMode]. */
     private const val KEY_OFFLINE_MODE = "offline_mode"

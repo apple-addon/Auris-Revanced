@@ -125,7 +125,7 @@ internal fun AppleRoomGridPage(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .padding(top = topWindowInset())
+                        .padding(top = topWindowInset() + com.music.bitchord.ui.components.topButtonsDrop())
                         // An episode's row brings 8dp of its own.
                         .padding(bottom = if (episodes) ROOM_TITLE_GAP - 8.dp else ROOM_TITLE_GAP)
                         .height(TopBarContentHeight),

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.motion.letsTouchesThrough
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
@@ -151,13 +152,13 @@ internal fun GlassPopup(
     }
     // Back or a tap beside it: the card goes the way it came, from wherever it is. A second one is done waiting.
     val leaveScope = androidx.compose.runtime.rememberCoroutineScope()
-    val leaving = remember { booleanArrayOf(false) }
+    var leaving by remember { mutableStateOf(false) }
     val dismissNow by androidx.compose.runtime.rememberUpdatedState(onDismissRequest)
     val leave: () -> Unit = {
-        if (leaving[0] || reduceAnimation) {
+        if (leaving || reduceAnimation) {
             dismissNow()
         } else {
-            leaving[0] = true
+            leaving = true
             leaveScope.launch {
                 progress.landOn(
                     0f,
@@ -186,6 +187,7 @@ internal fun GlassPopup(
     Box(
         Modifier
             .fillMaxSize()
+            .letsTouchesThrough { leaving }
             .containSheetGestures(),
     ) {
         // Only the card is glass: the page around it stays as it is (2026-12-17, user).

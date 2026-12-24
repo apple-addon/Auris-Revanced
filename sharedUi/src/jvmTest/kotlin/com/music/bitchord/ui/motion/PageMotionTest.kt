@@ -207,4 +207,17 @@ class PageMotionTest {
         assertTrue(gone)
         assertTrue(abs(sheet.offset - 1000f) < 1f)
     }
+
+    @Test
+    fun `a page on its way out lets every touch through, and an opening one until it can be seen`() {
+        for (at in listOf(0f, 0.01f, 0.5f, 0.99f, -0.01f, -0.5f)) assertTrue(PageZoom.letsThrough(at, leaving = true))
+        assertTrue(PageZoom.letsThrough(1f, leaving = false))
+        assertTrue(PageZoom.letsThrough(0.5f, leaving = false))
+        assertFalse(PageZoom.letsThrough(0.2f, leaving = false))
+        assertFalse(PageZoom.letsThrough(0f, leaving = false))
+        // The page that Back uncovers is there from the first moment.
+        assertFalse(PageZoom.letsThrough(-1f, leaving = false))
+        // Gone, it is where it was.
+        assertFalse(PageZoom.letsThrough(1f, leaving = true))
+    }
 }

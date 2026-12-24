@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.motion.letsTouchesThroughOnTheWayOut
 import androidx.compose.ui.draw.drawBehind
 import com.music.bitchord.ui.motion.popZoom
 import com.music.bitchord.R
@@ -675,6 +676,7 @@ fun AlertScaffold(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .letsTouchesThroughOnTheWayOut()
             .drawBehind { drawRect(scrim, alpha = 1f - pop.value) }
             .clickable(
                 indication = null,
