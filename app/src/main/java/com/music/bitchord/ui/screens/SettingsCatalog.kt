@@ -175,6 +175,7 @@ object SettingsCatalog {
             "appearance.bottom_bar",
             "appearance.liquid_glass_haptics",
             "appearance.hide_status_bar",
+            "appearance.app_icon",
         ),
         SettingsCategory.PERFORMANCE to listOf(
             "performance.high_performance_mode",

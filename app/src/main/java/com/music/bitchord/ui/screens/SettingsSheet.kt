@@ -423,12 +423,15 @@ fun SettingsScreen(
                 supportedRefreshRates = supportedRefreshRates,
             )
         }
-        // Language closes the Appearance page.
         if (shows(SettingsCategory.LANGUAGE)) SettingsPlace(SettingsCategory.LANGUAGE) {
             LanguageSettings(
                 search = search,
                 onAppLanguage = onAppLanguage,
             )
+        }
+        // The app icon closes the Appearance page.
+        if (shows(SettingsCategory.APPEARANCE)) SettingsPlace(SettingsCategory.APPEARANCE) {
+            AppIconSettings(search)
         }
         if (shows(SettingsCategory.PLAYBACK)) SettingsPlace(SettingsCategory.PLAYBACK) {
             PlaybackSettings(

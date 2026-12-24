@@ -69,6 +69,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.R
+import com.music.bitchord.data.settings.AppIcon
 import com.music.bitchord.auth.AppAuth
 import com.music.bitchord.data.CrashLog
 import com.music.bitchord.data.support.HelpTopic
@@ -392,10 +393,11 @@ private fun Bubble(message: InboxMessage) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         if (!mine) {
-            Image(
-                painter = painterResource(R.mipmap.ic_launcher_round),
+            AppIconPicture(
+                AppIcon.BLACK_RED,
+                CircleShape,
+                Modifier.size(30.dp),
                 contentDescription = stringResource(R.string.support_inbox_us),
-                modifier = Modifier.size(30.dp).clip(CircleShape),
             )
             Spacer(Modifier.width(8.dp))
         }

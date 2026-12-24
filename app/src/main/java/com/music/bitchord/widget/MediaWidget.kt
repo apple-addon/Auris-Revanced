@@ -12,7 +12,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
-import com.music.bitchord.MainActivity
+import com.music.bitchord.AppActivity
 import com.music.bitchord.R
 import com.music.bitchord.playback.PlayerDeepLink
 import kotlinx.coroutines.CoroutineScope
@@ -322,7 +322,7 @@ abstract class MediaWidget : AppWidgetProvider() {
          * An explicit component with no action always delivers.
          */
         private fun openPlayer(context: Context): PendingIntent {
-            val intent = Intent(context, MainActivity::class.java)
+            val intent = Intent(context, AppActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra(PlayerDeepLink.EXTRA_OPEN_PLAYER, true)
             return PendingIntent.getActivity(

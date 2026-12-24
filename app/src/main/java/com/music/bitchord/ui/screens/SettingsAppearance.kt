@@ -272,6 +272,16 @@ internal fun AppearanceSettings(
     }
 }
 
+/** The last group of the Appearance page, under Performance and Language, on the user's word. */
+@Composable
+internal fun AppIconSettings(search: SettingsSearch) {
+    SearchableSettingsGroup(search, SettingsCategory.APPEARANCE, header = "App icon") {
+        row(stringResource(R.string.app_icon), "icon", "launcher", "home screen", "logo", "picture", "black", "red", "white") {
+            AppIconPicker(Modifier.padding(horizontal = 8.dp, vertical = 10.dp))
+        }
+    }
+}
+
 @Composable
 private fun ThemeMode.localizedLabel(): String = stringResource(
     when (this) {

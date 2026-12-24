@@ -1076,6 +1076,11 @@
     <string name="local_folder_empty">No songs in this folder right now.</string>
     <string name="local_rescan">Rescan</string>
     <string name="podcasts">Podcasts</string>
+    <string name="app_icon">App icon</string>
+    <string name="app_icon_black_red">Black and red</string>
+    <string name="app_icon_red_white">Red on white</string>
+    <string name="app_icon_black_white">Black on white</string>
+    <string name="app_icon_white_black">White on black</string>
     <string name="bottom_bar_look">Bottom bar</string>
     <string name="bottom_bar_look_subtitle">The glass of the bottom bar and the mini player, and what marks the open tab</string>
     <string name="bottom_bar_black_matte">Black matte</string>

@@ -178,6 +178,7 @@ import com.music.bitchord.ui.onboarding.SetupWizard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.music.bitchord.data.model.durationMillis
+import com.music.bitchord.data.settings.AppIcon
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.ArtworkFlightLayer
 import com.music.bitchord.ui.components.cancelArtworkFlight
@@ -401,7 +402,7 @@ internal fun shouldSkipAfterDislike(
 ): Boolean = previousStatus != LikeStatus.DISLIKE && targetVideoId == currentVideoId
 
 
-class MainActivity : AppCompatActivity() {
+open class MainActivity : AppCompatActivity() {
     /**
      * The volume keys, when the app is the thing holding the level.
      *
@@ -450,6 +451,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Recents shows the standard icon unless told otherwise. After the first frame: it is only a picture.
+        window.decorView.post { AppIcon.current(this).let { if (it != AppIcon.BLACK_RED) AppIcon.wear(this, it) } }
         com.music.bitchord.ui.components.leaveRemovedLanguage()
         com.music.bitchord.perf.TransitionTrace.follow(this)
         // Opening the app anew (not a rotation or theme change) counts as a
@@ -5351,6 +5354,9 @@ private fun BitChordApp(
                                 .onSizeChanged {
                                     floatingBarsHeight.intValue = it.height
                                     contentBarsHeight.intValue = it.height
+                                    // Read back once the bar has settled; left at 0, the end of
+                                    // every page went under the bars with Liquid Glass off.
+                                    barsMeasured[0] = it.height
                                     com.music.bitchord.ui.ChromeInsets.bottomPx = it.height
                                 },
                             horizontalAlignment = Alignment.CenterHorizontally,

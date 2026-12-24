@@ -651,15 +651,14 @@ private fun drawRuns(
 }
 
 /**
- * The Auris note mark, baseline-aligned with the word beside it.
+ * The Appix mark, baseline-aligned with the word beside it.
  *
  * The same bitmap the app draws everywhere, tinted and given bounds rather than
- * kept at a fixed size. It is a single portrait note, so the bounds keep its
- * 367 x 512 aspect rather than the old landscape wordmark's shape.
+ * kept at a fixed size, in the mark's own proportions.
  */
 internal fun drawLogo(canvas: Canvas, context: Context, right: Float, baseline: Float) {
     val logo = runCatching {
-        ResourcesCompat.getDrawable(context.resources, R.drawable.ic_note, null)
+        ResourcesCompat.getDrawable(context.resources, R.drawable.ic_appix_mark, null)
     }.getOrNull() ?: return
     val left = right - LOGO_W
     val top = baseline - LOGO_H
@@ -731,7 +730,7 @@ private const val POSTER_H = 1920
 private const val MARGIN = 72f
 
 /** The mark's drawn size. The note is 367x512, so this keeps its proportions. */
-private const val LOGO_W = 32f
+private const val LOGO_W = 37f
 private const val LOGO_H = 44f
 private const val LOGO_GAP = 20f
 

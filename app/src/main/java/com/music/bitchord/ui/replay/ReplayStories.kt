@@ -419,10 +419,10 @@ private fun StoryChrome(
             )
             // The mark and the word together, the way the card carries it.
             Icon(
-                painter = painterResource(R.drawable.ic_note),
+                painter = painterResource(R.drawable.ic_appix_mark),
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier.size(width = 12.dp, height = 17.dp),
+                modifier = Modifier.size(width = 15.dp, height = 18.dp),
             )
             Spacer(Modifier.width(7.dp))
             Text(

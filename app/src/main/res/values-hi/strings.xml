@@ -1043,6 +1043,11 @@
     <string name="delete_folder">फ़ोल्डर हटाएँ</string>
     <string name="delete_folder_confirmation">„%1$s“ हटाएँ? पुष्टि के लिए फिर से टैप करें।</string>
     <string name="podcasts">पॉडकास्ट</string>
+    <string name="app_icon">ऐप आइकन</string>
+    <string name="app_icon_black_red">काला और लाल</string>
+    <string name="app_icon_red_white">सफ़ेद पर लाल</string>
+    <string name="app_icon_black_white">सफ़ेद पर काला</string>
+    <string name="app_icon_white_black">काले पर सफ़ेद</string>
     <string name="bottom_bar_look">बॉटम बार</string>
     <string name="bottom_bar_look_subtitle">नीचे के बार और मिनी प्लेयर का ग्लास, और खुले टैब का निशान</string>
     <string name="bottom_bar_black_matte">ब्लैक मैट</string>

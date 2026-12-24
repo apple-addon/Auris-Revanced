@@ -984,6 +984,11 @@
     <string name="local_folder_empty">اس فولڈر میں ابھی کوئی گانا نہیں۔</string>
     <string name="local_rescan">دوبارہ اسکین کریں</string>
     <string name="podcasts">پوڈکاسٹس</string>
+    <string name="app_icon">ایپ آئیکن</string>
+    <string name="app_icon_black_red">سیاہ اور سرخ</string>
+    <string name="app_icon_red_white">سفید پر سرخ</string>
+    <string name="app_icon_black_white">سفید پر سیاہ</string>
+    <string name="app_icon_white_black">سیاہ پر سفید</string>
     <string name="bottom_bar_look">بوٹم بار</string>
     <string name="bottom_bar_look_subtitle">نیچے کی بار اور منی پلیئر کا شیشہ، اور کھلے ٹیب کا نشان</string>
     <string name="bottom_bar_black_matte">بلیک میٹ</string>
