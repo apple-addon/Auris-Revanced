@@ -44,4 +44,23 @@ class AppDensityTest {
         assertEquals(450f, dpi * AppDensity.fontScale(1f), 0.6f)
         assertEquals(0.9f, AppDensity.fontScale(0.9f) / AppDensity.fontScale(1f), 0.001f)
     }
+
+    @Test
+    fun `a wider phone shows the page larger`() {
+        val poco = width(1220, AppDensity.dpi(480, 480, 1220, 1220 / 445.6f))
+        val s22 = width(1080, AppDensity.dpi(450, 450, 1080, 1080 / 403.4f))
+        val s24 = width(1080, AppDensity.dpi(450, 450, 1080, 1080 / 386.4f))
+        assertEquals(406.7f, poco, 0.6f)
+        assertEquals("not smaller on a narrower phone", 406.7f, s22, 0.6f)
+        assertEquals("about the S24 FE's own size", 383f, s24, 1.5f)
+        // The widest phones stop at a page 360 dp across.
+        assertEquals(360f, width(1440, AppDensity.dpi(600, 600, 1440, 2.95f)), 0.6f)
+    }
+
+    @Test
+    fun `a made-up panel size changes nothing`() {
+        for (inches in listOf(0f, 1f, 2.25f, 6.75f, Float.NaN, Float.POSITIVE_INFINITY)) {
+            assertEquals(1f, AppDensity.growth(inches), 0f)
+        }
+    }
 }

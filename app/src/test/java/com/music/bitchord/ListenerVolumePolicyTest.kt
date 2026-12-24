@@ -176,4 +176,27 @@ class ListenerVolumePolicyTest {
         assertFalse(ListenerVolumePolicy.shouldAdoptSystemReading(systemGain = 1f, lastSystemGain = 1f))
         assertFalse(ListenerVolumePolicy.shouldAdoptSystemReading(systemGain = 0.4f, lastSystemGain = 0.4f))
     }
+
+    @Test
+    fun `the phone's rounding never moves the level the finger left`() {
+        for (i in 0..1000) {
+            val level = i / 1000f
+            val reads = ListenerVolumePolicy.stepOf(level, 15) / 15f
+            assertEquals(level, ListenerVolumePolicy.levelAfterReading(reads, 15, level), 0f)
+        }
+    }
+
+    @Test
+    fun `another step is the listener's and replaces the level`() {
+        assertEquals(8f / 15f, ListenerVolumePolicy.levelAfterReading(8f / 15f, 15, 0.4962f), 0f)
+        assertEquals(0f, ListenerVolumePolicy.levelAfterReading(0f, 15, 0.02f), 0f)
+        assertEquals("steps unknown", 0.4f, ListenerVolumePolicy.levelAfterReading(0.4f, 0, 0.41f), 0f)
+    }
+
+    @Test
+    fun `a bar that is not empty is never mute`() {
+        assertEquals(0, ListenerVolumePolicy.stepOf(0f, 15))
+        assertEquals(1, ListenerVolumePolicy.stepOf(0.01f, 15))
+        assertEquals(15, ListenerVolumePolicy.stepOf(1f, 15))
+    }
 }

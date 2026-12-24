@@ -23,6 +23,10 @@ import kotlin.math.roundToInt
  * share of the screen it has on a 384 dp phone, so compact pages do not mean
  * small print.
  *
+ * A wider phone shows the same page larger, by its real width in inches: laid
+ * out like the others, the S24 FE's looked small on its glass (user,
+ * 2026-12-24). Text, covers and buttons all grow together.
+ *
  * What the listener sets in the phone's own Display size and Text size still
  * counts, on top of this. Tablets and open foldables keep their own density.
  */
@@ -30,16 +34,32 @@ internal object AppDensity {
     private const val PAGE_WIDTH_DP = 1220f * 160f / 480f
     private const val TEXT_WIDTH_DP = 384f
 
+    /** The width, in inches, of the glass that page was made for. */
+    private const val PAGE_WIDTH_INCHES = 1220f / 445.6f
+
+    /** A page grows by this many times what the glass gains; the glass alone gains too little to see. */
+    private const val GROWTH = 3f
+
+    /** Down to 360 dp across, the narrowest page phones commonly have. */
+    private const val MAX_GROWTH = PAGE_WIDTH_DP / 360f
+
+    /** Widths a phone can have; some report a made-up panel density. */
+    private val PHONE_INCHES = 2.3f..3.2f
+
     /** Phones only: anything wider has its own two-pane layouts. */
     private val PHONES = 320f..480f
 
     /** The density to lay the pages out at, or null to leave it alone. */
-    fun dpi(current: Int, stock: Int, panelShortSide: Int): Int? {
+    fun dpi(current: Int, stock: Int, panelShortSide: Int, inches: Float = 0f): Int? {
         if (current <= 0 || stock <= 0 || panelShortSide <= 0) return null
         val stockWidth = panelShortSide * 160f / stock
         if (stockWidth !in PHONES) return null
-        return (current * stockWidth / PAGE_WIDTH_DP).roundToInt()
+        return (current * stockWidth / PAGE_WIDTH_DP * growth(inches)).roundToInt()
     }
+
+    /** How much larger than on the POCO the page is on glass [inches] wide. */
+    fun growth(inches: Float): Float =
+        if (inches !in PHONE_INCHES) 1f else (1f + GROWTH * (inches / PAGE_WIDTH_INCHES - 1f)).coerceIn(1f, MAX_GROWTH)
 
     fun fontScale(current: Float): Float = current * PAGE_WIDTH_DP / TEXT_WIDTH_DP
 
@@ -52,7 +72,9 @@ internal object AppDensity {
         // The panel's full resolution, which the stock density belongs to: a
         // phone set to a lower resolution scales its density along with it.
         val panel = (display.supportedModes.toList() + display.mode).maxOf { min(it.physicalWidth, it.physicalHeight) }
-        dpi(context.resources.configuration.densityDpi, stock, panel)
+        val glass = DisplayMetrics().also { @Suppress("DEPRECATION") display.getRealMetrics(it) }
+        val inches = min(display.mode.physicalWidth / glass.xdpi, display.mode.physicalHeight / glass.ydpi)
+        dpi(context.resources.configuration.densityDpi, stock, panel, inches)
     }.getOrNull()
 
     /**

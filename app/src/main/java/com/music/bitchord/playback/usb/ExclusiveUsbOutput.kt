@@ -503,7 +503,13 @@ class ExclusiveUsbOutput(
             AppSettings.playerVolume.value < 0.999f &&
             active && SystemClock.elapsedRealtime() - activeSinceMs < 2_000L
         if (attachPin) return
-        AppSettings.setPlayerVolume(system)
+        AppSettings.setPlayerVolume(
+            ListenerVolumePolicy.levelAfterReading(
+                system,
+                MediaVolumeProbe.stepsOf(audioManager),
+                AppSettings.playerVolume.value,
+            ),
+        )
     }
 
     /**
