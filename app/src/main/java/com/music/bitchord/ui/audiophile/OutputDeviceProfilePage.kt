@@ -648,7 +648,7 @@ private fun OutputDeviceProcessingSection(
             onCheckedChange = { callbacks.onNoHeadroomGainChange(routeId, profile.id, it) },
         )
         AudiophileSwitchRow(
-            label = "No Equ/Tone",
+            label = "No EQ/Tone",
             subtitle = "Disable equalizer/tone DSP for this output/device",
             checked = profile.noEquTone,
             onCheckedChange = { callbacks.onNoEquToneChange(routeId, profile.id, it) },

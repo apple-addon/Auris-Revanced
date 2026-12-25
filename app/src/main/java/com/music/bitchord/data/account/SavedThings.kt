@@ -201,6 +201,11 @@ internal object SavedThings {
         }.getOrNull()
     }
 
+    /** Nothing is saved and nothing deleted; asked again at the next start. */
+    fun askLater() {
+        _status.value = _status.value.copy(foreign = 0)
+    }
+
     /** What another account left here unsaved: added to the one signed in now, or thrown away. */
     fun settleForeign(keep: Boolean) {
         scope.launch {

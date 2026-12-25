@@ -1326,7 +1326,7 @@
     <string name="sound_disable_direct_volume_control_dvc_for">Disable Direct Volume Control (DVC) for this output/device: the song is lowered to make room for equalizer boosts</string>
     <string name="sound_no_headroom_gain_reduction">No Headroom Gain Reduction</string>
     <string name="sound_dont_reduce_output_gain_when_dvc">Don\'t reduce output gain when DVC is disabled. May cause distortion for high equ/tone gains</string>
-    <string name="sound_no_equ_tone">No Equ/Tone</string>
+    <string name="sound_no_equ_tone">No EQ/Tone</string>
     <string name="sound_disable_equalizer_tone_dsp_for_this">Disable equalizer/tone DSP for this output/device</string>
     <string name="sound_ignore_audio_focus">Ignore Audio Focus</string>
     <string name="sound_keep_the_cast_stream_running_through">Keep the Cast stream running through short audio-focus changes.</string>
@@ -2156,4 +2156,9 @@
     <string name="ui_acc_deleted_on_the_server_everything_is_still_on">Deleted on the server. Everything is still on this phone.</string>
     <string name="ui_acc_tap_again_to_delete_it_on_the_server">Tap again to delete it on the server</string>
     <string name="ui_acc_delete_what_is_saved_on_the_server">Delete what is saved on the server</string>
+    <string name="ui_acc_your_place_has_been_stopped">Your place has been stopped</string>
+    <string name="ui_acc_your_place_has_been_stopped_because_your_lin">Your place has been stopped because your link was used in many places. Please write to us.</string>
+    <string name="ui_acc_tap_again_to_delete_them_for_good">Tap again to delete them for good</string>
+    <string name="ui_acc_ask_me_later">Ask me later</string>
+    <string name="ui_acc_it_comes_back_when_it_plays_again_and_a_plac">It comes back when it plays again and a place is free. To shut it out for good, make a new link as well.</string>
 </resources>

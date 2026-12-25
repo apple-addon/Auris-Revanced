@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,6 +52,14 @@ internal fun DevicesCard(state: Devices.State = Devices.state.collectAsStateWith
                     lastUsed(device).takeIf { it.isNotBlank() }?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    // A player without the app has only the link: it is out until it asks again.
+                    if (sure == device.id && device.name.isBlank()) {
+                        Text(
+                            uiText("It comes back when it plays again and a place is free. To shut it out for good, make a new link as well."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 if (!device.here) {
                     TextButton(onClick = { if (sure == device.id) scope.launch { Devices.remove(device); sure = null } else sure = device.id }) {
@@ -80,7 +90,12 @@ internal fun SavedThingsCard(status: SavedThings.Status = SavedThings.status.col
                     uiText("Playlists made in the app, favourites, pins, saved videos and stations, presets, settings and listening history."),
                 )
             }
-            Switch(checked = status.on, onCheckedChange = { SavedThings.turn(it); said = null; sure = false })
+            val name = uiText("Your things on every phone")
+            Switch(
+                checked = status.on,
+                onCheckedChange = { SavedThings.turn(it); said = null; sure = false },
+                modifier = Modifier.semantics { contentDescription = name },
+            )
         }
         Spacer(Modifier.height(10.dp))
         val state = when {

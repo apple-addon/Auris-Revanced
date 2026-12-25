@@ -2067,4 +2067,9 @@
     <string name="ui_acc_deleted_on_the_server_everything_is_still_on">سرور سے مٹا دیا۔ اس فون پر سب کچھ اب بھی ہے۔</string>
     <string name="ui_acc_tap_again_to_delete_it_on_the_server">سرور سے مٹانے کے لیے دوبارہ ٹیپ کریں</string>
     <string name="ui_acc_delete_what_is_saved_on_the_server">سرور پر محفوظ چیزیں مٹائیں</string>
+    <string name="ui_acc_your_place_has_been_stopped">آپ کی جگہ روک دی گئی ہے</string>
+    <string name="ui_acc_your_place_has_been_stopped_because_your_lin">آپ کی جگہ روک دی گئی ہے کیونکہ آپ کا لنک کئی جگہوں پر استعمال ہوا۔ براہ کرم ہمیں لکھیں۔</string>
+    <string name="ui_acc_tap_again_to_delete_them_for_good">ہمیشہ کے لیے مٹانے کو دوبارہ ٹیپ کریں</string>
+    <string name="ui_acc_ask_me_later">بعد میں پوچھیں</string>
+    <string name="ui_acc_it_comes_back_when_it_plays_again_and_a_plac">جب یہ دوبارہ چلے گا اور جگہ خالی ہو گی تو واپس آ جائے گا۔ ہمیشہ کے لیے ہٹانے کو نیا لنک بھی بنائیں۔</string>
 </resources>

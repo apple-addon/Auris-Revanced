@@ -230,10 +230,10 @@ class ScreenLab {
         "party" to { PartyLanding(null, true, {}, {}) },
         "sound" to { AudiophileAudioScreen(contentPadding = PaddingValues(top = 60.dp), onExit = {}) },
         "setup_sound" to Dark {
-            SoundStep(AudioQuality.LOSSLESS, AudioQuality.LOW, DownloadQuality.LOSSLESS, 0, {}, {}, {}, {}) { OnbPillButton("Continue", {}) }
+            SoundStep(AudioQuality.LOSSLESS, AudioQuality.LOW, DownloadQuality.LOSSLESS, 0, {}, {}, {}, {}) { OnbPillButton(com.music.bitchord.ui.uiText("Continue"), {}) }
         },
-        "setup_account" to Dark { AccountStep(SignInState(false, null, false), {}, {}) { OnbPillButton("Continue", {}) } },
-        "setup_done" to Dark { DoneStep(AudioQuality.LOSSLESS, true) { OnbPillButton("Continue", {}) } },
+        "setup_account" to Dark { AccountStep(SignInState(false, null, false), {}, {}) { OnbPillButton(com.music.bitchord.ui.uiText("Continue"), {}) } },
+        "setup_done" to Dark { DoneStep(AudioQuality.LOSSLESS, true) { OnbPillButton(com.music.bitchord.ui.uiText("Continue"), {}) } },
         "album" to { Album(DetailPage(AppleSources.ALBUM_PREFIX + "1", songs[1].title, songs[1].artist, null, UiState.Success(songs), BrowseType.ALBUM, description = "A heist takes 12 months to plan.", appleCatalogue = true)) },
         "album_failed" to { Album(DetailPage(AppleSources.ALBUM_PREFIX + "1", "Starboy", "The Weeknd", null, UiState.Error("No internet connection"), BrowseType.ALBUM, appleCatalogue = true)) },
         "local_album" to { Album(DetailPage("local:1", "Starboy", "The Weeknd", null, UiState.Success(songs), BrowseType.ALBUM, description = "A heist takes 12 months to plan.")) },
@@ -270,6 +270,7 @@ class ScreenLab {
         },
         "ask_place" to { com.music.bitchord.ui.components.OtherPlaceAlert(remember { dev.chrisbanes.haze.HazeState() }) {} },
         "ask_devices" to { com.music.bitchord.ui.components.TooManyDevicesAlert(remember { dev.chrisbanes.haze.HazeState() }, devices) },
+        "ask_stopped" to { com.music.bitchord.ui.components.StoppedAlert(remember { dev.chrisbanes.haze.HazeState() }) {} },
         "ask_foreign" to { com.music.bitchord.ui.components.ForeignThingsAlert(remember { dev.chrisbanes.haze.HazeState() }, 12) },
         "downloads_waiting" to {
             androidx.compose.runtime.LaunchedEffect(Unit) {

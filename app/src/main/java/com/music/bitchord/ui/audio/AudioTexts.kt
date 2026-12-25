@@ -146,7 +146,7 @@ internal val AUDIO_TEXTS: Map<String, Int> = hashMapOf(
     "Disable Direct Volume Control (DVC) for this output/device: the song is lowered to make room for equalizer boosts" to R.string.sound_disable_direct_volume_control_dvc_for,
     "No Headroom Gain Reduction" to R.string.sound_no_headroom_gain_reduction,
     "Don't reduce output gain when DVC is disabled. May cause distortion for high equ/tone gains" to R.string.sound_dont_reduce_output_gain_when_dvc,
-    "No Equ/Tone" to R.string.sound_no_equ_tone,
+    "No EQ/Tone" to R.string.sound_no_equ_tone,
     "Disable equalizer/tone DSP for this output/device" to R.string.sound_disable_equalizer_tone_dsp_for_this,
     "Ignore Audio Focus" to R.string.sound_ignore_audio_focus,
     "Keep the Cast stream running through short audio-focus changes." to R.string.sound_keep_the_cast_stream_running_through,

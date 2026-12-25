@@ -31,12 +31,13 @@ import kotlinx.coroutines.launch
 
 /** What the account asks the listener, one thing at a time, over whatever page is open. */
 @Composable
-internal fun AccountQuestions(hazeState: HazeState, onPlay: () -> Unit) {
+internal fun AccountQuestions(hazeState: HazeState, onPlay: () -> Unit, onSupport: () -> Unit) {
     val refusal by Refusals.open.collectAsStateWithLifecycle()
     val devices by Devices.state.collectAsStateWithLifecycle()
     val saved by SavedThings.status.collectAsStateWithLifecycle()
     when {
         refusal == Refusal.OTHER_PLACE -> OtherPlaceAlert(hazeState, onPlay)
+        refusal == Refusal.STOPPED -> StoppedAlert(hazeState, onSupport)
         devices.tooMany -> TooManyDevicesAlert(hazeState, devices)
         saved.foreign > 0 -> ForeignThingsAlert(hazeState, saved.foreign)
     }
@@ -70,6 +71,21 @@ internal fun OtherPlaceAlert(hazeState: HazeState, onPlay: () -> Unit) {
 }
 
 @Composable
+internal fun StoppedAlert(hazeState: HazeState, onSupport: () -> Unit) = Question(
+    hazeState = hazeState,
+    title = uiText("Your place has been stopped"),
+    body = uiText("Your place has been stopped because your link was used in many places. Please write to us."),
+    onDismiss = Refusals::putAway,
+    actions = listOf(
+        Choice(uiText("Support & Help")) {
+            Refusals.putAway()
+            onSupport()
+        },
+        Choice(uiText("Not now"), onClick = Refusals::putAway),
+    ),
+)
+
+@Composable
 internal fun TooManyDevicesAlert(hazeState: HazeState, state: Devices.State) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -77,9 +93,9 @@ internal fun TooManyDevicesAlert(hazeState: HazeState, state: Devices.State) {
         hazeState = hazeState,
         title = uiText("Already on %1\$s devices", state.limit),
         body = uiText("Remove one of them to use your account on this phone.") + "\n\n" +
-            state.list.map { listOf(it.name.ifBlank { uiText("Another player") }, lastUsed(it)).filter(String::isNotBlank).joinToString(": ") }.joinToString("\n"),
+            state.list.filterNot { it.here }.map { listOf(it.name.ifBlank { uiText("Another player") }, lastUsed(it)).filter(String::isNotBlank).joinToString(": ") }.joinToString("\n"),
         onDismiss = Devices::later,
-        actions = state.list.map { device ->
+        actions = state.list.filterNot { it.here }.map { device ->
             Choice(uiText("Remove %1\$s", device.name.ifBlank { uiText("Another player") }), destructive = true, enabled = !busy) {
                 busy = true
                 scope.launch {
@@ -92,17 +108,23 @@ internal fun TooManyDevicesAlert(hazeState: HazeState, state: Devices.State) {
 }
 
 @Composable
-internal fun ForeignThingsAlert(hazeState: HazeState, count: Int) = Question(
-    hazeState = hazeState,
-    title = uiText("Things of another account"),
-    body = uiText("%1\$s things on this phone belong to the account that was signed in before and were never saved. What should happen to them?", count),
-    // Nothing is decided by tapping beside it: asked again at the next start.
-    onDismiss = {},
-    actions = listOf(
-        Choice(uiText("Add them to this account")) { SavedThings.settleForeign(keep = true) },
-        Choice(uiText("Delete them from this phone"), destructive = true) { SavedThings.settleForeign(keep = false) },
-    ),
-)
+internal fun ForeignThingsAlert(hazeState: HazeState, count: Int) {
+    // It cannot be brought back, so it is asked once more.
+    var sure by remember { mutableStateOf(false) }
+    Question(
+        hazeState = hazeState,
+        title = uiText("Things of another account"),
+        body = uiText("%1\$s things on this phone belong to the account that was signed in before and were never saved. What should happen to them?", count),
+        onDismiss = SavedThings::askLater,
+        actions = listOf(
+            Choice(uiText("Add them to this account")) { SavedThings.settleForeign(keep = true) },
+            Choice(if (sure) uiText("Tap again to delete them for good") else uiText("Delete them from this phone"), destructive = true) {
+                if (sure) SavedThings.settleForeign(keep = false) else sure = true
+            },
+            Choice(uiText("Ask me later"), onClick = SavedThings::askLater),
+        ),
+    )
+}
 
 /** "Today", "Yesterday" or the date a device was last used. */
 @Composable

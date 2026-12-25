@@ -60,6 +60,6 @@ object ActiveOutputProfile {
     /** The playing output's Visualization/Lyrics Delay, kept current by the service. */
     val lyricsDelayMs = kotlinx.coroutines.flow.MutableStateFlow(0)
 
-    /** "No Equ/Tone" on the device that is playing. */
+    /** "No EQ/Tone" on the device that is playing. */
     fun eqToneDisabled(): Boolean = current()?.noEquTone == true
 }

@@ -21,6 +21,9 @@ internal enum class Refusal(val code: String) {
     OTHER_PLACE("other_place"),
     TOO_MANY_DEVICES("too_many_devices"),
     DEVICE_REMOVED("device_removed"),
+
+    /** The owner stopped a link that was used in many places. */
+    STOPPED("stopped"),
     ;
 
     val words: String
@@ -28,13 +31,16 @@ internal enum class Refusal(val code: String) {
             OTHER_PLACE -> appText("Your account is playing in another place.")
             TOO_MANY_DEVICES -> appText("Your account is on three devices already.")
             DEVICE_REMOVED -> appText("This phone was removed from your account. Sign in to use it here again.")
+            STOPPED -> appText("Your place has been stopped because your link was used in many places. Please write to us.")
         }
 
     companion object {
         fun of(code: String?): Refusal? = entries.firstOrNull { it.code == code }
 
         /** From the body of a 402; null for an ended plan or anything else. */
-        fun inBody(body: String): Refusal? = of(runCatching { JSONObject(body).optString("code") }.getOrNull())
+        fun inBody(body: String): Refusal? = of(CODE.find(body)?.groupValues?.get(1))
+
+        private val CODE = Regex("\"code\"\\s*:\\s*\"([a-z_]+)\"")
     }
 }
 
@@ -55,7 +61,7 @@ internal object Refusals {
         when (refusal) {
             Refusal.DEVICE_REMOVED -> scope.launch { Devices.removed() }
             Refusal.TOO_MANY_DEVICES -> scope.launch { Devices.again() }
-            Refusal.OTHER_PLACE -> if (System.currentTimeMillis() > quietUntil) _open.value = refusal
+            Refusal.OTHER_PLACE, Refusal.STOPPED -> if (System.currentTimeMillis() > quietUntil) _open.value = refusal
         }
     }
 
