@@ -2010,4 +2010,5 @@
     <string name="ui_there_are_no_songs_in_this_file">There are no songs in this file</string>
     <string name="ui_this_file_cannot_be_read">This file cannot be read</string>
     <string name="ui_this_file_is_larger_than_28_mb">This file is larger than 28 MB</string>
+    <string name="ui_you_can_leave_this_page_the_import_goes_on">You can leave this page. The import goes on by itself.</string>
 </resources>

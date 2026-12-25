@@ -2156,4 +2156,5 @@
     <string name="ui_there_are_no_songs_in_this_file">इस फ़ाइल में कोई गाना नहीं है</string>
     <string name="ui_this_file_cannot_be_read">यह फ़ाइल पढ़ी नहीं जा सकती</string>
     <string name="ui_this_file_is_larger_than_28_mb">यह फ़ाइल 28 MB से बड़ी है</string>
+    <string name="ui_you_can_leave_this_page_the_import_goes_on">आप यह पेज बंद कर सकते हैं। इंपोर्ट अपने आप चलता रहेगा।</string>
 </resources>

@@ -70,6 +70,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.apple.AccountPlaylist
 import com.music.bitchord.data.apple.AppleCatalogue
+import com.music.bitchord.data.apple.AppleException
+import com.music.bitchord.data.apple.AppleMissingException
 import com.music.bitchord.data.apple.AppleSources
 import com.music.bitchord.data.apple.ImportAccount
 import com.music.bitchord.data.apple.ImportJob
@@ -132,7 +134,7 @@ internal fun PlaylistImportScreen(
                         val was = jobs.orEmpty().filter { it.working }.mapTo(HashSet()) { it.id }
                         if (fresh.any { it.id in was && !it.working && it.found > 0 }) brought()
                         jobs = fresh
-                    }.onFailure { if (jobs == null) problem = it.message }
+                    }.onFailure { if (jobs == null && it !is AppleMissingException) problem = it.forListener() }
                 }
                 delay(if (jobs.orEmpty().any { it.working }) WORKING_CHECK_MS else RESTING_CHECK_MS)
             }
@@ -150,7 +152,7 @@ internal fun PlaylistImportScreen(
                 val done = if (handle == null) Result.failure(IllegalStateException()) else what(handle.baseUrl)
                 done.onSuccess { then() }.onFailure {
                     if (it is CancellationException) throw it
-                    problem = it.message?.takeIf { said -> said.isNotBlank() } ?: "Apple Music did not answer."
+                    problem = it.forListener()
                 }
             } finally {
                 busy = false
@@ -278,6 +280,11 @@ internal fun PlaylistImportScreen(
         val shown = jobs.orEmpty()
         if (shown.isNotEmpty()) {
             item(key = "import:heading") { AppleSectionHeader(uiText("Your imports")) }
+            if (shown.any { it.working }) {
+                item(key = "import:goes-on") {
+                    Quiet(uiText("You can leave this page. The import goes on by itself."), Modifier.padding(bottom = 6.dp))
+                }
+            }
             items(shown, key = { "import:${it.id}" }) { job ->
                 ImportCard(
                     job = job,
@@ -373,7 +380,7 @@ private fun ImportCheckPage(
     var round by remember(id) { mutableIntStateOf(0) }
     LaunchedEffect(id, round) {
         val handle = AppleSources.handle() ?: return@LaunchedEffect
-        AppleCatalogue.import(handle.baseUrl, id).onSuccess { job = it; settled = emptySet() }.onFailure { problem = it.message }
+        AppleCatalogue.import(handle.baseUrl, id).onSuccess { job = it; settled = emptySet() }.onFailure { problem = it.forListener() }
     }
     val open = job?.open.orEmpty().filter { (it.list to it.pos) !in settled }
     val unsure = open.filter { it.state == "unsure" }
@@ -391,7 +398,7 @@ private fun ImportCheckPage(
                 .onSuccess { onChosen() }
                 .onFailure {
                     if (it is CancellationException) throw it
-                    problem = it.message
+                    problem = it.forListener()
                     settled = settled - (song.list to song.pos)
                 }
         }
@@ -524,6 +531,12 @@ private fun PickRow(title: String, line: String?, art: String?, onClick: (() -> 
         if (ticked) Icon(Icons.Rounded.Check, contentDescription = uiText("Picked"), tint = MaterialTheme.colorScheme.primary)
     }
 }
+
+/** The addon's own words, which are written for people; anything technical becomes a plain sentence. */
+private fun Throwable.forListener(): String =
+    message?.takeIf { it.isNotBlank() && this is AppleException && !it.startsWith("Apple Music request failed") }
+        ?: (this as? IllegalStateException)?.message?.takeIf { it.startsWith("This file") }
+        ?: "Apple Music did not answer."
 
 /** The text last copied on the phone, when it is one. */
 private fun Context.copiedText(): String? =

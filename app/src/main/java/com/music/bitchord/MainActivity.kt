@@ -8002,7 +8002,11 @@ private fun RootOverlays(
         val askPermission = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission(),
         ) { granted ->
-            refused = !granted
+            // Refused, and Android will not ask a second time either.
+            refused = !granted && (context as? android.app.Activity)?.shouldShowRequestPermissionRationale(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO
+                else Manifest.permission.READ_EXTERNAL_STORAGE,
+            ) != true
             if (granted) permissionTick++
         }
         var musicFolders by remember { mutableStateOf<List<LocalMediaRepository.MusicFolder>?>(null) }
