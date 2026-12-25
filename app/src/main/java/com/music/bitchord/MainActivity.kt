@@ -4273,7 +4273,8 @@ private fun BitChordApp(
                         com.music.bitchord.data.MusicShare.send(context, link)
                     }
                 },
-                onViewCredits = appleSongId?.let { id ->
+                // A broadcast has no credits, no better copy and no place in a queue.
+                onViewCredits = appleSongId?.takeUnless { song.isRadio }?.let { id ->
                     {
                         sheets.songMenu.song = null
                         sheets.appleCreditsSong = song
@@ -4387,7 +4388,7 @@ private fun BitChordApp(
                 // due to look at it again — [QualityUpgrade.refuseUpgrades]
                 // takes a broken track off the automatic path for the rest
                 // of the session, and `askByHand` is what clears that.
-                onUpgradeQuality = if (fromPlayer &&
+                onUpgradeQuality = if (fromPlayer && !song.isRadio &&
                     // A video is never upgraded — the quality search refuses
                     // a video outright, so the row would be a button that
                     // does nothing. Its way to the audio copy is the version
