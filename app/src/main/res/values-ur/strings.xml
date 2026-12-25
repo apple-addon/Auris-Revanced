@@ -1948,7 +1948,6 @@
     <string name="ui_s_no_playlists">ابھی کوئی پلے لسٹ نہیں ہے</string>
     <string name="ui_s_no_tv_shows">ابھی کوئی \u2066Apple TV+\u2069 شو دستیاب نہیں ہے۔</string>
     <string name="ui_s_signin_apple_first">پہلے Apple Music میں سائن ان کریں۔</string>
-    <string name="ui_s_tv_failed">\u2066Apple TV+\u2069 لوڈ نہیں ہو سکا۔</string>
     <string name="ui_s_apple_list_failed">Apple کی فہرست نہیں مل سکی۔ دوبارہ کوشش کریں۔</string>
     <string name="ui_s_apple_list_empty">Apple نے یہاں کچھ نہیں رکھا۔</string>
     <string name="ui_s_explore_collection">یہ مجموعہ دیکھیں</string>

@@ -3796,7 +3796,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val answer = runCatching { com.music.bitchord.data.spotify.SpotifyLibrary.playlists() }
             _spotifyPlaylists.value = answer.fold(
                 onSuccess = { UiState.Success(it) },
-                onFailure = { UiState.Error(it.message ?: text(R.string.failed)) },
+                onFailure = { UiState.Error(it.plainWords(R.string.failed)) },
             )
         }
     }
@@ -7126,7 +7126,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             else listOf(HomeShelf(title = title, subtitle = "", items = items)),
                         )
                     },
-                    onFailure = { page.copy(songs = UiState.Error(it.message ?: text(R.string.failed))) },
+                    onFailure = { page.copy(songs = UiState.Error(it.plainWords(R.string.failed))) },
                 )
             }
         }
@@ -8128,7 +8128,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     setSongs(UiState.Success(soFar.map { it.asPendingSong() }))
                 }
             }.getOrElse {
-                setSongs(UiState.Error(it.message ?: text(R.string.failed)))
+                setSongs(UiState.Error(it.plainWords(R.string.failed)))
                 return@launch
             }
             if (tracks.isEmpty()) {
@@ -8212,7 +8212,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // playlists and albums — so an empty track list is not a
                 // failure there. It is only a failure when the page has
                 // nothing at all.
-                setSongs(UiState.Error(error.message ?: text(R.string.failed)))
+                setSongs(UiState.Error(error.plainWords(R.string.failed)))
                 return@launch
             }
             fillIn(page)
@@ -9420,26 +9420,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun Throwable.friendly(): String = when {
-        this is com.music.bitchord.data.apple.AppleMissingException -> text(R.string.apple_page_missing)
-        this is com.music.bitchord.data.apple.AppleTooLargeException -> text(R.string.cover_too_large)
-        // An answer the app could not read, and broken lines: the words of the program behind
-        // them say nothing to a listener, and may hold an address. They are in the log.
-        this is kotlinx.serialization.SerializationException -> text(R.string.apple_no_answer)
-        message?.contains("resolve host", true) == true ||
-            message?.contains("Unable to resolve", true) == true -> text(R.string.no_internet_connection)
-        message?.contains("401") == true || message?.contains("403") == true -> text(
-            if (this is com.music.bitchord.data.apple.AppleException) {
-                R.string.apple_request_rejected
-            } else {
-                R.string.youtube_request_rejected
-            },
-        )
-        // The number behind it means nothing to a listener; it is in the log.
-        message?.startsWith("Apple Music request failed") == true -> text(R.string.apple_no_answer)
-        this is java.io.IOException -> text(R.string.connection_broken)
-        else -> message ?: text(R.string.something_went_wrong)
-    }
+    private fun Throwable.friendly(): String = plainWords()
 
     private fun text(id: Int): String = getApplication<Application>().inAppLanguage().getString(id)
 }

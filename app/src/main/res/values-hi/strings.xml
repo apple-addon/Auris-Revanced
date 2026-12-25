@@ -2183,7 +2183,6 @@
     <string name="ui_s_no_playlists">अभी कोई प्लेलिस्ट नहीं है</string>
     <string name="ui_s_no_tv_shows">अभी कोई Apple TV+ शो उपलब्ध नहीं है।</string>
     <string name="ui_s_signin_apple_first">पहले Apple Music में साइन इन करें।</string>
-    <string name="ui_s_tv_failed">Apple TV+ लोड नहीं हो सका।</string>
     <string name="ui_s_apple_list_failed">Apple की सूची नहीं मिल सकी। फिर से कोशिश करें।</string>
     <string name="ui_s_apple_list_empty">Apple ने यहाँ कुछ नहीं रखा है।</string>
     <string name="ui_s_explore_collection">यह कलेक्शन देखें</string>

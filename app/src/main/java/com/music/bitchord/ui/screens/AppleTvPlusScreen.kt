@@ -2,6 +2,7 @@
 
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.plainWords
 import com.music.bitchord.ui.inOrder
 import com.music.bitchord.ui.appText
 import com.music.bitchord.ui.uiText
@@ -881,7 +882,7 @@ private fun TvPlusCollectionPage(
         }
         result.onSuccess { TvPlusMemory.pages[route] = it }
         if (result.isFailure && value is UiState.Success) return@produceState
-        value = result.fold({ UiState.Success(it) }, { UiState.Error(it.message ?: appText("Apple TV+ could not be loaded.")) })
+        value = result.fold({ UiState.Success(it) }, { UiState.Error(it.plainWords()) })
     }
     // A section's later pages (the server sends 300 at a time), kept with
     // the page so a return finds the rows it had scrolled to.

@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+import com.music.bitchord.ui.plainWords
 import com.music.bitchord.ui.openOutside
 import com.music.bitchord.ui.player.PlaybackDirection
 import com.music.bitchord.ui.appText
@@ -2733,7 +2734,7 @@ private fun BitChordApp(
                 result.fold(
                     onSuccess = stamp,
                     onFailure = {
-                        val message = it.message ?: context.getString(R.string.couldnt_load_tracks)
+                        val message = it.plainWords(R.string.couldnt_load_tracks)
                         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                     },
                 )

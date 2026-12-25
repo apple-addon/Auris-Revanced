@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.plainWords
 import com.music.bitchord.ui.appText
 import com.music.bitchord.ui.uiText
 import androidx.compose.runtime.collectAsState
@@ -172,7 +173,7 @@ private fun MusicVideoPlayback(
             }
 
             else -> descriptor = UiState.Error(
-                result.exceptionOrNull()?.message ?: appText("This video could not be opened.")
+                result.exceptionOrNull()?.plainWords() ?: appText("This video could not be opened.")
             )
         }
     }

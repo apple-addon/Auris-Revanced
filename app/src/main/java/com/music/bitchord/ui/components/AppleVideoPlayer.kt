@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.R
+import com.music.bitchord.ui.plainWords
 import com.music.bitchord.ui.player.PlaybackDirection
 import com.music.bitchord.ui.uiText
 import android.app.Activity
@@ -195,6 +197,7 @@ fun AppleHlsVideoPlayer(
             artworkUrl = playback.artworkURL,
             durationMs = playback.durationMs,
         ) { ExoPlayer.Builder(appContext)
+            .setMediaSourceFactory(videoSources(appContext))
             // Media3 guesses ~1 Mbps for a fresh player, so a title opened on
             // the 480x270 rung — a smeared picture for the first segments
             // until the estimate caught up and it stepped to 1080. Start from
@@ -284,7 +287,7 @@ fun AppleHlsVideoPlayer(
             override fun onPlayerError(error: PlaybackException) {
                 val drm = error.errorCode in PlaybackException.ERROR_CODE_DRM_UNSPECIFIED..PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED
                 if (drm && onLicenceRefused?.invoke() == true) return
-                playbackError = error.message ?: uiText(context, "This title could not be played.")
+                playbackError = error.plainWords(R.string.ui_this_title_could_not_be_played)
             }
             override fun onVideoSizeChanged(size: VideoSize) { videoSize = size }
             override fun onTracksChanged(value: Tracks) { tracks = value }
@@ -791,6 +794,23 @@ fun AppleHlsVideoPlayer(
             )
         }
     }
+}
+
+/**
+ * Pictures, sound and licence over the app's own client. Android's knows neither the
+ * phone's number nor our rescue of a stuck line: the server took the licence for one
+ * from another device, and no video played on an account with three (2026-12-25).
+ * On connections of its own, so a film's pieces never stand in front of a page.
+ */
+private fun videoSources(context: android.content.Context): androidx.media3.exoplayer.source.MediaSource.Factory {
+    val client = com.music.bitchord.data.Http.client.newBuilder()
+        .connectionPool(okhttp3.ConnectionPool(4, 5, java.util.concurrent.TimeUnit.MINUTES))
+        .build()
+    val http = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(client)
+    return androidx.media3.exoplayer.source.DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, http))
+        .setDrmSessionManagerProvider(
+            androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider().apply { setDrmHttpDataSourceFactory(http) },
+        )
 }
 
 private fun buildVideoItem(playback: AppleTvPlayback, title: String): MediaItem {

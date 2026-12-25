@@ -70,8 +70,13 @@ object CrashLog {
     /**
      * The last crash, short enough to send. The end is kept along with the
      * start because the cause is named there. Addon links are taken out.
+     *
+     * Nothing from before the last update: it may be repaired since, and "Appix closed by
+     * itself" stood in Support for days after the version that did was gone.
      */
     fun latestToSend(context: Context): String? {
+        val updated = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime }.getOrDefault(0L)
+        if (file(context).lastModified() < updated) return null
         val last = read(context)?.substringAfterLast("\n=== ")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         val clean = last.replace(Regex("""/a/[^/\s]+"""), "/a/…")
         return if (clean.length <= 11_000) clean else clean.take(6_000) + "\n…\n" + clean.takeLast(5_000)
