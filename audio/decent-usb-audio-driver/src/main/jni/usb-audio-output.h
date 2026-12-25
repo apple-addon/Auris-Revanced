@@ -84,6 +84,9 @@ struct UrbSlot {
     /** Actual number of bytes written to buffer for current submission. */
     int dataLength;
 
+    /** Handed to the kernel and not seen back yet. */
+    bool pending;
+
     /**
      * Submission generation, stamped from ctx->urbGeneration at submit time.
      * A reaped URB whose slot generation does not match the current ring epoch

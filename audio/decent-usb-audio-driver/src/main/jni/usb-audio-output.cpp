@@ -398,15 +398,38 @@ static int submitRingUrb(UsbAudioContext *ctx, const int *pktSizes, int numPacke
         return -1;
     }
 
+    slot->pending = true;
     ctx->submitIdx = (ctx->submitIdx + 1) % ctx->numUrbs;
     ctx->urbsInFlight++;
     return 0;
 }
 
 /**
- * Reap the oldest submitted URB (at ring[reapIdx]).
- * ISO URBs with ISO_ASAP complete in FIFO order, so we always reap
- * the oldest one.
+ * Books a completed audio URB the kernel handed back. It is known by its own slot and
+ * not by its turn: with one answer missed or counted twice the turns were out of step
+ * for good, every later answer was taken for a stranger's, and a drain waited 1.9 s
+ * for answers it had already thrown away (each tap on a song of another rate).
+ *
+ * @return true when it belongs to the running ring, false for a leftover of a drained one
+ */
+static bool bookCompletion(UsbAudioContext *ctx, const struct usbdevfs_urb *c) {
+    for (int n = 0; n < ctx->numUrbs; n++) {
+        const int idx = (ctx->reapIdx + n) % ctx->numUrbs;
+        UrbSlot &slot = ctx->ring[idx];
+        if (slot.urb != c) continue;
+        const bool live = slot.pending && slot.generation >= ctx->epochBaseGeneration;
+        slot.pending = false;
+        if (!live) return false;
+        ctx->reapIdx = (idx + 1) % ctx->numUrbs;
+        if (ctx->urbsInFlight > 0) ctx->urbsInFlight--;
+        return true;
+    }
+    return false;
+}
+
+/**
+ * Reap one submitted URB. ISO URBs with ISO_ASAP complete in FIFO order, so
+ * it is the oldest one; [bookCompletion] finds out which that is.
  *
  * IMPORTANT: REAPURBNDELAY returns ANY completed URB — audio or feedback.
  * If we get a feedback URB, we process it (update fpmf, resubmit) and
@@ -431,23 +454,13 @@ static int reapOldestUrb(UsbAudioContext *ctx, int timeoutMs) {
                 c = nullptr;  // retry — we need an audio URB
                 continue;
             }
-            // Stale completion bail: a reaped audio URB that is not the
-            // expected slot of the current ring, or whose slot was stamped
-            // before the current epoch began, is a leftover from a
-            // drained/reset ring. Count it neither as consumed nor as an
-            // error — just drop it and keep reaping.
-            if (c != ctx->ring[ctx->reapIdx].urb ||
-                ctx->ring[ctx->reapIdx].generation < ctx->epochBaseGeneration) {
-                LOGW("reapOldestUrb: stale completion %p (slot gen %llu < base %llu) — bailed",
-                     (void *)c,
-                     (unsigned long long)ctx->ring[ctx->reapIdx].generation,
-                     (unsigned long long)ctx->epochBaseGeneration);
+            // A leftover from a drained ring counts neither as consumed nor
+            // as an error — just drop it and keep reaping.
+            if (!bookCompletion(ctx, c)) {
+                LOGW("reapOldestUrb: stale completion %p — dropped", (void *)c);
                 c = nullptr;
                 continue;
             }
-            // Audio URB reaped successfully
-            ctx->reapIdx = (ctx->reapIdx + 1) % ctx->numUrbs;
-            ctx->urbsInFlight--;
             return 0;
         }
         if (ret < 0 && errno != EAGAIN) {
@@ -475,17 +488,21 @@ static int drainAllUrbs(UsbAudioContext *ctx) {
         ioctl(ctx->fd, USBDEVFS_DISCARDURB, ctx->feedbackUrb);
         struct usbdevfs_urb *c = nullptr;
         for (int i = 0; i < 50; i++) {
-            if (ioctl(ctx->fd, USBDEVFS_REAPURBNDELAY, &c) == 0 && c == ctx->feedbackUrb) {
-                break;
+            if (ioctl(ctx->fd, USBDEVFS_REAPURBNDELAY, &c) == 0 && c != nullptr) {
+                if (c == ctx->feedbackUrb) break;
+                // An audio URB that ended meanwhile: swallowed here, it was missed below.
+                if (bookCompletion(ctx, c)) drained++;
+                continue;
             }
             usleep(100);
         }
         ctx->feedbackInFlight = false;
     }
 
-    // Phase 1: try to reap naturally (URBs that completed normally)
+    // Phase 1: try to reap naturally (URBs that completed normally). The whole
+    // ring is 80 ms at most, and one URB follows the other within a few.
     while (ctx->urbsInFlight > 0) {
-        int result = reapOldestUrb(ctx, 500);
+        int result = reapOldestUrb(ctx, 60);
         if (result == 0) {
             drained++;
         } else {
@@ -498,10 +515,11 @@ static int drainAllUrbs(UsbAudioContext *ctx) {
              drained, initialCount, ctx->urbsInFlight);
 
         // Phase 2: DISCARD all remaining URBs first
-        int toDiscard = ctx->urbsInFlight;
-        for (int i = 0; i < toDiscard; i++) {
-            int slotIdx = (ctx->reapIdx + i) % ctx->numUrbs;
-            ioctl(ctx->fd, USBDEVFS_DISCARDURB, ctx->ring[slotIdx].urb);
+        int toDiscard = 0;
+        for (int i = 0; i < ctx->numUrbs; i++) {
+            if (!ctx->ring[i].pending) continue;
+            ioctl(ctx->fd, USBDEVFS_DISCARDURB, ctx->ring[i].urb);
+            toDiscard++;
         }
 
         // Phase 3: Reap ALL pending completions from the event ring.
@@ -510,10 +528,11 @@ static int drainAllUrbs(UsbAudioContext *ctx) {
         // entire completion queue to prevent event ring accumulation that
         // would corrupt future streams.
         int reaped = 0;
-        for (int attempt = 0; attempt < 500 && reaped < toDiscard; attempt++) {
+        for (int attempt = 0; attempt < 150 && reaped < toDiscard; attempt++) {
             struct usbdevfs_urb *c = nullptr;
             int ret = ioctl(ctx->fd, USBDEVFS_REAPURBNDELAY, &c);
             if (ret == 0 && c != nullptr) {
+                bookCompletion(ctx, c);
                 reaped++;
             } else if (ret < 0 && errno != EAGAIN) {
                 LOGE("drainAllUrbs: reap error errno=%d", errno);
@@ -542,6 +561,7 @@ static int drainAllUrbs(UsbAudioContext *ctx) {
     // stamp, so any completion still in the kernel event ring is bailed
     // out as stale by reapOldestUrb instead of corrupting the fresh ring.
     bumpRingEpoch(ctx);
+    for (int i = 0; i < USB_AUDIO_NUM_URBS; i++) ctx->ring[i].pending = false;
     ctx->urbsInFlight = 0;
     ctx->submitIdx = 0;
     ctx->reapIdx = 0;
@@ -720,6 +740,7 @@ Java_com_decent_usbaudio_UsbAudioStream_nativeUsbAudioStart(
     ctx->residualBytes = 0;
     // New ring epoch: completions stamped with an older epoch are bailed.
     bumpRingEpoch(ctx);
+    for (int i = 0; i < USB_AUDIO_NUM_URBS; i++) ctx->ring[i].pending = false;
     ctx->framesConsumed.store(0);
     ctx->stallDetected.store(false);
     ctx->submittedHash.store(14695981039346656037ULL, std::memory_order_relaxed);
@@ -852,10 +873,7 @@ Java_com_decent_usbaudio_UsbAudioStream_nativePump(
                 handleFeedbackCompletion(ctx);
                 continue;
             }
-            ctx->reapIdx = (ctx->reapIdx + 1) % ctx->numUrbs;
-            if (ctx->urbsInFlight > 0) {
-                ctx->urbsInFlight--;
-            }
+            bookCompletion(ctx, c);
             continue;
         }
         break;
