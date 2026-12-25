@@ -280,6 +280,11 @@ fun SongActionsSheet(
     // rate, save, queue into a playlist, fetch again, or share a link for.
     val isOffline = song.localUri != null
 
+    // Found out a while after the song began: a row that came into the open menu pushed
+    // the others away from under the finger. It is there the next time.
+    val versionRow = remember(song.videoId) { onToggleAudioVersion != null }
+    val toggleVersion = onToggleAudioVersion.takeIf { versionRow }
+
     val rows: @Composable ColumnScope.() -> Unit = {
         // Leads the list whenever it's available: which recording is playing
         // is the one question that has to be answered before any of the rows
@@ -290,7 +295,7 @@ fun SongActionsSheet(
         // a substituted copy, the other for a track held on YouTube's own —
         // and between them they are the whole of the choice, which is why they
         // sit in the same place under the same divider.
-        if (onRollbackToOriginal != null || onUpgradeQuality != null || onToggleAudioVersion != null) {
+        if (onRollbackToOriginal != null || onUpgradeQuality != null || toggleVersion != null) {
             (onRollbackToOriginal ?: onUpgradeQuality)?.let {
                 ActionRow(
                     icon = if (onRollbackToOriginal != null) {
@@ -313,7 +318,7 @@ fun SongActionsSheet(
             // Which recording, not which quality — a different question from
             // the row above, so it sits right under it rather than merged
             // into it, but still ahead of the divider both share.
-            onToggleAudioVersion?.let {
+            toggleVersion?.let {
                 ActionRow(
                     icon = if (isAudioVersion) Icons.Rounded.Videocam else BitChordIcons.MusicNote,
                     label = stringResource(

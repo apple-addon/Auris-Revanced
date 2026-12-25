@@ -2054,7 +2054,9 @@ private fun BitChordApp(
     // [PlaybackService.smoothSwapCurrentTrackVersion].
     LaunchedEffect(player.song?.videoId, versions.convertedAudioId, versions.convertedVideoId, partyState.inParty) {
         val song = player.song
-        if (song == null || partyState.inParty) {
+        // The other version comes from YouTube: with that switched off it is neither
+        // looked for, song after song, nor offered.
+        if (song == null || partyState.inParty || !com.music.bitchord.data.sources.SourceRegistry.youtubeEnabled()) {
             versions.hasAlternateVersion = false
             return@LaunchedEffect
         }
@@ -3515,6 +3517,7 @@ private fun BitChordApp(
                 onMenuAnchor = { sheets.playerMenuAnchor = it },
                 onOpenAlbum = { id ->
                     dismissPlayer()
+                    uncoverPages(nav, sheets)
                     viewModel.openDetail(
                         id,
                         song.albumName ?: song.title,
@@ -3535,6 +3538,7 @@ private fun BitChordApp(
                 onOpenArtist = { id, name ->
                     if (id != null) {
                         dismissPlayer()
+                        uncoverPages(nav, sheets)
                         viewModel.openDetail(
                             id,
                             name,
@@ -3552,6 +3556,7 @@ private fun BitChordApp(
                             }
                             if (found != null) {
                                 dismissPlayer()
+                                uncoverPages(nav, sheets)
                                 viewModel.openDetail(
                                     found,
                                     name,
@@ -4019,8 +4024,8 @@ private fun BitChordApp(
         BackHandler(enabled = sheets.discordDialog != null) { sheets.discordDialog = null }
         BackHandler(enabled = sheets.editingSource != null) { sheets.editingSource = null }
         BackHandler(enabled = sheets.editingPartyServer) { sheets.editingPartyServer = false }
-        BackHandler(enabled = sheets.showHistory) { sheets.showHistory = false }
-        BackHandler(enabled = sheets.showFlow) { sheets.showFlow = false }
+        BackHandler(enabled = sheets.showHistory && detail == null) { sheets.showHistory = false }
+        BackHandler(enabled = sheets.showFlow && detail == null) { sheets.showFlow = false }
         // Disabled while a detail page is open over the grid: that one's own
         // BackHandler below has to close first, or back would skip past it
         // straight to Library. See [onLibraryItemClick].
@@ -4064,6 +4069,7 @@ private fun BitChordApp(
             val openPage: (String, String, String, BrowseType) -> Unit = { id, title, sub, type ->
                 sheets.songMenu.song = null
                 dismissPlayer()
+                if (fromPlayer) uncoverPages(nav, sheets)
                 val art = song.thumbnailUrl.takeUnless { type == BrowseType.ARTIST }
                 viewModel.openDetail(id, title, sub, art, type)
             }
@@ -4894,7 +4900,7 @@ private fun BitChordApp(
                     (detail.type == BrowseType.ALBUM ||
                         detail.type == BrowseType.PLAYLIST ||
                         detail.type == BrowseType.ARTIST) &&
-                    !isLocalDetail && !sheets.showDiscord && !sheets.showHistory && !sheets.showFlow && !nav.showSettings &&
+                    !isLocalDetail && !sheets.showDiscord && !nav.showSettings &&
                     !nav.showAccounts && !nav.showSources && !nav.showListenTogether && !nav.showReplay
                 // An Apple release page is filled flat with its wash, not its
                 // palette background: fading to the background drew a darker
@@ -4990,8 +4996,8 @@ private fun BitChordApp(
                     FrostedTopBar(
                         title = when {
                             sheets.showDiscord -> "Discord"
-                            sheets.showHistory -> stringResource(R.string.history)
-                            sheets.showFlow -> stringResource(R.string.flow)
+                            sheets.showHistory && detail == null -> stringResource(R.string.history)
+                            sheets.showFlow && detail == null -> stringResource(R.string.flow)
                             sheets.libraryShowAll != null && detail == null -> sheets.libraryShowAll?.title.orEmpty()
                             (nav.showAccounts || nav.showSettings) && com.music.bitchord.ui.screens.SupportPages.isSupport(nav.settingsSubScreen) ->
                                 stringResource(
@@ -5034,7 +5040,7 @@ private fun BitChordApp(
                         scrolled = when {
                             nav.replayOverSettings -> replayScrolled
                             nav.showSettings || nav.showAccounts || nav.showSources || nav.showListenTogether ||
-                                sheets.showDiscord || sheets.showHistory || sheets.showFlow || (sheets.libraryShowAll != null && detail == null) ||
+                                sheets.showDiscord || (detail == null && (sheets.showHistory || sheets.showFlow || sheets.libraryShowAll != null)) ||
                                 (detail != null && sheets.detailActiveShelf != null) ||
                                 selectedMoodGenreState.value != null -> true
                             // The page leads with its own large "Replay", so the bar
@@ -5047,8 +5053,8 @@ private fun BitChordApp(
                         pullFraction = { currentPull?.distanceFraction ?: 0f },
                         onBack = when {
                             sheets.showDiscord -> ({ sheets.showDiscord = false })
-                            sheets.showHistory -> ({ sheets.showHistory = false })
-                            sheets.showFlow -> ({ sheets.showFlow = false })
+                            sheets.showHistory && detail == null -> ({ sheets.showHistory = false })
+                            sheets.showFlow && detail == null -> ({ sheets.showFlow = false })
                             sheets.libraryShowAll != null && detail == null -> ({ sheets.libraryShowAll = null })
                             nav.showAccounts -> ({
                                 if (com.music.bitchord.ui.screens.SupportPages.isSupport(nav.settingsSubScreen)) {
@@ -5985,6 +5991,7 @@ private fun RootPage(
                 // returns to this same mix; Play and
                 // Shuffle inside it are what start
                 // playback, New mix is the only reset.
+                viewModel.clearDetail()
                 sheets.showFlow = true
             }
             song != null -> {
@@ -9243,8 +9250,9 @@ internal fun rootPageKey(
 ): String {
     return when {
         sheets.showDiscord -> "discord"
-        sheets.showHistory -> "history"
-        sheets.showFlow -> "flow"
+        // Not over a page opened from one of their rows; Back leads to them again.
+        sheets.showHistory && detail == null -> "history"
+        sheets.showFlow && detail == null -> "flow"
         // `&& detail == null`: a card opened from the grid
         // stacks a detail page over it exactly as one opened
         // from the Library tab does — see
@@ -10640,6 +10648,18 @@ private fun ProviderSignInPage(
             ) { Text(uiText("Sign in to %1\$s", name)) }
         }
     }
+}
+
+/** Closes what is drawn over an album's or artist's page, for one opened from the player. */
+private fun uncoverPages(nav: RootNav, sheets: RootSheets) {
+    nav.showSettings = false
+    nav.showAccounts = false
+    nav.showSources = false
+    nav.showListenTogether = false
+    nav.showReplay = false
+    nav.settingsCategory = null
+    nav.settingsSubScreen = null
+    sheets.showDiscord = false
 }
 
 /** Closes everything [overlayOverTabs] looks for: a tab was asked for. */

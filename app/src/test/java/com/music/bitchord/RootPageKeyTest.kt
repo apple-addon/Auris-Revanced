@@ -52,6 +52,15 @@ class RootPageKeyTest {
         assertEquals("settings", key(nav = nav, detail = playlist))
     }
 
+    @Test fun `an album opened from a song of the history or of Flow is shown over it`() {
+        val history = RootSheets().apply { showHistory = true }
+        assertEquals("history", key(sheets = history))
+        assertEquals("VLplaylist", key(sheets = history, detail = playlist))
+        val flow = RootSheets().apply { showFlow = true }
+        assertEquals("flow", key(sheets = flow))
+        assertEquals("VLplaylist", key(sheets = flow, detail = playlist))
+    }
+
     @Test fun `Replay opened from its row in Settings is shown, and Settings are back after it`() {
         val nav = RootNav().apply {
             showSettings = true
