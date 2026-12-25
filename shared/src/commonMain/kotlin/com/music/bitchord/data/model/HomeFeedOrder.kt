@@ -67,35 +67,6 @@ private fun List<HomeShelf>.quickPicksFallback(): HomeShelf? {
 private const val MAX_QUICK_PICKS_FALLBACK = 20
 
 /**
- * The shelves in the order the listener has set.
- *
- * The order is the feed's own: a shelf moved to the top is at the top of
- * the feed, not painted over the top of it. That is the whole difference
- * between the order being real and the order being a picture of one.
- *
- * A shelf the order does not name keeps the place the feed gave it, after
- * the ones it does name.
- */
-fun orderHomeShelves(shelves: List<HomeShelf>, savedOrder: List<String>): List<HomeShelf> {
-    val effective = if (savedOrder.isEmpty()) {
-        defaultHomeShelfOrder(shelves)
-    } else {
-        // An order saved before the quick-picks row was in the list does not
-        // name it, and the row would sink to the bottom of a page it belongs
-        // at the top of.
-        val known = savedOrder.filter { title -> shelves.any { it.title == title } }
-        val picks = shelves.firstOrNull { isQuickPicksShelfTitle(it.title) }
-        if (picks != null && known.none { isQuickPicksShelfTitle(it) }) {
-            listOf(picks.title) + known
-        } else {
-            known
-        }
-    }
-    val rank = effective.withIndex().associate { (index, title) -> title to index }
-    return shelves.sortedBy { rank[it.title] ?: Int.MAX_VALUE }
-}
-
-/**
  * The order the shelves stand in when the listener has not set one.
  *
  * The quick-picks row is first, and the feed's own rows follow it in the

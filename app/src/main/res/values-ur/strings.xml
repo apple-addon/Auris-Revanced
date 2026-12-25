@@ -2077,4 +2077,6 @@
     <string name="ui_acc_ask_me_later">بعد میں پوچھیں</string>
     <string name="ui_acc_it_comes_back_when_it_plays_again_and_a_plac">جب یہ دوبارہ چلے گا اور جگہ خالی ہو گی تو واپس آ جائے گا۔ ہمیشہ کے لیے ہٹانے کو نیا لنک بھی بنائیں۔</string>
     <string name="ui_apple_music_earlier_link">Apple Music، پہلے والا لنک</string>
+    <string name="remove_from_history">تاریخ سے ہٹائیں</string>
+    <string name="cover_too_large">یہ تصویر بہت بڑی ہے</string>
 </resources>

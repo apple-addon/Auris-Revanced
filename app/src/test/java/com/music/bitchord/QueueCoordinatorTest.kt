@@ -1,5 +1,8 @@
 package com.music.bitchord
 
+import com.music.bitchord.playback.QueueTimeline
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import com.music.bitchord.data.model.PlaybackSourceType
@@ -526,5 +529,17 @@ class QueueCoordinatorTest {
     private fun tierAt(songs: List<Song>, items: List<MediaItem>): (Int) -> QueueTier {
         val byId = songs.associate { it.videoId to it.queueTier }
         return { index -> byId.getValue(items[index].mediaId) }
+    }
+
+    @Test
+    fun `what a station gives late goes behind its first songs and before AutoPlay`() {
+        fun song(id: String) = Song(videoId = id, title = id, artist = "", thumbnailUrl = null)
+        val radio = QueueSource("Pure Pop", PlaybackSourceType.RADIO)
+        val queued = listOf("a", "b", "mine", "auto")
+        val (at, rows) = QueueTimeline.lateRows(queued, song("b"), listOf(song("b"), song("c"), song("auto"), song("c"), song("d")), radio)!!
+        assertEquals(2, at)
+        assertEquals(listOf("c", "d"), rows.map { it.videoId })
+        assertTrue(rows.all { it.queueTier == QueueTier.CONTEXT && it.queueEntryId != null })
+        assertNull("something else plays by now", QueueTimeline.lateRows(listOf("x"), song("b"), listOf(song("c")), radio))
     }
 }

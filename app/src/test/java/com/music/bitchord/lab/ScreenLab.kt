@@ -192,7 +192,7 @@ class ScreenLab {
                     song = songs[1], signedIn = true, likeStatus = LikeStatus.INDIFFERENT, canFavourite = true, appleAccount = true,
                     onPlayNext = {}, onAddToQueue = {}, onDownload = {}, onToggleLike = {}, onToggleDislike = {}, onTogglePin = {},
                     onViewCredits = {}, onShare = {}, onAddToPlaylist = {}, onAddToFolder = {}, onOpenAlbum = {}, onOpenArtist = {},
-                    showSleepTimer = true,
+                    onRemoveFromHistory = {}, showSleepTimer = true,
                 )
             }
         },

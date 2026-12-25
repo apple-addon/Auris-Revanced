@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+import com.music.bitchord.data.stats.HiddenHistory
 import android.app.Application
 import com.music.bitchord.auth.AppLoginSession
 import com.music.bitchord.data.account.PortableIds
@@ -257,6 +258,34 @@ class SavedThingsTest {
         val heard = runBlocking { ListeningStats.summary(com.music.bitchord.data.stats.ReplayPeriod.entries.first()) }
         assertEquals(100_000L, heard.totalMs)
         assertEquals(setOf("1", "2"), runBlocking { ListeningStats.recent() }.map { it.first.videoId }.toSet())
+        ListeningStats.forgetAll()
+    }
+
+    @Test
+    fun `a song taken out of the history is out on the other phone too, until it is played again`() {
+        val server = Server()
+        ready(server)
+        val a = Phone(1, server)
+        val b = Phone(2, server)
+        a.use {
+            HiddenHistory.all().keys.forEach { HiddenHistory.put(it, null) }
+            ListeningStats.record(song("1"), 60_000, countsAsPlay = true)
+            ListeningStats.record(song("2"), 60_000, countsAsPlay = true)
+            HiddenHistory.hide(song("1").title, song("1").artist, System.currentTimeMillis() + 5)
+            assertEquals(listOf(song("2").title), ListeningStats.recent().map { it.first.title })
+            a.sync()
+            ListeningStats.forgetAll()
+            HiddenHistory.all().keys.forEach { HiddenHistory.put(it, null) }
+        }
+        b.use {
+            b.sync()
+            assertEquals(listOf(song("2").title), ListeningStats.recent().map { it.first.title })
+            assertEquals("Replay still counts what was heard", 120_000L, ListeningStats.summary(com.music.bitchord.data.stats.ReplayPeriod.entries.first()).totalMs)
+            Thread.sleep(10)
+            ListeningStats.record(song("1"), 60_000, countsAsPlay = true)
+            assertEquals(2, ListeningStats.recent().size)
+            HiddenHistory.all().keys.forEach { HiddenHistory.put(it, null) }
+        }
         ListeningStats.forgetAll()
     }
 

@@ -128,6 +128,7 @@ object Backup {
             LocalPlaylistStore.restore(store(PLAYLISTS)["playlists_json"] as? String)
             PawsEqStore.restore(context, store(PRESETS))
             FlowStore.restore(context, store(FLOW))
+            store(HiddenHistory.STORE).forEach { (key, until) -> HiddenHistory.put(key, until as? Long) }
             // Shares AppSettings' preference file, so it has already been
             // overwritten by the line above — it just doesn't know yet.
             SearchHistory.reload()
@@ -154,7 +155,7 @@ object Backup {
     private const val PLAYLISTS = "bitchord_local_playlists"
     private const val PRESETS = "paws_eq_library"
     private const val FLOW = "bitchord_flow"
-    private val STORES = listOf(PLAYLISTS, PRESETS, FLOW)
+    private val STORES = listOf(PLAYLISTS, PRESETS, FLOW, HiddenHistory.STORE)
 
     /**
      * Bump when the shape below stops being readable by an older build. A file

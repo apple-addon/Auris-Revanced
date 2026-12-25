@@ -170,6 +170,8 @@ fun SongActionsSheet(
      * hides the row.
      */
     onRemoveFromFolder: (() -> Unit)? = null,
+    /** Takes it out of the listening history; null anywhere else. */
+    onRemoveFromHistory: (() -> Unit)? = null,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -366,6 +368,14 @@ fun SongActionsSheet(
                 onClick = it,
             )
         }
+        onRemoveFromHistory?.let {
+            ActionRow(
+                icon = Icons.Rounded.PlaylistRemove,
+                label = stringResource(R.string.remove_from_history),
+                accent = palette.accent,
+                onClick = it,
+            )
+        }
         if (accountWrites || appleAccount) {
             onRemoveFromPlaylist?.let {
                 ActionRow(
@@ -376,7 +386,7 @@ fun SongActionsSheet(
                 )
             }
         }
-        if (canFavourite || accountWrites || onAddToFolder != null) GroupSeparator(palette)
+        if (canFavourite || accountWrites || onAddToFolder != null || onRemoveFromHistory != null) GroupSeparator(palette)
 
             onTogglePin?.let { toggle ->
                 ActionRow(

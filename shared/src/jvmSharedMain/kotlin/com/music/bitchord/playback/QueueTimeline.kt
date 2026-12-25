@@ -77,7 +77,7 @@ object QueueTimeline {
         if (newContextSongs.isEmpty()) return ContextQueueResult(emptyList(), 0)
 
         val upcomingUserQueue = upcomingUserQueue(currentTimeline, currentIndex)
-        val contextEntries = newContextSongs.map { it.from(contextSource).asQueueEntry(QueueTier.CONTEXT) }
+        val contextEntries = contextRows(newContextSongs, contextSource)
 
         val safeIndex = selectedIndex.coerceIn(contextEntries.indices)
         val precedingContext = contextEntries.subList(0, safeIndex)
@@ -88,6 +88,22 @@ object QueueTimeline {
             timeline = precedingContext + listOf(selected) + upcomingUserQueue + followingContext,
             startIndex = precedingContext.size,
         )
+    }
+
+    /** [songs] as rows of the album, playlist or station [source]. */
+    fun contextRows(songs: List<Song>, source: QueueSource): List<Song> =
+        songs.map { it.from(source).asQueueEntry(QueueTier.CONTEXT) }
+
+    /**
+     * Songs of [source] that came after it began to play: what is not [queued] yet, and
+     * the place behind [last], the end of what came first. Null when that is not in the
+     * queue any more: something else plays by now.
+     */
+    fun lateRows(queued: List<String>, last: Song, late: List<Song>, source: QueueSource): Pair<Int, List<Song>>? {
+        val at = queued.lastIndexOf(last.videoId)
+        if (at < 0) return null
+        val known = queued.toSet()
+        return at + 1 to contextRows(late.filterNot { it.videoId in known }.distinctBy { it.videoId }, source)
     }
 
     /**

@@ -1,5 +1,7 @@
 package com.music.bitchord.data.account
 
+import kotlinx.serialization.json.longOrNull
+import com.music.bitchord.data.stats.HiddenHistory
 import com.music.bitchord.data.stats.StoredBucket
 import android.content.Context
 import com.music.bitchord.data.flow.FlowStore
@@ -161,6 +163,17 @@ internal object SavedBlocked : SavedKind {
             AppSettings.blockedArtists.value - gone.map { it.key.removePrefix("blocked/") }.toSet() + come.map { it.key.removePrefix("blocked/") },
         )
     }
+}
+
+/** Songs taken out of the listening history, by the fingerprint of their name. */
+internal object SavedHidden : SavedKind {
+    override val kinds = setOf("unheard")
+
+    override suspend fun here(context: Context, places: Map<String, Double>) =
+        HiddenHistory.all().entries.associate { "unheard/${it.key}" to JsonPrimitive(it.value) }
+
+    override suspend fun take(context: Context, changes: Map<String, JsonElement?>, places: Map<String, Double>) =
+        changes.forEach { (key, value) -> HiddenHistory.put(key.removePrefix("unheard/"), (value as? JsonPrimitive)?.longOrNull) }
 }
 
 /** Equalizer and reverb presets, each under its name. */

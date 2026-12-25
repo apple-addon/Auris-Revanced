@@ -193,10 +193,15 @@ object AppleCatalogue {
 
     /**
      * The rows Apple plays after a seed track — the station queue.
+     *
+     * [part] "first" is what Apple gives at once, in half the time; "rest", asked for
+     * right after it, is what came later. Null is all of it. A server that does not
+     * know parts gives all of it for either.
      */
     suspend fun stationTracks(
         baseUrl: String,
         stationId: String,
+        part: String? = null,
         limit: Int = 20,
     ): Result<List<AppleItem>> =
         // A catalogue station — the ones on Top Stations and Stations by
@@ -207,7 +212,10 @@ object AppleCatalogue {
         get(
             baseUrl,
             listOf("radio", "station", stationId, "tracks"),
-            mapOf("limit" to limit.toString()),
+            buildMap {
+                put("limit", limit.toString())
+                part?.let { put("part", it) }
+            },
             AppleRecommendationResponse.serializer(),
         ).map { it.tracks }
 
@@ -1435,6 +1443,7 @@ object AppleCatalogue {
                 .build()
             http.newCall(request).execute().use { response ->
                 val text = response.body?.string().orEmpty()
+                if (response.code == 413) throw AppleTooLargeException()
                 if (!response.isSuccessful) {
                     throw AppleException(
                         addonError(text) ?: "Apple Music request failed (${response.code})",
@@ -1593,6 +1602,9 @@ open class AppleException(message: String) : Exception(message)
 
 /** Apple answered that it has no such thing: asking again will not help. */
 class AppleMissingException : AppleException("Apple Music request failed (404)")
+
+/** What was sent is larger than the server takes. */
+class AppleTooLargeException : AppleException("Too large (413)")
 
 /** Apple is taking no more searches for a moment; asking again after [retryAfterS] works. */
 class AppleBusyException(val retryAfterS: Long) :

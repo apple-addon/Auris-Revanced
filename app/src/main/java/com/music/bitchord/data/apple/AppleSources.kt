@@ -588,8 +588,10 @@ internal object AppleSources {
     suspend fun stationTracks(
         handle: Handle,
         stationId: String,
+        /** See [AppleCatalogue.stationTracks]. */
+        part: String? = null,
     ): Result<List<AppleItem>> =
-        AppleCatalogue.stationTracks(handle.baseUrl, stationId)
+        AppleCatalogue.stationTracks(handle.baseUrl, stationId, part)
 
     /**
      * Apple's Radio page, as the sections of rows it draws.

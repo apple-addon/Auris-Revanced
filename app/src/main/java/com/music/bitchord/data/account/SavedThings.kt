@@ -107,6 +107,7 @@ internal object SavedThings {
         SavedCards("video", { AppSettings.appleSavedVideos.value }, AppSettings::setAppleSavedVideos),
         SavedCards("radio", { AppSettings.appleSavedRadio.value }, AppSettings::setAppleSavedRadio),
         SavedBlocked,
+        SavedHidden,
         SavedPresets,
         SavedSettings,
     )
@@ -130,7 +131,7 @@ internal object SavedThings {
         prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         _status.value = Status(on = prefs.getBoolean(KEY_ON, true), lastAt = SavedState.read(app).lastAt)
         app.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(settingsChanged)
-        listOf("paws_eq_library", "bitchord_flow").forEach {
+        listOf("paws_eq_library", "bitchord_flow", com.music.bitchord.data.stats.HiddenHistory.STORE).forEach {
             app.getSharedPreferences(it, Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(anythingChanged)
         }
         scope.launch {

@@ -110,6 +110,7 @@ object ListeningStats {
 
     fun init(context: Context) {
         directory = File(context.filesDir, DIRECTORY)
+        HiddenHistory.init(context)
         // Opening a month means reading and parsing it, and the first thing to
         // ask for one is the playback sampler — on the main thread, a few
         // seconds into the first track. Done here instead, it has happened long
@@ -326,7 +327,9 @@ object ListeningStats {
         }
         // By name as well as by id: a station has one id when it is played from
         // Radio and another from a link, and stood in the list twice.
+        val hidden = HiddenHistory.all()
         newest.values.sortedByDescending { it.last }
+            .filterNot { HiddenHistory.hides(hidden, it) }
             .distinctBy { it.title.lowercase(Locale.ROOT) to it.artist.lowercase(Locale.ROOT) }
             .take(limit)
             .map { it.song() to it.last }

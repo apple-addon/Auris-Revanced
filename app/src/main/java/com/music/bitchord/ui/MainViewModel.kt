@@ -1988,9 +1988,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Null for a station with no queue of its own, which is what a live
      * station is: its audio is a continuous stream rather than a list.
      */
-    suspend fun appleStationSongs(stationId: String): List<Song>? {
+    suspend fun appleStationSongs(stationId: String, part: String? = null): List<Song>? {
         val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return null
-        val items = com.music.bitchord.data.apple.AppleSources.stationTracks(handle, stationId)
+        val items = com.music.bitchord.data.apple.AppleSources.stationTracks(handle, stationId, part)
             .getOrNull()
             .orEmpty()
         if (items.isEmpty()) return null
@@ -2043,7 +2043,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     suspend fun appleStationQueue(station: RadioStation): List<Song> {
         if (station.isLive) appleLiveStationSong(station)?.let { return listOf(it) }
-        appleStationSongs(station.id)?.let { return it }
+        appleStationSongs(station.id, "first")?.let { return it }
         return if (station.isLive) emptyList() else listOfNotNull(appleLiveStationSong(station.copy(isLive = true)))
     }
 
@@ -4941,6 +4941,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _historyTimes.value = heard.getOrDefault(emptyList()).filter { it.second > 0L }.associate { it.first.videoId to it.second }
             _history.value = next
         }
+    }
+
+    /** Takes [song] out of the history until it is played again; the page keeps its place. */
+    fun removeFromHistory(song: Song) {
+        com.music.bitchord.data.stats.HiddenHistory.hide(song.title, song.artist)
+        val left = (_history.value as? UiState.Success)?.data?.filterNot { it.title.equals(song.title, true) && it.artist.equals(song.artist, true) } ?: return
+        _history.value = if (left.isEmpty()) UiState.Error(text(R.string.history_empty)) else UiState.Success(left)
     }
 
     /** Recent searches, kept on device as rich entity records. */
@@ -9358,6 +9365,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun Throwable.friendly(): String = when {
         this is com.music.bitchord.data.apple.AppleMissingException -> text(R.string.apple_page_missing)
+        this is com.music.bitchord.data.apple.AppleTooLargeException -> text(R.string.cover_too_large)
         message?.contains("resolve host", true) == true ||
             message?.contains("Unable to resolve", true) == true -> text(R.string.no_internet_connection)
         message?.contains("401") == true || message?.contains("403") == true -> text(

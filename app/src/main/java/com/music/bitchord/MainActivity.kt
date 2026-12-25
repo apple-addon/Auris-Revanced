@@ -916,6 +916,7 @@ private fun BitChordApp(
     /** Holding a row anywhere but the player — the menu without the player's rows. */
     val openSongMenu: (Song) -> Unit = { song ->
         sheets.songMenu.fromPlayer = false
+        sheets.songMenu.fromHistory = false
         sheets.songMenu.origin = LongPressOrigin.consume()
         sheets.songMenu.song = song
     }
@@ -1904,6 +1905,33 @@ private fun BitChordApp(
             // Start playback in the mini-player; the user opens the full view by tapping it.
         }
     }
+
+    /**
+     * Plays a station: what Apple gives at once, and behind it what comes a moment
+     * later (see [AppleCatalogue.stationTracks][com.music.bitchord.data.apple.AppleCatalogue.stationTracks]).
+     */
+    val playStation: (String, List<Song>, QueueSource) -> Unit = { stationId, songs, source ->
+        playFrom(songs, 0, source)
+        val last = songs.lastOrNull()
+        if (last != null && songs.none { it.radioKind != null } && !ListenTogether.state.value.inParty) {
+            scope.launch {
+                val late = viewModel.appleStationSongs(stationId, "rest").orEmpty()
+                if (late.isEmpty()) return@launch
+                // The queue may still be on its way to the player.
+                repeat(20) {
+                    val c = controller ?: return@launch
+                    val queued = (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toSong().videoId }
+                    val rows = com.music.bitchord.playback.QueueTimeline.lateRows(queued, last, late, source)
+                    if (rows != null) {
+                        c.addMediaItems(rows.first, rows.second.map { it.toMediaItem() })
+                        return@launch
+                    }
+                    delay(100)
+                }
+            }
+        }
+    }
+
     /**
      * Plays a page's songs.
      *
@@ -2463,9 +2491,9 @@ private fun BitChordApp(
                             val station = viewModel.appleStation(stationId)
                             val songs = station?.let { viewModel.appleStationQueue(it) }.orEmpty()
                             when {
-                                songs.isNotEmpty() -> playFrom(
+                                songs.isNotEmpty() -> playStation(
+                                    stationId,
                                     songs,
-                                    0,
                                     QueueSource(station!!.name.ifBlank { sharedLinkLabel }, PlaybackSourceType.RADIO),
                                 )
                                 !com.music.bitchord.data.apple.PlanGate.radio -> viewModel.openPlanNeeded(radio = true)
@@ -3474,6 +3502,7 @@ private fun BitChordApp(
                 // ids have been resolved.
                 onOpenMenu = {
                     sheets.songMenu.fromPlayer = true
+                    sheets.songMenu.fromHistory = false
                     sheets.songMenu.origin = null
                     sheets.songMenu.song = livePlaying ?: song
                 },
@@ -4279,6 +4308,14 @@ private fun BitChordApp(
                         viewModel.reloadLocalDetail(folder.browseId)
                     }
                 },
+                onRemoveFromHistory = if (sheets.songMenu.fromHistory) {
+                    {
+                        sheets.songMenu.song = null
+                        viewModel.removeFromHistory(song)
+                    }
+                } else {
+                    null
+                },
                 onOpenAlbum = { id ->
                     openPage(
                         id,
@@ -4511,6 +4548,7 @@ private fun BitChordApp(
         // What the pages can do — see [PageActions].
         val pageActions = PageActions(
             playFrom = playFrom,
+            playStation = playStation,
             playRadio = playRadio,
             startFlow = startFlow,
             playQuickPicks = playQuickPicks,
@@ -5903,13 +5941,13 @@ private fun RootPage(
                             Toast.makeText(context, R.string.apple_radio_unplayable, Toast.LENGTH_SHORT).show()
                         }
                     } else {
-                        val songs = viewModel.appleStationSongs(stationId)
+                        val songs = viewModel.appleStationSongs(stationId, "first")
                         if (songs.isNullOrEmpty()) {
                             Toast.makeText(context, R.string.apple_radio_unplayable, Toast.LENGTH_SHORT).show()
                         } else {
-                            pageActions.playFrom(
+                            pageActions.playStation(
+                                stationId,
                                 songs,
-                                0,
                                 QueueSource(item.title, PlaybackSourceType.RADIO),
                             )
                         }
@@ -5995,7 +6033,7 @@ private fun RootPage(
                         if (tuned.isEmpty()) {
                             Toast.makeText(context, R.string.apple_radio_unplayable, Toast.LENGTH_SHORT).show()
                         } else {
-                            pageActions.playFrom(tuned, 0, source)
+                            pageActions.playStation(stationId, tuned, source)
                         }
                     }
                 } else {
@@ -6004,7 +6042,11 @@ private fun RootPage(
                     pageActions.playFrom(row, row.indexOf(tapped), source)
                 }
             },
-            onSongLongPress = pageActions.openSongMenu,
+            onSongLongPress = { song ->
+                pageActions.openSongMenu(song)
+                // The history YouTube keeps is not ours to change.
+                sheets.songMenu.fromHistory = viewModel.historyTimes.value[song.videoId] != null
+            },
             onSongSwipe = pageActions.onSongSwipe,
             onRetry = viewModel::loadHistory,
             contentPadding = listPadding,
@@ -7175,7 +7217,7 @@ val appleWall = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
                         if (songs.isEmpty()) {
                             Toast.makeText(context, R.string.apple_radio_unplayable, Toast.LENGTH_SHORT).show()
                         } else {
-                            pageActions.playFrom(songs, 0, source)
+                            pageActions.playStation(stationId, songs, source)
                         }
                     }
                     return@SearchScreen
@@ -7530,6 +7572,7 @@ private data class PageScrollStates(
  */
 private data class PageActions(
     val playFrom: (List<Song>, Int, QueueSource) -> Unit,
+    val playStation: (String, List<Song>, QueueSource) -> Unit,
     val playRadio: (Song, QueueSource) -> Unit,
     val startFlow: (shuffled: Boolean) -> Unit,
     val playQuickPicks: (Boolean) -> Unit,
@@ -9482,6 +9525,8 @@ internal class RootSheets {
          * question has to be answered by whoever opened the menu.
          */
         var fromPlayer by mutableStateOf(false)
+        /** Opened on the listening history, which a song can be taken out of. */
+        var fromHistory by mutableStateOf(false)
         /**
          * The row or card that was held to open the track menu, or null when it
          * was opened any other way. Non-null lifts that item into

@@ -2166,4 +2166,6 @@
     <string name="ui_acc_ask_me_later">Ask me later</string>
     <string name="ui_acc_it_comes_back_when_it_plays_again_and_a_plac">It comes back when it plays again and a place is free. To shut it out for good, make a new link as well.</string>
     <string name="ui_apple_music_earlier_link">Apple Music, earlier link</string>
+    <string name="remove_from_history">Remove from history</string>
+    <string name="cover_too_large">This picture is too large</string>
 </resources>
