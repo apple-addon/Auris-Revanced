@@ -1050,7 +1050,9 @@ internal fun SettingsRow(
     titleMaxLines: Int = 2,
 ) {
     // With large text both do not fit beside each other: the value goes under its title.
-    val valueBelow = trailing == null && LocalDensity.current.fontScale >= LARGE_TEXT
+    val textScale = LocalDensity.current.fontScale
+    val valueBelow = trailing == null &&
+        (textScale >= LARGE_TEXT || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / textScale < NARROW_PAGE)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1197,6 +1199,9 @@ private fun WithBadge(badge: String?, title: @Composable () -> Unit) {
 
 /** The font size, against the usual one, from which a setting's value stands under its title. */
 private const val LARGE_TEXT = 1.3f
+
+/** Width of a page, in dp of normal text, under which a title and its value need a line each. */
+private const val NARROW_PAGE = 300f
 
 @Composable
 internal fun Badge(text: String) {

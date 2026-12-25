@@ -2330,13 +2330,13 @@ class PlaybackService : MediaLibraryService() {
         blendBlocked = ::crossfadeBlocked,
     )
 
-    /** Favorite and Shuffle: the only actions shown on the phone notification. */
+    /** Favourite and Shuffle: the only actions shown on the phone notification. */
     private fun notificationButtons(): List<CommandButton> {
         val favorite = CommandButton.Builder(
             if (LikeState.overrides.value[player?.currentMediaItem?.mediaId] == LikeStatus.LIKE) {
-                CommandButton.ICON_HEART_FILLED
+                CommandButton.ICON_STAR_FILLED
             } else {
-                CommandButton.ICON_HEART_UNFILLED
+                CommandButton.ICON_STAR_UNFILLED
             },
         )
             .setSessionCommand(favoriteCommand)

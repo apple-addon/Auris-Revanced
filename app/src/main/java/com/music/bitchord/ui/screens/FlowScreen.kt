@@ -41,8 +41,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Explore
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -439,7 +439,8 @@ private fun FlowHero(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
-                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
+                    // It fills the row, so the room at its ends only matters on a narrow phone.
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp),
                     interactionSource = press,
                     modifier = Modifier
                         .weight(1f)
@@ -454,6 +455,8 @@ private fun FlowHero(
                         stringResource(R.string.play),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
                 FlowGlassCircle(
@@ -462,7 +465,7 @@ private fun FlowHero(
                     onClick = onShuffle,
                 )
                 FlowGlassCircle(
-                    icon = if (currentLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    icon = if (currentLiked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                     description = stringResource(R.string.like),
                     onClick = onToggleLike,
                     filled = currentLiked,
@@ -525,7 +528,7 @@ private fun FlowGlassCircle(
     ) {
         Icon(
             icon, description,
-            tint = if (filled) Color(0xFFFF5B6E) else glyph.copy(alpha = if (enabled) 1f else 0.4f),
+            tint = if (filled) MaterialTheme.colorScheme.primary else glyph.copy(alpha = if (enabled) 1f else 0.4f),
             modifier = Modifier.size(22.dp),
         )
     }
@@ -617,7 +620,7 @@ private fun FlowTunerGroup(
         )
         RowDivider()
         SettingsRow(
-            icon = Icons.Rounded.Favorite,
+            icon = Icons.Rounded.Star,
             title = stringResource(R.string.flow_similar_liked),
             subtitle = stringResource(R.string.flow_similar_liked_subtitle),
             trailing = {

@@ -406,6 +406,7 @@ class ScreenLab {
 
     @Composable
     private fun Search(query: String, results: UiState<List<SearchResult>>?) = SearchScreen(
+            noResultsText = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.no_results),
         query = query, onQueryChange = {}, filter = SearchFilter.ALL, currentSong = songs[0], isPlaying = true, onFilterChange = {}, results = results,
         loadingMore = false, onLoadMore = {}, listState = rememberLazyListState(), scrollResetTrigger = 0, focusRequested = false, onFocusHandled = {},
         onSongClick = { _, _ -> }, onSongLongPress = {}, onSongSwipe = {}, onTopResultPlay = {}, onTopResultPlaylist = {}, onBrowseClick = {}, history = emptyList(),
@@ -460,6 +461,7 @@ class ScreenLab {
         val wanted = System.getenv("SCREEN_LAB_LOOKS")?.split(',')?.filter { it.isNotBlank() }.orEmpty()
         for (look in if (wanted.isEmpty()) looks else (looks + otherLooks).filter { it.name in wanted }) for ((name, page) in all) {
             if (only.isNotEmpty() && only.none { name == it || (it.endsWith("*") && name.startsWith(it.dropLast(1))) }) continue
+            if (look.name == "side" && name.endsWith("_land")) continue // that is this look already
             runCatching {
                 val upright = look.qualifiers.format(if (name in LONG || name.startsWith("set_") || name.startsWith("snd_")) "h1900dp" else if (look.name == "side") "h400dp" else if (look.name == "tablet") "h1280dp" else "h850dp")
                 RuntimeEnvironment.setQualifiers(

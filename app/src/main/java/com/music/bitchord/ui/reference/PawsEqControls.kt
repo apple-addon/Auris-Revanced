@@ -574,7 +574,7 @@ internal fun PawsOutlinePill(
                     onLongPress = { if (enabled) onLongClick?.invoke() },
                 )
             }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 340) 7.dp else 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

@@ -276,7 +276,12 @@ internal fun TitleHero(artworkUrl: String?, title: String, onDismiss: () -> Unit
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = statusBarTop())
-            .aspectRatio(16f / 9f),
+            .then(
+                // Sideways a full 16:9 picture leaves no room for the title and Play.
+                with(androidx.compose.ui.platform.LocalConfiguration.current) {
+                    if (screenWidthDp * 9f / 16f > screenHeightDp * 0.5f) Modifier.height((screenHeightDp * 0.4f).dp) else Modifier.aspectRatio(16f / 9f)
+                },
+            ),
     ) {
         AsyncImage(
             model = artworkUrl?.artworkAt(1280),

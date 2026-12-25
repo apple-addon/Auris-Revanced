@@ -206,7 +206,7 @@
     <string name="widget_preview_title">Song title</string>
     <string name="widget_preview_artist">Artist</string>
     <string name="widget_pill_label">Now playing 4×1</string>
-    <string name="widget_pill_description">The track with Like, Shuffle and playback controls, in a single row.</string>
+    <string name="widget_pill_description">The track with Favourite, Shuffle and playback controls, in a single row.</string>
     <string name="widget_preview_pill">Song title - Artist</string>
     <string name="download_quality">Download quality</string>
     <string name="download_wifi_only">Download over Wi-Fi only</string>
@@ -930,7 +930,7 @@
     <string name="flow_subtitle">Your personal soundtrack</string>
     <string name="flow_started">Flow started</string>
     <string name="flow_locked_title">Flow unlocks at 16 favourites</string>
-    <string name="flow_locked_subtitle">Like %1$d more to start your endless mix</string>
+    <string name="flow_locked_subtitle">Favourite %1$d more to start your endless mix</string>
     <string name="flow_growing">Growing as you listen</string>
     <string name="flow_save">Save Flow</string>
     <string name="flow_saved">Flow saved to playlists</string>
@@ -947,9 +947,9 @@
     <string name="flow_mix_title">In this mix · %1$d</string>
     <string name="flow_new_mix">New mix</string>
     <string name="flow_memory">Memory</string>
-    <string name="flow_memory_subtitle">All-time likes vs what you have been playing lately</string>
-    <string name="flow_similar_liked">Similar liked songs</string>
-    <string name="flow_similar_liked_subtitle">Use the songs you liked to find more like them</string>
+    <string name="flow_memory_subtitle">All-time favourites or what you have been playing lately</string>
+    <string name="flow_similar_liked">Similar to your favourites</string>
+    <string name="flow_similar_liked_subtitle">Use your favourite songs to find more like them</string>
     <string name="flow_alltime">All-time</string>
     <string name="flow_recent">Recent</string>
     <string name="flow_personal">Personal</string>

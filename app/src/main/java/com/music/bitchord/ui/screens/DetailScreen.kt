@@ -987,6 +987,9 @@ fun DetailScreen(
                         else -> SLEEVE_RATIO
                     }
                     ).coerceAtMost(maxHeight * 0.6f)
+                // Sideways the picture would fill the screen and push the title and Play off it.
+                val releasePictureHeight = (maxWidth * 4f / 3f).coerceAtMost(maxHeight * 0.9f)
+                val coverLimit = maxHeight * if (maxWidth > maxHeight) 0.35f else 0.5f
                 // The header's own clip. An uber header is the 3:4 editorial
                 // image, so it wants the tall rendition first; every other
                 // collection header leads with the square cover.
@@ -1022,7 +1025,7 @@ fun DetailScreen(
                         playing = headerVisible,
                         artworkColours = applePagePalette,
                         listState = listState,
-                        height = maxWidth * 4f / 3f,
+                        height = releasePictureHeight,
                         modifier = Modifier.matchParentSize(),
                     )
                 } else if (page.appleCatalogue && !isArtist && !isAppleEditorial) {
@@ -1096,6 +1099,7 @@ fun DetailScreen(
                         palette = palette,
                         topPadding = topBarContentPadding() + 8.dp,
                         uber = uberRelease,
+                        coverLimit = if (uberRelease) releasePictureHeight * 0.75f - 144.dp else coverLimit,
                         appleScheme = applePagePalette && page.appleCatalogue && !isAppleEditorial,
                         description = page.description,
                         canvas = releaseMotion,
@@ -2591,6 +2595,8 @@ private fun AppleReleaseHeader(
     palette: ArtworkPalette,
     topPadding: Dp,
     uber: Boolean,
+    /** The largest the cover may be, so that what is under it stays on the first screen. */
+    coverLimit: Dp,
     description: String?,
     canvas: CanvasArtwork?,
     headerVisible: Boolean,
@@ -2685,7 +2691,7 @@ private fun AppleReleaseHeader(
         // the 3:4 editorial image.
         // Apple's app as it ships now (measured on the user's phone,
         // 2026-12-16) leaves 68dp each side of the square cover.
-        val coverSide = (maxWidth - if (uber) 144.dp else 136.dp).coerceAtLeast(0.dp)
+        val coverSide = (maxWidth - if (uber) 144.dp else 136.dp).coerceAtMost(coverLimit).coerceAtLeast(0.dp)
 
         Column(
             modifier = Modifier.fillMaxWidth(),

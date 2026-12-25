@@ -544,6 +544,9 @@ fun SearchScreen(
                         onAction = onSubmit,
                     )
                 }
+                // An answer with nothing in it: say so, not an empty page.
+                results is UiState.Success && results.data.isEmpty() && topResults.isEmpty() && noResultsText != null ->
+                    item { MessageState(noResultsText) }
                 results is UiState.Success -> {
                     val tracks = presentation.tracks
                     val topResult = presentation.topResult

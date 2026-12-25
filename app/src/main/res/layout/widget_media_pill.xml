@@ -117,7 +117,7 @@
                         android:background="@drawable/widget_transport_button"
                         android:contentDescription="@string/like"
                         android:padding="9dp"
-                        android:src="@drawable/ic_widget_heart" />
+                        android:src="@drawable/ic_widget_star" />
 
                     <FrameLayout
                         android:layout_width="0dp"

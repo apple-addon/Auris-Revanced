@@ -359,11 +359,13 @@ private fun PawsHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(
+            // A narrow phone gets a smaller title, not half of one.
+            androidx.compose.foundation.text.BasicText(
                 audioText(title),
-                style = PawsLabel.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                style = PawsLabel.copy(fontWeight = FontWeight.Bold),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = 20.sp, stepSize = 0.5.sp),
             )
             Text(
                 status,
