@@ -1043,6 +1043,11 @@ object AppSettings {
         prefs.edit().putStringSet(KEY_BLOCKED_ARTISTS, blockedArtists.value).apply()
     }
 
+    fun setBlockedArtists(entries: Set<String>) {
+        blockedArtists.value = entries
+        prefs.edit().putStringSet(KEY_BLOCKED_ARTISTS, entries).apply()
+    }
+
     fun isArtistBlocked(artistId: String?, name: String?): Boolean {
         val keys = blockedArtistKeys
         if (keys.isEmpty()) return false
@@ -1393,6 +1398,14 @@ object AppSettings {
     private var lowEndDevice = false
 
     fun init(context: Context, authStore: AuthStore) {
+        read(context, authStore)
+        watchMotionSystem(context)
+        watchConnection(context)
+        followOffline()
+    }
+
+    /** The stored settings alone, without following the phone's network and motion. */
+    internal fun read(context: Context, authStore: AuthStore) {
         prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
         this.authStore = authStore
         lowEndDevice = runCatching {
@@ -1404,8 +1417,9 @@ object AppSettings {
         com.music.bitchord.data.spotify.KeptPlaylistSongs.init(context)
         com.music.bitchord.data.LocalFolderPlaylists.init(context)
         readAll()
-        watchMotionSystem(context)
-        watchConnection(context)
+    }
+
+    private fun followOffline() {
         // The offline verdict, published to the one place every request in the
         // app goes through — see [com.music.bitchord.data.NetworkPolicy].
         //
@@ -3351,6 +3365,22 @@ object AppSettings {
         return updated.any { it.stationId == key }
     }
 
+    /** The whole row at once, as another phone of the account has it. */
+    fun setApplePins(items: List<ShelfItem>) {
+        applePins.value = items.take(MAX_APPLE_PINS)
+        writeApplePins(applePins.value)
+    }
+
+    fun setAppleSavedVideos(items: List<ShelfItem>) {
+        appleSavedVideos.value = items
+        prefs.edit().putString(KEY_APPLE_SAVED_VIDEOS, applePinJson.encodeToString(applePinSerializer, items)).apply()
+    }
+
+    fun setAppleSavedRadio(items: List<ShelfItem>) {
+        appleSavedRadio.value = items
+        prefs.edit().putString(KEY_APPLE_SAVED_RADIO, applePinJson.encodeToString(applePinSerializer, items)).apply()
+    }
+
     private fun readAppleSavedRadio(): List<ShelfItem> {
         val raw = prefs.getString(KEY_APPLE_SAVED_RADIO, null) ?: return emptyList()
         return runCatching { applePinJson.decodeFromString(applePinSerializer, raw) }
@@ -3418,6 +3448,26 @@ object AppSettings {
         return prefs.all.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
     }
 
+    /** Some settings as another phone of the account has them; the rest stays. */
+    fun takePrefs(values: Map<String, Any?>) {
+        if (!this::prefs.isInitialized) return
+        prefs.edit().apply { values.forEach { (key, value) -> putAny(key, value) } }.apply()
+        reload()
+    }
+
+    /** Null takes the key away: the setting is as it was when the app was new. */
+    private fun android.content.SharedPreferences.Editor.putAny(key: String, value: Any?) {
+        when (value) {
+            is Boolean -> putBoolean(key, value)
+            is Int -> putInt(key, value)
+            is Long -> putLong(key, value)
+            is Float -> putFloat(key, value)
+            is String -> putString(key, value)
+            is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
+            else -> remove(key)
+        }
+    }
+
     /**
      * Replaces the preference file with [values] and re-reads it.
      *
@@ -3433,17 +3483,7 @@ object AppSettings {
         prefs.edit().apply {
             clear()
             val incoming = values.filterKeys { it !in SECRETS && it !in DEVICE_LOCAL }
-            (kept + incoming).forEach { (key, value) ->
-                when (value) {
-                    is Boolean -> putBoolean(key, value)
-                    is Int -> putInt(key, value)
-                    is Long -> putLong(key, value)
-                    is Float -> putFloat(key, value)
-                    is String -> putString(key, value)
-                    is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
-                    else -> Unit
-                }
-            }
+            (kept + incoming).forEach { (key, value) -> if (value != null) putAny(key, value) }
         }.apply()
         reload()
     }

@@ -79,6 +79,35 @@ internal object PawsEqStore {
             .apply()
     }
 
+    /** Every preset as it is kept, under "preset/<name>" or "reverb/<name>". */
+    fun raw(context: Context): Map<String, String> {
+        val now = prefs(context)
+        return userPresetNames(context).mapNotNull { name -> now.getString(EQ_PREFIX + name, null)?.let { "preset/$name" to it } }.toMap() +
+            reverbPresetNames(context).mapNotNull { name -> now.getString(REVERB_PREFIX + name, null)?.let { "reverb/$name" to it } }
+    }
+
+    /** Takes over presets in the shape of [raw]; null deletes one. One that cannot be read is left out. */
+    fun takeRaw(context: Context, changes: Map<String, String?>) {
+        val now = prefs(context)
+        val names = LinkedHashSet(userPresetNames(context))
+        val reverbs = LinkedHashSet(reverbPresetNames(context))
+        now.edit().apply {
+            changes.forEach { (key, value) ->
+                val name = key.substringAfter('/')
+                val (list, prefix) = if (key.startsWith("preset/")) names to EQ_PREFIX else reverbs to REVERB_PREFIX
+                if (value == null) {
+                    list -= name
+                    remove(prefix + name)
+                } else if (prefix == REVERB_PREFIX || runCatching { decodePowerampEqSnapshot(value) }.getOrNull() != null) {
+                    list += name
+                    putString(prefix + name, value)
+                }
+            }
+            putString(KEY_ORDER, names.joinToString(SEP))
+            putString(REVERB_ORDER, reverbs.joinToString(SEP))
+        }.apply()
+    }
+
     /** Puts the presets of a backup beside the ones here; one of the same name is replaced. */
     fun restore(context: Context, values: Map<String, Any?>) {
         if (values.isEmpty()) return

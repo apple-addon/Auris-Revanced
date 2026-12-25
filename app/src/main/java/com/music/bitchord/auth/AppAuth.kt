@@ -1,5 +1,6 @@
 package com.music.bitchord.auth
 
+import com.music.bitchord.data.account.Devices
 import com.music.bitchord.R
 import com.music.bitchord.data.apple.AddonOffline
 import com.music.bitchord.ui.appText
@@ -286,16 +287,18 @@ object AppAuth {
         }
     }
 
-    /** Clears the app login and returns to the login gate. */
-    fun signOut(context: Context) {
+    /** Clears the app login and returns to the login gate, which shows [reason] when there is one. */
+    fun signOut(context: Context, reason: String? = null) {
         val old = _session.value
+        // A phone signed out by its owner leaves its place to another one.
+        Devices.left(old?.sessionToken?.takeIf { reason == null })
         // Drop the session before any addon cleanup: signing out must always
         // close the gate even if the source list is mid-mutation.
         _session.value = null
         store.appLoginJson = null
         store.dashboardJson = null
         showKeptPlan()
-        _error.value = null
+        _error.value = reason
         _pendingLink.value = null
         runCatching { removeAutoAddon(old) }
         store.accountAddonState = null

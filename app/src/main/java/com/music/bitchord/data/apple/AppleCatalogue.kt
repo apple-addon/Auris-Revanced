@@ -1,5 +1,6 @@
 package com.music.bitchord.data.apple
 
+import com.music.bitchord.data.account.Refusal
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.sources.addon.AddonClient
 import com.music.bitchord.data.sources.addon.AddonManifest
@@ -1359,6 +1360,7 @@ object AppleCatalogue {
                         throw AppleBusyException(response.header("Retry-After")?.trim()?.toLongOrNull() ?: 5L)
                     }
                     if (response.code == 404) throw AppleMissingException()
+                    if (response.code == 402) Refusal.inBody(text)?.let { throw AppleException(it.words) }
                     if (!response.isSuccessful) {
                         throw AppleException("Apple Music request failed (${response.code})")
                     }

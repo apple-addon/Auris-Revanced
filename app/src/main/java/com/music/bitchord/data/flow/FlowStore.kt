@@ -154,6 +154,10 @@ object FlowStore {
         read()
     }
 
+    /** The tuning alone, without the mix it made. */
+    fun export(context: Context): Map<String, Any?> = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).all
+        .filterKeys { it in setOf(KEY_MOOD, KEY_DISCOVERY, KEY_MEMORY, KEY_EXCLUDED_GENRES, KEY_SIMILAR_LIKED, KEY_BANNED) }
+
     /** Takes over the tuning of a backup. */
     fun restore(context: Context, values: Map<String, Any?>) {
         if (values.isEmpty()) return

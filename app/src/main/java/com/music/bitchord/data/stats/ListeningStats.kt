@@ -304,8 +304,8 @@ object ListeningStats {
         }?.let { return@withContext it.summary }
 
         val merged = MergedBucket()
-        months().filter { period.covers(it, today) }
-            .forEach { month -> read(month.toString())?.let(merged::add) }
+        everyMonth().filter { period.covers(it, today) }
+            .forEach { month -> everywhere(month.toString()).forEach(merged::add) }
         merged.toSummary(period, today).also {
             cached = Cached(period, version, facts, today, it)
         }
@@ -319,9 +319,9 @@ object ListeningStats {
     suspend fun recent(limit: Int = RECENT_SONGS): List<Pair<Song, Long>> = withContext(Dispatchers.IO) {
         flushAndAwait()
         val newest = HashMap<String, TrackEntry>()
-        months().takeLast(RECENT_MONTHS).forEach { month ->
-            read(month.toString())?.tracks.orEmpty().forEach { track ->
-                if (track.last > (newest[track.id]?.last ?: 0L)) newest[track.id] = track
+        everyMonth().takeLast(RECENT_MONTHS).forEach { month ->
+            everywhere(month.toString()).forEach { bucket ->
+                bucket.tracks.forEach { track -> if (track.last > (newest[track.id]?.last ?: 0L)) newest[track.id] = track }
             }
         }
         // By name as well as by id: a station has one id when it is played from
@@ -406,6 +406,49 @@ object ListeningStats {
             .forEach { remove(it.key) }
     }
 
+    // ---- The account's other phones ------------------------------------------
+
+    /** Their months lie beside this phone's own, and are only ever added up. */
+    private val others: File get() = File(directory, "others")
+
+    private fun everyMonth(): List<YearMonth> = (months() + otherFiles().mapNotNull { (_, month) -> month }).distinct().sorted()
+
+    private fun otherFiles(): List<Pair<File, YearMonth?>> = others.listFiles().orEmpty().map { file ->
+        file to runCatching { YearMonth.parse(file.name.removeSuffix(".json").substringAfter('_')) }.getOrNull()
+    }
+
+    /** One month on this phone and on every other one of the account. */
+    private fun everywhere(month: String): List<StoredBucket> = listOfNotNull(read(month)) +
+        otherFiles().filter { (_, of) -> of?.toString() == month }
+            .mapNotNull { (file, _) -> runCatching { json.decodeFromString(StoredBucket.serializer(), file.readText()) }.getOrNull() }
+
+    /** Keeps what another [phone] of the account heard in [month]; null when that is gone. */
+    fun keepOther(phone: String, month: String, bucket: StoredBucket?) {
+        if (!ready || !phone.all { it.isLetterOrDigit() || it == '-' } || runCatching { YearMonth.parse(month) }.isFailure) return
+        synchronized(lock) {
+            val file = File(others, "${phone}_$month.json")
+            if (bucket == null) file.delete() else {
+                others.mkdirs()
+                runCatching { file.writeText(json.encodeToString(StoredBucket.serializer(), bucket)) }
+            }
+            version++
+            cached = null
+        }
+    }
+
+    /** Another account is signed in: nothing of the last one's listening stays here. */
+    fun forgetAll() {
+        if (!ready) return
+        synchronized(lock) {
+            open = null
+            dirty = false
+            others.deleteRecursively()
+            directory.listFiles()?.forEach { it.delete() }
+            version++
+            cached = null
+        }
+    }
+
     // ── Backup ──────────────────────────────────────────────────────────────
 
     /** Every bucket, for [Backup]. */
@@ -424,6 +467,8 @@ object ListeningStats {
      */
     fun importAll(buckets: List<StoredBucket>) {
         if (!ready) return
+        // The account brought this listening along already: once more would double it.
+        if (otherFiles().isNotEmpty()) return
         synchronized(lock) {
             open = null
             dirty = false

@@ -1,5 +1,6 @@
 package com.music.bitchord.playback
 
+import com.music.bitchord.data.account.Refusal
 import com.music.bitchord.ui.appText
 import android.app.PendingIntent
 import android.content.Context
@@ -5504,6 +5505,7 @@ class PlaybackService : MediaLibraryService() {
             if (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException &&
                 cause.responseCode == 402
             ) {
+                Refusal.inBody(String(cause.responseBody, Charsets.UTF_8))?.let { return it.words }
                 val text = runCatching {
                     org.json.JSONObject(String(cause.responseBody, Charsets.UTF_8))
                         .takeIf { it.optBoolean("account") }

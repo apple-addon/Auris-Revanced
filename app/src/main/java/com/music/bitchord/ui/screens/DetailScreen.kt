@@ -8,7 +8,6 @@ import androidx.compose.ui.draw.alpha
 import com.music.bitchord.ui.appText
 import androidx.compose.ui.platform.LocalConfiguration
 import com.music.bitchord.ui.uiText
-import android.icu.text.RelativeDateTimeFormatter
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -224,7 +223,6 @@ import com.music.bitchord.ui.theme.withApplePageBackground
 import com.music.bitchord.ui.theme.fillFlipsType
 import kotlin.math.roundToInt
 import java.util.Locale
-import java.time.Duration
 import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -3649,20 +3647,7 @@ private fun ArtistHeader(
 @Composable
 private fun appleUpdatedLabel(value: String): String? {
     val then = runCatching { Instant.parse(value) }.getOrNull() ?: return null
-    val age = Duration.between(then, Instant.now())
-    val days = age.toDays()
-    val (count, unit) = when {
-        age.toMinutes() < 1 -> return uiText("Updated just now")
-        age.toMinutes() < 60 -> age.toMinutes() to RelativeDateTimeFormatter.RelativeUnit.MINUTES
-        age.toHours() < 24 -> age.toHours() to RelativeDateTimeFormatter.RelativeUnit.HOURS
-        days < 7 -> days to RelativeDateTimeFormatter.RelativeUnit.DAYS
-        days < 35 -> days / 7 to RelativeDateTimeFormatter.RelativeUnit.WEEKS
-        days < 365 -> days / 30 to RelativeDateTimeFormatter.RelativeUnit.MONTHS
-        else -> days / 365 to RelativeDateTimeFormatter.RelativeUnit.YEARS
-    }
-    // "3 days ago" is Android's own wording, in every language it knows.
-    val ago = RelativeDateTimeFormatter.getInstance(LocalConfiguration.current.locales[0])
-        .format(count.toDouble(), RelativeDateTimeFormatter.Direction.LAST, unit)
+    val ago = com.music.bitchord.ui.timeAgo(then, LocalConfiguration.current.locales[0]) ?: return uiText("Updated just now")
     return uiText("Updated %1\$s", ago)
 }
 

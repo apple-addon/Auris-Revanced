@@ -558,6 +558,8 @@ fun AppleAddonDashboardScreen(
                         )
                     }
 
+                    DevicesCard()
+                    SavedThingsCard()
                     AccountDetailsCard(state = current)
                     ContactMeButton(onContact)
                 }
@@ -1160,7 +1162,7 @@ private fun AccountDetailsCard(state: AddonDashboardState) {
 // ---------------------------------------------------------------------------
 
 @Composable
-private fun DashboardCard(
+internal fun DashboardCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {

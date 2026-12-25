@@ -1,5 +1,6 @@
 package com.music.bitchord.data.stats
 
+import com.music.bitchord.data.account.PortableIds
 import com.music.bitchord.ui.reference.PawsEqStore
 import com.music.bitchord.data.flow.FlowStore
 import com.music.bitchord.data.spotify.LocalPlaylistStore
@@ -81,7 +82,7 @@ object Backup {
                         .mapNotNull { (key, value) -> PrefValue.of(value)?.let { key to it } }.toMap()
                 }.filterValues { it.isNotEmpty() },
             )
-            val text = json.encodeToString(BackupFile.serializer(), file)
+            val text = PortableIds.outgoing(json.encodeToString(BackupFile.serializer(), file))
             val bytes = text.toByteArray()
             // "w" is the document-provider standard truncating mode; "wt" is
             // rejected or ignored by some providers, leaving the freshly
@@ -113,7 +114,7 @@ object Backup {
             val text = context.contentResolver.openInputStream(source)
                 ?.use { it.readBytes().decodeToString() }
                 ?: error(appText("Couldn't open that file"))
-            val file = runCatching { json.decodeFromString(BackupFile.serializer(), text) }
+            val file = runCatching { json.decodeFromString(BackupFile.serializer(), PortableIds.incoming(text)) }
                 .getOrElse { error(appText("That doesn't look like an Appix backup")) }
             require(file.app == APP_TAG) { appText("That backup is from another app") }
             require(file.version <= SCHEMA_VERSION) {

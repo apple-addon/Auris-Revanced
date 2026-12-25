@@ -1,5 +1,6 @@
 package com.music.bitchord.lab
 
+import androidx.compose.foundation.layout.padding
 import com.music.bitchord.ui.reference.MsebState
 import com.music.bitchord.ui.reference.PowerampProcessingState
 import com.music.bitchord.ui.reference.PowerampEqState
@@ -260,6 +261,16 @@ class ScreenLab {
         },
         "downloaded" to { Downloaded(songs.map { it.copy(albumName = "Starboy") }) },
         "downloaded_empty" to { Downloaded(emptyList()) },
+        "account_cards" to {
+            androidx.compose.foundation.layout.Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
+                com.music.bitchord.ui.screens.DevicesCard(devices)
+                com.music.bitchord.ui.screens.SavedThingsCard(com.music.bitchord.data.account.SavedThings.Status(lastAt = System.currentTimeMillis() - 7_500_000L))
+                com.music.bitchord.ui.screens.SavedThingsCard(com.music.bitchord.data.account.SavedThings.Status(on = false))
+            }
+        },
+        "ask_place" to { com.music.bitchord.ui.components.OtherPlaceAlert(remember { dev.chrisbanes.haze.HazeState() }) {} },
+        "ask_devices" to { com.music.bitchord.ui.components.TooManyDevicesAlert(remember { dev.chrisbanes.haze.HazeState() }, devices) },
+        "ask_foreign" to { com.music.bitchord.ui.components.ForeignThingsAlert(remember { dev.chrisbanes.haze.HazeState() }, 12) },
         "downloads_waiting" to {
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 com.music.bitchord.download.DownloadSession.queuedAll(songs, "Starboy")
@@ -423,6 +434,17 @@ class ScreenLab {
         suggestions = emptyList(), typeaheadResults = emptyList(), onSubmit = {}, onSuggestionClick = {}, onHistoryClick = {}, onHistoryRemove = {}, onHistoryClear = {},
         contentPadding = PaddingValues(top = 60.dp), topPadding = 60.dp,
     )
+
+    private val devices = System.currentTimeMillis().let { now ->
+        com.music.bitchord.data.account.Devices.State(
+            limit = 3,
+            list = listOf(
+                com.music.bitchord.data.account.AccountDevice("1", "Galaxy S24 FE", now, now, here = true),
+                com.music.bitchord.data.account.AccountDevice("2", "POCO X6 Pro 5G", now, now - 90_000_000L, here = false),
+                com.music.bitchord.data.account.AccountDevice("3", "", now, now - 1_900_000_000L, here = false),
+            ),
+        )
+    }
 
     @Composable
     private fun Downloaded(here: List<Song>) = com.music.bitchord.ui.screens.LocalMusicScreen(

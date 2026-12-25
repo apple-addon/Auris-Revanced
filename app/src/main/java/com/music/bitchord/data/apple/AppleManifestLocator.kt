@@ -1,5 +1,6 @@
 package com.music.bitchord.data.apple
 
+import com.music.bitchord.data.account.Refusal
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.sources.addon.AddonClient
@@ -222,6 +223,9 @@ object AppleManifestLocator {
         .filter { it.kind == SourceKind.ADDON && (it.enabled || evenOff) && isOwnHost(it.baseUrl) }
         .map { it.baseUrl }
 
+    /** Where the listener's own addon lives, the one in use first. */
+    internal fun ownBase(): String? = ownAddons(SourceRegistry.configs.value).firstOrNull()
+
     internal fun fingerprint(baseUrl: String): String =
         java.security.MessageDigest.getInstance("SHA-256")
             .digest(baseUrl.trim().trimEnd('/').toByteArray())
@@ -303,8 +307,9 @@ object AppleManifestLocator {
                         .header("Cache-Control", "no-cache")
                         .build()
                     client.newCall(request).execute().use { response ->
-                        val body = if (response.code == 200) response.body?.string().orEmpty() else ""
-                        verdictFor(
+                        val body = if (response.code == 200 || response.code == 402) response.body?.string().orEmpty() else ""
+                        // "Playing in another place" is no word about the addon: taken for one, the app left Apple Music.
+                        if (response.code == 402 && Refusal.inBody(body) != null) Verdict.UNREACHABLE else verdictFor(
                             response.code,
                             response.code == 200 &&
                                 AppleManifest.detect(json.decodeFromString(AddonManifest.serializer(), body)),

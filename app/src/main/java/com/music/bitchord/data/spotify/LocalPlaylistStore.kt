@@ -1,5 +1,6 @@
 package com.music.bitchord.data.spotify
 
+import kotlinx.coroutines.flow.updateAndGet
 import android.content.Context
 import android.content.SharedPreferences
 import com.music.bitchord.data.model.Song
@@ -41,6 +42,12 @@ object LocalPlaylistStore {
     private fun load() {
         if (!this::prefs.isInitialized) return
         parse(prefs.getString(KEY_PLAYLISTS, null))?.let { _playlists.value = it }
+    }
+
+    /** One change to all of them, also when the listener changes something at the same moment. */
+    fun change(with: (List<LocalPlaylist>) -> List<LocalPlaylist>) {
+        val before = _playlists.value
+        if (_playlists.updateAndGet(with) != before) persist()
     }
 
     /** Puts the playlists of a backup beside the ones here; one of the same id is replaced. */

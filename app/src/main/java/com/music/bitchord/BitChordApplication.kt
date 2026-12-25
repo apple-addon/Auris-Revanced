@@ -273,6 +273,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         }
         sessionReadyFlow.value = true
         AppSettings.init(this, authStore)
+        com.music.bitchord.data.account.Devices.init(this, authStore)
+        com.music.bitchord.data.account.Refusals.install()
         com.music.bitchord.auth.AppAuth.init(this, authStore)
         com.music.bitchord.data.apple.PlanReminder.install(this)
         com.music.bitchord.data.apple.VideoCapabilities.init(this)
@@ -288,6 +290,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             // On its own: a slow server must not hold up the addon check below.
             launch { com.music.bitchord.auth.AppAuth.recheckIfStale(this@BitChordApplication) }
             launch { com.music.bitchord.auth.AppAuth.followPlan() }
+            launch { com.music.bitchord.data.account.Devices.follow() }
+            com.music.bitchord.data.account.SavedThings.start(this@BitChordApplication)
             val locator = com.music.bitchord.data.apple.AppleManifestLocator
             locator.init(this@BitChordApplication)
             SourceRegistry.configs.collect { configs ->

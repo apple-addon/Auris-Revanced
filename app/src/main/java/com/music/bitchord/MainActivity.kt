@@ -5628,6 +5628,7 @@ private fun BitChordApp(
         // three-dot menu set state nothing rendered.
 
         RootOverlays(
+            onPlayAgain = { controller?.run { prepare(); play() } },
             sheets = sheets,
             viewModel = viewModel,
             scope = scope,
@@ -7578,6 +7579,8 @@ private data class TrackListActions(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RootOverlays(
+    /** Plays the song that was refused, now that it may. */
+    onPlayAgain: () -> Unit,
     sheets: RootSheets,
     viewModel: MainViewModel,
     scope: kotlinx.coroutines.CoroutineScope,
@@ -8690,6 +8693,9 @@ private fun RootOverlays(
             )
         }
     }
+
+    // ---- What the account asks: another place, too many devices ----
+    com.music.bitchord.ui.components.AccountQuestions(hazeState, onPlay = onPlayAgain)
 
     // ---- Server-driven announcement (once per id) ----
     if (sheets.showAnnouncementDialog) {

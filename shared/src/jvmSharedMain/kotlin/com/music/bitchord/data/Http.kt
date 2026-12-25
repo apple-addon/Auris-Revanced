@@ -145,9 +145,27 @@ object Http {
         val request = chain.request()
         if (request.url.host.lowercase() !in OWN_HOSTS) return@Interceptor chain.proceed(request)
         val agent = request.header("User-Agent") ?: "okhttp/${okhttp3.OkHttp.VERSION}"
-        if (agent.contains("AppixListener/")) return@Interceptor chain.proceed(request)
-        chain.proceed(request.newBuilder().header("User-Agent", "$agent AppixListener/$listenerId").build())
+        val named = request.newBuilder()
+        if (!agent.contains("AppixListener/")) named.header("User-Agent", "$agent AppixListener/$listenerId")
+        deviceNumber?.let { named.header("X-Appix-Device", it) }
+        val response = chain.proceed(named.build())
+        // The plan runs, but not here or not on this phone: whoever asked gets
+        // the refusal as it is, and the listener one question about it.
+        if (response.code == 402) {
+            runCatching { REFUSAL_CODE.find(response.peekBody(4_096).string())?.groupValues?.get(1) }.getOrNull()?.let { onRefused?.invoke(it) }
+        }
+        response
     }
+
+    /** The number our server gave this phone, sent to our own names only. */
+    @Volatile
+    var deviceNumber: String? = null
+
+    /** Told the code of every refusal of ours that has one. */
+    @Volatile
+    var onRefused: ((code: String) -> Unit)? = null
+
+    private val REFUSAL_CODE = Regex("\"code\"\\s*:\\s*\"([a-z_]+)\"")
 
     private val webDavInterceptor = okhttp3.Interceptor { chain ->
         val request = chain.request()
