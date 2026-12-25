@@ -451,7 +451,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             .components {
                 // First, so it sees what the page asks for as the page asks it.
                 add(com.music.bitchord.ui.FirstCovers.Notes())
-                add(CoverRetry())
+                add(CoverRetry(savedCover = { url -> com.music.bitchord.download.MediaTagger.savedCover(this@BitChordApplication, url) }))
                 // Apple's inset artist-circle covers, asked for filled instead.
                 add(AppleArtworkMapper())
                 add(WebDavCoilAuth())

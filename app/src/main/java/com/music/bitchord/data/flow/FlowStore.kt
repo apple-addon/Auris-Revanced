@@ -151,6 +151,29 @@ object FlowStore {
     fun init(context: Context) {
         if (this::prefs.isInitialized) return
         prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        read()
+    }
+
+    /** Takes over the tuning of a backup. */
+    fun restore(context: Context, values: Map<String, Any?>) {
+        if (values.isEmpty()) return
+        init(context)
+        prefs.edit().apply {
+            values.forEach { (key, value) ->
+                when (value) {
+                    is Boolean -> putBoolean(key, value)
+                    is Int -> putInt(key, value)
+                    is Long -> putLong(key, value)
+                    is Float -> putFloat(key, value)
+                    is String -> putString(key, value)
+                    is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
+                }
+            }
+        }.apply()
+        read()
+    }
+
+    private fun read() {
         _mood.value = runCatching { FlowMood.valueOf(prefs.getString(KEY_MOOD, null) ?: "FLOW") }
             .getOrDefault(FlowMood.FLOW)
         _tuner.value = FlowTuner(

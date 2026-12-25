@@ -183,6 +183,14 @@ object MediaTagger {
             ?.let { Artwork(it, "image/jpeg") }
     }.getOrNull()
 
+    /** The kept cover of a downloaded song behind [sourceUrl], in whatever size it is asked for. */
+    fun savedCover(context: Context, sourceUrl: String): File? =
+        if (sourceUrl.startsWith("http")) artworkFile(context, sourceUrl).takeIf { it.isFile } else null
+
+    /** Apple's pictures differ only in the last part, which is the size. */
+    internal fun coverKey(sourceUrl: String): String =
+        if ("mzstatic.com/image/thumb/" in sourceUrl) sourceUrl.substringBeforeLast('/') else sourceUrl
+
     private fun artworkFile(context: Context, sourceUrl: String?, artwork: Artwork? = null): File {
         val name: String
         if (sourceUrl.isNullOrBlank()) {
@@ -191,7 +199,7 @@ object MediaTagger {
                 .joinToString("") { "%02x".format(it.toInt() and 0xFF) } + ".jpg"
         } else {
             name = MessageDigest.getInstance("SHA-256")
-                .digest(sourceUrl.toByteArray(Charsets.UTF_8))
+                .digest(coverKey(sourceUrl).toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(it.toInt() and 0xFF) } + ".jpg"
         }
         return File(File(context.filesDir, "download-artwork"), name)

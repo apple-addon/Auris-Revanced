@@ -1,5 +1,8 @@
 package com.music.bitchord.data.stats
 
+import com.music.bitchord.ui.reference.PawsEqStore
+import com.music.bitchord.data.flow.FlowStore
+import com.music.bitchord.data.spotify.LocalPlaylistStore
 import com.music.bitchord.ui.appText
 import android.content.Context
 import android.net.Uri
@@ -24,8 +27,9 @@ import java.time.format.DateTimeFormatter
  *
  * ## What is in it
  *
- * Every preference except credentials (see [AppSettings.exportPrefs]), and every
- * month of listening. Not the audio cache, the downloads or the artwork: those
+ * Every preference except credentials (see [AppSettings.exportPrefs]), every
+ * month of listening, and what was made on this phone: playlists, equalizer
+ * and reverb presets, the tuning of Flow. No addon link: it is a password. Not the audio cache, the downloads or the artwork: those
  * are megabytes that re-fetch themselves, and a backup that is mostly cache is
  * one nobody keeps.
  *
@@ -49,7 +53,7 @@ object Backup {
 
     /** A suggested filename, dated so successive exports don't collide. */
     fun suggestedName(): String =
-        "auris-backup-${DateTimeFormatter.ofPattern("yyyy-MM-dd").format(
+        "appix-backup-${DateTimeFormatter.ofPattern("yyyy-MM-dd").format(
             Instant.now().atZone(ZoneId.systemDefault()),
         )}.json"
 
@@ -71,6 +75,11 @@ object Backup {
                     PrefValue.of(value)?.let { key to it }
                 }.toMap(),
                 listening = buckets,
+                stores = STORES.associateWith { name ->
+                    context.getSharedPreferences(name, Context.MODE_PRIVATE).all
+                        .filterKeys { !it.startsWith("flow_snapshot") && it != "flow_built_at" }
+                        .mapNotNull { (key, value) -> PrefValue.of(value)?.let { key to it } }.toMap()
+                }.filterValues { it.isNotEmpty() },
             )
             val text = json.encodeToString(BackupFile.serializer(), file)
             val bytes = text.toByteArray()
@@ -79,7 +88,7 @@ object Backup {
             // created document at zero bytes while still reporting success.
             context.contentResolver.openOutputStream(target, "w")
                 ?.use { it.write(bytes) }
-                ?: error("Couldn't open that file for writing")
+                ?: error(appText("Couldn't open that file for writing"))
             // Never claim a backup succeeded when the provider stored nothing:
             // an empty file cannot be restored and the user would only find out
             // after a factory reset.
@@ -103,16 +112,21 @@ object Backup {
         runCatching {
             val text = context.contentResolver.openInputStream(source)
                 ?.use { it.readBytes().decodeToString() }
-                ?: error("Couldn't open that file")
+                ?: error(appText("Couldn't open that file"))
             val file = runCatching { json.decodeFromString(BackupFile.serializer(), text) }
-                .getOrElse { error("That doesn't look like an Appix backup") }
-            require(file.app == APP_TAG) { "That backup is from another app" }
+                .getOrElse { error(appText("That doesn't look like an Appix backup")) }
+            require(file.app == APP_TAG) { appText("That backup is from another app") }
             require(file.version <= SCHEMA_VERSION) {
                 appText("That backup was written by a newer version of Appix")
             }
 
             ListeningStats.importAll(file.listening)
             AppSettings.importPrefs(file.settings.mapValues { it.value.decoded() })
+            // Added to what is here, never instead of it: a playlist made since is not lost.
+            fun store(name: String) = file.stores[name]?.mapValues { it.value.decoded() }.orEmpty()
+            LocalPlaylistStore.restore(store(PLAYLISTS)["playlists_json"] as? String)
+            PawsEqStore.restore(context, store(PRESETS))
+            FlowStore.restore(context, store(FLOW))
             // Shares AppSettings' preference file, so it has already been
             // overwritten by the line above — it just doesn't know yet.
             SearchHistory.reload()
@@ -135,6 +149,12 @@ object Backup {
 
     private const val APP_TAG = "bitchord"
 
+    /** What the listener made on this phone and nobody could give back: playlists, presets, the tuning of Flow. */
+    private const val PLAYLISTS = "bitchord_local_playlists"
+    private const val PRESETS = "paws_eq_library"
+    private const val FLOW = "bitchord_flow"
+    private val STORES = listOf(PLAYLISTS, PRESETS, FLOW)
+
     /**
      * Bump when the shape below stops being readable by an older build. A file
      * from a *newer* schema is refused rather than partially read; one from an
@@ -151,6 +171,8 @@ object Backup {
         val exportedAt: String = "",
         val settings: Map<String, PrefValue> = emptyMap(),
         val listening: List<StoredBucket> = emptyList(),
+        /** The stores beside the settings, by name; missing in a backup of before 2026-12-25. */
+        val stores: Map<String, Map<String, PrefValue>> = emptyMap(),
     )
 
     /** One preference, with the type it has to be restored as. */

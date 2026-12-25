@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.topBarContentPadding
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.luminance
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -130,6 +132,8 @@ private const val LOCAL_TAB_ALBUMS = 2
  */
 @Composable
 fun LocalMusicScreen(
+    /** The folder's name, in the place and size every Library page has it. */
+    title: String,
     songs: List<Song>,
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
@@ -223,11 +227,12 @@ fun LocalMusicScreen(
 
     val inDrillDown = drillDownLabel != null
 
-    val leaveDrillDown = {
-        drillDownLabel = null
-        drillDownSongs = emptyList()
-        drillDownArt = null
-    }
+    // The songs stay until the next one is opened: the page is still seen while it goes.
+    val leaveDrillDown = { drillDownLabel = null }
+    // A deleted song leaves the open album too, and the last one closes it.
+    val hereNow = remember(songs) { songs.mapTo(HashSet()) { it.videoId } }
+    val drillDownShown = remember(drillDownSongs, hereNow) { drillDownSongs.filter { it.videoId in hereNow } }
+    LaunchedEffect(inDrillDown, drillDownShown.isEmpty()) { if (inDrillDown && drillDownShown.isEmpty()) leaveDrillDown() }
 
     BackHandler(enabled = selectingDownloads) {
         selectedDownloadIds = emptySet()
@@ -245,245 +250,250 @@ fun LocalMusicScreen(
     // right below the bar, so it only needs to clear the bar itself.
     val barHeight = topBarHeight()
 
-    Column(modifier = modifier.fillMaxSize()) {
-        // ── Search ───────────────────────────────────────────────────────────
-        // Above the tabs rather than inside each one, since a query typed on
-        // Songs is just as reasonable to carry over to Artists or Albums.
-        if (selectingDownloads) {
-            DownloadSelectionBar(
-                count = selectedDownloadIds.size,
-                allSelected = remember(sortedSongs, selectedDownloadIds) {
-                    sortedSongs.isNotEmpty() && sortedSongs.all { it.videoId in selectedDownloadIds }
-                },
-                onSelectAll = { selectedDownloadIds = sortedSongs.mapTo(linkedSetOf()) { it.videoId } },
-                onDelete = {
+    @Composable
+    fun SelectionBar() {
+        DownloadSelectionBar(
+            count = selectedDownloadIds.size,
+            allSelected = remember(sortedSongs, selectedDownloadIds) {
+                sortedSongs.isNotEmpty() && sortedSongs.all { it.videoId in selectedDownloadIds }
+            },
+            onSelectAll = { selectedDownloadIds = sortedSongs.mapTo(linkedSetOf()) { it.videoId } },
+            onDelete = {
+                val chosen = songs.filter { it.videoId in selectedDownloadIds }
+                selectedDownloadIds = emptySet()
+                selectedAlbumKeys = emptySet()
+                onDeleteDownloads?.invoke(chosen)
+            },
+            onUpload = onUploadToWebDav?.let { upload ->
+                {
                     val chosen = songs.filter { it.videoId in selectedDownloadIds }
                     selectedDownloadIds = emptySet()
                     selectedAlbumKeys = emptySet()
-                    onDeleteDownloads?.invoke(chosen)
-                },
-                onUpload = onUploadToWebDav?.let { upload ->
-                    {
-                        val chosen = songs.filter { it.videoId in selectedDownloadIds }
-                        selectedDownloadIds = emptySet()
-                        selectedAlbumKeys = emptySet()
-                        upload(chosen)
-                    }
-                },
-                onCancel = {
-                    selectedDownloadIds = emptySet()
-                    selectedAlbumKeys = emptySet()
-                },
-                modifier = Modifier.padding(
-                    top = barHeight + TopBarContentGap,
-                    start = PAGE_GUTTER,
-                    end = PAGE_GUTTER,
-                    bottom = 4.dp,
-                ),
-            )
-        } else LocalSearchField(
-            query = searchQuery,
-            onQueryChange = { searchQuery = it },
-            sortOrder = sortOrder,
-            onSortOrderChange = {
-                if (isDownloads) AppSettings.setDownloadedMusicSort(it)
-                else AppSettings.setLocalMusicSort(it)
+                    upload(chosen)
+                }
             },
-            viewType = viewType,
-            onViewTypeToggle = {
-                val next = if (viewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID
-                if (isDownloads) AppSettings.setDownloadedMusicViewType(next)
-                else AppSettings.setLocalMusicViewType(next)
+            onCancel = {
+                selectedDownloadIds = emptySet()
+                selectedAlbumKeys = emptySet()
             },
             modifier = Modifier.padding(
-                // The same clearance every other page under the frosted bar
-                // gets — see topBarContentPadding, which this screen can't use
-                // directly since its tab row is fixed and only the search field
-                // above it needs to clear the bar.
-                top = barHeight + TopBarContentGap,
+                top = if (inDrillDown) barHeight + TopBarContentGap else 0.dp,
                 start = PAGE_GUTTER,
                 end = PAGE_GUTTER,
                 bottom = 4.dp,
             ),
         )
+    }
 
-        // ── Tab row ──────────────────────────────────────────────────────────
-        TabRow(
-            selectedTabIndex = selectedTab,
-            containerColor = MaterialTheme.colorScheme.background,
-            contentColor = MaterialTheme.colorScheme.primary,
-            indicator = { tabPositions ->
-                TabRowDefaults.SecondaryIndicator(
-                    modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                    color = MaterialTheme.colorScheme.primary,
+    val swapMode by com.music.bitchord.data.settings.AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
+    val swapTier = com.music.bitchord.ui.motion.LocalPageTier.current
+    AnimatedContent(
+        targetState = drillDownLabel,
+        transitionSpec = { com.music.bitchord.ui.motion.contentSwap(swapMode, swapTier) },
+        label = "local_music_page",
+        modifier = modifier.fillMaxSize(),
+    ) { open ->
+        if (open != null) {
+            // An album or an artist is a page of its own: no search, no tabs, and
+            // the bar's one arrow leads back.
+            Column(Modifier.fillMaxSize()) {
+                if (selectingDownloads) SelectionBar()
+                DrillDownSongList(
+                    label = open,
+                    artworkUrl = drillDownArt,
+                    songs = drillDownShown,
+                    viewType = viewType,
+                    selectedIds = selectedDownloadIds,
+                    currentSong = currentSong,
+                    isPlaying = isPlaying,
+                    onSongClick = { tracks, index ->
+                        val song = tracks[index]
+                        if (selectingDownloads) toggleDownloadSelection(song) else onSongClick(tracks, index)
+                    },
+                    onSongLongPress = { song ->
+                        if (isDownloads) selectedDownloadIds = selectedDownloadIds + song.videoId
+                        else onSongLongPress(song)
+                    },
+                    // Downloads redefines the hold as "select", so the ⋮ has to
+                    // carry the actions sheet itself or the page loses it.
+                    onSongMore = onSongLongPress,
+                    onSongSwipe = onSongSwipe,
+                    onShuffle = onShuffle,
+                    onMore = onCollectionLongPress?.let { more ->
+                        { more(open, drillDownShown) }
+                    },
+                    contentPadding = PaddingValues(
+                        top = if (selectingDownloads) 0.dp else topBarContentPadding(),
+                        bottom = contentPadding.calculateBottomPadding(),
+                    ),
                 )
-            },
-        ) {
-            LocalTab(
-                icon = Icons.Rounded.MusicNote,
-                label = stringResource(R.string.songs),
-                selected = selectedTab == LOCAL_TAB_SONGS,
-                onClick = {
-                    selectedTab = LOCAL_TAB_SONGS
-                    leaveDrillDown()
-                },
-            )
-            LocalTab(
-                icon = Icons.Rounded.Person,
-                label = stringResource(R.string.artists),
-                selected = selectedTab == LOCAL_TAB_ARTISTS,
-                onClick = {
-                    selectedTab = LOCAL_TAB_ARTISTS
-                    leaveDrillDown()
-                },
-            )
-            LocalTab(
-                icon = Icons.Rounded.Album,
-                label = stringResource(R.string.albums),
-                selected = selectedTab == LOCAL_TAB_ALBUMS,
-                onClick = {
-                    selectedTab = LOCAL_TAB_ALBUMS
-                    leaveDrillDown()
-                },
-            )
+            }
+            return@AnimatedContent
         }
+        Column(Modifier.fillMaxSize()) {
+            AppleLibraryCategoryTitle(title = title, onAdd = null)
+            // Nothing to search or to sort: only why it is empty.
+            if (sortedSongs.isEmpty() && emptyMessage != null) {
+                Box(Modifier.fillMaxSize().padding(bodyContentPadding)) { MessageState(message = emptyMessage) }
+                return@Column
+            }
+            // Above the tabs rather than inside each one: a query typed on Songs is
+            // just as reasonable to carry over to Artists or Albums.
+            if (selectingDownloads) {
+                SelectionBar()
+            } else {
+                LocalSearchField(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    sortOrder = sortOrder,
+                    onSortOrderChange = {
+                        if (isDownloads) AppSettings.setDownloadedMusicSort(it)
+                        else AppSettings.setLocalMusicSort(it)
+                    },
+                    viewType = viewType,
+                    onViewTypeToggle = {
+                        val next = if (viewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID
+                        if (isDownloads) AppSettings.setDownloadedMusicViewType(next)
+                        else AppSettings.setLocalMusicViewType(next)
+                    },
+                    modifier = Modifier.padding(
+                        start = PAGE_GUTTER,
+                        end = PAGE_GUTTER,
+                        bottom = 4.dp,
+                    ),
+                )
+            }
 
-        // ── Content ──────────────────────────────────────────────────────────
-        val swapMode by com.music.bitchord.data.settings.AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
-        val swapTier = com.music.bitchord.ui.motion.LocalPageTier.current
-        AnimatedContent(
-            targetState = if (inDrillDown) "drill:$drillDownLabel" else "tab:$selectedTab",
-            transitionSpec = {
-                com.music.bitchord.ui.motion.contentSwap(swapMode, swapTier)
-            },
-            label = "local_music_content",
-            modifier = Modifier.fillMaxSize(),
-        ) { key ->
-            when {
-                // Nothing to tab through. The tab row stays put rather than
-                // being swapped out with the list, so the page still reads as
-                // itself while it says why it's empty.
-                sortedSongs.isEmpty() && emptyMessage != null -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(bodyContentPadding),
-                    ) {
-                        MessageState(message = emptyMessage)
-                    }
-                }
-
-                key.startsWith("drill:") -> {
-                    // Drill-down song list for artist / album
-                    DrillDownSongList(
-                        label = drillDownLabel ?: "",
-                        artworkUrl = drillDownArt,
-                        songs = drillDownSongs,
-                        viewType = viewType,
-                        selectedIds = selectedDownloadIds,
-                        currentSong = currentSong,
-                        isPlaying = isPlaying,
-                        onSongClick = { tracks, index ->
-                            val song = tracks[index]
-                            if (selectingDownloads) toggleDownloadSelection(song) else onSongClick(tracks, index)
-                        },
-                        onSongLongPress = { song ->
-                            if (isDownloads) selectedDownloadIds = selectedDownloadIds + song.videoId
-                            else onSongLongPress(song)
-                        },
-                        // Downloads redefines the hold as "select", so the ⋮ has to
-                        // carry the actions sheet itself or the page loses it.
-                        onSongMore = onSongLongPress,
-                        onSongSwipe = onSongSwipe,
-                        onShuffle = onShuffle,
-                        onMore = onCollectionLongPress?.let { more ->
-                            { more(drillDownLabel ?: "", drillDownSongs) }
-                        },
-                        onBack = leaveDrillDown,
-                        contentPadding = bodyContentPadding,
+            TabRow(
+                selectedTabIndex = selectedTab,
+                containerColor = MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.primary,
+                indicator = { tabPositions ->
+                    TabRowDefaults.SecondaryIndicator(
+                        modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                        color = MaterialTheme.colorScheme.primary,
                     )
-                }
+                },
+            ) {
+                LocalTab(
+                    icon = Icons.Rounded.MusicNote,
+                    label = stringResource(R.string.songs),
+                    selected = selectedTab == LOCAL_TAB_SONGS,
+                    onClick = {
+                        selectedTab = LOCAL_TAB_SONGS
+                        leaveDrillDown()
+                    },
+                )
+                LocalTab(
+                    icon = Icons.Rounded.Person,
+                    label = stringResource(R.string.artists),
+                    selected = selectedTab == LOCAL_TAB_ARTISTS,
+                    onClick = {
+                        selectedTab = LOCAL_TAB_ARTISTS
+                        leaveDrillDown()
+                    },
+                )
+                LocalTab(
+                    icon = Icons.Rounded.Album,
+                    label = stringResource(R.string.albums),
+                    selected = selectedTab == LOCAL_TAB_ALBUMS,
+                    onClick = {
+                        selectedTab = LOCAL_TAB_ALBUMS
+                        leaveDrillDown()
+                    },
+                )
+            }
 
-                key == "tab:$LOCAL_TAB_SONGS" -> {
-                    val filteredSongs = remember(sortedSongs, searchQuery) {
-                        if (searchQuery.isBlank()) sortedSongs
-                        else sortedSongs.filter { it.matchesSearch(searchQuery) }
-                    }
-                    SongsTab(
-                        songs = filteredSongs,
-                        viewType = viewType,
-                        selectedIds = selectedDownloadIds,
-                        currentSong = currentSong,
-                        isPlaying = isPlaying,
-                        onSongClick = { tracks, index ->
-                            val song = tracks[index]
-                            if (selectingDownloads) toggleDownloadSelection(song) else onSongClick(tracks, index)
-                        },
-                        onSongLongPress = { song ->
-                            if (isDownloads) {
-                                selectedDownloadIds = selectedDownloadIds + song.videoId
-                                selectedTab = LOCAL_TAB_SONGS
-                                leaveDrillDown()
-                            } else onSongLongPress(song)
-                        },
-                        // Downloads redefines the hold as "select", so the ⋮ has to
-                        // carry the actions sheet itself or the page loses it.
-                        onSongMore = onSongLongPress,
-                        onSongSwipe = onSongSwipe,
-                        contentPadding = bodyContentPadding,
-                    )
-                }
-
-                key == "tab:$LOCAL_TAB_ARTISTS" -> {
-                    val artists = remember(sortedSongs, searchQuery) {
-                        sortedSongs.groupBy { it.artist }
-                            .entries
-                            .filter { searchQuery.isBlank() || it.key.contains(searchQuery, ignoreCase = true) }
-                            .sortedBy { it.key.lowercase(Locale.ROOT) }
-                    }
-                    ArtistsTab(
-                        artists = artists,
-                        viewType = viewType,
-                        onArtistClick = { artist, artistSongs ->
-                            drillDownLabel = artist
-                            drillDownSongs = artistSongs
-                            drillDownArt = null
-                        },
-                        onArtistLongPress = onCollectionLongPress,
-                        contentPadding = bodyContentPadding,
-                    )
-                }
-
-                else -> {
-                    // LOCAL_TAB_ALBUMS
-                    val albums = remember(sortedSongs, collections, searchQuery) {
-                        albumEntries(sortedSongs, collections).filter {
-                            searchQuery.isBlank() ||
-                                it.title.contains(searchQuery, ignoreCase = true) ||
-                                it.artist.contains(searchQuery, ignoreCase = true)
+            AnimatedContent(
+                targetState = "tab:$selectedTab",
+                transitionSpec = {
+                    com.music.bitchord.ui.motion.contentSwap(swapMode, swapTier)
+                },
+                label = "local_music_content",
+                modifier = Modifier.fillMaxSize(),
+            ) { key ->
+                when {
+                    key == "tab:$LOCAL_TAB_SONGS" -> {
+                        val filteredSongs = remember(sortedSongs, searchQuery) {
+                            if (searchQuery.isBlank()) sortedSongs
+                            else sortedSongs.filter { it.matchesSearch(searchQuery) }
                         }
+                        SongsTab(
+                            songs = filteredSongs,
+                            viewType = viewType,
+                            selectedIds = selectedDownloadIds,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                            onSongClick = { tracks, index ->
+                                val song = tracks[index]
+                                if (selectingDownloads) toggleDownloadSelection(song) else onSongClick(tracks, index)
+                            },
+                            onSongLongPress = { song ->
+                                if (isDownloads) {
+                                    selectedDownloadIds = selectedDownloadIds + song.videoId
+                                    selectedTab = LOCAL_TAB_SONGS
+                                    leaveDrillDown()
+                                } else onSongLongPress(song)
+                            },
+                            // Downloads redefines the hold as "select", so the ⋮ has to
+                            // carry the actions sheet itself or the page loses it.
+                            onSongMore = onSongLongPress,
+                            onSongSwipe = onSongSwipe,
+                            contentPadding = bodyContentPadding,
+                        )
                     }
-                    AlbumsTab(
-                        albums = albums,
-                        viewType = viewType,
-                        selectedKeys = selectedAlbumKeys,
-                        onAlbumClick = { entry ->
-                            if (selectingDownloads) {
-                                toggleAlbumSelection(entry)
-                            } else {
-                                drillDownLabel = entry.title
-                                drillDownSongs = entry.songs
-                                drillDownArt = entry.thumbnailUrl
+
+                    key == "tab:$LOCAL_TAB_ARTISTS" -> {
+                        val artists = remember(sortedSongs, searchQuery) {
+                            sortedSongs.groupBy { it.artist }
+                                .entries
+                                .filter { searchQuery.isBlank() || it.key.contains(searchQuery, ignoreCase = true) }
+                                .sortedBy { it.key.lowercase(Locale.ROOT) }
+                        }
+                        ArtistsTab(
+                            artists = artists,
+                            viewType = viewType,
+                            onArtistClick = { artist, artistSongs ->
+                                drillDownLabel = artist
+                                drillDownSongs = artistSongs
+                                drillDownArt = null
+                            },
+                            onArtistLongPress = onCollectionLongPress,
+                            contentPadding = bodyContentPadding,
+                        )
+                    }
+
+                    else -> {
+                        // LOCAL_TAB_ALBUMS
+                        val albums = remember(sortedSongs, collections, searchQuery) {
+                            albumEntries(sortedSongs, collections).filter {
+                                searchQuery.isBlank() ||
+                                    it.title.contains(searchQuery, ignoreCase = true) ||
+                                    it.artist.contains(searchQuery, ignoreCase = true)
                             }
-                        },
-                        onAlbumLongPress = { entry ->
-                            if (isDownloads) {
-                                selectedDownloadIds = selectedDownloadIds + entry.songs.map { it.videoId }
-                                selectedAlbumKeys = selectedAlbumKeys + entry.key
-                            } else onCollectionLongPress?.invoke(entry.title, entry.songs)
-                        },
-                        contentPadding = bodyContentPadding,
-                    )
+                        }
+                        AlbumsTab(
+                            albums = albums,
+                            viewType = viewType,
+                            selectedKeys = selectedAlbumKeys,
+                            onAlbumClick = { entry ->
+                                if (selectingDownloads) {
+                                    toggleAlbumSelection(entry)
+                                } else {
+                                    drillDownLabel = entry.title
+                                    drillDownSongs = entry.songs
+                                    drillDownArt = entry.thumbnailUrl
+                                }
+                            },
+                            onAlbumLongPress = { entry ->
+                                if (isDownloads) {
+                                    selectedDownloadIds = selectedDownloadIds + entry.songs.map { it.videoId }
+                                    selectedAlbumKeys = selectedAlbumKeys + entry.key
+                                } else onCollectionLongPress?.invoke(entry.title, entry.songs)
+                            },
+                            contentPadding = bodyContentPadding,
+                        )
+                    }
                 }
             }
         }
@@ -1221,22 +1231,12 @@ private fun DrillDownHeader(
     label: String,
     artworkUrl: String?,
     songs: List<Song>,
-    onBack: () -> Unit,
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 6.dp, end = PAGE_GUTTER, top = 6.dp, bottom = 12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onBack),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.ArrowBack, stringResource(R.string.back), tint = MaterialTheme.colorScheme.onBackground)
-            }
-            Spacer(Modifier.weight(1f))
-        }
         Box(
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp).size(188.dp)
                 .clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
@@ -1269,7 +1269,7 @@ private fun DrillDownHeader(
         )
         Text(
             text = buildString {
-                if (artworkUrl == null) append("Artist").append(" · ")
+                if (artworkUrl == null) append(com.music.bitchord.ui.uiText("Artist")).append(" · ")
                 append(pluralStringResource(R.plurals.track_count_plural, songs.size, songs.size))
             },
             style = MaterialTheme.typography.bodyMedium,
@@ -1355,7 +1355,6 @@ private fun DrillDownSongList(
     onShuffle: (List<Song>) -> Unit,
     /** The ⋮ in the header, acting on the whole artist or album. */
     onMore: (() -> Unit)?,
-    onBack: () -> Unit,
     contentPadding: PaddingValues,
 ) {
     com.music.bitchord.ui.components.PageMenu.Offer(onMore)
@@ -1372,7 +1371,7 @@ private fun DrillDownSongList(
             contentPadding = PaddingValues(
                 start = PAGE_GUTTER,
                 end = PAGE_GUTTER,
-                top = 0.dp,
+                top = contentPadding.calculateTopPadding(),
                 bottom = contentPadding.calculateBottomPadding() + 8.dp,
             ),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1383,7 +1382,6 @@ private fun DrillDownSongList(
                     label = label,
                     artworkUrl = artworkUrl,
                     songs = songs,
-                    onBack = onBack,
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -1421,7 +1419,6 @@ private fun DrillDownSongList(
                     label = label,
                     artworkUrl = artworkUrl,
                     songs = songs,
-                    onBack = onBack,
                 )
             }
             item {

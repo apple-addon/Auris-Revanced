@@ -6827,8 +6827,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     com.music.bitchord.data.spotify.LocalPlaylistStore.playlists,
                     AppSettings.showCacheFolder,
                     AppSettings.webdavUrl,
-                    combine(AppSettings.smbHost, AppSettings.smbShare) { host, share -> host to share },
-                ) { _, _, _, _, _ -> }.collect { refreshLocalLibraryPage() }
+                    combine(AppSettings.smbHost, AppSettings.smbShare, Downloads.saved) { host, share, saved -> Triple(host, share, saved.size) },
+                ) { _, _, _, _, _ -> }.collectLatest {
+                    // Drawn at once the first time; a batch of downloads is one change, not forty.
+                    if (_detailStack.value.none { page -> page.browseId == LOCAL_LIBRARY_ID && page.songs is UiState.Loading }) delay(400)
+                    refreshLocalLibraryPage()
+                }
             }
         } else {
             refreshLocalLibraryPage()

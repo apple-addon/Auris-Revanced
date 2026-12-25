@@ -54,8 +54,6 @@ import java.security.MessageDigest
  */
 object AutoUpdater {
     private const val TAG = "AutoUpdater"
-    private const val LATEST_RELEASE_URL =
-        "https://api.github.com/repos/Ekanshe110/Appix-releases/releases/latest"
     private const val DIR = "auto_update"
     private const val PREFS = "auto_update"
     private const val KEY_STAGED_FILE = "staged_file"
@@ -390,30 +388,11 @@ object AutoUpdater {
     private data object Unchanged : Lookup
     private data class Fresh(val release: JsonObject, val etag: String?) : Lookup
 
-    /**
-     * The newest release, asked with the last answer's ETag: GitHub answers
-     * 304 when nothing changed, and a 304 does not count against its
-     * per-address request limit, so frequent looks stay cheap.
-     */
-    private fun latestRelease(etag: String?): Lookup? {
-        val request = Request.Builder()
-            .url(LATEST_RELEASE_URL)
-            .header("Accept", "application/vnd.github+json")
-            .apply { if (etag != null) header("If-None-Match", etag) }
-            // Always the live answer, never a copy from the HTTP cache.
-            .cacheControl(okhttp3.CacheControl.FORCE_NETWORK)
-            .build()
-        return Http.client.newCall(request).execute().use { response ->
-            when {
-                response.code == 304 -> Unchanged
-                !response.isSuccessful -> null
-                else -> {
-                    val body = response.body?.string() ?: return@use null
-                    val release = json.parseToJsonElement(body) as? JsonObject ?: return@use null
-                    Fresh(release, response.header("ETag"))
-                }
-            }
-        }
+    /** The newest release, asked with the last answer's ETag, so frequent looks stay cheap. */
+    private fun latestRelease(etag: String?): Lookup? = when (val answer = ReleaseFeed.ask(etag)) {
+        null -> null
+        ReleaseFeed.Nothing -> Unchanged
+        is ReleaseFeed.Release -> (json.parseToJsonElement(answer.body) as? JsonObject)?.let { Fresh(it, answer.etag) }
     }
 
     /**

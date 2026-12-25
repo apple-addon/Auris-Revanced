@@ -3,6 +3,7 @@ package com.music.bitchord
 import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
 import coil3.request.ImageResult
+import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.delay
 
@@ -16,10 +17,20 @@ import kotlinx.coroutines.delay
  * waits for its answer and has its own fallback. Scrolling the row away
  * cancels the wait.
  */
-internal class CoverRetry(private val waits: List<Long> = WAITS) : Interceptor {
+internal class CoverRetry(
+    private val waits: List<Long> = WAITS,
+    private val savedCover: (String) -> File? = { null },
+) : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         var result = chain.proceed()
         if (chain.request.target == null) return result
+        if ((result as? ErrorResult)?.throwable is IOException) {
+            // A downloaded song brought its cover along: no need to wait for the network.
+            savedCover(chain.request.data.toString())?.let { file ->
+                val kept = chain.withRequest(chain.request.newBuilder().data(file).build()).proceed()
+                if (kept !is ErrorResult) return kept
+            }
+        }
         for (wait in waits) {
             if ((result as? ErrorResult)?.throwable !is IOException) return result
             delay(wait)

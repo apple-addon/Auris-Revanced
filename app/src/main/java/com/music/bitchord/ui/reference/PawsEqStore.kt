@@ -79,6 +79,22 @@ internal object PawsEqStore {
             .apply()
     }
 
+    /** Puts the presets of a backup beside the ones here; one of the same name is replaced. */
+    fun restore(context: Context, values: Map<String, Any?>) {
+        if (values.isEmpty()) return
+        val now = prefs(context)
+        now.edit().apply {
+            values.forEach { (key, value) ->
+                when {
+                    value is String && (key.startsWith(EQ_PREFIX) || key.startsWith(REVERB_PREFIX)) -> putString(key, value)
+                    value is String && (key == KEY_ORDER || key == REVERB_ORDER) ->
+                        putString(key, (now.getString(key, null).orEmpty().split(SEP) + value.split(SEP)).filter { it.isNotEmpty() }.distinct().joinToString(SEP))
+                    value is Boolean && key == KEY_LOCK -> putBoolean(key, value)
+                }
+            }
+        }.apply()
+    }
+
     fun isLocked(context: Context): Boolean = prefs(context).getBoolean(KEY_LOCK, false)
 
     fun setLocked(context: Context, locked: Boolean) {

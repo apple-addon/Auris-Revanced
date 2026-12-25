@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.sharedui.resources.apple_library_downloaded
+import com.music.bitchord.sharedui.resources.downloaded
+import androidx.compose.material.icons.rounded.DownloadForOffline
 import com.music.bitchord.ui.components.ExplicitTitleText
 
 import com.music.bitchord.ui.components.verticalShelfPassThrough
@@ -122,12 +125,14 @@ fun AppleLibraryScreen(
     onPinLongPress: ((ShelfItem) -> Unit)? = onItemLongPress,
     onEdit: (() -> Unit)? = null,
     onSeeAllRecentlyAdded: (() -> Unit)? = null,
+    /** Whether there is a row for what was downloaded. */
+    hasDownloads: Boolean = false,
     /** Only these rows, by id: offline mode shows what is on the phone and nothing else. */
     onlyCategories: Set<String>? = null,
     /** The grid's heading when it is not Apple's Recently Added. */
     gridTitle: String? = null,
 ) {
-    val categories = rememberLibraryCategories(supportedCollections, pins.isNotEmpty())
+    val categories = rememberLibraryCategories(supportedCollections, pins.isNotEmpty(), hasDownloads)
         .filter { it.id !in hiddenCategories }
         .filter { onlyCategories == null || it.id in onlyCategories }
     PullToRefresh(
@@ -277,6 +282,7 @@ private fun ApplePinCard(
 private fun rememberLibraryCategories(
     supported: Set<String>,
     hasPins: Boolean,
+    hasDownloads: Boolean,
 ): List<AppleLibraryCategory> {
     val out = ArrayList<AppleLibraryCategory>()
     if (hasPins) {
@@ -296,6 +302,10 @@ private fun rememberLibraryCategories(
     // Apple's film and TV catalogue. Spotify's and YouTube Music's playlists
     // are in Playlists, under its provider menu.
     out += AppleLibraryCategory("extras", stringResource(Res.string.library_extras), Icons.Rounded.Tv, Res.drawable.apple_library_tv_movies)
+    // Apple's own row for what is on the phone; only for who has downloaded something.
+    if (hasDownloads) {
+        out += AppleLibraryCategory("downloaded", stringResource(Res.string.downloaded), Icons.Rounded.DownloadForOffline, Res.drawable.apple_library_downloaded)
+    }
     // Everything on this phone: All Songs, Downloaded, the listener's own
     // playlists, and folders added as playlists.
     out += AppleLibraryCategory("local", stringResource(Res.string.library_local), Icons.Rounded.Folder, Res.drawable.apple_library_local)

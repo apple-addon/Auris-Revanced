@@ -3643,6 +3643,18 @@ private fun BitChordApp(
         // rather than inside the bar because the page's scroll is what drives it,
         // and the page is a sibling of the bar rather than a child.
         val navBarScroll = rememberFloatingTabBarScrollConnection()
+        // Another page: the bar is whole again, unless the page is one left scrolled
+        // down. Folded in Settings, it stayed folded over a Home that stood at its top.
+        LaunchedEffect(
+            nav.selectedTab, nav.showSettings, nav.settingsCategory, nav.settingsSubScreen, nav.showAccounts, nav.showReplay, detail?.browseId,
+        ) {
+            val deep = when {
+                nav.showSettings || nav.showAccounts || nav.showReplay -> false
+                detail != null -> detailScrolled
+                else -> scrolled
+            }
+            if (!deep) navBarScroll.expand()
+        }
         // Once the bar has opened and settled, the pages take its height again:
         // what changed under it while it was folded (a mini player gone) lands
         // here. Read in a flow, so a fold never recomposes this root.
@@ -4394,7 +4406,8 @@ private fun BitChordApp(
                         )
                     }
                 },
-                onCopyLog = if (fromPlayer) {
+                // For whoever looks into a fault: Advanced > Show stats for nerds.
+                onCopyLog = if (fromPlayer && AppSettings.showNerdStats.value) {
                     {
                         sheets.songMenu.song = null
                         scope.launch {
@@ -6337,6 +6350,7 @@ private fun RootPage(
             }
         }
         LocalMusicScreen(
+            title = page.title,
             songs = localSongs,
             collections = downloadCollections,
             isDownloads = page.browseId == "local:downloads",
@@ -7327,6 +7341,7 @@ val appleWall = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
                 listState = scroll.library,
                 pins = applePins,
                 supportedCollections = appleLibraryCollections,
+                hasDownloads = Downloads.saved.collectAsStateWithLifecycle().value.isNotEmpty(),
                 hiddenCategories = if (planAccess.video) emptySet() else setOf("tv_and_movies"),
                 query = appleLibraryQuery,
                 onQueryChange = { appleLibraryQuery = it },

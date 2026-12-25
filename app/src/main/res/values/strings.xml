@@ -225,9 +225,9 @@
     <string name="replay_subtitle">Your top songs, artists, albums and genres</string>
     <string name="your_replay">Your Replay</string>
     <string name="export_data">Export data</string>
-    <string name="export_data_subtitle">Settings and listening history, as one JSON file</string>
+    <string name="export_data_subtitle">Settings, playlists and presets made on this phone, listening history</string>
     <string name="import_data">Import data</string>
-    <string name="import_data_subtitle">Replaces the settings and history on this device</string>
+    <string name="import_data_subtitle">Replaces the settings and history on this device; playlists and presets are added</string>
     <string name="import_backup_title">Import a backup?</string>
     <string name="choose_file">Choose file</string>
     <string name="top_artists">Top artists</string>
@@ -429,7 +429,6 @@
     <string name="downloading_progress">Downloading · %1$d%%</string>
     <string name="starting">Starting</string>
     <string name="shared_link">Shared link</string>
-    <string name="saved_to_bitchord_folder">Saved to Music/Appix</string>
     <string name="nothing_downloading">Nothing downloading</string>
     <string name="library_empty">Nothing in your library yet</string>
     <string name="history_empty">Nothing played yet</string>
@@ -2121,4 +2120,8 @@
     <string name="sound_x_dvc_heading">Direct Volume Control</string>
     <string name="waiting_for_connection">Waiting for a connection</string>
     <string name="download_waits_for_wifi">Added. Downloads start when you are on Wi-Fi.</string>
+    <string name="backup_no_write">Couldn\'t open that file for writing</string>
+    <string name="backup_no_read">Couldn\'t open that file</string>
+    <string name="backup_not_ours">That doesn\'t look like an Appix backup</string>
+    <string name="backup_other_app">That backup is from another app</string>
 </resources>

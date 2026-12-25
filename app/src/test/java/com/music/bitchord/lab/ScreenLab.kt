@@ -258,6 +258,8 @@ class ScreenLab {
                 onQueryChange = {}, onRetry = {}, onOpenProfile = {}, listState = rememberLazyListState(), contentPadding = PaddingValues(top = 60.dp),
             )
         },
+        "downloaded" to { Downloaded(songs.map { it.copy(albumName = "Starboy") }) },
+        "downloaded_empty" to { Downloaded(emptyList()) },
         "downloads_waiting" to {
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 com.music.bitchord.download.DownloadSession.queuedAll(songs, "Starboy")
@@ -420,6 +422,13 @@ class ScreenLab {
         onSongClick = { _, _ -> }, onSongLongPress = {}, onSongSwipe = {}, onTopResultPlay = {}, onTopResultPlaylist = {}, onBrowseClick = {}, history = emptyList(),
         suggestions = emptyList(), typeaheadResults = emptyList(), onSubmit = {}, onSuggestionClick = {}, onHistoryClick = {}, onHistoryRemove = {}, onHistoryClear = {},
         contentPadding = PaddingValues(top = 60.dp), topPadding = 60.dp,
+    )
+
+    @Composable
+    private fun Downloaded(here: List<Song>) = com.music.bitchord.ui.screens.LocalMusicScreen(
+        title = androidx.compose.ui.res.stringResource(com.music.bitchord.R.string.downloaded), songs = here, isDownloads = true,
+        emptyMessage = "No downloaded songs".takeIf { here.isEmpty() }, currentSong = here.firstOrNull(), isPlaying = true,
+        onSongClick = { _, _ -> }, onSongLongPress = {}, onSongSwipe = {}, onShuffle = {}, contentPadding = PaddingValues(top = 90.dp, bottom = 100.dp),
     )
 
     /** The first-run pages are dark in either theme. */

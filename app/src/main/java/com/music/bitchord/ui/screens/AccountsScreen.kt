@@ -159,12 +159,15 @@ fun AccountsScreen(
                     subtitle = stringResource(R.string.tap_to_connect),
                     onClick = onConnectSpotify,
                 )
-                RowDivider()
-                SettingsRow(
-                    icon = Icons.Rounded.Person,
-                    title = stringResource(R.string.spotify_use_spdc_token),
-                    onClick = onOpenSpotifyToken,
-                )
+                // For who knows what that is: Advanced > Show stats for nerds.
+                if (AppSettings.showNerdStats.collectAsStateWithLifecycle().value) {
+                    RowDivider()
+                    SettingsRow(
+                        icon = Icons.Rounded.Person,
+                        title = stringResource(R.string.spotify_use_spdc_token),
+                        onClick = onOpenSpotifyToken,
+                    )
+                }
             }
             RowDivider()
             DiscordConnectionRow(

@@ -221,9 +221,9 @@
     <string name="replay_subtitle">آپ کے مقبول ترین گانے، فنکار، البمز اور اصناف</string>
     <string name="your_replay">آپ کا Replay</string>
     <string name="export_data">ڈیٹا ایکسپورٹ کریں</string>
-    <string name="export_data_subtitle">ترتیبات اور سننے کی تاریخ، ایک JSON فائل کی صورت میں</string>
+    <string name="export_data_subtitle">ترتیبات، اس فون پر بنی پلے لسٹس اور پری سیٹس، سننے کی تاریخ</string>
     <string name="import_data">ڈیٹا امپورٹ کریں</string>
-    <string name="import_data_subtitle">اس ڈیوائس پر ترتیبات اور تاریخ کی جگہ لے لیتا ہے</string>
+    <string name="import_data_subtitle">اس ڈیوائس کی ترتیبات اور تاریخ کو بدلتا ہے؛ پلے لسٹس اور پری سیٹس شامل ہوتے ہیں</string>
     <string name="import_backup_title">بیک اپ امپورٹ کریں؟</string>
     <string name="choose_file">فائل منتخب کریں</string>
     <string name="top_artists">مقبول ترین فنکار</string>
@@ -422,7 +422,6 @@
     <string name="downloading_progress">ڈاؤن لوڈ ہو رہا ہے · %1$d%%</string>
     <string name="starting">شروع ہو رہا ہے</string>
     <string name="shared_link">شیئر کردہ لنک</string>
-    <string name="saved_to_bitchord_folder">Music/Appix میں محفوظ ہو گیا</string>
     <string name="nothing_downloading">کچھ ڈاؤن لوڈ نہیں ہو رہا</string>
     <string name="library_empty">آپ کی لائبریری میں ابھی کچھ نہیں</string>
     <string name="history_empty">ابھی تک کچھ نہیں چلا</string>
@@ -2032,4 +2031,8 @@
     <string name="sound_x_dvc_heading">براہ راست والیوم کنٹرول</string>
     <string name="waiting_for_connection">کنکشن کا انتظار</string>
     <string name="download_waits_for_wifi">شامل کر دیا۔ Wi-Fi ملتے ہی ڈاؤن لوڈ شروع ہوں گے۔</string>
+    <string name="backup_no_write">اس فائل میں لکھا نہیں جا سکا</string>
+    <string name="backup_no_read">وہ فائل کھل نہیں سکی</string>
+    <string name="backup_not_ours">یہ Appix کا بیک اپ نہیں لگتا</string>
+    <string name="backup_other_app">یہ بیک اپ کسی اور ایپ کا ہے</string>
 </resources>

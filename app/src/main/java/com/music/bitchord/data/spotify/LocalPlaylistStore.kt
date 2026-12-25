@@ -40,32 +40,31 @@ object LocalPlaylistStore {
 
     private fun load() {
         if (!this::prefs.isInitialized) return
-        val raw = prefs.getString(KEY_PLAYLISTS, null) ?: return
+        parse(prefs.getString(KEY_PLAYLISTS, null))?.let { _playlists.value = it }
+    }
+
+    /** Puts the playlists of a backup beside the ones here; one of the same id is replaced. */
+    fun restore(raw: String?) {
+        val incoming = parse(raw) ?: return
+        val ids = incoming.mapTo(HashSet()) { it.id }
+        _playlists.value = incoming + _playlists.value.filter { it.id !in ids }
+        persist()
+    }
+
+    private fun parse(raw: String?): List<LocalPlaylist>? = raw?.let {
         runCatching {
-            val list = mutableListOf<LocalPlaylist>()
-            val jsonArray = JSONArray(raw)
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                val id = obj.getString("id")
-                val title = obj.getString("title")
-                val songsArray = obj.getJSONArray("songs")
-                val songs = mutableListOf<Song>()
-                for (j in 0 until songsArray.length()) {
-                    val sObj = songsArray.getJSONObject(j)
-                    val song = songOf(sObj)
-                    songs.add(song)
-                }
-                    list.add(
-                        LocalPlaylist(
-                            id = id,
-                            title = title,
-                            songs = songs,
-                            isFolder = obj.optBoolean("isFolder", false),
-                        ),
-                    )
+            val rows = JSONArray(it)
+            List(rows.length()) { index ->
+                val row = rows.getJSONObject(index)
+                val songs = row.getJSONArray("songs")
+                LocalPlaylist(
+                    id = row.getString("id"),
+                    title = row.getString("title"),
+                    songs = List(songs.length()) { place -> songOf(songs.getJSONObject(place)) },
+                    isFolder = row.optBoolean("isFolder", false),
+                )
             }
-            _playlists.value = list
-        }
+        }.getOrNull()
     }
 
     fun savePlaylist(title: String, songs: List<Song>): LocalPlaylist {

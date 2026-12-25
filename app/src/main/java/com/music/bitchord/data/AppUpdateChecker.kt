@@ -53,8 +53,6 @@ object AppUpdateChecker {
 
     private const val CACHE_SUBDIR = "updates"
 
-    private const val LATEST_RELEASE_URL =
-        "https://api.github.com/repos/Ekanshe110/Appix-releases/releases/latest"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -78,10 +76,7 @@ object AppUpdateChecker {
 
     suspend fun check(context: Context) = withContext(Dispatchers.IO) {
         runCatching {
-            val request = Request.Builder().url(LATEST_RELEASE_URL).build()
-            val body = Http.client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) null else response.body?.string()
-            } ?: return@runCatching
+            val body = (ReleaseFeed.ask() as? ReleaseFeed.Release)?.body ?: return@runCatching
             val release = json.parseToJsonElement(body) as? JsonObject ?: return@runCatching
             val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
             val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@runCatching

@@ -128,8 +128,8 @@ object LocalMediaRepository {
                     MediaStore.Audio.Media.DATE_ADDED,
                     MediaStore.Audio.Media.DATE_MODIFIED,
                 )
-                val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
-                val selectionArgs = arrayOf("%${DownloadStore.FOLDER}%")
+                val selection = DownloadStore.FOLDERS.joinToString(" OR ") { "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?" }
+                val selectionArgs = DownloadStore.FOLDERS.map { "%$it%" }.toTypedArray()
 
                 context.contentResolver.query(
                     MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
@@ -227,7 +227,7 @@ object LocalMediaRepository {
      * the last result instead of walking every audio row on the device again.
      */
     suspend fun getLocalMusic(context: Context): List<Song> =
-        LocalFolderPlaylists.shown(getAllLocalMusic(context)) { "$it/".contains("/${DownloadStore.FOLDER}/") }
+        LocalFolderPlaylists.shown(getAllLocalMusic(context)) { path -> DownloadStore.FOLDERS.any { "$path/".contains("/$it/") } }
 
     /** [getLocalMusic] with the folders the listener left out, for the folder picker. */
     suspend fun getAllLocalMusic(context: Context): List<Song> = getLocalMusicPage(context, Int.MAX_VALUE, 0)
@@ -295,7 +295,7 @@ object LocalMediaRepository {
                 // The app's own downloads live one level down, and FileObserver
                 // is not recursive: without this the folder a download lands in
                 // is the one folder whose events the scan never sees.
-                dirs += File(musicRoot, DownloadStore.FOLDER)
+                DownloadStore.FOLDERS.forEach { dirs += File(musicRoot, it) }
             }
             context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)?.let(dirs::add)
             selectedFolder(AppSettings.localMusicFolderUri.value)?.absolutePath?.let { dirs += File(it) }
