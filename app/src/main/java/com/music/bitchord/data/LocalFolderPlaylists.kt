@@ -76,6 +76,7 @@ object LocalFolderPlaylists {
     private const val KEY = "folders"
     private const val KEY_KNOWN = "known_folders"
     private const val KEY_OFFERED = "choice_offered"
+    private const val KEY_ASKED = "choice_asked"
 
     private lateinit var prefs: SharedPreferences
     private val _folders = MutableStateFlow<List<FolderPlaylist>>(emptyList())
@@ -86,9 +87,14 @@ object LocalFolderPlaylists {
     var known: Set<String> = emptySet()
         private set
 
-    /** The list came up by itself since the app started; a refused permission does not bring it back each time. */
-    @Volatile
-    var askedThisRun: Boolean = false
+    /**
+     * Whether the question which folders are music came up by itself already. Once is
+     * enough: put away, it stood in the way of the playlists at every visit, and "Add
+     * folders" is on the page.
+     */
+    var asked: Boolean
+        get() = this::prefs.isInitialized && prefs.getBoolean(KEY_ASKED, false)
+        set(value) = prefs.edit().putBoolean(KEY_ASKED, value).apply()
 
     /** Whether the choice has been put to the listener once, taken or not. */
     val offered: Boolean get() = this::prefs.isInitialized && prefs.getBoolean(KEY_OFFERED, false)

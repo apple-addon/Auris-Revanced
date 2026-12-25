@@ -919,7 +919,7 @@
     <string name="song_cache_unlimited_subtitle">No limit. Cached audio can keep growing until your storage is full.</string>
     <string name="clear_song_cache_title">Clear song cache?</string>
     <string name="clear_song_cache_warning">All cached songs will be deleted and the Cached songs folder will be emptied. They will stream again the next time you play them.</string>
-    <string name="local_playlist_subtitle">%1$d songs · On this device</string>
+    <string name="local_playlist_subtitle">Your playlist</string>
     <string name="spotify_import_empty_playlist">No songs in this playlist</string>
 
     <!-- Flow (Deezer-inspired endless personal mix) -->

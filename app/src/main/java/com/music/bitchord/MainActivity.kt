@@ -8074,9 +8074,9 @@ private fun RootOverlays(
         com.music.bitchord.ui.LOCAL_LIBRARY_ID
     LaunchedEffect(localPageOpen) {
         val folders = com.music.bitchord.data.LocalFolderPlaylists
-        if (!localPageOpen || folders.offered || folders.askedThisRun) return@LaunchedEffect
+        if (!localPageOpen || folders.offered || folders.asked) return@LaunchedEffect
         kotlinx.coroutines.delay(450)
-        folders.askedThisRun = true
+        folders.asked = true
         sheets.addingLocalFolders = true
     }
     if (sheets.addingLocalFolders) {

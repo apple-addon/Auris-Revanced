@@ -6391,7 +6391,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val state = when {
                 localPlaylist != null -> {
                     name = localPlaylist.title
-                    credit = getApplication<Application>().getString(R.string.local_playlist_subtitle, localPlaylist.songs.size)
+                    credit = getApplication<Application>().getString(R.string.local_playlist_subtitle)
                     artwork = localPlaylist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
                     // An empty folder is not an import that failed — it is a
                     // folder nobody has put anything in yet.

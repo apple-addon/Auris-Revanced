@@ -307,6 +307,8 @@ private fun NewFolderForm(
 ) {
     var name by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
+    // The form is here for its name: the keyboard is up at once, as in the other two forms.
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     val submit: () -> Unit = {
         if (name.isNotBlank()) onCreate(name.trim())

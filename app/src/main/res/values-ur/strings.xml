@@ -841,7 +841,7 @@
     <string name="song_cache_unlimited_subtitle">کوئی حد نہیں۔ کیش شدہ آڈیو اسٹوریج بھرنے تک بڑھتا رہ سکتا ہے۔</string>
     <string name="clear_song_cache_title">گانوں کا کیش صاف کریں؟</string>
     <string name="clear_song_cache_warning">تمام کیش شدہ گانے حذف ہو جائیں گے اور کیش شدہ گانوں کا فولڈر خالی ہو جائے گا۔ اگلی بار چلانے پر وہ دوبارہ اسٹریم ہوں گے۔</string>
-    <string name="local_playlist_subtitle">%1$d گانے · اس ڈیوائس پر</string>
+    <string name="local_playlist_subtitle">آپ کی پلے لسٹ</string>
     <string name="spotify_import_empty_playlist">اس پلے لسٹ میں کوئی گانا نہیں</string>
     <string name="flow">Flow</string>
     <string name="flow_subtitle">آپ کا ذاتی ساؤنڈ ٹریک</string>
