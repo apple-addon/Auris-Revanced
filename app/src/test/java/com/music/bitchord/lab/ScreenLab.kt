@@ -365,6 +365,18 @@ class ScreenLab {
         "party_invite" to { Sheet { InviteSheet("AB12CD", "https://alac.in/jam/AB12CD", {}, {}) } },
         "home" to { AppleHomeScreen(state = UiState.Success(shelves), listState = rememberLazyListState(), currentSong = songs[0], isPlaying = true, onItemClick = { _, _ -> }, onRetry = {}, contentPadding = PaddingValues(top = 60.dp)) },
         "home_failed" to { AppleHomeScreen(state = UiState.Error("No internet connection"), listState = rememberLazyListState(), currentSong = null, isPlaying = false, onItemClick = { _, _ -> }, onRetry = {}, contentPadding = PaddingValues(top = 60.dp)) },
+        "home_loading" to { AppleHomeScreen(state = UiState.Loading, listState = rememberLazyListState(), currentSong = null, isPlaying = false, onItemClick = { _, _ -> }, onRetry = {}, contentPadding = PaddingValues(top = 60.dp)) },
+        "charts_loading" to { AppleChartsScreen(state = UiState.Loading, sections = emptyList(), listState = rememberLazyListState(), contentPadding = PaddingValues(top = 60.dp), currentSong = null, isPlaying = false, onSongClick = { _, _ -> }, onItemClick = {}, onRetry = {}) },
+        "search_loading" to { Search("starboy", UiState.Loading) },
+        "album_loading" to { Album(DetailPage(AppleSources.ALBUM_PREFIX + "1", "Starboy", "The Weeknd", null, UiState.Loading, BrowseType.ALBUM, appleCatalogue = true)) },
+        "playlist_loading" to { Album(DetailPage(AppleSources.PAGE_PREFIX + "p.1", "Road trip", "You", null, UiState.Loading, BrowseType.PLAYLIST)) },
+        "genre_loading" to { Album(DetailPage(AppleSources.GENRE_PREFIX + "1", "Bollywood", "", null, UiState.Loading, BrowseType.OTHER, appleCatalogue = true)) },
+        "history_loading" to { HistoryScreen(UiState.Loading, emptyMap(), rememberLazyListState(), { _, _ -> }, {}, {}, {}, PaddingValues(top = 90.dp)) },
+        "people_loading" to { ApplePeopleScreen(profile = UiState.Loading, results = UiState.Loading, query = "friend", onQueryChange = {}, onRetry = {}, onOpenProfile = {}, listState = rememberLazyListState(), contentPadding = PaddingValues(top = 60.dp)) },
+        "radio_loading" to { Radio(UiState.Loading) },
+        "radio_failed" to { Radio(UiState.Error("No internet connection")) },
+        "library_loading" to { Library(UiState.Loading) },
+        "library_failed" to { Library(UiState.Error("No internet connection")) },
         "charts" to { AppleChartsScreen(state = UiState.Success(songs), sections = shelves.takeLast(1), listState = rememberLazyListState(), contentPadding = PaddingValues(top = 60.dp), currentSong = songs[0], isPlaying = true, onSongClick = { _, _ -> }, onItemClick = {}, onRetry = {}) },
         "search_start" to { Search("", null) },
         "search_results" to { Search("starboy", UiState.Success(songs.map { SearchResult.Track(it) } + cards.map { SearchResult.Browse(it) })) },
@@ -496,6 +508,16 @@ class ScreenLab {
     private fun Dark(page: @Composable () -> Unit): @Composable () -> Unit = {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) { page() }
     }
+
+    @Composable
+    private fun Radio(state: UiState<List<com.music.bitchord.data.model.AppleEditorialElement>>) = com.music.bitchord.ui.screens.AppleRadioScreen(
+        state = state, listState = rememberLazyListState(), onItemClick = { _, _ -> }, onRetry = {}, refreshing = false, onRefresh = {}, pullState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState(), contentPadding = PaddingValues(top = 60.dp),
+    )
+
+    @Composable
+    private fun Library(state: UiState<com.music.bitchord.data.model.AppleLibraryContent>) = com.music.bitchord.ui.screens.AppleLibraryScreen(
+        state = state, listState = rememberLazyListState(), onItemClick = {}, onRetry = {}, refreshing = false, onRefresh = {}, pullState = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState(), contentPadding = PaddingValues(top = 60.dp),
+    )
 
     @Composable
     private fun Collaboration(state: com.music.bitchord.ui.AppleCollaborationUi) = com.music.bitchord.ui.components.AppleCollaborationSheet(state, {}, {}, {})

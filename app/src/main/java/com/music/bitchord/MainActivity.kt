@@ -3822,7 +3822,8 @@ private fun BitChordApp(
         BackHandler(enabled = nav.showReplayShare) { nav.showReplayShare = false }
         BackHandler(enabled = nav.replayStory != null && !nav.showReplayShare) { nav.replayStory = null }
         BackHandler(
-            enabled = nav.showReplay && nav.replayStory == null && !nav.showReplayShare,
+            // Settings opened from Replay lie over it, and are what Back closes first.
+            enabled = nav.showReplay && (nav.replayOverSettings || (!nav.showSettings && !nav.showAccounts)) && nav.replayStory == null && !nav.showReplayShare,
         ) {
             if (nav.settingsSubScreen == "replay") {
                 // Dismiss Replay overlay and return to SettingsSheet beneath.
@@ -3970,7 +3971,7 @@ private fun BitChordApp(
         // which is what actually closes/minimizes the app.
         // Not while a detail page is open over Genres: that page's own back
         // closes first, as with the Library grid below.
-        BackHandler(enabled = nav.showSettings && !nav.showAccounts && !nav.showSources && !nav.showListenTogether && !nav.showReplay) {
+        BackHandler(enabled = nav.showSettings && !nav.showAccounts && !nav.showSources && !nav.showListenTogether && !nav.replayOverSettings) {
             // Back closes the open category first, then Settings; it does not
             // throw away both at once.
             if (nav.settingsCategory != null) {
@@ -3985,7 +3986,7 @@ private fun BitChordApp(
         }
         BackHandler(
             enabled = nav.showSettings && !nav.showAccounts && !nav.showSources && !nav.showListenTogether &&
-                !nav.showReplay && com.music.bitchord.ui.screens.SupportPages.isSupport(nav.settingsSubScreen),
+                !nav.replayOverSettings && com.music.bitchord.ui.screens.SupportPages.isSupport(nav.settingsSubScreen),
         ) {
             nav.settingsSubScreen = com.music.bitchord.ui.screens.SupportPages.back(nav.settingsSubScreen)
         }
@@ -4496,6 +4497,9 @@ private fun BitChordApp(
                 onOpenReplay = if (fromPlayer) {
                     {
                         sheets.songMenu.song = null
+                        // Whatever page the player covers would lie over Replay.
+                        closeOverTabs(nav, sheets)
+                        nav.replayLandingPage = ReplayStoryPage.INTRO
                         nav.showReplay = true
                     }
                 } else {
@@ -5000,6 +5004,7 @@ private fun BitChordApp(
                                 nav.settingsSubScreen?.startsWith("reference:") == true ||
                                 nav.settingsSubScreen == "audiophile_audio" ->
                                 com.music.bitchord.ui.audio.audioText("Audiophiles")
+                            nav.replayOverSettings -> stringResource(R.string.replay)
                             nav.showSettings -> nav.settingsCategory
                                 ?.let { com.music.bitchord.ui.screens.SettingsCategory.fromId(it) }
                                 ?.let { stringResource(it.titleRes) }
@@ -5019,6 +5024,7 @@ private fun BitChordApp(
                         // Search has no large in-list header to hand the title back to —
                         // the field takes that space — so its bar title is always up.
                         scrolled = when {
+                            nav.replayOverSettings -> replayScrolled
                             nav.showSettings || nav.showAccounts || nav.showSources || nav.showListenTogether ||
                                 sheets.showDiscord || sheets.showHistory || sheets.showFlow || (sheets.libraryShowAll != null && detail == null) ||
                                 (detail != null && sheets.detailActiveShelf != null) ||
@@ -5065,6 +5071,10 @@ private fun BitChordApp(
                                 topBarBack?.onBackPressedDispatcher?.onBackPressed() ?: run {
                                     nav.settingsSubScreen = referenceEditorReturn(nav.settingsSubScreen)
                                 }
+                            })
+                            nav.replayOverSettings -> ({
+                                nav.showReplay = false
+                                nav.settingsSubScreen = null
                             })
                             nav.showSettings && nav.settingsCategory != null -> ({
                                 nav.settingsCategory = null
@@ -9241,6 +9251,7 @@ internal fun rootPageKey(
         nav.showAccounts -> "accounts"
         nav.showSources -> "sources"
         nav.showListenTogether -> "listen_together"
+        nav.replayOverSettings -> "replay"
         // Above Replay, not below it. The top bar's account
         // button sets `showSettings` from every page including
         // this one, so with Replay winning the tie the button
@@ -9277,6 +9288,10 @@ internal class RootNav {
     // opened from the page and the share sheet from either, and closing one
     // has to reveal what it was opened from.
     var showReplay by mutableStateOf(false)
+
+    /** Replay was opened from its row in Settings, which lie under it. */
+    val replayOverSettings: Boolean get() = showReplay && showSettings && settingsSubScreen == "replay"
+
     // Library cards use the same Replay page as every other entry point, but
     // category cards ask it to start at their matching ranked section.
     var replayLandingPage by mutableStateOf(ReplayStoryPage.INTRO)

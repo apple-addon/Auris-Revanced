@@ -22,6 +22,7 @@ import verify_all_controls as V  # noqa: E402
 from measure_controls import broadcast, decode, LIN, SR, REMOTE_IN, PACKAGE  # noqa: E402
 
 T0 = time.time()
+np.seterr(all="ignore")
 
 
 class FastLab(M.SteadyLab):
@@ -32,6 +33,16 @@ class FastLab(M.SteadyLab):
             m = re.findall(r"AUDIO_LAB: %s (\{.*\})\s*$" % cmd, self.adb("shell", sh).stdout.decode(errors="replace"), re.M)
             if m: return json.loads(m[-1])
         raise RuntimeError(f"no answer to {cmd}")
+
+    def play_tape(self, lines):
+        """Runs a long script on the phone by itself; a frozen link does not disturb it."""
+        f = tempfile.mktemp(); open(f, "w").write("rm -f /data/local/tmp/tape.done\n(" + "\n".join(lines) + "\n) >/dev/null 2>&1\necho done > /data/local/tmp/tape.done\n"); secs = sum(float(l.split()[1]) for l in lines if l.startswith("sleep "))
+        self.adb("push", f, "/data/local/tmp/tape.sh", timeout=60); os.remove(f)
+        self.adb("shell", "rm -f /data/local/tmp/tape.done; setsid nohup sh /data/local/tmp/tape.sh </dev/null >/dev/null 2>&1 & sleep 0.3"); time.sleep(secs)
+        for _ in range(int(secs) + 60):
+            if b"done" in self.adb("shell", "cat /data/local/tmp/tape.done 2>/dev/null").stdout: return
+            time.sleep(2)
+        raise RuntimeError("the script on the phone did not end")
 
     def push_new(self, work, names):
         have = dict(reversed(l.split()) for l in self.adb("shell", f"cd {REMOTE_IN} && md5sum * 2>/dev/null").stdout.decode().splitlines() if len(l.split()) == 2)
@@ -81,10 +92,10 @@ def g_exact(b, files):
     sh = [f"run-as {PACKAGE} sh -c 'mkdir -p files/lab; rm -f files/lab/cap_q*'"]
     for i, (_, n, x, _, st) in enumerate(P):
         sh += [broadcast("set", json=json.dumps(st if x is None else {**flat, **st})), "sleep 0.3"]
-        if x is not None: sh += [broadcast("play", uri=f"file://{REMOTE_IN}/{n}{x}", posMs=500), "sleep 1.1"]
+        if x is not None: sh += [broadcast("play", uri=f"file://{REMOTE_IN}/{n}{x}", posMs=500), "sleep 1.9" if n == "l16_44" or i == len(P) - 1 else "sleep 1.1"]
         else: sh += ["sleep 1.2"]
         sh += [broadcast("capture", bytes=1 << 24, waitMs=700, tag=f"q{i}"), "sleep 0.85"]
-    b.lab.adb("shell", "(" + "; ".join(sh + ["sleep 0.4"]) + ") >/dev/null 2>&1", timeout=-1); print(f"(recorded {time.time() - T0:.0f} s)", flush=True)
+    b.lab.play_tape(sh + ["sleep 0.4"]); print(f"(recorded {time.time() - T0:.0f} s)", flush=True)
     t = b.fetch(); got = {m.name: t.extractfile(m).read() for m in t.getmembers()}; print(f"(here {time.time() - T0:.0f} s)", flush=True)
     for i, (name, n, x, want, _) in enumerate(P):
         meta = json.loads(got.get(f"cap_q{i}.json", b"{}")); w, r = int(meta.get("wireBits") or 0), int(meta.get("rateHz") or 0); bits, rate, src = files[n]
@@ -144,7 +155,7 @@ class Tape(FastBench):
         sleep, M.time = M.time, type("T", (), {"sleep": staticmethod(s.wait), "time": staticmethod(time.time), "strftime": staticmethod(time.strftime)})
         try:
             group(s); sh = [f"run-as {PACKAGE} sh -c 'rm -f files/lab/cap_q*'"] + s.sh + ["sleep 0.4"]
-            s.real.adb("shell", "(" + "; ".join(sh) + ") >/dev/null 2>&1", timeout=-1); print(f"(recorded {time.time() - T0:.0f} s)", flush=True)
+            M.time = sleep; s.real.play_tape(sh); M.time = type("T", (), {"sleep": staticmethod(s.wait), "time": staticmethod(time.time), "strftime": staticmethod(time.strftime)}); print(f"(recorded {time.time() - T0:.0f} s)", flush=True)
             t = s.b.fetch(); got = {m.name: t.extractfile(m).read() for m in t.getmembers()}; print(f"(here {time.time() - T0:.0f} s)", flush=True)
             s.got, s.at, s.cur = got, 0, None; group(s)
         finally: M.time = sleep

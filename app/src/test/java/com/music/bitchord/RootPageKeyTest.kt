@@ -52,6 +52,19 @@ class RootPageKeyTest {
         assertEquals("settings", key(nav = nav, detail = playlist))
     }
 
+    @Test fun `Replay opened from its row in Settings is shown, and Settings are back after it`() {
+        val nav = RootNav().apply {
+            showSettings = true
+            settingsCategory = "home_library"
+            settingsSubScreen = "replay"
+            showReplay = true
+        }
+        assertEquals("replay", key(nav = nav))
+        nav.showReplay = false
+        nav.settingsSubScreen = null
+        assertEquals("settings", key(nav = nav))
+    }
+
     @Test fun `the pages that cover the feed keep their order`() {
         // History over Settings over Replay, as on the base branch.
         val nav = RootNav().apply {
