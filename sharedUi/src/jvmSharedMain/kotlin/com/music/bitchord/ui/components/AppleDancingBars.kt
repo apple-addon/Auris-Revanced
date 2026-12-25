@@ -32,9 +32,14 @@ fun AppleDancingBars(
     playing: Boolean = true,
 ) {
     val bars = remember { List(4) { Animatable(0.1f) } }
-    bars.forEach { bar ->
-        LaunchedEffect(bar, playing) {
-            if (!playing) return@LaunchedEffect
+    // Four loops for as long as a playing row is on a page: not under the open
+    // player, not on a hidden tab, and not where decoration is off. There the
+    // bars stand still at heights of their own, so the row still reads as playing.
+    val dancing = playing && com.music.bitchord.ui.motion.rememberDecorativeMotionEnabled()
+    bars.forEachIndexed { index, bar ->
+        LaunchedEffect(bar, playing, dancing) {
+            if (playing && !dancing) bar.snapTo(STILL_BARS[index])
+            if (!dancing) return@LaunchedEffect
             while (true) {
                 // m16121b / onAnimationRepeat: from the floor to floor + rest * rand.
                 val peak = 0.1f + 0.9f * Random.nextFloat()
@@ -56,3 +61,5 @@ fun AppleDancingBars(
         }
     }
 }
+
+private val STILL_BARS = floatArrayOf(0.45f, 0.85f, 0.35f, 0.65f)

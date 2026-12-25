@@ -9,6 +9,7 @@
  */
 package com.music.bitchord.ui.components.backdrop
 
+import com.music.bitchord.ui.motion.asDrawn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,9 @@ import androidx.compose.runtime.neverEqualPolicy
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -72,7 +76,9 @@ fun Modifier.drawBackdrop(
     // Capture at a lower resolution to reduce effect cost; scale pixel-sized effects by the same factor.
     backdropScale: Float = 1f,
     // Reuse the last capture while the surface moves during a transition.
-    frozen: () -> Boolean = NeverFrozen
+    frozen: () -> Boolean = NeverFrozen,
+    // Vendored addition: recolours the finished surface, tint included, but nothing drawn on it.
+    surfaceFilter: ColorFilter? = null
 ): Modifier {
     val shapeProvider = ShapeProvider(shape)
     return this
@@ -125,7 +131,8 @@ fun Modifier.drawBackdrop(
                 onDrawSurface = onDrawSurface,
                 onDrawFront = onDrawFront,
                 backdropScale = backdropScale.coerceIn(0.05f, 1f),
-                frozen = frozen
+                frozen = frozen,
+                surfaceFilter = surfaceFilter
             )
         )
 }
@@ -141,7 +148,8 @@ private class DrawBackdropElement(
     val onDrawSurface: (DrawScope.() -> Unit)?,
     val onDrawFront: (DrawScope.() -> Unit)?,
     val backdropScale: Float,
-    val frozen: () -> Boolean
+    val frozen: () -> Boolean,
+    val surfaceFilter: ColorFilter?
 ) : ModifierNodeElement<DrawBackdropNode>() {
 
     override fun create(): DrawBackdropNode {
@@ -156,7 +164,8 @@ private class DrawBackdropElement(
             onDrawSurface = onDrawSurface,
             onDrawFront = onDrawFront,
             backdropScale = backdropScale,
-            frozen = frozen
+            frozen = frozen,
+            surfaceFilter = surfaceFilter
         )
     }
 
@@ -186,7 +195,8 @@ private class DrawBackdropElement(
         // Overlay callbacks only feed the exported copy: re-record that, not the source.
         if (node.onDrawBehind !== onDrawBehind ||
             node.onDrawSurface !== onDrawSurface ||
-            node.onDrawFront !== onDrawFront
+            node.onDrawFront !== onDrawFront ||
+            node.surfaceFilter != surfaceFilter
         ) {
             node.exportDirty = true
         }
@@ -196,6 +206,7 @@ private class DrawBackdropElement(
         node.onDrawFront = onDrawFront
         node.backdropScale = backdropScale
         node.frozen = frozen
+        node.surfaceFilter = surfaceFilter
         if (captureChanged) {
             node.surfaceDirty = true
         }
@@ -235,6 +246,7 @@ private class DrawBackdropElement(
         if (onDrawSurface != other.onDrawSurface) return false
         if (onDrawFront != other.onDrawFront) return false
         if (backdropScale != other.backdropScale) return false
+        if (surfaceFilter != other.surfaceFilter) return false
 
         return true
     }
@@ -250,6 +262,7 @@ private class DrawBackdropElement(
         result = 31 * result + (onDrawSurface?.hashCode() ?: 0)
         result = 31 * result + (onDrawFront?.hashCode() ?: 0)
         result = 31 * result + backdropScale.hashCode()
+        result = 31 * result + (surfaceFilter?.hashCode() ?: 0)
         return result
     }
 }
@@ -265,7 +278,8 @@ private class DrawBackdropNode(
     var onDrawSurface: (DrawScope.() -> Unit)?,
     var onDrawFront: (DrawScope.() -> Unit)?,
     var backdropScale: Float,
-    var frozen: () -> Boolean
+    var frozen: () -> Boolean,
+    var surfaceFilter: ColorFilter?
 ) : LayoutModifierNode, DrawModifierNode, GlobalPositionAwareModifierNode, ObserverModifierNode, Modifier.Node() {
 
     private val effectScope =
@@ -325,7 +339,7 @@ private class DrawBackdropNode(
         val sourceCoordinates = source.layerCoordinates ?: return null
         val selfCoordinates = layoutCoordinates ?: return null
         return try {
-            sourceCoordinates.localPositionOf(selfCoordinates)
+            sourceCoordinates.localPositionOf(selfCoordinates).asDrawn()
         } catch (_: Exception) {
             null
         }
@@ -432,23 +446,40 @@ private class DrawBackdropNode(
         }
     }
 
+    private val filterPaint = Paint()
+
+    private inline fun DrawScope.filtered(draw: () -> Unit) {
+        val filter = surfaceFilter
+        if (filter == null) return draw()
+        filterPaint.colorFilter = filter
+        val canvas = drawContext.canvas
+        canvas.saveLayer(Rect(Offset.Zero, size), filterPaint)
+        draw()
+        canvas.restore()
+    }
+
     override fun ContentDrawScope.draw() {
         if (effectScope.update(this, backdropScale)) {
             updateEffects()
         }
 
-        onDrawBehind?.invoke(this)
-        val contentRecorded = drawBackdropLayer()
-        onDrawSurface?.invoke(this)
+        var contentRecorded = false
+        filtered {
+            onDrawBehind?.invoke(this)
+            contentRecorded = drawBackdropLayer()
+            onDrawSurface?.invoke(this)
+        }
         drawContent()
         onDrawFront?.invoke(this)
 
         exportedBackdrop?.graphicsLayer?.let { layer ->
             if (surfaceDirty || exportDirty || contentRecorded) {
                 recordLayer(this@DrawBackdropNode, layer) {
-                    onDrawBehind?.invoke(this)
-                    drawBackdropLayer()
-                    onDrawSurface?.invoke(this)
+                    filtered {
+                        onDrawBehind?.invoke(this)
+                        drawBackdropLayer()
+                        onDrawSurface?.invoke(this)
+                    }
                     onDrawFront?.invoke(this)
                 }
                 exportDirty = false

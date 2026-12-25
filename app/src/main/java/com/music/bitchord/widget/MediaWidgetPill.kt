@@ -10,7 +10,7 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.graphics.Bitmap
 import android.widget.RemoteViews
-import com.music.bitchord.MainActivity
+import com.music.bitchord.AppActivity
 import com.music.bitchord.R
 import com.music.bitchord.playback.PlayerDeepLink
 import kotlinx.coroutines.CoroutineScope
@@ -215,7 +215,7 @@ class MediaWidgetPill : AppWidgetProvider() {
 
         /** Same intent as [MediaWidget]'s, and why it has no action is explained there. */
         private fun openPlayer(context: Context): PendingIntent {
-            val intent = Intent(context, MainActivity::class.java)
+            val intent = Intent(context, AppActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra(PlayerDeepLink.EXTRA_OPEN_PLAYER, true)
             return PendingIntent.getActivity(

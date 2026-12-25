@@ -1,6 +1,5 @@
 package com.music.bitchord.ui.components
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,17 +14,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.bitchord.ui.motion.LocalPageTier
+import com.music.bitchord.ui.motion.pageZoom
+import com.music.bitchord.ui.motion.rememberPagePlace
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.audiophile.AudiophileAudioPage
-import com.music.bitchord.ui.motion.MotionSpec
 import com.music.bitchord.ui.player.AndroidAudioOutputProcessing
 import com.music.bitchord.ui.player.PlayerBackHandler
 import com.music.bitchord.ui.player.ReferenceAudioEditor
@@ -57,20 +56,14 @@ internal fun PipelineLinkTarget(link: PipelineLink, hazeState: HazeState, onClos
 @Composable
 private fun PipelineSettingsPage(page: AudiophileAudioPage, onClose: () -> Unit) {
     val motion by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
-    val slide = remember { Animatable(1f) }
+    val tier = LocalPageTier.current
+    val place = rememberPagePlace()
     var leaving by remember { mutableStateOf(false) }
     var editor by remember { mutableStateOf<ReferenceAudioEditor?>(null) }
+    // One asked for while the last is still closing is a new one.
+    var editorTurn by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     LaunchedEffect(leaving) {
-        val target = if (leaving) 1f else 0f
-        if (motion == com.music.bitchord.data.settings.MotionMode.OFF) {
-            slide.snapTo(target)
-        } else {
-            slide.animateTo(
-                target,
-                MotionSpec.spring(motion, MotionSpec.PageStiffness, MotionSpec.PageDamping, 0.001f),
-            )
-        }
-        if (leaving) onClose()
+        if (leaving) place.go(open = false, motion, tier) { onClose() } else place.go(open = true, motion, tier)
     }
     val backContext = androidx.compose.ui.platform.LocalContext.current
     val handedOn = remember { booleanArrayOf(false) }
@@ -92,31 +85,29 @@ private fun PipelineSettingsPage(page: AudiophileAudioPage, onClose: () -> Unit)
             window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             window?.setWindowAnimations(0)
         }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .drawBehind { drawRect(Color.Black.copy(alpha = 0.45f * (1f - slide.value).coerceIn(0f, 1f))) },
-        )
+        com.music.bitchord.ui.motion.WindowLetsTouchesThrough(leaving)
         Surface(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { translationX = slide.value * size.width },
+                .pageZoom(tier, leaving = { leaving }, floor = MaterialTheme.colorScheme.background) { place.value },
             color = MaterialTheme.colorScheme.background,
         ) {
             AudiophileAudioScreen(
                 contentPadding = PaddingValues(),
                 initialPage = page,
                 onExit = { leaving = true },
-                onOpenPowerampEq = { editor = ReferenceAudioEditor.POWERAMP },
-                onOpenHibyMseb = { editor = ReferenceAudioEditor.MSEB },
+                onOpenPowerampEq = { editorTurn++; editor = ReferenceAudioEditor.POWERAMP },
+                onOpenHibyMseb = { editorTurn++; editor = ReferenceAudioEditor.MSEB },
             )
         }
         editor?.let {
-            AndroidAudioOutputProcessing(
-                initialEditor = it,
-                editorOnly = true,
-                onEditorDismiss = { editor = null },
-            )
+            androidx.compose.runtime.key(editorTurn) {
+                AndroidAudioOutputProcessing(
+                    initialEditor = it,
+                    editorOnly = true,
+                    onEditorDismiss = { editor = null },
+                )
+            }
         }
     }
 }

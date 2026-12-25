@@ -296,6 +296,7 @@ internal fun PlayerScrubber(
     val alphas = LocalPlayerAlphas.current
     Column(Modifier.fillMaxWidth()) {
         ThinSlider(
+                motionMode = com.music.bitchord.ui.motion.rememberMotionMode(),
             value = shown,
             onValueChange = onScrub,
             onValueChangeFinished = onScrubFinished,
@@ -976,6 +977,7 @@ internal fun VolumeRow(
         )
         Spacer(Modifier.width(10.dp))
         ThinSlider(
+                motionMode = com.music.bitchord.ui.motion.rememberMotionMode(),
             value = value(),
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
@@ -1185,13 +1187,17 @@ private fun QueueModePill(
         label = "queuePillInk",
     )
     val haptics = rememberHaptics()
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .height(QUEUE_PILL_HEIGHT)
             .clip(RoundedCornerShape(percent = 50))
-            .background(fill)
             .semantics { this.contentDescription = contentDescription }
-            .clickable(enabled = enabled) {
+            .clickable(
+                interactionSource = source,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                enabled = enabled,
+            ) {
                 val now = uptimeMillis()
                 if (now - lastTap.longValue >= tapWindowMs) {
                     lastTap.longValue = now
@@ -1199,6 +1205,10 @@ private fun QueueModePill(
                     onClick()
                 }
             }
+            // Inside the click, so the pill sinks and the place to touch does not.
+            .pressFeedback(source, com.music.bitchord.ui.motion.PressSize.DISC)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(fill)
             .alpha(if (enabled) 1f else 0.4f),
         contentAlignment = Alignment.Center,
     ) {
@@ -1288,12 +1298,13 @@ internal fun AppleCircleButton(
     )
     val painter = icon.painter()
     val cutout = remember { androidx.compose.ui.graphics.Paint().apply { blendMode = BlendMode.DstOut } }
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .size(touchSize)
             .semantics { this.contentDescription = contentDescription }
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = source,
                 indication = null,
             ) {
                 haptics.play(haptic)
@@ -1303,6 +1314,7 @@ internal fun AppleCircleButton(
     ) {
         Box(
             Modifier
+                .pressFeedback(source, com.music.bitchord.ui.motion.PressSize.DISC)
                 .size(discSize)
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawBehind {
@@ -1692,19 +1704,45 @@ private fun BottomGlyph(
     // on a bright cover was the one thing in the row that ignored the scheme
     // the rest of the player follows.
     val tileColor = ink.copy(alpha = BOTTOM_ACTIVE_TILE_ALPHA)
+    val source = remember { MutableInteractionSource() }
+    val tileMotion = rememberMotionMode()
+    val lit = remember { Animatable(if (highlighted) 1f else 0f) }
+    LaunchedEffect(highlighted, tileMotion) {
+        lit.animateTo(if (highlighted) 1f else 0f, com.music.bitchord.ui.motion.MotionSpec.snappy(tileMotion))
+    }
+    // Whether there is a tile at all, not how strong it is: changes once on the way in and once on the way out.
+    val tiled by remember { androidx.compose.runtime.derivedStateOf { lit.value > 0f } }
+    val cutOut = highlighted || tiled
+    val restAlpha = if (tint == null) alphas.tertiary else 1f
     Box(
         modifier = Modifier
             .size(BOTTOM_ACTION_SIZE)
+            .combinedClickable(
+                interactionSource = source,
+                indication = null,
+                onLongClick = onLongClick?.let { hold -> { haptics.play(Haptic.Expand); hold() } },
+            ) {
+                val now = uptimeMillis()
+                if (now - lastTap.longValue >= tapWindowMs) {
+                    lastTap.longValue = now
+                    haptics.play(haptic)
+                    onClick()
+                }
+            }
+            .semantics { this.contentDescription = contentDescription }
+            .pressFeedback(source, com.music.bitchord.ui.motion.PressSize.DISC)
             // Lit, BitChord's way: a rounded square tile with the glyph cut out
             // of it, the artwork showing through. The glyph is drawn first and
             // the tile over it with SrcOut, which keeps the tile only where the
-            // glyph is not. Offscreen only while lit, so an unlit glyph costs
-            // no extra layer.
+            // glyph is not. Turning on and off, that picture and the plain
+            // glyph change places. A layer of its own only while there is any
+            // tile, so an unlit glyph costs nothing.
             .then(
-                if (highlighted) {
-                    Modifier
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
+                if (cutOut) {
+                    Modifier.drawWithContent {
+                        val on = lit.value.coerceIn(0f, 1f)
+                        if (on < 1f) throughLayer((1f - on) * restAlpha) { drawContent() }
+                        if (on > 0f) throughLayer(on) {
                             drawContent()
                             val side = BOTTOM_ACTIVE_TILE_SIZE.toPx()
                             val corner = BOTTOM_ACTIVE_TILE_CORNER.toPx()
@@ -1716,28 +1754,16 @@ private fun BottomGlyph(
                                 blendMode = BlendMode.SrcOut,
                             )
                         }
+                    }
                 } else {
                     Modifier
                 },
-            )
-            .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onLongClick = onLongClick?.let { hold -> { haptics.play(Haptic.Expand); hold() } },
-            ) {
-                val now = uptimeMillis()
-                if (now - lastTap.longValue >= tapWindowMs) {
-                    lastTap.longValue = now
-                    haptics.play(haptic)
-                    onClick()
-                }
-            }
-            .semantics { this.contentDescription = contentDescription },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         // Not while lit: the tile's cut-out needs the glyph drawn plainly in the
         // layer above, which is blended as a whole.
-        val tintColor = tint ?: if (highlighted) ink else ink.copy(alpha = alphas.tertiary)
+        val tintColor = tint ?: if (cutOut) ink else ink.copy(alpha = alphas.tertiary)
         if (icon != null) {
             Icon(
                 painter = icon.painter(),
@@ -2444,4 +2470,15 @@ private fun codecLabel(mimeType: String?): String? = when {
     mimeType.endsWith("flac") -> "FLAC"
     mimeType.endsWith("alac") -> "ALAC"
     else -> mimeType.substringAfter('/').uppercase(Locale.ROOT)
+}
+
+/** Draws [content] as one picture at [strength]. */
+private inline fun androidx.compose.ui.graphics.drawscope.ContentDrawScope.throughLayer(strength: Float, content: () -> Unit) {
+    val canvas = drawContext.canvas
+    canvas.saveLayer(
+        androidx.compose.ui.geometry.Rect(Offset.Zero, size),
+        androidx.compose.ui.graphics.Paint().apply { alpha = strength },
+    )
+    content()
+    canvas.restore()
 }

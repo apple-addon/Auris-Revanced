@@ -1,16 +1,9 @@
 package com.music.bitchord.ui.player
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
+import com.music.bitchord.ui.motion.letsTouchesThrough
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -30,36 +22,27 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.draw.drawBehind
+import com.music.bitchord.ui.motion.drawerDrag
+import com.music.bitchord.ui.motion.drawerPlace
 import com.music.bitchord.ui.components.liveMenuFrost
 import com.music.bitchord.ui.utils.containSheetGestures
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
-import kotlin.math.roundToInt
 
 internal val DRAWER_SHAPE = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
 
@@ -78,13 +61,6 @@ internal val DRAWER_SHAPE = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
 internal val DRAWER_MAX_WIDTH = 640.dp
 internal val ROW_SHAPE = RoundedCornerShape(16.dp)
 internal val SCRIM_COLOR = Color.Black.copy(alpha = 0.5f)
-
-/**
- * How much of its own height the drawer has to be dragged before letting go
- * dismisses it rather than springing back. A quarter is enough to be a decision
- * and little enough that a flick reads as one.
- */
-private const val DISMISS_DRAG_FRACTION = 0.25f
 
 /**
  * The bottom-edge drawer shell every player sheet in this package puts up —
@@ -120,23 +96,11 @@ fun PlayerDrawer(
 ) {
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
 
-    // How far the drawer has been dragged down, in pixels. Released, it either
-    // springs back or goes — see [DISMISS_DRAG_FRACTION].
-    var drag by remember { mutableFloatStateOf(0f) }
-    var height by remember { mutableIntStateOf(0) }
-    val offset by animateFloatAsState(
-        targetValue = drag,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "playerDrawerOffset",
-    )
-    // Fades with the drawer rather than staying at full strength under a sheet
-    // halfway off the screen, which is what makes the drag feel connected.
-    val scrimAlpha = if (height > 0) (1f - offset / height).coerceIn(0f, 1f) else 1f
-
-    // Flipped on the first composition so the drawer travels up from the edge
-    // instead of appearing over the player fully formed.
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
+    // One position for the finger, the spring and the shade, read only where
+    // they are drawn: dragging recomposes nothing. It slides out as well as in;
+    // see [KeepWhileLeaving], which keeps it up until it has.
+    val motion = com.music.bitchord.ui.motion.rememberDrawerMotion()
+    val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
 
     // The drawer's rows scroll, and that scroll takes the finger before the
     // drag detector below ever sees it. So a pull down past the top of the
@@ -149,50 +113,14 @@ fun PlayerDrawer(
     // Where it is not, the connection is left off entirely and the drawer
     // answers to its own drag alone, because a scroll leftover means something
     // else there and must not be read as a pull.
-    val dismissOnRelease: () -> Unit = {
-        if (height > 0 && drag > height * DISMISS_DRAG_FRACTION) onDismiss() else drag = 0f
-    }
-    val drawerScroll = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (drag <= 0f || available.y >= 0f) return Offset.Zero
-                val used = available.y.coerceAtLeast(-drag)
-                drag += used
-                return Offset(0f, used)
-            }
-
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (source == NestedScrollSource.UserInput && available.y > 0f) drag += available.y
-                // Upward leftover is taken only as far as the drawer has already
-                // been dragged. Returning all of it would hand the player sheet
-                // — the very thing this connection is here to keep clear — the
-                // gesture meant to undo the drag, and the drawer would have no
-                // way back to where it started, because a list resting on its
-                // top consumes nothing and so never produces a pre-scroll to
-                // give back.
-                if (drag > 0f && available.y < 0f) {
-                    val used = available.y.coerceAtLeast(-drag)
-                    drag += used
-                    return Offset(0f, used)
-                }
-                return available
-            }
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                if (drag <= 0f) return Velocity.Zero
-                dismissOnRelease()
-                return available
-            }
-
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity) = available
-        }
-    }
+    val drawerScroll = com.music.bitchord.ui.motion.rememberDrawerScroll(motion) { dismiss() }
 
     Box(
         modifier = modifier
             .fillMaxSize()
+            .letsTouchesThrough { motion.gone }
             .containSheetGestures()
-            .background(SCRIM_COLOR.copy(alpha = SCRIM_COLOR.alpha * scrimAlpha))
+            .drawBehind { drawRect(SCRIM_COLOR, alpha = motion.shown()) }
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -200,11 +128,6 @@ fun PlayerDrawer(
             ),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        AnimatedVisibility(
-            visible = shown,
-            enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
-            exit = slideOutVertically(tween(180)) { it },
-        ) {
         Column(
             modifier = Modifier
                 // Capped so a phone full of rows scrolls inside the drawer
@@ -215,8 +138,7 @@ fun PlayerDrawer(
                 // own BottomCenter alignment once it is narrower.
                 .widthIn(max = DRAWER_MAX_WIDTH)
                 .fillMaxWidth()
-                .onSizeChanged { height = it.height }
-                .offset { IntOffset(0, offset.roundToInt()) }
+                .drawerPlace(motion)
                 .clip(DRAWER_SHAPE)
                 .then(
                     if (reduceDynamicBlur) {
@@ -239,14 +161,7 @@ fun PlayerDrawer(
                 // Upward drag is clamped to zero rather than followed: there is
                 // nothing above the drawer to reveal.
                 .then(if (drawerFollowsListScroll) Modifier.nestedScroll(drawerScroll) else Modifier)
-                .pointerInput(height) {
-                    detectVerticalDragGestures(
-                        onDragEnd = dismissOnRelease,
-                        onDragCancel = { drag = 0f },
-                    ) { _, delta ->
-                        drag = (drag + delta).coerceAtLeast(0f)
-                    }
-                }
+                .drawerDrag(motion) { dismiss() }
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
                 .padding(top = 10.dp, bottom = 20.dp)
@@ -274,7 +189,6 @@ fun PlayerDrawer(
                     .padding(start = 4.dp, bottom = titleGap),
             )
             content()
-        }
         }
     }
 }

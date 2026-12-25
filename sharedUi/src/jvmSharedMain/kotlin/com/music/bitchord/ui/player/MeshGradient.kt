@@ -7,6 +7,7 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -46,6 +47,8 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
+private const val MESH_COMES_MS = 220
+
 private val FallbackColors = listOf(
     Color(0xFF3A1C71),
     Color(0xFFD76D77),
@@ -55,7 +58,11 @@ private val FallbackColors = listOf(
 
 /** The four mesh colours, wrapped so the backdrop can skip recomposition. */
 @Immutable
-data class MeshPalette(val colors: List<Color>)
+data class MeshPalette(
+    val colors: List<Color>,
+    /** The app's own colours, for as long as the picture's have not been read. A still mesh does not show them. */
+    val standIn: Boolean = false,
+)
 
 /**
  * The Apple Music "Now Playing" backdrop: four luminous colour blobs sampled
@@ -145,6 +152,14 @@ fun MeshGradientBackground(
         }
     }
 
+    // A still mesh comes up once its picture's colours are read. It used to stand there in the app's own
+    // purple and jump to the picture's colours from one frame to the next (Replay, 2026-12-24).
+    val shown = animateFloatAsState(
+        if (palette.standIn && !animated) 0f else 1f,
+        if (decorativeMotion) tween(MESH_COMES_MS) else snap(),
+        label = "meshComes",
+    )
+
     // Scale up slightly so the blur's clamped edges never show, then blur the
     // whole layer (RenderEffect, API 31+; a no-op below — the radial falloff
     // already reads soft there).
@@ -166,6 +181,7 @@ fun MeshGradientBackground(
             .graphicsLayer {
                 scaleX = 1.3f
                 scaleY = 1.3f
+                alpha = shown.value
             }
             .background(baseColor)
             .blur(blurRadius),
@@ -212,6 +228,11 @@ fun MeshGradientBackground(
     }
 }
 
+/** Palettes already read, by URL; main thread only. */
+private val readPalettes = object : LinkedHashMap<String?, MeshPalette>(0, 0.75f, true) {
+    override fun removeEldestEntry(eldest: Map.Entry<String?, MeshPalette>) = size > 40
+}
+
 /**
  * Loads the artwork with Coil (software bitmap, thumbnail-sized) and pulls a
  * 4-colour palette out of it. Recomputes when [imageUrl] changes.
@@ -224,17 +245,23 @@ fun MeshGradientBackground(
 @Composable
 fun rememberArtworkColors(imageUrl: String?, canvasFrame: ImageBitmap? = null): MeshPalette {
     val context = LocalPlatformContext.current
-    var palette by remember(imageUrl) { mutableStateOf(MeshPalette(FallbackColors)) }
+    var palette by remember(imageUrl) {
+        mutableStateOf(readPalettes[imageUrl] ?: MeshPalette(FallbackColors, standIn = imageUrl != null))
+    }
 
     LaunchedEffect(imageUrl) {
-        if (imageUrl == null) return@LaunchedEffect
+        if (imageUrl == null || imageUrl in readPalettes) return@LaunchedEffect
         val request = ImageRequest.Builder(context)
             .data(imageUrl)
             .size(128) // palette quality is fine at thumbnail size, and it's fast
             .forPixelAccess() // Palette needs pixel access
             .build()
         val result = SingletonImageLoader.get(context).execute(request)
-        val bitmap = (result as? SuccessResult)?.image?.toImageBitmap() ?: return@LaunchedEffect
+        val bitmap = (result as? SuccessResult)?.image?.toImageBitmap() ?: run {
+            // No picture to read: then the app's own colours it is.
+            if (palette.standIn) palette = MeshPalette(FallbackColors)
+            return@LaunchedEffect
+        }
         // Off the main thread, like the frame path below.
         //
         // The swatch pass reads every pixel of the artwork and sorts the
@@ -243,7 +270,7 @@ fun rememberArtworkColors(imageUrl: String?, canvasFrame: ImageBitmap? = null): 
         // screen that loads a cover, and the cover's palette is the first
         // thing it wants.
         val colors = withContext(Dispatchers.Default) { paletteOf(bitmap) }
-        palette = MeshPalette(colors)
+        palette = MeshPalette(colors).also { readPalettes[imageUrl] = it }
     }
 
     LaunchedEffect(canvasFrame) {

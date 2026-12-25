@@ -1,6 +1,9 @@
 package com.music.bitchord.ui.player
 
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
@@ -98,9 +101,15 @@ internal fun PortraitCredits(
             // later pass can make it outgoing.
             val payloads = remember { CreditsPayloads() }
             SideEffect { payloads.record(creditsKey) }
-            Crossfade(
+            //
+            // The old words go before the new ones come: laid over each
+            // other, two titles could be read as neither.
+            AnimatedContent(
                 targetState = creditsKey,
-                animationSpec = tween(durationMillis = 300),
+                transitionSpec = {
+                    (fadeIn(tween(CREDITS_COME_MS, delayMillis = CREDITS_GO_MS)) togetherWith fadeOut(tween(CREDITS_GO_MS)))
+                        .using(null)
+                },
                 label = "playerCredits",
             ) { key ->
                 val drawn = payloads.shown(key, current = creditsKey)
@@ -282,3 +291,6 @@ internal class CreditsPayloads(private val capacity: Int = 8) {
     fun shown(key: CreditsKey, current: CreditsKey): CreditsKey =
         if (key == current) current else latest[key] ?: key
 }
+
+private const val CREDITS_GO_MS = 100
+private const val CREDITS_COME_MS = 200

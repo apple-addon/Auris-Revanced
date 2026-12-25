@@ -64,6 +64,9 @@ object GlassTintTokens {
     const val BaseSurfaceOpacityDark = 0.60f
     const val BaseSurfaceOpacityLight = 0.40f // spec default
 
+    /** The same surface with "Reduce dynamic blur" on: the page behind it is sharp there and would be read through it. */
+    const val SolidSurfaceOpacity = 0.94f
+
 
 
 

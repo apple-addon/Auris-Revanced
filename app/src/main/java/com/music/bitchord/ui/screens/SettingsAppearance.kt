@@ -1,5 +1,18 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.rounded.UnfoldMore
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import com.music.bitchord.data.settings.BottomBarLook
+import com.music.bitchord.data.settings.BottomBarTone
+import androidx.compose.material.icons.rounded.Contrast
+import com.music.bitchord.ui.components.AnchoredMenu
+import com.music.bitchord.ui.components.MenuAnchor
+import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -7,11 +20,9 @@ import androidx.compose.material.icons.rounded.BlurOff
 import androidx.compose.material.icons.rounded.Brightness4
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.MotionPhotosOff
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Vibration
-import androidx.compose.material.icons.rounded.ViewWeek
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -36,6 +47,8 @@ internal fun AppearanceSettings(
     sheets: SettingsSheets,
 ) {
     val liquidGlassHaptics by AppSettings.liquidGlassHaptics.collectAsStateWithLifecycle()
+    val bottomBarLook by AppSettings.bottomBarLook.collectAsStateWithLifecycle()
+    val bottomBarTone by AppSettings.bottomBarTone.collectAsStateWithLifecycle()
     val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectAsStateWithLifecycle()
     val motionMode by AppSettings.motionMode.collectAsStateWithLifecycle()
     val effectiveMotionMode by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
@@ -136,6 +149,58 @@ internal fun AppearanceSettings(
                 )
             }
         }
+        if (liquidGlassSupported) {
+            val barTitle = stringResource(R.string.bottom_bar_look)
+            val looks = BottomBarLook.entries.map { look -> look to stringResource(look.title) }
+            row(
+                barTitle, "glass", "classic", "old", "navigation", "mini player", "crystal", "water drop", "liquid drop", "lens",
+                "selected tab",
+            ) {
+                MenuAnchor(
+                    options = looks.map { (look, name) ->
+                        AnchoredMenu.Option(name, selected = look == bottomBarLook) { AppSettings.setBottomBarLook(look) }
+                    },
+                ) { open ->
+                    SettingsRow(
+                        icon = Icons.Rounded.BlurOn,
+                        title = barTitle,
+                        subtitle = stringResource(R.string.bottom_bar_look_subtitle),
+                        enabled = liquidGlass,
+                        onClick = open,
+                        trailing = {
+                            Text(
+                                text = stringResource(bottomBarLook.title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Icon(
+                                Icons.Rounded.UnfoldMore,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        },
+                    )
+                }
+            }
+        }
+        // Not part of the menu above: it goes with every look in it, and with the solid bars too.
+        val toneTitle = stringResource(R.string.bottom_bar_tone)
+        row(toneTitle, "bottom bar", "mini player", "black", "silver", "white", "grey", "matte", "color", "navigation") {
+            SettingsRow(
+                icon = Icons.Rounded.Contrast,
+                title = toneTitle,
+                subtitle = stringResource(R.string.bottom_bar_tone_subtitle),
+            )
+            SegmentedControl(
+                options = BottomBarTone.entries.map { stringResource(it.title) },
+                selectedIndex = bottomBarTone.ordinal,
+                onSelect = { AppSettings.setBottomBarTone(BottomBarTone.entries[it]) },
+                modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+            )
+        }
         val hapticsTitle = stringResource(R.string.liquid_glass_haptics)
         row(hapticsTitle, "haptics", "glass", "vibrate") {
             SettingsRow(
@@ -225,6 +290,16 @@ internal fun AppearanceSettings(
     }
 }
 
+/** The last group of the Appearance page, under Performance and Language, on the user's word. */
+@Composable
+internal fun AppIconSettings(search: SettingsSearch) {
+    SearchableSettingsGroup(search, SettingsCategory.APPEARANCE, header = "App icon") {
+        row(stringResource(R.string.app_icon), "icon", "launcher", "home screen", "logo", "picture", "black", "red", "white") {
+            AppIconPicker(Modifier.padding(horizontal = 8.dp, vertical = 10.dp))
+        }
+    }
+}
+
 @Composable
 private fun ThemeMode.localizedLabel(): String = stringResource(
     when (this) {
@@ -233,3 +308,18 @@ private fun ThemeMode.localizedLabel(): String = stringResource(
         ThemeMode.DARK -> R.string.dark
     },
 )
+
+private val BottomBarLook.title: Int
+    get() = when (this) {
+        BottomBarLook.CRYSTAL -> R.string.bottom_bar_crystal
+        BottomBarLook.DROP -> R.string.bottom_bar_drop
+        BottomBarLook.LIQUID -> R.string.bottom_bar_liquid
+        BottomBarLook.CLASSIC -> R.string.bottom_bar_classic
+    }
+
+private val BottomBarTone.title: Int
+    get() = when (this) {
+        BottomBarTone.AUTO -> R.string.crossfade_automatic
+        BottomBarTone.BLACK -> R.string.bottom_bar_tone_black
+        BottomBarTone.SILVER -> R.string.bottom_bar_tone_silver
+    }

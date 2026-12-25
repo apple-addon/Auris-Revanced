@@ -58,6 +58,9 @@ private object Landed : kotlinx.coroutines.CancellationException("landed") {
 /** How long the panel takes to fade off the bar once a close has landed. */
 private const val HANDOVER_FADE_MS = 180
 
+/** How far down a Back swipe takes the open player before it is let go, as a share of its travel. */
+private const val BACK_PREVIEW = 0.1f
+
 /** How long a panel waits to be laid out before an open starts regardless. */
 private const val LAYOUT_WAIT_MS = 300L
 
@@ -121,6 +124,12 @@ class PlayerSheetMotion(
 
     private var settle: Job? = null
 
+    /** How fast the running slide moves, in pixels a second, for whatever turns it round. */
+    private var speed = 0f
+
+    /** The close has reached the bar and is fading off it: too late to catch. */
+    private var landed = false
+
     /**
      * Whether the player is already on its way down. A second close — back
      * pressed twice, say — restarted the slide from a standstill where it
@@ -146,18 +155,18 @@ class PlayerSheetMotion(
         if (shown()) {
             // Tapped while still on its way down: back up from where it is.
             if (closing && holding) {
-                settle?.cancel()
+                val turning = takeSpeed()
                 reopening()
                 val from = held
                 settle = scope.launch {
-                    slide(from = from, to = 0f)
+                    slide(from = from, to = 0f, velocity = turning)
                     held = Float.NaN
                     GlassMotion.sheet.settled()
                 }
             }
             return
         }
-        settle?.cancel()
+        takeSpeed()
         closing = false
         com.music.bitchord.data.TransitionLog.open { "player opens" }
         // The page may scroll or fold while the panel travels. One open/close
@@ -187,6 +196,15 @@ class PlayerSheetMotion(
     /** A close caught before it finished: the player is staying up after all. */
     private fun reopening() {
         closing = false
+        landed = false
+    }
+
+    /** Stops the running slide and says how fast it was going, so the next one can carry on from there. */
+    private fun takeSpeed(): Float {
+        val was = if (settle?.isActive == true) speed else 0f
+        settle?.cancel()
+        speed = 0f
+        return was
     }
 
     /** Whatever asked for the player to go — back, a page opened from it — this is how it goes. */
@@ -194,7 +212,8 @@ class PlayerSheetMotion(
         if (!shown() || closing) return
         com.music.bitchord.data.TransitionLog.open { "player closes" }
         closing = true
-        settle?.cancel()
+        val turning = takeSpeed()
+        backPreview = false
         dismissPull = false
         dock.beginPanelTravel()
         val from = position().takeUnless { it.isNaN() } ?: run {
@@ -205,10 +224,45 @@ class PlayerSheetMotion(
         // The slide stamps per frame; this covers the handoff into it.
         GlassMotion.sheet.moved()
         settle = scope.launch {
-            slide(from = from, to = travel(), settledPx = CLOSE_SETTLED_PX, landPx = CLOSE_LANDED_PX)
+            slide(
+                from = from,
+                to = travel(),
+                velocity = turning,
+                settledPx = CLOSE_SETTLED_PX,
+                landPx = CLOSE_LANDED_PX,
+            )
             handOver()
         }
     }
+
+    /** Whether a Back swipe is holding the open player a little way down. */
+    private var backPreview = false
+
+    /** The Back swipe as it moves: the open player gives way a little under it. [close] goes on from there. */
+    fun previewBack(progress: Float) {
+        if (!shown() || closing || dismissPull) return
+        if (!backPreview) {
+            // Still on its way somewhere: let it arrive, and leave the Back itself to close().
+            if (holding) return
+            backPreview = true
+        }
+        held = travel() * BACK_PREVIEW * progress.coerceIn(0f, 1f)
+        GlassMotion.sheet.moved()
+    }
+
+    /** The Back swipe was let go of early: up again. */
+    fun cancelBackPreview() {
+        if (!backPreview) return
+        backPreview = false
+        val from = held
+        takeSpeed()
+        settle = scope.launch {
+            slide(from = from, to = 0f)
+            held = Float.NaN
+            GlassMotion.sheet.settled()
+        }
+    }
+
     override fun drag(delta: Float) {
         if (!holding) {
             // Only upwards starts one, and only from a closed player: a
@@ -223,7 +277,7 @@ class PlayerSheetMotion(
             pullStartNanos = System.nanoTime()
             setShown(true)
         }
-        settle?.cancel()
+        takeSpeed()
         held = (held + delta).coerceIn(0f, travel())
         // Every finger movement is motion, stamped as it happens — the
         // glass holds its capture from the first pixel of the pull until
@@ -262,7 +316,7 @@ class PlayerSheetMotion(
                 to = if (open) 0f else travel,
                 velocity = speed,
                 settledPx = if (open) SLIDE_SETTLED_PX else CLOSE_SETTLED_PX,
-                landPx = if (open) 0f else CLOSE_LANDED_PX,
+                landPx = if (open) SLIDE_SETTLED_PX else CLOSE_LANDED_PX,
             )
             if (open) {
                 held = Float.NaN
@@ -286,10 +340,14 @@ class PlayerSheetMotion(
      * has to hand the rest on. Only a downward pull starts one.
      */
     fun pullBy(delta: Float): Float {
-        if (!shown() || closing) return 0f
+        // On its way down it can be caught, either way, until it has reached the bar.
+        val caught = closing && holding && !landed
+        if (!shown() || (closing && !caught)) return 0f
         if (!dismissPull) {
-            if (delta <= 0f) return 0f
-            settle?.cancel()
+            if (delta <= 0f && !caught) return 0f
+            takeSpeed()
+            if (caught) reopening()
+            backPreview = false
             dismissPull = true
             if (!holding) held = 0f
             pullStartAt = held
@@ -311,6 +369,9 @@ class PlayerSheetMotion(
     /** From the host, once the panel has left composition. */
     fun onSheetGone() {
         closing = false
+        landed = false
+        backPreview = false
+        speed = 0f
         dismissPull = false
         settle?.cancel()
         held = Float.NaN
@@ -330,8 +391,8 @@ class PlayerSheetMotion(
         to: Float,
         velocity: Float = 0f,
         settledPx: Float = SLIDE_SETTLED_PX,
-        /** Within this of [to], set the panel down and stop; 0 runs the spring out. */
-        landPx: Float = 0f,
+        /** Within this of [to], set the panel down and stop. */
+        landPx: Float = settledPx,
     ) {
         val travel = travel()
         if (landPx > 0f && abs(to - from) <= landPx) {
@@ -343,12 +404,16 @@ class PlayerSheetMotion(
             initialValue = from,
             targetValue = to,
             initialVelocity = velocity,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = SLIDE_STIFFNESS,
-                visibilityThreshold = settledPx,
+            // A slow frame holds the panel back instead of making it leap.
+            animationSpec = com.music.bitchord.ui.motion.frameSafe(
+                spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = SLIDE_STIFFNESS,
+                    visibilityThreshold = settledPx,
+                ),
             ),
-        ) { value, _ ->
+        ) { value, velocity ->
+            speed = velocity
             // Critically damped never bounces from rest, but thrown hard
             // enough at its target it can pass it once: never past open or
             // past the bar.
@@ -362,9 +427,10 @@ class PlayerSheetMotion(
                 throw Landed
             }
         }
-        } catch (landed: Landed) {
+        } catch (arrived: Landed) {
             // Set down: the caller hands over.
         }
+        speed = 0f
     }
 
     /**
@@ -377,6 +443,7 @@ class PlayerSheetMotion(
      * panel, and the panel then fades off it.
      */
     private suspend fun handOver() {
+        landed = true
         GlassMotion.sheet.settled()
         dock.releasePanel()
         try {

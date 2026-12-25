@@ -9,6 +9,8 @@
  */
 package com.music.bitchord.ui.components.backdrop.highlight
 
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Paint
@@ -30,9 +32,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.util.fastCoerceAtMost
 import com.music.bitchord.ui.components.backdrop.RuntimeShaderCacheImpl
 import com.music.bitchord.ui.components.backdrop.internal.ShapeProvider
-import com.music.bitchord.ui.components.backdrop.internal.blur
+import com.music.bitchord.ui.components.backdrop.internal.blurSigma
 import com.music.bitchord.ui.components.backdrop.internal.clipOutline
 import com.music.bitchord.ui.components.backdrop.internal.setRuntimeShader
+import com.music.bitchord.ui.components.backdrop.internal.softLines
 import com.music.bitchord.ui.components.backdrop.isRuntimeShaderSupported
 import kotlin.math.ceil
 
@@ -86,6 +89,8 @@ internal class HighlightNode(
     private val paint =
         Paint().apply {
             style = PaintingStyle.Stroke
+            // The lines of a soft edge add up, see [softLines].
+            blendMode = BlendMode.Plus
         }
     private var clipPath: Path? = null
 
@@ -136,12 +141,21 @@ internal class HighlightNode(
                 outline != recordedOutline || density.density != recordedDensity
             ) {
                 configurePaint(highlight)
+                val color = highlight.style.color
+                val lines = softLines(
+                    halfWidth = ceil(highlight.width.toPx().fastCoerceAtMost(size.minDimension / 2f)),
+                    sigma = blurSigma(highlight.blurRadius.toPx()),
+                )
                 highlightLayer.record(safeSize) {
                     translate(1f, 1f) {
                         val canvas = drawContext.canvas
                         canvas.save()
                         canvas.clipOutline(outline, clipPath)
-                        canvas.drawOutline(outline, paint)
+                        for (line in lines) {
+                            paint.strokeWidth = line.halfWidth * 2f
+                            paint.color = color.copy(alpha = color.alpha * line.weight)
+                            canvas.drawOutline(outline, paint)
+                        }
                         canvas.restore()
                     }
                 }
@@ -159,7 +173,10 @@ internal class HighlightNode(
 
     override fun onAttach() {
         val graphicsContext = requireGraphicsContext()
-        highlightLayer = graphicsContext.createGraphicsLayer()
+        highlightLayer = graphicsContext.createGraphicsLayer().apply {
+            // Its lines add up among themselves, not on the page.
+            compositingStrategy = CompositingStrategy.Offscreen
+        }
     }
 
     override fun onDetach() {
@@ -178,9 +195,6 @@ internal class HighlightNode(
     }
 
     private fun DrawScope.configurePaint(highlight: Highlight) {
-        paint.color = highlight.style.color
-        paint.strokeWidth = ceil(highlight.width.toPx().fastCoerceAtMost(size.minDimension / 2f)) * 2f
-        paint.blur(highlight.blurRadius.toPx())
         if (isRuntimeShaderSupported()) {
             val shader =
                 with(highlight.style) {

@@ -14,9 +14,7 @@ import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -27,10 +25,13 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.music.bitchord.ui.components.backdrop.internal.ShapeProvider
-import com.music.bitchord.ui.components.backdrop.internal.blur
+import com.music.bitchord.ui.components.backdrop.internal.ShadowPictures
+import com.music.bitchord.ui.components.backdrop.internal.blurSigma
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 internal class ShadowElement(
     val shapeProvider: ShapeProvider,
@@ -109,7 +110,12 @@ internal class ShadowNode(
             // Every re-record dirtied the layer, and HWUI re-rasterized it (blur mask
             // included) on each bar redraw -- scroll collapse, presses, colour fades.
             if (shadow != recordedShadow || shadowSize != recordedSize || outline != recordedOutline) {
-                configurePaint(shadow)
+                paint.color = shadow.color
+                val picture = ShadowPictures.of(size, blurSigma(radius)) {
+                    shapeProvider.shape.createOutline(it, layoutDirection, density)
+                }
+                val marginX = picture.margin * size.width / picture.shape.width
+                val marginY = picture.margin * size.height / picture.shape.height
                 shadowLayer.record(shadowSize) {
                     translate(radius * 2f + offsetX, radius * 2f + offsetY) {
                         val canvas = drawContext.canvas
@@ -121,7 +127,12 @@ internal class ShadowNode(
                         canvas.translate(-offsetX, -offsetY)
                         canvas.clipOutlineOut(outline)
                         canvas.translate(offsetX, offsetY)
-                        canvas.drawOutline(outline, paint)
+                        canvas.drawImageRect(
+                            image = picture.image,
+                            dstOffset = IntOffset((-marginX).roundToInt(), (-marginY).roundToInt()),
+                            dstSize = IntSize((size.width + 2f * marginX).roundToInt(), (size.height + 2f * marginY).roundToInt()),
+                            paint = paint,
+                        )
                         canvas.restore()
                     }
                 }
@@ -157,11 +168,6 @@ internal class ShadowNode(
         recordedShadow = null
         recordedSize = IntSize.Zero
         recordedOutline = null
-    }
-
-    private fun DrawScope.configurePaint(shadow: Shadow) {
-        paint.color = shadow.color
-        paint.blur(shadow.radius.toPx())
     }
 }
 

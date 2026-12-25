@@ -125,7 +125,6 @@ private class Flight(
     val fromCornerPx: Float,
     /** Where the page's sleeve is, once the page has answered. */
     var to: Rect? = null,
-    var toCornerPx: Float = 0f,
     var wash: Color = Color.Unspecified,
     var model: Any? = null,
     /** The card the picture leaves from or returns to; set last, because the layer waits on it. */
@@ -300,6 +299,7 @@ fun Modifier.artworkDeparture(
 ): Modifier {
     val cornerPx = with(LocalDensity.current) { corner.toPx() }
     val departure = remember(token) { Departure() }
+    val page = com.music.bitchord.ui.motion.LocalPageRest.current
     departure.model = model
     departure.cornerPx = cornerPx
     departure.destination = ArtworkFlight.destinations[token]
@@ -311,7 +311,7 @@ fun Modifier.artworkDeparture(
         .graphicsLayer { alpha = ArtworkFlight.departureAlpha(token) }
         // Measured whole rather than clipped: a card half off the edge of its
         // row still flies as itself.
-        .onGloballyPositioned { departure.bounds = it.inWindow() }
+        .onGloballyPositioned { departure.bounds = page?.inWindow(it) ?: it.inWindow() }
 }
 
 /**
@@ -337,6 +337,7 @@ fun Modifier.artworkArrival(
     val cornerPx = with(LocalDensity.current) { corner.toPx() }
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val lastBounds = remember { arrayOfNulls<Rect>(1) }
+    val page = com.music.bitchord.ui.motion.LocalPageRest.current
     // The page leaving is the return: this sleeve is disposed with it, and by
     // then the card it should fly back to is already composed behind the page
     // that is going away.
@@ -355,10 +356,11 @@ fun Modifier.artworkArrival(
         }
         .onGloballyPositioned { found ->
             coordinates[0] = found
-            lastBounds[0] = found.inWindow()
+            val rest = page?.inWindow(found) ?: found.inWindow()
+            lastBounds[0] = rest
             val current = ArtworkFlight.flight
             if (current != null && !current.returning && current.destination == destination) {
-                current.destinationRect = found.inWindow()
+                current.destinationRect = rest
                 current.destinationCornerPx = cornerPx
                 current.destinationWash = wash
             }

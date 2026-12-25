@@ -9,6 +9,7 @@
  */
 package com.music.bitchord.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerBasedShape
@@ -65,16 +66,6 @@ internal val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.10f)
 @Composable
 fun glassContentColor(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.Black else Color.White
-
-/**
- * Selected-tab indicator colour for a glass surface: the inverse of
- * [glassContentColor] rather than the same tint at lower alpha — white in
- * light theme, black in dark theme, so the pill reads as a shaded scrim
- * rather than as more of the same tint already on the glyph and label.
- */
-@Composable
-fun glassIndicatorColor(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.White else Color.Black
 
 /**
  * A lightweight visual match for liquid glass over a stable background.
@@ -157,7 +148,7 @@ fun Modifier.lightweightLiquidGlass(
  * freeze is enough on its own.
  */
 @Composable
-fun Modifier.liquidGlass(shape: CornerBasedShape): Modifier {
+fun Modifier.liquidGlass(shape: CornerBasedShape, deep: Boolean = false): Modifier {
     // The provider's flag is read here in composition and closed over, not
     // read inside the lambda: CompositionLocals belong to composition, and
     // the frozen lambda runs in the draw phase.
@@ -177,5 +168,17 @@ fun Modifier.liquidGlass(shape: CornerBasedShape): Modifier {
                 GlassMotion.nav.frozen() ||
                 appFrozen()
         },
+        deep = deep,
+        solid = AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value,
     )
+}
+
+/**
+ * The glass of the bottom bar, the mini player and the search circle. Everywhere but in "Classic" it is the deep
+ * glass a held tab used to show: the bar's own, its colours half as strong again (2026-12-24, user).
+ */
+@Composable
+internal fun Modifier.barGlass(shape: CornerBasedShape): Modifier {
+    val look by AppSettings.bottomBarLook.collectAsStateWithLifecycle()
+    return liquidGlass(shape, deep = look != com.music.bitchord.data.settings.BottomBarLook.CLASSIC).barSheen(shape)
 }

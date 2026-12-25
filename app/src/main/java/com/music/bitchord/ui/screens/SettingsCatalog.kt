@@ -172,8 +172,11 @@ object SettingsCatalog {
             "appearance.liquid_glass_intensity",
             "appearance.reduce_animation",
             "appearance.reduce_dynamic_blur",
+            "appearance.bottom_bar",
+            "appearance.bottom_bar_tone",
             "appearance.liquid_glass_haptics",
             "appearance.hide_status_bar",
+            "appearance.app_icon",
         ),
         SettingsCategory.PERFORMANCE to listOf(
             "performance.high_performance_mode",

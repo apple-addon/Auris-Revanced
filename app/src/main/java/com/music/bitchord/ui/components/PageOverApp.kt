@@ -24,8 +24,22 @@ internal class PageBack {
     }
     internal var onBack: () -> Unit = {}
 
+    /** The page is closing: a finger that comes down now is for the page beneath it. */
+    var leaving = false
+
     fun letGo() {
         callback.isEnabled = false
+    }
+}
+
+/** Holds the page, and lets new touches through to what lies beneath once it is on its way out. */
+internal class PageHolder(context: Context, private val leaving: () -> Boolean) : android.widget.FrameLayout(context) {
+    private var passing = false
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        // Decided as the finger comes down: a touch that began on the page stays with it.
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) passing = leaving()
+        return if (passing) false else super.dispatchTouchEvent(ev)
     }
 }
 
@@ -49,6 +63,7 @@ internal fun PageOverApp(back: PageBack, onBack: () -> Unit, content: @Composabl
     DisposableEffect(root) {
         if (root == null) return@DisposableEffect onDispose {}
         back.onBack = { latestBack() }
+        back.leaving = false
         // Before the page's own handlers, which are asked first for being later.
         dispatcher?.addCallback(back.callback)
         // What lies beneath is out of reach for a screen reader too, as it is under a window.
@@ -62,12 +77,13 @@ internal fun PageOverApp(back: PageBack, onBack: () -> Unit, content: @Composabl
             setParentCompositionContext(parent)
             setContent { latest() }
         }
-        root.addView(page, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val holder = PageHolder(view.context) { back.leaving }.apply { addView(page) }
+        root.addView(holder, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         beneath.forEach { (it, _) -> it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
         onDispose {
             back.callback.remove()
             beneath.forEach { (it, was) -> it.importantForAccessibility = was }
-            root.removeView(page)
+            root.removeView(holder)
         }
     }
 }

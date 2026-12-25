@@ -3,11 +3,6 @@ package com.music.bitchord.ui.screens
 import androidx.compose.ui.graphics.luminance
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -354,16 +349,12 @@ fun LocalMusicScreen(
         }
 
         // ── Content ──────────────────────────────────────────────────────────
+        val swapMode by com.music.bitchord.data.settings.AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
+        val swapTier = com.music.bitchord.ui.motion.LocalPageTier.current
         AnimatedContent(
             targetState = if (inDrillDown) "drill:$drillDownLabel" else "tab:$selectedTab",
             transitionSpec = {
-                if (targetState.startsWith("drill:")) {
-                    (slideInHorizontally { it } + fadeIn()) togetherWith
-                        (slideOutHorizontally { -it / 3 } + fadeOut())
-                } else {
-                    (slideInHorizontally { -it / 3 } + fadeIn()) togetherWith
-                        (slideOutHorizontally { it } + fadeOut())
-                }
+                com.music.bitchord.ui.motion.contentSwap(swapMode, swapTier)
             },
             label = "local_music_content",
             modifier = Modifier.fillMaxSize(),

@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -160,6 +162,49 @@ internal class PlayerCollapse(panels: PlayerPanelState, animated: State<Float>) 
 }
 
 /**
+ * How far one of the two panels has come up, for its pane to read in draw.
+ *
+ * The lyric sheet and the queue are the two most expensive things the player
+ * composes, so neither is shown before the sleeve is out of the way: the heavy
+ * frame lands while nothing moves, and the panel comes up on a short curve of
+ * its own. It leaves on a shorter one while the sleeve is already on its way
+ * back, and one goes as the other comes: cut off in a single frame, the words
+ * or the list were there and then not (2026-12-24).
+ */
+@Composable
+internal fun rememberPanelFades(lyrics: Boolean, queue: Boolean): PanelFades {
+    // Already up for a player opened onto a panel.
+    val fades = remember { PanelFades(lyrics, queue) }
+    LaunchedEffect(lyrics) { fades.move(fades.lyricsAt, lyrics, fades.queueAt) }
+    LaunchedEffect(queue) { fades.move(fades.queueAt, queue, fades.lyricsAt) }
+    return fades
+}
+
+@Stable
+internal class PanelFades(lyrics: Boolean, queue: Boolean) {
+    internal val lyricsAt = Animatable(if (lyrics) 1f else 0f)
+    internal val queueAt = Animatable(if (queue) 1f else 0f)
+    val lyrics: () -> Float = { lyricsAt.value }
+    val queue: () -> Float = { queueAt.value }
+
+    internal suspend fun move(panel: Animatable<Float, *>, up: Boolean, other: Animatable<Float, *>) {
+        panel.animateTo(
+            if (up) 1f else 0f,
+            tween(
+                durationMillis = if (up) PANEL_COMES_MS else PANEL_GOES_MS,
+                // Two panes of text are not read through each other: this one waits for most of the other to go.
+                delayMillis = if (up && other.value > 0.5f) PANEL_WAITS_MS else 0,
+                easing = FastOutSlowInEasing,
+            ),
+        )
+    }
+}
+
+private const val PANEL_WAITS_MS = 70
+private const val PANEL_COMES_MS = 180
+private const val PANEL_GOES_MS = 100
+
+/**
  * The full lyrics panel of the portrait player, with its translation,
  * romanisation and Sing controls and the bar that shares a pick.
  *
@@ -184,6 +229,7 @@ internal fun BoxScope.PortraitLyricsPane(
     canPick: Boolean,
     lyricPicker: LyricsPicker,
 ) {
+    val gone by remember(fade) { derivedStateOf { fade() <= 0f } }
     LyricsTranslationMotion(
         trigger = lyricsTranslation.transition,
         reduceMotion = lyricsTranslation.reduceMotion,
@@ -194,7 +240,7 @@ internal fun BoxScope.PortraitLyricsPane(
             // Keep the prepared list measured but completely
             // outside hit-testing/drawing until it is needed.
             .offset {
-                if (visible) IntOffset.Zero else IntOffset(100_000, 0)
+                if (visible || !gone) IntOffset.Zero else IntOffset(100_000, 0)
             }
             // Arrives after the sleeve has finished collapsing
             // into the header rather than during — see
@@ -202,7 +248,7 @@ internal fun BoxScope.PortraitLyricsPane(
             // still mid-collapse doubled the same movement in
             // two places on screen at once, and composing them
             // there was what made the collapse stutter.
-            .graphicsLayer { alpha = if (visible) fade() else 0f },
+            .graphicsLayer { alpha = fade() },
     ) { particleProgress ->
         LyricsPanel(
             lines = lyrics.orEmpty(),
@@ -326,27 +372,24 @@ internal fun PortraitQueuePane(
     modes: QueueModes?,
     isPlaying: Boolean = true,
 ) {
+    val gone by remember(fade) { derivedStateOf { fade() <= 0f } }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .extendBelow(PANEL_HEADER_LIFT)
             .padding(top = HEADER_HEIGHT)
             .offset {
-                if (visible) IntOffset.Zero else IntOffset(100_000, 0)
+                if (visible || !gone) IntOffset.Zero else IntOffset(100_000, 0)
             }
             .graphicsLayer {
-                alpha = if (!visible) {
-                    0f
-                } else if (panels.queueDragging) {
-                    ((panels.queueSlide.floatValue - 0.45f) / 0.55f).coerceIn(0f, 1f)
-                } else {
-                    fade()
+                val pulled = ((panels.queueSlide.floatValue - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                alpha = when {
+                    panels.queueDragging -> pulled
+                    visible -> fade()
+                    // On its way out: from where the finger left it.
+                    else -> fade() * pulled
                 }
-                translationY = if (visible) {
-                    (1f - panels.queueSlide.floatValue) * 26.dp.toPx()
-                } else {
-                    0f
-                }
+                translationY = (1f - panels.queueSlide.floatValue) * 26.dp.toPx()
             }
             // The fade above draws on a layer as wide as the pane, and the
             // playing row's band reaches past the pane to the screen edges:

@@ -15,7 +15,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import com.music.bitchord.MainActivity
+import com.music.bitchord.AppActivity
 import com.music.bitchord.R
 import com.music.bitchord.auth.AppAuth
 import kotlinx.coroutines.CoroutineScope
@@ -84,7 +84,7 @@ internal object PlanReminder {
         val open = PendingIntent.getActivity(
             context,
             NOTICE,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(context, AppActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         manager.notify(

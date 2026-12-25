@@ -43,7 +43,6 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.io.IOException
 import java.security.MessageDigest
-import java.util.Base64
 import java.util.Locale
 
 /**

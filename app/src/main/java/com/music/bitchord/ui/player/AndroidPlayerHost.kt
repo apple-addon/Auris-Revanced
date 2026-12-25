@@ -430,7 +430,7 @@ private class CastAwareVolume(
  * attached the app's own level stands instead; see
  * [ListenerVolumePolicy.systemReadIsPinned].
  */
-private class MusicStreamVolume(private val context: Context) : SystemVolume {
+internal class MusicStreamVolume(private val context: Context) : SystemVolume {
     private val manager = context.getSystemService(AudioManager::class.java)
     private val _level = MutableStateFlow(initialLevel())
     override val level: StateFlow<Float> = _level.asStateFlow()
@@ -476,21 +476,25 @@ private class MusicStreamVolume(private val context: Context) : SystemVolume {
             val level = AppSettings.playerVolume.value
             manager?.setStreamVolume(
                 AudioManager.STREAM_MUSIC,
-                (level * max()).roundToInt(),
+                ListenerVolumePolicy.stepOf(level, max()),
                 0,
             )
             return level
         }
-        AppSettings.setPlayerVolume(system)
-        return system
+        return adopt(system)
     }
+
+    /** Takes the phone's reading, which leaves a level that is on its step alone. */
+    private fun adopt(system: Float): Float =
+        ListenerVolumePolicy.levelAfterReading(system, max(), AppSettings.playerVolume.value)
+            .also(AppSettings::setPlayerVolume)
 
     override fun set(level: Float) {
         val target = level.coerceIn(0f, 1f)
         // The audio path reads this: with the mixer bypassed the system
         // volume cuts nothing, and the app has to cut the sound itself.
         AppSettings.setPlayerVolume(target)
-        manager?.setStreamVolume(AudioManager.STREAM_MUSIC, (target * max()).roundToInt(), 0)
+        manager?.setStreamVolume(AudioManager.STREAM_MUSIC, ListenerVolumePolicy.stepOf(target, max()), 0)
         // Published here as well, because not every change to this level
         // comes from the system: the hardware keys are answered by the app
         // itself on a bit-perfect route — see [HardwareVolume] — and on a USB
@@ -521,7 +525,6 @@ private class MusicStreamVolume(private val context: Context) : SystemVolume {
             _level.value = AppSettings.playerVolume.value
             return
         }
-        AppSettings.setPlayerVolume(system)
-        _level.value = system
+        _level.value = adopt(system)
     }
 }

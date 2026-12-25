@@ -154,27 +154,12 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <activity
-            android:name=".MainActivity"
+            android:name=".AppActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.BitChord">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <!--
-                  What makes the system call this a music app. "Play music" from
-                  the assistant, Android Auto's media list and the OEM pickers
-                  that put up "Complete action using" all ask for
-                  MAIN/APP_MUSIC by name and list whoever answers — a launcher
-                  entry alone is not enough, which is why BitChord was missing
-                  from that dialog while every other player on the device was in
-                  it.
-                -->
-                <category android:name="android.intent.category.APP_MUSIC" />
-            </intent-filter>
-
             <!--
               The pre-Lollipop spelling of the same request. Deprecated, and
               still what some OEM shortcuts and headset "open music" buttons
@@ -326,6 +311,73 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!--
+          The app's entries on the home screen, one for each icon that can be
+          chosen (AppIcon.kt); exactly one is on. The first keeps the name the
+          window itself had before there was a choice, so an icon already
+          placed on somebody's home screen stays where it is after an update.
+
+          LAUNCHER opens the app from the home screen. APP_MUSIC is what makes
+          the system call this a music app: "Play music" from the assistant,
+          Android Auto's media list and the OEM pickers all ask for
+          MAIN/APP_MUSIC by name and list whoever answers.
+        -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_MUSIC" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconRedOnWhite"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_red_white"
+            android:roundIcon="@mipmap/ic_launcher_red_white"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_MUSIC" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconBlackOnWhite"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_black_white"
+            android:roundIcon="@mipmap/ic_launcher_black_white"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_MUSIC" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconWhiteOnBlack"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_white_black"
+            android:roundIcon="@mipmap/ic_launcher_white_black"
+            android:targetActivity=".AppActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_MUSIC" />
+            </intent-filter>
+        </activity-alias>
 
         <service
             android:name=".data.apple.PlanReminderJob"

@@ -44,6 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.draw.drawBehind
+import com.music.bitchord.ui.motion.popZoom
 import com.music.bitchord.R
 import com.music.bitchord.data.lyrics.TRANSLATION_LANGUAGES
 import com.music.bitchord.data.lyrics.translationLanguageName
@@ -103,10 +105,12 @@ fun TranslationLanguageDialog(
         }
     }
 
+    val pop = com.music.bitchord.ui.motion.rememberPopMotion()
+    val popTier = com.music.bitchord.ui.motion.LocalPageTier.current
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SCRIM_COLOR)
+            .drawBehind { drawRect(SCRIM_COLOR, alpha = 1f - pop.value) }
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -116,6 +120,7 @@ fun TranslationLanguageDialog(
     ) {
         Column(
             modifier = Modifier
+                .popZoom(popTier) { pop.value }
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(

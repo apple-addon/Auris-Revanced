@@ -50,6 +50,7 @@ internal val AUDIO_TEXTS: Map<String, Int> = hashMapOf(
     "Animated Cover in Mini Player" to R.string.sound_animated_cover_in_mini_player,
     "Theme & text" to R.string.sound_theme_and_text,
     "Motion & display" to R.string.sound_motion_and_display,
+    "App icon" to R.string.app_icon,
     "Graphics preset" to R.string.sound_graphics_preset,
     "Backup & restore" to R.string.sound_backup_and_restore,
     "Music on this phone" to R.string.sound_music_on_this_phone,

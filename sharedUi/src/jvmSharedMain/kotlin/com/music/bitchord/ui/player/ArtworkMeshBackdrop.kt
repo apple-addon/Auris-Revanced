@@ -177,7 +177,7 @@ private val fullBlurLock = Mutex()
  * alone, and a player opened just after its song started stood on black for as
  * long as the download took, 1.6 s in the user's recording (2026-12-23).
  */
-private suspend fun fullArtworkBlur(
+internal suspend fun fullArtworkBlur(
     context: coil3.PlatformContext,
     imageUrl: String,
     artPx: Int,

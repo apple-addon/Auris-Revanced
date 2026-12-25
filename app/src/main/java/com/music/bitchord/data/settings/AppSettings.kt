@@ -48,6 +48,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -211,6 +212,42 @@ enum class ThemeMode(val label: String) {
 
 /** The colour of switches, links and selected items in Apple's look: system blue, or Apple Music's red. */
 enum class AccentChoice { BLUE, RED }
+
+/**
+ * Appearance > Bottom bar, in the menu's order (2026-12-24, user). All but [CLASSIC] are deep glass with a piece of
+ * glass inside the bar round the open tab, which slides to the next one.
+ */
+enum class BottomBarLook {
+    /** Cut glass with a bright, bent rim. */
+    CRYSTAL,
+    /** A drop of water, the light in its foot, and the crystal's reflection on top. */
+    DROP,
+    /** The same drop without the reflection. */
+    LIQUID,
+    /** The bar as it was before: a flat patch that lifts out over the bar's edges on its way to another tab. */
+    CLASSIC,
+    ;
+
+    companion object {
+        /** "MATTE" was [CLASSIC]'s name while "Black matte" stood in this menu; black is a [BottomBarTone] now. */
+        fun of(stored: String?): BottomBarLook =
+            entries.firstOrNull { it.name == stored } ?: if (stored == "MATTE") CLASSIC else CRYSTAL
+    }
+}
+
+/** Appearance > Bar colour: whatever the [BottomBarLook], the bottom bar and the mini player are black or silver. */
+enum class BottomBarTone {
+    /** With the app's theme, and a shade of the page over a coloured one. */
+    AUTO,
+    BLACK,
+    /** The black bar with a soft white light all over it, a silvery grey; not a light bar (user, 2026-12-24). */
+    SILVER,
+    ;
+
+    companion object {
+        fun of(stored: String?): BottomBarTone = entries.firstOrNull { it.name == stored } ?: AUTO
+    }
+}
 
 /** Stable persisted ordering for each on-device music library. */
 enum class LocalMusicSort {
@@ -625,6 +662,12 @@ object AppSettings {
 
     /** Haptic buzz on every liquid-glass interaction (nav, toggles, sliders, menus). */
     val liquidGlassHaptics = MutableStateFlow(true)
+
+    /** The glass of the bottom bar and the mini player, and what stands round the chosen tab. */
+    val bottomBarLook = MutableStateFlow(BottomBarLook.CRYSTAL)
+
+    /** Whether those bars are black, silver, or go with the page. */
+    val bottomBarTone = MutableStateFlow(BottomBarTone.AUTO)
 
     /**
      * Hides the device status bar (clock, battery, notifications) while the
@@ -1610,6 +1653,8 @@ object AppSettings {
         // statement now. Leftover keys are ignored rather than migrated: there
         // is nothing for them to migrate *to*.
         liquidGlassHaptics.value = prefs.getBoolean(KEY_LIQUID_GLASS_HAPTICS, true)
+        bottomBarLook.value = BottomBarLook.of(prefs.getString(KEY_BOTTOM_BAR_LOOK, null))
+        bottomBarTone.value = BottomBarTone.of(prefs.getString(KEY_BOTTOM_BAR_TONE, null))
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
         themeMode.value = ThemeMode.of(prefs.getString(KEY_THEME, null))
@@ -2054,6 +2099,8 @@ object AppSettings {
         // offline so a working network always clears the banner.
         networkScope.launch {
             while (isActive) {
+                // Asleep while there is a network: this used to wake the phone every two seconds, always.
+                streamingAvailableFlow.first { !it }
                 delay(2_000)
                 if (!streamingAvailableFlow.value) refresh()
             }
@@ -2204,6 +2251,16 @@ object AppSettings {
     fun setSkipSilence(value: Boolean) {
         skipSilence.value = value
         prefs.edit().putBoolean(KEY_SKIP_SILENCE, value).apply()
+    }
+
+    fun setBottomBarLook(value: BottomBarLook) {
+        bottomBarLook.value = value
+        prefs.edit().putString(KEY_BOTTOM_BAR_LOOK, value.name).apply()
+    }
+
+    fun setBottomBarTone(value: BottomBarTone) {
+        bottomBarTone.value = value
+        prefs.edit().putString(KEY_BOTTOM_BAR_TONE, value.name).apply()
     }
 
     fun setLiquidGlassHaptics(value: Boolean) {
@@ -3026,11 +3083,6 @@ object AppSettings {
         prefs.edit().putInt(KEY_CONCURRENT_DOWNLOADS, clamped).apply()
     }
 
-    fun setPreferUsbDac(value: Boolean) {
-        preferUsbDac.value = value
-        prefs.edit().putBoolean(KEY_PREFER_USB_DAC, value).apply()
-    }
-
     fun setExportDownloads(value: Boolean) {
         exportDownloads.value = value
         prefs.edit().putBoolean(KEY_EXPORT_DOWNLOADS, value).apply()
@@ -3553,6 +3605,8 @@ object AppSettings {
     private const val KEY_PREFER_USB_DAC = "prefer_usb_dac"
     private const val KEY_PLAYER_VOLUME = "player_volume"
     private const val KEY_LIQUID_GLASS_HAPTICS = "liquid_glass_haptics"
+    private const val KEY_BOTTOM_BAR_LOOK = "bottom_bar_look"
+    private const val KEY_BOTTOM_BAR_TONE = "bottom_bar_tone"
     private const val KEY_HIDE_STATUS_BAR_IN_PLAYER = "hide_status_bar_in_player"
     /** Sticky: read back at every launch, written only by [setOfflineMode]. */
     private const val KEY_OFFLINE_MODE = "offline_mode"

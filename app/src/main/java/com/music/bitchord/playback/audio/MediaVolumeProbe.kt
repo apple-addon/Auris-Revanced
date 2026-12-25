@@ -25,6 +25,10 @@ object MediaVolumeProbe {
         return volume.coerceIn(0, max).toFloat() / max
     }
 
+    /** How many steps the media stream has; 0 if unknown. */
+    fun stepsOf(manager: AudioManager?): Int =
+        runCatching { manager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) }.getOrNull() ?: 0
+
     /**
      * Whether a USB audio output is attached.
      *

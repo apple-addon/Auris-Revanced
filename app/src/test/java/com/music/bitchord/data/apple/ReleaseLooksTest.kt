@@ -42,6 +42,18 @@ class ReleaseLooksTest {
     }
 
     @Test
+    fun `a library row that tells only a colour leaves the header open until the page answers`() {
+        val id = AppleSources.CPAGE_PREFIX + "pl.test3"
+        ReleaseLooks.remember(id, look(colour = "#112233"))
+        assertTrue(ReleaseLooks.headerUnknown(id))
+        ReleaseLooks.remember(id, look(colour = "#112233").copy(answered = true))
+        assertFalse(ReleaseLooks.headerUnknown(id))
+        // A row seen later does not take the answer back.
+        ReleaseLooks.remember(id, look(colour = "#445566"))
+        assertFalse(ReleaseLooks.headerUnknown(id))
+    }
+
+    @Test
     fun `a thinner card does not erase a fuller one`() {
         val id = AppleSources.CPAGE_PREFIX + "pl.test2"
         ReleaseLooks.remember(id, look(hero = "https://x/tall.jpg", editorial = true, colour = "#112233", tall = "https://x/t.m3u8"))

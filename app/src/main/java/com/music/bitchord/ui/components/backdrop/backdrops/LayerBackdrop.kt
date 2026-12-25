@@ -9,6 +9,7 @@
  */
 package com.music.bitchord.ui.components.backdrop.backdrops
 
+import com.music.bitchord.ui.motion.asDrawn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -97,7 +98,7 @@ class LayerBackdrop internal constructor(
             }
             val offset =
                 try {
-                    layerCoordinates.localPositionOf(coordinates)
+                    layerCoordinates.localPositionOf(coordinates).asDrawn()
                 } catch (_: Exception) {
                     // TODO: Account for outer transforms in this fallback calculation.
                     coordinates.positionInWindow() - layerCoordinates.positionInWindow()

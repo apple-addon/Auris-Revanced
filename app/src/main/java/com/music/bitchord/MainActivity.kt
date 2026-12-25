@@ -1,9 +1,19 @@
 package com.music.bitchord
 
+import androidx.compose.ui.graphics.luminance
+import com.music.bitchord.ui.motion.LocalPageTier
+import com.music.bitchord.ui.motion.PageShade
+import com.music.bitchord.ui.motion.PageZoom
+import com.music.bitchord.ui.motion.ignoresEarlyTaps
+import com.music.bitchord.ui.motion.landOn
+import com.music.bitchord.ui.motion.pagePlace
+import com.music.bitchord.ui.motion.pageStack
+import com.music.bitchord.ui.motion.pageZoom
+import com.music.bitchord.ui.motion.rememberPagePlace
+import com.music.bitchord.ui.motion.resolvePageTier
 import com.music.bitchord.ui.components.PageHold
 import com.music.bitchord.ui.components.held
 import com.music.bitchord.ui.components.holdOnTouch
-import androidx.compose.animation.core.animateFloat
 import com.music.bitchord.ui.screens.tvCatalogueShelves
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.res.vectorResource
@@ -34,15 +44,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -99,7 +102,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -176,6 +178,7 @@ import com.music.bitchord.ui.onboarding.SetupWizard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.music.bitchord.data.model.durationMillis
+import com.music.bitchord.data.settings.AppIcon
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.ArtworkFlightLayer
 import com.music.bitchord.ui.components.cancelArtworkFlight
@@ -315,8 +318,6 @@ import com.music.bitchord.ui.player.PlayerPlatform
 import com.music.bitchord.ui.player.PlayerSheetMotion
 import com.music.bitchord.ui.player.PlayerPanelHost
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.offset
 import com.music.bitchord.ui.components.MiniPlayerPull
@@ -345,7 +346,6 @@ import com.music.bitchord.ui.theme.BitChordTheme
 import com.music.bitchord.ui.theme.rememberArtworkPalette
 import com.music.bitchord.ui.theme.withAppleArtistPage
 import com.music.bitchord.ui.theme.withApplePageBackground
-import com.music.bitchord.ui.motion.AppMotion
 import com.music.bitchord.ui.motion.LocalDecorativeMotionEnabled
 import com.music.bitchord.ui.LocalPageAnimationActive
 import com.music.bitchord.ui.observeScrollActivity
@@ -402,7 +402,7 @@ internal fun shouldSkipAfterDislike(
 ): Boolean = previousStatus != LikeStatus.DISLIKE && targetVideoId == currentVideoId
 
 
-class MainActivity : AppCompatActivity() {
+open class MainActivity : AppCompatActivity() {
     /**
      * The volume keys, when the app is the thing holding the level.
      *
@@ -451,6 +451,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Recents shows the standard icon unless told otherwise. After the first frame: it is only a picture.
+        window.decorView.post { AppIcon.current(this).let { if (it != AppIcon.BLACK_RED) AppIcon.wear(this, it) } }
         com.music.bitchord.ui.components.leaveRemovedLanguage()
         com.music.bitchord.perf.TransitionTrace.follow(this)
         // Opening the app anew (not a rotation or theme change) counts as a
@@ -523,7 +525,14 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             LaunchedEffect(highPerformance, performanceRefreshRate, composeView) {
-                applyPerformanceMode(highPerformance, performanceRefreshRate, composeView)
+                rateRest.apply = { fast -> applyPerformanceMode(highPerformance && fast, performanceRefreshRate, composeView) }
+                rateRest.wake = {
+                    // Android raises the rate for a touch by itself there; this keeps it up.
+                    val can = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+                    if (can) requestViewRate(true, composeView.display.resolvePerformanceRefreshRate(performanceRefreshRate), composeView)
+                    can
+                }
+                rateRest.start(wanted = highPerformance)
             }
             // The status bar is the player's business and nobody else's: it is
             // taken off the player's own window while the player is up, and
@@ -555,8 +564,13 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
+                val tierView = androidx.compose.ui.platform.LocalView.current
+                val fastestHz = remember(tierView) {
+                    tierView.display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 60f
+                }
                 CompositionLocalProvider(
                     LocalOverscrollFactory provides iosOverscrollFactory,
+                    LocalPageTier provides resolvePageTier(appMotionMode, fastestHz),
                     LocalDecorativeMotionEnabled provides
                         (appMotionMode == MotionMode.FULL && appForeground),
                     LocalLiquidGlassEnabled provides liquidGlassEnabled,
@@ -660,12 +674,15 @@ class MainActivity : AppCompatActivity() {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             window.setFrameRatePowerSavingsBalanced(!enabled)
-            composeView.requestedFrameRate = if (enabled) {
-                supportedRefreshRate.toFloat()
-            } else {
-                View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
-            }
+            requestViewRate(enabled, supportedRefreshRate, composeView)
         }
+    }
+
+    /** The half of [applyPerformanceMode] that leaves the window alone, and so costs no layout. */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private fun requestViewRate(enabled: Boolean, supportedRefreshRate: Int, composeView: View) {
+        composeView.requestedFrameRate =
+            if (enabled) supportedRefreshRate.toFloat() else View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
     }
 
     /**
@@ -681,10 +698,36 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    /** Lets the display's fast rate go while nobody touches the screen; see [RateRest]. */
+    private val rateHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val rateRest = com.music.bitchord.ui.RateRest(
+        later = { ms, then ->
+            rateHandler.removeCallbacksAndMessages(null)
+            if (then != null) rateHandler.postDelayed(then, ms)
+        },
+        busy = { com.music.bitchord.ui.ScrollActivity.active },
+    )
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        rateRest.used()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // A window of its own (an editor, a card) hears its touches itself: the rate stays up meanwhile.
+        rateRest.elsewhere(!hasFocus)
+    }
+
     /** Every touch is noted before the page hears it, so a menu knows which button it hangs from. */
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
             com.music.bitchord.ui.components.LongPressOrigin.touchDown(ev.x, ev.y)
+            rateRest.finger(true)
+        } else if (ev.actionMasked == android.view.MotionEvent.ACTION_UP ||
+            ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL
+        ) {
+            rateRest.finger(false)
         }
         return super.dispatchTouchEvent(ev)
     }
@@ -1222,6 +1265,7 @@ private fun BitChordApp(
     val detailStack by detailStackState
     val detail = detailStack.lastOrNull()
     val pageBack = remember { PageBackGesture() }
+    val pageTier = LocalPageTier.current
     val pageBackScope = rememberCoroutineScope()
     val likeStatusesState = viewModel.likeStatuses.collectAsStateWithLifecycle()
     val likeStatuses by likeStatusesState
@@ -3031,7 +3075,7 @@ private fun BitChordApp(
     // opening over it, and back up on return (user's video, 2026-12-16).
     // Apple Music 7.0.3 starts its large title 8dp lower than ours did (measured).
     val tabTopPadding =
-        topWindowInset() + if (com.music.bitchord.ui.components.AppleChrome.active) 16.dp else 8.dp
+        topWindowInset() + com.music.bitchord.ui.components.rootTitleTop
     val pushedTopPadding = topBarContentPadding()
     val listDensity = LocalDensity.current
     val tabListPadding: PaddingValues = remember(tabTopPadding, listDensity, contentBarsHeight) {
@@ -3065,9 +3109,13 @@ private fun BitChordApp(
             .takeIf { applePagePalette },
         keyColors = detailApple?.keyColors().takeIf { applePagePalette },
     )
+    val detailCover = com.music.bitchord.ui.theme.rememberArtistCoverColour(
+        detail?.browseId, detail?.thumbnailUrl,
+        wanted = applePagePalette && detail?.type == BrowseType.ARTIST && detail.appleCatalogue && detailApple?.keyColors() == null,
+    )
     val detailPalette = if (applePagePalette) {
         detailBasePalette.withApplePageBackground(detail?.pageBackgroundColor, detail?.artworkBgColor, darkTheme, detail?.artworkTextColor)
-            .withAppleArtistPage(detailApple?.keyColors()?.background)
+            .withAppleArtistPage(detailApple?.keyColors()?.background ?: detailCover)
     } else {
         detailBasePalette
     }
@@ -3618,6 +3666,7 @@ private fun BitChordApp(
                 com.music.bitchord.ui.components.PagePalettes.barFillFor(barContext, it, darkTheme, appBackground)
             }
         }
+        val bottomBarFill = com.music.bitchord.ui.components.rememberBottomBarFill(barPageFill)
 
         val songSort = detail?.browseId?.let { detailSongSorts[it] } ?: SongSort.DEFAULT
 
@@ -3651,6 +3700,7 @@ private fun BitChordApp(
                 nav.showReplay = false
             }
         }
+        PulledPageCovers(pageBack)
         // The back gesture follows the finger: the pushed page shrinks and
         // leans away from the edge being swiped, the way Android's own
         // back preview does, and lifting the finger lets it slide off with
@@ -3660,24 +3710,27 @@ private fun BitChordApp(
                 !nav.showReplay,
         ) { events ->
             val gestureKey = viewModel.detailStack.value.lastOrNull()?.stackKey()
-            pageBack.key = gestureKey
+            // From where the finger is: the last swipe's end is still in there, and Back by button says nothing.
+            pageBack.progress.snapTo(0f)
+            pageBack.begin(gestureKey)
             try {
                 events.collect { event ->
-                    pageBack.fromLeft = event.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT
                     pageBack.progress.snapTo(event.progress)
                 }
+                pageBack.released = true
                 viewModel.closeDetail()
                 // Kept on the leaving page through its slide, then cleared.
                 pageBackScope.launch {
                     delay(PAGE_BACK_SETTLE_MS)
+                    // Gone, it let go of the swipe itself. Still here, it was opened again: back to full size.
                     if (pageBack.key == gestureKey) {
-                        pageBack.progress.snapTo(0f)
-                        pageBack.key = null
+                        pageBack.progress.animateTo(0f, PageZoom.spring(motionMode, pageTier))
+                        if (pageBack.key == gestureKey) pageBack.key = null
                     }
                 }
             } catch (cancelled: kotlin.coroutines.cancellation.CancellationException) {
                 pageBackScope.launch {
-                    pageBack.progress.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 600f))
+                    pageBack.progress.animateTo(0f, PageZoom.spring(motionMode, pageTier))
                     if (pageBack.key == gestureKey) pageBack.key = null
                 }
                 throw cancelled
@@ -3733,12 +3786,13 @@ private fun BitChordApp(
             val kind = settingsSwipe
             val gesture = if (kind == "category") nav.settingsCategoryBack else pageBack
             val gestureKey = if (kind == "category") nav.settingsCategory else settingsRootKey
-            gesture.key = gestureKey
+            gesture.progress.snapTo(0f)
+            gesture.begin(gestureKey)
             try {
                 events.collect { event ->
-                    gesture.fromLeft = event.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT
                     gesture.progress.snapTo(event.progress)
                 }
+                gesture.released = true
                 when (kind) {
                     "category" -> nav.settingsCategory = null
                     "settings" -> nav.showSettings = false
@@ -3753,14 +3807,15 @@ private fun BitChordApp(
                 }
                 pageBackScope.launch {
                     delay(PAGE_BACK_SETTLE_MS)
+                    // Gone, it let go of the swipe itself. Still here, it was opened again: back to full size.
                     if (gesture.key == gestureKey) {
-                        gesture.progress.snapTo(0f)
-                        gesture.key = null
+                        gesture.progress.animateTo(0f, PageZoom.spring(motionMode, pageTier))
+                        if (gesture.key == gestureKey) gesture.key = null
                     }
                 }
             } catch (cancelled: kotlin.coroutines.cancellation.CancellationException) {
                 pageBackScope.launch {
-                    gesture.progress.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 600f))
+                    gesture.progress.animateTo(0f, PageZoom.spring(motionMode, pageTier))
                     if (gesture.key == gestureKey) gesture.key = null
                 }
                 throw cancelled
@@ -4514,6 +4569,7 @@ private fun BitChordApp(
                 // live in [KeptTabPages] under it, so a tab switch reuses the
                 // page instead of composing a new one — see [KeptTabs].
                 val keptTabs = remember { KeptTabs() }
+                val zoomMode = if (reducePlayerMotion) MotionMode.OFF else motionMode
                 val stackKey = if (pageKey.startsWith(TAB_KEY)) TABS_HOST_KEY else pageKey
                 Box(
                     Modifier
@@ -4556,142 +4612,48 @@ private fun BitChordApp(
                                 Modifier
                             },
                         )
-                        .onGloballyPositioned { keptTabs.hostRootX = it.positionInRoot().x },
                 ) {
+                val tabsPresent = stackKey == TABS_HOST_KEY || keptTabs.standIns > 0
                 KeptTabPages(
                     kept = keptTabs,
                     selectedTab = nav.selectedTab,
-                    present = stackKey == TABS_HOST_KEY || keptTabs.standIns > 0,
+                    present = tabsPresent,
                     inputs = pageInputs,
                     motionMode = motionMode,
                 )
+                if (tabsPresent) {
+                    PageShade(
+                        pageTier,
+                        light = MaterialTheme.colorScheme.background.luminance() > 0.5f,
+                        uncovered = pageBack::uncovers,
+                    ) {
+                        keptTabs.place?.value ?: 0f
+                    }
+                }
                 AnimatedContent(
                     targetState = stackKey,
-                    // Tabs swap outright; everything else crossfades.
-                    //
-                    // A tab is not a place you travel to — the bar is the whole
-                    // navigation and it carries its own movement — so a fade
-                    // between two of them only ever reads as a stutter. And it
-                    // cannot read as anything else: neither page paints a
-                    // background, so a crossfade dissolves both through to the
-                    // window and the switch dips through a dimmer frame in the
-                    // middle. Pushing a page or raising Settings is a real
-                    // change of context and keeps the fade.
-                    //
-                    // "Show all" swapping with the Library tab underneath it is
-                    // the same case as a tab swap, not a pushed page: it's still
-                    // that tab, just laid out as a grid instead of a row, sharing
-                    // its background rather than painting its own — so this one
-                    // pair gets the tab's no-fade swap too, in both directions, or
-                    // the dip through a dim frame shows up on every hold of a
-                    // card there. A card opened *from* the grid is a real page
-                    // and keeps the fade, same as one opened from the row.
-                    //
                     // Through [latestTransitionSpec]: AnimatedContent keeps the
                     // spec a page arrived with and runs that page's exit from
                     // it, so Back from Settings ran the push's exit (drift left,
                     // dim to a quarter, then cut) with the push direction it
                     // was opened under, instead of sliding off to the right.
                     transitionSpec = latestTransitionSpec<String>(animateSize = false) {
-                        val tabSwap = initialState.startsWith(TAB_KEY) && targetState.startsWith(TAB_KEY)
-                        val libraryTabKey = if (nav.selectedTab == TAB_LIBRARY) TABS_HOST_KEY else "$TAB_KEY$TAB_LIBRARY"
-                        val libraryShowAllSwap = (initialState == "library_show_all" && targetState == libraryTabKey) ||
-                            (targetState == "library_show_all" && initialState == libraryTabKey)
-                        when {
-                            // No motion at all: the listener asked for none.
-                            // "Reduce animation" read for the page transitions too: with
-                            // every animation off there is no motion between pages either —
-                            // the page is simply the next page.
-                            reducePlayerMotion -> EnterTransition.None togetherWith ExitTransition.None
-                            // A tab swap slides a little, the way a phone's
-                            // own tabs do. It used to cut: the page vanished
-                            // and the next one was simply there, which reads
-                            // as a glitch rather than as a move — the screen
-                            // under the finger never looked like it went
-                            // anywhere. A fraction of the width, in the
-                            // direction of the tab, is enough to carry the
-                            // eye without pretending to be a different app.
-                            tabSwap -> {
-                                val from = initialState.removePrefix(TAB_KEY).toIntOrNull() ?: 0
-                                val to = targetState.removePrefix(TAB_KEY).toIntOrNull() ?: 0
-                                val forward = to >= from
-                                val sign = if (forward) 1 else -1
-                                (
-                                    slideInHorizontally(
-                                        com.music.bitchord.ui.motion.MotionSpec.snappyOffset(motionMode),
-                                    ) { it / 8 * sign } + fadeIn(
-                                        AppMotion.tween(motionMode, fullMs = TAB_SWAP_FADE_MS),
-                                    )
-                                    ) togetherWith (
-                                    slideOutHorizontally(
-                                        com.music.bitchord.ui.motion.MotionSpec.snappyOffset(motionMode),
-                                    ) { -it / 10 * sign } + fadeOut(
-                                        AppMotion.tween(motionMode, fullMs = TAB_SWAP_FADE_MS),
-                                    )
-                                    )
-                            }
-                            // The grid and the row are the same tab laid out
-                            // two ways, and they share a background: a slide
-                            // between them would say they are different
-                            // places, which they are not.
-                            libraryShowAllSwap -> EnterTransition.None togetherWith ExitTransition.None
-                            // Apple's push: the new page slides in whole and
-                            // opaque over the one underneath, which drifts a
-                            // third to the left and dims; Back runs the same
-                            // in reverse with the leaving page kept on top.
-                            //
-                            // It used to cross-fade a short slide both ways,
-                            // so for a few frames both pages were half
-                            // visible at once — the new header's transport row
-                            // laid across the old list like a stray band.
-                            else -> {
-                                val back = pageDirection < 0
-                                // A tab stands on the app's background and
-                                // fades into it. A page has a colour of its
-                                // own and is shaded with that below: a dark
-                                // one faded over the light theme flashed white.
-                                val fades = !shadedUnder(if (back) targetState else initialState)
-                                // A spring, so a Back pressed while the page is
-                                // still sliding in turns it round from where it
-                                // is, at the speed it had, rather than starting
-                                // a fresh 300 ms curve from a standstill.
-                                val slide = com.music.bitchord.ui.motion.MotionSpec.page(motionMode)
-                                val dim = AppMotion.tween<Float>(
-                                    motionMode,
-                                    fullMs = PAGE_PUSH_MS,
-                                    easing = PAGE_PUSH_EASING,
-                                )
-                                // The page going under is in shade by the
-                                // time the new one is half in: on the slide's
-                                // own curve it was still bright as the soft
-                                // landing left a sliver of it showing.
-                                val dimUnder = AppMotion.tween<Float>(
-                                    motionMode,
-                                    fullMs = PAGE_PUSH_MS / 2,
-                                    easing = androidx.compose.animation.core.LinearOutSlowInEasing,
-                                )
-                                if (!back) {
-                                    (slideInHorizontally(slide) { it }) togetherWith (
-                                        slideOutHorizontally(slide) { -it / 3 } +
-                                            if (fades) fadeOut(dimUnder, targetAlpha = PAGE_UNDER_ALPHA) else ExitTransition.None
-                                        )
-                                } else {
-                                    (
-                                        slideInHorizontally(slide) { -it / 3 } +
-                                            if (fades) fadeIn(dim, initialAlpha = PAGE_UNDER_ALPHA) else EnterTransition.None
-                                        ) togetherWith (slideOutHorizontally(slide) { it })
-                                }.apply { targetContentZIndex = if (back) -1f else 1f }
-                            }
-                        }
+                        // Every page opens with depth (see [PageZoom]) and moves
+                        // itself; this only keeps the two of them, the one in
+                        // front on top. The tabs share one key and never come here.
+                        pageStack(back = pageDirection < 0)
                     },
                     modifier = Modifier.fillMaxSize(),
                     label = "content",
                 ) { key ->
                     if (key == TABS_HOST_KEY) {
+                        keptTabs.uncovered = pageBack::uncovers
+                        keptTabs.leaving = { transition.targetState != androidx.compose.animation.EnterExitState.Visible }
                         KeptTabsStandIn(
                             kept = keptTabs,
                             settled = transition.currentState == androidx.compose.animation.EnterExitState.Visible &&
                                 transition.targetState == androidx.compose.animation.EnterExitState.Visible,
+                            place = transition.pagePlace(zoomMode, pageTier) { pageDirection < 0 },
                         )
                         return@AnimatedContent
                     }
@@ -4729,53 +4691,37 @@ private fun BitChordApp(
                         // showed 4x overdraw on a Snapdragon 680 (2026-12-11).
                         val pageFill = MaterialTheme.colorScheme.background
                         val pageTransition = transition
-                        val shades = !reducePlayerMotion && shadedUnder(key)
-                        val shade = pageTransition.animateFloat(
-                            transitionSpec = { AppMotion.tween(motionMode, fullMs = PAGE_PUSH_MS / 2) },
-                            label = "pageShade",
-                        ) { state ->
-                            val under = when (state) {
-                                androidx.compose.animation.EnterExitState.PostExit -> pageDirection >= 0
-                                androidx.compose.animation.EnterExitState.PreEnter -> pageDirection < 0
-                                else -> false
-                            }
-                            if (shades && under) 1f - PAGE_UNDER_ALPHA else 0f
+                        val place = pageTransition.pagePlace(zoomMode, pageTier) { pageDirection < 0 }
+                        androidx.compose.runtime.DisposableEffect(key) { onDispose { pageBack.left(key) } }
+                        if (pageTransition.targetState == androidx.compose.animation.EnterExitState.Visible) {
+                            LaunchedEffect(Unit) { pageBack.reopened(key, PageZoom.spring(motionMode, pageTier)) }
                         }
+                        val pageRest = remember { com.music.bitchord.ui.motion.PageRest() }
+                        pageRest.scale = { PageZoom.scale(place.value, pageTier) }
+                        CompositionLocalProvider(com.music.bitchord.ui.motion.LocalPageRest provides pageRest) {
                         Box(
                             Modifier
                                 .fillMaxSize()
-                                .graphicsLayer {
-                                    // The back gesture's preview; see [PageBackGesture].
-                                    val p = if (!reducePlayerMotion && key == pageBack.key) pageBack.progress.value else 0f
-                                    if (p > 0f) {
-                                        val scale = 1f - PAGE_BACK_SHRINK * p
-                                        scaleX = scale
-                                        scaleY = scale
-                                        val lean = (size.width / 20f - 8.dp.toPx()).coerceAtLeast(0f) * p
-                                        translationX = if (pageBack.fromLeft) lean else -lean
-                                        shape = androidx.compose.foundation.shape.RoundedCornerShape((32f * p).dp)
-                                        clip = true
-                                    }
-                                }
+                                .onGloballyPositioned { pageRest.box = it }
+                                .pageZoom(
+                                    pageTier,
+                                    pull = { if (reducePlayerMotion) 0f else pageBack.pull(key) },
+                                    uncovered = pageBack::uncovers,
+                                    leaving = { pageTransition.targetState != androidx.compose.animation.EnterExitState.Visible },
+                                ) { place.value }
+                                .ignoresEarlyTaps { place.value }
                                 .drawBehind {
                                     if (pageTransition.isRunning ||
                                         pageTransition.currentState != pageTransition.targetState
                                     ) {
                                         drawRect(pageFill)
                                     }
-                                }
-                                .drawWithContent {
-                                    drawContent()
-                                    val strength = shade.value
-                                    if (strength > 0f) {
-                                        val own = com.music.bitchord.ui.components.PagePalettes.liveFill.entries
-                                            .firstOrNull { key.endsWith(it.key) }?.value
-                                        drawRect(own ?: pageFill, alpha = strength)
-                                    }
                                 },
                         ) {
                             RootPage(key = key, inputs = shownInputs)
                         }
+                        }
+                        PageShade(pageTier, light = pageFill.luminance() > 0.5f, uncovered = pageBack::uncovers) { place.value }
                     }
                 }
                 }
@@ -4985,17 +4931,25 @@ private fun BitChordApp(
                         // Search owns one page field below the large page title.
                         // The top bar carries no second field.
                         accessory = null,
+                        actionsShown = {
+                            // Apple's rooms have a back button and nothing else, and so do
+                            // Settings. While Apple's search is open its field takes the top
+                            // of the page. Asked here, so that a typed letter reaches these
+                            // buttons and nothing around them.
+                            val room = detail != null && (
+                                com.music.bitchord.ui.screens.isAppleRoomGrid(detail) ||
+                                    com.music.bitchord.ui.screens.isAppleEditorialRoom(detail)
+                                )
+                            val typed by viewModel.query.collectAsStateWithLifecycle()
+                            val searching = searchPageAtTop && (nav.searchPageActive || typed.isNotEmpty())
+                            com.music.bitchord.ui.components.Arranging.session != null || nav.showListenTogether ||
+                                !room && !nav.showSettings && !nav.showAccounts && !searching
+                        },
                         actions = {
-                            // Apple's rooms have a back button and nothing else.
-                            if (detail != null && (
-                                    com.music.bitchord.ui.screens.isAppleRoomGrid(detail) ||
-                                        com.music.bitchord.ui.screens.isAppleEditorialRoom(detail)
-                                    )
-                            ) return@FrostedTopBar
                             // This is intentionally scoped to Listen together: the
                             // round-trip time is meaningful while coordinating a
                             // party, but would be noise in the rest of the app.
-                            if (nav.showListenTogether) {
+                            com.music.bitchord.ui.components.TopBarSlot(nav.showListenTogether) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.padding(horizontal = 8.dp),
@@ -5053,8 +5007,9 @@ private fun BitChordApp(
                             }
                             // Only worth surfacing where there's room for it and it won't
                             // be mistaken for a per-page action — Home, at rest.
-                            if (!nav.showSettings && !nav.showAccounts && !nav.showSources && !nav.showListenTogether &&
-                                detail == null && nav.selectedTab == TAB_HOME
+                            com.music.bitchord.ui.components.TopBarSlot(
+                                updateNotice != null && !nav.showSettings && !nav.showAccounts && !nav.showSources &&
+                                    !nav.showListenTogether && detail == null && nav.selectedTab == TAB_HOME,
                             ) {
                                 updateNotice?.let { update ->
                                     IconButton(onClick = { sheets.showUpdateDialog = true }) {
@@ -5072,39 +5027,97 @@ private fun BitChordApp(
                                 }
                             }
                             val arranging = com.music.bitchord.ui.components.Arranging.session != null
-                            if (arranging) com.music.bitchord.ui.components.ArrangeTopBarButtons()
-                            if (!arranging && !nav.showSettings && !nav.showAccounts) {
-                                // Left of the account photo, and only on Library itself:
-                                // a history is a record of what was played, which reads
-                                // as that tab's business rather than every tab's.
-                                if (!sheets.showHistory && !nav.showReplay && !sheets.showDiscord && sheets.libraryShowAll == null &&
-                                    detail == null && nav.selectedTab == TAB_LIBRARY
+                            com.music.bitchord.ui.components.TopBarSlot(arranging) {
+                                Row { com.music.bitchord.ui.components.ArrangeTopBarButtons() }
+                            }
+                            // The pages' own, which Settings has none of.
+                            val ofPages = !arranging && !nav.showSettings && !nav.showAccounts
+                            // Left of the account photo, and only on Library itself:
+                            // a history is a record of what was played, which reads
+                            // as that tab's business rather than every tab's.
+                            com.music.bitchord.ui.components.TopBarSlot(
+                                ofPages && !sheets.showHistory && !nav.showReplay && !sheets.showDiscord &&
+                                    sheets.libraryShowAll == null && detail == null && nav.selectedTab == TAB_LIBRARY,
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        sheets.showHistory = true
+                                        viewModel.loadHistory()
+                                    },
                                 ) {
-                                    IconButton(
-                                        onClick = {
-                                            sheets.showHistory = true
-                                            viewModel.loadHistory()
-                                        },
-                                    ) {
+                                    Icon(
+                                        Icons.Rounded.History,
+                                        contentDescription = stringResource(R.string.listening_history),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                            // Left of the account photo, and only on a Library
+                            // "Show all" grid — the same control the Downloads
+                            // folder offers (see `LocalSearchField`), adapted to
+                            // the one thing a playlist or album card carries: a
+                            // title.
+                            com.music.bitchord.ui.components.TopBarSlot(ofPages && sheets.libraryShowAll != null && detail == null) {
+                                com.music.bitchord.ui.components.MenuAnchor(
+                                    LibrarySort.entries.map { option ->
+                                        com.music.bitchord.ui.components.AnchoredMenu.Option(
+                                            label = option.localizedLabel(),
+                                            selected = option == librarySort,
+                                        ) { AppSettings.setLibrarySort(option) }
+                                    },
+                                ) { open ->
+                                    IconButton(onClick = open) {
                                         Icon(
-                                            Icons.Rounded.History,
-                                            contentDescription = stringResource(R.string.listening_history),
+                                            Icons.Rounded.Sort,
+                                            contentDescription = stringResource(R.string.sort_library),
                                             tint = MaterialTheme.colorScheme.onSurface,
                                         )
                                     }
                                 }
-                                // Left of the account photo, and only on a Library
-                                // "Show all" grid — the same control the Downloads
-                                // folder offers (see `LocalSearchField`), adapted to
-                                // the one thing a playlist or album card carries: a
-                                // title.
-                                if (sheets.libraryShowAll != null && detail == null) {
+                            }
+                            // Left of the account photo, and only on an album or
+                            // playlist page — an artist page has no single track
+                            // list to reorder, and the device folders already
+                            // carry this same control themselves (see
+                            // `LocalSearchField`).
+                            val appleNonSongCategory = detail?.browseId?.startsWith("apple:library:") == true &&
+                                detail.browseId != "apple:library:songs"
+                            // Genre and curator pages are shelves, not a track
+                            // list; Apple shows only its ⋮ there.
+                            val appleEditorialPage = detail?.browseId?.let { id ->
+                                id.startsWith(com.music.bitchord.data.apple.AppleSources.GENRE_PREFIX) ||
+                                    id.startsWith(com.music.bitchord.data.apple.AppleSources.CURATOR_PREFIX)
+                            } == true || detail?.editorialDestination != null
+                            // A library category (Playlists, Albums, …): Apple
+                            // keeps its sort up here, beside ⋮, and Playlists
+                            // has a "new playlist" button before it.
+                            // The one shown last, for as long as its button takes to go.
+                            val lastCategory = remember { arrayOf("" to 0L) }
+                            if (detail != null && appleNonSongCategory) {
+                                lastCategory[0] = detail.browseId.removePrefix("apple:library:") to detail.requestId
+                            }
+                            val inCategory = ofPages && detail != null && appleNonSongCategory
+                            val (categoryCollection, categoryRequest) = lastCategory[0]
+                            com.music.bitchord.ui.components.TopBarSlot(inCategory && categoryCollection == "playlists") {
+                                    IconButton(onClick = { sheets.newApplePlaylistOpen = true }) {
+                                        Icon(
+                                            Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                            contentDescription = stringResource(R.string.new_playlist),
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                }
+                            val categorySorts = com.music.bitchord.ui.screens.appleLibrarySortOptions(categoryCollection)
+                            com.music.bitchord.ui.components.TopBarSlot(inCategory && categorySorts.isNotEmpty()) {
+                                    val chosen = com.music.bitchord.ui.screens.AppleLibrarySortState.of(categoryRequest, categoryCollection)
                                     com.music.bitchord.ui.components.MenuAnchor(
-                                        LibrarySort.entries.map { option ->
+                                        categorySorts.map { option ->
                                             com.music.bitchord.ui.components.AnchoredMenu.Option(
-                                                label = option.localizedLabel(),
-                                                selected = option == librarySort,
-                                            ) { AppSettings.setLibrarySort(option) }
+                                                label = com.music.bitchord.ui.screens.appleLibrarySortLabel(option),
+                                                selected = option == chosen,
+                                            ) {
+                                                com.music.bitchord.ui.screens.AppleLibrarySortState.byRequest[categoryRequest] = option
+                                            }
                                         },
                                     ) { open ->
                                         IconButton(onClick = open) {
@@ -5116,87 +5129,34 @@ private fun BitChordApp(
                                         }
                                     }
                                 }
-                                // Left of the account photo, and only on an album or
-                                // playlist page — an artist page has no single track
-                                // list to reorder, and the device folders already
-                                // carry this same control themselves (see
-                                // `LocalSearchField`).
-                                val appleNonSongCategory = detail?.browseId?.startsWith("apple:library:") == true &&
-                                    detail.browseId != "apple:library:songs"
-                                // Genre and curator pages are shelves, not a track
-                                // list; Apple shows only its ⋮ there.
-                                val appleEditorialPage = detail?.browseId?.let { id ->
-                                    id.startsWith(com.music.bitchord.data.apple.AppleSources.GENRE_PREFIX) ||
-                                        id.startsWith(com.music.bitchord.data.apple.AppleSources.CURATOR_PREFIX)
-                                } == true || detail?.editorialDestination != null
-                                // A library category (Playlists, Albums, …): Apple
-                                // keeps its sort up here, beside ⋮, and Playlists
-                                // has a "new playlist" button before it.
-                                if (detail != null && appleNonSongCategory) {
-                                    val categoryCollection = detail.browseId.removePrefix("apple:library:")
-                                    if (categoryCollection == "playlists") {
-                                        IconButton(onClick = { sheets.newApplePlaylistOpen = true }) {
-                                            Icon(
-                                                Icons.AutoMirrored.Rounded.PlaylistAdd,
-                                                contentDescription = stringResource(R.string.new_playlist),
-                                                tint = MaterialTheme.colorScheme.onSurface,
-                                            )
-                                        }
-                                    }
-                                    val categorySorts = com.music.bitchord.ui.screens.appleLibrarySortOptions(categoryCollection)
-                                    if (categorySorts.isNotEmpty()) {
-                                        val chosen = com.music.bitchord.ui.screens.AppleLibrarySortState.of(detail.requestId, categoryCollection)
-                                        com.music.bitchord.ui.components.MenuAnchor(
-                                            categorySorts.map { option ->
-                                                com.music.bitchord.ui.components.AnchoredMenu.Option(
-                                                    label = com.music.bitchord.ui.screens.appleLibrarySortLabel(option),
-                                                    selected = option == chosen,
-                                                ) {
-                                                    com.music.bitchord.ui.screens.AppleLibrarySortState.byRequest[detail.requestId] = option
-                                                }
-                                            },
-                                        ) { open ->
-                                            IconButton(onClick = open) {
-                                                Icon(
-                                                    Icons.Rounded.Sort,
-                                                    contentDescription = stringResource(R.string.sort_library),
-                                                    tint = MaterialTheme.colorScheme.onSurface,
-                                                )
-                                            }
-                                        }
-                                    }
+                            com.music.bitchord.ui.components.TopBarSlot(
+                                ofPages && detail != null && !isLocalDetail && detail.type != BrowseType.ARTIST &&
+                                    !appleNonSongCategory && !appleEditorialPage,
+                            ) {
+                                // The menu itself is [FrostedSortMenu], composed
+                                // with the app's other frosted overlays further
+                                // down — in the main hierarchy, where the haze
+                                // can see the content it blurs.
+                                IconButton(onClick = { sheets.songSortMenuOpen = true }) {
+                                    Icon(
+                                        Icons.Rounded.Sort,
+                                        contentDescription = stringResource(R.string.sort_songs),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
                                 }
-                                if (detail != null && !isLocalDetail && detail.type != BrowseType.ARTIST &&
-                                    !appleNonSongCategory && !appleEditorialPage
-                                ) {
-                                    // The menu itself is [FrostedSortMenu], composed
-                                    // with the app's other frosted overlays further
-                                    // down — in the main hierarchy, where the haze
-                                    // can see the content it blurs.
-                                    IconButton(onClick = { sheets.songSortMenuOpen = true }) {
-                                        Icon(
-                                            Icons.Rounded.Sort,
-                                            contentDescription = stringResource(R.string.sort_songs),
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                        )
-                                    }
-                                }
-                                // Left of the account photo, and only there while
-                                // there is a batch to report on — see
-                                // [TopBarDownloadButton], which decides that for
-                                // itself rather than being told.
-                                UnlessSearching(
-                                    query = viewModel.query,
-                                    searchPage = searchPageAtTop,
-                                    opened = nav.searchPageActive,
-                                ) {
+                            }
+                            // Left of the account photo, and only there while
+                            // there is a batch to report on — see
+                            // [TopBarDownloadButton], which decides that for
+                            // itself rather than being told.
+                            com.music.bitchord.ui.components.TopBarSlot(ofPages) {
                                 TopBarDownloadButton(onClick = { sheets.showDownloadManager = true })
-                                // Gone with the page it belongs to: the leaving page
-                                // offers its menu until its slide is over, and the dots
-                                // stood beside the next page's buttons until then.
-                                if (detail != null && !appleNonSongCategory) {
-                                    com.music.bitchord.ui.components.TopBarPageMenuButton()
-                                }
+                            }
+                            // Gone with the page it belongs to: the leaving page
+                            // offers its menu until its slide is over, and the dots
+                            // stood beside the next page's buttons until then.
+                            com.music.bitchord.ui.components.TopBarPageMenuButton(ofPages && detail != null && !appleNonSongCategory)
+                            com.music.bitchord.ui.components.TopBarSlot(ofPages) {
                                 TopBarAccountButton(
                                     account = accountState.value,
                                     onOpen = {
@@ -5205,7 +5165,6 @@ private fun BitChordApp(
                                         nav.showSettings = true
                                     },
                                 )
-                                }
                             }
                         },
                     )
@@ -5286,7 +5245,7 @@ private fun BitChordApp(
                     com.music.bitchord.ui.screens.PlanPayment.leaving { selectTab(index) }
                 }
 
-                com.music.bitchord.ui.components.PageShadedBars(fill = barPageFill) {
+                com.music.bitchord.ui.components.PageShadedBars(fill = bottomBarFill) {
                     if (glassActive) Box(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -5396,6 +5355,9 @@ private fun BitChordApp(
                                 .onSizeChanged {
                                     floatingBarsHeight.intValue = it.height
                                     contentBarsHeight.intValue = it.height
+                                    // Read back once the bar has settled; left at 0, the end of
+                                    // every page went under the bars with Liquid Glass off.
+                                    barsMeasured[0] = it.height
                                     com.music.bitchord.ui.ChromeInsets.bottomPx = it.height
                                 },
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -5475,7 +5437,7 @@ private fun BitChordApp(
             IsolatedScope {
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.music.bitchord.ui.components.LocalBarPageFill provides
-                        (barPageFill() ?: androidx.compose.ui.graphics.Color.Unspecified),
+                        (bottomBarFill() ?: androidx.compose.ui.graphics.Color.Unspecified),
                 ) {
                     PlayerPanelHost(
                         song = playerSong,
@@ -5508,8 +5470,11 @@ private fun BitChordApp(
         // covers the window: on a tablet the page is only the left half of the
         // row, and a story laid out inside it would run alongside the player
         // instead of over it.
-        nav.replayStory?.let { start ->
+        com.music.bitchord.ui.motion.KeepWhileLeaving(nav.replayStory) { start ->
             replay.summary?.takeUnless { it.isEmpty }?.let { summary ->
+                val storyPlace = com.music.bitchord.ui.motion.rememberPopMotion()
+                val storyPresence = com.music.bitchord.ui.motion.LocalOverlayPresence.current
+                Box(Modifier.fillMaxSize().pageZoom(LocalPageTier.current, leaving = { storyPresence?.leaving == true }, floor = androidx.compose.ui.graphics.Color.Black) { storyPlace.value }) {
                 ReplayStories(
                     summary = summary,
                     start = start,
@@ -5520,6 +5485,7 @@ private fun BitChordApp(
                     },
                     paused = nav.showReplayShare,
                 )
+                }
             }
         }
 
@@ -6061,6 +6027,7 @@ private fun RootPage(
                 // Keep the Settings page and category alive underneath the
                 // editor so back returns to the same page and scroll offset.
                 nav.showSettings = true
+                nav.editorTurn++
                 nav.settingsSubScreen = when (target) {
                     is com.music.bitchord.ui.audio.AudioEditorTarget.Page ->
                         "audiophile:${target.page.name}"
@@ -6081,27 +6048,20 @@ private fun RootPage(
                     sub?.startsWith("audiophile:") == true -> sub
                     else -> referenceEditorReturn(sub)
                 }
-                // The hub slides in over Settings and back off it, as every
+                // The hub opens over Settings and goes back off it as every
                 // page does. It is a window of its own, so it used to appear
                 // and vanish in one frame both ways. Leaving, it stays up for
                 // the length of its slide on the page it was showing.
                 val hubShown = remember { mutableStateOf<String?>(null) }
                 if (hubSub != null) hubShown.value = hubSub
-                val hubSlide = remember { androidx.compose.animation.core.Animatable(1f) }
+                val hubPlace = rememberPagePlace()
+                val hubTier = LocalPageTier.current
                 val hubMotion by AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
                 LaunchedEffect(hubSub != null) {
-                    val spec = com.music.bitchord.ui.motion.MotionSpec.spring<Float>(
-                        hubMotion,
-                        com.music.bitchord.ui.motion.MotionSpec.PageStiffness,
-                        com.music.bitchord.ui.motion.MotionSpec.PageDamping,
-                        0.001f,
-                    )
                     if (hubSub != null) {
-                        if (hubMotion == MotionMode.OFF) hubSlide.snapTo(0f) else hubSlide.animateTo(0f, spec)
-                    } else {
-                        if (hubMotion != MotionMode.OFF && hubShown.value != null) hubSlide.animateTo(1f, spec)
-                        hubSlide.snapTo(1f)
-                        hubShown.value = null
+                        hubPlace.go(open = true, hubMotion, hubTier)
+                    } else if (hubShown.value != null) {
+                        hubPlace.go(open = false, hubMotion, hubTier) { hubShown.value = null }
                     }
                 }
                 val shownHubSub = hubSub ?: hubShown.value
@@ -6121,17 +6081,15 @@ private fun RootPage(
                     // header stay (2026-12-22, user). It was a full-screen
                     // window of its own with its own bar, search and close.
                     Box(Modifier.fillMaxSize()) {
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .drawBehind {
-                                    drawRect(Color.Black.copy(alpha = 0.45f * (1f - hubSlide.value).coerceIn(0f, 1f)))
-                                },
-                        )
                         Surface(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer { translationX = hubSlide.value * size.width },
+                                .pageZoom(
+                                    hubTier,
+                                    leaving = { hubSub == null },
+                                    floor = MaterialTheme.colorScheme.background,
+                                ) { hubPlace.value }
+                                .ignoresEarlyTaps { hubPlace.value },
                             color = MaterialTheme.colorScheme.background,
                         ) {
                             AudiophileAudioScreen(
@@ -6160,9 +6118,11 @@ private fun RootPage(
                                 },
                                 // Opened from the hub, so Back comes back to it.
                                 onOpenPowerampEq = {
+                                    nav.editorTurn++
                                     nav.settingsSubScreen = "reference:POWERAMP:EQUALIZER$REFERENCE_FROM_HUB"
                                 },
                                 onOpenHibyMseb = {
+                                    nav.editorTurn++
                                     nav.settingsSubScreen = "reference:MSEB$REFERENCE_FROM_HUB"
                                 },
                             )
@@ -6182,13 +6142,15 @@ private fun RootPage(
                             parts.getOrElse(1) { "EQUALIZER" },
                         )
                     }.getOrDefault(com.music.bitchord.ui.reference.PowerampEqPage.EQUALIZER)
-                    com.music.bitchord.ui.player.AndroidAudioOutputProcessing(
-                        initialEditor = editor,
-                        initialPowerampPage = powerampPage,
-                        editorOnly = true,
-                        onEditorDismiss = { nav.settingsSubScreen = referenceEditorReturn(sub) },
-                        overApp = true,
-                    )
+                    androidx.compose.runtime.key(sub, nav.editorTurn) {
+                        com.music.bitchord.ui.player.AndroidAudioOutputProcessing(
+                            initialEditor = editor,
+                            initialPowerampPage = powerampPage,
+                            editorOnly = true,
+                            onEditorDismiss = { if (nav.settingsSubScreen == sub) nav.settingsSubScreen = referenceEditorReturn(sub) },
+                            overApp = true,
+                        )
+                    }
                 }
             },
             onOpenReplay = {
@@ -7141,7 +7103,7 @@ val appleWall = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
             onHistoryClear = viewModel::clearSearchHistory,
             onTypeaheadLongPress = pageActions.openSongMenu,
             contentPadding = listPadding,
-            topPadding = topWindowInset() + if (com.music.bitchord.ui.components.AppleChrome.active) 16.dp else 8.dp,
+            topPadding = topWindowInset() + com.music.bitchord.ui.components.rootTitleTop,
             // One field, under the large Search title. The nav never opens a
             // second inline field while this page is showing.
             showField = true,
@@ -7263,6 +7225,19 @@ val appleWall = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
 }
 
 /**
+ * A page's list, with rows made ready beyond the screen's edges.
+ *
+ * Only the next row used to be: a flick moves on by several in its first frame, and all of them
+ * were built in it (52 ms on the S22, 2026-12-23, and 20 to 30 in the frames after). They are now
+ * built between frames while the page rests or scrolls slowly, and the ones just passed are kept
+ * for the way back. Rows ask nothing of the server, and the header's clip pauses off the screen by itself.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun pageListState() = LazyListState(
+    cacheWindow = androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow(aheadFraction = 0.75f, behindFraction = 0.5f),
+)
+
+/**
  * One [LazyListState] per detail page on the navigation stack — see where
  * [BitChordApp] makes it for why one state cannot be shared.
  *
@@ -7274,7 +7249,7 @@ val appleWall = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
 private class DetailListStates {
     private val states = mutableMapOf<String, LazyListState>()
 
-    fun forPage(browseId: String): LazyListState = states.getOrPut(browseId) { LazyListState() }
+    fun forPage(browseId: String): LazyListState = states.getOrPut(browseId) { pageListState() }
 
     /** Forgets the pages no longer on the stack. */
     fun keepOnly(browseIds: Set<String>) {
@@ -8099,8 +8074,8 @@ private fun RootOverlays(
         }
     }
 
-    if (sheets.showSpotifyImportDialog) {
-        BackHandler { sheets.showSpotifyImportDialog = false }
+    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { sheets.showSpotifyImportDialog }) {
+        BackHandler(enabled = sheets.showSpotifyImportDialog) { sheets.showSpotifyImportDialog = false }
         SpotifyImportAlert(
             hazeState = hazeState,
             signedIn = signedIn(),
@@ -8550,8 +8525,8 @@ private fun RootOverlays(
         }
     }
 
-    if (sheets.showLyricsSources) {
-        BackHandler { sheets.showLyricsSources = false }
+    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { sheets.showLyricsSources }) {
+        BackHandler(enabled = sheets.showLyricsSources) { sheets.showLyricsSources = false }
         LyricsSourcesDialog(
             hazeState = hazeState,
             onDismiss = { sheets.showLyricsSources = false },
@@ -8603,16 +8578,16 @@ private fun RootOverlays(
 
     com.music.bitchord.ui.components.AnchoredMenu.Host()
 
-    if (sheets.showAppLanguage) {
-        BackHandler { sheets.showAppLanguage = false }
+    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { sheets.showAppLanguage }) {
+        BackHandler(enabled = sheets.showAppLanguage) { sheets.showAppLanguage = false }
         AppLanguageDialog(
             hazeState = hazeState,
             onDismiss = { sheets.showAppLanguage = false },
         )
     }
 
-    if (sheets.showTranslationLanguage) {
-        BackHandler { sheets.showTranslationLanguage = false }
+    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { sheets.showTranslationLanguage }) {
+        BackHandler(enabled = sheets.showTranslationLanguage) { sheets.showTranslationLanguage = false }
         TranslationLanguageDialog(
             hazeState = hazeState,
             onDismiss = { sheets.showTranslationLanguage = false },
@@ -8782,14 +8757,14 @@ private fun RootOverlays(
     // At the root with the source editor, and for the same two reasons: it
     // is a haze card that has to sample the backdrop it is *not* inside,
     // and a full-window scrim that has to be full-window.
-    if (sheets.editingPartyServer) {
+    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { sheets.editingPartyServer }) {
         PartyServerEditor(
             hazeState = hazeState,
             onDismiss = { sheets.editingPartyServer = false },
         )
     }
 
-    sheets.editingSource?.let { config ->
+    com.music.bitchord.ui.motion.KeepWhileLeaving(sheets.editingSource) { config ->
         SourceEditorAlert(
             hazeState = hazeState,
             config = config,
@@ -9052,6 +9027,9 @@ internal class RootNav {
     // SettingsSheet mounted underneath and back navigation restores scroll.
     // null = no sub-screen overlay; non-null = that key is rendered as overlay.
     var settingsSubScreen by mutableStateOf<String?>(null)
+
+    /** Counts the openings of an audio editor: one asked for while the last is still closing is a new one. */
+    var editorTurn by androidx.compose.runtime.mutableIntStateOf(0)
     var showAccounts by mutableStateOf(false)
     var showSources by mutableStateOf(false)
     var showListenTogether by mutableStateOf(false)
@@ -9635,29 +9613,6 @@ private fun AppGlassNav(
 }
 
 
-/**
- * Whether a page going under another is shaded in its own colour rather than
- * faded: every page but the tabs and the Library grid, which have none.
- */
-private fun shadedUnder(key: String): Boolean =
-    !key.startsWith(TAB_KEY) && key != TABS_HOST_KEY && key != "library_show_all"
-
-/** The fade that rides with a tab swap. */
-private const val TAB_SWAP_FADE_MS = 180
-
-/** How long a pushed page takes to come in. */
-private const val PAGE_PUSH_MS = 300
-
-/** UIKit's navigation push: quick off the mark, a long soft landing. */
-private val PAGE_PUSH_EASING = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
-
-/**
- * How far the page under a push is dimmed. Deep enough that the sliver of it
- * left beside the arriving page in the slide's soft landing reads as shade,
- * as UIKit's does, rather than as the old page's colours hanging on.
- */
-private const val PAGE_UNDER_ALPHA = 0.25f
-
 private const val TAB_HOME = 0
 private const val TAB_RADIO = 2
 private const val TAB_LIBRARY = 3
@@ -9767,39 +9722,82 @@ private const val TABS_HOST_KEY = "tabs-host"
 
 /**
  * Shared between the tabs' stand-in inside the page stack and the layer that
- * actually holds the tabs, under it. The stand-in reports where the push
- * transition has moved it and whether it is arriving or leaving; the layer
- * follows, so the kept tabs slide and dim exactly as a page in the stack would.
+ * actually holds the tabs, under it. The stand-in reports its place among the
+ * pages and whether it is arriving or leaving; the layer follows, so the kept
+ * tabs step back and return exactly as a page in the stack would.
  */
 @androidx.compose.runtime.Stable
 private class KeptTabs {
-    val offsetX = mutableFloatStateOf(0f)
+    /** Where the tabs stand among the pages; see [PageZoom]. */
+    var place: androidx.compose.runtime.State<Float>? by mutableStateOf(null)
+
+    /** Whether a Back swipe is pulling the page in front of them aside. */
+    var uncovered: () -> Boolean = { true }
+
+    /** Whether a page is opening over them. */
+    var leaving: () -> Boolean = { false }
     var standIns by androidx.compose.runtime.mutableIntStateOf(0)
     var settled by mutableStateOf(true)
-    var hostRootX = 0f
 }
 
 /** The tabs' place in the page stack: draws nothing, reports its motion to [KeptTabs]. */
 @Composable
-private fun KeptTabsStandIn(kept: KeptTabs, settled: Boolean) {
+private fun KeptTabsStandIn(kept: KeptTabs, settled: Boolean, place: androidx.compose.runtime.State<Float>) {
+    // Now, not after the frame: the tabs are drawn in this one. Left in place
+    // when this goes, or the first frame of the next Back would draw the tab at
+    // rest and bright before its movement had begun (2026-12-17).
+    kept.place = place
     androidx.compose.runtime.DisposableEffect(kept) {
         kept.standIns++
-        onDispose {
-            // The offset stays where the page went under. Put back to 0, the
-            // first frame of the next Back drew the tab at rest and bright
-            // before its slide had reported a position (2026-12-17).
-            kept.standIns--
-        }
+        onDispose { kept.standIns-- }
     }
     androidx.compose.runtime.SideEffect {
         kept.settled = settled
     }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .onGloballyPositioned { kept.offsetX.floatValue = it.positionInRoot().x - kept.hostRootX },
-    )
+    Box(Modifier.fillMaxSize())
 }
+
+/**
+ * Where one kept tab stands: 0 on screen, -1 gone to the left, 1 gone to the right. Each has its own, so a
+ * tab tapped while another is still arriving only changes where they are heading: nothing jumps.
+ */
+@androidx.compose.runtime.Stable
+internal class TabPlace {
+    private var at by mutableStateOf(androidx.compose.animation.core.Animatable(1f))
+
+    /** How far to the side it stands when gone, as a share of the width. */
+    private var reach = TAB_COMES_FROM
+    private var fade = com.music.bitchord.ui.motion.PageFade()
+
+    val value: Float get() = at.value
+    val visible: Boolean get() = kotlin.math.abs(at.value) < 1f
+    fun shift(width: Float): Float = at.value * reach * width
+    fun strength(): Float = fade.strength(at.value)
+
+    fun jump(to: Float) {
+        at = androidx.compose.animation.core.Animatable(to)
+        fade = com.music.bitchord.ui.motion.PageFade()
+    }
+
+    /** About to come in from [side], or already on its way: then from where it is. */
+    fun come(side: Float) {
+        if (visible) return
+        jump(side)
+        reach = TAB_COMES_FROM
+    }
+
+    /** About to leave towards [side]; says where that is. One that had not arrived goes back the way it came. */
+    fun leave(side: Float): Float {
+        val now = at.value
+        if (now == 0f) reach = TAB_GOES_TO
+        return if (now > 0f) 1f else if (now < 0f) -1f else side
+    }
+
+    suspend fun moveTo(to: Float, spec: androidx.compose.animation.core.FiniteAnimationSpec<Float>) = at.landOn(to, spec, 0.002f)
+}
+
+private const val TAB_COMES_FROM = 1f / 8f
+private const val TAB_GOES_TO = 1f / 10f
 
 /**
  * Every tab visited so far, kept composed. Rebuilding a tab on each switch was
@@ -9824,35 +9822,44 @@ private fun KeptTabPages(
 ) {
     val visited = remember { mutableListOf<Int>() }
     if (selectedTab !in visited) visited += selectedTab
-    // The swap: a new progress per switch, created at 0 in the very
-    // composition that switches, so the first frame is already the start of
-    // the slide rather than a frame of the finished page.
+    // The swap. The tab coming in is put at its side in the very composition
+    // that switches, so the first frame is already the start of the movement
+    // rather than a frame of the finished page.
     val previous = remember { intArrayOf(selectedTab) }
-    val fromTab = remember(selectedTab) {
-        val p = previous[0]
+    val places = remember { HashMap<Int, TabPlace>() }
+    val heading = remember(selectedTab) {
+        val from = previous[0]
         previous[0] = selectedTab
-        if (p == selectedTab) -1 else p
-    }
-    val animate = motionMode != MotionMode.OFF && present && kept.settled && fromTab >= 0
-    val progress = remember(selectedTab) {
-        androidx.compose.animation.core.Animatable(if (animate) 0f else 1f)
-    }
-    LaunchedEffect(progress) {
-        if (progress.value < 1f) {
-            progress.animateTo(
-                1f,
-                com.music.bitchord.ui.motion.MotionSpec.spring(
-                    motionMode,
-                    com.music.bitchord.ui.motion.MotionSpec.SnappyStiffness,
-                    1f,
-                    0.002f,
-                ),
-            )
+        val animate = motionMode != MotionMode.OFF && present && kept.settled && from != selectedTab
+        androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
+            val coming = places.getOrPut(selectedTab) { TabPlace() }
+            if (!animate) {
+                places.values.forEach { it.jump(if (it === coming) 0f else 1f) }
+                emptyMap()
+            } else {
+                val side = if (selectedTab >= from) 1f else -1f
+                coming.come(side)
+                places.values.filter { it.visible || it === coming }
+                    .associateWith { if (it === coming) 0f else it.leave(-side) }
+            }
         }
     }
-    val swapping by remember(progress) { derivedStateOf { progress.value < 1f } }
-    val forward = fromTab < 0 || selectedTab >= fromTab
-    val sign = if (forward) 1f else -1f
+    LaunchedEffect(selectedTab) {
+        heading.forEach { (place, to) ->
+            launch { place.moveTo(to, com.music.bitchord.ui.motion.MotionSpec.tab(motionMode)) }
+        }
+    }
+    // Which tabs there is anything of to see: changes as one arrives or is gone, not with every frame.
+    val seen by remember(selectedTab) {
+        derivedStateOf { places.filterValues { it.visible }.keys.toSet() + selectedTab }
+    }
+    val swapping by remember(selectedTab) {
+        derivedStateOf { seen.size > 1 || places[selectedTab]?.value != 0f }
+    }
+    val tabsRest = remember { com.music.bitchord.ui.motion.PageRest() }
+    val hostMoving by remember(kept) { derivedStateOf { (kept.place?.value ?: 0f) != 0f } }
+    val pageTier = LocalPageTier.current
+    tabsRest.scale = { PageZoom.scale(kept.place?.value ?: 0f, pageTier) }
     val shownInputs = remember(inputs) { inputs.copy(listPadding = inputs.tabListPadding) }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val tabs = visited.toList()
@@ -9861,8 +9868,8 @@ private fun KeptTabPages(
             tabs.forEach { tab ->
                 androidx.compose.runtime.key(tab) {
                     val isSelected = tab == selectedTab
-                    val isLeaving = tab == fromTab && swapping
-                    val shown = present && (isSelected || isLeaving)
+                    val shown = present && tab in seen
+                    val place = places.getOrPut(tab) { TabPlace() }
                     val settled = present && isSelected && kept.settled && !swapping
                     val pageScope = androidx.compose.runtime.rememberCoroutineScope()
                     val idleBack = remember {
@@ -9874,6 +9881,7 @@ private fun KeptTabPages(
                     val realBack = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current
                     val tabFill = MaterialTheme.colorScheme.background
                     CompositionLocalProvider(
+                        com.music.bitchord.ui.motion.LocalPageRest provides tabsRest,
                         com.music.bitchord.ui.LocalPageSettled provides settled,
                         com.music.bitchord.ui.LocalPageScope provides pageScope,
                         LocalPageAnimationActive provides (LocalPageAnimationActive.current && shown),
@@ -9884,24 +9892,18 @@ private fun KeptTabPages(
                         Box(
                             Modifier
                                 .fillMaxSize()
+                                .onGloballyPositioned { tabsRest.box = it }
+                                .pageZoom(pageTier, uncovered = { kept.uncovered() }, leaving = { kept.leaving() }) { kept.place?.value ?: 0f }
                                 .graphicsLayer {
-                                    val w = size.width
-                                    val p = progress.value
-                                    val hostX = kept.offsetX.floatValue
-                                    val dim = 1f - (1f - PAGE_UNDER_ALPHA) *
-                                        (kotlin.math.abs(hostX) / (w / 3f)).coerceIn(0f, 1f)
-                                    if (tab == selectedTab) {
-                                        translationX = hostX + (1f - p) * w / 8f * sign
-                                        alpha = dim * (p * 1.35f).coerceIn(0f, 1f)
-                                    } else {
-                                        translationX = hostX - p * w / 10f * sign
-                                        alpha = dim * (1f - p).coerceIn(0f, 1f)
-                                    }
+                                    translationX = place.shift(size.width)
+                                    alpha = place.strength()
+                                    // A picture of the tab while it moves: painted once, not in every frame.
+                                    if (place.value != 0f) compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                                 }
                                 // Opaque only while it moves over something; at
                                 // rest the root's fill is the floor (overdraw).
                                 .drawBehind {
-                                    if (kept.offsetX.floatValue != 0f || progress.value < 1f) {
+                                    if (hostMoving || swapping) {
                                         drawRect(tabFill)
                                     }
                                 },
@@ -9921,7 +9923,7 @@ private fun KeptTabPages(
     ) { measurables, constraints ->
         val placeables = measurables.mapIndexedNotNull { index, measurable ->
             val tab = tabs[index]
-            val show = present && (tab == selectedTab || (tab == fromTab && swapping))
+            val show = present && tab in seen
             if (show) tab to measurable.measure(constraints) else null
         }
         layout(constraints.maxWidth, constraints.maxHeight) {
@@ -9940,18 +9942,49 @@ private fun referenceEditorReturn(sub: String?): String? =
     if (sub?.startsWith("reference:") == true && sub.endsWith(REFERENCE_FROM_HUB)) "audiophile:HOME" else null
 
 
-/** How far a page shrinks at the end of a back swipe, as Android's back preview does. */
-internal const val PAGE_BACK_SHRINK = 0.1f
-
-/** Long enough for the pop slide to finish before the leaving page's preview is reset. */
+/** Long enough for a page to be gone before a swipe that is still holding it lets go. */
 private const val PAGE_BACK_SETTLE_MS = 600L
 
-/** The back swipe in progress over a pushed page: which page, how far, from which edge. */
+/**
+ * Puts the moving covers of a page away while it is pulled. They play behind the window, seen through a
+ * hole, and a page under the finger is a picture of itself: the hole would show the page behind it.
+ */
+@Composable
+private fun PulledPageCovers(back: PageBackGesture) {
+    if (back.key != null) com.music.bitchord.ui.HoldMotionCovers()
+}
+
+/** The back swipe in progress over a pushed page: which page, and how far. */
 @androidx.compose.runtime.Stable
 class PageBackGesture {
     var key: String? by mutableStateOf(null)
-    var fromLeft: Boolean by mutableStateOf(true)
     val progress = androidx.compose.animation.core.Animatable(0f)
+
+    /** How far the page called [page] is pulled: read in its layer. */
+    fun pull(page: String?): Float = if (page != null && page == key) progress.value else 0f
+
+    /** Whether a page is being pulled aside now, so that the one behind it shows. */
+    fun uncovers(): Boolean = key != null && progress.value > 0f
+
+    /** The finger has let go and the page is closing. */
+    var released = false
+
+    fun begin(page: String?) {
+        released = false
+        key = page
+    }
+
+    /** The page called [page] has left the screen, and the swipe with it. */
+    fun left(page: String?) {
+        if (key == page) key = null
+    }
+
+    /** [page] was closed by this swipe and is wanted again before it had gone: back to full size with it, at once. */
+    suspend fun reopened(page: String?, spec: androidx.compose.animation.core.FiniteAnimationSpec<Float>) {
+        if (page == null || key != page || !released) return
+        progress.animateTo(0f, spec)
+        if (key == page && released) key = null
+    }
 }
 
 /**
@@ -10316,22 +10349,6 @@ private fun ProviderSignInPage(
             ) { Text("Sign in to $name") }
         }
     }
-}
-
-/**
- * The bar's own buttons, gone while Apple's search is open: the field takes
- * the top of the page then, as in Apple's app. Its own composable so a typed
- * letter recomposes these buttons and nothing around them.
- */
-@Composable
-private fun UnlessSearching(
-    query: kotlinx.coroutines.flow.StateFlow<String>,
-    searchPage: Boolean,
-    opened: Boolean,
-    content: @Composable () -> Unit,
-) {
-    val typed by query.collectAsStateWithLifecycle()
-    if (!(searchPage && (opened || typed.isNotEmpty()))) content()
 }
 
 /** Whether Settings or another full page is drawn over the tabs. */

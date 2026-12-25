@@ -12,8 +12,6 @@ import androidx.compose.ui.unit.Dp
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -72,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -118,6 +117,19 @@ import com.music.bitchord.ui.components.verticalShelfPassThrough
 import com.music.bitchord.ui.haptics.Haptic
 import com.music.bitchord.ui.haptics.rememberHaptics
 import java.util.Locale
+
+/** Comes up softly each time [what] changes; whole the first time. Not from nothing: a bare page is a blink. For a layer. */
+@Composable
+private fun comesUp(what: Boolean, still: Boolean): () -> Float {
+    val at = remember(what) { androidx.compose.animation.core.Animatable(COMES_UP_FROM) }
+    val first = remember { booleanArrayOf(true) }
+    val whole = still || remember(what) { first[0].also { first[0] = false } }
+    LaunchedEffect(at) { if (!whole) at.animateTo(1f, androidx.compose.animation.core.tween(COMES_UP_MS)) }
+    return remember(at, whole) { { if (whole) 1f else at.value } }
+}
+
+private const val COMES_UP_FROM = 0.25f
+private const val COMES_UP_MS = 140
 
 @Composable
 fun SearchScreen(
@@ -321,7 +333,12 @@ fun SearchScreen(
     val presentation = remember(resultRows, filter, query, topResults, sectionOrder) {
         searchPresentation(resultRows, filter, query, topResults, sectionOrder)
     }
-    Column(modifier = modifier.fillMaxSize()) {
+    // The wall, the searches made before and the answers are three pages in one place: each comes up
+    // softly instead of standing there from one frame to the next, the field with it where it moves.
+    val still = motionMode == com.music.bitchord.data.settings.MotionMode.OFF
+    val opened = comesUp(searching, still)
+    val answered = comesUp(results != null || suggesting, still)
+    Column(modifier = modifier.fillMaxSize().graphicsLayer { alpha = opened() }) {
         // Search field and filter tabs stay fixed at the top, outside the
         // scrolling list, so they're always reachable rather than scrolling
         // away with the results or recent searches beneath them.
@@ -331,7 +348,8 @@ fun SearchScreen(
         val exitSearch = onExitSearch?.takeIf { searching }
         Column(modifier = Modifier.padding(top = if (exitSearch != null) searchTopPadding else topPadding)) {
             if (title != null && exitSearch == null) {
-                AppleLargeTitle(title = title, topPadding = 0.dp, bottomPadding = 4.dp)
+                // Room for the account button, which is level with the title and taller than it.
+                AppleLargeTitle(title = title, topPadding = 0.dp, bottomPadding = 12.dp)
             }
             if (showField) {
                 Box(
@@ -406,7 +424,8 @@ fun SearchScreen(
                 // only once the listener has gone to search.
                 AnimatedVisibility(
                     visible = searching && query.isEmpty(),
-                    enter = fadeIn() + expandVertically(),
+                    // There with the page, which would be pushed down by it.
+                    enter = androidx.compose.animation.EnterTransition.None,
                     exit = fadeOut() + shrinkVertically(),
                 ) {
                     Box(Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 4.dp)) {
@@ -430,7 +449,7 @@ fun SearchScreen(
 
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = answered() },
             contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
         ) {
             if (results != null && !searchingLibrary && !suggesting && !showTypeahead) {
@@ -505,8 +524,8 @@ fun SearchScreen(
                         itemsIndexed(
                             items = genres.chunked(2),
                             key = { index, row -> "genre-row:$index:${row.first().id}" },
-                        ) { _, row ->
-                            GenreGridRow(row = row, onGenreClick = onGenreClick)
+                        ) { index, row ->
+                            GenreGridRow(row = row, first = index == 0, onGenreClick = onGenreClick)
                         }
                     }
                     if (genres.isEmpty() && !searching) {
@@ -1588,12 +1607,12 @@ private fun SearchResult.lazyContentType(): String = when (this) {
  * stable gradient of its own rather than a hole, so the wall is whole.
  */
 @Composable
-private fun GenreGridRow(row: List<GenreTile>, onGenreClick: (GenreTile) -> Unit) {
+private fun GenreGridRow(row: List<GenreTile>, first: Boolean, onGenreClick: (GenreTile) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER)
-            .padding(bottom = AppleTokens.GridGutter),
+            .padding(top = if (first) GENRE_WALL_TOP else 0.dp, bottom = GENRE_GAP),
     ) {
         row.forEachIndexed { index, genre ->
             GenreCard(
@@ -1601,11 +1620,15 @@ private fun GenreGridRow(row: List<GenreTile>, onGenreClick: (GenreTile) -> Unit
                 modifier = Modifier.weight(1f),
                 onClick = { onGenreClick(genre) },
             )
-            if (index != row.lastIndex) Spacer(Modifier.width(AppleTokens.GridGutter))
+            if (index != row.lastIndex) Spacer(Modifier.width(GENRE_GAP))
         }
         if (row.size == 1) Spacer(Modifier.weight(1f))
     }
 }
+
+/** Between the tiles, and from the search field to the first of them (18 dp with the field's own 4), measured on Apple's page. */
+private val GENRE_GAP = 12.dp
+private val GENRE_WALL_TOP = 14.dp
 
 @Composable
 private fun GenreCard(genre: GenreTile, modifier: Modifier, onClick: () -> Unit) {
@@ -1634,15 +1657,18 @@ private fun GenreCard(genre: GenreTile, modifier: Modifier, onClick: () -> Unit)
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.52f)),
+        // Apple's own tiles are one flat colour behind the name; only a gradient of ours is darkened under it.
+        if (art.isNullOrBlank()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.52f)),
+                        ),
                     ),
-                ),
-        )
+            )
+        }
         Text(
             text = genre.name,
             style = MaterialTheme.typography.titleMedium.copy(

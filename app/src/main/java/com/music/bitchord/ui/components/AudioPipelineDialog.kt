@@ -3,7 +3,6 @@ package com.music.bitchord.ui.components
 import com.music.bitchord.ui.reference.FollowAppThemeForPaws
 import com.music.bitchord.ui.reference.pawsTone
 import android.media.AudioFormat
-import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -251,19 +250,9 @@ fun AudioPipelineDialog(
 
     val context = LocalContext.current
     val density = LocalDensity.current
-    val isReducedMotion = remember(context) {
-        try {
-            val resolver = context.contentResolver
-            val animScale = Settings.Global.getFloat(
-                resolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1.0f,
-            )
-            animScale == 0f
-        } catch (_: Exception) {
-            false
-        }
-    }
+    // Decoration, so only where the app's own motion setting has any.
+    val pipelineMotion by com.music.bitchord.data.settings.AppSettings.effectiveMotionMode.collectAsStateWithLifecycle()
+    val isReducedMotion = pipelineMotion != com.music.bitchord.data.settings.MotionMode.FULL
 
     val isSignalActive = isPlaying && !isReducedMotion
 

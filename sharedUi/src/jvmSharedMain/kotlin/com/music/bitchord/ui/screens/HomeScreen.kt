@@ -1051,7 +1051,7 @@ private fun ReplayTileArt() {
             .padding(5.dp),
     ) {
         Icon(
-            painter = painterResource(Res.drawable.ic_note),
+            painter = painterResource(Res.drawable.ic_appix_mark),
             contentDescription = null,
             tint = Color.White.copy(alpha = 0.9f),
             modifier = Modifier
@@ -1131,8 +1131,8 @@ private val FLOW_GRADIENT = Brush.linearGradient(
     listOf(Color(0xFF1D1B4F), Color(0xFF6D2FD8), Color(0xFFFF4B7A)),
 )
 
-/** ic_note's viewport, 374 x 521. */
-private const val LOGO_ASPECT = 374f / 521f
+/** The Appix mark's own proportions. */
+private const val LOGO_ASPECT = 84.57f / 100f
 
 /**
  * Shared by the home feed, Explore and Library so headings line up across tabs.
@@ -1664,7 +1664,7 @@ private fun ReplayPickCard(onClick: () -> Unit) {
                 .padding(14.dp),
         ) {
             Icon(
-                painter = painterResource(Res.drawable.ic_note),
+                painter = painterResource(Res.drawable.ic_appix_mark),
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.9f),
                 modifier = Modifier

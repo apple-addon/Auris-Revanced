@@ -1,16 +1,8 @@
 package com.music.bitchord.ui.player
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import com.music.bitchord.ui.motion.letsTouchesThrough
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -31,27 +22,23 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.draw.drawBehind
+import com.music.bitchord.ui.motion.drawerDrag
+import com.music.bitchord.ui.motion.drawerPlace
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.ui.utils.containSheetGestures
 import com.music.bitchord.ui.components.liveMenuFrost
@@ -68,7 +55,6 @@ private val ControlShape = RoundedCornerShape(16.dp)
 private val ScrimColor = Color.Black.copy(alpha = 0.5f)
 private val DrawerMaxWidth = 640.dp
 private const val StepMs = 100
-private const val DismissDragFraction = 0.25f
 
 /** A player drawer for shifting all synced lyrics against the playback clock. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
@@ -80,27 +66,16 @@ internal fun LyricsOffsetSheet(
 ) {
     val offsetMs by PlayerSettings.lyricsOffsetMs.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
-    var drag by remember { mutableFloatStateOf(0f) }
-    var height by remember { mutableIntStateOf(0) }
-    val drawerOffset by animateFloatAsState(
-        targetValue = drag,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "lyricsOffsetDrawerOffset",
-    )
-    val scrimAlpha = if (height > 0) {
-        (1f - drawerOffset / height).coerceIn(0f, 1f)
-    } else {
-        1f
-    }
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
+    val motion = com.music.bitchord.ui.motion.rememberDrawerMotion()
+    val dismiss by androidx.compose.runtime.rememberUpdatedState(onDismiss)
     val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
 
     Box(
         modifier = modifier
             .fillMaxSize()
+            .letsTouchesThrough { motion.gone }
             .containSheetGestures()
-            .background(ScrimColor.copy(alpha = ScrimColor.alpha * scrimAlpha))
+            .drawBehind { drawRect(ScrimColor, alpha = motion.shown()) }
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -108,17 +83,12 @@ internal fun LyricsOffsetSheet(
             ),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        AnimatedVisibility(
-            visible = shown,
-            enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
-            exit = slideOutVertically(tween(180)) { it },
-        ) {
+        Box(contentAlignment = Alignment.BottomCenter) {
             Column(
                 modifier = Modifier
                     .widthIn(max = DrawerMaxWidth)
                     .fillMaxWidth()
-                    .onSizeChanged { height = it.height }
-                    .offset { IntOffset(0, drawerOffset.roundToInt()) }
+                    .drawerPlace(motion)
                     .clip(DrawerShape)
                     .then(
                         if (reduceDynamicBlur) {
@@ -137,18 +107,7 @@ internal fun LyricsOffsetSheet(
                         interactionSource = remember { MutableInteractionSource() },
                         onClick = {},
                     )
-                    .pointerInput(height) {
-                        detectVerticalDragGestures(
-                            onDragEnd = {
-                                if (height > 0 && drag > height * DismissDragFraction) {
-                                    onDismiss()
-                                } else {
-                                    drag = 0f
-                                }
-                            },
-                            onDragCancel = { drag = 0f },
-                        ) { _, delta -> drag = (drag + delta).coerceAtLeast(0f) }
-                    }
+                    .drawerDrag(motion) { dismiss() }
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp)
                     .padding(top = 10.dp, bottom = 20.dp),
@@ -209,6 +168,7 @@ internal fun LyricsOffsetSheet(
                             PlayerSettings.setLyricsOffsetMs(offsetMs - StepMs)
                         }
                         ThinSlider(
+                motionMode = com.music.bitchord.ui.motion.rememberMotionMode(),
                             value = offsetToFraction(offsetMs),
                             onValueChange = { PlayerSettings.setLyricsOffsetMs(fractionToOffset(it)) },
                             idleHeight = 6.dp,

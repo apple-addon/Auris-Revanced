@@ -42,9 +42,13 @@ class DampedDragAnimation(
     val onDragStopped: DampedDragAnimation.() -> Unit,
     val onDrag: DampedDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
 ) {
-    private val valueAnimationSpec = spring(1f, 1000f, visibilityThreshold)
+    // A tap's way across: the glass is in its new slot, and flat again, before the page has finished
+    // changing. It used to swell, cross and only then start to go down, about 0.8 s in all (2026-12-24).
+    private val valueAnimationSpec = spring(1f, 1600f, visibilityThreshold)
     private val velocityAnimationSpec = spring(0.5f, 300f, visibilityThreshold * 10f)
     private val pressProgressAnimationSpec = spring(1f, 1000f, 0.001f)
+    private val tapPressSpec = spring(1f, 2500f, 0.001f)
+    private val settleSpec = spring(1f, 1200f, 0.001f)
     private val scaleXAnimationSpec = spring(0.6f, 250f, 0.001f)
     private val scaleYAnimationSpec = spring(0.7f, 250f, 0.001f)
 
@@ -114,17 +118,21 @@ class DampedDragAnimation(
             withFrameMillis { }
             // Cap the wait so drag input during release cannot hold the stretch indefinitely.
             if (value != targetValue) {
-                val threshold = (valueRange.endInclusive - valueRange.start) * 0.025f
                 withTimeoutOrNull(400) {
                     snapshotFlow { valueAnimation.value }
-                        .first { abs(it - valueAnimation.targetValue) < threshold }
+                        .first { abs(it - valueAnimation.targetValue) < SETTLE_FROM }
                 }
             }
-            launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
-            launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
-            launch { scaleXAnimation.animateTo(initialScale, scaleXAnimationSpec) }
-            launch { scaleYAnimation.animateTo(initialScale, scaleYAnimationSpec) }
+            settle()
         }
+    }
+
+    /** Flat again, from however far it had swollen. */
+    private fun CoroutineScope.settle() {
+        launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
+        launch { pressProgressAnimation.animateTo(0f, settleSpec) }
+        launch { scaleXAnimation.animateTo(initialScale, settleSpec) }
+        launch { scaleYAnimation.animateTo(initialScale, settleSpec) }
     }
 
     /**
@@ -145,36 +153,38 @@ class DampedDragAnimation(
     /**
      * Tap path: single-flight. Rapid taps cancel the previous settle instead of
      * queueing behind it in [mutatorMutex] (which stranded pressProgress at 1 and
-     * left the puck at 1.39x scale). The finally guarantees the pressed
-     * morphology always deflates, even when a newer tap supersedes this one.
+     * left the puck at 1.39x scale). It starts to go flat on the way, not on arrival, and the
+     * finally guarantees that it does, even when a newer tap supersedes this one.
      */
     fun animateToValue(value: Float) {
         settleJob?.cancel()
         settleJob = animationScope.launch {
             mutatorMutex.mutate {
-                var released = false
+                releaseJob?.cancel()
+                pressJob?.cancel()
+                velocityTracker.resetTracking()
+                val targetValue = if (value.isFinite()) value.coerceIn(valueRange) else valueAnimation.value
+                val way = abs(targetValue - valueAnimation.value)
+                if (way > SETTLE_FROM) {
+                    pressJob = animationScope.launch {
+                        launch { pressProgressAnimation.animateTo(1f, tapPressSpec) }
+                        launch { scaleXAnimation.animateTo(pressedScale, tapPressSpec) }
+                        launch { scaleYAnimation.animateTo(pressedScale, tapPressSpec) }
+                    }
+                }
+                var settling = false
+                fun settleOnce() {
+                    if (settling) return
+                    settling = true
+                    pressJob?.cancel()
+                    releaseJob = animationScope.launch { settle() }
+                }
                 try {
-                    press()
-                    val targetValue = if (value.isFinite()) value.coerceIn(valueRange) else valueAnimation.value
-                    valueAnimation.animateTo(targetValue, valueAnimationSpec)
-                    if (velocityAnimation.value != 0f) {
-                        velocityAnimation.animateTo(0f, velocityAnimationSpec)
+                    valueAnimation.animateTo(targetValue, valueAnimationSpec) {
+                        if (abs(targetValue - this.value) <= way * SETTLE_FROM) settleOnce()
                     }
-                    release()
-                    released = true
                 } finally {
-                    // Cancelled mid-flight by a newer tap: release() never ran, so
-                    // deflate directly without awaiting settle. On the normal path
-                    // release() already owns the deflate — no duplicate.
-                    if (!released &&
-                        (pressProgressAnimation.value != 0f ||
-                            scaleXAnimation.value != initialScale ||
-                            scaleYAnimation.value != initialScale)
-                    ) {
-                        launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
-                        launch { scaleXAnimation.animateTo(initialScale, scaleXAnimationSpec) }
-                        launch { scaleYAnimation.animateTo(initialScale, scaleYAnimationSpec) }
-                    }
+                    settleOnce()
                 }
             }
         }
@@ -187,3 +197,6 @@ class DampedDragAnimation(
         velocityAnimation.snapTo(if (raw.isFinite()) raw else 0f)
     }
 }
+
+/** How much of its way, in slots, the glass still has to go when it starts to go flat. */
+private const val SETTLE_FROM = 0.3f

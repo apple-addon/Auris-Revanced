@@ -2,6 +2,7 @@ package com.music.bitchord.playback.audio
 
 import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 /**
  * Where the listener's volume is applied on the path that is playing.
@@ -149,6 +150,27 @@ object ListenerVolumePolicy {
         if (systemGain < 0.999f) return false
         return appLevel < 0.999f
     }
+
+    /**
+     * The step of the phone's volume that [level] is set on. Anything above
+     * silence is at least one step: a bar that is not empty is never mute.
+     */
+    fun stepOf(level: Float, steps: Int): Int =
+        if (level <= 0f || steps <= 0) 0 else (level * steps).roundToInt().coerceIn(1, steps)
+
+    /**
+     * The listener's level once the phone reads [system].
+     *
+     * Android keeps a volume in about fifteen steps and reports back the step
+     * it rounded to. Taking that for the listener's level moved the bar a
+     * third of a second after the finger had left it, back or forward by up
+     * to half a step, and the sound with it wherever the app applies the
+     * level (seen on the S24 FE, 2026-12-24). So the level stands while the
+     * phone is on its step, and only another step replaces it: a key, the
+     * system panel, another output.
+     */
+    fun levelAfterReading(system: Float, steps: Int, appLevel: Float): Float =
+        if (steps > 0 && stepOf(appLevel, steps) == stepOf(system, steps)) appLevel else system
 
     /**
      * Whether a reading of the system's media volume should become the

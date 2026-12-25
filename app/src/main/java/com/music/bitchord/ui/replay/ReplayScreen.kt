@@ -129,7 +129,7 @@ fun ReplayScreen(
         listState.scrollToItem(target)
     }
 
-    Box(modifier.fillMaxSize()) {
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         MeshGradientBackground(palette = palette, trackKey = leadArtwork, animated = false)
         // The mesh is built to sit behind a player, where the only thing over it
         // is a handful of large controls. A page of ranked lists needs a good
@@ -239,16 +239,16 @@ private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, 
     val textColor = if (dark) Color.White else Color.Black
     Column(Modifier.padding(horizontal = PAGE_GUTTER + 4.dp)) {
         Spacer(Modifier.height(48.dp))
-        // The same note mark the Home heading carries, so the Replay tab opens
+        // The same mark the app's icon carries, so the Replay tab opens
         // with the app's own signature rather than a bare word.
         Icon(
-            painter = painterResource(R.drawable.ic_note),
+            painter = painterResource(R.drawable.ic_appix_mark),
             contentDescription = null,
             tint = textColor,
             modifier = Modifier
                 .padding(bottom = 14.dp)
                 .height(52.dp)
-                .aspectRatio(367f / 512f),
+                .aspectRatio(0.83f),
         )
         Text(
             text = stringResource(R.string.replay),

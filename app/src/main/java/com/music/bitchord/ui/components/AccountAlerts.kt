@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.motion.letsTouchesThroughOnTheWayOut
+import androidx.compose.ui.draw.drawBehind
+import com.music.bitchord.ui.motion.popZoom
 import com.music.bitchord.R
 
 import androidx.compose.foundation.background
@@ -668,10 +671,13 @@ fun AlertScaffold(
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(ALERT_CORNER)
 
+    val pop = com.music.bitchord.ui.motion.rememberPopMotion()
+    val popTier = com.music.bitchord.ui.motion.LocalPageTier.current
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(scrim)
+            .letsTouchesThroughOnTheWayOut()
+            .drawBehind { drawRect(scrim, alpha = 1f - pop.value) }
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
@@ -684,6 +690,7 @@ fun AlertScaffold(
     ) {
         Column(
             modifier = Modifier
+                .popZoom(popTier) { pop.value }
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(

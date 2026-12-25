@@ -95,6 +95,14 @@ internal fun PlayerPanelHost(
     val reduceNow by androidx.compose.runtime.rememberUpdatedState(reducePlayerMotion)
     val playerBack = remember(motion, backOwner) {
         object : androidx.activity.OnBackPressedCallback(true) {
+            // The player gives way under a Back swipe, as pages do. The queue, the
+            // lyrics and the sheets are asked first and never get here.
+            override fun handleOnBackProgressed(backEvent: androidx.activity.BackEventCompat) {
+                if (!reduceNow) motion.previewBack(backEvent.progress)
+            }
+
+            override fun handleOnBackCancelled() = motion.cancelBackPreview()
+
             override fun handleOnBackPressed() {
                 when {
                     reduceNow -> dismissNow()

@@ -106,6 +106,7 @@ fun ReplayCreditCard(
             .aspectRatio(CARD_RATIO)
             .shadow(16.dp, CardShape, clip = false)
             .clip(CardShape)
+            .background(CardGround)
             .clickable(onClick = onClick),
     ) {
         MeshGradientBackground(
@@ -130,19 +131,19 @@ fun ReplayCreditCard(
         )
 
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp)) {
-            // The note mark keeps the corner a card carries its issuer in. The
+            // The Appix mark keeps the corner a card carries its issuer in. The
             // "Your listening experience" caption that used to sit beside it is
             // gone: the mark says whose the card is, and the Library row is now
             // opt-in (see the Library tab's customization), so the cards speak
             // for themselves wherever they're shown.
             Box(Modifier.fillMaxWidth()) {
                 Icon(
-                    painter = painterResource(Res.drawable.ic_note),
+                    painter = painterResource(Res.drawable.ic_appix_mark),
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .size(width = 16.dp, height = 22.dp),
+                        .size(width = 18.6.dp, height = 22.dp),
                 )
             }
 
@@ -298,6 +299,9 @@ private val EmbossShadow = Shadow(
 )
 
 private val CardShape = RoundedCornerShape(20.dp)
+
+/** Under the mesh, seen only until the cover's colours are read. */
+private val CardGround = Color(0xFF26262A)
 
 /** Whose card it is when there is no signed-in account to name. */
 
