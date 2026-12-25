@@ -16,8 +16,8 @@ package com.music.bitchord.data.sources.module
  */
 internal object AurisModuleIdentity {
     /**
-     * The website: sign-in, account, plans, help. [WEBSITE] and [HOST] below stay
-     * the older name, which the modules check and the stored sources point at.
+     * The website: sign-in, account, plans, help. The older name below belongs to
+     * somebody else and ends on 2027-01-19: nothing new may depend on it.
      */
     const val SITE = "https://alac.in"
 
@@ -25,8 +25,10 @@ internal object AurisModuleIdentity {
     const val NAME = "Auris"
     const val WEBSITE = "https://addon-utility.csproject.org"
 
-    /** Only this origin receives the host secret; a user-added source never sees it. */
-    const val HOST = "https://addon-utility.csproject.org/"
+    private const val OLD_HOST = "https://addon-utility.csproject.org/"
+
+    /** Only our own origin receives the host secret; a user-added source never sees it. */
+    fun isHome(url: String): Boolean = url.startsWith("$SITE/") || url.startsWith(OLD_HOST)
 
     /** XOR-packed so the key is not a readable string in the APK. */
     private val PACKED_KEY = intArrayOf(

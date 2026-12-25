@@ -315,6 +315,10 @@ android {
             isIncludeAndroidResources = true
 
             all {
+                // What tests put down stays in the build folder: thousands of folders lay in /tmp.
+                val scratch = layout.buildDirectory.dir("tmp/tests").get().asFile
+                it.systemProperty("java.io.tmpdir", scratch.path)
+                it.doFirst { scratch.deleteRecursively(); scratch.mkdirs() }
                 // LIVE_TESTS changes whether the Genius network test runs.
                 // Track it as a task input so Gradle cannot reuse a cached
                 // result when the environment changes.

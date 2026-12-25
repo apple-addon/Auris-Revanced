@@ -90,7 +90,7 @@ object SourceFormats {
         val attempts = when {
             // The gated index answers on its exact path; `/manifest.json`
             // does not exist under it and would only add a doomed request.
-            url.startsWith(AurisModuleIdentity.HOST) -> listOf(url)
+            AurisModuleIdentity.isHome(url) -> listOf(url)
             isDocument -> listOf(url, AddonClient.manifestUrl(base))
             else -> listOf(AddonClient.manifestUrl(url), url)
         }
@@ -219,7 +219,7 @@ object SourceFormats {
                 // The gated index refuses any host that cannot prove it is
                 // Auris; this runs before the source is saved, so the proof
                 // has to be here as well as in ModuleManager.
-                if (url.startsWith(AurisModuleIdentity.HOST)) {
+                if (AurisModuleIdentity.isHome(url)) {
                     header("X-Auris-Host", AurisModuleIdentity.KEY)
                 }
             }

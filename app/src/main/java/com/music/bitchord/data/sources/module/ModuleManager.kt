@@ -132,7 +132,7 @@ class ModuleManager {
                     val request = Request.Builder()
                         .url(sourceUrl)
                         .apply {
-                            if (sourceUrl.startsWith(AurisModuleIdentity.HOST)) {
+                            if (AurisModuleIdentity.isHome(sourceUrl)) {
                                 header("X-Auris-Host", AurisModuleIdentity.KEY)
                             }
                         }
@@ -223,7 +223,7 @@ class ModuleManager {
             val request = Request.Builder()
                 .url(downloadUrl)
                 .apply {
-                    if (downloadUrl.startsWith(AurisModuleIdentity.HOST)) {
+                    if (AurisModuleIdentity.isHome(downloadUrl)) {
                         header("X-Auris-Host", AurisModuleIdentity.KEY)
                     }
                 }

@@ -309,7 +309,10 @@ object Http {
         val parsed = url.toHttpUrlOrNull() ?: return
         preconnectScope.launch {
             runCatching {
-                val request = Request.Builder().url(parsed).head().build()
+                // Our own servers have an address for this; the link itself answered
+                // 401 to it, some four hundred times a day.
+                val door = if (parsed.host in OWN_HOSTS) parsed.resolve("/healthz") ?: parsed else parsed
+                val request = Request.Builder().url(door).head().build()
                 client.newBuilder()
                     .callTimeout(2, TimeUnit.SECONDS)
                     .build()

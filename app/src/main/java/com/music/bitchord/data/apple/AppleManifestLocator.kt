@@ -139,16 +139,28 @@ object AppleManifestLocator {
      * unknown token, 402 without a paid slot), so a fresh 200 from it is the
      * server's own word that this listener's addon is real (2026-12-15, user).
      */
-    private val OWN_HOSTS = setOf(
+    private val OLD_HOSTS = setOf(
         "music.csproject.org",
         "apple-addon.duckdns.org",
         "addon-utility.csproject.org",
         "addon-utility.duckdns.org",
-        // The names from 2026-12-25 on; the four above keep working.
+    )
+    private val OWN_HOSTS = OLD_HOSTS + setOf(
+        // The names from 2026-12-25 on.
         "alac.in",
         "music.alac.in",
         "us.alac.in",
     )
+
+    /**
+     * [baseUrl] under the name it has today, or null when it has that already. The
+     * old names were not ours and end on 2027-01-19; the links are the same.
+     */
+    internal fun underNewName(baseUrl: String): String? {
+        val url = baseUrl.trim()
+        val host = runCatching { java.net.URI(url).host?.lowercase() }.getOrNull() ?: return null
+        return if (host in OLD_HOSTS && "/legacy/" in url) "https://music.alac.in" + url.substringAfter(host).replace(Regex("^:\\d+"), "") else null
+    }
 
     /** Whether [baseUrl] is on one of the Auris addon's own servers. */
     fun isOwnHost(baseUrl: String): Boolean =
@@ -299,23 +311,34 @@ object AppleManifestLocator {
                 .callTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
                 .build()
             lastAskedAt = System.currentTimeMillis()
+            fun ask(base: String): Verdict = runCatching {
+                val request = okhttp3.Request.Builder()
+                    .url(AddonClient.manifestUrl(base))
+                    .header("Accept", "application/json")
+                    .header("Cache-Control", "no-cache")
+                    .build()
+                client.newCall(request).execute().use { response ->
+                    val body = if (response.code == 200 || response.code == 402) response.body?.string().orEmpty() else ""
+                    // "Playing in another place" is no word about the addon: taken for one, the app left Apple Music.
+                    if (response.code == 402 && Refusal.inBody(body) != null) Verdict.UNREACHABLE else verdictFor(
+                        response.code,
+                        response.code == 200 &&
+                            AppleManifest.detect(json.decodeFromString(AddonManifest.serializer(), body)),
+                    )
+                }
+            }.getOrDefault(Verdict.UNREACHABLE)
+            // A link under an old name moves over once the new one has answered for this
+            // very link. Everything else about the source stays as the listener has it.
+            for (config in SourceRegistry.configs.value.filter { it.kind == SourceKind.ADDON }) {
+                val next = underNewName(config.baseUrl) ?: continue
+                if (ask(next) != Verdict.CONFIRMED) continue
+                confirmed = confirmed + fingerprint(next)
+                invalidate()
+                SourceRegistry.update(config.copy(baseUrl = next))
+                android.util.Log.i("BitChord", "the addon's link has its new name now")
+            }
             for (base in ownAddons(SourceRegistry.configs.value, evenOff = true)) {
-                val verdict = runCatching {
-                    val request = okhttp3.Request.Builder()
-                        .url(AddonClient.manifestUrl(base))
-                        .header("Accept", "application/json")
-                        .header("Cache-Control", "no-cache")
-                        .build()
-                    client.newCall(request).execute().use { response ->
-                        val body = if (response.code == 200 || response.code == 402) response.body?.string().orEmpty() else ""
-                        // "Playing in another place" is no word about the addon: taken for one, the app left Apple Music.
-                        if (response.code == 402 && Refusal.inBody(body) != null) Verdict.UNREACHABLE else verdictFor(
-                            response.code,
-                            response.code == 200 &&
-                                AppleManifest.detect(json.decodeFromString(AddonManifest.serializer(), body)),
-                        )
-                    }
-                }.getOrDefault(Verdict.UNREACHABLE)
+                val verdict = ask(base)
                 val print = fingerprint(base)
                 when (verdict) {
                     Verdict.CONFIRMED -> {

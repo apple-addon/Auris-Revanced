@@ -1,5 +1,6 @@
 package com.music.bitchord.auth
 
+import com.music.bitchord.data.apple.AppleManifestLocator
 import com.music.bitchord.data.account.Devices
 import com.music.bitchord.R
 import com.music.bitchord.data.apple.AddonOffline
@@ -82,10 +83,7 @@ data class AuthCallback(
  * Sources belongs to the listener. See [AccountAddonState].
  */
 object AppAuth {
-    /** Where a sign-in starts: the address Google and Discord send people back to. */
-    private const val WEBSITE = AurisModuleIdentity.WEBSITE
-
-    /** Where everything after it goes on. */
+    /** Sign-in and everything after it. Which name Google and Discord send people back to is the server's to say. */
     private const val SITE = AurisModuleIdentity.SITE
     private const val EXCHANGE_PATH = "/portal/auth/exchange"
     private const val REFRESH_PATH = "/portal/auth/refresh"
@@ -166,8 +164,8 @@ object AppAuth {
     fun startLogin(context: Context, provider: LoginProvider) {
         _error.value = null
         val url = when (provider) {
-            LoginProvider.GOOGLE -> "$WEBSITE/portal/auth/google?client=android"
-            LoginProvider.DISCORD -> "$WEBSITE/login?client=android"
+            LoginProvider.GOOGLE -> "$SITE/portal/auth/google?client=android"
+            LoginProvider.DISCORD -> "$SITE/login?client=android"
         }
         store.appLoginStartedAt = System.currentTimeMillis()
         runCatching { openWebTab(context, Uri.parse(url)) }
@@ -434,13 +432,10 @@ object AppAuth {
     }
 
     private fun addonBase(session: AppLoginSession): String? {
-        val explicit = session.addonBaseUrl.trim().trimEnd('/')
-        if (explicit.isNotBlank()) return explicit
-        val manifest = session.manifestUrl.trim()
-        if (manifest.endsWith("/manifest.json")) {
-            return manifest.removeSuffix("/manifest.json").trimEnd('/')
-        }
-        return null
+        val explicit = session.addonBaseUrl.trim().trimEnd('/').takeIf { it.isNotBlank() }
+        val manifest = session.manifestUrl.trim().takeIf { it.endsWith("/manifest.json") }?.removeSuffix("/manifest.json")?.trimEnd('/')
+        // Under today's name, like the stored one: two names would be two addons.
+        return (explicit ?: manifest)?.let { AppleManifestLocator.underNewName(it) ?: it }
     }
 
     private fun errorMessage(body: String, code: Int): String {
