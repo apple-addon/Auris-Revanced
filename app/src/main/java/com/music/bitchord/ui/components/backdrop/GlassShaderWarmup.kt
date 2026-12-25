@@ -125,6 +125,10 @@ object GlassShaderWarmup {
 
     private val shaders = listOf(
         WarmupShader(
+            key = "CalmLight",
+            source = com.music.bitchord.ui.components.backdrop.effects.CalmLightShaderString,
+        ) {},
+        WarmupShader(
             key = "TabMarker",
             source = com.music.bitchord.ui.components.backdrop.effects.TabMarkerShaderString,
         ) {

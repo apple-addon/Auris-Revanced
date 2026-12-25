@@ -50,9 +50,12 @@ internal data class PlanCatalogue(
     val pay: PlanPay = PlanPay.NONE,
     /** What to say in place of a price that cannot be paid from here; mostly empty. */
     val note: String = "",
+    /** How long the free plan lasts. */
+    val trialDays: Int = 3,
 ) {
+    /** The free days, which are sold for 0 months, need no way to pay. */
     fun onSale(plan: AddonPlan, months: Int): Boolean =
-        pay != PlanPay.NONE && "${plan.tier}:$months" in openPlans
+        (pay != PlanPay.NONE || months == 0) && "${plan.tier}:$months" in openPlans
 }
 
 /**
@@ -127,6 +130,7 @@ internal object AddonPlans {
                 else -> PlanPay.NONE
             },
             note = json.optString("note"),
+            trialDays = json.optInt("trial_days", 3),
         )
     }
 

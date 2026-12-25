@@ -6480,7 +6480,7 @@ private fun RootPage(
                 ),
                 listState = pageDetailListState,
                 contentPadding = listPadding,
-                onBrought = viewModel::loadAppleLibrary,
+                onBrought = viewModel::readPlaylistsAgain,
             )
         } else if (page.browseId == "apple:people") {
             ApplePeopleScreen(
@@ -8458,11 +8458,26 @@ private fun RootOverlays(
                     com.music.bitchord.ui.startArranging(context, viewModel, target, playlist, pageId) { showQueueNotice(it) }
                 }
             },
-            onDelete = playlist?.let { p ->
-                {
-                    sheets.browseMenu.target = null
-                    viewModel.deletePlaylist(p)
+            onDelete = when {
+                appleEditablePlaylist != null -> {
+                    {
+                        sheets.browseMenu.target = null
+                        viewModel.deleteApplePlaylist(
+                            com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX + appleEditablePlaylist,
+                        ) { gone ->
+                            showQueueNotice(
+                                context.getString(if (gone) R.string.playlist_deleted else R.string.apple_no_answer),
+                            )
+                        }
+                    }
                 }
+                playlist != null -> {
+                    {
+                        sheets.browseMenu.target = null
+                        viewModel.deletePlaylist(playlist)
+                    }
+                }
+                else -> null
             },
             onDeleteDownload = target.downloadId?.let { id ->
                 {

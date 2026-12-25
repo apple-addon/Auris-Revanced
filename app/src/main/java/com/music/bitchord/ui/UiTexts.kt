@@ -223,4 +223,7 @@ internal val UI_TEXTS: Map<String, Int> = hashMapOf(
     "This file cannot be read" to R.string.ui_this_file_cannot_be_read,
     "This file is larger than 28 MB" to R.string.ui_this_file_is_larger_than_28_mb,
     "You can leave this page. The import goes on by itself." to R.string.ui_you_can_leave_this_page_the_import_goes_on,
+    "1 song in your library" to R.string.ui_one_song_in_library,
+    "Check 1 song" to R.string.ui_check_one_song,
+    "Bring 1 playlist" to R.string.ui_bring_one_playlist,
 )

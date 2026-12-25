@@ -3401,6 +3401,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * Deletes one of the listener's own playlists from their Apple library.
+     * It goes from every open page at once and comes back if Apple refuses.
+     * Before, a playlist made here could not be taken away again in the app.
+     */
+    fun deleteApplePlaylist(browseId: String, onResult: (Boolean) -> Unit) {
+        val id = browseId.removePrefix(com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX)
+        val before = _detailStack.value
+        _detailStack.value = before.filterNot { it.browseId == browseId }.map { page ->
+            page.copy(sections = page.sections.map { shelf -> shelf.copy(items = shelf.items.filterNot { it.browseId == browseId }) })
+        }
+        viewModelScope.launch {
+            val handle = com.music.bitchord.data.apple.AppleSources.handle()
+            val gone = handle != null &&
+                com.music.bitchord.data.apple.AppleSources.setLibrary(handle, "playlists", id, false).isSuccess
+            if (gone) readPlaylistsAgain() else _detailStack.value = before
+            onResult(gone)
+        }
+    }
+
+    /** Playlists came or went: the Library page, and its Playlists page when that is open. */
+    fun readPlaylistsAgain() {
+        libraryStale = true
+        loadAppleLibrary()
+        val open = _detailStack.value.lastOrNull { it.browseId == "apple:library:playlists" } ?: return
+        viewModelScope.launch {
+            val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@launch
+            readAppleShelfCategory(handle, open.browseId, open.requestId, "playlists")
+        }
+    }
+
+    /**
      * Saves an Apple album or playlist to the listener's Apple Music library,
      * or takes it back out. Optimistic like [toggleLibrary], and rolled back
      * when the addon refuses the write.

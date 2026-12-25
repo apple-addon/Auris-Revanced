@@ -2157,4 +2157,12 @@
     <string name="ui_this_file_cannot_be_read">यह फ़ाइल पढ़ी नहीं जा सकती</string>
     <string name="ui_this_file_is_larger_than_28_mb">यह फ़ाइल 28 MB से बड़ी है</string>
     <string name="ui_you_can_leave_this_page_the_import_goes_on">आप यह पेज बंद कर सकते हैं। इंपोर्ट अपने आप चलता रहेगा।</string>
+    <string name="plans_start_now">अभी शुरू करें</string>
+    <string name="plans_new_members">नए सदस्यों के लिए</string>
+    <string name="plans_free_days">%1$d दिन मुफ़्त। भुगतान की ज़रूरत नहीं।</string>
+    <string name="plans_trial_ready">आपके मुफ़्त दिन तैयार हैं। शुरू करने के लिए डैशबोर्ड में Apple Music जोड़ें।</string>
+    <string name="ui_one_song_in_library">1 गाना आपकी लाइब्रेरी में</string>
+    <string name="ui_check_one_song">1 गाना जाँचें</string>
+    <string name="ui_bring_one_playlist">1 प्लेलिस्ट ले आएँ</string>
+    <string name="playlist_deleted">प्लेलिस्ट हटा दी गई</string>
 </resources>

@@ -50,6 +50,17 @@ class AddonPlansTest {
         assertFalse(read.copy(pay = PlanPay.NONE).onSale(own, 1))
     }
 
+    /** The free days, when the server offers them: 0 months, and no way to pay is needed. */
+    @Test
+    fun theFreeDaysAreAPlanToo() {
+        val read = AddonPlans.parse(
+            """{"plans":[{"tier":"prelude","name":"3 free days","prices":{"0":0},
+              "shown":{"0":{"price":"Free","total":"Free","percent_less":0}}}],"open_plans":["prelude:0"],"trial_days":3,"pay":""}""",
+        )
+        assertEquals(listOf(0), read.plans.single().periods)
+        assertTrue(read.onSale(read.plans.single(), 0))
+    }
+
     @Test
     fun theCopyInTheAppSellsNothing() {
         assertEquals(listOf("own", "full"), builtIn.plans.map { it.tier })

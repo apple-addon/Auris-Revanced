@@ -308,6 +308,10 @@ private fun Quiet(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** [many] with the number in it, or [one] for a single one. */
+@Composable
+private fun counted(count: Int, one: String, many: String): String = if (count == 1) uiText(one) else uiText(many, count)
+
 /** One import: whose list it is, how far it is, and what it still needs. */
 @Composable
 private fun ImportCard(
@@ -339,7 +343,7 @@ private fun ImportCard(
             job.working -> uiText("%1\$d of %2\$d songs looked up", settled, job.total)
             job.state == "stopped" -> uiText("Stopped after %1\$d songs", job.found)
             job.missing > 0 -> uiText("%1\$d songs in your library, %2\$d not in Apple Music", job.found, job.missing)
-            else -> uiText("%1\$d songs in your library", job.found)
+            else -> counted(job.found, "1 song in your library", "%1\$d songs in your library")
         }
         Text(
             text = if (job.lists.size > 1) "$line · " + uiText("%1\$d playlists", job.lists.size) else line,
@@ -355,7 +359,7 @@ private fun ImportCard(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             if (job.unsure > 0) {
-                TextButton(onClick = onCheck) { Text(uiText("Check %1\$d songs", job.unsure)) }
+                TextButton(onClick = onCheck) { Text(counted(job.unsure, "Check 1 song", "Check %1\$d songs")) }
             } else if (job.missing > 0 && !job.working) {
                 TextButton(onClick = onCheck) { Text(uiText("See what is missing")) }
             }
@@ -483,7 +487,7 @@ private fun AccountPickPage(
                         shape = CircleShape,
                     ) {
                         if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else Text(if (ticked.isEmpty()) uiText("Bring it over") else uiText("Bring %1\$d playlists", ticked.size))
+                        else Text(if (ticked.isEmpty()) uiText("Bring it over") else counted(ticked.size, "Bring 1 playlist", "Bring %1\$d playlists"))
                     }
                     TextButton(onClick = { ticked = if (ticked.size == all.size) emptySet() else all.mapTo(HashSet()) { it.id } }) {
                         Text(uiText("Select all"))

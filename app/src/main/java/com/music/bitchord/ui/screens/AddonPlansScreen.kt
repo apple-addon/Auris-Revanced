@@ -285,7 +285,12 @@ private fun rememberPlanPayments(): PlanPayments {
         late = null
         scope.launch {
             try {
-                if (pay == PlanPay.PAYPAL) {
+                if (months == 0) {
+                    AppleAddonDashboard.startTrial(token)
+                    notice = context.getString(R.string.plans_trial_ready)
+                    AppAuth.refresh(context, quiet = true)
+                    refreshPlan()
+                } else if (pay == PlanPay.PAYPAL) {
                     val order = AppleAddonDashboard.startPaypal(token, plan.tier, months)
                     checkout = Checkout(
                         plan.tier, plan.name, months, upi = null, paypal = order,
@@ -389,7 +394,8 @@ fun AddonPlansScreen(contentPadding: PaddingValues, modifier: Modifier = Modifie
             months = months,
             onMonths = { picked -> if (picked != months) PlanPayment.leaving { chosen = picked } },
             mine = access.tier == plan.tier,
-            onSale = catalogue.onSale(plan, months),
+            onSale = catalogue.onSale(plan, months) && (months > 0 || access.trialAvailable),
+            freeDays = catalogue.trialDays,
             busy = payments.busy,
             checkout = payments.checkout?.takeIf { it.tier == plan.tier && it.months == months },
             onChoose = { PlanPayment.leaving { payments.start(plan, months, catalogue.pay) } },
@@ -703,6 +709,7 @@ private fun PlanCard(
     /** The listener has this plan now. */
     mine: Boolean,
     onSale: Boolean,
+    freeDays: Int,
     busy: Boolean,
     checkout: Checkout?,
     onChoose: () -> Unit,
@@ -775,14 +782,18 @@ private fun PlanCard(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Crossfade(targetState = price, label = "price") { shown -> PlanPrice(shown) }
+            Crossfade(targetState = price, label = "price") { shown -> PlanPrice(shown, monthly = months > 0) }
             if (plan.periods.size > 1) {
                 Spacer(Modifier.height(8.dp))
                 PeriodSwitch(plan, months, onMonths)
             }
             Spacer(Modifier.height(10.dp))
 
-            val text = stringResource(if (onSale) R.string.plans_get else R.string.plans_opening_soon, plan.name)
+            val text = when {
+                months == 0 -> stringResource(if (onSale) R.string.plans_start_now else R.string.plans_new_members)
+                onSale -> stringResource(R.string.plans_get, plan.name)
+                else -> stringResource(R.string.plans_opening_soon)
+            }
             val enabled = onSale && !busy
             val size = Modifier.fillMaxWidth().height(40.dp)
             val inside = PaddingValues(horizontal = 12.dp)
@@ -850,7 +861,8 @@ private fun PlanCard(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = stringResource(R.string.plans_paid_once, price.total, periodLabel(months)),
+                text = if (months == 0) stringResource(R.string.plans_free_days, freeDays)
+                else stringResource(R.string.plans_paid_once, price.total, periodLabel(months)),
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -862,7 +874,7 @@ private fun PlanCard(
 }
 
 @Composable
-private fun PlanPrice(price: ShownPrice) {
+private fun PlanPrice(price: ShownPrice, monthly: Boolean) {
     Row {
         Text(
             text = price.price,
@@ -871,6 +883,7 @@ private fun PlanPrice(price: ShownPrice) {
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.alignByBaseline(),
         )
+        if (!monthly) return@Row
         Spacer(Modifier.width(5.dp))
         Text(
             text = stringResource(R.string.plans_per_month),

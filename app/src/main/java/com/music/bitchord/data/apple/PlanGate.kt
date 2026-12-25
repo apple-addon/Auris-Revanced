@@ -13,6 +13,8 @@ internal data class PlanAccess(
     val video: Boolean = true,
     /** `own`, `full`, `prelude` (the free days) or, without a plan, blank. */
     val tier: String = "",
+    /** The free days are still open to this listener. */
+    val trialAvailable: Boolean = false,
 )
 
 /**
@@ -35,10 +37,13 @@ internal object PlanGate {
 
     fun read(me: JSONObject): PlanAccess {
         val plan = me.optJSONObject("addon_plan") ?: return PlanAccess()
-        val may = plan.optJSONObject("access") ?: return PlanAccess()
+        // Without a running plan there are no limits to tell, only whether the free days are open.
+        val may = plan.optJSONObject("access")
+            ?: return PlanAccess(trialAvailable = plan.optBoolean("trial_available"))
         return PlanAccess(
             plan = plan.optString("name"),
             tier = plan.optString("tier"),
+            trialAvailable = plan.optBoolean("trial_available"),
             dolby = may.optBoolean("dolby", true),
             radio = may.optBoolean("radio", true),
             video = may.optBoolean("video", true),

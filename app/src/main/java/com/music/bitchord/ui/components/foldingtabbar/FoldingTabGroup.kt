@@ -81,6 +81,7 @@ import com.music.bitchord.ui.components.backdrop.catalog.utils.DampedDragAnimati
 import com.music.bitchord.ui.components.backdrop.catalog.utils.InteractiveHighlight
 import com.music.bitchord.ui.components.backdrop.drawBackdrop
 import com.music.bitchord.ui.components.backdrop.effects.blur
+import com.music.bitchord.ui.components.backdrop.effects.calmLight
 import com.music.bitchord.ui.components.backdrop.effects.lens
 import com.music.bitchord.ui.components.backdrop.effects.vibrancy
 import com.music.bitchord.ui.components.backdrop.highlight.Highlight
@@ -247,10 +248,11 @@ internal fun FoldingTabGroup(
             derivedStateOf { lift() > 0f }
         }
         val slotScale = if (slotPressed) 1f else MIN_GLASS_RESOLUTION_SCALE
-        val slotEffects: BackdropEffectScope.() -> Unit = remember(dampedDragAnimation, slotScale, slotLens) {
+        val slotEffects: BackdropEffectScope.() -> Unit = remember(dampedDragAnimation, slotScale, slotLens, isLightTheme) {
             {
                 vibrancy()
                 blur(8.dp.toPx() * slotScale * (1f - lift().coerceIn(0f, 1f)))
+                if (!isLightTheme) calmLight()
                 slotLens()
             }
         }

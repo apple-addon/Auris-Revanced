@@ -78,6 +78,7 @@ float3 saturated(float3 c, float s) {
 }
 
 float bell(float x) { return exp(-x * x); }
+$CalmLightFunction
 
 half4 main(float2 at) {
     float2 p = at / unit;
@@ -100,6 +101,7 @@ half4 main(float2 at) {
         float2 bend = n * (1.0 - sqrt(max(1.0 - e * e, 0.0)));
         c = float3(barAt(p + bend * 38.0).r, barAt(p + bend * 46.0).g, barAt(p + bend * 55.0).b);
         c = saturated(c, 1.25);
+        if (pale < 0.5) c = calm(c);
         float facing = dot(n, float2(-0.5, -0.866));
         float rim = pow(max(facing, 0.0), 2.0) + 0.65 * pow(max(-facing, 0.0), 2.4);
         c = c + (a - c) * 0.05;
@@ -111,6 +113,7 @@ half4 main(float2 at) {
         float foot = dot(n, down);
         float low = clamp(0.5 + 0.5 * dot((p - lead.xy) / max(lead.zw, 1.0), down), 0.0, 1.0);
         c = saturated(c, 1.35);
+        if (pale < 0.5) c = calm(c);
         c = c + (a - c) * clamp(0.03 + 0.10 * low * low + bell((t - 5.0) / 5.0) * pow(max(foot, 0.0), 2.0) * 0.42, 0.0, 1.0);
         light = bell((t - 1.2) / 1.3) * (0.10 + 0.88 * pow(max(foot, 0.0), 1.3) + (1.0 - shine) * 0.45 * pow(max(-n.y, 0.0), 6.0));
         // The crystal's reflection from the upper left, turned as far as the light below has swung.
