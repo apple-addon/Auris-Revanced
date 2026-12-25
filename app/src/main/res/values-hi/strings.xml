@@ -356,7 +356,7 @@
     <string name="sharing_listens">आपकी सुनी चीज़ें शेयर हो रही हैं</string>
     <string name="show_what_playing">मैं क्या चला रहा हूं, यह दिखाएं</string>
     <string name="sleep_timer">स्लीप टाइमर</string>
-    <string name="sources_no_lossless">कोई भी चालू स्रोत लॉसलेस ऑडियो नहीं दे सकता। बिना ट्रांसकोडिंग के उपलब्ध लॉसलेस फ़ाइलें चलाने के लिए कस्टम मॉड्यूल जोड़ें।</string>
+    <string name="sources_no_lossless">कोई भी चालू स्रोत लॉसलेस ऑडियो नहीं दे सकता। बिना ट्रांसकोडिंग लॉसलेस फ़ाइलें चलाने के लिए कोई ऐडऑन जोड़ें।</string>
     <string name="sources_order_footer">अगर किसी स्रोत के पास कोई ट्रैक नहीं है या उस तक पहुंचा नहीं जा सकता, तो Appix अगला स्रोत आज़माता है। YouTube से ऊपर के स्रोत बेहतर वर्शन मिलने पर उसकी रिकॉर्डिंग बदल सकते हैं।</string>
     <string name="sources_youtube_off">YouTube Music बंद है। केवल आपके अपने स्रोत उपयोग किए जाएँगे, और जो ट्रैक किसी में भी नहीं है वह नहीं चलेगा।</string>
     <string name="sources_order_header">स्रोत, इसी क्रम में आज़माए जाते हैं</string>
@@ -636,12 +636,12 @@
 
     <string name="add_account">खाता जोड़ें</string>
 
-    <string name="provider_add_addon">एडऑन जोड़ें</string>
-    <string name="add_addon">एडऑन जोड़ें</string>
+    <string name="provider_add_addon">ऐडऑन जोड़ें</string>
+    <string name="add_addon">ऐडऑन जोड़ें</string>
 
-    <string name="add_addon_detail">Appix को किसी एडऑन सर्वर से कनेक्ट करें</string>
+    <string name="add_addon_detail">Appix को किसी ऐडऑन सर्वर से कनेक्ट करें</string>
 
-    <string name="addon_url_description">एडऑन का URL पेस्ट करें — रूट या manifest.json।</string>
+    <string name="addon_url_description">ऐडऑन का URL पेस्ट करें — रूट या manifest.json।</string>
 
 
 
@@ -792,11 +792,11 @@
 
     <string name="auto_recents">हाल के</string>
 
-    <string name="auto_liked">पसंद किए गाने</string>
+    <string name="auto_liked">पसंदीदा</string>
 
-    <string name="auto_login_title">अपने फ़ोन पर YouTube में साइन इन करें</string>
+    <string name="auto_login_title">अपने फ़ोन पर साइन इन करें</string>
 
-    <string name="auto_login_subtitle">साइन इन करने के लिए फ़ोन पर Appix खोलें</string>
+    <string name="auto_login_subtitle">पहले अपने फ़ोन पर Appix खोलें</string>
 
     <string name="auto_empty_recents_title">हाल का कोई गाना नहीं</string>
 
@@ -810,9 +810,9 @@
 
     <string name="auto_empty_playlists_subtitle">अपना कनेक्शन जाँचें और फिर कोशिश करें</string>
 
-    <string name="auto_empty_liked_title">पसंद किया कोई गाना नहीं</string>
+    <string name="auto_empty_liked_title">अभी कोई पसंदीदा नहीं</string>
 
-    <string name="auto_empty_liked_subtitle">गाना यहाँ सहेजने के लिए उसके दिल पर टैप करें</string>
+    <string name="auto_empty_liked_subtitle">गाने को यहाँ रखने के लिए उसके तारे पर टैप करें</string>
 
     <string name="auto_empty_offline_title">कोई ऑफ़लाइन गाना नहीं</string>
 
@@ -1511,8 +1511,8 @@
     <string name="sound_frequency_range">फ़्रीक्वेंसी की सीमा</string>
     <string name="sound_first_frequency">पहली फ़्रीक्वेंसी</string>
     <string name="sound_last_frequency">आख़िरी फ़्रीक्वेंसी</string>
-    <string name="sound_sox_vhq_runs_live_at_l6">SoX VHQ आख़िर में चलता है: EQ, टोन, साउंड कैरेक्टर, स्पेशियल, रिवर्ब, कंप्रेसर और लिमिटर के बाद, और पूरे अंकों में बदलने से पहले। Bypass में असली रेट रहता है और एक भी bit नहीं बदलता।</string>
-    <string name="sound_dither_is_applied_by_libaurisdsp_only">डिथर सिर्फ़ integer USB Exclusive आउटपुट पर लगता है। Float32 स्पीकर/ब्लूटूथ आउटपुट और बिना डिथर वाले bit-perfect रास्तों में डिथर बिल्कुल नहीं जुड़ता।</string>
+    <string name="sound_sox_vhq_runs_live_at_l6">SoX VHQ इक्वलाइज़र, साउंड कैरेक्टर, इफ़ेक्ट और लिमिटर के बाद, आवाज़ बाहर जाने से ठीक पहले काम करता है। Bypass गाने का अपना रेट रखता है और कुछ नहीं बदलता।</string>
+    <string name="sound_dither_is_applied_by_libaurisdsp_only">डिथर सिर्फ़ 16 या 24 बिट वाले USB Exclusive आउटपुट पर लगता है। स्पीकर, ब्लूटूथ और bit-perfect आउटपुट पर कभी नहीं।</string>
     <string name="sound_resampler">रीसैंपलर</string>
     <string name="sound_type">प्रकार</string>
     <string name="sound_target_sample_rate">कौन से सैंपल रेट पर</string>
@@ -2237,7 +2237,7 @@
     <string name="ui_s_path_clean">ऐप के रास्ते में गाने का कोई सैंपल नहीं बदलता।</string>
     <string name="ui_s_addon_bad_address">Appix यह वेब पता नहीं खोल सकता</string>
     <string name="ui_s_addon_no_answer">उस पते से कोई जवाब नहीं मिला</string>
-    <string name="ui_s_addon_not_there">उस पते पर कोई एडऑन नहीं है</string>
+    <string name="ui_s_addon_not_there">उस पते पर कोई ऐडऑन नहीं है</string>
     <string name="ui_s_full_screen">पूरी स्क्रीन</string>
     <string name="ui_s_conflict_enable">%1$s चालू करें?</string>
     <string name="ui_s_conflict_direct">आवाज़ पर इनमें से एक ही काम कर सकता है। पहले Quality Options बंद होगा, फिर %1$s चालू होगा।</string>
@@ -2263,4 +2263,8 @@
         <item quantity="one">%1$d घंटा</item>
         <item quantity="other">%1$d घंटे</item>
     </plurals>
+    <string name="sound_x_resampler_off">रीसैंपलर: बंद</string>
+    <string name="sound_x_driver">ड्राइवर</string>
+    <string name="sound_x_rate_unknown">चालू डिवाइस; स्ट्रीम का रेट नहीं बताया गया</string>
+    <string name="sound_x_dvc_heading">सीधा वॉल्यूम कंट्रोल</string>
 </resources>

@@ -154,6 +154,13 @@ class ScreenLab {
     /** [size] stands for the page's own height: a list longer than the screen is drawn whole. */
     private class Look(val name: String, val qualifiers: String, val font: Float = 1f)
 
+    /** Drawn when asked for by name: SCREEN_LAB_LOOKS=side,tablet. */
+    private val otherLooks = listOf(
+        Look("side", "en-rUS-w850dp-%s-land-night-420dpi"),
+        Look("tablet", "en-rUS-w800dp-%s-night-320dpi"),
+        Look("small", "en-rUS-w320dp-%s-night-320dpi", font = 1.15f),
+    )
+
     private val looks = listOf(
         Look("en", "en-rUS-w411dp-%s-night-420dpi"),
         Look("hi", "hi-rIN-w360dp-%s-night-320dpi"),
@@ -450,10 +457,11 @@ class ScreenLab {
         val sound = AudiophileAudioPage.entries.associate { "snd_" + it.name.lowercase() to @Composable { AudiophileAudioScreen(contentPadding = PaddingValues(top = 60.dp), initialPage = it, onExit = {}) } }
         val eq = PowerampEqPage.entries.associate { "eq_" + it.name.lowercase() to @Composable { Equalizer(it) } }
         val all = pages + sound + eq + SettingsCategory.entries.associate { "set_" + it.id to @Composable { Settings(it.id) } }
-        for (look in looks) for ((name, page) in all) {
+        val wanted = System.getenv("SCREEN_LAB_LOOKS")?.split(',')?.filter { it.isNotBlank() }.orEmpty()
+        for (look in if (wanted.isEmpty()) looks else (looks + otherLooks).filter { it.name in wanted }) for ((name, page) in all) {
             if (only.isNotEmpty() && only.none { name == it || (it.endsWith("*") && name.startsWith(it.dropLast(1))) }) continue
             runCatching {
-                val upright = look.qualifiers.format(if (name in LONG || name.startsWith("set_") || name.startsWith("snd_")) "h1900dp" else "h850dp")
+                val upright = look.qualifiers.format(if (name in LONG || name.startsWith("set_") || name.startsWith("snd_")) "h1900dp" else if (look.name == "side") "h400dp" else if (look.name == "tablet") "h1280dp" else "h850dp")
                 RuntimeEnvironment.setQualifiers(
                     if (name.endsWith("_land")) upright.replace(Regex("w\\d+dp-h\\d+dp"), "w850dp-h400dp-land") else upright,
                 )

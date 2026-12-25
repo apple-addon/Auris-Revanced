@@ -574,7 +574,7 @@ internal fun PawsOutlinePill(
                     onLongPress = { if (enabled) onLongClick?.invoke() },
                 )
             }
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

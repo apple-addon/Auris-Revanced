@@ -38,6 +38,10 @@ internal fun audioText(context: Context, english: String, vararg values: Any): S
 }
 
 internal val AUDIO_TEXTS: Map<String, Int> = hashMapOf(
+    "Resampler: Bypassed" to R.string.sound_x_resampler_off,
+    "Driver" to R.string.sound_x_driver,
+    "Active device; stream rate not reported" to R.string.sound_x_rate_unknown,
+    "Direct Volume Control" to R.string.sound_x_dvc_heading,
     "Between songs" to R.string.sound_between_songs,
     "Buttons & gestures" to R.string.sound_buttons_and_gestures,
     "What plays next" to R.string.sound_what_plays_next,
@@ -178,8 +182,8 @@ internal val AUDIO_TEXTS: Map<String, Int> = hashMapOf(
     "Frequency range" to R.string.sound_frequency_range,
     "First frequency" to R.string.sound_first_frequency,
     "Last frequency" to R.string.sound_last_frequency,
-    "SoX VHQ runs live at L6, after EQ, tone, sound character, spatial, reverb, compressor and the true-peak limiter, and before integer quantization. Bypass keeps the source rate and modifies zero bits." to R.string.sound_sox_vhq_runs_live_at_l6,
-    "Dither is applied by libaurisdsp only on integer USB exclusive output. Float32 speaker/Bluetooth output and no-dither bit-perfect paths add zero dither." to R.string.sound_dither_is_applied_by_libaurisdsp_only,
+    "SoX VHQ works after the equalizer, sound character, effects and limiter, just before the sound goes out. Bypass keeps the song's own rate and changes nothing." to R.string.sound_sox_vhq_runs_live_at_l6,
+    "Dither is added only on USB exclusive output in 16 or 24 bit. Speaker, Bluetooth and bit-perfect output never get any." to R.string.sound_dither_is_applied_by_libaurisdsp_only,
     "Resampler" to R.string.sound_resampler,
     "Type" to R.string.sound_type,
     "Target sample rate" to R.string.sound_target_sample_rate,

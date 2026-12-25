@@ -56,8 +56,9 @@ private val AppleDarkColors = darkColorScheme(
     surfaceContainerLowest = Color.Black,
     surfaceContainerLow = Color(0xFF1C1C1E),
     surfaceContainer = Color(0xFF1C1C1E),
-    surfaceContainerHigh = Color(0xFF2C2C2E),
-    surfaceContainerHighest = Color(0xFF3A3A3C),
+    // A shade over the cards (2C2C2E), or a dialog on top of them has no edge.
+    surfaceContainerHigh = Color(0xFF343436),
+    surfaceContainerHighest = Color(0xFF424245),
     primaryContainer = Color(0xFF0A3A6B),
     onPrimaryContainer = Color.White,
     secondary = Color(0xFF8E8E93),

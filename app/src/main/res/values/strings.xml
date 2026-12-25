@@ -37,17 +37,17 @@
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="auto_quick_picks">Quick picks</string>
     <string name="auto_recents">Recent</string>
-    <string name="auto_liked">Liked songs</string>
-    <string name="auto_login_title">Sign in to YouTube on your phone</string>
-    <string name="auto_login_subtitle">Open Appix on your phone to sign in</string>
+    <string name="auto_liked">Favourites</string>
+    <string name="auto_login_title">Sign in on your phone</string>
+    <string name="auto_login_subtitle">Open Appix on your phone first</string>
     <string name="auto_empty_recents_title">No recent songs</string>
     <string name="auto_empty_recents_subtitle">Songs you play will appear here</string>
     <string name="auto_empty_quick_picks_title">No suggestions</string>
     <string name="auto_empty_quick_picks_subtitle">Check your connection and try again</string>
     <string name="auto_empty_playlists_title">No playlists available</string>
     <string name="auto_empty_playlists_subtitle">Check your connection and try again</string>
-    <string name="auto_empty_liked_title">No liked songs</string>
-    <string name="auto_empty_liked_subtitle">Tap the heart on a song to save it here</string>
+    <string name="auto_empty_liked_title">No favourites yet</string>
+    <string name="auto_empty_liked_subtitle">Tap the star on a song to keep it here</string>
     <string name="auto_empty_offline_title">No offline songs</string>
     <string name="auto_empty_offline_subtitle">Download songs on your phone to listen here</string>
     <string name="auto_unavailable_title">Content unavailable</string>
@@ -1365,8 +1365,8 @@
     <string name="sound_frequency_range">Frequency range</string>
     <string name="sound_first_frequency">First frequency</string>
     <string name="sound_last_frequency">Last frequency</string>
-    <string name="sound_sox_vhq_runs_live_at_l6">SoX VHQ runs live at L6, after EQ, tone, sound character, spatial, reverb, compressor and the true-peak limiter, and before integer quantization. Bypass keeps the source rate and modifies zero bits.</string>
-    <string name="sound_dither_is_applied_by_libaurisdsp_only">Dither is applied by libaurisdsp only on integer USB exclusive output. Float32 speaker/Bluetooth output and no-dither bit-perfect paths add zero dither.</string>
+    <string name="sound_sox_vhq_runs_live_at_l6">SoX VHQ works after the equalizer, sound character, effects and limiter, just before the sound goes out. Bypass keeps the song\'s own rate and changes nothing.</string>
+    <string name="sound_dither_is_applied_by_libaurisdsp_only">Dither is added only on USB exclusive output in 16 or 24 bit. Speaker, Bluetooth and bit-perfect output never get any.</string>
     <string name="sound_resampler">Resampler</string>
     <string name="sound_type">Type</string>
     <string name="sound_target_sample_rate">Target sample rate</string>
@@ -2117,4 +2117,8 @@
         <item quantity="one">%1$d hr</item>
         <item quantity="other">%1$d hr</item>
     </plurals>
+    <string name="sound_x_resampler_off">Resampler: Bypassed</string>
+    <string name="sound_x_driver">Driver</string>
+    <string name="sound_x_rate_unknown">Active device; stream rate not reported</string>
+    <string name="sound_x_dvc_heading">Direct Volume Control</string>
 </resources>

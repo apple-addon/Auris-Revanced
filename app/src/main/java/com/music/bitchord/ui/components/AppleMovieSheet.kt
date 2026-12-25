@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.text.style.TextDirection
 import com.music.bitchord.ui.inLine
 import androidx.compose.ui.platform.LocalContext
@@ -351,9 +352,11 @@ internal fun TitleHeading(title: String, info: String) {
 @Composable
 internal fun TitleActions(onPlay: (() -> Unit)?, isSaved: Boolean, onToggleSaved: (() -> Unit)?) {
     if (onPlay == null && onToggleSaved == null) return
-    Row(
+    // Large text needs the second one a line of its own.
+    FlowRow(
         modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 18.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         onPlay?.let { play ->
             Box(
@@ -414,6 +417,8 @@ internal fun TitleActions(onPlay: (() -> Unit)?, isSaved: Boolean, onToggleSaved
                             fontWeight = FontWeight.Medium,
                         ),
                         color = Color.White,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }

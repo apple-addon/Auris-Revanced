@@ -341,13 +341,45 @@ class PlaybackService : MediaLibraryService() {
     private val recentsMutex = Mutex()
     private val RECENTS_CACHE_TTL_MS = 30_000L
 
+    /** The songs behind a "browse:" card, from the catalogue the card came from. */
+    private suspend fun carSongs(browseId: String): List<Song> = try {
+        withTimeoutOrNull(CAR_ANSWER_MS) {
+            if (browseId.startsWith("apple:")) {
+                AppleBrowse.handle()?.let { AppleBrowse.songs(it, browseId) }
+            } else {
+                YtMusicRepository.browseSongs(browseId).getOrNull()?.songs
+            }
+        }.orEmpty()
+    } catch (gone: CancellationException) {
+        throw gone
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    /** Apple's Home as the car's first folder; null where the listener has no Apple Music here. */
+    private suspend fun applePicks(): List<MediaItem>? {
+        val apple = AppleBrowse.handle() ?: return null
+        return withTimeoutOrNull(CAR_ANSWER_MS) { AppleBrowse.picks(apple) }.orEmpty().mapNotNull { card ->
+            val song = AppleBrowse.playable(card, apple) ?: card.takeIf { it.videoId != null }?.toSongOrNull()
+            if (song != null) {
+                songCache[song.videoId] = song
+                song.toMediaItem()
+            } else {
+                AppleBrowse.pageOf(card)?.let { page ->
+                    createGridPlaylistItem("browse:$page", card.title, card.subtitle, card.thumbnailUrl)
+                }
+            }
+        }
+    }
+
     private suspend fun cachedRecentsSongs(): List<Song> = recentsMutex.withLock {
         cachedRecents?.let { (at, songs) ->
             if (SystemClock.elapsedRealtime() - at < RECENTS_CACHE_TTL_MS && songs.isNotEmpty()) return songs
         }
         val songs = try {
             withTimeoutOrNull(4000L) {
-                YtMusicRepository.recents().getOrNull()
+                // What was heard on this phone, whatever it came from; YouTube's list is a YouTube listener's.
+                AppleBrowse.recent().ifEmpty { null } ?: YtMusicRepository.recents().getOrNull()
             } ?: emptyList()
         } catch (_: Exception) {
             emptyList()
@@ -395,6 +427,9 @@ class PlaybackService : MediaLibraryService() {
     private val LIKED_CACHE_TTL_MS = 60_000L
 
     private suspend fun cachedLikedSongs(): List<Song> = likedMutex.withLock {
+        AppleBrowse.handle()?.let { apple ->
+            return withTimeoutOrNull(CAR_ANSWER_MS) { AppleBrowse.favourites(apple) }.orEmpty().onEach { songCache[it.videoId] = it }
+        }
         val cookie = com.music.bitchord.data.innertube.Innertube.cookie
         if (cookie == null) {
             cachedLiked = null
@@ -510,6 +545,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private suspend fun cachedPlaylistCards(): List<ShelfItem> = playlistsMutex.withLock {
+        AppleBrowse.handle()?.let { apple -> return withTimeoutOrNull(CAR_ANSWER_MS) { AppleBrowse.playlists(apple) }.orEmpty() }
         val cookie = com.music.bitchord.data.innertube.Innertube.cookie
         if (cookie == null) {
             cachedPlaylistCards = null
@@ -2304,7 +2340,7 @@ class PlaybackService : MediaLibraryService() {
             },
         )
             .setSessionCommand(favoriteCommand)
-            .setDisplayName("Favorite")
+            .setDisplayName(getString(R.string.like))
             .build()
         val shuffleEnabled = QueueShuffle.enabled.value
         val shuffle = CommandButton.Builder(
@@ -10985,7 +11021,7 @@ class PlaybackService : MediaLibraryService() {
             val isGridFolder = parentId == MEDIA_ROOT_ID || parentId == MEDIA_PLAYLISTS_ID
             val items: List<MediaItem> = when (parentId) {
                 MEDIA_ROOT_ID -> listOf(
-                    createFolderItem(MEDIA_QUICK_PICKS_ID, getString(R.string.auto_quick_picks), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS),
+                    createFolderItem(MEDIA_QUICK_PICKS_ID, picksTitle(), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS),
                     createFolderItem(MEDIA_RECENTS_ID, getString(R.string.auto_recents), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS),
                     createFolderItem(MEDIA_PLAYLISTS_ID, getString(R.string.playlists), folderType = MediaMetadata.FOLDER_TYPE_MIXED, isGrid = true),
                     createFolderItem(MEDIA_LIKED_ID, getString(R.string.auto_liked), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS),
@@ -11016,7 +11052,15 @@ class PlaybackService : MediaLibraryService() {
                         ),
                     )
                 }
-                MEDIA_QUICK_PICKS_ID -> {
+                MEDIA_QUICK_PICKS_ID -> applePicks()?.ifEmpty {
+                    listOf(
+                        createInfoItem(
+                            "msg:empty_quick_picks",
+                            getString(R.string.auto_empty_quick_picks_title),
+                            getString(R.string.auto_empty_quick_picks_subtitle),
+                        ),
+                    )
+                } ?: run {
                     val snapshot = snapshotQuickPicks()
                     val songs = if (snapshot.isNotEmpty()) {
                         if (!isQuickPicksFresh()) {
@@ -11043,7 +11087,7 @@ class PlaybackService : MediaLibraryService() {
                     )
                 }
                 MEDIA_LIKED_ID -> {
-                    if (com.music.bitchord.data.innertube.Innertube.cookie == null) {
+                    if (com.music.bitchord.data.innertube.Innertube.cookie == null && AppleBrowse.handle() == null) {
                         listOf(createLoginPromptItem())
                     } else {
                         val snapshot = snapshotLiked()
@@ -11083,7 +11127,7 @@ class PlaybackService : MediaLibraryService() {
                     )
                 }
                 MEDIA_PLAYLISTS_ID -> {
-                    if (com.music.bitchord.data.innertube.Innertube.cookie == null) {
+                    if (com.music.bitchord.data.innertube.Innertube.cookie == null && AppleBrowse.handle() == null) {
                         listOf(createLoginPromptItem())
                     } else {
                         val snapshot = snapshotPlaylistCards()
@@ -11145,14 +11189,7 @@ class PlaybackService : MediaLibraryService() {
                                 .map { it.toMediaItem(parentBrowseId = parentId) }
                         }
                         parentId.startsWith("browse:") -> {
-                            val browseId = parentId.removePrefix("browse:")
-                            val songs = try {
-                                withTimeoutOrNull(2500L) {
-                                    YtMusicRepository.browseSongs(browseId).getOrNull()?.songs
-                                } ?: emptyList()
-                            } catch (_: Exception) {
-                                emptyList()
-                            }
+                            val songs = carSongs(parentId.removePrefix("browse:"))
                             songs.forEach { songCache[it.videoId] = it }
                             songs.filterNot(AppSettings::isSongBlocked)
                                 .map { it.toMediaItem(parentBrowseId = parentId) }
@@ -11194,7 +11231,7 @@ class PlaybackService : MediaLibraryService() {
                             .build(),
                     ).build()
                 MEDIA_RECENTS_ID -> createFolderItem(MEDIA_RECENTS_ID, getString(R.string.auto_recents), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS)
-                MEDIA_QUICK_PICKS_ID -> createFolderItem(MEDIA_QUICK_PICKS_ID, getString(R.string.auto_quick_picks), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS)
+                MEDIA_QUICK_PICKS_ID -> createFolderItem(MEDIA_QUICK_PICKS_ID, picksTitle(), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS)
                 MEDIA_PLAYLISTS_ID -> createFolderItem(MEDIA_PLAYLISTS_ID, getString(R.string.playlists), folderType = MediaMetadata.FOLDER_TYPE_MIXED, isGrid = true)
                 MEDIA_MORE_ID -> createFolderItem(MEDIA_MORE_ID, getString(R.string.more), folderType = MediaMetadata.FOLDER_TYPE_MIXED)
                 MEDIA_LIKED_ID -> createFolderItem(MEDIA_LIKED_ID, getString(R.string.auto_liked), folderType = MediaMetadata.FOLDER_TYPE_PLAYLISTS)
@@ -11215,7 +11252,7 @@ class PlaybackService : MediaLibraryService() {
                         } else if (mediaId.startsWith("playlist:") || mediaId.startsWith("browse:")) {
                             createGridPlaylistItem(
                                 mediaId = mediaId,
-                                title = if (mediaId.contains("MPREb_")) "Album" else getString(R.string.playlists),
+                                title = getString(if (mediaId.contains("MPREb_") || mediaId.contains("album:")) R.string.album else R.string.playlists),
                                 folderType = if (mediaId.contains("MPREb_")) MediaMetadata.FOLDER_TYPE_ALBUMS else MediaMetadata.FOLDER_TYPE_PLAYLISTS,
                             )
                         } else {
@@ -11403,14 +11440,8 @@ class PlaybackService : MediaLibraryService() {
                         val songs = if (!cached.isNullOrEmpty()) {
                             cached
                         } else {
-                            try {
-                                withTimeoutOrNull(3000L) {
-                                    YtMusicRepository.search(searchQuery, SearchFilter.SONGS).getOrNull()
-                                        ?.mapNotNull { if (it is SearchResult.Track) it.song else null }
-                                } ?: emptyList()
-                            } catch (_: Exception) {
-                                emptyList()
-                            }
+                            // "Play Tum Hi Ho": the best match first, as the app's own search has it.
+                            searchAll(searchQuery).first
                         }
                         songs.forEach { songCache[it.videoId] = it }
                         if (songs.isNotEmpty()) {
@@ -11431,14 +11462,7 @@ class PlaybackService : MediaLibraryService() {
                         resolved.addAll(songs.map { it.toMediaItem() })
                     }
                     id.startsWith("browse:") -> {
-                        val browseId = id.removePrefix("browse:")
-                        val songs = try {
-                            withTimeoutOrNull(3000L) {
-                                YtMusicRepository.browseSongs(browseId).getOrNull()?.songs
-                            } ?: emptyList()
-                        } catch (_: Exception) {
-                            emptyList()
-                        }
+                        val songs = carSongs(id.removePrefix("browse:"))
                         songs.forEach { songCache[it.videoId] = it }
                         resolved.addAll(songs.map { it.toMediaItem() })
                     }
@@ -11447,7 +11471,12 @@ class PlaybackService : MediaLibraryService() {
                         resolved.addAll(songs.map { it.toMediaItem() })
                     }
                     id == MEDIA_QUICK_PICKS_ID -> {
-                        val songs = cachedQuickPicksSongs()
+                        // "Play something": the first list Apple's Home has for the listener.
+                        val songs = AppleBrowse.handle()?.let { apple ->
+                            AppleBrowse.picks(apple).firstNotNullOfOrNull { card ->
+                                AppleBrowse.pageOf(card)?.let { carSongs(it) }?.takeIf { it.isNotEmpty() }
+                            }?.onEach { songCache[it.videoId] = it }
+                        } ?: cachedQuickPicksSongs()
                         resolved.addAll(songs.map { it.toMediaItem() })
                     }
                     id == MEDIA_LIKED_ID -> {
@@ -11462,7 +11491,9 @@ class PlaybackService : MediaLibraryService() {
                         resolved.addAll(downloaded.map { it.toMediaItem() })
                     }
                     id == MEDIA_PLAYLISTS_ID -> {
-                        val songs = try {
+                        val songs = if (AppleBrowse.handle() != null) {
+                            cachedPlaylistCards().firstOrNull()?.browseId?.let { carSongs(it) }.orEmpty()
+                        } else try {
                             withTimeoutOrNull(2500L) {
                                 val playlists = YtMusicRepository.userPlaylists().getOrNull() ?: emptyList()
                                 val first = playlists.firstOrNull()
@@ -11589,12 +11620,17 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
+    /** Apple's Home is a page of cards, not a list of quick picks. */
+    private suspend fun picksTitle(): String =
+        getString(if (AppleBrowse.handle() != null) R.string.home else R.string.auto_quick_picks)
+
     private suspend fun searchAll(query: String): Pair<List<Song>, List<BrowseItem>> {
         val safeQuery = query.trim().take(MAX_AUTO_SEARCH_QUERY_CHARS)
         if (safeQuery.isEmpty()) return emptyList<Song>() to emptyList()
         val results = try {
-            withTimeoutOrNull(3_500L) {
-                YtMusicRepository.search(safeQuery, SearchFilter.ALL).getOrNull()
+            withTimeoutOrNull(CAR_ANSWER_MS) {
+                val apple = AppleBrowse.handle()
+                if (apple != null) AppleBrowse.search(apple, safeQuery) else YtMusicRepository.search(safeQuery, SearchFilter.ALL).getOrNull()
             } ?: emptyList()
         } catch (_: Exception) {
             emptyList()
@@ -11755,6 +11791,9 @@ class PlaybackService : MediaLibraryService() {
     private companion object {
         /** How long after the service starts Cast is brought up. */
         private const val CAST_AFTER_START_MS = 2_000L
+
+        /** A car shows its own "not available" when a folder takes much longer. */
+        const val CAR_ANSWER_MS = 6_000L
 
         val NATIVE_PCM_DRIVERS = setOf(OutputDriver.AAUDIO, OutputDriver.OPENSL_ES)
 

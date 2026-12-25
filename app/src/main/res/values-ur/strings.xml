@@ -36,17 +36,17 @@
     <string name="lyrics_offset">بول کا وقت آگے پیچھے</string>
     <string name="auto_quick_picks">فوری انتخاب</string>
     <string name="auto_recents">حالیہ</string>
-    <string name="auto_liked">پسندیدہ گانے</string>
-    <string name="auto_login_title">اپنے فون پر YouTube میں سائن ان کریں</string>
-    <string name="auto_login_subtitle">سائن ان کرنے کے لیے اپنے فون پر Appix کھولیں</string>
+    <string name="auto_liked">پسندیدہ</string>
+    <string name="auto_login_title">اپنے فون پر سائن ان کریں</string>
+    <string name="auto_login_subtitle">پہلے اپنے فون پر Appix کھولیں</string>
     <string name="auto_empty_recents_title">کوئی حالیہ گانا نہیں</string>
     <string name="auto_empty_recents_subtitle">آپ جو گانے چلائیں گے وہ یہاں نظر آئیں گے</string>
     <string name="auto_empty_quick_picks_title">کوئی تجویز نہیں</string>
     <string name="auto_empty_quick_picks_subtitle">اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں</string>
     <string name="auto_empty_playlists_title">کوئی پلے لسٹ دستیاب نہیں</string>
     <string name="auto_empty_playlists_subtitle">اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں</string>
-    <string name="auto_empty_liked_title">کوئی پسندیدہ گانا نہیں</string>
-    <string name="auto_empty_liked_subtitle">گانے کو یہاں محفوظ کرنے کے لیے اس پر دل کا نشان دبائیں</string>
+    <string name="auto_empty_liked_title">ابھی کوئی پسندیدہ نہیں</string>
+    <string name="auto_empty_liked_subtitle">گانا یہاں رکھنے کے لیے اس کے ستارے پر ٹیپ کریں</string>
     <string name="auto_empty_offline_title">کوئی آف لائن گانا نہیں</string>
     <string name="auto_empty_offline_subtitle">یہاں سننے کے لیے اپنے فون پر گانے ڈاؤن لوڈ کریں</string>
     <string name="auto_unavailable_title">مواد دستیاب نہیں</string>
@@ -148,7 +148,7 @@
     <string name="apple_library_empty">کوئی موسیقی نہیں</string>
     <string name="apple_library_empty_playlists">آپ کی Apple Music لائبریری میں کوئی پلے لسٹ نہیں</string>
     <string name="apple_library_search_in">%1$s میں تلاش کریں</string>
-    <string name="apple_request_rejected">Apple Music نے درخواست مسترد کر دی۔ Apple Music ایڈ آن سیشن چیک کریں اور دوبارہ کوشش کریں۔</string>
+    <string name="apple_request_rejected">Apple Music نے درخواست مسترد کر دی۔ Apple Music ایڈآن سیشن چیک کریں اور دوبارہ کوشش کریں۔</string>
     <string name="apple_destination_unsupported">Apple Music کی یہ منزل یہاں معاون نہیں</string>
     <string name="apple_concert_geohash_hint">چار حرفی جیو ہیش (مثال کے طور پر gcpv)</string>
     <string name="apple_concerts_show">کنسرٹس دکھائیں</string>
@@ -184,7 +184,7 @@
     <string name="source_unrecognised">Appix یہ نہیں بتا سکی کہ یہ لنک کیا ہے</string>
     <string name="source_already_added">پہلے سے %1$s کے طور پر شامل ہے</string>
     <string name="source_setup_required">سیٹ اپ مکمل کرنے کے لیے ٹیپ کریں</string>
-    <string name="source_addon_turned_off">ایڈ آن بند ہے۔</string>
+    <string name="source_addon_turned_off">ایڈآن بند ہے۔</string>
     <string name="source_turned_off">بند ہے۔</string>
     <string name="source_unreachable">ابھی اس تک نہیں پہنچا جا سکتا · %1$s</string>
     <string name="checking">جانچ ہو رہی ہے…</string>
@@ -323,9 +323,9 @@
     <string name="activity_name_message">پروفائل پر فعل کے بعد کیا آتا ہے۔ %1$s استعمال کرنے کے لیے خالی چھوڑیں۔</string>
     <string name="activity_playing">چلا رہا ہے</string>
     <string name="activity_watching">دیکھ رہا ہے</string>
-    <string name="provider_add_addon">ایڈ آن شامل کریں</string>
-    <string name="add_addon">ایڈ آن شامل کریں</string>
-    <string name="add_addon_detail">Appix کو اس ایڈ آن سرور کی طرف لے جائیں جو آپ چلاتے ہیں یا جس کا لنک آپ کو ملا ہے</string>
+    <string name="provider_add_addon">ایڈآن شامل کریں</string>
+    <string name="add_addon">ایڈآن شامل کریں</string>
+    <string name="add_addon_detail">Appix کو اس ایڈآن سرور کی طرف لے جائیں جو آپ چلاتے ہیں یا جس کا لنک آپ کو ملا ہے</string>
     <string name="add_to_queue">قطار میں شامل کریں</string>
     <string name="after_this_song">اس گانے کے بعد</string>
     <string name="audio_quality_connection">%1$s پر ہوتے ہوئے</string>
@@ -502,7 +502,7 @@
     <string name="like">پسندیدہ میں شامل کریں</string>
     <string name="listening_history">سننے کی تاریخ</string>
     <string name="lyrics_sources_order">ذرائع اسی ترتیب سے آزمائے جاتے ہیں۔ ترتیب بدلنے کے لیے کھینچیں۔ بول والا پہلا ذریعہ جیتتا ہے، جب تک کہ لفظ بہ لفظ بول کو ترجیح نہ دی گئی ہو۔</string>
-    <string name="addon_url_description">ایڈ آن کا URL چسپاں کریں — اس کی جڑ یا اس کا manifest.json۔ Appix پڑھتی ہے کہ یہ کیا تلاش اور اسٹریم کر سکتا ہے، پھر سادہ HTTP پر اس سے ٹریکس مانگتی ہے۔</string>
+    <string name="addon_url_description">ایڈآن کا URL چسپاں کریں — اس کی جڑ یا اس کا manifest.json۔ Appix پڑھتی ہے کہ یہ کیا تلاش اور اسٹریم کر سکتا ہے، پھر سادہ HTTP پر اس سے ٹریکس مانگتی ہے۔</string>
     <string name="monthly_listeners">%1$s ماہانہ سامعین</string>
     <string name="name">نام</string>
     <string name="no_playlists_yet">ابھی کوئی پلے لسٹ نہیں۔ بنانے کے لیے اوپر والی قطار استعمال کریں۔</string>
@@ -543,7 +543,7 @@
     <string name="sharing_listens">آپ کی سماعتیں شیئر ہو رہی ہیں</string>
     <string name="show_what_playing">دکھائیں کہ میں کیا چلا رہا ہوں</string>
     <string name="sleep_timer">سلیپ ٹائمر</string>
-    <string name="sources_no_lossless">کوئی فعال ذریعہ لاس لیس آڈیو فراہم نہیں کر سکتا۔ ٹرانس کوڈنگ کے بغیر لاس لیس فائلیں چلانے کے لیے ایڈ آن شامل کریں۔</string>
+    <string name="sources_no_lossless">کوئی فعال ذریعہ لاس لیس آڈیو فراہم نہیں کر سکتا۔ ٹرانس کوڈنگ کے بغیر لاس لیس فائلیں چلانے کے لیے ایڈآن شامل کریں۔</string>
     <string name="sources_order_footer">اگر کسی ذریعہ کے پاس ٹریک نہ ہو یا اس تک نہ پہنچا جا سکے تو Appix اگلا آزماتی ہے۔ YouTube سے اوپر والے ذرائع بہتر ورژن ملنے پر اس کی ریکارڈنگ کی جگہ لے سکتے ہیں۔</string>
     <string name="sources_youtube_off">YouTube Music بند ہے۔ صرف آپ کے اپنے ذرائع استعمال ہوتے ہیں، اور جو ٹریک ان میں سے کسی کے پاس نہ ہو وہ نہیں چلے گا۔</string>
     <string name="sources_order_header">ذرائع، اسی ترتیب سے آزمائے جاتے ہیں</string>
@@ -834,7 +834,7 @@
     <string name="lossless_output_permission">Bluetooth کوڈیک چیک کریں</string>
     <string name="lossless_output_permission_denied">قریبی ڈیوائسز کی اجازت بند ہے</string>
     <string name="lossless_output_permission_denied_detail">ترتیبات کھولنے اور قریبی ڈیوائسز کی اجازت دینے کے لیے ٹیپ کریں — اس کے بغیر ہم آپ کا Bluetooth کوڈیک نہیں پڑھ سکتے</string>
-    <string name="lossless_output_permission_detail">قریبی ڈیوائسز کی اجازت دیں تاکہ LDAC یا LHDC ہیڈ فونز صرف لاس لیس والے ایڈ آنز کھول سکیں</string>
+    <string name="lossless_output_permission_detail">قریبی ڈیوائسز کی اجازت دیں تاکہ LDAC یا LHDC ہیڈ فونز صرف لاس لیس والے ایڈآنز کھول سکیں</string>
     <string name="cached_songs">کیش شدہ گانے</string>
     <string name="cached_songs_subtitle">گانوں کے کیش میں YouTube کے گانے</string>
     <string name="cached_songs_empty">ابھی کوئی کیش شدہ گانا نہیں۔ YouTube سے چلائے گئے گانے یہاں نظر آئیں گے۔</string>
@@ -996,7 +996,7 @@
     <string name="motion_prefetch_cellular_subtitle">اگلے گانوں کے متحرک کور موبائل ڈیٹا پر بھی پہلے سے لوڈ کرتا ہے تاکہ اسکپ کرتے ہی فوراً شروع ہوں۔ ہر گانے پر چند MB لگتے ہیں</string>
     <string name="update_skip_this_one">اس اپڈیٹ کے لیے دوبارہ نہ دکھائیں</string>
     <string name="notes_more">مزید</string>
-    <string name="provider_apple_addon_needed">یہ اختیار استعمال کرنے کے لیے Apple ایڈ آن شامل اور فعال ہونا چاہیے۔ اگر آپ کے پاس پہلے سے Apple Music کی فعال رکنیت ہے تو Apple ایڈ آن حاصل کرنے کے لیے یہاں کلک کریں۔</string>
+    <string name="provider_apple_addon_needed">یہ اختیار استعمال کرنے کے لیے Apple ایڈآن شامل اور فعال ہونا چاہیے۔ اگر آپ کے پاس پہلے سے Apple Music کی فعال رکنیت ہے تو Apple ایڈآن حاصل کرنے کے لیے یہاں کلک کریں۔</string>
     <string name="provider_apple_addon_needed_link">یہاں کلک کریں</string>
     <string name="provider_more_header">مزید</string>
     <string name="no_source_enabled">کوئی میوزک سورس آن نہیں ہے۔ سیٹنگز &gt; عمومی &gt; سورسز پر جائیں۔</string>
@@ -1006,7 +1006,7 @@
     <string name="welcome_to_appix">Appix میں خوش آمدید</string>
     <string name="sign_in_with_google">Google سے سائن ان کریں</string>
     <string name="sign_in_with_discord">Discord سے سائن ان کریں</string>
-    <string name="apple_addon_dashboard">Apple ایڈ آن ڈیش بورڈ</string>
+    <string name="apple_addon_dashboard">Apple ایڈآن ڈیش بورڈ</string>
     <string name="apple_addon_dashboard_summary">رکنیت، Apple Music لنک اور بلنگ</string>
     <string name="offline_page_message">انٹرنیٹ کنکشن نہیں ہے - آف لائن موڈ آن ہے</string>
     <string name="offline_page_turn_off">آف لائن موڈ بند کریں</string>
@@ -1276,8 +1276,8 @@
     <string name="sound_frequency_range">فریکوئنسی کی حد</string>
     <string name="sound_first_frequency">پہلی فریکوئنسی</string>
     <string name="sound_last_frequency">آخری فریکوئنسی</string>
-    <string name="sound_sox_vhq_runs_live_at_l6">SoX VHQ آخر میں چلتا ہے: EQ، ٹون، ساؤنڈ کریکٹر، سپیشل، ریورب، کمپریسر اور لمیٹر کے بعد، اور پورے اعداد میں بدلنے سے پہلے۔ Bypass میں اصل ریٹ رہتا ہے اور ایک بھی bit نہیں بدلتا۔</string>
-    <string name="sound_dither_is_applied_by_libaurisdsp_only">ڈِتھر صرف integer USB Exclusive آؤٹ پٹ پر لگتا ہے۔ Float32 سپیکر/بلوٹوتھ آؤٹ پٹ اور بغیر ڈِتھر والے bit-perfect راستوں میں ڈِتھر بالکل شامل نہیں ہوتا۔</string>
+    <string name="sound_sox_vhq_runs_live_at_l6">SoX VHQ ایکولائزر، ساؤنڈ کریکٹر، ایفیکٹس اور لمیٹر کے بعد، آواز باہر جانے سے ٹھیک پہلے کام کرتا ہے۔ Bypass گانے کا اپنا ریٹ رکھتا ہے اور کچھ نہیں بدلتا۔</string>
+    <string name="sound_dither_is_applied_by_libaurisdsp_only">ڈِتھر صرف 16 یا 24 بٹ والے USB Exclusive آؤٹ پٹ پر لگتا ہے۔ سپیکر، بلوٹوتھ اور bit-perfect آؤٹ پٹ پر کبھی نہیں۔</string>
     <string name="sound_resampler">ری سیمپلر</string>
     <string name="sound_type">قسم</string>
     <string name="sound_target_sample_rate">کس سیمپل ریٹ پر</string>
@@ -1707,7 +1707,7 @@
     <string name="addon_guide_link">Apple Music جوڑیں</string>
     <string name="addon_guide_link_hint">نیچے اپنی Apple ID لکھیں۔ پھر Apple آپ کو 6 ہندسوں کا کوڈ بھیجے گا۔</string>
     <string name="addon_guide_play">موسیقی چلائیں</string>
-    <string name="addon_guide_play_hint">آپ کا ایڈ آن خود شامل ہو جاتا ہے۔ ہوم کھولیں اور گانا چلائیں۔</string>
+    <string name="addon_guide_play_hint">آپ کا ایڈآن خود شامل ہو جاتا ہے۔ ہوم کھولیں اور گانا چلائیں۔</string>
     <string name="sound_keeps_the_usb_stream_running_with">جب کچھ نہ چل رہا ہو تب بھی USB سٹریم خاموشی کے ساتھ چالو رکھتا ہے، تاکہ DAC سوئے نہیں اور پلیئر نہ رکے۔ بیٹری زیادہ خرچ ہوتی ہے</string>
     <string name="sound_send_a_short_burst_of_silence">پہلی بار چلانے سے پہلے تھوڑی خاموشی بھیجیں۔ اگر جوڑتے ہی آواز بگڑی آتی ہے یا نہیں آتی، تو اسے آن کریں</string>
     <string name="sound_send_pcm_dsd_warm_up_silence">فارمیٹ یا سیمپل ریٹ بدلنے پر جن USB DAC کی آواز بگڑتی ہے، انہیں پہلے PCM/DSD خاموشی بھیجیں</string>
@@ -2002,7 +2002,7 @@
     <string name="ui_s_path_clean">ایپ کے راستے میں گانے کا کوئی سیمپل نہیں بدلتا۔</string>
     <string name="ui_s_addon_bad_address">Appix یہ ویب پتا نہیں کھول سکتا</string>
     <string name="ui_s_addon_no_answer">اس پتے سے کوئی جواب نہیں ملا</string>
-    <string name="ui_s_addon_not_there">اس پتے پر کوئی ایڈ آن نہیں ہے</string>
+    <string name="ui_s_addon_not_there">اس پتے پر کوئی ایڈآن نہیں ہے</string>
     <string name="ui_s_full_screen">پوری اسکرین</string>
     <string name="ui_s_conflict_enable">%1$s چالو کریں؟</string>
     <string name="ui_s_conflict_direct">آواز پر ان میں سے ایک ہی کام کر سکتا ہے۔ پہلے Quality Options بند ہوگا، پھر %1$s چالو ہوگا۔</string>
@@ -2028,4 +2028,8 @@
         <item quantity="one">%1$d گھنٹہ</item>
         <item quantity="other">%1$d گھنٹے</item>
     </plurals>
+    <string name="sound_x_resampler_off">ری سیمپلر: بند</string>
+    <string name="sound_x_driver">ڈرائیور</string>
+    <string name="sound_x_rate_unknown">فعال ڈیوائس؛ سٹریم کا ریٹ نہیں بتایا گیا</string>
+    <string name="sound_x_dvc_heading">براہ راست والیوم کنٹرول</string>
 </resources>

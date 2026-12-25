@@ -105,18 +105,20 @@ fun OutputDeviceProfileSettingsPage(
         }
         if (flags.buffer) {
             item {
-                AudioSettingNavRow(
-                    title = "Buffer Size",
-                    subtitle = if (profile.bufferPreset == OutputBufferPreset.NORMAL) {
-                        "Preset: Normal (Android default)"
-                    } else {
-                        audioText("Preset: %1\$s, %2\$s ms", audioText(profile.bufferPreset.label), profile.bufferMs) +
-                            if (control != OutputControlProfile.CHROMECAST) " x ${profile.bufferCount}" else ""
-                    },
-                    onClick = { showBufferDialog = true },
-                    showChevron = false,
-                    showDivider = false,
-                )
+                AudiophileSection {
+                    AudioSettingNavRow(
+                        title = "Buffer Size",
+                        subtitle = if (profile.bufferPreset == OutputBufferPreset.NORMAL) {
+                            "Preset: Normal (Android default)"
+                        } else {
+                            audioText("Preset: %1\$s, %2\$s ms", audioText(profile.bufferPreset.label), profile.bufferMs) +
+                                if (control != OutputControlProfile.CHROMECAST) " x ${profile.bufferCount}" else ""
+                        },
+                        onClick = { showBufferDialog = true },
+                        showChevron = false,
+                        showDivider = false,
+                    )
+                }
             }
         }
         item { OutputDeviceDelaySection(profile, usb, update, routeId, callbacks) }

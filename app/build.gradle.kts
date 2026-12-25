@@ -320,7 +320,7 @@ android {
                 // result when the environment changes.
                 it.inputs.property("liveTests", System.getenv("LIVE_TESTS") ?: "")
                 // Likewise for the pictures ScreenLab draws when it is given a folder.
-                it.inputs.property("screenLab", (System.getenv("SCREEN_LAB") ?: "") + (System.getenv("SCREEN_LAB_ONLY") ?: ""))
+                it.inputs.property("screenLab", (System.getenv("SCREEN_LAB") ?: "") + (System.getenv("SCREEN_LAB_ONLY") ?: "") + (System.getenv("SCREEN_LAB_LOOKS") ?: ""))
 
                 // Conscrypt, which Robolectric loads by JNI during sandbox
                 // setup, publishes no linux-aarch64 build, so on this host the

@@ -38,8 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import com.music.bitchord.ui.audio.audioText
 import com.music.bitchord.ui.components.Switch
@@ -595,17 +593,14 @@ fun AudioSliderRow(
                 color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.38f),
             )
         }
-        Slider(
+        // The same slider as in Settings. Material's own drew a mark for every
+        // step, so many that the track looked full at zero.
+        com.music.bitchord.ui.components.AurisSlider(
             value = value.coerceIn(valueRange.start, valueRange.endInclusive),
             onValueChange = onValueChange,
             valueRange = valueRange,
             steps = steps,
             enabled = enabled,
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-            ),
         )
         if (!hint.isNullOrBlank()) {
             Text(

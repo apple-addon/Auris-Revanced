@@ -118,9 +118,7 @@ fun ResamplerSettingsPage(
     AudiophilePageList(modifier = modifier.fillMaxSize()) {
         item {
             Text(
-                text = audioText("SoX VHQ runs live at L6, after EQ, tone, sound character, spatial, reverb, " +
-                    "compressor and the true-peak limiter, and before integer quantization. " +
-                    "Bypass keeps the source rate and modifies zero bits."),
+                text = audioText("SoX VHQ works after the equalizer, sound character, effects and limiter, just before the sound goes out. Bypass keeps the song's own rate and changes nothing."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -131,9 +129,7 @@ fun ResamplerSettingsPage(
         item { ResamplerDitherSection(settings, callbacks) }
         item {
             Text(
-                text = audioText("Dither is applied by libaurisdsp only on integer USB exclusive " +
-                    "output. Float32 speaker/Bluetooth output and no-dither bit-perfect " +
-                    "paths add zero dither."),
+                text = audioText("Dither is added only on USB exclusive output in 16 or 24 bit. Speaker, Bluetooth and bit-perfect output never get any."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -327,7 +323,7 @@ private fun EqualizerToneSection(settings: EqualizerSettingsState, callbacks: Eq
             text = audioText("Defaults: bass 90 Hz Q 0.80, treble 10 kHz Q 0.60."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
     }
 }

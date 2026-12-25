@@ -669,7 +669,6 @@ private fun AddSourceRow(onClick: () -> Unit, title: String? = null) {
                 text = stringResource(R.string.add_addon_detail),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
             )
         }
     }
