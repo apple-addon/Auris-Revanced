@@ -1,5 +1,7 @@
 package com.music.bitchord
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.combine
 import com.music.bitchord.ui.plainWords
 import com.music.bitchord.ui.openOutside
 import com.music.bitchord.ui.player.PlaybackDirection
@@ -1441,6 +1443,19 @@ private fun BitChordApp(
         val shown = queueNotice ?: return@LaunchedEffect
         delay(3_000)
         if (queueNotice?.id == shown.id) queueNotice = null
+    }
+    // A song that cannot start for want of a network waits, and goes on by itself when
+    // there is one. It says what it waits for: a turning circle alone looked like a fault.
+    val waitingMessage = stringResource(R.string.waiting_for_connection)
+    LaunchedEffect(waitingMessage) {
+        snapshotFlow { player.isLoading && player.transportActive }
+            .combine(AppSettings.meteredConnection) { loading, metered -> loading && metered == null }
+            .distinctUntilChanged()
+            .collectLatest { stuck ->
+                if (!stuck) return@collectLatest
+                delay(WAITING_NOTICE_AFTER_MS)
+                if (showNowPlaying) Toast.makeText(context, waitingMessage, Toast.LENGTH_SHORT).show() else showQueueNotice(waitingMessage)
+            }
     }
     // Why a control did nothing, on the same strip above the mini player that
     // already answers "added to queue". Reached from every surface that had a
@@ -10675,6 +10690,9 @@ private fun ProviderSignInPage(
         }
     }
 }
+
+/** A start this slow without a network is waiting for one, not merely starting. */
+private const val WAITING_NOTICE_AFTER_MS = 1_200L
 
 /** Closes what is drawn over an album's or artist's page, for one opened from the player. */
 private fun uncoverPages(nav: RootNav, sheets: RootSheets) {
