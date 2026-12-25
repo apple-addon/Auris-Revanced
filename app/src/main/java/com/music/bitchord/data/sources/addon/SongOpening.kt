@@ -1,5 +1,6 @@
 package com.music.bitchord.data.sources.addon
 
+import androidx.media3.datasource.DataSpec
 import com.music.bitchord.data.OwnNames
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -25,19 +26,37 @@ import okio.ByteString.Companion.decodeBase64
  * The open answer is kept for the moment it takes the player to ask for that very
  * address, and handed to it instead of asking again.
  *
- * Only for a song that starts now, never for reading ahead: what is opened is played.
+ * Only for what the player itself opens, never for reading ahead: an answer nobody
+ * picks up keeps arriving, and took the line from the song being heard (81 MB for
+ * eight songs, 2026-12-25). The player's own connection says so, see [ofThePlayer].
  */
 object SongOpening {
     const val HEADER = "X-Appix-Stream"
+
+    /**
+     * How much of the song the answer holds: what the player reads in one piece. Past it
+     * the player asks in ranges, and whatever else was under way came for nothing
+     * (4.9 MB arrived where 2 were read). A server that cannot stop there sends it all.
+     */
+    const val FIRST = "first"
+    const val FIRST_BYTES = 2L * 1024 * 1024
 
     /** Marks a search for the address of a song that is about to be heard. */
     object Starting : AbstractCoroutineContextElement(Key)
     private object Key : CoroutineContext.Key<Starting>
 
+    /** What the player's connection puts on its requests; read-ahead has its own connection and no mark. */
+    private object Player
+
+    fun ofThePlayer(spec: DataSpec): DataSpec =
+        if (spec.position == 0L && spec.customData == null) spec.buildUpon().setCustomData(Player).build() else spec
+
+    fun isOfThePlayer(spec: DataSpec): Boolean = spec.position == 0L && spec.customData === Player
+
     suspend fun starting(): Boolean = coroutineContext[Key] != null
 
     /** How long an answer waits for the player, and how long a server that knows no `/open` is left alone. */
-    private const val HELD_MS = 8_000L
+    private const val HELD_MS = 2_000L
     private const val UNKNOWN_MS = 10 * 60_000L
 
     private class Held(val url: String, val response: Response) {

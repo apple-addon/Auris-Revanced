@@ -2001,8 +2001,7 @@ class PlaybackService : MediaLibraryService() {
                 ),
                 STREAM_CHUNK_BYTES,
             ),
-            resolveStream,
-        )
+        ) { spec -> resolveStream.resolveDataSpec(com.music.bitchord.data.sources.addon.SongOpening.ofThePlayer(spec)) }
         // Read-ahead gets the same chain on its own connections. Sharing the
         // player's one HTTP/2 connection, a seek's answer queued behind the
         // megabytes read-ahead had in flight: measured 0.9 s for a seek the
@@ -11947,7 +11946,7 @@ class PlaybackService : MediaLibraryService() {
         const val DISCORD_TEARDOWN_TIMEOUT_MS = 3_000L
 
         /** Upper bound per range; [PlayerClient.rangeBytesFor] narrows it per client. */
-        const val STREAM_CHUNK_BYTES = 2L * 1024 * 1024
+        const val STREAM_CHUNK_BYTES = com.music.bitchord.data.sources.addon.SongOpening.FIRST_BYTES
 
         /** Shortest gap "skip silence" is allowed to touch. */
         const val MIN_SILENCE_US = 1_000_000L

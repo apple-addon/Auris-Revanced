@@ -259,7 +259,7 @@ internal class PlaybackStreamResolver(
                 withTimeout(if (directYouTube) RESOLVE_TIMEOUT_MS else SOURCES_TIMEOUT_MS) {
                     if (directYouTube) {
                         SourceResolver.youtubeFallback(SourceResolver.targetIn(dataSpec.uri))
-                    } else if (dataSpec.position == 0L && !AudioCache.isSpeculative(dataSpec)) {
+                    } else if (com.music.bitchord.data.sources.addon.SongOpening.isOfThePlayer(dataSpec)) {
                         // Heard from its first byte, now: address and beginning in one answer.
                         kotlinx.coroutines.withContext(com.music.bitchord.data.sources.addon.SongOpening.Starting) {
                             SourceResolver.resolve(AudioCache.withHeldRendition(dataSpec.uri))

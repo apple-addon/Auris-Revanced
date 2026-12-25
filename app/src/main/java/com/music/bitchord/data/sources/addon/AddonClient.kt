@@ -340,7 +340,7 @@ class AddonClient(rawBaseUrl: String) {
      * Null whenever it is not just that; `/stream` is asked then and says what is wrong.
      */
     private suspend fun opened(trackId: String, params: Map<String, String>): Result<AddonStream>? {
-        val url = endpoint(listOf("open", trackId), params)
+        val url = endpoint(listOf("open", trackId), params + (SongOpening.FIRST to SongOpening.FIRST_BYTES.toString()))
         val host = url.toHttpUrlOrNull()?.host ?: return null
         if (!SongOpening.asks(host)) return null
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()

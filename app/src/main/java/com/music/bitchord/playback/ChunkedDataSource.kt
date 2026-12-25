@@ -157,9 +157,10 @@ class ChunkedDataSource(
             }
             passthrough = false
             position = 0L
-            bytesRemaining = opened
+            // An answer that ends after its first piece states the whole in its header.
+            bytesRemaining = maxOf(opened, statedTotal() ?: 0L)
             rangeBytes = length
-            chunkRemaining = minOf(length, bytesRemaining)
+            chunkRemaining = minOf(length, opened)
             chunkOpen = true
             return bytesRemaining
         }
@@ -172,11 +173,8 @@ class ChunkedDataSource(
             runCatching { upstream.close() }
             return null
         }
-        val contentRange = upstream.responseHeaders.entries
-            .firstOrNull { it.key.equals("Content-Range", ignoreCase = true) }
-            ?.value?.firstOrNull()
-        val start = contentRange?.substringAfter("bytes ", "")?.substringBefore('-')?.trim()?.toLongOrNull()
-        val total = contentRange?.substringAfterLast('/', "")?.trim()?.toLongOrNull()
+        val start = contentRange()?.substringAfter("bytes ", "")?.substringBefore('-')?.trim()?.toLongOrNull()
+        val total = statedTotal()
         if (start != dataSpec.position || total == null || total <= dataSpec.position) {
             runCatching { upstream.close() }
             return null
@@ -189,6 +187,12 @@ class ChunkedDataSource(
         chunkOpen = true
         return bytesRemaining
     }
+
+    private fun contentRange(): String? = upstream.responseHeaders.entries
+        .firstOrNull { it.key.equals("Content-Range", ignoreCase = true) }
+        ?.value?.firstOrNull()
+
+    private fun statedTotal(): Long? = contentRange()?.substringAfterLast('/', "")?.trim()?.toLongOrNull()
 
     /** An addon's audio endpoint; playlists and other servers keep their single request. */
     private fun isRangedMedia(uri: Uri): Boolean {
