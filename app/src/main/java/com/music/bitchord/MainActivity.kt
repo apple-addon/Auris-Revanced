@@ -1355,7 +1355,11 @@ private fun BitChordApp(
     // `local:playlist:` prefix; a release still reachable by its real id (an
     // album's own page, a search hit) is looked up directly under that instead.
     val downloadIdFor: (String?) -> String? = { id ->
-        id?.let { Downloads.recordIdOf(it) ?: it }?.takeIf { it in savedCollections }
+        // The record is made when it is asked for: only once something of it is on the
+        // phone or on its way is there a download to delete.
+        id?.let { Downloads.recordIdOf(it) ?: it }?.takeIf { record ->
+            savedCollections[record]?.videoIds?.any { it in savedDownloads || Downloads.active.value[it]?.let { state -> state !is com.music.bitchord.download.DownloadState.Failed } == true } == true
+        }
     }
     LaunchedEffect(savedDownloads, savedCollections, detail?.browseId) {
         val openPage = detail ?: return@LaunchedEffect
@@ -8108,6 +8112,8 @@ private fun RootOverlays(
             musicFolders = null
             if (rescan > 0) LocalMediaRepository.invalidateLocalMusicCache()
             musicFolders = LocalMediaRepository.musicFolders(LocalMediaRepository.getAllLocalMusic(context))
+                // Its own downloads have their page already.
+                .filterNot { folder -> DownloadStore.FOLDERS.any { folder.path.trimEnd('/').endsWith("/Music/$it") } }
             com.music.bitchord.data.LocalFolderPlaylists.markOffered()
         }
         // Back from the app's own page in the phone's settings, with the access given there.
