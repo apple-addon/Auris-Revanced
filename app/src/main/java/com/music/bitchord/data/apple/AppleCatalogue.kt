@@ -2235,9 +2235,20 @@ data class AppleConcertEventWire(
     data class RelatedAttributes(
         @SerialName("name") val name: String = "",
         @SerialName("artwork") val artwork: Artwork? = null,
-        @SerialName("hero") val hero: Artwork? = null,
-        @SerialName("structuredAddress") val structuredAddress: kotlinx.serialization.json.JsonObject? = null,
-    )
+        /** A picture, or a list of them inside one another: Apple sends both. See [heroUrl]. */
+        @SerialName("hero") val hero: kotlinx.serialization.json.JsonElement? = null,
+        @SerialName("structuredAddress") val structuredAddress: kotlinx.serialization.json.JsonElement? = null,
+    ) {
+        val heroUrl: String? get() = hero?.let(::firstUrl)
+
+        private fun firstUrl(of: kotlinx.serialization.json.JsonElement): String? = when (of) {
+            is kotlinx.serialization.json.JsonObject ->
+                (of["url"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { it.startsWith("http") }
+                    ?: of.values.firstNotNullOfOrNull(::firstUrl)
+            is kotlinx.serialization.json.JsonArray -> of.firstNotNullOfOrNull(::firstUrl)
+            else -> null
+        }
+    }
 
     @Serializable
     data class Artwork(

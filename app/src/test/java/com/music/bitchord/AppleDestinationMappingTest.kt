@@ -115,6 +115,25 @@ class AppleDestinationMappingTest {
     }
 
     @Test
+    fun `an artist's picture inside a list does not spoil the whole page`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json").setBody(
+                """{"page":"concerts","locationRequired":false,"geoHashLocation":"te7u","concertHub":{"order":["popular"],"containers":[{"id":"popular","title":"Popular","data":[
+                {"id":"ce.1","attributes":{"name":"Aditya Gadhvi","startISODateTime":"2026-12-28T13:30:00Z","timezone":"Asia/Kolkata"},"relationships":{"artists":{"data":[{"attributes":{"genreNames":["Folk"],"hero":[],"name":"Aditya Gadhvi"}}]}}},
+                {"id":"ce.2","attributes":{"name":"Someone"},"relationships":{"artists":{"data":[{"attributes":{"hero":[{"content":[{"artwork":{"bgColor":"000000","url":"https://img/hero/{w}x{h}.jpg"}}]}],"name":"Someone"}}]},"venues":{"data":[{"attributes":{"name":"Hall","structuredAddress":[]}}]}}}
+                ]}]}}""",
+            ),
+        )
+        val events = requireNotNull(AppleSources.editorialDestination(handle, AppleEditorialDestination(kind = "concerts", geo = "te7u")).getOrThrow().concertHub).containers.single().events
+        assertEquals(listOf("Aditya Gadhvi", "Someone"), events.map { it.name })
+        assertNull(events[0].artworkUrl)
+        assertEquals("https://img/hero/{w}x{h}.jpg", events[1].artworkUrl)
+        assertEquals("Hall", events[1].venueName)
+        server.takeRequest()
+        Unit
+    }
+
+    @Test
     fun `concerts without a geohash retain location requirement`() = runBlocking {
         server.enqueue(
             MockResponse()

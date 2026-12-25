@@ -1469,9 +1469,9 @@ private fun AppleConcertHubWire.toModel(
                         timezone = attrs.timezone,
                         artistName = artist?.name.orEmpty(),
                         artworkUrl = artist?.artwork?.url?.takeIf { it.isNotBlank() }
-                            ?: artist?.hero?.url?.takeIf { it.isNotBlank() },
+                            ?: artist?.heroUrl,
                         venueName = venue?.name.orEmpty(),
-                        address = venue?.structuredAddress.displayAddress(),
+                        address = (venue?.structuredAddress as? kotlinx.serialization.json.JsonObject).displayAddress(),
                         ticketVendor = ticket?.vendor.orEmpty(),
                         ticketUrl = ticket?.url,
                     )

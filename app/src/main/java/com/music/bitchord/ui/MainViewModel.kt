@@ -7470,11 +7470,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         /** Any editorial note the tapped card already carries. */
         description: String? = null,
     ) {
+        val concerts = destination.kind == "concerts"
+        if (concerts && destination.geo == null) {
+            // The town chosen last, as Apple's own page remembers it.
+            com.music.bitchord.data.apple.ConcertPlaces.last(getApplication())?.let {
+                return openAppleEditorialDestination(destination.copy(geo = it.hash), title, known, heroArtworkUrl, heroIsEditorial, description)
+            }
+        }
         val browseId = destination.appleDestinationBrowseId()
         if (_detailStack.value.lastOrNull()?.browseId == browseId) return
         val requestId = applePageRequests.incrementAndGet()
         val seedHero = heroArtworkUrl?.takeIf { it.isNotBlank() }
-        _detailStack.value += DetailPage(
+        // Another town takes the place of the one before: Back leads out of the concerts.
+        _detailStack.value = _detailStack.value.dropLastWhile { concerts && it.editorialDestination?.kind == "concerts" } + DetailPage(
             browseId = browseId,
             title = title,
             subtitle = "",
@@ -9415,6 +9423,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun Throwable.friendly(): String = when {
         this is com.music.bitchord.data.apple.AppleMissingException -> text(R.string.apple_page_missing)
         this is com.music.bitchord.data.apple.AppleTooLargeException -> text(R.string.cover_too_large)
+        // An answer the app could not read, and broken lines: the words of the program behind
+        // them say nothing to a listener, and may hold an address. They are in the log.
+        this is kotlinx.serialization.SerializationException -> text(R.string.apple_no_answer)
         message?.contains("resolve host", true) == true ||
             message?.contains("Unable to resolve", true) == true -> text(R.string.no_internet_connection)
         message?.contains("401") == true || message?.contains("403") == true -> text(
@@ -9426,6 +9437,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
         // The number behind it means nothing to a listener; it is in the log.
         message?.startsWith("Apple Music request failed") == true -> text(R.string.apple_no_answer)
+        this is java.io.IOException -> text(R.string.connection_broken)
         else -> message ?: text(R.string.something_went_wrong)
     }
 

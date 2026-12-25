@@ -1753,43 +1753,17 @@ private fun AppleEditorialDestinationDetail(
                     }
                 }
                 page.concertHub?.let { hub ->
-                    if (hub.locationRequired) {
-                        item(key = "apple-concerts:location") {
-                            var geo by rememberSaveable(page.requestId) {
-                                mutableStateOf(hub.geoHashLocation.orEmpty())
-                            }
-                            DetailSearchField(
-                                query = geo,
-                                onQueryChange = { geo = it },
-                                onClose = { geo = "" },
-                                autoFocus = false,
-                                onFocused = {},
-                                palette = palette,
-                                type = BrowseType.OTHER,
-                                hint = stringResource(R.string.apple_concert_geohash_hint),
-                            )
-                            Text(
-                                text = stringResource(R.string.apple_concerts_show),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .padding(horizontal = HEADER_GUTTER, vertical = 4.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .clickable(enabled = geo.trim().length == 4) {
-                                        onConcertLocation(geo.trim().lowercase(Locale.ROOT))
-                                    }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                            )
-                        }
+                    item(key = "apple-concerts:location") {
+                        ConcertCityPicker(current = hub.geoHashLocation, onPick = { onConcertLocation(it.hash) })
                     }
-                    if (!hub.locationRequired && hub.containers.isEmpty()) {
+                    if (!hub.locationRequired && hub.containers.all { it.events.isEmpty() }) {
                         item(key = "apple-concerts:empty") {
                             MessageState(stringResource(R.string.apple_concerts_empty))
                         }
                     }
-                    hub.containers.forEach { container ->
+                    hub.containers.filter { it.events.isNotEmpty() }.forEach { container ->
                         item(key = "apple-concerts:header:${container.id}") {
-                            SectionHeading(container.title, palette)
+                            SectionHeading(com.music.bitchord.ui.components.appleTitle(container.title), palette)
                         }
                         itemsIndexed(
                             items = container.events,
@@ -1838,7 +1812,7 @@ private fun AppleConcertEventRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (event.artistName.isNotBlank()) {
+            if (event.artistName.isNotBlank() && event.artistName != event.name) {
                 Text(
                     text = event.artistName,
                     style = MaterialTheme.typography.bodyMedium,
@@ -1883,12 +1857,14 @@ private fun AppleConcertEventRow(
     }
 }
 
+/** When it begins, at the clock of the town it is in. */
 private fun concertDate(event: AppleConcertEvent): String {
     if (event.startIso.isBlank()) return ""
+    val locale = Locale.getDefault()
     return runCatching {
-        ZonedDateTime.parse(event.startIso).format(
-            DateTimeFormatter.ofPattern("MMM d, yyyy · h:mm a", Locale.getDefault()),
-        )
+        val at = ZonedDateTime.parse(event.startIso)
+        val there = runCatching { java.time.ZoneId.of(event.timezone) }.getOrNull()?.let(at::withZoneSameInstant) ?: at
+        there.format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEdMMMyyyyhmm"), locale))
     }.getOrDefault(event.startIso)
 }
 

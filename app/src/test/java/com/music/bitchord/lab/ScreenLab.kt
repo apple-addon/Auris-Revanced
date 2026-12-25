@@ -365,6 +365,15 @@ class ScreenLab {
         "party_invite" to { Sheet { InviteSheet("AB12CD", "https://alac.in/jam/AB12CD", {}, {}) } },
         "home" to { AppleHomeScreen(state = UiState.Success(shelves), listState = rememberLazyListState(), currentSong = songs[0], isPlaying = true, onItemClick = { _, _ -> }, onRetry = {}, contentPadding = PaddingValues(top = 60.dp)) },
         "home_failed" to { AppleHomeScreen(state = UiState.Error("No internet connection"), listState = rememberLazyListState(), currentSong = null, isPlaying = false, onItemClick = { _, _ -> }, onRetry = {}, contentPadding = PaddingValues(top = 60.dp)) },
+        "concerts" to {
+            Album(DetailPage("apple:destination:concerts", "Concerts", "", null, UiState.Success(emptyList()), BrowseType.OTHER, editorialDestination = com.music.bitchord.data.model.AppleEditorialDestination(kind = "concerts", geo = "te7u"), editorialElements = emptyList(), appleCatalogue = true, concertHub = com.music.bitchord.data.model.AppleConcertHub(false, "te7u", listOf(com.music.bitchord.data.model.AppleConcertContainer("popular", "Popular Concerts", null, listOf(
+                com.music.bitchord.data.model.AppleConcertEvent("1", "Aditya Gadhvi", startIso = "2026-12-28T13:30:00Z", timezone = "Asia/Kolkata", artistName = "Aditya Gadhvi", venueName = "NSCI Dome", address = "Mumbai, IN", ticketVendor = "BookMyShow", ticketUrl = "https://example.org"),
+                com.music.bitchord.data.model.AppleConcertEvent("2", "Sunburn Festival with a very long name of the evening", startIso = "2026-12-30T13:30:00Z", timezone = "Asia/Kolkata", artistName = "Martin Garrix", venueName = "Jio World Garden, Bandra Kurla Complex", address = "Mumbai, IN", ticketVendor = "BookMyShow", ticketUrl = "https://example.org"),
+            ))))))
+        },
+        "concerts_city" to {
+            Album(DetailPage("apple:destination:concerts", "Concerts", "", null, UiState.Success(emptyList()), BrowseType.OTHER, editorialDestination = com.music.bitchord.data.model.AppleEditorialDestination(kind = "concerts"), editorialElements = emptyList(), appleCatalogue = true, concertHub = com.music.bitchord.data.model.AppleConcertHub(true)))
+        },
         "home_loading" to { AppleHomeScreen(state = UiState.Loading, listState = rememberLazyListState(), currentSong = null, isPlaying = false, onItemClick = { _, _ -> }, onRetry = {}, contentPadding = PaddingValues(top = 60.dp)) },
         "charts_loading" to { AppleChartsScreen(state = UiState.Loading, sections = emptyList(), listState = rememberLazyListState(), contentPadding = PaddingValues(top = 60.dp), currentSong = null, isPlaying = false, onSongClick = { _, _ -> }, onItemClick = {}, onRetry = {}) },
         "search_loading" to { Search("starboy", UiState.Loading) },

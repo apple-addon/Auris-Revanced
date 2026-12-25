@@ -264,8 +264,6 @@
     <string name="youtube_request_rejected">YouTube Music ने अनुरोध अस्वीकार कर दिया। फिर से साइन इन करने की कोशिश करें।</string>
     <string name="apple_request_rejected">Apple Music ने अनुरोध ठुकरा दिया। Apple Music ऐडऑन का सेशन जाँचें और फिर कोशिश करें।</string>
     <string name="apple_destination_unsupported">Apple Music का यह पेज यहाँ नहीं खुल सकता</string>
-    <string name="apple_concert_geohash_hint">चार अक्षरों का जियोहैश (जैसे gcpv)</string>
-    <string name="apple_concerts_show">कॉन्सर्ट दिखाएँ</string>
     <string name="apple_concerts_empty">इस जगह के लिए कोई कॉन्सर्ट नहीं मिला</string>
     <string name="apple_concert_ticket">टिकट</string>
     <string name="something_went_wrong">कुछ गड़बड़ हो गई</string>
@@ -2308,4 +2306,12 @@
     <string name="replay_facts_two">%1$s, %2$s</string>
     <string name="replay_facts_peak">%1$s, ज़्यादातर %2$s के आसपास।</string>
     <string name="replay_facts_end">%1$s।</string>
+    <string name="concerts_which_city">कौन सा शहर?</string>
+    <string name="concerts_near">%1$s के आसपास के कॉन्सर्ट</string>
+    <string name="concerts_your_city">आपके आसपास के कॉन्सर्ट</string>
+    <string name="concerts_change">बदलें</string>
+    <string name="concerts_look_for">“%1$s” खोजें</string>
+    <string name="concerts_looking">खोजा जा रहा है…</string>
+    <string name="concerts_no_city">“%1$s” नाम की कोई जगह नहीं मिली।</string>
+    <string name="connection_broken">कनेक्शन टूट गया। फिर से कोशिश करें।</string>
 </resources>

@@ -150,8 +150,6 @@
     <string name="apple_library_search_in">%1$s میں تلاش کریں</string>
     <string name="apple_request_rejected">Apple Music نے درخواست مسترد کر دی۔ Apple Music ایڈآن سیشن چیک کریں اور دوبارہ کوشش کریں۔</string>
     <string name="apple_destination_unsupported">Apple Music کی یہ منزل یہاں معاون نہیں</string>
-    <string name="apple_concert_geohash_hint">چار حرفی جیو ہیش (مثال کے طور پر gcpv)</string>
-    <string name="apple_concerts_show">کنسرٹس دکھائیں</string>
     <string name="apple_concerts_empty">اس مقام کے لیے کوئی کنسرٹ نہیں ملا</string>
     <string name="apple_concert_ticket">ٹکٹ</string>
     <string name="rich_presence">رچ پریزنس</string>
@@ -2073,4 +2071,12 @@
     <string name="replay_facts_two">%1$s، %2$s</string>
     <string name="replay_facts_peak">%1$s، زیادہ تر %2$s کے آس پاس۔</string>
     <string name="replay_facts_end">%1$s۔</string>
+    <string name="concerts_which_city">کون سا شہر؟</string>
+    <string name="concerts_near">%1$s کے آس پاس کے کنسرٹ</string>
+    <string name="concerts_your_city">آپ کے آس پاس کے کنسرٹ</string>
+    <string name="concerts_change">بدلیں</string>
+    <string name="concerts_look_for">“%1$s” تلاش کریں</string>
+    <string name="concerts_looking">تلاش جاری ہے…</string>
+    <string name="concerts_no_city">“%1$s” نام کی کوئی جگہ نہیں ملی۔</string>
+    <string name="connection_broken">کنکشن ٹوٹ گیا۔ دوبارہ کوشش کریں۔</string>
 </resources>
