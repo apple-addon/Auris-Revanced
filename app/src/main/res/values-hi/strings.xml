@@ -2166,4 +2166,14 @@
     <string name="ui_q_dolby">जहाँ Atmos हो वहाँ Atmos, वरना लॉसलेस</string>
     <string name="ui_q_small_file">AAC 256 kbps, सबसे कम जगह</string>
     <string name="ui_q_lossless_file">24-bit/192 kHz तक; Hi-Res गाने बड़े होते हैं</string>
+    <string name="ui_t_radio_added">आपकी लाइब्रेरी के रेडियो में जोड़ा गया</string>
+    <string name="ui_t_radio_removed">रेडियो से हटाया गया</string>
+    <string name="ui_t_videos_added">फ़िल्मों और वीडियो में जोड़ा गया</string>
+    <string name="ui_t_videos_removed">फ़िल्मों और वीडियो से हटाया गया</string>
+    <string name="ui_t_image_too_big">यह तस्वीर पढ़ी नहीं जा सकी, या 30 MB से बड़ी है</string>
+    <string name="ui_t_pin_limit">आप ज़्यादा से ज़्यादा %1$s चीज़ें पिन कर सकते हैं</string>
+    <string name="ui_t_library_added">आपकी लाइब्रेरी में जोड़ा गया</string>
+    <string name="ui_t_library_removed">आपकी लाइब्रेरी से हटाया गया</string>
+    <string name="ui_t_library_refused">Apple Music ने यह बदलाव नहीं माना। फिर से कोशिश करें।</string>
+    <string name="shortcut_resume">सुनना जारी रखें</string>
 </resources>

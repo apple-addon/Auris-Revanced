@@ -32,7 +32,7 @@ enum class AppIcon(
     companion object {
         private const val CODE_PACKAGE = "com.music.bitchord"
 
-        private fun component(context: Context, icon: AppIcon) =
+        internal fun component(context: Context, icon: AppIcon) =
             ComponentName(context.packageName, "$CODE_PACKAGE.${icon.entry}")
 
         /** Android itself remembers the choice, through updates too; nothing is stored beside it. */
@@ -67,6 +67,7 @@ enum class AppIcon(
                 }
             }
             wear(activity, chosen)
+            com.music.bitchord.playback.AppShortcuts.publish(activity)
         }
 
         /**

@@ -1,6 +1,7 @@
 package com.music.bitchord
 
 import androidx.compose.ui.graphics.luminance
+import com.music.bitchord.ui.uiText
 import com.music.bitchord.ui.motion.LocalPageTier
 import com.music.bitchord.ui.motion.PageShade
 import com.music.bitchord.ui.motion.PageZoom
@@ -15,6 +16,7 @@ import com.music.bitchord.ui.components.PageHold
 import com.music.bitchord.ui.components.held
 import com.music.bitchord.ui.components.holdOnTouch
 import com.music.bitchord.ui.screens.tvCatalogueShelves
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.res.vectorResource
 import android.Manifest
@@ -454,6 +456,11 @@ open class MainActivity : AppCompatActivity() {
         // Recents shows the standard icon unless told otherwise. After the first frame: it is only a picture.
         window.decorView.post { AppIcon.current(this).let { if (it != AppIcon.BLACK_RED) AppIcon.wear(this, it) } }
         com.music.bitchord.ui.components.leaveRemovedLanguage()
+        // A talk with the home screen that nobody waits for: well after the first page stands.
+        lifecycleScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(SHORTCUTS_AFTER_MS)
+            com.music.bitchord.playback.AppShortcuts.publish(this@MainActivity)
+        }
         com.music.bitchord.perf.TransitionTrace.follow(this)
         // Opening the app anew (not a rotation or theme change) counts as a
         // fresh start: every tab is re-read from Apple when first shown, even
@@ -2424,7 +2431,7 @@ private fun BitChordApp(
                     // One song, named on purpose: it plays, as a YouTube link's does.
                     val song = viewModel.appleSong(link.id)
                     when {
-                        song != null -> playRadio(song, QueueSource(sharedLinkLabel, PlaybackSourceType.SHARED_LINK, song.videoId))
+                        song != null -> playRadio(song, QueueSource(sharedLinkLabel, PlaybackSourceType.SHARED_LINK, song.albumId ?: song.videoId))
                         link.albumId != null -> viewModel.openDetail(
                             com.music.bitchord.data.apple.AppleSources.ALBUM_PREFIX + link.albumId,
                             title = "",
@@ -2496,6 +2503,8 @@ private fun BitChordApp(
             // bounded queue before the controller connects, so this resumes
             // both a live session and one recovered after process death.
             LinkRequest.Resume -> if (session.mediaItemCount > 0) session.play()
+            // Needs no player, and the search field: served further down.
+            is LinkRequest.Tab -> return@LaunchedEffect
         }
         MusicLink.handled()
     }
@@ -2802,6 +2811,29 @@ private fun BitChordApp(
             }
         }
     }
+    // A shortcut on the home screen: that tab's own page, whatever was open before.
+    LaunchedEffect(linkRequest) {
+        val place = (linkRequest as? LinkRequest.Tab)?.place ?: return@LaunchedEffect
+        showPageUnderPlayer()
+        viewModel.clearDetail()
+        viewModel.closeMoodGenre()
+        closeOverTabs(nav, sheets)
+        when (place) {
+            com.music.bitchord.playback.AppShortcuts.Place.LIBRARY -> nav.selectedTab = TAB_LIBRARY
+            com.music.bitchord.playback.AppShortcuts.Place.RADIO -> nav.selectedTab = TAB_RADIO
+            else -> {
+                if (nav.selectedTab != TAB_SEARCH) nav.lastSearchTab = nav.selectedTab
+                nav.selectedTab = TAB_SEARCH
+                searchVisualActive = true
+                viewModel.onQueryChange("")
+                // Whoever comes for Search comes to type.
+                nav.searchPageActive = true
+                searchKeyboardActive = true
+                searchFocusRequested = true
+            }
+        }
+        MusicLink.handled()
+    }
     val onLeaveSearch: () -> Unit = {
         nav.searchPageActive = false
         searchKeyboardActive = false
@@ -2892,15 +2924,7 @@ private fun BitChordApp(
                     nav.lastSearchTab = nav.selectedTab
                     viewModel.clearDetail()
                     viewModel.closeMoodGenre()
-                    nav.showSettings = false
-                    nav.showAccounts = false
-                    nav.showSources = false
-                    nav.showListenTogether = false
-                    nav.showReplay = false
-                    nav.settingsSubScreen = null
-                    sheets.showHistory = false
-                    sheets.showFlow = false
-                    sheets.libraryShowAll = null
+                    closeOverTabs(nav, sheets)
                     nav.selectedTab = TAB_SEARCH
                     searchVisualActive = true
                     searchKeyboardActive = false
@@ -3377,7 +3401,7 @@ private fun BitChordApp(
                         val saved = AppSettings.toggleAppleSavedRadio(item)
                         Toast.makeText(
                             context,
-                            if (saved) "Added to Radio in your Library" else "Removed from Radio",
+                            uiText(context, if (saved) "Added to Radio in your Library" else "Removed from Radio"),
                             Toast.LENGTH_SHORT,
                         ).show()
                     }
@@ -3536,6 +3560,13 @@ private fun BitChordApp(
                     }
                     PlaybackSourceType.SHARED_LINK -> {
                         val id = sourceId ?: return@openSource
+                        if (id.startsWith("apple:")) {
+                            // An Apple song's link: the album it is from.
+                            viewModel.closeMoodGenre()
+                            viewModel.openDetail(id, "")
+                            return@openSource
+                        }
+                        if (SourceRegistry.parseTrackKey(id) != null) return@openSource
                         context.startActivity(
                             Intent(
                                 Intent.ACTION_VIEW,
@@ -5277,17 +5308,7 @@ private fun BitChordApp(
                     searchFocusManager.clearFocus(force = true)
                     viewModel.clearDetail()
                     viewModel.closeMoodGenre()
-                    nav.showSettings = false
-                    nav.showAccounts = false
-                    nav.showSources = false
-                    nav.showListenTogether = false
-                    nav.showReplay = false
-                    nav.settingsCategory = null
-                    sheets.showDiscord = false
-                    nav.settingsSubScreen = null
-                    sheets.showHistory = false
-                    sheets.showFlow = false
-                    sheets.libraryShowAll = null
+                    closeOverTabs(nav, sheets)
 
                     if (tab == TAB_SEARCH) {
                         if (nav.selectedTab != TAB_SEARCH) {
@@ -7563,7 +7584,7 @@ private fun RootOverlays(
                 } else {
                     Toast.makeText(
                         context,
-                        "That image could not be read, or is over 30 MB",
+                        uiText(context, "That image could not be read, or is over 30 MB"),
                         Toast.LENGTH_SHORT,
                     ).show()
                 }
@@ -8255,6 +8276,8 @@ private fun RootOverlays(
                 it.startsWith(com.music.bitchord.data.apple.AppleSources.MUSIC_VIDEO_PREFIX) ||
                 it.startsWith(com.music.bitchord.data.apple.AppleSources.VIDEO_EXTRA_PREFIX)
         }
+        // An album or a playlist of Apple's goes into the library, or out of it, from its card too.
+        val inAppleLibrary = remember(target.browseId) { viewModel.appleLibrarySaved(target.browseId) }
         // Apple lets an album, artist or playlist be pinned; the old shell
         // only pinned playlists, which left three quarters of the menu dead.
         val pinItem = target.browseId?.let { id ->
@@ -8398,17 +8421,31 @@ private fun RootOverlays(
                     savedVideoId.startsWith(com.music.bitchord.data.apple.AppleSources.MUSIC_VIDEO_PREFIX) ||
                     savedVideoId.startsWith(com.music.bitchord.data.apple.AppleSources.VIDEO_EXTRA_PREFIX)
                 ),
-            isSavedVideo = if (radioItem != null) {
+            isSavedVideo = if (inAppleLibrary != null) {
+                inAppleLibrary
+            } else if (radioItem != null) {
                 appleSavedRadio.any { it.stationId == radioItem.stationId }
             } else {
                 savedVideoId != null && appleSavedVideos.any { it.browseId == savedVideoId }
             },
-            onToggleSavedVideo = radioItem?.let { item ->
+            onToggleSavedVideo = inAppleLibrary?.let { saved ->
+                {
+                    sheets.browseMenu.target = null
+                    viewModel.setAppleLibrary(target.browseId.orEmpty(), !saved) { ok ->
+                        val said = when {
+                            !ok -> "Apple Music did not take the change. Try again."
+                            saved -> "Removed from your Library"
+                            else -> "Added to your Library"
+                        }
+                        Toast.makeText(context, uiText(context, said), Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } ?: radioItem?.let { item ->
                 {
                     val saved = AppSettings.toggleAppleSavedRadio(item)
                     Toast.makeText(
                         context,
-                        if (saved) "Added to Radio in your Library" else "Removed from Radio",
+                        uiText(context, if (saved) "Added to Radio in your Library" else "Removed from Radio"),
                         Toast.LENGTH_SHORT,
                     ).show()
                     sheets.browseMenu.target = null
@@ -8426,7 +8463,7 @@ private fun RootOverlays(
                     )
                     Toast.makeText(
                         context,
-                        if (saved) "Added to Movies and videos" else "Removed from Movies and videos",
+                        uiText(context, if (saved) "Added to Movies and videos" else "Removed from Movies and videos"),
                         Toast.LENGTH_SHORT,
                     ).show()
                     sheets.browseMenu.target = null
@@ -8448,7 +8485,7 @@ private fun RootOverlays(
                     if (!nowPinned && !AppSettings.isApplePinned(item)) {
                         Toast.makeText(
                             context,
-                            "You can pin up to ${AppSettings.MAX_APPLE_PINS} items",
+                            uiText(context, "You can pin up to %1\$s items", AppSettings.MAX_APPLE_PINS),
                             Toast.LENGTH_SHORT,
                         ).show()
                     }
@@ -9743,6 +9780,8 @@ private fun AppGlassNav(
 }
 
 
+/** When the home screen is told the shortcuts, counted from the start. */
+private const val SHORTCUTS_AFTER_MS = 4_000L
 private const val TAB_HOME = 0
 private const val TAB_RADIO = 2
 private const val TAB_LIBRARY = 3
@@ -10479,6 +10518,21 @@ private fun ProviderSignInPage(
             ) { Text("Sign in to $name") }
         }
     }
+}
+
+/** Closes everything [overlayOverTabs] looks for: a tab was asked for. */
+private fun closeOverTabs(nav: RootNav, sheets: RootSheets) {
+    nav.showSettings = false
+    nav.showAccounts = false
+    nav.showSources = false
+    nav.showListenTogether = false
+    nav.showReplay = false
+    nav.settingsCategory = null
+    nav.settingsSubScreen = null
+    sheets.showDiscord = false
+    sheets.showHistory = false
+    sheets.showFlow = false
+    sheets.libraryShowAll = null
 }
 
 /** Whether Settings or another full page is drawn over the tabs. */

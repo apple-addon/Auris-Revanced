@@ -3438,6 +3438,43 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * Whether Apple's library has [browseId], for the menu of a card; null for
+     * what no library keeps. A playlist of one's own is deleted instead.
+     */
+    fun appleLibrarySaved(browseId: String?): Boolean? {
+        val src = com.music.bitchord.data.apple.AppleSources
+        return when {
+            browseId == null -> null
+            browseId.startsWith(src.LIB_ALBUM_PREFIX) -> true
+            browseId.startsWith(src.ALBUM_PREFIX) || (browseId.startsWith(src.CPAGE_PREFIX) && browseId.substringAfterLast(':').startsWith("pl.")) ->
+                _detailStack.value.firstOrNull { it.browseId == browseId }?.library?.saved ?: false
+            else -> null
+        }
+    }
+
+    /** The menu's row for [appleLibrarySaved]: Apple is told first, and [onResult] says whether it agreed. */
+    fun setAppleLibrary(browseId: String, saved: Boolean, onResult: (Boolean) -> Unit) {
+        val src = com.music.bitchord.data.apple.AppleSources
+        val kind = if (browseId.startsWith(src.CPAGE_PREFIX)) "playlists" else "albums"
+        viewModelScope.launch {
+            val handle = src.handle()
+            val ok = handle != null && src.setLibrary(handle, kind, browseId.substringAfterLast(':'), saved).isSuccess
+            if (ok) {
+                setSavedOnPage(browseId, saved)
+                if (!saved) {
+                    _detailStack.value = _detailStack.value.map { page ->
+                        if (!page.browseId.startsWith("apple:library:")) page
+                        else page.copy(sections = page.sections.map { shelf -> shelf.copy(items = shelf.items.filterNot { it.browseId == browseId }) })
+                    }
+                }
+                libraryStale = true
+                loadAppleLibrary()
+            }
+            onResult(ok)
+        }
+    }
+
+    /**
      * Saves an Apple album or playlist to the listener's Apple Music library,
      * or takes it back out. Optimistic like [toggleLibrary], and rolled back
      * when the addon refuses the write.

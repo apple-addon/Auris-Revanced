@@ -31,6 +31,9 @@ sealed interface LinkRequest {
     /** A page of Apple Music, by its web address. */
     data class Apple(val url: String) : LinkRequest
 
+    /** One of the app's own pages, from a shortcut on the home screen. */
+    data class Tab(val place: AppShortcuts.Place) : LinkRequest
+
     /** "Play music", with nothing said about what. */
     data object Resume : LinkRequest
 }
@@ -81,6 +84,7 @@ object MusicLink {
                 val query = intent.getStringExtra(SearchManager.QUERY).orEmpty().trim()
                 if (query.isEmpty()) LinkRequest.Resume else LinkRequest.Search(query, play = true)
             }
+            AppShortcuts.ACTION -> AppShortcuts.read(intent)
             else -> null
         } ?: return false
         intent.putExtra(EXTRA_CONSUMED, true)

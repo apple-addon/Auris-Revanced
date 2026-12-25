@@ -33,6 +33,15 @@ internal fun uiText(context: Context, english: String, vararg values: Any): Stri
 }
 
 internal val UI_TEXTS: Map<String, Int> = hashMapOf(
+    "Added to Radio in your Library" to R.string.ui_t_radio_added,
+    "Removed from Radio" to R.string.ui_t_radio_removed,
+    "Added to Movies and videos" to R.string.ui_t_videos_added,
+    "Removed from Movies and videos" to R.string.ui_t_videos_removed,
+    "That image could not be read, or is over 30 MB" to R.string.ui_t_image_too_big,
+    "You can pin up to %1\$s items" to R.string.ui_t_pin_limit,
+    "Added to your Library" to R.string.ui_t_library_added,
+    "Removed from your Library" to R.string.ui_t_library_removed,
+    "Apple Music did not take the change. Try again." to R.string.ui_t_library_refused,
     "How should it sound?" to R.string.ui_how_should_it_sound,
     "Appix asks for the best copy there is, up to this quality." to R.string.ui_appix_asks_for_the_best_copy_there_is_up_to,
     "Mobile data" to R.string.mobile_data,

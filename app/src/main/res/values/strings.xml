@@ -2020,4 +2020,14 @@
     <string name="ui_q_dolby">Atmos where a song has it, otherwise Lossless</string>
     <string name="ui_q_small_file">AAC 256 kbps, takes the least room</string>
     <string name="ui_q_lossless_file">Up to 24-bit/192 kHz; Hi-Res songs are larger</string>
+    <string name="ui_t_radio_added">Added to Radio in your Library</string>
+    <string name="ui_t_radio_removed">Removed from Radio</string>
+    <string name="ui_t_videos_added">Added to Movies and videos</string>
+    <string name="ui_t_videos_removed">Removed from Movies and videos</string>
+    <string name="ui_t_image_too_big">That image could not be read, or is over 30 MB</string>
+    <string name="ui_t_pin_limit">You can pin up to %1$s items</string>
+    <string name="ui_t_library_added">Added to your Library</string>
+    <string name="ui_t_library_removed">Removed from your Library</string>
+    <string name="ui_t_library_refused">Apple Music did not take the change. Try again.</string>
+    <string name="shortcut_resume">Continue listening</string>
 </resources>
