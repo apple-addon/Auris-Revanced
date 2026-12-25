@@ -1099,10 +1099,11 @@ private fun InlineQueueRowContent(
         if (isCurrent) {
             // The playlists' dancing bars: moving while it plays, held
             // where they stopped while paused.
+            val nowPlaying = stringResource(Res.string.now_playing)
             com.music.bitchord.ui.components.AppleDancingBars(
                 color = Color.White,
                 playing = isPlaying,
-                modifier = Modifier.semantics { contentDescription = "Now playing" },
+                modifier = Modifier.semantics { contentDescription = nowPlaying },
             )
             Spacer(Modifier.width(8.dp))
         }

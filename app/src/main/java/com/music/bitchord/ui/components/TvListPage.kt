@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.uiText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -174,7 +175,7 @@ private fun TvListPage(content: TvListContent, onDismiss: () -> Unit, onOpen: (S
             }
             else -> item(key = "list:none") {
                 Text(
-                    text = if (content.failed) "Apple's list could not be read. Try again." else "Apple lists nothing here.",
+                    text = uiText(if (content.failed) "Apple's list could not be read. Try again." else "Apple lists nothing here."),
                     color = Color.White.copy(alpha = 0.7f),
                     modifier = Modifier.padding(PAGE_GUTTER),
                 )
@@ -249,7 +250,7 @@ private fun TvListRow(title: String, items: List<ShelfItem>, onOpen: (ShelfItem)
 internal fun TitleCollections(detail: AppleTvMovieDetail?, onOpenList: (TvListTarget) -> Unit) {
     detail?.collections.orEmpty().forEach { collection ->
         Column {
-            TitleSectionTitle(collection.label.ifBlank { "Explore the Collection" })
+            TitleSectionTitle(collection.label.ifBlank { uiText("Explore the Collection") })
             Column(
                 Modifier
                     .fillMaxWidth()

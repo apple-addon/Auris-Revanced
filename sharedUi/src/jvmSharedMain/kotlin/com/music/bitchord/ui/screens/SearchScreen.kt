@@ -9,6 +9,7 @@ import com.music.bitchord.ui.components.ExplicitTitleText
 import com.music.bitchord.ui.components.AppleLargeTitle
 import com.music.bitchord.ui.components.contextClick
 import androidx.compose.ui.unit.Dp
+import com.music.bitchord.ui.components.appleTitle
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.animation.AnimatedVisibility
@@ -885,7 +886,7 @@ private fun TopResultCard(
             .contextClick(onLongPress),
     ) {
         Text(
-            text = "Top Results",
+            text = appleTitle("Top Results"),
             style = MaterialTheme.typography.titleLarge.copy(
                 fontSize = AppleTokens.SectionTitleSize,
                 fontWeight = FontWeight.Bold,
@@ -1431,9 +1432,9 @@ private fun BrowseRow(
     val shape = if (item.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(SEARCH_ART_CORNER)
     val subtitle = when {
         item.browseId.startsWith("apple:videoextra:") && item.subtitle.isNotBlank() ->
-            "Video Extras • ${item.subtitle}"
+            stringResource(Res.string.video_extras) + " • ${item.subtitle}"
         item.browseId.startsWith("apple:mv:") && item.subtitle.isNotBlank() ->
-            "Music Video • ${item.subtitle}"
+            stringResource(Res.string.music_video) + " • ${item.subtitle}"
         else -> {
             val kind = item.type.takeIf { it != BrowseType.OTHER }?.name
                 ?.lowercase(Locale.ROOT)?.replaceFirstChar { it.uppercase(Locale.ROOT) }

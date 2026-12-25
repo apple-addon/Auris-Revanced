@@ -2,6 +2,7 @@
 
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.appText
 import com.music.bitchord.ui.uiText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -846,7 +847,7 @@ private fun TvPlusCollectionPage(
         if (attempt == 0 && TvPlusMemory.pages[route] != null) return@produceState
         val handle = com.music.bitchord.data.apple.AppleSources.handle()
         if (handle == null) {
-            value = UiState.Error("The Apple Music addon is not signed in.")
+            value = UiState.Error(appText("Sign in to Apple Music first."))
             return@produceState
         }
         // As it was last read, at once; the fresh answer below replaces it.
@@ -879,7 +880,7 @@ private fun TvPlusCollectionPage(
         }
         result.onSuccess { TvPlusMemory.pages[route] = it }
         if (result.isFailure && value is UiState.Success) return@produceState
-        value = result.fold({ UiState.Success(it) }, { UiState.Error(it.message ?: "Apple TV+ could not be loaded.") })
+        value = result.fold({ UiState.Success(it) }, { UiState.Error(it.message ?: appText("Apple TV+ could not be loaded.")) })
     }
     // A section's later pages (the server sends 300 at a time), kept with
     // the page so a return finds the rows it had scrolled to.

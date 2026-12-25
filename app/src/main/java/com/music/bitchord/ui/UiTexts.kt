@@ -1,5 +1,8 @@
 package com.music.bitchord.ui
 
+import androidx.appcompat.app.AppCompatDelegate
+import android.os.Build
+import android.content.res.Configuration
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
@@ -32,7 +35,92 @@ internal fun uiText(context: Context, english: String, vararg values: Any): Stri
     }
 }
 
+/** [uiText] where neither a page nor a context is at hand: what goes wrong in the data layer and the player. */
+internal fun appText(english: String, vararg values: Any): String {
+    val app = AppTexts.app ?: return if (values.isEmpty()) english else english.format(*values)
+    return uiText(app.inAppLanguage(), english, *values)
+}
+
+/** The app itself, given once at its start. */
+internal object AppTexts {
+    @Volatile
+    var app: Context? = null
+}
+
+/** Up to Android 12 only the app's pages know the language chosen in it, not the app itself. */
+internal fun Context.inAppLanguage(): Context {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return this
+    val chosen = AppCompatDelegate.getApplicationLocales()[0] ?: return this
+    return createConfigurationContext(Configuration(resources.configuration).apply { setLocale(chosen) })
+}
+
 internal val UI_TEXTS: Map<String, Int> = hashMapOf(
+    "Enable %1\$s?" to R.string.ui_s_conflict_enable,
+    "Only one of them can work on the sound. Quality Options is turned off first, then %1\$s is enabled." to R.string.ui_s_conflict_direct,
+    "Only one of them can work on the sound. Bit-perfect is turned off first, then %1\$s is applied." to R.string.ui_s_conflict_dsp,
+    "Turn off DSP and enable" to R.string.ui_s_conflict_ok_direct,
+    "Turn off Bit-perfect" to R.string.ui_s_conflict_ok_dsp,
+    "Your personal soundtrack, endless" to R.string.ui_s_flow_about,
+    "My Flow" to R.string.ui_s_flow_mine,
+    "Saved in this app only, %1\$d not on YouTube Music" to R.string.ui_s_saved_not_youtube,
+    "Sign in to YouTube Music in Settings to add to its playlists" to R.string.ui_s_signin_youtube_playlists,
+    "Saved, %1\$d in this app only, not on Spotify" to R.string.ui_s_saved_not_spotify,
+    "Sign in to %1\$s to see your playlists here and add songs to them." to R.string.ui_s_signin_to_see,
+    "Sign in to %1\$s" to R.string.ui_s_signin_to,
+    "Could not open the sign-in page" to R.string.ui_s_signin_page_failed,
+    "Sign in failed" to R.string.ui_s_signin_failed,
+    "Could not refresh your account" to R.string.ui_s_account_refresh_failed,
+    "This video could not be opened." to R.string.ui_s_video_failed,
+    "No credits published for this recording" to R.string.ui_s_no_credits,
+    "Saved in Appix only" to R.string.ui_s_saved_in_app,
+    "Cover reset in Appix" to R.string.ui_s_cover_reset,
+    "Sign in to Spotify in Settings to add to its playlists" to R.string.ui_s_signin_spotify_playlists,
+    "No downloaded songs" to R.string.ui_s_no_downloads,
+    "Radio stations, shows and interviews you star in the player appear here." to R.string.ui_s_radio_starred,
+    "Live Stations" to R.string.ui_s_live_stations,
+    "Shows and Interviews" to R.string.ui_s_shows_interviews,
+    "No playlists yet" to R.string.ui_s_no_playlists,
+    "No Apple TV+ shows are available right now." to R.string.ui_s_no_tv_shows,
+    "Sign in to Apple Music first." to R.string.ui_s_signin_apple_first,
+    "Apple TV+ could not be loaded." to R.string.ui_s_tv_failed,
+    "Apple's list could not be read. Try again." to R.string.ui_s_apple_list_failed,
+    "Apple lists nothing here." to R.string.ui_s_apple_list_empty,
+    "Explore the Collection" to R.string.ui_s_explore_collection,
+    "Sign in to listen together." to R.string.ui_s_jam_signin,
+    "The address of the party server is not valid." to R.string.ui_s_jam_address,
+    "You were taken out of this party a moment ago, so it cannot let you in." to R.string.ui_s_jam_kicked,
+    "That party has ended. Ask for a new code." to R.string.ui_s_jam_ended,
+    "This account cannot listen together." to R.string.ui_s_jam_account,
+    "The party server answered %1\$s." to R.string.ui_s_jam_answer,
+    "Could not reach the party server." to R.string.ui_s_jam_unreachable,
+    "Download failed, check your connection" to R.string.ui_s_download_failed_net,
+    "Downloads are set to Wi-Fi only" to R.string.ui_s_downloads_wifi_only,
+    "Shuffle on" to R.string.ui_s_shuffle_on,
+    "Shuffle off" to R.string.ui_s_shuffle_off,
+    "This track cannot be played" to R.string.ui_s_track_unplayable,
+    "Apple Music cannot play this track right now (%1\$s)" to R.string.ui_s_track_apple_refused,
+    "“%1\$s” is not in your sources, and YouTube Music is turned off" to R.string.ui_s_track_nowhere,
+    "Playback failed: %1\$s" to R.string.ui_s_playback_failed,
+    "Download failed" to R.string.ui_s_download_failed,
+    "No answer from the server (HTTP %1\$s)" to R.string.ui_s_server_answer,
+    "The backup file came out empty. Choose another place for it." to R.string.ui_s_backup_empty,
+    "That backup was written by a newer version of Appix" to R.string.ui_s_backup_newer,
+    "Upload failed" to R.string.ui_s_upload_failed,
+    "Band is locked" to R.string.ui_s_band_locked,
+    "Tap its lock, or select it and use Lock/unlock" to R.string.ui_s_band_locked_how,
+    "Not deleted" to R.string.ui_s_band_kept,
+    "The equalizer keeps at least one band" to R.string.ui_s_band_kept_why,
+    "Stop selecting" to R.string.ui_s_select_stop,
+    "Automatic colour" to R.string.ui_s_colour_auto,
+    "No presets match." to R.string.ui_s_no_presets,
+    "Tweak if audio skips" to R.string.ui_s_tweak_skips,
+    "Nothing in the app's path alters the samples." to R.string.ui_s_path_clean,
+    "That is not a web address Appix can open" to R.string.ui_s_addon_bad_address,
+    "Nothing answered at that address" to R.string.ui_s_addon_no_answer,
+    "There is no addon at that address" to R.string.ui_s_addon_not_there,
+    "Full screen" to R.string.ui_s_full_screen,
+    "Updated just now" to R.string.ui_updated_just_now,
+    "Updated %1\$s" to R.string.ui_updated_ago,
     "Added to Radio in your Library" to R.string.ui_t_radio_added,
     "Removed from Radio" to R.string.ui_t_radio_removed,
     "Added to Movies and videos" to R.string.ui_t_videos_added,

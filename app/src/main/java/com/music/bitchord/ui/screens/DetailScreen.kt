@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.platform.LocalConfiguration
+import com.music.bitchord.ui.uiText
+import android.icu.text.RelativeDateTimeFormatter
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.music.bitchord.ui.motion.drawerDrag
@@ -2604,13 +2608,13 @@ private fun AppleReleaseHeader(
         // not name whoever made the playlist, so a playlist shows no line.
         ?: if (isPlaylist) "" else songs.firstOrNull()?.artist.orEmpty()
     val count = page.trackCount ?: trackCount
-    val duration = page.durationMs?.let(::appleDuration)
+    val duration = page.durationMs?.let { appleDuration(it) }
         ?: songs.playtime()
     val year = page.releaseDate?.take(4)?.takeIf { it.all(Char::isDigit) }
     val albumMeta = listOfNotNull(
         page.genre,
         year,
-        if (count > 0) "$count ${if (count == 1) "song" else "songs"}" else null,
+        if (count > 0) pluralStringResource(R.plurals.song_count_plural, count, count) else null,
         duration,
     ).joinToString(" · ")
     val updated = page.lastUpdated?.let { appleUpdatedLabel(it) }
@@ -2925,7 +2929,12 @@ private fun AppleNotesPreview(title: String, text: String, ink: Color, minLines:
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                // Apple writes these in English for Urdu too: they read from their own side.
+                textDirection = TextDirection.Content,
+            ),
             color = ink.copy(alpha = 0.82f),
             minLines = minLines,
             maxLines = 2,
@@ -3067,10 +3076,11 @@ private fun ApplePillButton(
 private fun AppleCollectionFooter(page: DetailPage, songs: List<Song>) {
     if (!page.appleCatalogue) return
     val count = page.trackCount ?: songs.size
-    val duration = page.durationMs?.let(::appleDuration) ?: songs.playtime()
+    val duration = page.durationMs?.let { appleDuration(it) } ?: songs.playtime()
+    val counted = pluralStringResource(R.plurals.song_count_plural, count, count)
     val rows = buildList {
         page.releaseDate?.takeIf { it.isNotBlank() }?.let { add(writtenOut(it)) }
-        if (count > 0) add("$count ${if (count == 1) "song" else "songs"}" + duration?.let { " · $it" }.orEmpty())
+        if (count > 0) add(counted + duration?.let { " · $it" }.orEmpty())
         page.recordLabel?.takeIf { it.isNotBlank() }?.let { add(it) }
         page.copyright?.takeIf { it.isNotBlank() }?.let { add(it) }
     }
@@ -3100,11 +3110,16 @@ private fun AppleCollectionFooter(page: DetailPage, songs: List<Song>) {
     }
 }
 
+@Composable
 private fun appleDuration(ms: Long): String {
     val total = (ms / 1000L).coerceAtLeast(0L)
     val hours = total / 3600L
     val minutes = (total % 3600L) / 60L
-    return if (hours > 0) "${hours} hr ${minutes} min" else "${minutes} min"
+    return if (hours > 0) {
+        stringResource(R.string.duration_hours_minutes, hours.toInt(), minutes.toInt())
+    } else {
+        stringResource(R.string.minutes_short, minutes.toInt())
+    }
 }
 
 /**
@@ -3322,6 +3337,8 @@ private fun ReleaseHeader(
                         onClick = onPlay,
                         iconOnly = true,
                         size = circleSize,
+                        // White on a white page is no button: dark there, as Apple's.
+                        containerColor = palette.onBackground.copy(alpha = 1f),
                     )
                     // Where the download circle used to be. Downloading a
                     // release is a thing done once and then not thought about;
@@ -3625,22 +3642,24 @@ private fun ArtistHeader(
  * The API sends an ISO timestamp. Printing its date turned every playlist
  * into "Updated 2026-12-06"; Apple speaks in age, and so does the page.
  */
+@Composable
 private fun appleUpdatedLabel(value: String): String? {
     val then = runCatching { Instant.parse(value) }.getOrNull() ?: return null
     val age = Duration.between(then, Instant.now())
-    if (age.isNegative) return "Updated just now"
-    val minutes = age.toMinutes()
-    val hours = age.toHours()
     val days = age.toDays()
-    return when {
-        minutes < 1 -> "Updated just now"
-        minutes < 60 -> "Updated ${minutes}m ago"
-        hours < 24 -> "Updated ${hours}h ago"
-        days < 7 -> "Updated ${days}d ago"
-        days < 35 -> "Updated ${days / 7}w ago"
-        days < 365 -> "Updated ${days / 30}mo ago"
-        else -> "Updated ${days / 365}y ago"
+    val (count, unit) = when {
+        age.toMinutes() < 1 -> return uiText("Updated just now")
+        age.toMinutes() < 60 -> age.toMinutes() to RelativeDateTimeFormatter.RelativeUnit.MINUTES
+        age.toHours() < 24 -> age.toHours() to RelativeDateTimeFormatter.RelativeUnit.HOURS
+        days < 7 -> days to RelativeDateTimeFormatter.RelativeUnit.DAYS
+        days < 35 -> days / 7 to RelativeDateTimeFormatter.RelativeUnit.WEEKS
+        days < 365 -> days / 30 to RelativeDateTimeFormatter.RelativeUnit.MONTHS
+        else -> days / 365 to RelativeDateTimeFormatter.RelativeUnit.YEARS
     }
+    // "3 days ago" is Android's own wording, in every language it knows.
+    val ago = RelativeDateTimeFormatter.getInstance(LocalConfiguration.current.locales[0])
+        .format(count.toDouble(), RelativeDateTimeFormatter.Direction.LAST, unit)
+    return uiText("Updated %1\$s", ago)
 }
 
 /**
@@ -4184,6 +4203,7 @@ private fun PlayPill(
     // Resume rather than a flat tap: this button starts a queue, and the rising
     // pair says so.
     val haptics = rememberHaptics()
+    val playLabel = stringResource(R.string.play)
     if (iconOnly && cutout) {
         Box(
             modifier = modifier
@@ -4220,7 +4240,7 @@ private fun PlayPill(
                         blendMode = BlendMode.Clear,
                     )
                 }
-                .semantics { contentDescription = "Play" },
+                .semantics { contentDescription = playLabel },
         )
         return
     }
@@ -4496,7 +4516,7 @@ private fun AboutSection(
         )
         if (text != null) Text(
             text = text,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
             fontWeight = FontWeight.Medium,
             color = palette.onBackgroundVariant,
             maxLines = if (expanded) Int.MAX_VALUE else 3,
@@ -5200,7 +5220,7 @@ private fun List<Song>.playtime(): String? {
     return when {
         minutes <= 0 -> null
         minutes < 60 -> stringResource(R.string.minutes_short, minutes.toInt())
-        else -> stringResource(R.string.hours_minutes_short, (minutes / 60).toInt(), (minutes % 60).toInt())
+        else -> stringResource(R.string.duration_hours_minutes, (minutes / 60).toInt(), (minutes % 60).toInt())
     }
 }
 

@@ -1,5 +1,6 @@
 package com.music.bitchord.playback
 
+import com.music.bitchord.ui.appText
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -2314,7 +2315,7 @@ class PlaybackService : MediaLibraryService() {
             },
         )
             .setSessionCommand(shuffleCommand)
-            .setDisplayName(if (shuffleEnabled) "Shuffle off" else "Shuffle on")
+            .setDisplayName(appText(if (shuffleEnabled) "Shuffle off" else "Shuffle on"))
             .build()
         return listOf(favorite, shuffle)
     }
@@ -5449,7 +5450,7 @@ class PlaybackService : MediaLibraryService() {
         var depth = 0
         while (cause != null && depth++ < PERMANENT_CAUSE_DEPTH) {
             if (cause is StreamResolver.PermanentlyUnplayableException) {
-                return cause.message ?: "This track cannot be played"
+                return cause.message ?: appText("This track cannot be played")
             }
             // The Apple addon's own verdict: Apple refuses this song outright
             // (withdrawn from the catalogue, or refused to the account). A
@@ -5459,7 +5460,7 @@ class PlaybackService : MediaLibraryService() {
                 val verdict = cause.headerFields.entries
                     .firstOrNull { it.key.equals(UNPLAYABLE_HEADER, ignoreCase = true) }
                     ?.value?.firstOrNull()
-                if (verdict != null) return "Apple Music cannot play this track right now ($verdict)"
+                if (verdict != null) return appText("Apple Music cannot play this track right now (%1\$s)", verdict)
             }
             cause = cause.cause?.takeIf { it !== cause }
         }
@@ -6949,7 +6950,7 @@ class PlaybackService : MediaLibraryService() {
         if (StreamChoice.substitutesRefused(videoId)) {
             if (!SourceRegistry.youtubeEnabled()) {
                 throw java.io.IOException(
-                    "YouTube Music is turned off and '${target.title}' failed on every other source",
+                    appText("“%1\$s” is not in your sources, and YouTube Music is turned off", target.title),
                 )
             }
             return Resolved.YouTube(StreamResolver.resolve(videoId))
@@ -6990,7 +6991,7 @@ class PlaybackService : MediaLibraryService() {
             } else {
                 Result.failure<String>(
                     java.io.IOException(
-                        "YouTube Music is turned off and no other source could serve '${target.title}'",
+                        appText("“%1\$s” is not in your sources, and YouTube Music is turned off", target.title),
                     ),
                 )
             }

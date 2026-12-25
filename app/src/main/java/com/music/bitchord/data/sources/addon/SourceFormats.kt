@@ -1,5 +1,6 @@
 package com.music.bitchord.data.sources.addon
 
+import com.music.bitchord.ui.appText
 import com.music.bitchord.data.Http
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.sources.module.AurisModuleIdentity
@@ -80,7 +81,7 @@ object SourceFormats {
         val url = rawUrl.trim().trimEnd('/')
         if (url.toHttpUrlOrNull() == null) {
             return@withContext Result.success(
-                DetectedFormat.Unsupported("That is not a web address Appix can open"),
+                DetectedFormat.Unsupported(appText("That is not a web address Appix can open")),
             )
         }
 
@@ -121,7 +122,7 @@ object SourceFormats {
         // Report what was actually found over the transport error from a URL
         // the user never typed.
         firstUnsupported?.let { return@withContext Result.success(it) }
-        Result.failure(lastFailure ?: AddonUnavailable("Nothing answered at that address"))
+        Result.failure(lastFailure ?: AddonUnavailable(appText("Nothing answered at that address")))
     }
 
     /**
@@ -134,7 +135,7 @@ object SourceFormats {
      */
     fun detect(body: String, url: String = ""): DetectedFormat {
         val root = runCatching { json.parseToJsonElement(body) }.getOrNull()
-            ?: return DetectedFormat.Unsupported("That address did not return JSON")
+            ?: return DetectedFormat.Unsupported(appText("There is no addon at that address"))
 
         val obj = root as? JsonObject
             ?: return DetectedFormat.Unsupported(

@@ -1,5 +1,6 @@
 package com.music.bitchord.data.listentogether
 
+import com.music.bitchord.ui.appText
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -818,7 +819,7 @@ object ListenTogether {
     }
 
     private suspend fun doCreateOnServer(serverBase: String, nickname: String, maxMembers: Int): String {
-        val who = identity(nickname) ?: throw PartyException("not_signed_in", "Sign in to listen together.")
+        val who = identity(nickname) ?: throw PartyException("not_signed_in", appText("Sign in to listen together."))
         if (serverBase.isBlank()) throw PartyException("no_server", "Set the party server address first.")
         val membership = post(
             "$serverBase/api/parties",
@@ -873,7 +874,7 @@ object ListenTogether {
     }
 
     private suspend fun doJoinOnServer(serverBase: String, code: String, nickname: String): String {
-        val who = identity(nickname) ?: throw PartyException("not_signed_in", "Sign in to listen together.")
+        val who = identity(nickname) ?: throw PartyException("not_signed_in", appText("Sign in to listen together."))
         if (serverBase.isBlank()) throw PartyException("no_server", "Set the party server address first.")
         val cleaned = code.filter { it.isLetterOrDigit() }.uppercase()
         if (cleaned.length != CODE_LENGTH) {
@@ -939,26 +940,26 @@ object ListenTogether {
         withContext(Dispatchers.IO) {
             val who = identity(nickname)
                 ?: return@withContext if (_state.value.inParty) {
-                    SwitchPartyResult.TargetFailedRecovered(_state.value.code.orEmpty(), "Sign in to listen together.")
+                    SwitchPartyResult.TargetFailedRecovered(_state.value.code.orEmpty(), appText("Sign in to listen together."))
                 } else {
-                    SwitchPartyResult.TargetFailedNoParty("Sign in to listen together.")
+                    SwitchPartyResult.TargetFailedNoParty(appText("Sign in to listen together."))
                 }
 
             val normTarget = when (val res = parseAndNormalizeServerUrl(targetCustomServer)) {
                 is ServerUrlValidationResult.Valid -> res.normalizedUrl
                 is ServerUrlValidationResult.Invalid -> return@withContext if (_state.value.inParty) {
-                    SwitchPartyResult.TargetFailedRecovered(_state.value.code.orEmpty(), "Target server address is invalid.")
+                    SwitchPartyResult.TargetFailedRecovered(_state.value.code.orEmpty(), appText("The address of the party server is not valid."))
                 } else {
-                    SwitchPartyResult.TargetFailedNoParty("Target server address is invalid.")
+                    SwitchPartyResult.TargetFailedNoParty(appText("The address of the party server is not valid."))
                 }
             }
 
             val targetBase = resolveHttpBase(normTarget)
             if (targetBase.isBlank()) {
                 return@withContext if (_state.value.inParty) {
-                    SwitchPartyResult.TargetFailedRecovered(_state.value.code.orEmpty(), "Target server address is invalid or missing.")
+                    SwitchPartyResult.TargetFailedRecovered(_state.value.code.orEmpty(), appText("The address of the party server is not valid."))
                 } else {
-                    SwitchPartyResult.TargetFailedNoParty("Target server address is invalid or missing.")
+                    SwitchPartyResult.TargetFailedNoParty(appText("The address of the party server is not valid."))
                 }
             }
 
@@ -972,7 +973,7 @@ object ListenTogether {
             }
 
             if (recentKicks().containsKey(cleanedTargetCode)) {
-                val refusal = "Couldn’t let you in — you’ve recently been kicked out of this party."
+                val refusal = appText("You were taken out of this party a moment ago, so it cannot let you in.")
                 return@withContext if (_state.value.inParty) {
                     SwitchPartyResult.TargetFailedRecovered(_state.value.code.orEmpty(), refusal)
                 } else {
@@ -1604,7 +1605,7 @@ object ListenTogether {
         if (recentKicks().containsKey(code)) {
             throw PartyException(
                 "recently_kicked",
-                "Couldn’t let you in — you’ve recently been kicked out of this party.",
+                appText("You were taken out of this party a moment ago, so it cannot let you in."),
             )
         }
     }
@@ -1697,12 +1698,12 @@ object ListenTogether {
             code = parsed?.code.orEmpty().ifBlank { "http_${status.value}" },
             message = when {
                 parsed?.code == "no_such_party" ->
-                    "That party has ended — the host closed it, or the server restarted. Ask for a new code."
+                    appText("That party has ended. Ask for a new code.")
                 parsed?.message?.isNotBlank() == true -> parsed.message
                 // 422 is the server rejecting an identity, which here can only
                 // mean the account layer handed over something blank.
-                status.value == 422 -> "This account can't be used to jam."
-                else -> "The party server said ${status.value}."
+                status.value == 422 -> appText("This account cannot listen together.")
+                else -> appText("The party server answered %1\$s.", status.value)
             },
             statusCode = status.value,
         )
@@ -1768,7 +1769,7 @@ object ListenTogether {
     /** What a redacted address reads as. Not a hostname, so it cannot be resolved back. */
     private const val SERVER_PLACEHOLDER = "<party server>"
 
-    private const val UNREACHABLE = "Couldn’t reach the party server."
+    private val UNREACHABLE get() = appText("Could not reach the party server.")
 
     private val ABSOLUTE_URL = Regex("""(?:https?|wss?)://[^\s,;)\]}'\"]+""", RegexOption.IGNORE_CASE)
     private const val KEY_CODE = "party_code"

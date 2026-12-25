@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.uiText
 import com.music.bitchord.ui.reference.FollowAppThemeForPaws
 import com.music.bitchord.ui.reference.pawsTone
 import android.media.AudioFormat
@@ -1082,7 +1083,7 @@ private fun FidelitySummary(assessment: AudioFidelity.Assessment) {
         val shown = assessment.deductions.sortedByDescending { it.points }.take(3)
         if (shown.isEmpty()) {
             Text(
-                text = "Nothing in the app's path alters the samples.",
+                text = uiText("Nothing in the app's path alters the samples."),
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
                 color = pawsTone(Color.White).copy(alpha = 0.62f),
             )

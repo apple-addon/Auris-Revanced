@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.reference
 
+import androidx.compose.ui.res.stringResource
+import com.music.bitchord.R
+import com.music.bitchord.ui.uiText
 import androidx.compose.ui.unit.Dp
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
@@ -1916,7 +1919,7 @@ internal fun PawsPresetPopup(
                 )
                 Icon(
                     Icons.Rounded.Close,
-                    "Close",
+                    stringResource(R.string.close),
                     tint = pawsTone(Color.White),
                     modifier = Modifier.size(22.dp).clickable { if (query.isEmpty()) onDismiss() else query = "" },
                 )
@@ -1969,7 +1972,7 @@ internal fun PawsPresetPopup(
                     }
                 }
                 if (visible.isEmpty()) {
-                    item(key = "empty") { Text("No presets match.", style = PawsValue, modifier = Modifier.padding(20.dp)) }
+                    item(key = "empty") { Text(uiText("No presets match."), style = PawsValue, modifier = Modifier.padding(20.dp)) }
                 }
             }
         }

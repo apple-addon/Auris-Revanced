@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -117,7 +118,10 @@ internal fun AppleRoomDescription(
                 .fillMaxWidth()
                 .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = ROOM_DESCRIPTION_TOP, bottom = ROOM_DESCRIPTION_BOTTOM),
         ) {
-            val style = MaterialTheme.typography.bodyMedium.copy(fontSize = AppleTokens.SubheadSize)
+            val style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = AppleTokens.SubheadSize,
+                textDirection = TextDirection.Content,
+            )
             val moreLabel = stringResource(R.string.notes_more)
             val moreColor = MaterialTheme.colorScheme.primary
             val measurer = rememberTextMeasurer()

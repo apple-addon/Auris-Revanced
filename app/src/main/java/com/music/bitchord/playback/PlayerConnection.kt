@@ -1,5 +1,6 @@
 package com.music.bitchord.playback
 
+import com.music.bitchord.ui.appText
 import android.content.ComponentName
 import android.net.Uri
 import android.os.Bundle
@@ -589,7 +590,7 @@ fun rememberPlayerReads(controller: MediaController?): PlayerReads {
                 refreshCurrentQueueItem = events.contains(Player.EVENT_MEDIA_METADATA_CHANGED),
             )
             override fun onPlayerErrorChanged(error: androidx.media3.common.PlaybackException?) {
-                sync(error?.let { "Playback failed: ${it.errorCodeName}" })
+                sync(error?.let { appText("Playback failed: %1\$s", it.errorCodeName) })
             }
         }
         player.addListener(listener)

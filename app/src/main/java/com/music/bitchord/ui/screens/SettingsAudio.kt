@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.inOrder
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -171,7 +172,8 @@ internal fun QualitySheet(
                 Text(
                     text = stringResource(
                         R.string.audio_quality_connection,
-                        target.localizedTitle().lowercase(Locale.getDefault()),
+                        // "Wi-Fi" is a name and keeps its capitals; "Mobile data" does not start the line.
+                        target.localizedTitle().let { if (target == QualityTarget.WIFI) it else it.lowercase(Locale.getDefault()) },
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -208,7 +210,7 @@ internal fun QualitySheet(
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Text(
-                            text = stringResource(R.string.quality_hourly, com.music.bitchord.ui.uiText(quality.detail), quality.hourly),
+                            text = stringResource(R.string.quality_hourly, com.music.bitchord.ui.uiText(quality.detail), quality.hourly.inOrder()),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

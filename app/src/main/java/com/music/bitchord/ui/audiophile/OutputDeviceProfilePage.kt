@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.audiophile
 
+import com.music.bitchord.ui.uiText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -796,7 +797,7 @@ private fun BufferSizeDialog(
                     .verticalScroll(rememberScrollState()),
             ) {
                 Text(
-                    text = "Tweak if audio skips",
+                    text = uiText("Tweak if audio skips"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

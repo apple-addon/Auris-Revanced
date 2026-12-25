@@ -49,7 +49,11 @@ internal fun PerformanceSettings(
             )
             val tiers = com.music.bitchord.data.settings.PerformanceTier.entries
             SegmentedControl(
-                options = listOf("Light", "Balanced", "Full"),
+                options = listOf(
+                    stringResource(R.string.preset_light),
+                    stringResource(R.string.preset_balanced),
+                    stringResource(R.string.preset_full),
+                ),
                 selectedIndex = currentTier?.let { tiers.indexOf(it) } ?: -1,
                 onSelect = { index ->
                     AppSettings.applyPerformanceTier(tiers[index], supportedRefreshRates.maxOrNull() ?: 60)

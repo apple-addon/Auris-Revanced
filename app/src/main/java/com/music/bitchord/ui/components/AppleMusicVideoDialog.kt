@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.appText
 import com.music.bitchord.ui.uiText
 import androidx.compose.runtime.collectAsState
 import androidx.activity.compose.BackHandler
@@ -148,7 +149,7 @@ private fun MusicVideoPlayback(
         previewFallback = false
         val handle = AppleSources.handle()
         if (handle == null) {
-            descriptor = UiState.Error("The Apple Music addon is not signed in.")
+            descriptor = UiState.Error(appText("Sign in to Apple Music first."))
             return@LaunchedEffect
         }
         com.music.bitchord.data.TrackLog.d("BitChord", "TIMING video requested ${video.id}")
@@ -171,7 +172,7 @@ private fun MusicVideoPlayback(
             }
 
             else -> descriptor = UiState.Error(
-                result.exceptionOrNull()?.message ?: "The full video could not be opened."
+                result.exceptionOrNull()?.message ?: appText("This video could not be opened.")
             )
         }
     }

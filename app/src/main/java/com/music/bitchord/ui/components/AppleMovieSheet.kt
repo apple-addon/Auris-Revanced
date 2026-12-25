@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.R
+import androidx.compose.ui.res.stringResource
 import com.music.bitchord.ui.uiText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -684,12 +686,13 @@ internal fun titleInfoLine(detail: com.music.bitchord.data.apple.AppleTvMovieDet
         .filter { it.isNotBlank() }
         .joinToString(" · ")
 
+@Composable
 private fun runtimeText(durationMs: Long): String {
     val minutes = (durationMs / 60_000).toInt()
     return when {
         minutes <= 0 -> ""
-        minutes < 60 -> "$minutes min"
-        minutes % 60 == 0 -> "${minutes / 60} hr"
-        else -> "${minutes / 60} hr ${minutes % 60} min"
+        minutes < 60 -> stringResource(R.string.minutes_short, minutes)
+        minutes % 60 == 0 -> stringResource(R.string.duration_hours, minutes / 60)
+        else -> stringResource(R.string.duration_hours_minutes, minutes / 60, minutes % 60)
     }
 }

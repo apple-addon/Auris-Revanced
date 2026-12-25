@@ -294,4 +294,10 @@
     <string name="apple_title_more_by">More by %1$s</string>
     <string name="apple_title_more_from">More from %1$s</string>
     <string name="apple_title_more_like">More Like %1$s</string>
+    <string name="seek_forward">Forward %1$d seconds</string>
+    <string name="seek_back">Back %1$d seconds</string>
+    <string name="equalizer">Equalizer</string>
+    <string name="close">Close</string>
+    <string name="video_extras">Video Extras</string>
+    <string name="music_video">Music Video</string>
 </resources>

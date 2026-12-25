@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -450,10 +451,15 @@ internal fun HelpScreen(contentPadding: PaddingValues) {
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
         }
-        if (shown.isNullOrEmpty()) {
+        if (shown.isNullOrEmpty() && !loaded) {
+            CircularProgressIndicator(
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                strokeWidth = 2.dp,
+                modifier = Modifier.padding(20.dp).size(22.dp),
+            )
+        } else if (shown.isNullOrEmpty()) {
             Text(
                 text = when {
-                    !loaded -> "\u2026"
                     shown == null -> stringResource(R.string.addon_offline)
                     else -> stringResource(R.string.help_empty)
                 },

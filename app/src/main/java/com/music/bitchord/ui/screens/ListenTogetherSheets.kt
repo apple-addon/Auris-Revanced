@@ -38,9 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -103,7 +103,9 @@ internal fun GlowingAvatar(
     glow: Color = MaterialTheme.colorScheme.primary,
 ) {
     val breathe = rememberInfiniteTransition(label = "partyGlow")
-    val spread by breathe.animateFloat(
+    // Read only while drawing (`.value` inside the layer below): the glow moves
+    // for as long as the page is open, and must not rebuild the page for it.
+    val spread = breathe.animateFloat(
         initialValue = 0.92f,
         targetValue = 1.14f,
         animationSpec = infiniteRepeatable(
@@ -112,7 +114,7 @@ internal fun GlowingAvatar(
         ),
         label = "partyGlowSpread",
     )
-    val intensity by breathe.animateFloat(
+    val intensity = breathe.animateFloat(
         initialValue = 0.35f,
         targetValue = 0.6f,
         animationSpec = infiniteRepeatable(
@@ -132,7 +134,11 @@ internal fun GlowingAvatar(
         Box(
             modifier = Modifier
                 .size(size * 1.75f)
-                .scale(spread)
+                .graphicsLayer {
+                    scaleX = spread.value
+                    scaleY = spread.value
+                    alpha = intensity.value
+                }
                 // Blurred as well as faded to transparent: a radial gradient
                 // alone bands visibly on the dark background at this size.
                 //
@@ -145,8 +151,8 @@ internal fun GlowingAvatar(
                 .background(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            glow.copy(alpha = intensity),
-                            glow.copy(alpha = intensity * 0.35f),
+                            glow,
+                            glow.copy(alpha = 0.35f),
                             Color.Transparent,
                         ),
                     ),

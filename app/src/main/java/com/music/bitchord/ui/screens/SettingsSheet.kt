@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.inOrder
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.animateColorAsState
@@ -1042,6 +1046,8 @@ internal fun SettingsRow(
      */
     titleMaxLines: Int = 2,
 ) {
+    // With large text both do not fit beside each other: the value goes under its title.
+    val valueBelow = trailing == null && LocalDensity.current.fontScale >= LARGE_TEXT
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1073,7 +1079,7 @@ internal fun SettingsRow(
         }
         Spacer(Modifier.width(ICON_GAP))
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            WithBadge(badge) {
                 Text(
                     text = marked(title, LocalSettingsHighlight.current, MaterialTheme.colorScheme.primary),
                     style = MaterialTheme.typography.bodyLarge,
@@ -1081,10 +1087,15 @@ internal fun SettingsRow(
                     maxLines = titleMaxLines,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (badge != null) {
-                    Spacer(Modifier.width(8.dp))
-                    Badge(badge)
-                }
+            }
+            if (value != null && valueBelow) {
+                Text(
+                    text = value.inOrder(),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             val showSubtitle = LocalShowRowSubtitles.current
             if (showSubtitle && subtitleContent != null) {
@@ -1102,9 +1113,9 @@ internal fun SettingsRow(
         if (trailing != null) {
             trailing()
         } else if (value != null || onClick != null) {
-            if (value != null) {
+            if (value != null && !valueBelow) {
                 Text(
-                    text = value,
+                    text = value.inOrder(),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1138,7 +1149,7 @@ internal fun SettingsSubRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            WithBadge(badge) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
@@ -1146,10 +1157,6 @@ internal fun SettingsSubRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (badge != null) {
-                    Spacer(Modifier.width(8.dp))
-                    Badge(badge)
-                }
             }
             if (subtitle != null && LocalShowRowSubtitles.current) {
                 Text(
@@ -1168,10 +1175,29 @@ internal fun SettingsSubRow(
 }
 
 /** Marks the connection whose ceiling is actually in force right now. */
+/** [title] with its badge beside it, or under it where the line is too short for both. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WithBadge(badge: String?, title: @Composable () -> Unit) {
+    if (badge == null) return title()
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        title()
+        Badge(badge)
+    }
+}
+
+/** The font size, against the usual one, from which a setting's value stands under its title. */
+private const val LARGE_TEXT = 1.3f
+
 @Composable
 internal fun Badge(text: String) {
     Text(
         text = text.uppercase(Locale.ROOT),
+        maxLines = 1,
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
@@ -1246,7 +1272,7 @@ internal fun SliderRow(
             }
             Spacer(Modifier.width(12.dp))
             Text(
-                text = value,
+                text = value.inOrder(),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

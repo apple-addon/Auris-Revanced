@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.onboarding
 
+import com.music.bitchord.ui.screens.localizedLabel
+import com.music.bitchord.ui.screens.audioQualityLabel
+import com.music.bitchord.ui.inOrder
 import com.music.bitchord.ui.uiText
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -146,7 +149,7 @@ internal fun SoundStep(
                     label = "qualityReadout",
                 ) { hourly ->
                     Text(
-                        text = hourly,
+                        text = hourly.inOrder(),
                         color = Onb.Title,
                         fontSize = 34.sp,
                         fontWeight = FontWeight.Bold,
@@ -176,9 +179,9 @@ internal fun SoundStep(
                 rungs.forEachIndexed { index, rung ->
                     if (index > 0) OnbDivider()
                     QualityRung(
-                        label = rung.label,
+                        label = rung.audioQualityLabel(),
                         detail = uiText(rung.detail),
-                        meta = rung.hourly,
+                        meta = rung.hourly.inOrder(),
                         selected = rung == selected,
                         onClick = { onSelected(rung) },
                     )
@@ -191,13 +194,13 @@ internal fun SoundStep(
         OnbCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    text = download.label,
+                    text = download.localizedLabel(),
                     color = Onb.Title,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = uiText("%1\$s · %2\$s a track", uiText(download.detail), download.perTrack),
+                    text = uiText("%1\$s · %2\$s a track", uiText(download.detail), download.perTrack.inOrder()),
                     color = Onb.Subtitle,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -219,7 +222,7 @@ internal fun SoundStep(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                text = quality.label,
+                                text = quality.localizedLabel(),
                                 color = if (active) Onb.Ink else Onb.Muted,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
@@ -790,7 +793,7 @@ internal fun DoneStep(
         subtitle = uiText("Everything here can be changed later in Settings."),
         footer = footer,
     ) {
-        SummaryChip(uiText("Sound"), quality.label)
+        SummaryChip(uiText("Sound"), quality.audioQualityLabel())
         Spacer(Modifier.height(9.dp))
         SummaryChip(uiText("Glass"), if (liquidGlass) uiText("Liquid glass") else uiText("Solid"))
         Spacer(Modifier.height(20.dp))

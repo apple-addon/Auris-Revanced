@@ -1,5 +1,6 @@
 package com.music.bitchord.data.stats
 
+import com.music.bitchord.ui.appText
 import android.content.Context
 import android.net.Uri
 import com.music.bitchord.BuildConfig
@@ -84,7 +85,7 @@ object Backup {
             // after a factory reset.
             val written = context.contentResolver.openInputStream(target)?.use { it.readBytes() }
             require(written != null && written.isNotEmpty()) {
-                "The selected provider wrote an empty backup file"
+                appText("The backup file came out empty. Choose another place for it.")
             }
             buckets.size
         }
@@ -107,7 +108,7 @@ object Backup {
                 .getOrElse { error("That doesn't look like an Appix backup") }
             require(file.app == APP_TAG) { "That backup is from another app" }
             require(file.version <= SCHEMA_VERSION) {
-                "That backup was written by a newer version of Appix"
+                appText("That backup was written by a newer version of Appix")
             }
 
             ListeningStats.importAll(file.listening)

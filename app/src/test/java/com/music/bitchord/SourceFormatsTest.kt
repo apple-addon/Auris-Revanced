@@ -122,7 +122,7 @@ class SourceFormatsTest {
     @Test
     fun `a page that is not JSON says so`() {
         val reason = reason(SourceFormats.detect("<!doctype html><html><body>Not found</body></html>"))
-        assertTrue(reason, reason.contains("did not return JSON"))
+        assertTrue(reason, reason.contains("no addon at that address"))
     }
 
     @Test

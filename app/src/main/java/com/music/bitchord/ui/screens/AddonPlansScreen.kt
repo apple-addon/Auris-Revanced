@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.data.apple.HeldPayment
+import com.music.bitchord.ui.inOrder
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.res.stringResource
@@ -118,6 +120,16 @@ private class Checkout(
     val endsAt: Long,
 )
 
+private fun HeldPayment.checkout() = Checkout(
+    tier, name, months, upi, paypal,
+    endsAt = SystemClock.elapsedRealtime() + (endsAt - System.currentTimeMillis()),
+)
+
+private fun Checkout.held(account: String) = HeldPayment(
+    account, tier, name, months, upi, paypal,
+    endsAt = System.currentTimeMillis() + (endsAt - SystemClock.elapsedRealtime()),
+)
+
 /** Asks before anything leaves a payment that is waiting; with none, [leaving] just goes. */
 internal object PlanPayment {
     internal var guard: ((() -> Unit) -> Unit)? = null
@@ -166,13 +178,17 @@ private fun rememberPlanPayments(): PlanPayments {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    var checkout by remember { mutableStateOf<Checkout?>(null) }
+    // One that was waiting when Android closed the app goes on waiting.
+    val kept = remember { HeldPayment.read(context, AppAuth.session.value?.subject) }
+    var checkout by remember {
+        mutableStateOf(kept?.checkout()?.takeIf { SystemClock.elapsedRealtime() < it.endsAt })
+    }
     var notice by rememberSaveable { mutableStateOf<String?>(null) }
     // What was asked for while a payment waits; it happens once the payment is cancelled.
     var afterCancel by remember { mutableStateOf<(() -> Unit)?>(null) }
     var cancelling by remember { mutableStateOf(false) }
     // Ran out of time, but may have been paid in it.
-    var late by remember { mutableStateOf<Checkout?>(null) }
+    var late by remember { mutableStateOf(kept?.checkout()?.takeIf { checkout == null }) }
 
     fun say(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 
@@ -205,6 +221,12 @@ private fun rememberPlanPayments(): PlanPayments {
         AppAuth.refresh(context, quiet = true)
         checkout = null
         refreshPlan()
+    }
+
+    LaunchedEffect(checkout, late) {
+        val open = checkout ?: late
+        val account = AppAuth.session.value?.subject
+        HeldPayment.keep(context, if (open == null || account == null) null else open.held(account))
     }
 
     DisposableEffect(checkout) {
@@ -769,7 +791,7 @@ private fun PlanCard(
             ) {
                 plan.chips.forEach { chip ->
                     Text(
-                        text = chip,
+                        text = chip.inOrder(),
                         fontSize = 10.sp,
                         lineHeight = 13.sp,
                         fontWeight = FontWeight.Medium,

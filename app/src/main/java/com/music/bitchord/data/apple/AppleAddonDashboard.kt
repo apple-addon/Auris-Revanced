@@ -1,5 +1,6 @@
 package com.music.bitchord.data.apple
 
+import com.music.bitchord.ui.appText
 import com.music.bitchord.ui.components.appLanguageTag
 import com.music.bitchord.ui.components.LANGUAGE_HEADER
 import com.music.bitchord.R
@@ -254,7 +255,7 @@ object AppleAddonDashboard {
             if (!response.isSuccessful) {
                 val detail = json?.optString("detail")?.takeIf { it.isNotBlank() }
                 throw AddonDashboardException(
-                    detail ?: "Request failed (HTTP ${response.code})",
+                    detail ?: appText("No answer from the server (HTTP %1\$s)", response.code),
                     response.code,
                 )
             }

@@ -731,7 +731,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .fold(
                     onSuccess = { video ->
                         if (video.previewURL.isNullOrBlank() && video.hlsURL.isNullOrBlank()) {
-                            UiState.Error("Apple published no preview stream for this music video")
+                            UiState.Error(appText("This video could not be opened."))
                         } else {
                             UiState.Success(video)
                         }
@@ -1142,7 +1142,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         if (playable) {
                             UiState.Success(playback)
                         } else {
-                            UiState.Error("Apple published no playable stream for this title")
+                            UiState.Error(appText("This video could not be opened."))
                         }
                     },
                     onFailure = { failure -> UiState.Error(failure.friendly()) },
@@ -1324,7 +1324,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _appleCredits.value = com.music.bitchord.data.apple.AppleSources.credits(handle, songId).fold(
                 onSuccess = { credits ->
                     if (credits.sections.isEmpty()) {
-                        UiState.Error("No credits published for this recording")
+                        UiState.Error(appText("No credits published for this recording"))
                     } else {
                         UiState.Success(credits)
                     }
@@ -3271,7 +3271,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     _appleCoverUpdate.value = AppleCoverUpdate(
                         playlistId = playlistId,
                         ok = true,
-                        message = result.message.ifBlank { "Saved in Appix only" },
+                        message = result.message.ifBlank { appText("Saved in Appix only") },
                         url = result.url,
                     )
                 },
@@ -3297,7 +3297,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         _appleCoverUpdate.value = AppleCoverUpdate(
                             playlistId = playlistId,
                             ok = true,
-                            message = result.message.ifBlank { "Cover reset in Appix" },
+                            message = result.message.ifBlank { appText("Cover reset in Appix") },
                         )
                     },
                     onFailure = { failure ->
@@ -3739,7 +3739,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadSpotifyPlaylists() {
         if (AppSettings.spotifySpdcToken.value.isBlank()) {
-            _spotifyPlaylists.value = UiState.Error("Sign in to Spotify in Settings to add to its playlists")
+            _spotifyPlaylists.value = UiState.Error(appText("Sign in to Spotify in Settings to add to its playlists"))
             return
         }
         if (_spotifyPlaylists.value !is UiState.Success) _spotifyPlaylists.value = UiState.Loading
@@ -4018,7 +4018,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val created = UserPlaylist(
                             playlistId = playlistId,
                             title = name,
-                            subtitle = "${videoIds.size} songs",
+                            subtitle = getApplication<Application>().resources.getQuantityString(R.plurals.song_count_plural, videoIds.size, videoIds.size),
                             thumbnailUrl = null,
                         )
                         _playlists.value = listOf(created) +
@@ -6424,7 +6424,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     val songs = Downloads.getDownloadedSongs(context)
-                    if (songs.isEmpty()) UiState.Error("No downloaded tracks")
+                    if (songs.isEmpty()) UiState.Error(appText("No downloaded songs"))
                     else UiState.Success(songs)
                 }
                 browseId == CACHE_FOLDER_BROWSE_ID -> cachedSongsState()
@@ -6972,14 +6972,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun savedRadioPage(page: DetailPage, saved: List<ShelfItem>): DetailPage = page.copy(
         songs = if (saved.isEmpty()) {
             UiState.Error(
-                "Radio stations, shows and interviews you star in the player appear here.",
+                appText("Radio stations, shows and interviews you star in the player appear here."),
             )
         } else {
             UiState.Success(emptyList())
         },
         sections = listOf(
-            "Live Stations" to saved.filter { it.isLive },
-            "Shows and Interviews" to saved.filter { !it.isLive },
+            appText("Live Stations") to saved.filter { it.isLive },
+            appText("Shows and Interviews") to saved.filter { !it.isLive },
         ).filter { it.second.isNotEmpty() }
             .map { (title, items) -> HomeShelf(title = title, subtitle = "", items = items) },
         thumbnailUrl = saved.firstOrNull()?.thumbnailUrl,
@@ -7061,7 +7061,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     onSuccess = { items ->
                         page.copy(
                             thumbnailUrl = items.firstOrNull()?.thumbnailUrl,
-                            songs = if (items.isEmpty()) UiState.Error("No playlists yet") else UiState.Success(emptyList()),
+                            songs = if (items.isEmpty()) UiState.Error(appText("No playlists yet")) else UiState.Success(emptyList()),
                             sections = if (items.isEmpty()) emptyList()
                             else listOf(HomeShelf(title = title, subtitle = "", items = items)),
                         )
@@ -7180,7 +7180,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 setApplePage(
                     browseId = browseId,
                     songs = if (rows.isEmpty()) {
-                        UiState.Error("No Apple TV+ shows are available right now.")
+                        UiState.Error(appText("No Apple TV+ shows are available right now."))
                     } else {
                         UiState.Success(emptyList())
                     },
@@ -8272,7 +8272,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     val songs = Downloads.getDownloadedSongs(context)
-                    if (songs.isEmpty()) UiState.Error("No downloaded tracks")
+                    if (songs.isEmpty()) UiState.Error(appText("No downloaded songs"))
                     else UiState.Success(songs)
                 }
                 browseId == CACHE_FOLDER_BROWSE_ID -> cachedSongsState()
@@ -9368,7 +9368,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         else -> message ?: text(R.string.something_went_wrong)
     }
 
-    private fun text(id: Int): String = getApplication<Application>().getString(id)
+    private fun text(id: Int): String = getApplication<Application>().inAppLanguage().getString(id)
 }
 
 /** The page id of Library › Local. */

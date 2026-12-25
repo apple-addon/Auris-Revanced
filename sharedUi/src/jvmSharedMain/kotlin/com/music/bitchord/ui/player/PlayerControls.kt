@@ -880,7 +880,7 @@ internal fun SkipSecondsGlyph(
     val ink = tint ?: LocalPlayerAccent.current ?: LocalPlayerInk.current.value
     val alpha by animateFloatAsState(if (enabled) 1f else 0.3f, label = "skipAlpha")
     val interaction = remember { MutableInteractionSource() }
-    val label = if (forward) "Forward $seconds seconds" else "Back $seconds seconds"
+    val label = stringResource(if (forward) Res.string.seek_forward else Res.string.seek_back, seconds)
     Box(
         modifier = Modifier
             .size(touchSize)
@@ -1076,7 +1076,7 @@ internal fun PlayerActionRow(
             // at the head of the queue (see [QueueModePills]).
             if (onOpenEqHub != null) BottomGlyph(
                 icon = PlayerIcons.EqHub,
-                contentDescription = "Equalizer",
+                contentDescription = stringResource(Res.string.equalizer),
                 onClick = onOpenEqHub,
                 onLongClick = onOpenOutput,
                 tint = if (outputActive) CAST_CONNECTED_GREEN else null,

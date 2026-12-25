@@ -1,5 +1,6 @@
 package com.music.bitchord.auth
 
+import com.music.bitchord.ui.appText
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -163,7 +164,7 @@ object AppAuth {
         }
         store.appLoginStartedAt = System.currentTimeMillis()
         runCatching { openWebTab(context, Uri.parse(url)) }
-            .onFailure { _error.value = it.message ?: "Could not open the sign-in page" }
+            .onFailure { _error.value = it.message ?: appText("Could not open the sign-in page") }
     }
 
     /** A page of ours, or of a payment, in a browser tab over the app. */
@@ -197,7 +198,7 @@ object AppAuth {
         }
         val code = callback.code
         if (code.isNullOrBlank()) {
-            _error.value = "The sign-in callback had no code."
+            _error.value = appText("Sign in failed")
             _pendingLink.value = null
             return
         }
@@ -232,7 +233,7 @@ object AppAuth {
             _revision.value += 1
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            _error.value = e.message ?: "Sign in failed"
+            _error.value = e.message ?: appText("Sign in failed")
         } finally {
             _busy.value = false
             _pendingLink.value = null
@@ -275,7 +276,7 @@ object AppAuth {
             _revision.value += 1
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            if (!quiet) _error.value = e.message ?: "Could not refresh your account"
+            if (!quiet) _error.value = e.message ?: appText("Could not refresh your account")
         }
     }
 
@@ -437,7 +438,7 @@ object AppAuth {
         val detail = runCatching {
             JSONObject(body).optString("detail").takeIf { it.isNotBlank() }
         }.getOrNull()
-        return detail ?: "Sign in failed (HTTP $code)"
+        return detail ?: appText("No answer from the server (HTTP %1\$s)", code)
     }
 
     private fun parseSession(json: JSONObject, previous: AppLoginSession?): AppLoginSession {

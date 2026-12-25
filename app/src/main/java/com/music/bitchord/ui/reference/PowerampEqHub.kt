@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.reference
 
+import com.music.bitchord.ui.audio.audioText
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +47,7 @@ fun PowerampEqLauncherTile(
             .combinedClickable(
                 onClick = onOpenHub,
                 onLongClick = onOpenPresets,
-                onLongClickLabel = "Open equalizer presets",
+                onLongClickLabel = audioText("Equalizer"),
             ),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -63,7 +64,7 @@ fun PowerampEqLauncherTile(
                 tint = MaterialTheme.colorScheme.primary,
             )
             Column(modifier = Modifier.weight(1f)) {
-                Text("Equalizer", style = MaterialTheme.typography.titleMedium)
+                Text(audioText("Equalizer"), style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = buildString {
                         append(selectedPresetName)
@@ -88,7 +89,7 @@ fun PowerampEqLauncherTile(
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = "Open equalizer",
+                contentDescription = audioText("Equalizer"),
             )
         }
     }

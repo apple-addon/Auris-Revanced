@@ -94,6 +94,9 @@ fun HistoryScreen(
 
             is UiState.Success -> {
                 val songs = state.data
+                if (songs.isEmpty()) {
+                    item(key = "history:message") { MessageState(message = stringResource(R.string.history_empty), actionLabel = null, onAction = {}) }
+                }
                 val today = LocalDate.now()
                 fun dayOf(song: Song): LocalDate? = heardAt[song.videoId]
                     ?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }

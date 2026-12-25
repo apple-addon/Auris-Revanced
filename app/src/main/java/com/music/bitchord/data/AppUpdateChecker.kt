@@ -1,5 +1,6 @@
 package com.music.bitchord.data
 
+import com.music.bitchord.ui.appText
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -248,7 +249,7 @@ object AppUpdateChecker {
             _download.value = if (downloadCancelled) {
                 DownloadState.Idle
             } else {
-                DownloadState.Failed(error.message ?: "Download failed")
+                DownloadState.Failed(error.message ?: appText("Download failed"))
             }
         }
     }

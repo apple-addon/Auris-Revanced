@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.material.icons.rounded.PushPin
 import com.music.bitchord.ui.uiText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
@@ -444,7 +445,7 @@ private fun BrowseActionsBody(
             }
             onTogglePin?.let {
                 ActionRow(
-                    BitChordIcons.Pin,
+                    Icons.Rounded.PushPin,
                     stringResource(if (isPinned) R.string.unpin else R.string.pin),
                     onClick = it,
                 )

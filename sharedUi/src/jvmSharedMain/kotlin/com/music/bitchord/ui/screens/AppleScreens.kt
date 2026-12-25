@@ -857,7 +857,7 @@ private fun AppleConcertShelf(
                     painter = org.jetbrains.compose.resources.painterResource(
                         com.music.bitchord.sharedui.resources.Res.drawable.apple_tooltip_close,
                     ),
-                    contentDescription = "Close",
+                    contentDescription = stringResource(Res.string.close),
                     tint = quaternary,
                     modifier = Modifier
                         .align(Alignment.TopEnd)

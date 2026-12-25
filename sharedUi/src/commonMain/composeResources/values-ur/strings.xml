@@ -294,4 +294,10 @@
     <string name="apple_title_more_by">%1$s کی مزید موسیقی</string>
     <string name="apple_title_more_from">%1$s سے مزید</string>
     <string name="apple_title_more_like">%1$s جیسا مزید</string>
+    <string name="seek_forward">%1$d سیکنڈ آگے</string>
+    <string name="seek_back">%1$d سیکنڈ پیچھے</string>
+    <string name="equalizer">ایکولائزر</string>
+    <string name="close">بند کریں</string>
+    <string name="video_extras">ویڈیو ایکسٹراز</string>
+    <string name="music_video">میوزک ویڈیو</string>
 </resources>

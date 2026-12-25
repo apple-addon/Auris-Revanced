@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.res.stringResource
+import com.music.bitchord.R
+import com.music.bitchord.ui.uiText
 import androidx.activity.compose.BackHandler
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -219,7 +222,7 @@ private fun VideoPlayerPage(session: VideoSession.Active) {
             )
             Icon(
                 Icons.Rounded.Fullscreen,
-                contentDescription = "Full screen",
+                contentDescription = uiText("Full screen"),
                 tint = Color.White,
                 modifier = Modifier.align(Alignment.TopStart).padding(8.dp).size(22.dp),
             )
@@ -279,7 +282,7 @@ private fun VideoPlayerPage(session: VideoSession.Active) {
             ) {
                 Icon(
                     if (clock.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (clock.playing) "Pause" else "Play",
+                    contentDescription = stringResource(if (clock.playing) R.string.pause else R.string.play),
                     tint = Color.White,
                     modifier = Modifier.size(56.dp),
                 )

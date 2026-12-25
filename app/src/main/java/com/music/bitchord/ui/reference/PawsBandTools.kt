@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.reference
 
+import androidx.compose.ui.res.stringResource
+import com.music.bitchord.R
+import com.music.bitchord.ui.appText
+import com.music.bitchord.ui.uiText
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -293,12 +297,13 @@ internal fun PawsCarryHandle(
 ) {
     val dropped by rememberUpdatedState(onDropped)
     val haptic = com.music.bitchord.ui.components.rememberLiquidGlassHaptics()
+    val dragLabel = stringResource(R.string.drag_to_reorder)
     Box(
         modifier
             .height(40.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(pawsTone(Color(0xCC3C3C3C)))
-            .semantics { contentDescription = "Drag to rearrange" }
+            .semantics { contentDescription = dragLabel }
             .pointerInput(id, list) {
                 detectHorizontalDragGestures(
                     onDragStart = { haptic(); tools.carry(id, list) },
@@ -443,8 +448,8 @@ internal fun BoxScope.PawsBandOverlays(
         ) {
             Icon(notice.icon, null, tint = pawsTone(Color.White), modifier = Modifier.size(22.dp))
             Column {
-                Text(notice.title, style = PawsLabel.copy(fontSize = 14.sp))
-                Text(notice.text, style = PawsValue.copy(color = pawsTone(Color(0xFFD0D0D0))))
+                Text(uiText(notice.title), style = PawsLabel.copy(fontSize = 14.sp))
+                Text(uiText(notice.text), style = PawsValue.copy(color = pawsTone(Color(0xFFD0D0D0))))
             }
         }
     }
@@ -485,7 +490,7 @@ private fun PawsSelectionBar(
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             PawsBarIcon(Icons.AutoMirrored.Rounded.HelpOutline, "Help") { help = !help }
-            PawsBarIcon(Icons.Rounded.Close, "Stop selecting", tools::stopSelecting)
+            PawsBarIcon(Icons.Rounded.Close, uiText("Stop selecting"), tools::stopSelecting)
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(pawsTone(Color(0xFF343434))))
         AnimatedContent(help, label = "band help") { showing ->
@@ -586,7 +591,7 @@ private fun RowScope.PawsSwatch(colour: Int, chosen: Boolean, onClick: () -> Uni
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .semantics {
-                contentDescription = if (colour == 0) "Automatic colour" else "Colour #%06X".format(colour and 0xFFFFFF)
+                contentDescription = if (colour == 0) appText("Automatic colour") else "Colour #%06X".format(colour and 0xFFFFFF)
                 selected = chosen
             },
         contentAlignment = Alignment.Center,

@@ -97,6 +97,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         backgroundScope().launch {
             com.music.bitchord.ui.FirstCovers.prepare(this@BitChordApplication, SingletonImageLoader.get(this@BitChordApplication))
         }
+        com.music.bitchord.ui.AppTexts.app = this
         com.music.bitchord.ui.theme.AppleUiFont.warm(this)
         // The encrypted credential store, opened on a thread of its own from
         // here and joined below, where [authStore] is assigned. Opening it is

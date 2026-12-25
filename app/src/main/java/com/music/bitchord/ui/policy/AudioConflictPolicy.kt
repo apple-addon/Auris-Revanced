@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.policy
 
+import com.music.bitchord.ui.appText
 import com.music.bitchord.playback.audio.drivers.OutputDriver
 
 /**
@@ -265,15 +266,13 @@ object AudioConflictPolicy {
                 PendingAudioConflict(
                     kind = kind,
                     request = request,
-                    title = if (enablingDirectPath) "Enable $requestedLabel?" else "Enable Quality Options DSP?",
+                    title = if (enablingDirectPath) appText("Enable %1\$s?", requestedLabel) else appText("Enable %1\$s?", "Quality Options DSP"),
                     message = if (enablingDirectPath) {
-                        "$requestedLabel and active Quality Options DSP cannot process the same samples. " +
-                            "Quality Options will turn off before $requestedLabel is enabled."
+                        appText("Only one of them can work on the sound. Quality Options is turned off first, then %1\$s is enabled.", requestedLabel)
                     } else {
-                        "Bit-perfect and active Quality Options DSP cannot process the same samples. " +
-                            "Bit-perfect will turn off before $requestedLabel is applied."
+                        appText("Only one of them can work on the sound. Bit-perfect is turned off first, then %1\$s is applied.", requestedLabel)
                     },
-                    confirmLabel = if (enablingDirectPath) "Turn off DSP & enable" else "Turn off Bit-perfect",
+                    confirmLabel = appText(if (enablingDirectPath) "Turn off DSP and enable" else "Turn off Bit-perfect"),
                 )
             }
         }

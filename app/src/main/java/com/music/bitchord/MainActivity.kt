@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+import com.music.bitchord.ui.appText
 import androidx.compose.ui.graphics.luminance
 import com.music.bitchord.ui.uiText
 import com.music.bitchord.ui.motion.LocalPageTier
@@ -1202,7 +1203,7 @@ private fun BitChordApp(
     val flowTile: ShelfItem? = if (flowStatus.unlocked) {
         ShelfItem(
             title = "Flow",
-            subtitle = "Your personal soundtrack · endless",
+            subtitle = appText("Your personal soundtrack, endless"),
             thumbnailUrl = flowArt,
             videoId = null,
             browseId = com.music.bitchord.data.flow.FlowRules.FLOW_BROWSE_ID,
@@ -5993,7 +5994,7 @@ private fun RootPage(
             } == true,
             onSave = {
                 sheets.flowSaveName = if (flowMood == com.music.bitchord.data.flow.FlowMood.FLOW) {
-                    "My Flow"
+                    appText("My Flow")
                 } else {
                     "Flow · ${flowMood.label}"
                 }
@@ -7919,7 +7920,7 @@ private fun RootOverlays(
                         picked.forEach {
                             com.music.bitchord.data.spotify.KeptPlaylistSongs.add(it.playlistId, missingOnYouTube)
                         }
-                        showQueueNotice("Saved in this app only · ${missingOnYouTube.size} not on YouTube Music")
+                        showQueueNotice(appText("Saved in this app only, %1\$d not on YouTube Music", missingOnYouTube.size))
                     }
                     when (ytRows.size) {
                         0 -> Unit
@@ -10352,7 +10353,7 @@ private fun AddToPlaylistSheets(
                 AddDestinationRow("YouTube Music") {
                     close()
                     if (!signedIn) {
-                        showQueueNotice("Sign in to YouTube Music in Settings to add to its playlists")
+                        showQueueNotice(appText("Sign in to YouTube Music in Settings to add to its playlists"))
                     } else {
                         viewModel.loadPlaylists()
                         sheets.playlistPick.provider = com.music.bitchord.data.settings.MusicProvider.YOUTUBE
@@ -10402,7 +10403,7 @@ private fun AddToPlaylistSheets(
                                             showQueueNotice(
                                                 when {
                                                     ok && missing == 0 -> context.getString(R.string.song_added_to_playlist)
-                                                    ok -> "Saved · $missing in this app only, not on Spotify"
+                                                    ok -> appText("Saved, %1\$d in this app only, not on Spotify", missing)
                                                     else -> context.getString(R.string.failed)
                                                 },
                                             )
@@ -10504,7 +10505,7 @@ private fun ProviderSignInPage(
             verticalArrangement = Arrangement.Center,
         ) {
             Text(
-                "Sign in to $name to see your playlists here and add songs to them.",
+                uiText("Sign in to %1\$s to see your playlists here and add songs to them.", name),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -10515,7 +10516,7 @@ private fun ProviderSignInPage(
                     // The sign-in page itself: the Canvas page opened under this one.
                     if (spotify) sheets.showSpotifyLogin = true else sheets.webSession = WebSessionMode.SIGN_IN
                 },
-            ) { Text("Sign in to $name") }
+            ) { Text(uiText("Sign in to %1\$s", name)) }
         }
     }
 }
