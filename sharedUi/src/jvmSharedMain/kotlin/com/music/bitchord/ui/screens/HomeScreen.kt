@@ -106,12 +106,8 @@ import com.music.bitchord.ui.components.recentlyPlayedSkeleton
 import com.music.bitchord.ui.components.heroCardWidth
 import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.components.trackColumnWidth
-import com.music.bitchord.ui.player.CanvasArtworkPlayer
-import com.music.bitchord.ui.player.CanvasContentMode
 import com.music.bitchord.ui.player.MeshGradientBackground
 import com.music.bitchord.ui.player.MeshPalette
-import com.music.bitchord.ui.player.PlayerSettings
-import com.music.bitchord.ui.player.rememberFlowVideo
 import com.music.bitchord.ui.motion.AppMotion
 import com.music.bitchord.ui.motion.rememberMotionMode
 import com.music.bitchord.data.settings.MotionMode
@@ -1754,24 +1750,6 @@ internal fun ShelfCard(
                         tint = Color.White.copy(alpha = 0.92f),
                         modifier = Modifier.size(40.dp),
                     )
-                    // The square cut of Flow's clip, over the gradient and note
-                    // while it decodes — so the tile keeps its identity either way.
-                    // Off with the animated-canvas switch: a tile is decoration,
-                    // and a looping decoder per tile is the first thing to go on
-                    // a device that cannot afford it.
-                    //
-                    // Collected here, in the one tile that uses it, rather than
-                    // at the top of every card: a shelf of twenty covers held
-                    // twenty lifecycle-aware collectors on the same flow.
-                    val animatedArtwork by PlayerSettings.animatedArtwork.collectAsStateWithLifecycle()
-                    if (animatedArtwork.playsInList(prominent = true)) rememberFlowVideo(square = true)?.let { clip ->
-                        CanvasArtworkPlayer(
-                            canvas = clip,
-                            isPlaying = true,
-                            contentMode = CanvasContentMode.CROP,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
                 }
             }
             "local:downloads" -> {

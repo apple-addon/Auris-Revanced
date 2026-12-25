@@ -285,6 +285,10 @@ android {
             // (see proguard-rules.pro).
             excludes += "org/bouncycastle/pqc/**"
             excludes += "org/bouncycastle/x509/**"
+            // Rhino's error messages in other languages and protobuf's own
+            // definitions: nothing in the app reads either.
+            excludes += "org/mozilla/javascript/resources/Messages_*.properties"
+            excludes += "google/protobuf/**"
         }
         jniLibs {
             // Compress .so inside the APK (extractNativeLibs=true) so the
@@ -295,8 +299,8 @@ android {
     androidResources {
         // The app speaks three languages; the libraries brought eighty more.
         localeFilters += listOf("en", "hi", "ur")
-        // Compress everything aapt would otherwise store raw (fonts, flow
-        // videos, ONNX models). resources.arsc stays aligned/uncompressed
+        // Compress everything aapt would otherwise store raw (fonts,
+        // ONNX models). resources.arsc stays aligned/uncompressed
         // automatically; jniLibs are governed by packaging.jniLibs above.
         noCompress.clear()
     }

@@ -56,14 +56,6 @@ interface PlayerHost {
     fun rememberRemoteArtworkUrl(song: Song?): String?
 
     /**
-     * The Flow station's own looping clip: the wide cut for the radio banner
-     * and the square cut for its home tile. Null where the platform ships no
-     * such asset, in which case callers keep their gradient.
-     */
-    @Composable
-    fun rememberFlowVideo(square: Boolean): CanvasArtwork? = null
-
-    /**
      * Fetches the opening of a list clip ahead of its start (playlists, init
      * and first segment) at the rendition a [maxVideoPx] list clip plays.
      */
@@ -555,10 +547,6 @@ internal fun rememberOutputPicker(onOpen: () -> Unit): () -> Unit =
 @Composable
 internal fun rememberRemoteArtworkUrl(song: Song?): String? =
     PlayerPlatform.host.rememberRemoteArtworkUrl(song)
-
-@Composable
-internal fun rememberFlowVideo(square: Boolean): CanvasArtwork? =
-    PlayerPlatform.host.rememberFlowVideo(square)
 
 @Composable
 internal fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit) =
