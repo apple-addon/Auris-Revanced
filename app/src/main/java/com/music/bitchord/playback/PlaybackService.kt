@@ -4169,6 +4169,10 @@ class PlaybackService : MediaLibraryService() {
         )
         .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ shouldHandleAudioFocus(ownsSession))
         .setHandleAudioBecomingNoisy(ownsSession)
+        // While it plays, the sound itself keeps the phone awake. While it loads, nothing
+        // did: with the screen off the phone could fall asleep over a slow line, and the
+        // music came back when somebody looked. Held only while playing or loading.
+        .setWakeMode(C.WAKE_MODE_NETWORK)
         // Back restarts the track once you're this far into it; only a
         // press before that steps to the previous one.
         .setMaxSeekToPreviousPositionMs(BACK_RESTARTS_AFTER_MS)
@@ -5523,6 +5527,9 @@ class PlaybackService : MediaLibraryService() {
     private fun waitForNetwork(mediaId: String) {
         stopWaitingForNetwork()
         NetworkWait.set(true)
+        // The player has given up and holds nothing now; in a pocket the wait would sleep.
+        // As long as the service itself is kept, and no longer.
+        runCatching { waitLock.acquire(NETWORK_WAIT_AWAKE_MS) }
         networkWait = scope.launch(Dispatchers.Main) {
             // A line can be there and dead: in a tunnel, on one bar. So it is tried, and
             // tried again, a little later each time, for as long as the song is wanted.
@@ -5535,12 +5542,25 @@ class PlaybackService : MediaLibraryService() {
             }
             networkWait = null
             NetworkWait.set(false)
-            val waiting = player ?: return@launch
+            val waiting = player ?: return@launch releaseWaitLock()
             if (waiting.currentMediaItem?.mediaId == mediaId && waiting.playbackState == Player.STATE_IDLE) {
                 recoveries.remove(mediaId)
                 waiting.prepare()
             }
+            releaseWaitLock()
         }
+    }
+
+    private val waitLock by lazy {
+        (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
+            .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "appix:network-wait")
+            .apply { setReferenceCounted(false) }
+    }
+
+    private val NETWORK_WAIT_AWAKE_MS = 10 * 60_000L
+
+    private fun releaseWaitLock() {
+        runCatching { if (waitLock.isHeld) waitLock.release() }
     }
 
     private var stallWatch: Job? = null
@@ -5589,6 +5609,7 @@ class PlaybackService : MediaLibraryService() {
         networkWait?.cancel()
         networkWait = null
         NetworkWait.set(false)
+        releaseWaitLock()
     }
 
     /**
