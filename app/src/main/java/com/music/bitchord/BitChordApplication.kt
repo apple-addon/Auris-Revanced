@@ -93,6 +93,10 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
         // while the main thread is busy with the Keystore open and the inits
         // in between, so each init finds its file ready or nearly so.
         prefetchPreferences()
+        // The covers of the first screen, decoded beside the start; see FirstCovers.
+        backgroundScope().launch {
+            com.music.bitchord.ui.FirstCovers.prepare(this@BitChordApplication, SingletonImageLoader.get(this@BitChordApplication))
+        }
         com.music.bitchord.ui.theme.AppleUiFont.warm(this)
         // The encrypted credential store, opened on a thread of its own from
         // here and joined below, where [authStore] is assigned. Opening it is
@@ -443,6 +447,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             // Coil's own transport never sees Http.client's interceptor, so
             // the header is attached per request instead. See WebDavCoilAuth.
             .components {
+                // First, so it sees what the page asks for as the page asks it.
+                add(com.music.bitchord.ui.FirstCovers.Notes())
                 add(CoverRetry())
                 // Apple's inset artist-circle covers, asked for filled instead.
                 add(AppleArtworkMapper())
