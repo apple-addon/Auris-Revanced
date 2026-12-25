@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -187,6 +188,8 @@ fun BrowseActionsSheet(
      */
     isPinned: Boolean = false,
     onTogglePin: (() -> Unit)? = null,
+    /** Hands the public link of it to another app; null for one that has none. */
+    onShare: (() -> Unit)? = null,
     /** A film or show: saved to, or removed from, Library's TV & Movies. */
     isSavedVideo: Boolean = false,
     onToggleSavedVideo: (() -> Unit)? = null,
@@ -269,7 +272,7 @@ fun BrowseActionsSheet(
         TintedSheet(palette = palette, imageUrl = coverUrl.takeIf { pagePalette == null }, modifier = modifier) {
             BrowseActionsBody(
                 target, onPlayNext, onAddToQueue, Modifier, onPlay, onShuffle, onOpen, onDownloadAll,
-                onAddToPlaylist, isPinned, onTogglePin, isSavedVideo, onToggleSavedVideo,
+                onAddToPlaylist, isPinned, onTogglePin, onShare, isSavedVideo, onToggleSavedVideo,
                 musicActions, onRename, localCollection, onReorder, onCollaborate, onChangeCover,
                 onResetCover, onDelete, onDeleteDownload, menu, onRenameInSheet, renaming,
                 { renaming = it }, confirmingDelete, { confirmingDelete = it }, confirmingLocalDelete,
@@ -280,7 +283,7 @@ fun BrowseActionsSheet(
     } else {
         BrowseActionsBody(
             target, onPlayNext, onAddToQueue, modifier, onPlay, onShuffle, onOpen, onDownloadAll,
-            onAddToPlaylist, isPinned, onTogglePin, isSavedVideo, onToggleSavedVideo,
+            onAddToPlaylist, isPinned, onTogglePin, onShare, isSavedVideo, onToggleSavedVideo,
             musicActions, onRename, localCollection, onReorder, onCollaborate, onChangeCover,
             onResetCover, onDelete, onDeleteDownload, menu, onRenameInSheet, renaming,
             { renaming = it }, confirmingDelete, { confirmingDelete = it }, confirmingLocalDelete,
@@ -303,6 +306,7 @@ private fun BrowseActionsBody(
     onAddToPlaylist: (() -> Unit)?,
     isPinned: Boolean,
     onTogglePin: (() -> Unit)?,
+    onShare: (() -> Unit)?,
     isSavedVideo: Boolean,
     onToggleSavedVideo: (() -> Unit)?,
     musicActions: Boolean,
@@ -444,6 +448,9 @@ private fun BrowseActionsBody(
                     stringResource(if (isPinned) R.string.unpin else R.string.pin),
                     onClick = it,
                 )
+            }
+            onShare?.let {
+                ActionRow(Icons.Rounded.Share, stringResource(R.string.share), onClick = it)
             }
             onCollaborate?.let {
                 ActionRow(Icons.Rounded.Groups, stringResource(R.string.collaborate), onClick = it)

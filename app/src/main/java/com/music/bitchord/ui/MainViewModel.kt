@@ -2015,6 +2015,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return live.song(handle, station)
     }
 
+    /** The song a shared link names, or null when the addon cannot look one up. */
+    suspend fun appleSong(songId: String): Song? {
+        val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return null
+        return com.music.bitchord.data.apple.AppleCatalogue.song(handle.baseUrl, songId).getOrNull()?.song(handle.configId)
+    }
+
     /** The station a shared link names, or null when it could not be read. */
     suspend fun appleStation(stationId: String): RadioStation? {
         val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return null

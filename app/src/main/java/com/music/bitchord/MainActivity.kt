@@ -2420,6 +2420,22 @@ private fun BitChordApp(
             is LinkRequest.Apple -> {
                 showPageUnderPlayer()
                 val link = com.music.bitchord.data.apple.parseSharedAppleLink(request.url)
+                if (link is com.music.bitchord.data.apple.SharedAppleLink.OneSong) {
+                    // One song, named on purpose: it plays, as a YouTube link's does.
+                    val song = viewModel.appleSong(link.id)
+                    when {
+                        song != null -> playRadio(song, QueueSource(sharedLinkLabel, PlaybackSourceType.SHARED_LINK, song.videoId))
+                        link.albumId != null -> viewModel.openDetail(
+                            com.music.bitchord.data.apple.AppleSources.ALBUM_PREFIX + link.albumId,
+                            title = "",
+                        )
+                        link.words.isNotBlank() -> {
+                            nav.selectedTab = TAB_SEARCH
+                            viewModel.searchFor(link.words)
+                        }
+                        else -> Toast.makeText(context, R.string.couldnt_open_link, Toast.LENGTH_SHORT).show()
+                    }
+                }
                 when (val target = (link as? com.music.bitchord.data.apple.SharedAppleLink.Opens)?.target) {
                     is AppleLinkTarget.Page -> {
                         val stationId = target.browseId
@@ -4141,6 +4157,12 @@ private fun BitChordApp(
                 isPinned = applePins.any { it.videoId == pinRow.videoId },
                 onTogglePin = {
                     AppSettings.toggleApplePin(pinRow)
+                },
+                onShare = com.music.bitchord.data.MusicShare.link(song)?.let { link ->
+                    {
+                        sheets.songMenu.song = null
+                        com.music.bitchord.data.MusicShare.send(context, link)
+                    }
                 },
                 onViewCredits = appleSongId?.let { id ->
                     {
@@ -8410,6 +8432,13 @@ private fun RootOverlays(
                     sheets.browseMenu.target = null
                 }
             },
+            onShare = (radioItem?.stationId?.let { com.music.bitchord.data.apple.AppleSources.STATION_PREFIX + it } ?: target.browseId)
+                .let { com.music.bitchord.data.MusicShare.link(it, target.title) }?.let { link ->
+                    {
+                        sheets.browseMenu.target = null
+                        com.music.bitchord.data.MusicShare.send(context, link)
+                    }
+                },
             isPinned = pinItem != null && applePins.any {
                 (it.browseId ?: it.videoId) == (pinItem.browseId ?: pinItem.videoId)
             },

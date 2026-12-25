@@ -484,6 +484,10 @@ object AppleCatalogue {
             keepAs = chartsName(types, genre, chart, limit),
         )
 
+    /** One song by Apple's number, as an album lists it. */
+    suspend fun song(baseUrl: String, songId: String): Result<AppleItem?> =
+        get(baseUrl, listOf("catalog", "songs", songId), emptyMap(), AppleSongResponse.serializer()).map { it.song }
+
     /** The genres [charts] can be asked for in the listener's country. */
     suspend fun chartGenres(baseUrl: String): Result<List<AppleGenre>> =
         get(baseUrl, listOf("charts", "genres"), emptyMap(), AppleGenreList.serializer()).map { it.genres }
@@ -2024,6 +2028,11 @@ data class AppleGenre(
     @SerialName("kind") val kind: String = "curator",
     /** The Apple page an editorial or playlist tile opens. */
     @SerialName("url") val url: String? = null,
+)
+
+@Serializable
+data class AppleSongResponse(
+    @SerialName("song") val song: AppleItem? = null,
 )
 
 @Serializable

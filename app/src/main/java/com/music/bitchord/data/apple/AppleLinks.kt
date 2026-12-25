@@ -83,8 +83,8 @@ internal fun appleLinkRoute(
 internal sealed interface SharedAppleLink {
     data class Opens(val target: AppleLinkTarget) : SharedAppleLink
 
-    /** A song's own link names no album, so its name is searched for. */
-    data class Find(val words: String) : SharedAppleLink
+    /** One song: it plays. [albumId] and [words] are for an addon that cannot look a song up by its number. */
+    data class OneSong(val id: String, val albumId: String?, val words: String) : SharedAppleLink
 }
 
 /** Like [parseAppleLinkTarget], plus the albums, artists, songs and stations people share. */
@@ -98,14 +98,17 @@ internal fun parseSharedAppleLink(url: String?): SharedAppleLink? {
     val id = parts.drop(1).lastOrNull()?.removePrefix("id") ?: return null
     fun page(prefix: String) =
         id.takeIf(DIGITS::matches)?.let { SharedAppleLink.Opens(AppleLinkTarget.Page(prefix + it)) }
+    val named = parts.getOrNull(1)?.takeIf { parts.size > 2 }.orEmpty().replace('-', ' ').trim()
     return when (parts.first().lowercase()) {
-        "album" -> page(AppleSources.ALBUM_PREFIX)
+        // "?i=" is the song somebody shared, out of the album the link names.
+        "album" -> parseQuery(uri.rawQuery)["i"]?.trim()?.takeIf(DIGITS::matches)
+            ?.let { SharedAppleLink.OneSong(it, id.takeIf(DIGITS::matches), named) }
+            ?: page(AppleSources.ALBUM_PREFIX)
         "artist" -> page(AppleSources.ARTIST_PREFIX)
         "music-video" -> page(AppleSources.MUSIC_VIDEO_PREFIX)
         "station" -> id.takeIf { it.startsWith("ra.") }
             ?.let { SharedAppleLink.Opens(AppleLinkTarget.Page(AppleSources.STATION_PREFIX + it)) }
-        "song" -> parts.getOrNull(1)?.takeIf { parts.size > 2 }?.replace('-', ' ')?.trim()
-            ?.takeIf { it.isNotEmpty() }?.let(SharedAppleLink::Find)
+        "song" -> id.takeIf(DIGITS::matches)?.let { SharedAppleLink.OneSong(it, null, named) }
         else -> null
     }
 }

@@ -333,8 +333,8 @@
     <string name="preview">प्रीव्यू</string>
     <string name="prioritize_syllable_lyrics">सिलेबल लिरिक्स को प्राथमिकता दें</string>
     <string name="prioritize_syllable_lyrics_subtitle">शब्द-दर-शब्द लिरिक्स के लिए लाइन-सिंक मैच के बाद भी खोजना जारी रखें</string>
-    <string name="quality_hourly">%1$s · %2$s</string>
-    <string name="quality_per_track">%1$s · प्रति ट्रैक %2$s</string>
+    <string name="quality_hourly">%1$s\n%2$s</string>
+    <string name="quality_per_track">%1$s\nप्रति ट्रैक %2$s</string>
     <string name="queued">कतार में</string>
     <string name="remove">हटाएं</string>
     <string name="remove_from_liked">पसंदीदा से हटाएँ</string>

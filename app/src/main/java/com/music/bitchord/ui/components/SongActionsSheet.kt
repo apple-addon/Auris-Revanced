@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlaylistRemove
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.ThumbDown
@@ -152,6 +153,8 @@ fun SongActionsSheet(
     onTogglePin: (() -> Unit)? = null,
     /** Apple's role-by-role credits sheet, where the addon publishes one. */
     onViewCredits: (() -> Unit)? = null,
+    /** Hands the song's public link to another app; null for one that has none. */
+    onShare: (() -> Unit)? = null,
     onAddToPlaylist: () -> Unit,
     /**
      * Opens the sheet that puts this track into one of the listener's own
@@ -389,6 +392,14 @@ fun SongActionsSheet(
                     label = uiText("View credits"),
                     accent = palette.accent,
                     onClick = credits,
+                )
+            }
+            onShare?.let {
+                ActionRow(
+                    icon = Icons.Rounded.Share,
+                    label = stringResource(R.string.share),
+                    accent = palette.accent,
+                    onClick = it,
                 )
             }
 

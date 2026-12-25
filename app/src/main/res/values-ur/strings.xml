@@ -520,8 +520,8 @@
     <string name="preview">پیش نظارہ</string>
     <string name="prioritize_syllable_lyrics">لفظ بہ لفظ بول کو ترجیح دیں</string>
     <string name="prioritize_syllable_lyrics_subtitle">لفظ بہ لفظ بول کے لیے سطر بہ سطر ہم وقت ملنے کے بعد بھی تلاش جاری رکھیں</string>
-    <string name="quality_hourly">%1$s · %2$s</string>
-    <string name="quality_per_track">%1$s · فی ٹریک %2$s</string>
+    <string name="quality_hourly">%1$s\n%2$s</string>
+    <string name="quality_per_track">%1$s\nفی ٹریک %2$s</string>
     <string name="queued">قطار میں</string>
     <string name="remove">ہٹائیں</string>
     <string name="remove_from_liked">پسندیدہ سے ہٹائیں</string>

@@ -248,20 +248,53 @@ class AppleLinkMappingTest {
         fun page(url: String) =
             ((com.music.bitchord.data.apple.parseSharedAppleLink(url)
                 as? com.music.bitchord.data.apple.SharedAppleLink.Opens)?.target as? AppleLinkTarget.Page)?.browseId
-        assertEquals(AppleSources.ALBUM_PREFIX + "1440873107", page("https://music.apple.com/in/album/starboy/1440873107?i=1440873515"))
+        assertEquals(AppleSources.ALBUM_PREFIX + "1440873107", page("https://music.apple.com/in/album/starboy/1440873107"))
         assertEquals(AppleSources.ALBUM_PREFIX + "1440873107", page("https://music.apple.com/album/1440873107"))
         assertEquals(AppleSources.ALBUM_PREFIX + "1440873107", page("https://itunes.apple.com/us/album/starboy/id1440873107"))
         assertEquals(AppleSources.ARTIST_PREFIX + "479756766", page("https://geo.music.apple.com/us/artist/the-weeknd/479756766"))
         assertEquals(AppleSources.MUSIC_VIDEO_PREFIX + "1440874000", page("https://music.apple.com/us/music-video/starboy/1440874000"))
         assertEquals(AppleSources.STATION_PREFIX + "ra.978194965", page("https://music.apple.com/us/station/apple-music-1/ra.978194965"))
         assertEquals(AppleSources.CPAGE_PREFIX + "pl.f4d106fed2bd41149aaacabb233eb5eb", page("https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb"))
-        assertEquals(
-            com.music.bitchord.data.apple.SharedAppleLink.Find("blinding lights"),
-            com.music.bitchord.data.apple.parseSharedAppleLink("https://music.apple.com/us/song/blinding-lights/1488408568"),
-        )
-        listOf("https://music.apple.com/", "https://music.apple.com/us/song/1488408568", "https://music.apple.com/us/album/x/abc", "https://example.com/us/album/x/1").forEach {
+        listOf("https://music.apple.com/", "https://music.apple.com/us/song/blinding-lights", "https://music.apple.com/us/album/x/abc", "https://example.com/us/album/x/1").forEach {
             assertNull(it, com.music.bitchord.data.apple.parseSharedAppleLink(it))
         }
+    }
+
+    /** A shared song is that song, by its number, in both ways Apple writes it. */
+    @Test
+    fun `a shared song is one song`() {
+        fun song(url: String) = com.music.bitchord.data.apple.parseSharedAppleLink(url)
+        val one = com.music.bitchord.data.apple.SharedAppleLink.OneSong("1440873515", "1440873107", "starboy")
+        assertEquals(one, song("https://music.apple.com/in/album/starboy/1440873107?i=1440873515"))
+        assertEquals(one, song("https://music.apple.com/in/album/starboy/1440873107?i=1440873515&uo=4"))
+        assertEquals(one.copy(albumId = null, words = "blinding lights"), song("https://music.apple.com/us/song/blinding-lights/1440873515"))
+        assertEquals(one.copy(albumId = null, words = ""), song("https://music.apple.com/us/song/1440873515"))
+    }
+
+    /** What the Share row sends opens the same thing in this app again. */
+    @Test
+    fun `a sent link comes back as what was sent`() {
+        val song = com.music.bitchord.data.model.Song(
+            videoId = com.music.bitchord.data.sources.SourceRegistry.trackKey("c", "1440873515"),
+            title = "Starboy (feat. Daft Punk)", artist = "The Weeknd", thumbnailUrl = null,
+            albumId = AppleSources.ALBUM_PREFIX + "1440873107", albumName = "Starboy",
+        )
+        val sent = com.music.bitchord.data.MusicShare.link(song)
+        assertEquals(
+            com.music.bitchord.data.apple.SharedAppleLink.OneSong("1440873515", "1440873107", "starboy"),
+            com.music.bitchord.data.apple.parseSharedAppleLink(sent),
+        )
+        mapOf(
+            AppleSources.ALBUM_PREFIX + "1440873107" to "Starboy",
+            AppleSources.ARTIST_PREFIX + "479756766" to "The Weeknd",
+            AppleSources.CPAGE_PREFIX + "pl.f4d106fed2bd41149aaacabb233eb5eb" to "Today's Hits",
+            AppleSources.STATION_PREFIX + "ra.978194965" to "Apple Music 1",
+        ).forEach { (browseId, title) ->
+            val target = com.music.bitchord.data.apple.parseSharedAppleLink(com.music.bitchord.data.MusicShare.link(browseId, title))
+            assertEquals(browseId, ((target as com.music.bitchord.data.apple.SharedAppleLink.Opens).target as AppleLinkTarget.Page).browseId)
+        }
+        // A playlist of one's own has no public address.
+        assertNull(com.music.bitchord.data.MusicShare.link(AppleSources.PAGE_PREFIX + "p.abc123", "Mine"))
     }
 
     /** A link brings no cover, so the page takes it from its own answer. */

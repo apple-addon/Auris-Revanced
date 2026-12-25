@@ -113,9 +113,8 @@ object MusicLink {
     fun parse(uri: Uri): LinkRequest? {
         val host = uri.host?.lowercase()?.removePrefix("www.") ?: return null
         if (host.endsWith("music.apple.com") || host == "itunes.apple.com") {
-            return when (val link = parseSharedAppleLink(uri.toString())) {
-                is SharedAppleLink.Opens -> LinkRequest.Apple(uri.toString())
-                is SharedAppleLink.Find -> LinkRequest.Search(link.words, play = false)
+            return when (parseSharedAppleLink(uri.toString())) {
+                is SharedAppleLink.Opens, is SharedAppleLink.OneSong -> LinkRequest.Apple(uri.toString())
                 null -> null
             }
         }
