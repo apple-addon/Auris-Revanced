@@ -90,34 +90,3 @@ class AudioTrackHiResOutputProvider private constructor(
     }
 }
 
-/** Wraparound-safe 32-bit AudioTrack playback-head accumulator. */
-class PlaybackHeadClock {
-    private var initialized = false
-    private var previousRaw = 0L
-    private var frames = 0L
-
-    @Synchronized
-    fun update(rawPlaybackHead: Long, sampleRate: Int): Long {
-        require(sampleRate > 0) { "sampleRate must be positive" }
-        val raw = rawPlaybackHead and 0xFFFFFFFFL
-        if (!initialized) {
-            initialized = true
-            previousRaw = raw
-            frames = raw
-        } else {
-            val delta = (raw - previousRaw) and 0xFFFFFFFFL
-            // A position jump larger than half the counter is a new stream,
-            // not four billion frames played between two clock reads.
-            if (delta < 0x80000000L) frames += delta else frames = raw
-            previousRaw = raw
-        }
-        return frames * 1_000_000L / sampleRate
-    }
-
-    @Synchronized
-    fun reset() {
-        initialized = false
-        previousRaw = 0
-        frames = 0
-    }
-}

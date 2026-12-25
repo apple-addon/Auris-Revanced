@@ -204,26 +204,3 @@ data class StartupResumeDecision(
     val restoreSnapshot: Boolean,
 )
 
-/** Resume is opt-in, storage-gated and focus-gated. Waiting never drops saved intent. */
-object StartupResumePolicy {
-    @JvmStatic
-    fun decide(
-        request: StartupResumeRequest,
-        settings: StartupResumeSettings,
-    ): StartupResumeDecision {
-        val enabled = when (request.launch) {
-            AppLaunch.COLD_START -> settings.resumeOnColdStart
-            AppLaunch.REOPEN -> settings.resumeOnReopen
-        }
-        val restore = request.launch == AppLaunch.COLD_START && request.hasRestorablePlayback
-        val action = when {
-            !enabled || !request.wasPlaying || !request.hasRestorablePlayback ->
-                StartupResumeAction.DO_NOT_RESUME
-            request.storage == StorageReadiness.WAITING -> StartupResumeAction.WAIT_FOR_STORAGE
-            request.storage == StorageReadiness.UNAVAILABLE -> StartupResumeAction.STORAGE_UNAVAILABLE
-            !request.focusGranted -> StartupResumeAction.REQUEST_FOCUS
-            else -> StartupResumeAction.RESUME
-        }
-        return StartupResumeDecision(action, restoreSnapshot = restore && action != StartupResumeAction.DO_NOT_RESUME)
-    }
-}

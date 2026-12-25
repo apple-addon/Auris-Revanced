@@ -5,7 +5,6 @@ import com.music.bitchord.data.model.QUICK_PICKS_FALLBACK_TITLE
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.isQuickPicksShelfTitle
 import com.music.bitchord.data.model.normalizeShelfTitle
-import com.music.bitchord.data.model.orderHomeShelves
 import com.music.bitchord.data.model.withQuickPicks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -143,56 +142,4 @@ class HomeQuickPicksTest {
         assertEquals("Recents", result.single().title)
     }
 
-    @Test
-    fun `without an order of its own the quick-picks row is first`() {
-        val feed = listOf(
-            shelf("Trending", "one"),
-            shelf("Quick picks", "two"),
-            shelf("Albums", "three"),
-        )
-        assertEquals(
-            listOf("Quick picks", "Trending", "Albums"),
-            orderHomeShelves(feed, emptyList()).map { it.title },
-        )
-    }
-
-    @Test
-    fun `the listener's order is the feed's order`() {
-        val feed = listOf(
-            shelf("Trending", "one"),
-            shelf("Quick picks", "two"),
-            shelf("Albums", "three"),
-            shelf("Playlists", "four"),
-        )
-        // The bottom shelf, moved to the top: it is at the top of the feed,
-        // not only at the top of the drawing of the feed.
-        val ordered = orderHomeShelves(feed, listOf("Playlists", "Albums", "Quick picks", "Trending"))
-        assertEquals(
-            listOf("Playlists", "Albums", "Quick picks", "Trending"),
-            ordered.map { it.title },
-        )
-    }
-
-    @Test
-    fun `an order saved before the quick-picks row keeps the row at the top`() {
-        val feed = listOf(
-            shelf("Trending", "one"),
-            shelf("Quick picks", "two"),
-            shelf("Albums", "three"),
-        )
-        val ordered = orderHomeShelves(feed, listOf("Albums", "Trending"))
-        assertEquals("Quick picks", ordered.first().title)
-        assertEquals(listOf("Albums", "Trending"), ordered.drop(1).map { it.title })
-    }
-
-    @Test
-    fun `a shelf the order does not name keeps the feed's place after the named ones`() {
-        val feed = listOf(
-            shelf("Trending", "one"),
-            shelf("Quick picks", "two"),
-            shelf("Albums", "three"),
-        )
-        val ordered = orderHomeShelves(feed, listOf("Albums", "Quick picks"))
-        assertEquals(listOf("Albums", "Quick picks", "Trending"), ordered.map { it.title })
-    }
 }

@@ -22,68 +22,6 @@ data class AbsoluteVolumeProbe(
     val reflectionAttempted: Boolean = false,
 )
 
-/**
- * Small Java-reflection adapter for hidden Bluetooth APIs, without an Android class dependency.
- * Pass the BluetoothA2dp proxy first, followed by any OEM adapter/device objects.
- * AOSP's isAvrcpAbsoluteVolumeSupported is the preferred probe. No hidden-API access flags
- * are changed and missing/denied methods degrade to UNKNOWN rather than crashing playback.
- */
-object AbsoluteVolumeReflector {
-    private val supportMethods = listOf(
-        "isAvrcpAbsoluteVolumeSupported",
-        "isAbsoluteVolumeSupported",
-        "isBluetoothAbsoluteVolumeSupported",
-    )
-    private val enabledMethods = listOf(
-        "isAvrcpAbsoluteVolumeEnabled",
-        "isAbsoluteVolumeEnabled",
-        "isBluetoothAbsoluteVolumeEnabled",
-    )
-
-    @JvmStatic
-    fun probe(vararg targets: Any?): AbsoluteVolumeProbe {
-        var supported: Boolean? = null
-        var enabled: Boolean? = null
-        var attempted = false
-        for (target in targets.filterNotNull()) {
-            if (supported == null) {
-                val read = readBoolean(target, supportMethods)
-                attempted = attempted || read.attempted
-                supported = read.value
-            }
-            if (enabled == null) {
-                val read = readBoolean(target, enabledMethods)
-                attempted = attempted || read.attempted
-                enabled = read.value
-            }
-            if (supported != null && enabled != null) break
-        }
-        return AbsoluteVolumeProbe(supported, enabled, attempted)
-    }
-
-    private fun readBoolean(target: Any, names: List<String>): Read {
-        var attempted = false
-        for (name in names) {
-            try {
-                val method = target.javaClass.getMethod(name)
-                if (method.parameterTypes.isNotEmpty()) continue
-                attempted = true
-                val result = method.invoke(target)
-                if (result is Boolean) return Read(result, attempted)
-            } catch (_: ReflectiveOperationException) {
-                // Try the next API spelling/target. Hidden API denial is an unknown, not false.
-            } catch (_: SecurityException) {
-                // Same policy for OEM permission checks.
-            } catch (_: LinkageError) {
-                // A stale OEM proxy can lack a method's return type.
-            }
-        }
-        return Read(null, attempted)
-    }
-
-    private data class Read(val value: Boolean?, val attempted: Boolean)
-}
-
 object BluetoothAbsoluteVolumePolicy {
     /**
      * On A2DP, AOSP's support query reflects the effective remote/developer-option state,

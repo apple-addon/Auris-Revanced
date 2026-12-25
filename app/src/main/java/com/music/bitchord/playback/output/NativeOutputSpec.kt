@@ -142,23 +142,3 @@ internal data class RawNativeSnapshot(
 private fun Long.positiveIntOrNull(): Int? =
     takeIf { it > 0 && it <= Int.MAX_VALUE }?.toInt()
 
-internal object PcmFrameMath {
-    fun framesToBytes(frames: Int, frameBytes: Int): Int {
-        require(frames >= 0 && frameBytes > 0)
-        return Math.multiplyExact(frames, frameBytes)
-    }
-
-    fun bytesToFrames(byteCount: Int, frameBytes: Int): Int {
-        require(byteCount >= 0 && frameBytes > 0)
-        require(byteCount % frameBytes == 0) { "Partial PCM frame: $byteCount bytes" }
-        return byteCount / frameBytes
-    }
-
-    fun framesToUs(frames: Long, sampleRateHz: Int): Long {
-        require(frames >= 0 && sampleRateHz > 0)
-        val seconds = frames / sampleRateHz
-        val remainderUs = (frames % sampleRateHz) * 1_000_000L / sampleRateHz
-        if (seconds > (Long.MAX_VALUE - remainderUs) / 1_000_000L) return Long.MAX_VALUE
-        return seconds * 1_000_000L + remainderUs
-    }
-}

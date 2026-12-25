@@ -2,7 +2,6 @@ package com.music.bitchord.playback.policy
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,53 +60,6 @@ class BluetoothAbsoluteVolumePolicyTest {
         }
     }
 
-    @Test
-    fun reflectorReadsAospHiddenMethodWithoutAndroidDependency() {
-        val probe = AbsoluteVolumeReflector.probe(A2dpSupportProbe(true))
-
-        assertEquals(true, probe.supported)
-        assertNull(probe.enabled)
-        assertTrue(probe.reflectionAttempted)
-    }
-
-    @Test
-    fun reflectorReadsOemEnabledAlias() {
-        val probe = AbsoluteVolumeReflector.probe(OemEnabledProbe(false))
-
-        assertNull(probe.supported)
-        assertEquals(false, probe.enabled)
-        assertTrue(probe.reflectionAttempted)
-    }
-
-    @Test
-    fun reflectorFallsBackAcrossTargets() {
-        val probe = AbsoluteVolumeReflector.probe(WrongReturnProbe(), A2dpSupportProbe(false))
-
-        assertEquals(false, probe.supported)
-        assertTrue(probe.reflectionAttempted)
-    }
-
-    @Test
-    fun deniedReflectionDegradesToUnknown() {
-        val probe = AbsoluteVolumeReflector.probe(ThrowingProbe())
-
-        assertNull(probe.supported)
-        assertNull(probe.enabled)
-        assertTrue(probe.reflectionAttempted)
-        assertEquals(
-            AbsoluteVolumeStatus.UNKNOWN,
-            BluetoothAbsoluteVolumePolicy.detect(OutputRoute.BLUETOOTH_A2DP, probe),
-        )
-    }
-
-    @Test
-    fun missingMethodsAreNotAClaimThatAbsoluteVolumeIsOff() {
-        val probe = AbsoluteVolumeReflector.probe(Any(), null)
-
-        assertNull(probe.supported)
-        assertNull(probe.enabled)
-        assertFalse(probe.reflectionAttempted)
-    }
 }
 
 class DvcVolumePolicyTest {

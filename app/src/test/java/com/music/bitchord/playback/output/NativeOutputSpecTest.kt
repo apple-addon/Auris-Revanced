@@ -76,16 +76,6 @@ class NativeOutputSpecTest {
     }
 
     @Test
-    fun `frame accounting handles exact packets and saturation`() {
-        assertEquals(32, PcmFrameMath.framesToBytes(4, 8))
-        assertEquals(4, PcmFrameMath.bytesToFrames(32, 8))
-        assertEquals(1_000_000, PcmFrameMath.framesToUs(48_000, 48_000))
-        assertEquals(20_833_333_333_333_333, PcmFrameMath.framesToUs(1_000_000_000_000_000, 48_000))
-        assertEquals(Long.MAX_VALUE, PcmFrameMath.framesToUs(Long.MAX_VALUE, 1))
-        expectInvalid { PcmFrameMath.bytesToFrames(7, 8) }
-    }
-
-    @Test
     fun `only transport loss is recoverable`() {
         assertTrue(NativeFailure.isRecoverable(-899))
         assertTrue(NativeFailure.isRecoverable(-20005))

@@ -661,30 +661,6 @@ object ListenTogether {
         val isFallback: Boolean,
     )
 
-    suspend fun computeHealthResolution(
-        customServer: String,
-        probeCustom: suspend () -> Boolean,
-        probeDefault: suspend () -> Boolean,
-    ): HealthResolution {
-        val custom = normalizeServerBase(customServer)
-        val hasCustom = custom.isNotBlank() && custom != defaultServer
-        return if (hasCustom) {
-            if (probeCustom()) {
-                HealthResolution(resolvedServer = custom, health = Health.ONLINE, isFallback = false)
-            } else if (probeDefault()) {
-                HealthResolution(resolvedServer = defaultServer, health = Health.ONLINE, isFallback = true)
-            } else {
-                HealthResolution(resolvedServer = defaultServer, health = Health.OFFLINE, isFallback = false)
-            }
-        } else {
-            if (probeDefault()) {
-                HealthResolution(resolvedServer = defaultServer, health = Health.ONLINE, isFallback = false)
-            } else {
-                HealthResolution(resolvedServer = defaultServer, health = Health.OFFLINE, isFallback = false)
-            }
-        }
-    }
-
     private lateinit var prefs: SharedPreferences
     private var token: String? = null
 

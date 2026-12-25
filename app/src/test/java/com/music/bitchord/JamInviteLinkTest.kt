@@ -176,20 +176,6 @@ class JamInviteLinkTest {
     }
 
     @Test
-    fun `invariant 5 fallback preserves user custom server preference`() = runBlocking {
-        // When custom server probe fails, resolution selects defaultServer with isFallback = true
-        val resolution = ListenTogether.computeHealthResolution(
-            customServer = "https://user-custom.example.com",
-            probeCustom = { false },
-            probeDefault = { true },
-        )
-        assertEquals(ListenTogether.defaultServer, resolution.resolvedServer)
-        assertEquals(ListenTogether.Health.ONLINE, resolution.health)
-        assertTrue(resolution.isFallback)
-        // Notice the user's input remains "https://user-custom.example.com" — never overwritten
-    }
-
-    @Test
     fun `invariant 6 create fallback commits default server`() {
         // When createParty falls back from custom to default, the committed host is defaultServer
         val customServer = "https://failing-custom.example.com"
@@ -222,49 +208,6 @@ class JamInviteLinkTest {
         assertFalse(ListenTogether.isEligibleForFallback(ListenTogether.PartyException("unauthorized", "401", 401)))
         assertFalse(ListenTogether.isEligibleForFallback(ListenTogether.PartyException("unprocessable", "422", 422)))
         assertFalse(ListenTogether.isEligibleForFallback(IllegalStateException("local client error")))
-    }
-
-    @Test
-    fun `invariant 8 custom server regains priority after recovery`() = runBlocking {
-        // Probe custom returns true -> priority is custom server, isFallback = false
-        val resolution = ListenTogether.computeHealthResolution(
-            customServer = "https://recovering-custom.example.com",
-            probeCustom = { true },
-            probeDefault = { true },
-        )
-        assertEquals("https://recovering-custom.example.com", resolution.resolvedServer)
-        assertEquals(ListenTogether.Health.ONLINE, resolution.health)
-        assertFalse(resolution.isFallback)
-    }
-
-    @Test
-    fun `invariant 9 default server down with custom healthy uses custom`() = runBlocking {
-        // Custom is healthy even if default server is down -> ONLINE on custom
-        var defaultProbed = false
-        val resolution = ListenTogether.computeHealthResolution(
-            customServer = "https://working-custom.example.com",
-            probeCustom = { true },
-            probeDefault = {
-                defaultProbed = true
-                false
-            },
-        )
-        assertEquals("https://working-custom.example.com", resolution.resolvedServer)
-        assertEquals(ListenTogether.Health.ONLINE, resolution.health)
-        assertFalse(resolution.isFallback)
-        assertFalse("Default server should not be probed when custom is healthy", defaultProbed)
-    }
-
-    @Test
-    fun `invariant 10 default server down with no custom reports offline`() = runBlocking {
-        val resolution = ListenTogether.computeHealthResolution(
-            customServer = "",
-            probeCustom = { true },
-            probeDefault = { false },
-        )
-        assertEquals(ListenTogether.defaultServer, resolution.resolvedServer)
-        assertEquals(ListenTogether.Health.OFFLINE, resolution.health)
-        assertFalse(resolution.isFallback)
     }
 
     @Test
