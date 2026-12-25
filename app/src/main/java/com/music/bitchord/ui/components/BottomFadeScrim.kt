@@ -168,8 +168,10 @@ private val TAP_GUARD_MARGIN = 8.dp
  * which played it, or opened it, out of a tap meant for the bar.
  *
  * Drawn after the page and before the bars, so the bars still take their own
- * touches and the page gets none here. Full width, gaps included: the space
- * beside the pill and between the bars is where a near miss lands. Scrolls
+ * touches and the page gets none here. As wide as the bars, gaps included: the space
+ * beside the pill and between the bars is where a near miss lands. No wider: on a phone
+ * held sideways the bars are a pill in the middle, and with the whole strip caught the
+ * lower two fifths of every page neither scrolled nor took a tap (2026-12-25). Scrolls
  * started on the strip are swallowed too — the page scrolls from anywhere
  * above it — which is how a tab bar behaves on iOS as well.
  *
@@ -191,7 +193,7 @@ fun FloatingBarsTapGuard(
                 val height = if (bars <= 0) 0 else (bars + TAP_GUARD_MARGIN.roundToPx())
                 val placeable = measurable.measure(
                     Constraints.fixed(
-                        width = constraints.maxWidth,
+                        width = tapGuardWidth(constraints.maxWidth, (FLOATING_BAR_MAX_WIDTH + TAP_GUARD_MARGIN * 2).roundToPx()),
                         height = height.coerceAtMost(constraints.maxHeight),
                     ),
                 )
@@ -209,3 +211,6 @@ fun FloatingBarsTapGuard(
             },
     )
 }
+
+/** The guard's width: the screen's in portrait, the bars' and a margin sideways. */
+internal fun tapGuardWidth(screen: Int, bars: Int): Int = minOf(screen, bars)
