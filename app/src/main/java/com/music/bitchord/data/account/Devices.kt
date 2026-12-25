@@ -117,9 +117,12 @@ internal object Devices {
     /** Signed out: another account gets another number, and with [token] this one's place is free. */
     fun left(token: String?) {
         val here = _state.value.list.firstOrNull { it.here }
-        if (token != null && here != null) {
+        val number = store.deviceNumber
+        if (token != null && here != null && number != null) {
             scope.launch {
-                runCatching { ask(Request.Builder().url("${AurisModuleIdentity.SITE}$PATH/${android.net.Uri.encode(here.id)}").delete(), token) { _, _, _ -> } }
+                // Sent with its own number, forgotten here by then: leaving is no change of device.
+                val leaving = Request.Builder().url("${AurisModuleIdentity.SITE}$PATH/${android.net.Uri.encode(here.id)}").delete().header("X-Appix-Device", number)
+                runCatching { ask(leaving, token) { _, _, _ -> } }
             }
         }
         store.deviceNumber = null

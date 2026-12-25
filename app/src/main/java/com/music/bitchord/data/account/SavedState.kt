@@ -21,10 +21,14 @@ internal data class Agreed(val hash: String, val place: Double? = null)
 @Serializable
 internal data class Unsent(val hash: String?, val at: Long)
 
-/** What this phone knows about the account's saved things. Names nobody: the owner is a hash. */
+/** What this phone knows about the account's saved things. Names nobody. */
 @Serializable
 internal data class SavedState(
-    val owner: String = "",
+    /** The account as the server calls it: the same however somebody signs in to it. */
+    val account: String = "",
+    /** The sign-in [account] was last asked about, as a hash. */
+    val session: String = "",
+    val version: Int = 0,
     val rev: Long = 0,
     /** Whether what was here has been joined with what the account had. */
     val joined: Boolean = false,
@@ -68,7 +72,13 @@ internal data class SavedState(
 
         fun read(context: Context): SavedState = runCatching {
             json.decodeFromString(serializer(), AtomicFile(File(context.filesDir, FILE)).readFully().decodeToString())
-        }.getOrNull() ?: SavedState(install = java.util.UUID.randomUUID().toString().take(8))
+        }.getOrNull() ?: anew()
+
+        /** This phone knows nothing yet; what it hears from now on is written by a phone of its own. */
+        fun anew() = SavedState(install = java.util.UUID.randomUUID().toString().take(8), version = VERSION)
+
+        /** Raised when everything has to be compared once more. */
+        const val VERSION = 2
 
         fun write(context: Context, state: SavedState) {
             val file = AtomicFile(File(context.filesDir, FILE))

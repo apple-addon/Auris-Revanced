@@ -53,7 +53,7 @@ class SavedThingsTest {
         var sent = 0
 
         fun answer(account: String, body: JsonObject): JsonObject {
-            val rows = accounts.getOrPut(account) { LinkedHashMap() }
+            val rows = accounts.getOrPut(account.substringBefore(" by ")) { LinkedHashMap() }
             val since = body.getValue("since").jsonPrimitive.long
             for (change in body.getValue("changes").jsonArray.map { it.jsonObject }) {
                 sent++
@@ -63,9 +63,10 @@ class SavedThingsTest {
             }
             return buildJsonObject {
                 put("rev", rev)
+                put("account", "of " + account.substringBefore(" by "))
                 put("more", false)
                 put("changes", buildJsonArray {
-                    rows.filterValues { it.rev > since && it.by != phone }.forEach { (key, row) ->
+                    rows.filterValues { it.rev > since && (it.by != phone || since == 0L) }.forEach { (key, row) ->
                         add(buildJsonObject {
                             put("k", key.substringBefore('/')); put("id", key.substringAfter('/')); put("v", row.value); put("at", row.at)
                         })
@@ -99,8 +100,10 @@ class SavedThingsTest {
             theme = AppSettings.exportPrefs()["accent_choice"] as String?
         }
 
-        suspend fun sync() {
-            state = SavedThings.visit(state, AppLoginSession(provider = "google", subject = account, sessionToken = "t"))
+        /** [way] is how somebody signed in to the account; every sign-in has a token of its own. */
+        suspend fun sync(way: String = "google", signIn: Int = 1) {
+            val session = AppLoginSession(provider = way, subject = "$account by $way", sessionToken = "$account$way$signIn")
+            state = SavedThings.visit(checkNotNull(SavedThings.meet(state, session)), session)
         }
 
         fun titles(list: String) = lists.first { it.title == list }.songs.map { it.title }
@@ -254,6 +257,69 @@ class SavedThingsTest {
         val heard = runBlocking { ListeningStats.summary(com.music.bitchord.data.stats.ReplayPeriod.entries.first()) }
         assertEquals(100_000L, heard.totalMs)
         assertEquals(setOf("1", "2"), runBlocking { ListeningStats.recent() }.map { it.first.videoId }.toSet())
+        ListeningStats.forgetAll()
+    }
+
+    @Test
+    fun `one account is one account, signed in to with Google or with Discord`() {
+        val server = Server()
+        ready(server)
+        val a = Phone(1, server)
+        a.use {
+            LocalPlaylistStore.savePlaylist("Mine", listOf(song("1")))
+            ListeningStats.record(song("1"), 60_000, countsAsPlay = true)
+            a.sync("discord")
+        }
+        val install = a.state.install
+        a.use {
+            a.sync("google", signIn = 2)
+            assertEquals(listOf("Mine"), LocalPlaylistStore.playlists.value.map { it.title })
+            assertEquals("what this phone heard stays this phone's", 60_000L, ListeningStats.exportAll().flatMap { it.tracks }.sumOf { it.ms })
+        }
+        assertEquals(install, a.state.install)
+        ListeningStats.forgetAll()
+    }
+
+    @Test
+    fun `a phone emptied since finds its own listening again, once`() {
+        val server = Server()
+        ready(server)
+        val a = Phone(1, server)
+        a.use {
+            ListeningStats.record(song("1"), 60_000, countsAsPlay = true)
+            a.sync()
+            // Emptied by the fault of build 25 to 30, and something heard since.
+            ListeningStats.forgetAll()
+            ListeningStats.record(song("2"), 5_000, countsAsPlay = true)
+            a.state = a.state.copy(version = 0)
+            a.sync()
+        }
+        fun heard() = runBlocking { ListeningStats.summary(com.music.bitchord.data.stats.ReplayPeriod.entries.first()) }.totalMs
+        assertEquals(65_000L, heard())
+        a.use { a.state = a.state.copy(version = 0, historyAt = 0); a.sync(); a.sync() }
+        assertEquals("and not twice", 65_000L, heard())
+        ListeningStats.forgetAll()
+    }
+
+    @Test
+    fun `another person on the same phone has nothing of the first one`() {
+        val server = Server()
+        ready(server)
+        val a = Phone(1, server)
+        a.use {
+            LocalPlaylistStore.savePlaylist("Hers", listOf(song("1")))
+            ListeningStats.record(song("1"), 60_000, countsAsPlay = true)
+            a.sync()
+            val his = AppLoginSession(provider = "google", subject = "him by google", sessionToken = "him")
+            a.state = SavedThings.visit(checkNotNull(SavedThings.meet(a.state, his)), his)
+            assertTrue(LocalPlaylistStore.playlists.value.isEmpty())
+            assertTrue(ListeningStats.exportAll().flatMap { it.tracks }.isEmpty())
+            // And she finds all of hers when she signs in again.
+            a.sync(signIn = 2)
+            assertEquals(listOf("Hers"), LocalPlaylistStore.playlists.value.map { it.title })
+        }
+        assertEquals(60_000L, runBlocking { ListeningStats.summary(com.music.bitchord.data.stats.ReplayPeriod.entries.first()) }.totalMs)
+        assertTrue("nothing of hers is his", server.accounts.getValue("him").keys.none { it.startsWith("playlist") || it.startsWith("history") })
         ListeningStats.forgetAll()
     }
 

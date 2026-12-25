@@ -186,7 +186,7 @@ internal object SavedThings {
             if (done) {
                 turn(false)
                 val state = SavedState.read(app)
-                SavedState.write(app, SavedState(install = state.install))
+                SavedState.write(app, SavedState(install = state.install, version = SavedState.VERSION))
                 _status.value = _status.value.copy(lastAt = 0)
             }
         }
@@ -201,8 +201,12 @@ internal object SavedThings {
         }.getOrNull()
     }
 
+    /** Put off until the next start of the app. */
+    private var later = false
+
     /** Nothing is saved and nothing deleted; asked again at the next start. */
     fun askLater() {
+        later = true
         _status.value = _status.value.copy(foreign = 0)
     }
 
@@ -210,10 +214,9 @@ internal object SavedThings {
     fun settleForeign(keep: Boolean) {
         scope.launch {
             turn.withLock {
-                val session = AppAuth.session.value ?: return@withLock
                 val state = SavedState.read(app)
                 if (!keep) clear(state.unsent.filterValues { it.hash != null }.keys, state)
-                SavedState.write(app, SavedState(owner = ownerOf(session), install = state.install))
+                SavedState.write(app, SavedState.anew())
                 _status.value = _status.value.copy(foreign = 0)
             }
             now()
@@ -226,15 +229,10 @@ internal object SavedThings {
         val session = AppAuth.session.value?.takeIf { it.sessionToken.isNotBlank() } ?: return
         if (AppSettings.effectiveOffline.value || PortableIds.own().isEmpty()) return
         turn.withLock {
-            if (!_status.value.on) return
+            if (!_status.value.on || later) return
             lastTry = System.currentTimeMillis()
-            var state = SavedState.read(app)
-            if (state.owner.isNotEmpty() && state.owner != ownerOf(session)) {
-                state = leave(state) ?: return
-            }
-            if (state.owner.isEmpty()) state = state.copy(owner = ownerOf(session))
             _status.value = _status.value.copy(busy = true)
-            val done = runCatching { visit(state, session) }
+            val done = runCatching { meet(SavedState.read(app), session)?.let { visit(it, session) } }
             (done.exceptionOrNull() as? CancellationException)?.let {
                 _status.value = _status.value.copy(busy = false)
                 throw it
@@ -245,6 +243,40 @@ internal object SavedThings {
                 failed = done.isFailure,
                 lastAt = done.getOrNull()?.lastAt ?: _status.value.lastAt,
             )
+        }
+    }
+
+    /**
+     * After every sign-in: is it the account whose things are on this phone? The
+     * server says so, for one account can be signed in to with Google and with
+     * Discord. Null while the listener has not said what becomes of another
+     * account's things.
+     */
+    internal suspend fun meet(from: SavedState, session: AppLoginSession): SavedState? {
+        val signedIn = SavedState.hashOf(JsonPrimitive(session.sessionToken))
+        if (from.session == signedIn && from.version == SavedState.VERSION) return from
+        val whole = from.version != SavedState.VERSION
+        val (rev, theirs, account) = exchange(if (whole) 0 else from.rev, emptyList(), session)
+        if (from.account.isNotEmpty() && from.account != account) {
+            return leave(from)?.copy(account = account, session = signedIn)?.also { SavedState.write(app, it) }
+        }
+        var state = from
+        if (from.joined) {
+            if (whole && heardMoreBefore(from, theirs)) state = from.copy(install = SavedState.anew().install)
+            state = accept(state, theirs, kinds + SavedHistory(state.install), emptyMap()).copy(rev = rev)
+        }
+        return state.copy(account = account, session = signedIn, version = SavedState.VERSION).also { SavedState.write(app, it) }
+    }
+
+    /**
+     * The account knows more of this phone's own listening than the phone itself: it was
+     * emptied since. What it heard before is another phone's then, and only added up.
+     */
+    private suspend fun heardMoreBefore(state: SavedState, theirs: Map<String, JsonElement?>): Boolean {
+        val here = ListeningStats.exportAll().associate { it.month to it.heardMs() }
+        return theirs.any { (key, value) ->
+            val month = key.removePrefix("history/").removeSuffix(":${state.install}")
+            key == "history/$month:${state.install}" && SavedHistory.read(value)?.let { it.heardMs() > (here[month] ?: 0L) } == true
         }
     }
 
@@ -338,7 +370,7 @@ internal object SavedThings {
         val noted = state.noting(here, { true }, System.currentTimeMillis())
         val unsaved = noted.unsent.count { (key, change) -> change.hash != null && key.substringBefore('/') !in setOf("setting", "flow", "order", "history") }
         clear(state.agreed.keys, state)
-        if (unsaved == 0) return SavedState(install = state.install)
+        if (unsaved == 0) return SavedState.anew()
         // Asked, never thrown away unasked.
         SavedState.write(app, noted.copy(agreed = emptyMap()))
         _status.value = _status.value.copy(foreign = unsaved)
@@ -355,11 +387,13 @@ internal object SavedThings {
     // ---- The server ---------------------------------------------------------
 
     private class Change(val key: String, val value: JsonElement?, val at: Long)
+    private data class Answer(val rev: Long, val theirs: Map<String, JsonElement?>, val account: String)
 
     /** Sends [changes] in pieces and returns the newest number and everything others changed. */
-    private suspend fun exchange(since: Long, changes: List<Change>, session: AppLoginSession): Pair<Long, Map<String, JsonElement?>> {
+    private suspend fun exchange(since: Long, changes: List<Change>, session: AppLoginSession): Answer {
         val theirs = LinkedHashMap<String, JsonElement?>()
         var rev = since
+        var account = ""
         val left = ArrayDeque(changes)
         do {
             var bytes = 0
@@ -391,10 +425,11 @@ internal object SavedThings {
                 val id = (one["id"] as? JsonPrimitive)?.contentOrNull ?: return@forEach
                 theirs["$kind/$id"] = one["v"].orNull
             }
+            (answer["account"] as? JsonPrimitive)?.contentOrNull?.let { account = it }
             rev = (answer["rev"] as? JsonPrimitive)?.longOrNull ?: throw IOException("no number in the answer")
             val more = (answer["more"] as? JsonPrimitive)?.booleanOrNull == true
         } while (more || left.isNotEmpty())
-        return rev to theirs
+        return Answer(rev, theirs, account.ifBlank { ownerOf(session) })
     }
 
     private fun call(request: Request.Builder, session: AppLoginSession): JsonObject =

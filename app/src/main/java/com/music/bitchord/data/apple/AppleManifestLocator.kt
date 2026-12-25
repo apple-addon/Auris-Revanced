@@ -292,6 +292,38 @@ object AppleManifestLocator {
         if (member == Access.CHECKING || stale) scope.launch { verifyWithServer() }
     }
 
+    /** What the server says about the addon at [base], asked now. Blocks. */
+    private fun ask(base: String): Verdict {
+        val json = kotlinx.serialization.json.Json {
+            isLenient = true
+            ignoreUnknownKeys = true
+            explicitNulls = false
+            coerceInputValues = true
+        }
+        val client = com.music.bitchord.data.Http.client.newBuilder()
+            .callTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+        return runCatching {
+            val request = okhttp3.Request.Builder()
+                .url(AddonClient.manifestUrl(base))
+                .header("Accept", "application/json")
+                .header("Cache-Control", "no-cache")
+                .build()
+            client.newCall(request).execute().use { response ->
+                val body = if (response.code == 200 || response.code == 402) response.body?.string().orEmpty() else ""
+                // "Playing in another place" is no word about the addon: taken for one, the app left Apple Music.
+                if (response.code == 402 && Refusal.inBody(body) != null) Verdict.UNREACHABLE else verdictFor(
+                    response.code,
+                    response.code == 200 &&
+                        AppleManifest.detect(json.decodeFromString(AddonManifest.serializer(), body)),
+                )
+            }
+        }.getOrDefault(Verdict.UNREACHABLE)
+    }
+
+    /** Whether the link [base] is a running addon of ours. */
+    suspend fun answers(base: String): Boolean = withContext(Dispatchers.IO) { isOwnHost(base) && ask(base) == Verdict.CONFIRMED }
+
     /**
      * Asks the server, bypassing every saved copy, whether the installed Apple
      * addon is a real Auris one: an addon on one of [OWN_HOSTS] whose manifest
@@ -301,32 +333,7 @@ object AppleManifestLocator {
      */
     suspend fun verifyWithServer(): Boolean = withContext(Dispatchers.IO) {
         verifying.withLock {
-            val json = kotlinx.serialization.json.Json {
-                isLenient = true
-                ignoreUnknownKeys = true
-                explicitNulls = false
-                coerceInputValues = true
-            }
-            val client = com.music.bitchord.data.Http.client.newBuilder()
-                .callTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
-                .build()
             lastAskedAt = System.currentTimeMillis()
-            fun ask(base: String): Verdict = runCatching {
-                val request = okhttp3.Request.Builder()
-                    .url(AddonClient.manifestUrl(base))
-                    .header("Accept", "application/json")
-                    .header("Cache-Control", "no-cache")
-                    .build()
-                client.newCall(request).execute().use { response ->
-                    val body = if (response.code == 200 || response.code == 402) response.body?.string().orEmpty() else ""
-                    // "Playing in another place" is no word about the addon: taken for one, the app left Apple Music.
-                    if (response.code == 402 && Refusal.inBody(body) != null) Verdict.UNREACHABLE else verdictFor(
-                        response.code,
-                        response.code == 200 &&
-                            AppleManifest.detect(json.decodeFromString(AddonManifest.serializer(), body)),
-                    )
-                }
-            }.getOrDefault(Verdict.UNREACHABLE)
             // A link under an old name moves over once the new one has answered for this
             // very link. Everything else about the source stays as the listener has it.
             for (config in SourceRegistry.configs.value.filter { it.kind == SourceKind.ADDON }) {

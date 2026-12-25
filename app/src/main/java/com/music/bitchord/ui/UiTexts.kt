@@ -317,6 +317,7 @@ internal val UI_TEXTS: Map<String, Int> = hashMapOf(
     "Tap again to delete them for good" to R.string.ui_acc_tap_again_to_delete_them_for_good,
     "Ask me later" to R.string.ui_acc_ask_me_later,
     "It comes back when it plays again and a place is free. To shut it out for good, make a new link as well." to R.string.ui_acc_it_comes_back_when_it_plays_again_and_a_plac,
+    "Apple Music, earlier link" to R.string.ui_apple_music_earlier_link,
     "Extras" to R.string.ui_extras,
     "All" to R.string.ui_all,
     "Quality" to R.string.pipeline_quality,

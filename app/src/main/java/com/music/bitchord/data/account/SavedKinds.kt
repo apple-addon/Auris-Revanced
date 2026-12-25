@@ -219,6 +219,11 @@ internal object SavedSettings : SavedKind {
  * nothing is counted twice, and no phone overwrites another one's listening.
  */
 internal class SavedHistory(private val install: String) : SavedKind {
+    companion object {
+        fun read(value: JsonElement?): StoredBucket? =
+            value?.let { runCatching { json.decodeFromJsonElement(StoredBucket.serializer(), it.ours()) }.getOrNull() }
+    }
+
     override val kinds = setOf("history")
 
     override suspend fun here(context: Context, places: Map<String, Double>): Map<String, JsonElement> =
@@ -229,7 +234,7 @@ internal class SavedHistory(private val install: String) : SavedKind {
         changes.forEach { (key, value) ->
             val (month, phone) = key.removePrefix("history/").split(':', limit = 2).takeIf { it.size == 2 } ?: return@forEach
             if (phone != install) {
-                ListeningStats.keepOther(phone, month, value?.let { runCatching { json.decodeFromJsonElement(StoredBucket.serializer(), it.ours()) }.getOrNull() })
+                ListeningStats.keepOther(phone, month, read(value))
             }
         }
     }

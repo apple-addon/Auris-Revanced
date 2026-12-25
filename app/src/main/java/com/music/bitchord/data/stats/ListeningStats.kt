@@ -796,7 +796,10 @@ data class StoredBucket(
     val hours: List<Long> = List(24) { 0L },
     /** Milliseconds played per day of the month. */
     val days: Map<Int, Long> = emptyMap(),
-)
+) {
+    /** All of the month's listening. */
+    fun heardMs(): Long = tracks.sumOf { it.ms }
+}
 
 /** A row on one of the four charts. */
 data class RankedEntry(

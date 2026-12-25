@@ -388,16 +388,32 @@ object AppAuth {
                     enabled = true,
                 ),
             )
-            is AccountAddonPlace.Update -> SourceRegistry.update(
-                place.config.copy(
-                    baseUrl = normalized,
-                    // One switched off later stays off, also with a new link.
-                    enabled = place.config.enabled || state != AccountAddonState.APPLIED,
-                    label = place.config.label.ifBlank { "Apple Music" },
-                ),
-            )
+            is AccountAddonPlace.Update -> {
+                SourceRegistry.update(
+                    place.config.copy(
+                        baseUrl = normalized,
+                        // One switched off later stays off, also with a new link.
+                        enabled = place.config.enabled || state != AccountAddonState.APPLIED,
+                        label = place.config.label.ifBlank { "Apple Music" },
+                    ),
+                )
+                val before = place.config.baseUrl
+                if (state == AccountAddonState.SIGNING_IN && AddonClient.normalizeBase(before) != normalized) keepTypedLink(before)
+            }
         }
         addonState = AccountAddonState.APPLIED
+    }
+
+    /** The link a sign-in put aside, when it runs by itself (another account's): it stays, switched off. */
+    private fun keepTypedLink(base: String) {
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+            if (!AppleManifestLocator.answers(base)) return@launch
+            withContext(Dispatchers.Main) {
+                if (SourceRegistry.configs.value.none { AddonClient.normalizeBase(it.baseUrl) == AddonClient.normalizeBase(base) }) {
+                    SourceRegistry.add(SourceConfig(kind = SourceKind.ADDON, label = appText("Apple Music, earlier link"), baseUrl = base, enabled = false))
+                }
+            }
+        }
     }
 
     /**
