@@ -98,6 +98,11 @@ object MusicLink {
         return true
     }
 
+    /** Looks for [words] and plays the best match, as when they are said to the assistant. */
+    fun play(words: String) {
+        _pending.value = LinkRequest.Search(words, play = true)
+    }
+
     /**
      * Called once the request has actually been acted on.
      *

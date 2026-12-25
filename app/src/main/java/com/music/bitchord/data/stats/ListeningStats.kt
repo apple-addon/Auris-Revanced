@@ -329,7 +329,7 @@ object ListeningStats {
         // Radio and another from a link, and stood in the list twice.
         val hidden = HiddenHistory.all()
         newest.values.sortedByDescending { it.last }
-            .filterNot { HiddenHistory.hides(hidden, it) }
+            .filterNot { HiddenHistory.hides(hidden, it) || isElsewhere(it.id) }
             .distinctBy { it.title.lowercase(Locale.ROOT) to it.artist.lowercase(Locale.ROOT) }
             .take(limit)
             .map { it.song() to it.last }
@@ -423,7 +423,30 @@ object ListeningStats {
     /** One month on this phone and on every other one of the account. */
     private fun everywhere(month: String): List<StoredBucket> = listOfNotNull(read(month)) +
         otherFiles().filter { (_, of) -> of?.toString() == month }
-            .mapNotNull { (file, _) -> runCatching { json.decodeFromString(StoredBucket.serializer(), file.readText()) }.getOrNull() }
+            .mapNotNull { (file, _) -> runCatching { json.decodeFromString(StoredBucket.serializer(), file.readText()) }.getOrNull()?.fromElsewhere() }
+
+    /**
+     * What another phone played from its own files has that phone's numbers and covers:
+     * here the number may be another recording. Its name and its minutes are what counts.
+     */
+    private fun StoredBucket.fromElsewhere(): StoredBucket = copy(
+        tracks = tracks.map { track ->
+            if (isFile(track.id)) {
+                track.copy(id = ELSEWHERE + HiddenHistory.fingerprint(track.title, track.artist), art = web(track.art), albumId = null, artistId = null)
+            } else {
+                track.copy(art = web(track.art))
+            }
+        },
+        artists = artists.map { it.copy(art = web(it.art), id = it.id?.takeUnless(::isFile)) },
+        albums = albums.map { it.copy(art = web(it.art), id = it.id?.takeUnless(::isFile)) },
+    )
+
+    private fun isFile(id: String): Boolean = FILES.any { id.startsWith(it) }
+
+    private fun web(art: String?): String? = art?.takeIf { it.startsWith("http") }
+
+    /** Whether [id] stands for a file on another phone of the account: known by name only. */
+    fun isElsewhere(id: String): Boolean = id.startsWith(ELSEWHERE)
 
     /** Keeps what another [phone] of the account heard in [month]; null when that is gone. */
     fun keepOther(phone: String, month: String, bucket: StoredBucket?) {
@@ -690,6 +713,8 @@ object ListeningStats {
 
     private const val TAG = "BitChordListening"
     private const val DIRECTORY = "listening"
+    private const val ELSEWHERE = "elsewhere:"
+    private val FILES = listOf("content:", "file:", "local:")
 
     /** How far down the artist chart a page opening will send lookups for. */
     private const val ARTISTS_TO_RESOLVE = 15

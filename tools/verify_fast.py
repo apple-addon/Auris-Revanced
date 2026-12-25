@@ -120,6 +120,7 @@ class Tape(FastBench):
     """Runs a group of measure_controls.py twice: first it only writes down what the phone has to do and
     how long to wait, then the phone does all of it by itself, and the second time the group gets the recordings."""
     REC = 1.2  # seconds of noise are enough where 1.9 were taken
+    hold = 2.  # until the DAC plays the new format; making DSD256 takes longer to begin
 
     def __init__(s, bench):
         s.b, s.f, s.res, s.cur, s.skip, s.queue, s.pending = bench, bench.f, bench.res, None, set(), [], {}
@@ -135,7 +136,7 @@ class Tape(FastBench):
         if s.got is None: s.sh.append(f"sleep {secs:.2f}")
     def play(s, name, pos=500, uris=None):
         burst = name == "burst"
-        s.send("play", posMs=0 if burst else pos, loop=uris is None, uri=f"file://{REMOTE_IN}/{name}.wav"); s.wait(.35 if burst else 2.); s.cur = name
+        s.send("play", posMs=0 if burst else pos, loop=uris is None, uri=f"file://{REMOTE_IN}/{name}.wav"); s.wait(.35 if burst else s.hold); s.cur = name
     def grab(s, secs=1.9, raw=False):
         burst = s.cur == "burst"; secs = 5.6 if burst else s.REC if secs == 1.9 else secs
         if burst: s.cur = None  # each one from the start of the song: one burst, and its tail
@@ -154,7 +155,7 @@ class Tape(FastBench):
     def run(s, group):
         sleep, M.time = M.time, type("T", (), {"sleep": staticmethod(s.wait), "time": staticmethod(time.time), "strftime": staticmethod(time.strftime)})
         try:
-            group(s); sh = [f"run-as {PACKAGE} sh -c 'rm -f files/lab/cap_q*'"] + s.sh + ["sleep 0.4"]
+            s.hold = 4.5 if group is M.g_dsd else 2.; group(s); sh = [f"run-as {PACKAGE} sh -c 'rm -f files/lab/cap_q*'"] + s.sh + ["sleep 0.4"]
             M.time = sleep; s.real.play_tape(sh); M.time = type("T", (), {"sleep": staticmethod(s.wait), "time": staticmethod(time.time), "strftime": staticmethod(time.strftime)}); print(f"(recorded {time.time() - T0:.0f} s)", flush=True)
             t = s.b.fetch(); got = {m.name: t.extractfile(m).read() for m in t.getmembers()}; print(f"(here {time.time() - T0:.0f} s)", flush=True)
             s.got, s.at, s.cur = got, 0, None; group(s)
@@ -168,7 +169,7 @@ def make_files(work, rest=False):
     out = dict([w("noise", n(12)), w("noise16", n(8), 16), w("bass25", one(25, -6, 8)), w("toneA", one(1000, -50)), w("toneB", one(1000, -50)), w("partA", n(6)), w("partB", n(5))])
     if rest:
         out["noise96"] = M.write_wav(f"{work}/noise96.wav", r.standard_normal((96000 * 6, 2)) * LIN(-60), 96000); out["noise48"] = M.write_wav(f"{work}/noise48.wav", r.standard_normal((48000 * 6, 2)) * LIN(-60), 48000)
-        b = np.zeros((SR * 12, 2)); g = int(SR * .005); b[SR:SR + g] = r.standard_normal((g, 2)) * LIN(-34); out["burst"] = M.write_wav(f"{work}/burst.wav", b, SR)
+        b = np.zeros((SR * 12, 2)); g = int(SR * .005); b[int(SR * 1.8):int(SR * 1.8) + g] = r.standard_normal((g, 2)) * LIN(-34); out["burst"] = M.write_wav(f"{work}/burst.wav", b, SR)
     return out
 
 

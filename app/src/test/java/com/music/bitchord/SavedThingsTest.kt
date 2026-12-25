@@ -290,6 +290,31 @@ class SavedThingsTest {
     }
 
     @Test
+    fun `a file played on another phone counts here, but is not offered as a file of this one`() {
+        val server = Server()
+        ready(server)
+        val a = Phone(1, server)
+        val b = Phone(2, server)
+        a.use {
+            ListeningStats.record(Song("content://media/external/audio/media/7", "My own file", "Me", "content://media/external/audio/albumart/7"), 60_000, countsAsPlay = true)
+            ListeningStats.record(song("2"), 30_000, countsAsPlay = true)
+            assertEquals("on its own phone it is there", 2, ListeningStats.recent().size)
+            a.sync()
+        }
+        ListeningStats.forgetAll()
+        b.use {
+            b.sync()
+            assertEquals(listOf(song("2").title), ListeningStats.recent().map { it.first.title })
+            val summary = ListeningStats.summary(com.music.bitchord.data.stats.ReplayPeriod.entries.first())
+            assertEquals(90_000L, summary.totalMs)
+            val file = summary.songs.first { it.song.title == "My own file" }.song
+            assertTrue(ListeningStats.isElsewhere(file.videoId))
+            assertEquals(null, file.thumbnailUrl)
+        }
+        ListeningStats.forgetAll()
+    }
+
+    @Test
     fun `one account is one account, signed in to with Google or with Discord`() {
         val server = Server()
         ready(server)

@@ -6130,7 +6130,12 @@ private fun RootPage(
             // rather than queueing the chart it was on — the
             // same reading [playRadio] makes of a search hit.
             onPlaySong = { song ->
-                pageActions.playRadio(song, QueueSource(replayLabel, PlaybackSourceType.REPLAY))
+                if (com.music.bitchord.data.stats.ListeningStats.isElsewhere(song.videoId)) {
+                    // A file on another phone: the same song is looked for by its name.
+                    MusicLink.play("${song.title} ${song.artist}".trim())
+                } else {
+                    pageActions.playRadio(song, QueueSource(replayLabel, PlaybackSourceType.REPLAY))
+                }
             },
             onOpenArtist = { id, name ->
                 nav.showReplay = false
