@@ -1,10 +1,13 @@
 package com.music.bitchord
 
 import com.music.bitchord.data.sources.addon.AddonClient
+import com.music.bitchord.data.sources.addon.ServerSkills
 import com.music.bitchord.data.sources.addon.SongOpening
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.mockwebserver.Dispatcher
@@ -27,6 +30,8 @@ class SongOpeningTest {
     private var knowsOpen = true
     private var refuses = false
     private var inRanges = false
+    private var knowsLinks = true
+    private var ready = setOf("7", "8")
     private val asked = ArrayList<String>()
     private lateinit var player: OkHttpClient
 
@@ -42,19 +47,25 @@ class SongOpeningTest {
                     path.endsWith("/manifest.json") -> MockResponse().setBody("""{"id":"x","name":"x","version":"1","resources":["search","stream"]}""")
                     refuses -> MockResponse().setResponseCode(402).setBody("""{"code":"other_place"}""")
                     "/open/" in path -> if (knowsOpen) MockResponse().setBody(Buffer().write(song)).addHeader(SongOpening.HEADER, stated.encodeUtf8().base64()).apply { if (inRanges) setResponseCode(206).addHeader("Content-Range", "bytes 0-${song.size - 1}/${song.size}") } else MockResponse().setResponseCode(404)
+                    path.endsWith("/links") -> if (!knowsLinks) MockResponse().setResponseCode(404) else {
+                        val ready = request.requestUrl!!.queryParameter("ids")!!.split(',').filter { it in ready }
+                        MockResponse().setBody("""{"links":{${ready.joinToString(",") { "\"$it\":${stated.replace("media/7", "media/$it")}" }}}}""")
+                    }
                     "/stream/" in path -> MockResponse().setBody(stated)
                     else -> MockResponse().setBody(Buffer().write(song))
                 }
             }
         }
         server.start()
+        ServerSkills.forget()
         SongOpening.forget()
-        SongOpening.ours = { it == server.hostName }
+        ServerSkills.ours = { it == server.hostName }
         player = OkHttpClient.Builder().addInterceptor(SongOpening.interceptor).readTimeout(5, TimeUnit.SECONDS).build()
     }
 
     @After
     fun stop() {
+        ServerSkills.forget()
         SongOpening.forget()
         server.shutdown()
     }
@@ -116,8 +127,44 @@ class SongOpeningTest {
     }
 
     @Test
+    fun `songs of an opened page have their address before the tap`() = runBlocking {
+        val client = client()
+        assertEquals("what the server has nothing for yet", listOf("9"), client.addressesAhead(listOf("7", "8", "9"), AddonClient.TIER_LOSSLESS))
+        val stream = withContext(SongOpening.Starting) { client.stream("8", AddonClient.TIER_LOSSLESS) }.getOrThrow()
+        assertTrue(stream.url.contains("/media/8"))
+        // The server still hears that the song begins, once, and nobody waits for it.
+        client.stream("8", AddonClient.TIER_LOSSLESS)
+        withTimeout(3_000) { while (songCalls().size < 2) delay(5) }
+        assertEquals(listOf("links", "stream/8"), songCalls())
+        // Another quality is another question.
+        client.stream("7", AddonClient.TIER_HIGH)
+        assertEquals(listOf("links", "stream/8", "stream/7"), songCalls())
+        // And only what is still missing is asked for again.
+        ready = ready + "9"
+        assertEquals(emptyList<String>(), client.addressesAhead(listOf("7", "8", "9"), AddonClient.TIER_LOSSLESS))
+        assertEquals(emptyList<String>(), client.addressesAhead(listOf("7", "8", "9"), AddonClient.TIER_LOSSLESS))
+        assertEquals(listOf("links", "stream/8", "stream/7", "links"), songCalls())
+    }
+
+    @Test
+    fun `a server without that answer is not asked again and again`() = runBlocking {
+        knowsLinks = false
+        repeat(3) { assertEquals(emptyList<String>(), client().addressesAhead(listOf("7"), AddonClient.TIER_LOSSLESS)) }
+        assertTrue(client().stream("7", AddonClient.TIER_LOSSLESS).isSuccess)
+        assertEquals(listOf("links", "stream/7"), songCalls())
+    }
+
+    @Test
+    fun `the songs around what is shown are asked for`() {
+        assertEquals(0..11, com.music.bitchord.playback.SongAddresses.around(0, 12))
+        assertEquals(36..65, com.music.bitchord.playback.SongAddresses.around(40, 100))
+        assertEquals(96..99, com.music.bitchord.playback.SongAddresses.around(105, 100).let { it.first.coerceAtMost(96)..it.last })
+        assertTrue(com.music.bitchord.playback.SongAddresses.around(3, 0).isEmpty())
+    }
+
+    @Test
     fun `somebody else's addon is never asked`() = runBlocking {
-        SongOpening.ours = { false }
+        ServerSkills.ours = { false }
         assertTrue(starting().isSuccess)
         assertEquals(listOf("stream/7"), songCalls())
     }

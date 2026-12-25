@@ -300,6 +300,12 @@ class AddonSource(
 
     // ── Stream ────────────────────────────────────────────────────────────
 
+    /** See [AddonClient.addressesAhead]; asks the rung [stream] would ask first. */
+    suspend fun addressesAhead(trackIds: List<String>, request: StreamRequest): List<String> = withContext(Dispatchers.IO) {
+        if (!admitted("addresses")) return@withContext emptyList()
+        client.addressesAhead(trackIds, tierPlan(request).tiers.first())
+    }
+
     override suspend fun stream(trackId: String, request: StreamRequest): SourceStream? =
         withContext(Dispatchers.IO) {
             if (!admitted("a stream")) return@withContext null

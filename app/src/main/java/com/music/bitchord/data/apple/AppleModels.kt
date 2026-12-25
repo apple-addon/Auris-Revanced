@@ -69,6 +69,8 @@ data class AppleItem(
     @SerialName("isrc") val isrc: String? = null,
     /** False when Apple lists the track but does not serve it (no playParams). */
     @SerialName("playable") val playable: Boolean = true,
+    /** A music video among an album's or a playlist's songs. */
+    @SerialName("video") val video: Boolean = false,
     @SerialName("hasDrm") val hasDrm: Boolean? = null,
     @SerialName("url") val url: String? = null,
     @SerialName("heroArtworkURL") val heroArtworkURL: String? = null,

@@ -1,7 +1,6 @@
 package com.music.bitchord.data.sources.addon
 
 import androidx.media3.datasource.DataSpec
-import com.music.bitchord.data.OwnNames
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -55,32 +54,18 @@ object SongOpening {
 
     suspend fun starting(): Boolean = coroutineContext[Key] != null
 
-    /** How long an answer waits for the player, and how long a server that knows no `/open` is left alone. */
+    /** How long an answer waits for the player. */
     private const val HELD_MS = 2_000L
-    private const val UNKNOWN_MS = 10 * 60_000L
 
     private class Held(val url: String, val response: Response) {
         var drop: ScheduledFuture<*>? = null
     }
 
     private val timer = Executors.newSingleThreadScheduledExecutor { Thread(it, "song-opening").apply { isDaemon = true } }
-    private val unknown = HashMap<String, Long>()
     private var held: Held? = null
-
-    /** Whose servers are asked; a test puts its own here. */
-    internal var ours: (String?) -> Boolean = { OwnNames.has(it) }
-
-    fun asks(host: String?, now: Long = System.currentTimeMillis()): Boolean =
-        ours(host) && synchronized(this) { (unknown[host] ?: 0L) <= now }
-
-    fun knowsNot(host: String, now: Long = System.currentTimeMillis()) {
-        synchronized(this) { unknown[host] = now + UNKNOWN_MS }
-    }
 
     /** For tests. */
     internal fun forget() = synchronized(this) {
-        unknown.clear()
-        ours = { OwnNames.has(it) }
         held?.let { it.drop?.cancel(false); it.response.close() }
         held = null
     }

@@ -512,7 +512,7 @@ object Downloads {
         synchronized(lock) {
             for (song in songs) {
                 val id = song.videoId
-                if (id in pending || id in running) continue
+                if (id in pending || id in running || !song.queueable) continue
                 // Only the listener's own "nothing may leave the phone" refuses;
                 // without Wi-Fi or a connection the queue waits.
                 if (AppSettings.offlineMode.value) {

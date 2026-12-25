@@ -211,7 +211,15 @@ data class Song(    val videoId: String,
      * leaves them out of Play and Shuffle; so does this app.
      */
     val unavailable: Boolean = false,
+    /**
+     * A music video among the songs of an Apple album or playlist, as many deluxe editions
+     * end with. It opens in the video player; asked for as a song it answers "not found".
+     */
+    val musicVideo: Boolean = false,
 ) {
+    /** Whether Play, the queue and downloads may take this row of a list. */
+    val queueable: Boolean get() = !unavailable && !musicVideo
+
     /** Legacy derived property: true if and only if [queueTier] is [QueueTier.AUTOPLAY]. */
     val fromAutoplay: Boolean get() = queueTier == QueueTier.AUTOPLAY
 

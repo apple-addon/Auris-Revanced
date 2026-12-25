@@ -327,6 +327,7 @@ class AddonClient(rawBaseUrl: String) {
         val params = settingsFor(tier, atmos = atmos)
         // Read here: the call below runs in a scope of its own.
         val starting = SongOpening.starting()
+        askBeside(trackId, params)
         return streams.get(
             key = keyOf(trackId, params.toString()),
             describe = { "▶ addon stream(${redact(baseUrl)}) id=$trackId tier=$tier" },
@@ -336,20 +337,62 @@ class AddonClient(rawBaseUrl: String) {
     }
 
     /**
+     * Fetches the addresses of [trackIds] before any of them is asked for, in one small
+     * question: what [stream] would hear about each, for those our server has ready. A
+     * tap then goes straight to the sound. Returns the ones it had nothing for.
+     */
+    suspend fun addressesAhead(trackIds: List<String>, tier: String): List<String> {
+        val host = baseUrl.toHttpUrlOrNull()?.host ?: return emptyList()
+        if (!ServerSkills.asks(host, "links")) return emptyList()
+        val params = settingsFor(tier, atmos = atmosHint(tier == TIER_ATMOS))
+        val wanted = trackIds.distinct().filterNot { streams.holds(keyOf(it, params.toString())) }.take(MAX_AHEAD)
+        if (wanted.isEmpty()) return emptyList()
+        val answer = try {
+            json.decodeFromString<AddonLinks>(body(endpoint(listOf("links"), mapOf("ids" to wanted.joinToString(",")) + params)))
+        } catch (stop: CancellationException) {
+            throw stop
+        } catch (_: AddonNotFound) {
+            ServerSkills.knowsNot(host, "links")
+            return emptyList()
+        } catch (_: Exception) {
+            // Nobody is waiting for this: the song asks for itself when it is tapped.
+            return emptyList()
+        }
+        answer.links.forEach { (id, stream) ->
+            if (stream.url.isNotBlank() && streams.put(keyOf(id, params.toString()), stream)) known.add(keyOf(id, params.toString()))
+        }
+        return wanted - answer.links.keys
+    }
+
+    /** Songs whose address came from [addressesAhead], until they are asked for the first time. */
+    private val known = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * `/stream` as well, beside a song whose address is known already, and nobody waits
+     * for it: the server takes it as word that this song begins, and readies what follows
+     * its opening and the song after it.
+     */
+    private fun askBeside(trackId: String, params: Map<String, String>) {
+        val key = keyOf(trackId, params.toString())
+        if (!known.remove(key) || !streams.holds(key)) return
+        calls.launch { fetch<AddonStream>(endpoint(listOf("stream", trackId), params)) }
+    }
+
+    /**
      * The address together with the song itself, already on its way: see [SongOpening].
      * Null whenever it is not just that; `/stream` is asked then and says what is wrong.
      */
     private suspend fun opened(trackId: String, params: Map<String, String>): Result<AddonStream>? {
         val url = endpoint(listOf("open", trackId), params + (SongOpening.FIRST to SongOpening.FIRST_BYTES.toString()))
         val host = url.toHttpUrlOrNull()?.host ?: return null
-        if (!SongOpening.asks(host)) return null
+        if (!ServerSkills.asks(host, "open")) return null
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
         val response = SongOpening.begin(opener.newCall(request)) ?: return null
         val stream = SongOpening.stated(response)?.takeIf { SongOpening.fromTheStart(response) }
             ?.let { runCatching { json.decodeFromString<AddonStream>(it) }.getOrNull() }
             ?.takeIf { it.url.isNotBlank() }
         if (stream == null) {
-            if (response.code == 404 || (response.isSuccessful && response.header(SongOpening.HEADER) == null)) SongOpening.knowsNot(host)
+            if (response.code == 404 || (response.isSuccessful && response.header(SongOpening.HEADER) == null)) ServerSkills.knowsNot(host, "open")
             response.close()
             return null
         }
@@ -721,6 +764,9 @@ class AddonClient(rawBaseUrl: String) {
          * look arriving at the same track moments later.
          */
         const val STREAM_TTL_MS = 5 * 60 * 1000L
+
+        /** A few screens of songs in one question. */
+        const val MAX_AHEAD = 40
 
         private const val MAX_RETRIES = 2
         private const val BACKOFF_BASE_MS = 500L

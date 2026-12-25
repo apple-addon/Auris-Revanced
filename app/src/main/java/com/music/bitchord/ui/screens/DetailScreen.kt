@@ -489,6 +489,7 @@ fun DetailScreen(
     val songs = if (rawSongs.size > LARGE_LIST_THRESHOLD) sortedAside else {
         remember(rawSongs, songSort, appleSongLibrary) { rawSongs.sortedForDetail(songSort, appleSongLibrary) }
     }
+    com.music.bitchord.playback.SongAddressesAhead(songs, listState)
     // The page's own latency probe: from composition starting for this page to
     // the first frame that has rows to draw. Silent without a log sink.
     val detailOpenedAt = remember(page.browseId) { SystemClock.elapsedRealtime() }
@@ -839,7 +840,7 @@ fun DetailScreen(
     val arrangeDrag = rememberArrangeDrag(listState, arranging)
     // What Play, Shuffle and a tapped row may queue: never a track Apple
     // greys out, exactly as Apple's own album page behaves.
-    val playableSongs = remember(songs) { songs.filterNot { it.unavailable } }
+    val playableSongs = remember(songs) { songs.filter { it.queueable } }
     val suggested = remember(page.suggestedSongs, query) {
         page.suggestedSongs.matching(query).map { it.value }
     }
@@ -1390,8 +1391,11 @@ fun DetailScreen(
                         // Made once per row rather than on every recomposition of
                         // it: a fresh copy each time is a new Song for the row to
                         // compare, and an allocation per row per frame of scroll.
-                        val rowSong = remember(song, numbered, page.thumbnailUrl) {
-                            if (numbered || song.thumbnailUrl != null) {
+                        val videoWord = if (song.musicVideo) com.music.bitchord.ui.components.appleTitle("Music Video") else null
+                        val rowSong = remember(song, numbered, page.thumbnailUrl, videoWord) {
+                            if (videoWord != null) {
+                                song.copy(artist = "$videoWord • ${song.artist}")
+                            } else if (numbered || song.thumbnailUrl != null) {
                                 song
                             } else {
                                 song.copy(thumbnailUrl = page.thumbnailUrl)
@@ -1410,14 +1414,17 @@ fun DetailScreen(
                                 Modifier
                             }),
                             onClick = {
-                                if (!song.unavailable) {
-                                    val playable = queue.filterNot { it.unavailable }
+                                if (song.musicVideo && !song.unavailable) {
+                                    onSectionItemClick(song.asMusicVideoCard())
+                                } else if (!song.unavailable) {
+                                    val playable = queue.filter { it.queueable }
                                     val at = playable.indexOfFirst { it === song }
                                     if (at >= 0) onSongClick(playable, at)
                                 }
                             },
-                            onLongPress = { onSongLongPress(song) },
-                            onSwipeToQueue = { onSongSwipe(song) },
+                            // A video has no song's menu and no place in the queue.
+                            onLongPress = { onSongLongPress(song) }.takeUnless { song.musicVideo },
+                            onSwipeToQueue = { onSongSwipe(song) }.takeUnless { song.musicVideo },
                             rowBackground = Color.Transparent,
                             // The track's place on the release, not its place in
                             // what the filter — or a sort — left standing.
@@ -4417,6 +4424,15 @@ private fun ArtistMetaRow(
         }
     }
 }
+
+/** The card a music video among the songs opens as: the same page as from a shelf. */
+private fun Song.asMusicVideoCard() = ShelfItem(
+    title = title,
+    subtitle = artist,
+    thumbnailUrl = thumbnailUrl,
+    videoId = null,
+    browseId = com.music.bitchord.data.apple.AppleSources.MUSIC_VIDEO_PREFIX + videoId.substringAfterLast(':'),
+)
 
 /** "1.2M" / "850K" — the same shape Spotify itself uses. */
 private fun compactCount(value: Long): String {

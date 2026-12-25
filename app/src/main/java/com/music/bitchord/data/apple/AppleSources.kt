@@ -1037,7 +1037,9 @@ internal fun AppleItem.song(configId: String): Song {
         hiResAvailable = hasHiRes,
         catalogueDateAddedMs = appleDateAddedMillis(dateAdded),
         isExplicit = explicit ?: contentRating?.equals("explicit", ignoreCase = true),
-        unavailable = !playable,
+        // Without films and videos in the plan, a row Apple greys out.
+        unavailable = !playable || (video && !PlanGate.video),
+        musicVideo = video,
     )
     // When the row already names a motion rendition, hand it to the player
     // instead of making it search the catalogue again.

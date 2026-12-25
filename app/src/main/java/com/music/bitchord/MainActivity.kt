@@ -1840,6 +1840,13 @@ private fun BitChordApp(
         // with it: the lambda's own parameters are values.
         var allSongs = requestedSongs
         var allIndex = requestedIndex
+        // A greyed row, or a video among an album's songs, never enters the queue.
+        if (requestedSongs.any { !it.queueable }) {
+            allSongs = requestedSongs.filter { it.queueable }
+            allIndex = requestedSongs.take(requestedIndex).count { it.queueable }
+            if (allSongs.isEmpty()) return@playFrom
+            allIndex = allIndex.coerceAtMost(allSongs.lastIndex)
+        }
         // The "only Apple Music" rule: a track that is not in Apple's own
         // catalogue is not played when the listener has asked for the app to
         // be kept to Apple's catalogue. The rows are dropped before the
@@ -2696,7 +2703,7 @@ private fun BitChordApp(
     val withBrowseSongs: (BrowseTarget, (List<Song>) -> Unit) -> Unit = { target, action ->
         val stamp: (List<Song>) -> Unit = { songs ->
             action(
-                songs.map { song ->
+                songs.filter { it.queueable }.map { song ->
                     song.copy(
                         albumName = if (target.type == BrowseType.ALBUM) {
                             song.albumName ?: target.title

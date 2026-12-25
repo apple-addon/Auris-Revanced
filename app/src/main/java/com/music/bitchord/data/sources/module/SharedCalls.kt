@@ -98,6 +98,19 @@ internal class SharedCalls<T>(
         }
     }
 
+    /** Puts in an answer that came another way, unless one is held or on its way already; true when it went in. */
+    suspend fun put(key: String, value: T): Boolean = lock.withLock {
+        val live = entries[key]?.takeIf { it.work.isActive || now() - it.startedAtMs < ttlMs }
+        if (live == null) {
+            if (entries.size >= MAX_ENTRIES) prune()
+            entries[key] = Pending(kotlinx.coroutines.CompletableDeferred(Result.success(value)), now())
+        }
+        live == null
+    }
+
+    /** Whether [key] has an answer, or will have one. */
+    fun holds(key: String): Boolean = entries[key]?.let { it.work.isActive || now() - it.startedAtMs < ttlMs } == true
+
     /** Everything held, dropped — the configuration it was all about is gone. */
     fun clear() = entries.clear()
 

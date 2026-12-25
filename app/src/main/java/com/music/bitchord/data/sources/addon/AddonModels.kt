@@ -286,6 +286,10 @@ private val ATMOS_HINT = Regex(
 
 // ── Stream ───────────────────────────────────────────────────────────────
 
+/** Our server's answer to `/links`: what `/stream` would say about each song it has ready. */
+@Serializable
+data class AddonLinks(@SerialName("links") val links: Map<String, AddonStream> = emptyMap())
+
 /**
  * What is on the end of a `/stream/{id}` call.
  *
