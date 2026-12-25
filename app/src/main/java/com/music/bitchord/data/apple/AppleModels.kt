@@ -111,6 +111,9 @@ data class AppleItem(
     /** Favourite Songs: the library playlist Apple allows neither editing nor deleting. */
     @SerialName("isFavorites") val isFavorites: Boolean = false,
     @SerialName("motionInLists") val motionInLists: Boolean = false,
+    /** Of a song, where the server knows them: its album and its artists. */
+    @SerialName("albumID") val albumID: String? = null,
+    @SerialName("artists") val artists: List<AppleArtistRef> = emptyList(),
     /** "Coldplay, Raynix and more", on Playlists Made for You and Replay. */
     @SerialName("cardNote") val cardNote: String? = null,
     /** The preview assets Apple publishes for a music video. */

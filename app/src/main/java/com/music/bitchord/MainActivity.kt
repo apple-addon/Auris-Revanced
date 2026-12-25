@@ -2326,10 +2326,14 @@ private fun BitChordApp(
                 SearchFilter.ALBUMS
             }
             val query = listOfNotNull(name, subtitle).joinToString(" ")
-            val hit = YtMusicRepository.search(query, filter).getOrNull()
-                ?.filterIsInstance<SearchResult.Browse>()
-                ?.firstOrNull()
-                ?.item
+            val hit = if (com.music.bitchord.ui.components.AppleChrome.active) {
+                viewModel.applePageNamed(name, subtitle, type)
+            } else {
+                YtMusicRepository.search(query, filter).getOrNull()
+                    ?.filterIsInstance<SearchResult.Browse>()
+                    ?.firstOrNull()
+                    ?.item
+            }
             if (hit == null) {
                 Toast.makeText(
                     context,
@@ -3253,7 +3257,7 @@ private fun BitChordApp(
         val current = player.song ?: return@LaunchedEffect
         if (current.albumId != null && current.artistId != null) return@LaunchedEffect
         sheets.linksLoading = true
-        links = YtMusicRepository.trackLinks(current.videoId).getOrNull()
+        links = if (viewModel.appleSongId(current) != null) viewModel.withApplePages(current) else YtMusicRepository.trackLinks(current.videoId).getOrNull()
         sheets.linksLoading = false
     }
     val playerSong = player.song?.let { current ->
@@ -3529,8 +3533,8 @@ private fun BitChordApp(
                 // No artwork: this track's cover isn't the artist's
                 // picture, and the page fills its own in once loaded.
                 onOpenArtist = { id, name ->
-                    dismissPlayer()
                     if (id != null) {
+                        dismissPlayer()
                         viewModel.openDetail(
                             id,
                             name,
@@ -3540,8 +3544,14 @@ private fun BitChordApp(
                         )
                     } else {
                         scope.launch {
-                            val found = YtMusicRepository.findArtistPageId(name).getOrNull()
+                            // The player stays until there is a page to go to.
+                            val found = if (viewModel.appleSongId(song) != null || com.music.bitchord.ui.components.AppleChrome.active) {
+                                viewModel.applePageNamed(name, null, BrowseType.ARTIST, song)?.browseId
+                            } else {
+                                YtMusicRepository.findArtistPageId(name).getOrNull()
+                            }
                             if (found != null) {
+                                dismissPlayer()
                                 viewModel.openDetail(
                                     found,
                                     name,
@@ -4189,8 +4199,9 @@ private fun BitChordApp(
             val openFolder = detail?.browseId
                 ?.let { com.music.bitchord.data.spotify.LocalPlaylistStore.getPlaylist(it) }
                 ?.takeIf { it.isFolder && !fromPlayer }
+            val (linked, looking) = rememberAppleLinks(song, viewModel)
             SongActionsSheet(
-                song = song,
+                song = linked,
                 presentation = presentation,
                 signedIn = signedInState.value,
                 likeStatus = if (song.isRadio) {
@@ -4328,10 +4339,7 @@ private fun BitChordApp(
                 onOpenArtist = { id ->
                     openPage(id, song.artist, context.getString(R.string.artist), BrowseType.ARTIST)
                 },
-                // Only the player's copy of a track is ever missing these
-                // and backfilling — a row opened from a list already has
-                // whatever ids it's ever going to have.
-                resolvingLinks = fromPlayer && sheets.linksLoading,
+                resolvingLinks = looking || (fromPlayer && sheets.linksLoading),
                 showSleepTimer = fromPlayer,
                 // Offered for a playing track that something other than
                 // YouTube is actually serving — a module's copy, or an
@@ -10667,6 +10675,37 @@ private fun closeOverlaysOverTabs(nav: RootNav, sheets: RootSheets) {
     sheets.showHistory = false
     sheets.showFlow = false
     sheets.libraryShowAll = null
+}
+
+/**
+ * [song] with the numbers of its album and artist, and whether they are being looked for.
+ * A row of the history, or one another app wrote down, knows them by name only.
+ */
+@Composable
+private fun rememberAppleLinks(song: Song, viewModel: MainViewModel): Pair<Song, Boolean> {
+    val wanted = !song.isRadio && (song.albumId == null || song.artistId == null) && viewModel.appleSongId(song) != null
+    var found by remember(song.videoId) { mutableStateOf<Song?>(null) }
+    var looking by remember(song.videoId) { mutableStateOf(wanted) }
+    LaunchedEffect(song.videoId) {
+        if (!wanted) return@LaunchedEffect
+        val entry = viewModel.withApplePages(song)
+        val artist = com.music.bitchord.data.stats.ListeningStats.primaryArtist(song.artist)
+        found = entry.copy(
+            artistId = entry.artistId ?: artist?.let { viewModel.applePageNamed(it, null, BrowseType.ARTIST)?.browseId },
+            albumId = entry.albumId ?: entry.albumName?.let { viewModel.applePageNamed(it, artist, BrowseType.ALBUM)?.browseId },
+        )
+        looking = false
+    }
+    return Pair(
+        found?.let {
+            song.copy(
+                albumId = song.albumId ?: it.albumId,
+                albumName = song.albumName ?: it.albumName,
+                artistId = song.artistId ?: it.artistId,
+            )
+        } ?: song,
+        looking,
+    )
 }
 
 /** The song a Recently Searched row stands for. */

@@ -1,5 +1,7 @@
 package com.music.bitchord.ui
 
+import com.music.bitchord.data.apple.artistPage
+import com.music.bitchord.data.apple.albumPage
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import android.app.Application
@@ -2019,6 +2021,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun appleSong(songId: String): Song? {
         val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return null
         return com.music.bitchord.data.apple.AppleCatalogue.song(handle.baseUrl, songId).getOrNull()?.song(handle.configId)
+    }
+
+    /** Songs looked up for their album and artist, by Apple's number. */
+    private val appleEntries = object : LinkedHashMap<String, com.music.bitchord.data.apple.AppleItem>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<String, com.music.bitchord.data.apple.AppleItem>) = size > 100
+    }
+
+    /** Apple's number of [song], or null when another source plays it. */
+    fun appleSongId(song: Song): String? = com.music.bitchord.data.sources.SourceTrackKeys.parse(song.videoId)
+        ?.takeIf { (config, id) ->
+            com.music.bitchord.data.apple.AppleManifestLocator.isAppleConfigCached(config) == true && id.all(Char::isDigit)
+        }?.second
+
+    private suspend fun appleEntry(song: Song): com.music.bitchord.data.apple.AppleItem? {
+        val id = appleSongId(song) ?: return null
+        appleEntries[id]?.let { return it }
+        val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return null
+        return com.music.bitchord.data.apple.AppleCatalogue.song(handle.baseUrl, id).getOrNull()?.also { appleEntries[id] = it }
+    }
+
+    /** [song] with the pages of its album and artist, as far as Apple's entry of it names them. */
+    suspend fun withApplePages(song: Song): Song {
+        val entry = appleEntry(song) ?: return song
+        return song.copy(
+            albumId = song.albumId ?: entry.albumPage,
+            albumName = song.albumName ?: entry.album.takeIf { it.isNotBlank() },
+            artistId = song.artistId ?: entry.artistPage,
+        )
+    }
+
+    /**
+     * Apple's page of the artist or album called [name]: out of the entry of [song], which
+     * costs no search, else by its exact name. Null when Apple has none.
+     */
+    suspend fun applePageNamed(name: String, by: String?, type: BrowseType, song: Song? = null): BrowseItem? {
+        if (type == BrowseType.ARTIST && song != null) {
+            appleEntry(song)?.artists?.firstOrNull { it.id.isNotBlank() && com.music.bitchord.data.apple.ApplePageNames.same(it.name, name) }?.let {
+                return BrowseItem(browseId = com.music.bitchord.data.apple.AppleSources.ARTIST_PREFIX + it.id, title = it.name, subtitle = "", thumbnailUrl = it.artworkURL, type = type)
+            }
+        }
+        val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return null
+        val rows = com.music.bitchord.data.apple.AppleSources.search(
+            handle, listOfNotNull(name, by).joinToString(" "), if (type == BrowseType.ARTIST) "artists" else "albums", limit = 15,
+        ).getOrNull().orEmpty()
+        return com.music.bitchord.data.apple.ApplePageNames.pick(
+            rows.filterIsInstance<SearchResult.Browse>().map { it.item }.filter { it.type == type }, name, by,
+        )
     }
 
     /** The station a shared link names, or null when it could not be read. */

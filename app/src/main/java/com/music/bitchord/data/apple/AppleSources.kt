@@ -1025,6 +1025,8 @@ internal fun AppleItem.song(configId: String): Song {
         thumbnailUrl = artworkURL,
         durationText = runtimeMs.takeIf { it > 0 }?.let(::durationText),
         albumName = album.takeIf { it.isNotBlank() },
+        albumId = albumPage,
+        artistId = artistPage,
         // The recording's identity across catalogues, for a cross-source match.
         isrc = isrc?.trim()?.takeIf { it.isNotEmpty() },
         sourceQuality = audioQuality,
