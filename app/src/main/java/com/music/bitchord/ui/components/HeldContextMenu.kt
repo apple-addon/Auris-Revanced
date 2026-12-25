@@ -252,10 +252,13 @@ fun <T : Any> HeldContextMenu(
             else -> below.coerceIn(top, (bottom - menu.height).coerceAtLeast(top))
         }
 
-        // The menu hangs off the item's nearer edge: its start for an item on
-        // the left of the screen, its end for one on the right — a grid's
-        // right-hand column keeps its menu under itself.
-        val alignEnd = itemBounds.center.x > width / 2f
+        val alignEnd = heldMenuOnTheRight(
+            itemCentre = itemBounds.center.x,
+            itemWidth = itemBounds.width,
+            button = heldItem.buttonX?.minus(overlayOffset.x),
+            width = width.toFloat(),
+            rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl,
+        )
         val menuX = (if (alignEnd) itemBounds.right - menuWidth else itemBounds.left).roundToInt()
             .coerceIn(margin, (width - margin - menuWidth).coerceAtLeast(margin))
 
@@ -316,3 +319,15 @@ private suspend fun PointerInputScope.swallowAll() {
  */
 private val CARD_RADIUS = 14.dp
 private val MENU_RADIUS = 16.dp
+
+/**
+ * Which side the menu hangs from. Under the ⋮ when that was tapped: a row's dots are at
+ * its far end, and the menu opened at the near one, over the cover and the title. A held
+ * item's menu hangs off its nearer edge, so a grid's right-hand column keeps it under
+ * itself, and a row, as wide as the page, has it where its text begins.
+ */
+internal fun heldMenuOnTheRight(itemCentre: Float, itemWidth: Float, button: Float?, width: Float, rtl: Boolean): Boolean = when {
+    button != null -> button > width / 2f
+    itemWidth > width * 0.7f -> rtl
+    else -> itemCentre > width / 2f
+}

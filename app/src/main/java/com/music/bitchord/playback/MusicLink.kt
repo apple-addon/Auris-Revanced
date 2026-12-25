@@ -98,6 +98,11 @@ object MusicLink {
         return true
     }
 
+    /** Does what tapping [link] would. */
+    fun open(link: String) {
+        parse(Uri.parse(link))?.let { _pending.value = it }
+    }
+
     /** Looks for [words] and plays the best match, as when they are said to the assistant. */
     fun play(words: String) {
         _pending.value = LinkRequest.Search(words, play = true)

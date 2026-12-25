@@ -6811,6 +6811,14 @@ private fun RootPage(
                 AppSettings.blockArtist(page.browseId, page.title)
                 viewModel.closeDetail()
             },
+            // Apple keeps one station for every artist, under the artist's own number.
+            onArtistStation = page.browseId
+                .takeIf { it.startsWith(com.music.bitchord.data.apple.AppleSources.ARTIST_PREFIX) }
+                ?.substringAfterLast(':')?.takeIf { id -> id.isNotEmpty() && id.all(Char::isDigit) }
+                ?.let { id -> { MusicLink.open("https://music.apple.com/in/station/x/ra.$id") } },
+            onShareArtist = com.music.bitchord.data.MusicShare.link(page.browseId, page.title)?.let { link ->
+                { com.music.bitchord.data.MusicShare.send(context, link) }
+            },
             onAddSuggested = { song -> viewModel.addSuggestedSong(page.browseId, song) },
             // Saving is an account action, so it isn't offered to a
             // guest at all — same as the like and add-to-playlist rows

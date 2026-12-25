@@ -46,6 +46,10 @@ class HeldItem internal constructor(
     /** The item's bounds in window coordinates. */
     val bounds: Rect,
 ) {
+    /** Where the ⋮ on the item was tapped, across the window; null for an item that was held. */
+    var buttonX: Float? = null
+        internal set
+
     var image: ImageBitmap? by mutableStateOf(null)
         internal set
 
@@ -127,7 +131,7 @@ object LongPressOrigin {
     /** The item this opening is about: the one held, else the one the tapped ⋮ sits in. */
     fun consume(): HeldItem? {
         val item = held?.takeIf { System.nanoTime() - recordedAt < FRESH_NANOS }
-            ?: lift?.takeIf { System.nanoTime() - touchedAt < TOUCH_NANOS }?.invoke()
+            ?: lift?.takeIf { System.nanoTime() - touchedAt < TOUCH_NANOS }?.invoke()?.also { it.buttonX = touchX }
         held = null
         lift = null
         return item

@@ -2314,4 +2314,5 @@
     <string name="concerts_looking">खोजा जा रहा है…</string>
     <string name="concerts_no_city">“%1$s” नाम की कोई जगह नहीं मिली।</string>
     <string name="connection_broken">कनेक्शन टूट गया। फिर से कोशिश करें।</string>
+    <string name="play_station">स्टेशन चलाएँ</string>
 </resources>

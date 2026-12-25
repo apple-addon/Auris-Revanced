@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Radio
 import com.music.bitchord.ui.sentencesInOrder
 import com.music.bitchord.ui.inLine
 import androidx.compose.ui.platform.LocalContext
@@ -368,6 +370,9 @@ fun DetailScreen(
      * same op works from the player's artist menu later.
      */
     onHideArtist: (() -> Unit)? = null,
+    /** Plays the station Apple keeps for the artist; null where there is none. */
+    onArtistStation: (() -> Unit)? = null,
+    onShareArtist: (() -> Unit)? = null,
     /**
      * Saves this release to the account's library, or takes it out —
      * [DetailPage.library] says which way round. Null hides the control
@@ -1167,6 +1172,8 @@ fun DetailScreen(
                         spotifyStats = spotifyStats,
                         onOpenShelf = onActiveShelfChange,
                         onHideArtist = onHideArtist,
+                        onStation = onArtistStation,
+                        onShare = onShareArtist,
                     )
                 }
             }
@@ -4342,6 +4349,8 @@ private fun ArtistMetaRow(
     spotifyStats: SpotifyArtistStats?,
     onOpenShelf: (HomeShelf) -> Unit,
     onHideArtist: (() -> Unit)?,
+    onStation: (() -> Unit)?,
+    onShare: (() -> Unit)?,
 ) {
     if (page.subscriberCountText == null && page.monthlyListenerCount == null &&
         albumsShelf == null && singlesShelf == null && onHideArtist == null &&
@@ -4384,10 +4393,14 @@ private fun ArtistMetaRow(
         val albumsLabel = stringResource(R.string.albums)
         val singlesLabel = stringResource(R.string.singles_eps)
         val hideLabel = stringResource(R.string.hide_artist)
+        val stationLabel = stringResource(R.string.play_station)
+        val shareLabel = stringResource(R.string.share)
         MenuAnchor(
             options = listOfNotNull(
+                onStation?.let { AnchoredMenu.Option(stationLabel, Icons.Rounded.Radio, onClick = it) },
                 albumsShelf?.let { shelf -> AnchoredMenu.Option(albumsLabel, Icons.Rounded.Album) { onOpenShelf(shelf) } },
                 singlesShelf?.let { shelf -> AnchoredMenu.Option(singlesLabel, Icons.Rounded.MusicNote) { onOpenShelf(shelf) } },
+                onShare?.let { AnchoredMenu.Option(shareLabel, Icons.Rounded.Share, onClick = it) },
                 onHideArtist?.let { AnchoredMenu.Option(hideLabel, Icons.Rounded.VisibilityOff, onClick = it) },
             ),
             modifier = Modifier
