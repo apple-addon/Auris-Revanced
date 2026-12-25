@@ -1994,7 +1994,11 @@ class PlaybackService : MediaLibraryService() {
             // above has already substituted in — see [ChunkedDataSource] for
             // why an open-ended read of one is worth avoiding.
             ChunkedDataSource.Factory(
-                OkHttpDataSource.Factory(com.music.bitchord.data.Rescue.over(Http.client)),
+                OkHttpDataSource.Factory(
+                    com.music.bitchord.data.Rescue.over(
+                        Http.client.newBuilder().addInterceptor(com.music.bitchord.data.sources.addon.SongOpening.interceptor).build(),
+                    ),
+                ),
                 STREAM_CHUNK_BYTES,
             ),
             resolveStream,

@@ -325,12 +325,36 @@ class AddonClient(rawBaseUrl: String) {
         // failed Atmos attempt from being answered with the same mix again.
         val atmos = atmosHint(tier == TIER_ATMOS)
         val params = settingsFor(tier, atmos = atmos)
+        // Read here: the call below runs in a scope of its own.
+        val starting = SongOpening.starting()
         return streams.get(
             key = keyOf(trackId, params.toString()),
             describe = { "▶ addon stream(${redact(baseUrl)}) id=$trackId tier=$tier" },
         ) {
-            fetch<AddonStream>(endpoint(listOf("stream", trackId), params))
+            (if (starting) opened(trackId, params) else null) ?: fetch<AddonStream>(endpoint(listOf("stream", trackId), params))
         }
+    }
+
+    /**
+     * The address together with the song itself, already on its way: see [SongOpening].
+     * Null whenever it is not just that; `/stream` is asked then and says what is wrong.
+     */
+    private suspend fun opened(trackId: String, params: Map<String, String>): Result<AddonStream>? {
+        val url = endpoint(listOf("open", trackId), params)
+        val host = url.toHttpUrlOrNull()?.host ?: return null
+        if (!SongOpening.asks(host)) return null
+        val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+        val response = SongOpening.begin(opener.newCall(request)) ?: return null
+        val stream = SongOpening.stated(response)?.takeIf { response.code == 200 }
+            ?.let { runCatching { json.decodeFromString<AddonStream>(it) }.getOrNull() }
+            ?.takeIf { it.url.isNotBlank() }
+        if (stream == null) {
+            if (response.code == 404 || response.isSuccessful) SongOpening.knowsNot(host)
+            response.close()
+            return null
+        }
+        SongOpening.hold(stream.url, response)
+        return Result.success(stream)
     }
 
     // ── Settings passthrough ──────────────────────────────────────────────
@@ -739,6 +763,9 @@ class AddonClient(rawBaseUrl: String) {
                 .build()
                 .let { com.music.bitchord.data.Rescue.over(it) }
         }
+
+        /** Without that ceiling: what it opens is a song, read for as long as its first piece takes. */
+        private val opener: OkHttpClient by lazy { com.music.bitchord.data.Rescue.over(Http.client) }
     }
 }
 
