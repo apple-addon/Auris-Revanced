@@ -1988,21 +1988,23 @@ fun NowPlayingScreen(
     // whichever layout is on screen — they are overlays over the player, not
     // part of either shape of it.
     val playerOverlays: @Composable () -> Unit = {
-        PlayerOverlays(
-            overlays = overlays,
-            hazeState = playerHaze,
-            song = song,
-            isPlaying = isPlaying,
-            accountName = accountName,
-            onListenTogether = onListenTogether,
-            lyricsSource = lyricsSource,
-            lyricsProviderStates = lyricsProviderStates,
-            onSelectLyricsProvider = onSelectLyricsProvider,
-            lyricsOffsetOpen = lyricsOffsetOpen,
-            onDismissLyricsOffset = onDismissLyricsOffset,
-            onAddToQueue = onAddToQueue,
-            onPlayNext = onPlayNext,
-        )
+        ReadingDirection {
+            PlayerOverlays(
+                overlays = overlays,
+                hazeState = playerHaze,
+                song = song,
+                isPlaying = isPlaying,
+                accountName = accountName,
+                onListenTogether = onListenTogether,
+                lyricsSource = lyricsSource,
+                lyricsProviderStates = lyricsProviderStates,
+                onSelectLyricsProvider = onSelectLyricsProvider,
+                lyricsOffsetOpen = lyricsOffsetOpen,
+                onDismissLyricsOffset = onDismissLyricsOffset,
+                onAddToQueue = onAddToQueue,
+                onPlayNext = onPlayNext,
+            )
+        }
     }
 
     // A landscape window — a tablet, or a phone on its side — takes an entirely
@@ -3316,42 +3318,46 @@ fun NowPlayingScreen(
                     (panels.queueDragging || (panels.queueOpen && collapse.queueShowing && collapse.done))
                 val panelFades = rememberPanelFades(lyricsPanelVisible, queuePanelVisible)
                 if (lyricsPanelVisible || playerPrewarmStage >= 2) {
-                    PortraitLyricsPane(
-                        visible = lyricsPanelVisible,
-                        fade = panelFades.lyrics,
-                        panels = panels,
-                        lyrics = lyrics,
-                        lyricsTranslation = lyricsTranslation,
-                        song = song,
-                        lyricsPlayhead = lyricsPlayhead,
-                        lyricsUnavailable = lyricsUnavailable,
-                        isPlaying = isPlaying,
-                        position = position,
-                        onSeekToLine = seekToLyric,
-                        canPick = lyricsShareEnabled,
-                        lyricPicker = lyricPicker,
-                    )
+                    ReadingDirection {
+                        PortraitLyricsPane(
+                            visible = lyricsPanelVisible,
+                            fade = panelFades.lyrics,
+                            panels = panels,
+                            lyrics = lyrics,
+                            lyricsTranslation = lyricsTranslation,
+                            song = song,
+                            lyricsPlayhead = lyricsPlayhead,
+                            lyricsUnavailable = lyricsUnavailable,
+                            isPlaying = isPlaying,
+                            position = position,
+                            onSeekToLine = seekToLyric,
+                            canPick = lyricsShareEnabled,
+                            lyricPicker = lyricPicker,
+                        )
+                    }
                 }
 
                 if (queuePanelVisible || playerPrewarmStage >= 3) {
-                    PortraitQueuePane(
-                        visible = queuePanelVisible,
-                        fade = panelFades.queue,
-                        panels = panels,
-                        queue = queue,
-                        queueIndex = queueIndex,
-                        autoplayEnabled = autoplayEnabled,
-                        controlsLocked = controlsLocked,
-                        onJumpTo = onJumpTo,
-                        onPlayHistory = onPlayHistory,
-                        onRemoveFromQueue = onRemoveFromQueue,
-                        onMoveInQueue = onMoveInQueue,
-                        onClearQueue = onClearQueue,
-                        onQueueDragActiveChange = onQueueDragActiveChange,
-                        onOpenSearch = openQueueSearch,
-                        modes = queueModes,
-                        isPlaying = isPlaying,
-                    )
+                    ReadingDirection {
+                        PortraitQueuePane(
+                            visible = queuePanelVisible,
+                            fade = panelFades.queue,
+                            panels = panels,
+                            queue = queue,
+                            queueIndex = queueIndex,
+                            autoplayEnabled = autoplayEnabled,
+                            controlsLocked = controlsLocked,
+                            onJumpTo = onJumpTo,
+                            onPlayHistory = onPlayHistory,
+                            onRemoveFromQueue = onRemoveFromQueue,
+                            onMoveInQueue = onMoveInQueue,
+                            onClearQueue = onClearQueue,
+                            onQueueDragActiveChange = onQueueDragActiveChange,
+                            onOpenSearch = openQueueSearch,
+                            modes = queueModes,
+                            isPlaying = isPlaying,
+                        )
+                    }
                 }
             }
 

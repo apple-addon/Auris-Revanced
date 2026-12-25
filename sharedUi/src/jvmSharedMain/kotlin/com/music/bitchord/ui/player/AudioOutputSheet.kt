@@ -114,7 +114,9 @@ internal fun AudioOutputSheet(
         }
 
         Spacer(Modifier.height(10.dp))
-        VolumeRow(routeKey = outputs)
+        PlaybackDirection {
+            VolumeRow(routeKey = outputs)
+        }
 
         Spacer(Modifier.height(6.dp))
         // Where the sound goes, how loud, and what it goes through. The sound

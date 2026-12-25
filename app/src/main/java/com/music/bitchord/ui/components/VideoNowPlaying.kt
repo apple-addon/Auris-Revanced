@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.player.PlaybackDirection
 import androidx.compose.ui.res.stringResource
 import com.music.bitchord.R
 import com.music.bitchord.ui.uiText
@@ -252,43 +253,47 @@ private fun VideoPlayerPage(session: VideoSession.Active) {
                 )
             }
         }
-        VideoScrubber(
-            player = player,
-            clock = clock,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .offset(y = h * 0.672f)
-                .fillMaxWidth()
-                .padding(horizontal = side),
-        )
-        Row(
-            Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = h * 0.81f - 36.dp)
-                .fillMaxWidth()
-                .padding(horizontal = side),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SeekTenButton(forward = false, size = 72, background = Color.Transparent, iconFraction = 0.62f) {
-                player.seekStep(-1)
-            }
-            Box(
+        PlaybackDirection {
+            VideoScrubber(
+                player = player,
+                clock = clock,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .offset(y = h * 0.672f)
+                    .fillMaxWidth()
+                    .padding(horizontal = side),
+            )
+        }
+        PlaybackDirection {
+            Row(
                 Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .clickable { player.togglePlay() },
-                contentAlignment = Alignment.Center,
+                    .align(Alignment.TopCenter)
+                    .offset(y = h * 0.81f - 36.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = side),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    if (clock.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = stringResource(if (clock.playing) R.string.pause else R.string.play),
-                    tint = Color.White,
-                    modifier = Modifier.size(56.dp),
-                )
-            }
-            SeekTenButton(forward = true, size = 72, background = Color.Transparent, iconFraction = 0.62f) {
-                player.seekStep(1)
+                SeekTenButton(forward = false, size = 72, background = Color.Transparent, iconFraction = 0.62f) {
+                    player.seekStep(-1)
+                }
+                Box(
+                    Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .clickable { player.togglePlay() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (clock.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = stringResource(if (clock.playing) R.string.pause else R.string.play),
+                        tint = Color.White,
+                        modifier = Modifier.size(56.dp),
+                    )
+                }
+                SeekTenButton(forward = true, size = 72, background = Color.Transparent, iconFraction = 0.62f) {
+                    player.seekStep(1)
+                }
             }
         }
     }

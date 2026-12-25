@@ -1,5 +1,25 @@
 package com.music.bitchord.lab
 
+import com.music.bitchord.ui.player.PlaybackDirection
+import com.music.bitchord.ui.screens.JoinPartySheet
+import com.music.bitchord.ui.screens.InviteSheet
+import com.music.bitchord.ui.screens.CreatePartySheet
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.remember
+import com.music.bitchord.data.lyrics.LyricLine
+import com.music.bitchord.playback.PlaybackPosition
+import com.music.bitchord.ui.player.NowPlayingScreen
+import com.music.bitchord.ui.replay.ReplayState
+import com.music.bitchord.ui.replay.ReplayScreen
+import com.music.bitchord.data.stats.ReplaySummary
+import com.music.bitchord.data.stats.ReplayPeriod
+import com.music.bitchord.data.stats.RankedSong
+import com.music.bitchord.data.stats.RankedEntry
+import com.music.bitchord.ui.components.AppleCreditsSheet
+import com.music.bitchord.data.apple.AppleCreditsResponse
+import com.music.bitchord.data.apple.AppleCreditSection
+import com.music.bitchord.data.apple.AppleCreditArtist
 import com.music.bitchord.ui.screens.SearchScreen
 import com.music.bitchord.ui.screens.AppleTvPlusScreen
 import com.music.bitchord.ui.screens.ApplePeopleScreen
@@ -182,6 +202,32 @@ class ScreenLab {
         "local_album" to { Album(DetailPage("local:1", "Starboy", "The Weeknd", null, UiState.Success(songs), BrowseType.ALBUM, description = "A heist takes 12 months to plan.")) },
         "playlist_empty" to { Album(DetailPage(AppleSources.PAGE_PREFIX + "p.1", "Road trip", "You", null, UiState.Success(emptyList()), BrowseType.PLAYLIST)) },
         "settings" to { Settings(null) },
+        "player" to { Player() },
+        "player_live" to { Player(songs[0].copy(title = "Apple Music Chill", artist = "Apple Music", liveStreamUrl = "https://example.org/live.m3u8", radioKind = "live")) },
+        "player_urdu" to { Player(songs[1].copy(title = "\u062a\u0645 \u06c1\u06cc \u06c1\u0648 \u0627\u0628 \u062a\u0645 \u06c1\u06cc \u06c1\u0648 \u0632\u0646\u062f\u06af\u06cc \u0627\u0628 \u062a\u0645 \u06c1\u06cc \u06c1\u0648", artist = "\u0627\u0631\u06cc\u062c\u06cc\u062a \u0633\u0646\u06af\u06be")) },
+        "player_lyrics" to { Player() },
+        "player_queue" to { Player() },
+        "player_land" to { Player() },
+        "player_lyrics_land" to { Player() },
+        "player_queue_land" to { Player() },
+        "credits" to {
+            Sheet {
+                AppleCreditsSheet(
+                    state = UiState.Success(
+                        AppleCreditsResponse("1", listOf(
+                            AppleCreditSection("performer", "Performing Artists", listOf(AppleCreditArtist("The Weeknd", listOf("Performer", "Lead Vocals")), AppleCreditArtist("Daft Punk", listOf("Performer")))),
+                            AppleCreditSection("production", "Production & Engineering", listOf(AppleCreditArtist("Doc McKinney", listOf("Producer", "Programming")))),
+                        )),
+                    ),
+                    onDismiss = {},
+                )
+            }
+        },
+        "replay" to { Replay(summary) },
+        "replay_empty" to { Replay(null) },
+        "party_create" to { Sheet { CreatePartySheet(null, "Listener", {}, 8, {}, false, true, null, {}) } },
+        "party_join" to { Sheet { JoinPartySheet("ABC", {}, false, true, "Could not reach the party server.", {}) } },
+        "party_invite" to { Sheet { InviteSheet("AB12CD", "https://alac.in/jam/AB12CD", {}, {}) } },
         "home" to { AppleHomeScreen(state = UiState.Success(shelves), listState = rememberLazyListState(), currentSong = songs[0], isPlaying = true, onItemClick = { _, _ -> }, onRetry = {}, contentPadding = PaddingValues(top = 60.dp)) },
         "home_failed" to { AppleHomeScreen(state = UiState.Error("No internet connection"), listState = rememberLazyListState(), currentSong = null, isPlaying = false, onItemClick = { _, _ -> }, onRetry = {}, contentPadding = PaddingValues(top = 60.dp)) },
         "charts" to { AppleChartsScreen(state = UiState.Success(songs), sections = shelves.takeLast(1), listState = rememberLazyListState(), contentPadding = PaddingValues(top = 60.dp), currentSong = songs[0], isPlaying = true, onSongClick = { _, _ -> }, onItemClick = {}, onRetry = {}) },
@@ -214,6 +260,36 @@ class ScreenLab {
     private val shelves = listOf("Top Picks for You", "Recently Played", "New Releases for You", "Stations for You").map { title ->
         HomeShelf(title, cards.map { ShelfItem(title = it.title, subtitle = it.subtitle, thumbnailUrl = null, videoId = null, browseId = it.browseId) })
     }
+
+    private val summary = ReplaySummary(
+        period = ReplayPeriod.entries.first(), label = "December", totalMs = 7_260_000, totalPlays = 42,
+        songs = songs.mapIndexed { i, s -> RankedSong(s, 3_600_000L / (i + 1), 12 / (i + 1)) },
+        artists = listOf(RankedEntry("The Weeknd", null, null, null, 3_600_000, 12), RankedEntry("Arijit Singh", null, null, null, 1_200_000, 4)),
+        albums = listOf(RankedEntry("Starboy", "The Weeknd", null, null, 3_600_000, 12)),
+        hourOfDay = List(24) { if (it in 18..22) 1_200_000L else 60_000L }, busiestDay = "2026-12-24", busiestDayMs = 3_600_000,
+        distinctSongs = 12, distinctArtists = 5, distinctAlbums = 4, since = "2026-12-01",
+    )
+
+    @Composable
+    private fun Replay(summary: ReplaySummary?) = ReplayScreen(
+        state = ReplayState(period = ReplayPeriod.entries.first(), summary = summary, loading = false, memberSince = "11/26"), holder = "A Listener",
+        onPeriodChange = {}, onOpenStory = {}, onPlaySong = {}, onOpenArtist = { _, _ -> }, onOpenAlbum = { _, _, _, _ -> }, onShare = {}, contentPadding = PaddingValues(top = 60.dp),
+    )
+
+    @Composable
+    private fun Player(song: Song = songs[1]) = PlaybackDirection { TestPlayer(song) }
+
+    @Composable
+    private fun TestPlayer(song: Song) = NowPlayingScreen(
+        song = song, isPlaying = true, isLoading = false, position = remember { PlaybackPosition() }, durationMs = 185_000, audioVersionSwitching = false,
+        qualityUpgraded = false, queue = songs, queueIndex = 1, hasPrevious = true, hasNext = true, repeatMode = 0, shuffleEnabled = false, autoplayEnabled = true,
+        signedIn = true, accountName = "Listener", likeStatus = LikeStatus.INDIFFERENT, onToggleLike = {}, onPlayPause = {}, onNext = {}, onPrevious = {}, onBlockedControl = {},
+        onSeek = {}, onSeekFraction = {}, onToggleShuffle = {}, onCycleRepeat = {}, onToggleAutoplay = {}, onJumpTo = {}, onRemoveFromQueue = {}, onMoveInQueue = { _, _ -> },
+        onClearQueue = {}, onOpenMenu = {}, onOpenAlbum = {}, onOpenArtist = { _, _ -> }, onOpenPlaybackSource = {}, onListenTogether = {},
+        lyrics = listOf(LyricLine(0, "Tum hi ho, ab tum hi ho"), LyricLine(4_000, "Zindagi ab tum hi ho"), LyricLine(8_000, "\u0924\u0941\u092e \u0939\u0940 \u0939\u094b")),
+        lyricsSource = null, lyricsProviderStates = emptyMap(), onSelectLyricsProvider = {}, lyricsUnavailable = false, lyricsOffsetOpen = false, onDismissLyricsOffset = {},
+        windowWidth = LocalConfiguration.current.screenWidthDp.dp, windowHeight = LocalConfiguration.current.screenHeightDp.dp,
+    )
 
     @Composable
     private fun Search(query: String, results: UiState<List<SearchResult>>?) = SearchScreen(
@@ -265,7 +341,10 @@ class ScreenLab {
         for (look in looks) for ((name, page) in all) {
             if (only.isNotEmpty() && only.none { name == it || (it.endsWith("*") && name.startsWith(it.dropLast(1))) }) continue
             runCatching {
-                RuntimeEnvironment.setQualifiers(look.qualifiers.format(if (name in LONG || name.startsWith("set_")) "h1900dp" else "h850dp"))
+                val upright = look.qualifiers.format(if (name in LONG || name.startsWith("set_")) "h1900dp" else "h850dp")
+                RuntimeEnvironment.setQualifiers(
+                    if (name.endsWith("_land")) upright.replace(Regex("w\\d+dp-h\\d+dp"), "w850dp-h400dp-land") else upright,
+                )
                 RuntimeEnvironment.setFontScale(look.font)
                 // The shared part asks Java for the language, not Android.
                 java.util.Locale.setDefault(java.util.Locale.forLanguageTag(look.qualifiers.take(2)))
@@ -275,6 +354,11 @@ class ScreenLab {
                     BitChordTheme { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { page() } }
                 }
                 repeat(8) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(120)) }
+                TAPS[name]?.let { labels ->
+                    val hit = tap(activity.window.decorView, labels)
+                    if (!hit) failed += "$name ${look.name}: nothing called ${labels.first()}"
+                    repeat(6) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(120)) }
+                }
                 // Everything has arrived: a page that still works now does so for as long as it is open.
                 val from = System.nanoTime()
                 shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(480))
@@ -303,10 +387,32 @@ class ScreenLab {
         return own + ((view as? ViewGroup)?.children?.flatMap { texts(it).asSequence() }?.toList().orEmpty())
     }
 
+    /** Presses the first thing on the page that is named one of [labels]. */
+    private fun tap(view: View, labels: List<String>): Boolean {
+        (view as? RootForTest)?.semanticsOwner?.unmergedRootSemanticsNode?.let { root ->
+            generateSequence(listOf(root)) { level -> level.flatMap { it.children }.takeIf { it.isNotEmpty() } }.flatten().forEach { node ->
+                val named = node.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() } + node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text }
+                if (named.none { it in labels }) return@forEach
+                generateSequence(node) { it.parent }.take(4).forEach { up ->
+                    if (SemanticsActions.OnClick in up.config) { up.config[SemanticsActions.OnClick].action?.invoke(); return true }
+                }
+            }
+        }
+        return (view as? ViewGroup)?.children?.any { tap(it, labels) } == true
+    }
+
     private companion object {
+        /** What is pressed on a page before it is drawn, in the app's three languages. */
+        val TAPS = mapOf(
+            "player_lyrics" to listOf("Lyrics", "बोल", "بول"),
+            "player_lyrics_land" to listOf("Lyrics", "बोल", "بول"),
+            "player_queue" to listOf("Up next", "आगे बजेगा", "آگے آنے والے"),
+            "player_queue_land" to listOf("Up next", "आगे बजेगा", "آگے آنے والے"),
+        )
+
         /** Two Latin words in a row, or one long one: a name such as "Apple Music" still has to be told apart by eye. */
         val ENGLISH = Regex("[A-Za-z]{3,}")
 
-        val LONG = setOf("help", "sound", "sources", "plans")
+        val LONG = setOf("help", "sound", "sources", "plans", "replay")
     }
 }

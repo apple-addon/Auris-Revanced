@@ -120,7 +120,7 @@ private fun CreditArtistRow(artist: AppleCreditArtist) {
             Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(22.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         ) {
             AsyncImage(
                 model = artist.artworkURL,

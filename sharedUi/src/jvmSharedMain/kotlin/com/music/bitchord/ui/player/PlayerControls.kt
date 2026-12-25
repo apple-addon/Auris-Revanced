@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.geometry.Rect
@@ -1853,94 +1856,100 @@ internal fun MarqueeText(
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
     val textAlign = if (rtl) TextAlign.End else TextAlign.Start
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (rtl) Arrangement.End else Arrangement.Start,
-    ) {
-        if (trailing != null && rtl) {
-            trailing()
-            Spacer(Modifier.width(6.dp))
-        }
-        if (!enabled) {
-            Text(
-                text = text,
-                style = style,
-                color = color,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = textAlign,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+    // The line runs as its own script does, whatever the app's: in the Urdu app
+    // an English title showed its end and moved the wrong way, and so did an
+    // Urdu title in the English one. Only the side it stands on is the page's.
+    val page = LocalLayoutDirection.current
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            modifier = modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (rtl || page == LayoutDirection.Rtl) Arrangement.End else Arrangement.Start,
+        ) {
+            if (trailing != null && rtl) {
+                trailing()
+                Spacer(Modifier.width(6.dp))
+            }
+            if (!enabled) {
+                Text(
+                    text = text,
+                    style = style,
+                    color = color,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = textAlign,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (trailing != null && !rtl) {
+                    Spacer(Modifier.width(6.dp))
+                    trailing()
+                }
+                return@Row
+            }
+            BoxWithConstraints(
+                modifier = Modifier.weight(1f, fill = false).clipToBounds(),
+                contentAlignment = if (rtl) Alignment.TopEnd else Alignment.TopStart,
+            ) {
+                val maxWidthPx = constraints.maxWidth
+                val layout = remember(text, style, maxWidthPx) {
+                    textMeasurer.measure(text = text, style = style, maxLines = 1, softWrap = false)
+                }
+                val overflowing = layout.size.width > maxWidthPx
+                LaunchedEffect(overflowing) { onOverflowChange(overflowing) }
+
+                // One whole copy plus the gap behind it: that is the distance at
+                // which the second copy is sitting exactly where the first was.
+                val travelPx = if (overflowing) {
+                    layout.size.width + with(density) { MARQUEE_GAP.roundToPx() }
+                } else {
+                    0
+                }
+
+                val offsetX = remember { Animatable(0f) }
+                val motionEnabled = rememberDecorativeMotionEnabled()
+                var previousText by remember { mutableStateOf(text) }
+                var previousTravel by remember { mutableStateOf(travelPx) }
+                LaunchedEffect(text, travelPx, startDelayMillis, motionEnabled) {
+                    if (previousText != text || previousTravel != travelPx) {
+                        previousText = text
+                        previousTravel = travelPx
+                        offsetX.snapTo(0f)
+                    }
+                    if (!motionEnabled || travelPx <= 0) return@LaunchedEffect
+                    val pxPerMs = with(density) { MARQUEE_DP_PER_SEC.dp.toPx() } / 1000f
+                    val scrollMs = (travelPx / pxPerMs).roundToInt().coerceAtLeast(400)
+                    delay(startDelayMillis)
+                    while (true) {
+                        offsetX.animateTo(if (rtl) travelPx.toFloat() else -travelPx.toFloat(), tween(scrollMs, easing = LinearEasing))
+                        // Invisible: the trailing copy has arrived at the leading
+                        // one's starting mark, so the line is already back where
+                        // this puts it.
+                        offsetX.snapTo(0f)
+                        delay(MARQUEE_REST_MS)
+                    }
+                }
+
+                Row(
+                    // Measured unbounded so the copies actually lay out at their
+                    // full width, wider than the clipped box around them — bounded,
+                    // the text is truncated during its own measurement and sliding
+                    // it sideways just moves an already-cut string.
+                    modifier = Modifier
+                        .wrapContentWidth(align = if (rtl) Alignment.End else Alignment.Start, unbounded = true)
+                        .offset { IntOffset(offsetX.value.roundToInt(), 0) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MarqueeLine(text = text, style = style, color = color, rtl = rtl)
+                if (overflowing) {
+                    Spacer(Modifier.width(MARQUEE_GAP))
+                    MarqueeLine(text = text, style = style, color = color, rtl = rtl)
+                    }
+                }
+            }
             if (trailing != null && !rtl) {
                 Spacer(Modifier.width(6.dp))
                 trailing()
             }
-            return@Row
-        }
-        BoxWithConstraints(
-            modifier = Modifier.weight(1f, fill = false).clipToBounds(),
-            contentAlignment = if (rtl) Alignment.TopEnd else Alignment.TopStart,
-        ) {
-            val maxWidthPx = constraints.maxWidth
-            val layout = remember(text, style, maxWidthPx) {
-                textMeasurer.measure(text = text, style = style, maxLines = 1, softWrap = false)
-            }
-            val overflowing = layout.size.width > maxWidthPx
-            LaunchedEffect(overflowing) { onOverflowChange(overflowing) }
-
-            // One whole copy plus the gap behind it: that is the distance at
-            // which the second copy is sitting exactly where the first was.
-            val travelPx = if (overflowing) {
-                layout.size.width + with(density) { MARQUEE_GAP.roundToPx() }
-            } else {
-                0
-            }
-
-            val offsetX = remember { Animatable(0f) }
-            val motionEnabled = rememberDecorativeMotionEnabled()
-            var previousText by remember { mutableStateOf(text) }
-            var previousTravel by remember { mutableStateOf(travelPx) }
-            LaunchedEffect(text, travelPx, startDelayMillis, motionEnabled) {
-                if (previousText != text || previousTravel != travelPx) {
-                    previousText = text
-                    previousTravel = travelPx
-                    offsetX.snapTo(0f)
-                }
-                if (!motionEnabled || travelPx <= 0) return@LaunchedEffect
-                val pxPerMs = with(density) { MARQUEE_DP_PER_SEC.dp.toPx() } / 1000f
-                val scrollMs = (travelPx / pxPerMs).roundToInt().coerceAtLeast(400)
-                delay(startDelayMillis)
-                while (true) {
-                    offsetX.animateTo(-travelPx.toFloat(), tween(scrollMs, easing = LinearEasing))
-                    // Invisible: the trailing copy has arrived at the leading
-                    // one's starting mark, so the line is already back where
-                    // this puts it.
-                    offsetX.snapTo(0f)
-                    delay(MARQUEE_REST_MS)
-                }
-            }
-
-            Row(
-                // Measured unbounded so the copies actually lay out at their
-                // full width, wider than the clipped box around them — bounded,
-                // the text is truncated during its own measurement and sliding
-                // it sideways just moves an already-cut string.
-                modifier = Modifier
-                    .wrapContentWidth(align = if (rtl) Alignment.End else Alignment.Start, unbounded = true)
-                    .offset { IntOffset(offsetX.value.roundToInt(), 0) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MarqueeLine(text = text, style = style, color = color, rtl = rtl)
-            if (overflowing) {
-                Spacer(Modifier.width(MARQUEE_GAP))
-                MarqueeLine(text = text, style = style, color = color, rtl = rtl)
-                }
-            }
-        }
-        if (trailing != null && !rtl) {
-            Spacer(Modifier.width(6.dp))
-            trailing()
         }
     }
 }
@@ -2004,83 +2013,96 @@ internal fun ArtistCreditsMarquee(
     val textMeasurer = rememberTextMeasurer()
     val segments = remember(text, credits) { creditSegments(text, credits) }
 
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (rtl) Arrangement.End else Arrangement.Start) {
-        if (!enabled) {
-            // Standing still, so a line too long for its room fades out at its
-            // end instead of stopping in the middle of a letter.
-            val full = remember(text, style) {
-                textMeasurer.measure(text = text, style = style, maxLines = 1, softWrap = false).size.width
-            }
-            Box(
-                Modifier
-                    .weight(1f, fill = false)
-                    .clipToBounds()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        if (full > size.width + 1f) {
-                            val fade = STILL_CREDITS_FADE.toPx().coerceAtMost(size.width / 2)
-                            val ends = if (rtl) listOf(Color.Transparent, Color.Black) else listOf(Color.Black, Color.Transparent)
-                            val from = if (rtl) 0f else size.width - fade
-                            drawRect(Brush.horizontalGradient(ends, startX = from, endX = from + fade), blendMode = BlendMode.DstIn)
-                        }
-                    },
-            ) {
-                CreditLine(segments = segments, style = style, color = color, onOpenArtist = onOpenArtist, rtl = rtl)
-            }
-            return@Row
-        }
-        BoxWithConstraints(
-            modifier = Modifier.weight(1f, fill = false).clipToBounds(),
-            contentAlignment = if (rtl) Alignment.TopEnd else Alignment.TopStart,
-        ) {
-            val maxWidthPx = constraints.maxWidth
-            // Measured as one string, exactly as the single-line version measured
-            // it, so the line starts crawling at the same moment and travels the
-            // same distance.
-            val layout = remember(text, style, maxWidthPx) {
-                textMeasurer.measure(text = text, style = style, maxLines = 1, softWrap = false)
-            }
-            val overflowing = layout.size.width > maxWidthPx
-            val travelPx = if (overflowing) {
-                layout.size.width + with(density) { MARQUEE_GAP.roundToPx() }
-            } else {
-                0
-            }
-
-            val offsetX = remember { Animatable(0f) }
-            val motionEnabled = rememberDecorativeMotionEnabled()
-            var previousText by remember { mutableStateOf(text) }
-            var previousTravel by remember { mutableStateOf(travelPx) }
-            LaunchedEffect(text, travelPx, startDelayMillis, motionEnabled) {
-                if (previousText != text || previousTravel != travelPx) {
-                    previousText = text
-                    previousTravel = travelPx
-                    offsetX.snapTo(0f)
+    // The line runs as its own script does, whatever the app's: in the Urdu app
+    // an English title showed its end and moved the wrong way, and so did an
+    // Urdu title in the English one. Only the side it stands on is the page's.
+    val page = LocalLayoutDirection.current
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (rtl || page == LayoutDirection.Rtl) Arrangement.End else Arrangement.Start) {
+            if (!enabled) {
+                // Standing still, so a line too long for its room fades out at its
+                // end instead of stopping in the middle of a letter.
+                val full = remember(text, style) {
+                    textMeasurer.measure(text = text, style = style, maxLines = 1, softWrap = false).size.width
                 }
-                if (!motionEnabled || travelPx <= 0) return@LaunchedEffect
-                val pxPerMs = with(density) { MARQUEE_DP_PER_SEC.dp.toPx() } / 1000f
-                val scrollMs = (travelPx / pxPerMs).roundToInt().coerceAtLeast(400)
-                delay(startDelayMillis)
-                while (true) {
-                    offsetX.animateTo(-travelPx.toFloat(), tween(scrollMs, easing = LinearEasing))
-                    // Invisible, for the reason the single-line version's is: the
-                    // trailing copy has arrived where the leading one started.
-                    offsetX.snapTo(0f)
-                    delay(MARQUEE_REST_MS)
+                Box(
+                    Modifier
+                        .weight(1f, fill = false)
+                        .clipToBounds()
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            if (full > size.width + 1f) {
+                                val fade = STILL_CREDITS_FADE.toPx().coerceAtMost(size.width / 2)
+                                val ends = if (rtl) listOf(Color.Transparent, Color.Black) else listOf(Color.Black, Color.Transparent)
+                                val from = if (rtl) 0f else size.width - fade
+                                drawRect(Brush.horizontalGradient(ends, startX = from, endX = from + fade), blendMode = BlendMode.DstIn)
+                            }
+                        },
+                ) {
+                    // Side by side, and as long as they are: in the box alone the
+                    // names of several artists lay on top of each other.
+                    Row(
+                        Modifier.wrapContentWidth(align = if (rtl) Alignment.End else Alignment.Start, unbounded = true),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CreditLine(segments = segments, style = style, color = color, onOpenArtist = onOpenArtist, rtl = rtl)
+                    }
                 }
+                return@Row
             }
-
-            Row(
-                modifier = Modifier
-                    .wrapContentWidth(align = if (rtl) Alignment.End else Alignment.Start, unbounded = true)
-                    .offset { IntOffset(offsetX.value.roundToInt(), 0) },
-                verticalAlignment = Alignment.CenterVertically,
+            BoxWithConstraints(
+                modifier = Modifier.weight(1f, fill = false).clipToBounds(),
+                contentAlignment = if (rtl) Alignment.TopEnd else Alignment.TopStart,
             ) {
-                CreditLine(segments = segments, style = style, color = color, onOpenArtist = onOpenArtist, rtl = rtl)
-            if (overflowing) {
-                Spacer(Modifier.width(MARQUEE_GAP))
-                CreditLine(segments = segments, style = style, color = color, onOpenArtist = onOpenArtist, rtl = rtl)
+                val maxWidthPx = constraints.maxWidth
+                // Measured as one string, exactly as the single-line version measured
+                // it, so the line starts crawling at the same moment and travels the
+                // same distance.
+                val layout = remember(text, style, maxWidthPx) {
+                    textMeasurer.measure(text = text, style = style, maxLines = 1, softWrap = false)
+                }
+                val overflowing = layout.size.width > maxWidthPx
+                val travelPx = if (overflowing) {
+                    layout.size.width + with(density) { MARQUEE_GAP.roundToPx() }
+                } else {
+                    0
+                }
+
+                val offsetX = remember { Animatable(0f) }
+                val motionEnabled = rememberDecorativeMotionEnabled()
+                var previousText by remember { mutableStateOf(text) }
+                var previousTravel by remember { mutableStateOf(travelPx) }
+                LaunchedEffect(text, travelPx, startDelayMillis, motionEnabled) {
+                    if (previousText != text || previousTravel != travelPx) {
+                        previousText = text
+                        previousTravel = travelPx
+                        offsetX.snapTo(0f)
+                    }
+                    if (!motionEnabled || travelPx <= 0) return@LaunchedEffect
+                    val pxPerMs = with(density) { MARQUEE_DP_PER_SEC.dp.toPx() } / 1000f
+                    val scrollMs = (travelPx / pxPerMs).roundToInt().coerceAtLeast(400)
+                    delay(startDelayMillis)
+                    while (true) {
+                        offsetX.animateTo(if (rtl) travelPx.toFloat() else -travelPx.toFloat(), tween(scrollMs, easing = LinearEasing))
+                        // Invisible, for the reason the single-line version's is: the
+                        // trailing copy has arrived where the leading one started.
+                        offsetX.snapTo(0f)
+                        delay(MARQUEE_REST_MS)
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .wrapContentWidth(align = if (rtl) Alignment.End else Alignment.Start, unbounded = true)
+                        .offset { IntOffset(offsetX.value.roundToInt(), 0) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CreditLine(segments = segments, style = style, color = color, onOpenArtist = onOpenArtist, rtl = rtl)
+                if (overflowing) {
+                    Spacer(Modifier.width(MARQUEE_GAP))
+                    CreditLine(segments = segments, style = style, color = color, onOpenArtist = onOpenArtist, rtl = rtl)
+                    }
                 }
             }
         }
@@ -2102,8 +2124,21 @@ private fun CreditLine(
     color: Color,
     onOpenArtist: (browseId: String?, name: String) -> Unit,
     rtl: Boolean = false,
+) = CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+    Row(verticalAlignment = Alignment.CenterVertically) { CreditNames(segments, style, color, onOpenArtist, rtl) }
+}
+
+@Composable
+private fun CreditNames(
+    segments: List<CreditSegment>,
+    style: TextStyle,
+    color: Color,
+    onOpenArtist: (browseId: String?, name: String) -> Unit,
+    rtl: Boolean,
 ) {
     val textAlign = if (rtl) TextAlign.End else TextAlign.Start
+    // One line of text in pieces: they follow each other as its script reads,
+    // which in an Urdu app is still from left to right for "Vishal, Hansika".
     segments.forEach { segment ->
         val credit = segment.credit
         Text(

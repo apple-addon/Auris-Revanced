@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.player.PlaybackDirection
 import com.music.bitchord.ui.uiText
 import android.app.Activity
 import android.content.Context
@@ -613,65 +614,69 @@ fun AppleHlsVideoPlayer(
                 }
 
                 // Middle: back 10, play/pause, forward 10.
-                Row(
-                    Modifier.align(Alignment.Center),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(36.dp),
-                ) {
-                    SeekTenButton(forward = false, size = 54) { seekBy(-1, overlay = false); interaction++ }
-                    val ended = player.playbackState == Player.STATE_ENDED
-                    RoundButton(
-                        when { ended -> Icons.Rounded.Replay; playing -> Icons.Rounded.Pause; else -> Icons.Rounded.PlayArrow },
-                        if (playing) uiText("Pause") else uiText("Play"),
-                        size = 72,
+                PlaybackDirection {
+                    Row(
+                        Modifier.align(Alignment.Center),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(36.dp),
                     ) {
-                        when {
-                            ended -> { player.seekTo(0L); player.play() }
-                            player.isPlaying -> player.pause()
-                            else -> player.play()
+                        SeekTenButton(forward = false, size = 54) { seekBy(-1, overlay = false); interaction++ }
+                        val ended = player.playbackState == Player.STATE_ENDED
+                        RoundButton(
+                            when { ended -> Icons.Rounded.Replay; playing -> Icons.Rounded.Pause; else -> Icons.Rounded.PlayArrow },
+                            if (playing) uiText("Pause") else uiText("Play"),
+                            size = 72,
+                        ) {
+                            when {
+                                ended -> { player.seekTo(0L); player.play() }
+                                player.isPlaying -> player.pause()
+                                else -> player.play()
+                            }
+                            interaction++
                         }
-                        interaction++
+                        SeekTenButton(forward = true, size = 54) { seekBy(1, overlay = false); interaction++ }
                     }
-                    SeekTenButton(forward = true, size = 54) { seekBy(1, overlay = false); interaction++ }
                 }
 
                 // Bottom: seek bar, times, and the tools row.
                 Column(Modifier.fillMaxWidth().align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(videoTime(position), color = Color.White, fontSize = 12.sp)
-                        Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                            // What is buffered, under the slider's own track.
-                            Box(
-                                Modifier
-                                    .fillMaxWidth(if (duration > 0) (buffered.toFloat() / duration).coerceIn(0f, 1f) else 0f)
-                                    .height(4.dp)
-                                    .align(Alignment.CenterStart)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(Color.White.copy(alpha = 0.45f)),
-                            )
-                            Slider(
-                                value = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
-                                onValueChange = { f ->
-                                    scrubbing = true
-                                    if (duration > 0L) position = (f * duration).toLong()
-                                },
-                                onValueChangeFinished = {
-                                    if (duration > 0L) player.seekTo(position)
-                                    scrubbing = false
-                                    interaction++
-                                },
-                                colors = SliderDefaults.colors(
-                                    thumbColor = Color.White,
-                                    activeTrackColor = Color.White,
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.22f),
-                                ),
+                    PlaybackDirection {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(videoTime(position), color = Color.White, fontSize = 12.sp)
+                            Box(Modifier.weight(1f).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                                // What is buffered, under the slider's own track.
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth(if (duration > 0) (buffered.toFloat() / duration).coerceIn(0f, 1f) else 0f)
+                                        .height(4.dp)
+                                        .align(Alignment.CenterStart)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(Color.White.copy(alpha = 0.45f)),
+                                )
+                                Slider(
+                                    value = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
+                                    onValueChange = { f ->
+                                        scrubbing = true
+                                        if (duration > 0L) position = (f * duration).toLong()
+                                    },
+                                    onValueChangeFinished = {
+                                        if (duration > 0L) player.seekTo(position)
+                                        scrubbing = false
+                                        interaction++
+                                    },
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = Color.White,
+                                        activeTrackColor = Color.White,
+                                        inactiveTrackColor = Color.White.copy(alpha = 0.22f),
+                                    ),
+                                )
+                            }
+                            Text(
+                                if (duration > 0L) "-" + videoTime(duration - position) else "--:--",
+                                color = Color.White,
+                                fontSize = 12.sp,
                             )
                         }
-                        Text(
-                            if (duration > 0L) "-" + videoTime(duration - position) else "--:--",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                        )
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         ToolButton(Icons.Rounded.LockOpen, uiText("Lock")) {

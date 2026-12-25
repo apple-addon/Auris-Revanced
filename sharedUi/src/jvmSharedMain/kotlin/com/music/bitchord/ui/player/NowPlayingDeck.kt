@@ -172,21 +172,23 @@ internal fun PortraitControlDeck(
                         .padding(vertical = 4.dp),
                 )
             }
-            if (transportKind == TransportKind.LIVE) LiveStreamBar() else PlayerScrubber(
-                shown = shown,
-                durationMs = durationMs,
-                loading = versionSwitching,
-                mixing = mixing && !scrub.scrubbing,
-                onScrub = onScrub,
-                onScrubFinished = onScrubFinished,
-            ) {
-                PlaybackQualityLabel(
-                    song = song,
-                    isLoading = isLoading,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(horizontal = 8.dp),
-                )
+            PlaybackDirection {
+                if (transportKind == TransportKind.LIVE) LiveStreamBar() else PlayerScrubber(
+                    shown = shown,
+                    durationMs = durationMs,
+                    loading = versionSwitching,
+                    mixing = mixing && !scrub.scrubbing,
+                    onScrub = onScrub,
+                    onScrubFinished = onScrubFinished,
+                ) {
+                    PlaybackQualityLabel(
+                        song = song,
+                        isLoading = isLoading,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 8.dp),
+                    )
+                }
             }
 
             // The transport rides midway between the two blocks it separates:
@@ -208,18 +210,20 @@ internal fun PortraitControlDeck(
             val transportGaps = transportGaps(controlSpread, hideVolumeBar)
             Spacer(Modifier.height(transportGaps.first))
 
-            TransportRow(
-                isPlaying = isPlaying,
-                isLoading = isLoading || audioVersionSwitching,
-                previousEnabled = previousEnabled,
-                nextEnabled = nextEnabled,
-                onPrevious = onPrevious,
-                onPlayPause = onPlayPause,
-                onNext = onNext,
-                smoothness = transportSmoothness,
-                kind = transportKind,
-                skipSeconds = skipSeconds,
-            )
+            PlaybackDirection {
+                TransportRow(
+                    isPlaying = isPlaying,
+                    isLoading = isLoading || audioVersionSwitching,
+                    previousEnabled = previousEnabled,
+                    nextEnabled = nextEnabled,
+                    onPrevious = onPrevious,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    smoothness = transportSmoothness,
+                    kind = transportKind,
+                    skipSeconds = skipSeconds,
+                )
+            }
 
             Spacer(Modifier.height(transportGaps.second))
 
@@ -228,11 +232,13 @@ internal fun PortraitControlDeck(
             // space instead of leaving the empty band a hidden bar used to sit
             // in — which read as a gap between the transport and the action row.
             if (!hideVolumeBar) {
-                VolumeRow(
-                    value = { volume.level.value },
-                    onValueChange = onVolumeChange,
-                    onValueChangeFinished = onVolumeChangeFinished,
-                )
+                PlaybackDirection {
+                    VolumeRow(
+                        value = { volume.level.value },
+                        onValueChange = onVolumeChange,
+                        onValueChangeFinished = onVolumeChangeFinished,
+                    )
+                }
             }
 
             // The volume slider already has 13dp below its drawn track.

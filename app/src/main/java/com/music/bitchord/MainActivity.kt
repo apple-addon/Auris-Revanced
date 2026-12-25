@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+import com.music.bitchord.ui.player.PlaybackDirection
 import com.music.bitchord.ui.appText
 import androidx.compose.ui.graphics.luminance
 import com.music.bitchord.ui.uiText
@@ -3285,330 +3286,332 @@ private fun BitChordApp(
                 controller?.switchRendition(if (wantsAtmos) "atmos" else "lossless")
             },
         ) {
-        NowPlayingScreen(
-            song = effectiveSong,
-            playedBy = playedBy,
-            colors = com.music.bitchord.ui.player.PlayerColorOverrides(
-                accent = playerAccentColor?.let { Color(it) },
-                seekbar = playerSeekbarColor?.let { Color(it) },
-                text = playerTextColor?.let { Color(it) },
-                lyrics = playerLyricsColor?.let { Color(it) },
-                lyricsButtons = playerLyricsButtonsColor?.let { Color(it) },
-                lyricsSource = playerLyricsSourceColor?.let { Color(it) },
-            ),
-            transportSmoothness = transportSmoothness,
-            accountName = account?.name,
-            windowWidth = windowWidth,
-            windowHeight = windowHeight,
-            onClose = dismissPlayer,
-            castConnected = castState.casting,
-            isPlaying = player.isPlaying,
-            isLoading = playPauseBusy,
-            position = player.position,
-            durationMs = player.durationMs,
-            audioVersionSwitching = versions.switchingAudioVersion,
-            qualityUpgraded = player.isQualityUpgraded,
-            onPlayPause = {
-                togglePlayPause()
-            },
-            onNext = { controller?.seekToNextMediaItem() },
-            onPrevious = { controller?.seekToPrevious() },
-            onBlockedControl = showHostOnlyNotice,
-            onSeekFraction = { fraction ->
-                controller?.let { player ->
-                    // Read at the moment of the seek, not from the
-                    // polled snapshot the screen draws with: a track
-                    // change updates the current item before it updates
-                    // the duration, so a fraction dropped seconds after
-                    // a transition would otherwise be scaled by the
-                    // previous song's length.
-                    //
-                    // The row's claimed runtime stands in when the player
-                    // has none — an addon stream with no stated length
-                    // leaves the timeline at C.TIME_UNSET, and scaling a
-                    // tap by "unknown" is why the scrubber stopped
-                    // responding on those sources. See
-                    // [com.music.bitchord.playback.claimedDurationMs].
-                    val duration = player.duration.takeIf { it > 0L }
-                        ?: player.currentMediaItem?.claimedDurationMs()
-                        ?: 0L
-                    if (duration > 0L) {
+        PlaybackDirection {
+            NowPlayingScreen(
+                song = effectiveSong,
+                playedBy = playedBy,
+                colors = com.music.bitchord.ui.player.PlayerColorOverrides(
+                    accent = playerAccentColor?.let { Color(it) },
+                    seekbar = playerSeekbarColor?.let { Color(it) },
+                    text = playerTextColor?.let { Color(it) },
+                    lyrics = playerLyricsColor?.let { Color(it) },
+                    lyricsButtons = playerLyricsButtonsColor?.let { Color(it) },
+                    lyricsSource = playerLyricsSourceColor?.let { Color(it) },
+                ),
+                transportSmoothness = transportSmoothness,
+                accountName = account?.name,
+                windowWidth = windowWidth,
+                windowHeight = windowHeight,
+                onClose = dismissPlayer,
+                castConnected = castState.casting,
+                isPlaying = player.isPlaying,
+                isLoading = playPauseBusy,
+                position = player.position,
+                durationMs = player.durationMs,
+                audioVersionSwitching = versions.switchingAudioVersion,
+                qualityUpgraded = player.isQualityUpgraded,
+                onPlayPause = {
+                    togglePlayPause()
+                },
+                onNext = { controller?.seekToNextMediaItem() },
+                onPrevious = { controller?.seekToPrevious() },
+                onBlockedControl = showHostOnlyNotice,
+                onSeekFraction = { fraction ->
+                    controller?.let { player ->
+                        // Read at the moment of the seek, not from the
+                        // polled snapshot the screen draws with: a track
+                        // change updates the current item before it updates
+                        // the duration, so a fraction dropped seconds after
+                        // a transition would otherwise be scaled by the
+                        // previous song's length.
+                        //
+                        // The row's claimed runtime stands in when the player
+                        // has none — an addon stream with no stated length
+                        // leaves the timeline at C.TIME_UNSET, and scaling a
+                        // tap by "unknown" is why the scrubber stopped
+                        // responding on those sources. See
+                        // [com.music.bitchord.playback.claimedDurationMs].
+                        val duration = player.duration.takeIf { it > 0L }
+                            ?: player.currentMediaItem?.claimedDurationMs()
+                            ?: 0L
+                        if (duration > 0L) {
+                            player.seekTo(
+                                (fraction * duration).toLong()
+                                    .coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L)),
+                            )
+                        }
+                    }
+                },
+                onSeek = { target ->
+                    controller?.let { player ->
+                        // Clamped here rather than at each caller because
+                        // not every caller can clamp. The scrubber's target
+                        // is a fraction of the duration and cannot overrun,
+                        // but a tapped lyric line seeks to a timestamp from
+                        // whichever transcription matched on title, artist
+                        // and duration — and a match against a slightly
+                        // longer master puts every line late, so a tap near
+                        // the end asks for a position past the end of this
+                        // stream. Media3 answers that by clamping to the
+                        // final millisecond, which ends the track and starts
+                        // the next one: tapping the last line of a song
+                        // skipped it.
+                        val duration = player.duration.takeIf { it > 0L }
+                            ?: player.currentMediaItem?.claimedDurationMs()
+                            ?: 0L
                         player.seekTo(
-                            (fraction * duration).toLong()
-                                .coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L)),
+                            if (duration > 0L) {
+                                target.coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L))
+                            } else {
+                                target.coerceAtLeast(0L)
+                            },
                         )
                     }
-                }
-            },
-            onSeek = { target ->
-                controller?.let { player ->
-                    // Clamped here rather than at each caller because
-                    // not every caller can clamp. The scrubber's target
-                    // is a fraction of the duration and cannot overrun,
-                    // but a tapped lyric line seeks to a timestamp from
-                    // whichever transcription matched on title, artist
-                    // and duration — and a match against a slightly
-                    // longer master puts every line late, so a tap near
-                    // the end asks for a position past the end of this
-                    // stream. Media3 answers that by clamping to the
-                    // final millisecond, which ends the track and starts
-                    // the next one: tapping the last line of a song
-                    // skipped it.
-                    val duration = player.duration.takeIf { it > 0L }
-                        ?: player.currentMediaItem?.claimedDurationMs()
-                        ?: 0L
-                    player.seekTo(
-                        if (duration > 0L) {
-                            target.coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L))
-                        } else {
-                            target.coerceAtLeast(0L)
-                        },
-                    )
-                }
-            },
-            queue = player.queue,
-            queueIndex = player.queueIndex,
-            hasPrevious = player.hasPrevious,
-            hasNext = player.hasNext,
-            repeatMode = player.repeatMode,
-            shuffleEnabled = shuffleEnabled,
-            autoplayEnabled = autoplayEnabled,
-            // The star always has somewhere to go: Apple's ratings through
-            // the addon, YouTube's with an account, and otherwise the
-            // device's own Favourite Songs — so it is always shown.
-            signedIn = true,
-            // The song a live station plays is liked as any song. An episode,
-            // or a station between songs, is starred into Library's Radio.
-            likeStatus = if (livePlaying != null) {
-                likeStatuses[livePlaying.videoId]
-                    ?: if (localPlaylists.hasFavourite(livePlaying.videoId)) LikeStatus.LIKE else LikeStatus.INDIFFERENT
-            } else if (song.radioKind != null) {
-                if (savedRadio.any { it.stationId == radioStationId(song) }) LikeStatus.LIKE else LikeStatus.INDIFFERENT
-            } else {
-                likeStatuses[song.videoId]
-                    ?: if (localPlaylists.hasFavourite(song.videoId)) LikeStatus.LIKE else LikeStatus.INDIFFERENT
-            },
-            onToggleLike = {
-                if (livePlaying != null) {
-                    viewModel.toggleLike(livePlaying)
+                },
+                queue = player.queue,
+                queueIndex = player.queueIndex,
+                hasPrevious = player.hasPrevious,
+                hasNext = player.hasNext,
+                repeatMode = player.repeatMode,
+                shuffleEnabled = shuffleEnabled,
+                autoplayEnabled = autoplayEnabled,
+                // The star always has somewhere to go: Apple's ratings through
+                // the addon, YouTube's with an account, and otherwise the
+                // device's own Favourite Songs — so it is always shown.
+                signedIn = true,
+                // The song a live station plays is liked as any song. An episode,
+                // or a station between songs, is starred into Library's Radio.
+                likeStatus = if (livePlaying != null) {
+                    likeStatuses[livePlaying.videoId]
+                        ?: if (localPlaylists.hasFavourite(livePlaying.videoId)) LikeStatus.LIKE else LikeStatus.INDIFFERENT
                 } else if (song.radioKind != null) {
-                    // The row as queued, not as shown: a live station's
-                    // screen carries the playing song's title and cover.
-                    val row = controller?.currentMediaItem
-                        ?.takeIf { it.mediaId == song.videoId }
-                        ?.toSong() ?: song
-                    val item = radioShelfItem(row)
-                    if (item != null) {
-                        val saved = AppSettings.toggleAppleSavedRadio(item)
-                        Toast.makeText(
-                            context,
-                            uiText(context, if (saved) "Added to Radio in your Library" else "Removed from Radio"),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    }
+                    if (savedRadio.any { it.stationId == radioStationId(song) }) LikeStatus.LIKE else LikeStatus.INDIFFERENT
                 } else {
-                    viewModel.toggleLike(song)
-                }
-            },
-            // The service owns both the queue and the Shuffle state. Keeping
-            // the toggle on that side prevents the UI from changing the icon
-            // before its asynchronous reorder command has actually landed.
-            onToggleShuffle = { controller?.toggleShuffle() },
-            onCycleRepeat = {
-                controller?.let {
-                    val next = when (it.repeatMode) {
-                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                        else -> Player.REPEAT_MODE_OFF
-                    }
-                    // Persist the new repeat mode so it survives app restarts.
-                    AppSettings.setRepeatMode(next)
-                    // Nothing else to do here: PlaybackService watches the
-                    // repeat mode itself and takes AutoPlay's tracks out of
-                    // the queue for the duration of repeat-all — and, unlike
-                    // this screen, is still around to put them back when the
-                    // loop ends.
-                    it.repeatMode = next
-                }
-            },
-            onToggleAutoplay = {
-                // PlaybackService owns the setting and queue extension so
-                // this path and the notification use exactly one loader.
-                controller?.toggleAutoplay()
-            },
-            onJumpTo = { index ->
-                controller?.let { c ->
-                    QueueCoordinator.jumpToQueueItem(c, index, player.queue)
-                }
-            },
-            onPlayHistory = { played ->
-                controller?.let { playFromHistory(it, played) }
-            },
-            onRemoveFromQueue = { controller?.removeMediaItem(it) },
-            onMoveInQueue = { from, to -> controller?.moveMediaItem(from, to) },
-            onQueueDragActiveChange = { active -> controller?.setQueueDragActive(active) },
-            // The queue's search asks for both of these by name, and both are
-            // the same edits the long-press menu makes — one way to add a song
-            // to the queue, wherever the listener asked from.
-            onAddToQueue = addToQueue,
-            onPlayNext = playNext,
-            // The enriched copy, not player.song — otherwise the menu
-            // hides the album and artist rows even once their browse
-            // ids have been resolved.
-            onOpenMenu = {
-                sheets.songMenu.fromPlayer = true
-                sheets.songMenu.origin = null
-                sheets.songMenu.song = livePlaying ?: song
-            },
-            // Where the three-dot button is, so the menu can hang off it
-            // rather than rise from the bottom of the screen.
-            onMenuAnchor = { sheets.playerMenuAnchor = it },
-            onOpenAlbum = { id ->
-                dismissPlayer()
-                viewModel.openDetail(
-                    id,
-                    song.albumName ?: song.title,
-                    song.artist,
-                    song.thumbnailUrl,
-                    BrowseType.ALBUM,
-                )
-            },
-            // A credit with a channel id opens that channel straight away.
-            // YouTube does not give one to every credited artist - on a two-artist
-            // track it linked only the first, and neither the byline nor the
-            // album header had the second - so the rest go by name, through a
-            // lookup that opens a page only when the answer is that name
-            // exactly. Otherwise nothing opens, which beats opening a stranger.
-            //
-            // No artwork: this track's cover isn't the artist's
-            // picture, and the page fills its own in once loaded.
-            onOpenArtist = { id, name ->
-                dismissPlayer()
-                if (id != null) {
-                    viewModel.openDetail(
-                        id,
-                        name,
-                        context.getString(R.string.artist),
-                        null,
-                        BrowseType.ARTIST,
-                    )
-                } else {
-                    scope.launch {
-                        val found = YtMusicRepository.findArtistPageId(name).getOrNull()
-                        if (found != null) {
-                            viewModel.openDetail(
-                                found,
-                                name,
-                                context.getString(R.string.artist),
-                                null,
-                                BrowseType.ARTIST,
-                            )
-                        } else {
+                    likeStatuses[song.videoId]
+                        ?: if (localPlaylists.hasFavourite(song.videoId)) LikeStatus.LIKE else LikeStatus.INDIFFERENT
+                },
+                onToggleLike = {
+                    if (livePlaying != null) {
+                        viewModel.toggleLike(livePlaying)
+                    } else if (song.radioKind != null) {
+                        // The row as queued, not as shown: a live station's
+                        // screen carries the playing song's title and cover.
+                        val row = controller?.currentMediaItem
+                            ?.takeIf { it.mediaId == song.videoId }
+                            ?.toSong() ?: song
+                        val item = radioShelfItem(row)
+                        if (item != null) {
+                            val saved = AppSettings.toggleAppleSavedRadio(item)
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.couldnt_find, name),
+                                uiText(context, if (saved) "Added to Radio in your Library" else "Removed from Radio"),
                                 Toast.LENGTH_SHORT,
                             ).show()
                         }
-                    }
-                }
-            },
-            onOpenPlaybackSource = openSource@{
-                val sourceType = effectiveSong.playbackSourceType ?: PlaybackSourceType.QUEUE
-                val sourceTitle = effectiveSong.playbackSource
-                    ?: effectiveSong.albumName
-                    ?: queueLabel
-                val sourceId = effectiveSong.playbackSourceId
-
-                // A context link is navigation, not another page stacked over
-                // Now Playing. Clear the current route before restoring it.
-                dismissPlayer()
-                viewModel.clearDetail()
-                nav.showSettings = false
-                nav.showAccounts = false
-                nav.showSources = false
-                nav.showListenTogether = false
-                nav.showReplay = false
-                nav.settingsSubScreen = null
-                sheets.showHistory = false
-                sheets.showFlow = false
-                sheets.showDiscord = false
-                sheets.libraryShowAll = null
-
-                when (sourceType) {
-                    PlaybackSourceType.BROWSE -> {
-                        val id = sourceId ?: return@openSource
-                        viewModel.closeMoodGenre()
-                        viewModel.openDetail(id, sourceTitle)
-                    }
-                    PlaybackSourceType.HOME -> {
-                        viewModel.closeMoodGenre()
-                        nav.selectedTab = TAB_HOME
-                    }
-                    PlaybackSourceType.SEARCH -> {
-                        viewModel.closeMoodGenre()
-                        nav.selectedTab = TAB_SEARCH
-                    }
-                    PlaybackSourceType.HISTORY -> sheets.showHistory = true
-                    PlaybackSourceType.REPLAY -> {
-                        nav.replayLandingPage = ReplayStoryPage.INTRO
-                        nav.showReplay = true
-                    }
-                    PlaybackSourceType.EXPLORE -> if (sourceId == com.music.bitchord.data.flow.FlowRules.FLOW_BROWSE_ID) {
-                        sheets.showFlow = true
                     } else {
-                        nav.selectedTab = TAB_RADIO
+                        viewModel.toggleLike(song)
                     }
-                    PlaybackSourceType.SHARED_LINK -> {
-                        val id = sourceId ?: return@openSource
-                        if (id.startsWith("apple:")) {
-                            // An Apple song's link: the album it is from.
-                            viewModel.closeMoodGenre()
-                            viewModel.openDetail(id, "")
-                            return@openSource
+                },
+                // The service owns both the queue and the Shuffle state. Keeping
+                // the toggle on that side prevents the UI from changing the icon
+                // before its asynchronous reorder command has actually landed.
+                onToggleShuffle = { controller?.toggleShuffle() },
+                onCycleRepeat = {
+                    controller?.let {
+                        val next = when (it.repeatMode) {
+                            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                            else -> Player.REPEAT_MODE_OFF
                         }
-                        if (SourceRegistry.parseTrackKey(id) != null) return@openSource
-                        context.startActivity(
-                            Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse("https://music.youtube.com/watch?v=$id"),
-                            ),
+                        // Persist the new repeat mode so it survives app restarts.
+                        AppSettings.setRepeatMode(next)
+                        // Nothing else to do here: PlaybackService watches the
+                        // repeat mode itself and takes AutoPlay's tracks out of
+                        // the queue for the duration of repeat-all — and, unlike
+                        // this screen, is still around to put them back when the
+                        // loop ends.
+                        it.repeatMode = next
+                    }
+                },
+                onToggleAutoplay = {
+                    // PlaybackService owns the setting and queue extension so
+                    // this path and the notification use exactly one loader.
+                    controller?.toggleAutoplay()
+                },
+                onJumpTo = { index ->
+                    controller?.let { c ->
+                        QueueCoordinator.jumpToQueueItem(c, index, player.queue)
+                    }
+                },
+                onPlayHistory = { played ->
+                    controller?.let { playFromHistory(it, played) }
+                },
+                onRemoveFromQueue = { controller?.removeMediaItem(it) },
+                onMoveInQueue = { from, to -> controller?.moveMediaItem(from, to) },
+                onQueueDragActiveChange = { active -> controller?.setQueueDragActive(active) },
+                // The queue's search asks for both of these by name, and both are
+                // the same edits the long-press menu makes — one way to add a song
+                // to the queue, wherever the listener asked from.
+                onAddToQueue = addToQueue,
+                onPlayNext = playNext,
+                // The enriched copy, not player.song — otherwise the menu
+                // hides the album and artist rows even once their browse
+                // ids have been resolved.
+                onOpenMenu = {
+                    sheets.songMenu.fromPlayer = true
+                    sheets.songMenu.origin = null
+                    sheets.songMenu.song = livePlaying ?: song
+                },
+                // Where the three-dot button is, so the menu can hang off it
+                // rather than rise from the bottom of the screen.
+                onMenuAnchor = { sheets.playerMenuAnchor = it },
+                onOpenAlbum = { id ->
+                    dismissPlayer()
+                    viewModel.openDetail(
+                        id,
+                        song.albumName ?: song.title,
+                        song.artist,
+                        song.thumbnailUrl,
+                        BrowseType.ALBUM,
+                    )
+                },
+                // A credit with a channel id opens that channel straight away.
+                // YouTube does not give one to every credited artist - on a two-artist
+                // track it linked only the first, and neither the byline nor the
+                // album header had the second - so the rest go by name, through a
+                // lookup that opens a page only when the answer is that name
+                // exactly. Otherwise nothing opens, which beats opening a stranger.
+                //
+                // No artwork: this track's cover isn't the artist's
+                // picture, and the page fills its own in once loaded.
+                onOpenArtist = { id, name ->
+                    dismissPlayer()
+                    if (id != null) {
+                        viewModel.openDetail(
+                            id,
+                            name,
+                            context.getString(R.string.artist),
+                            null,
+                            BrowseType.ARTIST,
                         )
+                    } else {
+                        scope.launch {
+                            val found = YtMusicRepository.findArtistPageId(name).getOrNull()
+                            if (found != null) {
+                                viewModel.openDetail(
+                                    found,
+                                    name,
+                                    context.getString(R.string.artist),
+                                    null,
+                                    BrowseType.ARTIST,
+                                )
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.couldnt_find, name),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
                     }
-                    // Handled inside NowPlayingScreen by opening its queue.
-                    PlaybackSourceType.QUEUE -> Unit
-                    // A radio station: the Radio page is where it came from.
-                    PlaybackSourceType.RADIO -> {
-                        nav.selectedTab = TAB_RADIO
+                },
+                onOpenPlaybackSource = openSource@{
+                    val sourceType = effectiveSong.playbackSourceType ?: PlaybackSourceType.QUEUE
+                    val sourceTitle = effectiveSong.playbackSource
+                        ?: effectiveSong.albumName
+                        ?: queueLabel
+                    val sourceId = effectiveSong.playbackSourceId
+
+                    // A context link is navigation, not another page stacked over
+                    // Now Playing. Clear the current route before restoring it.
+                    dismissPlayer()
+                    viewModel.clearDetail()
+                    nav.showSettings = false
+                    nav.showAccounts = false
+                    nav.showSources = false
+                    nav.showListenTogether = false
+                    nav.showReplay = false
+                    nav.settingsSubScreen = null
+                    sheets.showHistory = false
+                    sheets.showFlow = false
+                    sheets.showDiscord = false
+                    sheets.libraryShowAll = null
+
+                    when (sourceType) {
+                        PlaybackSourceType.BROWSE -> {
+                            val id = sourceId ?: return@openSource
+                            viewModel.closeMoodGenre()
+                            viewModel.openDetail(id, sourceTitle)
+                        }
+                        PlaybackSourceType.HOME -> {
+                            viewModel.closeMoodGenre()
+                            nav.selectedTab = TAB_HOME
+                        }
+                        PlaybackSourceType.SEARCH -> {
+                            viewModel.closeMoodGenre()
+                            nav.selectedTab = TAB_SEARCH
+                        }
+                        PlaybackSourceType.HISTORY -> sheets.showHistory = true
+                        PlaybackSourceType.REPLAY -> {
+                            nav.replayLandingPage = ReplayStoryPage.INTRO
+                            nav.showReplay = true
+                        }
+                        PlaybackSourceType.EXPLORE -> if (sourceId == com.music.bitchord.data.flow.FlowRules.FLOW_BROWSE_ID) {
+                            sheets.showFlow = true
+                        } else {
+                            nav.selectedTab = TAB_RADIO
+                        }
+                        PlaybackSourceType.SHARED_LINK -> {
+                            val id = sourceId ?: return@openSource
+                            if (id.startsWith("apple:")) {
+                                // An Apple song's link: the album it is from.
+                                viewModel.closeMoodGenre()
+                                viewModel.openDetail(id, "")
+                                return@openSource
+                            }
+                            if (SourceRegistry.parseTrackKey(id) != null) return@openSource
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("https://music.youtube.com/watch?v=$id"),
+                                ),
+                            )
+                        }
+                        // Handled inside NowPlayingScreen by opening its queue.
+                        PlaybackSourceType.QUEUE -> Unit
+                        // A radio station: the Radio page is where it came from.
+                        PlaybackSourceType.RADIO -> {
+                            nav.selectedTab = TAB_RADIO
+                        }
+                        // A row of the listener's own library: the Library page is
+                        // where it came from.
+                        PlaybackSourceType.LIBRARY -> {
+                            nav.selectedTab = TAB_LIBRARY
+                        }
                     }
-                    // A row of the listener's own library: the Library page is
-                    // where it came from.
-                    PlaybackSourceType.LIBRARY -> {
-                        nav.selectedTab = TAB_LIBRARY
+                },
+                lyrics = lyrics,
+                lyricsSource = lyricsSource,
+                lyricsProviderStates = lyricsProviderStates,
+                onSelectLyricsProvider = viewModel::selectLyricsProvider,
+                lyricsUnavailable = lyricsChecked && lyrics.isNullOrEmpty(),
+                lyricsOffsetOpen = sheets.showLyricsOffset,
+                onDismissLyricsOffset = { sheets.showLyricsOffset = false },
+                onListenTogether = {
+                    // The player is a sheet over the page, so it has to come down
+                    // for the page to be read at all.
+                    dismissPlayer()
+                    nav.showSettings = true
+                    nav.showListenTogether = true
+                },
+                onClearQueue = {
+                    // Keep what's playing and context/autoplay; drop user-queued tracks.
+                    controller?.let { c ->
+                        QueueCoordinator.clearUserQueue(c)
                     }
-                }
-            },
-            lyrics = lyrics,
-            lyricsSource = lyricsSource,
-            lyricsProviderStates = lyricsProviderStates,
-            onSelectLyricsProvider = viewModel::selectLyricsProvider,
-            lyricsUnavailable = lyricsChecked && lyrics.isNullOrEmpty(),
-            lyricsOffsetOpen = sheets.showLyricsOffset,
-            onDismissLyricsOffset = { sheets.showLyricsOffset = false },
-            onListenTogether = {
-                // The player is a sheet over the page, so it has to come down
-                // for the page to be read at all.
-                dismissPlayer()
-                nav.showSettings = true
-                nav.showListenTogether = true
-            },
-            onClearQueue = {
-                // Keep what's playing and context/autoplay; drop user-queued tracks.
-                controller?.let { c ->
-                    QueueCoordinator.clearUserQueue(c)
-                }
-            },
-        )
+                },
+            )
+        }
         }
     }
 

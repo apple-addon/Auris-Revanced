@@ -589,7 +589,6 @@
     <string name="different_albums">مختلف البمز</string>
     <string name="hour_am">صبح %1$d بجے</string>
     <string name="hour_pm">شام %1$d بجے</string>
-    <string name="hours_minutes_short">%1$d گھنٹے %2$d منٹ</string>
     <string name="listen_most_around">آپ زیادہ تر %1$s کے آس پاس سنتے ہیں۔</string>
     <string name="lyrics_share_title">بول شیئر کریں</string>
     <string name="lyrics_share_description">آپ کی چنی ہوئی سطریں، کور کے ساتھ ایک کارڈ پر۔</string>
@@ -756,7 +755,7 @@
     <string name="listen_together_create">پارٹی بنائیں</string>
     <string name="listen_together_nickname_hint">اس پارٹی کے لیے عرفی نام</string>
     <string name="listen_together_party_size">پارٹی کا سائز</string>
-    <string name="listen_together_party_size_subtitle">2–10 سامعین منتخب کریں</string>
+    <string name="listen_together_party_size_subtitle">\u20662–10\u2069 سامعین منتخب کریں</string>
     <string name="listen_together_host_controls">صرف آپ گنجائش بدل سکتے ہیں یا سامعین کو ہٹا سکتے ہیں</string>
     <string name="listen_together_remove">ہٹائیں</string>
     <string name="listen_together_activity">حالیہ سرگرمی</string>
@@ -1724,7 +1723,7 @@
     <string name="sound_closing_the_app">ایپ بند کرنے پر</string>
     <string name="sound_skip_buttons">آگے پیچھے کرنے کے بٹن</string>
     <string name="sound_x_seconds">%1$s سیکنڈ</string>
-    <string name="sound_your_own_1_600_seconds">اپنی پسند کا (1-600 سیکنڈ)</string>
+    <string name="sound_your_own_1_600_seconds">اپنی پسند کا (\u20661-600\u2069 سیکنڈ)</string>
     <string name="sound_use">لاگو کریں</string>
     <string name="sound_header_lyrics">بول</string>
     <string name="sound_cover_art">کور آرٹ</string>

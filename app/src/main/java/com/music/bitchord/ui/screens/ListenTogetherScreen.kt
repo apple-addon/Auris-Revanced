@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import android.content.Intent
 import android.text.format.DateFormat
 import android.widget.Toast
@@ -678,44 +681,47 @@ internal fun PartyCodeField(
     // the next character would appear in a cell that isn't the lit one.
     val field = remember(code) { TextFieldValue(code, TextRange(code.length)) }
 
-    Box(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            repeat(ListenTogether.CODE_LENGTH) { index ->
-                CodeCell(
-                    char = code.getOrNull(index),
-                    // Only ever one cell, and only while the keyboard is up: a
-                    // ring left lit on a field nobody is typing into reads as
-                    // something being wrong with it.
-                    active = focused && index == code.length.coerceAtMost(ListenTogether.CODE_LENGTH - 1),
-                    enabled = enabled,
-                    modifier = Modifier.weight(1f),
-                )
+    // A code reads from left to right in every language.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Box(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                repeat(ListenTogether.CODE_LENGTH) { index ->
+                    CodeCell(
+                        char = code.getOrNull(index),
+                        // Only ever one cell, and only while the keyboard is up: a
+                        // ring left lit on a field nobody is typing into reads as
+                        // something being wrong with it.
+                        active = focused && index == code.length.coerceAtMost(ListenTogether.CODE_LENGTH - 1),
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
+            BasicTextField(
+                value = field,
+                onValueChange = { onCodeChange(it.text) },
+                enabled = enabled,
+                singleLine = true,
+                // Both invisible: the cells are where the typing shows up, and a
+                // second caret drifting along behind them would be the giveaway
+                // that this is one field wearing a costume.
+                textStyle = TextStyle(color = Color.Transparent),
+                cursorBrush = SolidColor(Color.Transparent),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Characters,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = { if (code.length == ListenTogether.CODE_LENGTH) onSubmit() },
+                ),
+                modifier = Modifier
+                    .matchParentSize()
+                    .onFocusChanged { focused = it.isFocused },
+            )
         }
-        BasicTextField(
-            value = field,
-            onValueChange = { onCodeChange(it.text) },
-            enabled = enabled,
-            singleLine = true,
-            // Both invisible: the cells are where the typing shows up, and a
-            // second caret drifting along behind them would be the giveaway
-            // that this is one field wearing a costume.
-            textStyle = TextStyle(color = Color.Transparent),
-            cursorBrush = SolidColor(Color.Transparent),
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Characters,
-                imeAction = ImeAction.Done,
-            ),
-            keyboardActions = KeyboardActions(
-                onDone = { if (code.length == ListenTogether.CODE_LENGTH) onSubmit() },
-            ),
-            modifier = Modifier
-                .matchParentSize()
-                .onFocusChanged { focused = it.isFocused },
-        )
     }
 }
 

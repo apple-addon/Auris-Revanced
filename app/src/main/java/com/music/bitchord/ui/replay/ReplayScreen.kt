@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.replay
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import com.music.bitchord.ui.inOrder
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -280,7 +283,9 @@ private fun PeriodPicker(selected: ReplayPeriod, onSelect: (ReplayPeriod) -> Uni
     val context = LocalContext.current
     val textColor = if (dark) Color.White else Color.Black
     Row(
+        // Large text makes the three wider than the page; they move then.
         Modifier
+            .horizontalScroll(rememberScrollState())
             .clip(RoundedCornerShape(12.dp))
             .background(textColor.copy(alpha = 0.10f))
             .padding(3.dp),
@@ -297,6 +302,8 @@ private fun PeriodPicker(selected: ReplayPeriod, onSelect: (ReplayPeriod) -> Uni
                 text = period.localizedChip(context),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.W700,
+                maxLines = 1,
+                softWrap = false,
                 color = if (active) if (dark) Color.Black else Color.White else textColor.copy(alpha = 0.75f),
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
@@ -453,7 +460,7 @@ private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onC
             .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RankBadge(row.rank, AccentRed)
+        RankBadge(row.rank, AccentRed, ink = textColor)
         if (row.artworkUrl != null) {
             AsyncImage(
                 model = row.artworkUrl.artworkAt(ROW_ART_PX),
@@ -475,7 +482,7 @@ private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onC
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = listOfNotNull(row.subtitle, formatListening(LocalContext.current, row.ms))
+                text = listOfNotNull(row.subtitle?.inOrder(), formatListening(LocalContext.current, row.ms))
                     .joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = textVariant,
@@ -484,6 +491,7 @@ private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onC
             )
         }
         if (row.plays > 0) {
+            Spacer(Modifier.width(10.dp))
             Text(
                 text = row.plays.toString(),
                 style = MaterialTheme.typography.labelMedium,

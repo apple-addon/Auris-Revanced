@@ -1103,7 +1103,7 @@ private fun InlineQueueRowContent(
             com.music.bitchord.ui.components.AppleDancingBars(
                 color = Color.White,
                 playing = isPlaying,
-                modifier = Modifier.semantics { contentDescription = nowPlaying },
+                modifier = Modifier.padding(start = 8.dp).semantics { contentDescription = nowPlaying },
             )
             Spacer(Modifier.width(8.dp))
         }

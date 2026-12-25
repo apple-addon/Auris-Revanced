@@ -265,7 +265,8 @@ fun formatListening(context: Context, ms: Long): String {
     val minutes = ms / 60_000
     return when {
         minutes < 60 -> context.getString(R.string.minutes_short, minutes)
-        minutes < 1_440 -> context.getString(R.string.hours_minutes_short, minutes / 60, minutes % 60)
+        minutes < 1_440 && minutes % 60 == 0L -> context.getString(R.string.duration_hours, minutes / 60)
+        minutes < 1_440 -> context.getString(R.string.duration_hours_minutes, minutes / 60, minutes % 60)
         else -> context.getString(R.string.minutes_grouped_short, grouped(minutes))
     }
 }

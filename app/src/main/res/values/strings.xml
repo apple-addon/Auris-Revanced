@@ -596,7 +596,6 @@
     <string name="different_albums">Different albums</string>
     <string name="hour_am">%1$d AM</string>
     <string name="hour_pm">%1$d PM</string>
-    <string name="hours_minutes_short">%1$dh %2$dm</string>
     <string name="listen_most_around">You listen most around %1$s.</string>
     <string name="lyrics_share_title">Share lyrics</string>
     <string name="lyrics_share_description">The lines you picked, laid out on a card with the cover.</string>
