@@ -1,15 +1,22 @@
 package com.music.bitchord.playback
 
 import android.os.SystemClock
+import com.music.bitchord.data.apple.AppleCatalogue
 import com.music.bitchord.data.apple.AppleSources
 import com.music.bitchord.data.apple.song
+import com.music.bitchord.data.model.BrowseType
 import com.music.bitchord.data.model.SearchResult
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.sources.SourceRegistry
 import com.music.bitchord.data.stats.ListeningStats
 import com.music.bitchord.ui.appleCardType
 import com.music.bitchord.ui.radioSong
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * What the car's screen, a watch and the voice assistant are offered when the
@@ -21,6 +28,9 @@ import java.util.concurrent.ConcurrentHashMap
 internal object AppleBrowse {
     private const val KEEP_MS = 60_000L
     private const val MOST_CARDS = 60
+
+    /** How long a spoken request waits for the listener's own playlists once the search has answered. */
+    private const val OWN_LISTS_MS = 700L
 
     private class Kept(val at: Long, val value: List<Any>)
 
@@ -79,4 +89,50 @@ internal object AppleBrowse {
 
     suspend fun search(handle: AppleSources.Handle, query: String): List<SearchResult> =
         AppleSources.search(handle, query).getOrNull().orEmpty()
+
+    /** A song the car still knows by its number while the app has started afresh since. */
+    suspend fun song(handle: AppleSources.Handle, key: String): Song? {
+        val (source, id) = SourceRegistry.parseTrackKey(key) ?: return null
+        if (source != handle.configId) return null
+        return AppleCatalogue.song(handle.baseUrl, id).getOrNull()?.song(source)
+    }
+
+    /**
+     * "Play …": a playlist of the listener's own by that name, then what Apple
+     * puts on top when that is an album or a playlist of that name, otherwise
+     * the songs in Apple's order.
+     */
+    suspend fun spoken(handle: AppleSources.Handle, query: String): List<Song> = coroutineScope {
+        val own = async { playlists(handle) }
+        val answer = AppleSources.searchPage(handle, query).getOrNull()
+        val mine = withTimeoutOrNull(OWN_LISTS_MS) { own.await() }.orEmpty().firstOrNull { sameName(it.title, query) }?.browseId
+        own.cancel()
+        mine?.let { songs(handle, it) }?.takeIf { it.isNotEmpty() }?.let { return@coroutineScope it }
+        val found = answer?.rows.orEmpty().mapNotNull {
+            when (it) {
+                is SearchResult.Track -> it.song
+                is SearchResult.TopTrack -> it.song
+                else -> null
+            }
+        }
+        collection(answer?.top.orEmpty(), found, query)?.let { songs(handle, it) }?.takeIf { it.isNotEmpty() } ?: found
+    }
+
+    /** The album or playlist that is meant by [query], unless a song has that name too. */
+    fun collection(top: List<SearchResult>, songs: List<Song>, query: String): String? {
+        val best = (top.firstOrNull() as? SearchResult.Browse)?.item ?: return null
+        if (best.type != BrowseType.ALBUM && best.type != BrowseType.PLAYLIST) return null
+        if (!sameName(best.title, query) || songs.take(5).any { sameName(it.title, query) }) return null
+        return best.browseId
+    }
+
+    /** "Bollywood romance", "my Bollywood Romance playlist" and "Bollywood Romance!" are one name; so is "X" for "X (feat. Y)". */
+    fun sameName(title: String, spoken: String): Boolean {
+        fun plain(text: String) = text.lowercase(Locale.ROOT)
+            .replace(Regex("\\s*[(\\[].*?[)\\]]"), "")
+            .replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), " ").trim()
+        val said = plain(spoken)
+        val name = plain(title)
+        return name.isNotEmpty() && (said == name || said.removePrefix("my ").removeSuffix(" playlist") == name.removeSuffix(" playlist"))
+    }
 }

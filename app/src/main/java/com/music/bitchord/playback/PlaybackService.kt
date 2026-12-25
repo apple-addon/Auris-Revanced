@@ -356,6 +356,34 @@ class PlaybackService : MediaLibraryService() {
         emptyList()
     }
 
+    /** "Play Tum Hi Ho": the best match first, as the app's own search has it. */
+    private suspend fun spokenSongs(query: String): List<Song> {
+        val apple = AppleBrowse.handle() ?: return searchAll(query).first
+        return try {
+            withTimeoutOrNull(CAR_ANSWER_MS) { AppleBrowse.spoken(apple, query.trim().take(MAX_AUTO_SEARCH_QUERY_CHARS)) }
+                .orEmpty().filterNot(AppSettings::isSongBlocked).distinctBy { it.videoId }
+        } catch (gone: CancellationException) {
+            throw gone
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /** The song behind a number: heard on this phone before, or Apple's own entry. */
+    private suspend fun carSong(id: String): Song? = try {
+        withTimeoutOrNull(CAR_ANSWER_MS) {
+            AppleBrowse.recent().firstOrNull { it.videoId == id } ?: AppleBrowse.handle()?.let { AppleBrowse.song(it, id) }
+        }
+    } catch (gone: CancellationException) {
+        throw gone
+    } catch (_: Exception) {
+        null
+    }
+
+    /** Instead of an empty page behind a folder. */
+    private fun unavailableItem(parentId: String): MediaItem =
+        createInfoItem("msg:unavailable:$parentId", getString(R.string.auto_unavailable_title), getString(R.string.auto_unavailable_subtitle))
+
     /** Apple's Home as the car's first folder; null where the listener has no Apple Music here. */
     private suspend fun applePicks(): List<MediaItem>? {
         val apple = AppleBrowse.handle() ?: return null
@@ -370,6 +398,13 @@ class PlaybackService : MediaLibraryService() {
                 }
             }
         }
+    }
+
+    /** The songs of the first card there that has any; null without Apple Music. */
+    private suspend fun applePickSongs(): List<Song>? = AppleBrowse.handle()?.let { apple ->
+        AppleBrowse.picks(apple).firstNotNullOfOrNull { card ->
+            AppleBrowse.pageOf(card)?.let { carSongs(it) }?.takeIf { it.isNotEmpty() }
+        }.orEmpty().onEach { songCache[it.videoId] = it }
     }
 
     private suspend fun cachedRecentsSongs(): List<Song> = recentsMutex.withLock {
@@ -11001,9 +11036,10 @@ class PlaybackService : MediaLibraryService() {
             val rootParams = LibraryParams.Builder()
                 .setExtras(rootExtras)
                 .build()
+            // The first folder is read ahead, from the listener's own service.
             scope.launch(Dispatchers.IO) {
                 try {
-                    cachedHomeFeed()
+                    if (applePicks() == null) cachedHomeFeed()
                 } catch (_: Exception) {}
             }
 
@@ -11193,6 +11229,7 @@ class PlaybackService : MediaLibraryService() {
                             songs.forEach { songCache[it.videoId] = it }
                             songs.filterNot(AppSettings::isSongBlocked)
                                 .map { it.toMediaItem(parentBrowseId = parentId) }
+                                .ifEmpty { listOf(unavailableItem(parentId)) }
                         }
                         else -> {
                             val cachedSong = songCache[parentId]
@@ -11308,6 +11345,12 @@ class PlaybackService : MediaLibraryService() {
                     0,
                     0L,
                 )
+            }
+
+            // 4. What was heard last on this phone, then the first list of Apple's Home.
+            val heard = (AppleBrowse.recent().ifEmpty { applePickSongs().orEmpty() }).filterNot(AppSettings::isSongBlocked)
+            if (heard.isNotEmpty()) {
+                return@future MediaSession.MediaItemsWithStartPosition(ImmutableList.copyOf(heard.map { it.toMediaItem() }), 0, 0L)
             }
 
             // 5. Fallback to Quick Picks / Home shelves
@@ -11440,8 +11483,7 @@ class PlaybackService : MediaLibraryService() {
                         val songs = if (!cached.isNullOrEmpty()) {
                             cached
                         } else {
-                            // "Play Tum Hi Ho": the best match first, as the app's own search has it.
-                            searchAll(searchQuery).first
+                            spokenSongs(searchQuery)
                         }
                         songs.forEach { songCache[it.videoId] = it }
                         if (songs.isNotEmpty()) {
@@ -11472,11 +11514,7 @@ class PlaybackService : MediaLibraryService() {
                     }
                     id == MEDIA_QUICK_PICKS_ID -> {
                         // "Play something": the first list Apple's Home has for the listener.
-                        val songs = AppleBrowse.handle()?.let { apple ->
-                            AppleBrowse.picks(apple).firstNotNullOfOrNull { card ->
-                                AppleBrowse.pageOf(card)?.let { carSongs(it) }?.takeIf { it.isNotEmpty() }
-                            }?.onEach { songCache[it.videoId] = it }
-                        } ?: cachedQuickPicksSongs()
+                        val songs = applePickSongs() ?: cachedQuickPicksSongs()
                         resolved.addAll(songs.map { it.toMediaItem() })
                     }
                     id == MEDIA_LIKED_ID -> {
@@ -11534,13 +11572,10 @@ class PlaybackService : MediaLibraryService() {
                         }
                     }
                     else -> {
-                        val cached = songCache[id]
-                        if (cached != null) {
-                            resolved.add(cached.toMediaItem())
-                        } else {
-                            val song = item.toSong()
-                            resolved.add(song.toMediaItem())
-                        }
+                        // Known only by its number: without this it played without a name or a cover.
+                        val song = item.toSong().let { if (it.title.isBlank()) carSong(id) ?: it else it }
+                        songCache[id] = song
+                        resolved.add(song.toMediaItem())
                     }
                 }
             }
