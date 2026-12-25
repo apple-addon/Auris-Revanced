@@ -338,7 +338,8 @@ def g_reverb(b):
         dry = np.sqrt(np.mean(y[i - 100:i + 300] ** 2)); tail = y[i + int(.02 * SR):i + int(3.5 * SR)]
         blk = tail[:len(tail) // 2205 * 2205].reshape(-1, 2205, 2); e = 10 * np.log10(np.mean(blk ** 2, (1, 2)) + 1e-16); k0 = int(np.argmax(e))
         n = max(3, int(np.sum(e[k0:] > max(e[k0] - 30, -118)))); sl = np.polyfit(np.arange(n) * .05, e[k0:k0 + n], 1)[0]
-        S = np.mean(np.abs(np.fft.rfft(tail[:SR], axis=0)) ** 2, 1); hf = 10 * np.log10(S[5000:15000].mean() / S[200:1000].mean())
+        late = tail[int(.08 * SR):]; S = np.mean(np.abs(np.fft.rfft(late[:SR], axis=0)) ** 2, 1);  # the first echo of each comb leaves undamped
+        hf = 10 * np.log10(S[5000:15000].mean() / S[200:1000].mean())
         first = next((j for j in range(i + 260, i + SR) if np.abs(y[j]).max() > 10 ** (-100 / 20)), i)
         return dict(wet=e.max() + 60, rt=-60 / sl, hf=hf, first=(first - i) / SR * 1000)
     def cmp(name, key, vals, want, unit, **k):
