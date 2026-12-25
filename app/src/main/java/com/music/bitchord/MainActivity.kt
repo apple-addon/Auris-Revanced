@@ -1416,6 +1416,8 @@ private fun BitChordApp(
     // Folded into the buffering flag every play button already answers to, since
     // to a listener the two are the same fact: it is coming, wait.
     val awaitingPartyStart by ListenTogether.awaitingStart.collectAsStateWithLifecycle()
+    // Standing at a song until there is a network again: loading, to a listener.
+    val awaitingNetwork by com.music.bitchord.playback.NetworkWait.active.collectAsStateWithLifecycle()
     // Derived rather than computed here: BitChordApp's body reading
     // player.isLoading would recompose the whole root on every buffering flip.
     // Each reader (the player, the mini player, the glass bar) reads this
@@ -1426,7 +1428,7 @@ private fun BitChordApp(
             // actually trying to play. A paused player can still be BUFFERING
             // after a route change; showing a spinner there made a paused
             // track look like it was loading forever.
-            (player.isLoading && player.transportActive) || awaitingPartyStart
+            ((player.isLoading || awaitingNetwork) && player.transportActive) || awaitingPartyStart
         }
     }
     // Listening in a party whose host has taken the controls. Read once here
@@ -1448,8 +1450,11 @@ private fun BitChordApp(
     // there is one. It says what it waits for: a turning circle alone looked like a fault.
     val waitingMessage = stringResource(R.string.waiting_for_connection)
     LaunchedEffect(waitingMessage) {
-        snapshotFlow { player.isLoading && player.transportActive }
-            .combine(AppSettings.meteredConnection) { loading, metered -> loading && metered == null }
+        combine(
+            snapshotFlow { player.isLoading && player.transportActive },
+            com.music.bitchord.playback.NetworkWait.active,
+            AppSettings.meteredConnection,
+        ) { loading, waiting, metered -> waiting || (loading && metered == null) }
             .distinctUntilChanged()
             .collectLatest { stuck ->
                 if (!stuck) return@collectLatest

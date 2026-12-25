@@ -1469,6 +1469,7 @@ class PlaybackService : MediaLibraryService() {
         // Nothing follows the last track, so there is no transition to
         // pause on — the queue simply runs out and the timer is spent.
         override fun onPlaybackStateChanged(state: Int) {
+            watchStall(state)
             // The player this fired on, which is by definition the one the
             // session is currently pointed at.
             val exoPlayer = player ?: return
@@ -4504,6 +4505,7 @@ class PlaybackService : MediaLibraryService() {
         val becameCurrent = mediaItem?.mediaId
         if (becameCurrent == null || becameCurrent != retryingMediaId) {
             recoveries.clear()
+            stopWaitingForNetwork()
         }
         retryingMediaId = null
 
@@ -4879,6 +4881,11 @@ class PlaybackService : MediaLibraryService() {
         // floor nor trigger its stop. [skipPastUnplayable] still leaves the
         // item in place, and stops on the last one.
         if (AppSettings.effectiveOffline.value && Downloads.verifiedSavedUri(mediaId) == null) {
+            if (NetworkWait.holds(AppSettings.offlineMode.value, savedFurtherOn(player))) {
+                TrackLog.d("BitChord", "$mediaId waits at ${position}ms for a network", about = mediaId)
+                waitForNetwork(mediaId)
+                return
+            }
             TrackLog.d(
                 "BitChord",
                 "$mediaId has no downloaded copy while offline; moving down the queue",
@@ -5037,6 +5044,20 @@ class PlaybackService : MediaLibraryService() {
             // resolves freely, lands on a different source, and streams it into
             // the middle of the last one. Releasing the choice without dropping
             // the bytes would trade one stuck track for a corrupt one.
+            if (givingUp && verdict == null && !AppSettings.offlineMode.value && !NetworkWait.reachable()) {
+                // Not the song's fault: nothing gets through at all. Skipping on ran a
+                // whole album past in a tunnel, and a song stopped in its middle stayed
+                // stopped. It waits where it is and goes on by itself.
+                val held = withContext(Dispatchers.Main) {
+                    val player = this@PlaybackService.player ?: return@withContext true
+                    if (player.currentMediaItem?.mediaId != mediaId) return@withContext true
+                    if (savedFurtherOn(player)) return@withContext false
+                    TrackLog.d("BitChord", "$mediaId waits at ${position}ms: no internet", about = mediaId)
+                    waitForNetwork(mediaId)
+                    true
+                }
+                if (held) return@launch
+            }
             if (givingUp) {
                 // A track nobody can play must not leave the player parked in
                 // IDLE on it. Nothing else in this service calls prepare() again,
@@ -5475,6 +5496,99 @@ class PlaybackService : MediaLibraryService() {
         // resumes exactly as far as the listener had asked for. Calling play()
         // would un-pause a queue they had paused.
         exoPlayer.prepare()
+    }
+
+    /** Whether a song after this one is on the phone, in the order they are played. */
+    private fun savedFurtherOn(player: ExoPlayer): Boolean {
+        val timeline = player.currentTimeline
+        if (timeline.isEmpty) return false
+        var index = player.currentMediaItemIndex
+        repeat(timeline.windowCount) {
+            index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, player.shuffleModeEnabled)
+            if (index == C.INDEX_UNSET) return false
+            if (Downloads.verifiedSavedUri(player.getMediaItemAt(index).mediaId) != null) return true
+        }
+        return false
+    }
+
+    private var networkWait: Job? = null
+
+    private val NETWORK_PROBE_MS = 1_000L
+    private val NETWORK_PROBE_MAX_MS = 2_000L
+
+    /**
+     * Stays at the song and its place, and goes on there once a network is back. What
+     * was asked for stands meanwhile: paused by the listener, it stays paused.
+     */
+    private fun waitForNetwork(mediaId: String) {
+        stopWaitingForNetwork()
+        NetworkWait.set(true)
+        networkWait = scope.launch(Dispatchers.Main) {
+            // A line can be there and dead: in a tunnel, on one bar. So it is tried, and
+            // tried again, a little later each time, for as long as the song is wanted.
+            var pause = NETWORK_PROBE_MS
+            while (true) {
+                AppSettings.networkUp.first { it }
+                if (player?.playWhenReady == true && NetworkWait.reachable()) break
+                delay(pause)
+                pause = (pause * 2).coerceAtMost(NETWORK_PROBE_MAX_MS)
+            }
+            networkWait = null
+            NetworkWait.set(false)
+            val waiting = player ?: return@launch
+            if (waiting.currentMediaItem?.mediaId == mediaId && waiting.playbackState == Player.STATE_IDLE) {
+                recoveries.remove(mediaId)
+                waiting.prepare()
+            }
+        }
+    }
+
+    private var stallWatch: Job? = null
+
+    /**
+     * A song that stands loading: slow, or cut off. Cut off, the connection it loads over
+     * is dead even once the line is back, and the player found that out by its time
+     * limits, up to a minute later. So the line is tried meanwhile, and when it answers
+     * again the song is asked for afresh, at the place it stands.
+     */
+    private fun watchStall(state: Int) {
+        stallWatch?.cancel()
+        stallWatch = null
+        if (state != Player.STATE_BUFFERING) {
+            if (networkWait == null) NetworkWait.set(false)
+            return
+        }
+        stallWatch = scope.launch(Dispatchers.Main) {
+            while (true) {
+                delay(STALL_MS)
+                if (player?.playWhenReady != true || AppSettings.offlineMode.value) continue
+                if (NetworkWait.reachable()) continue
+                NetworkWait.set(true)
+                var pause = NETWORK_PROBE_MS
+                while (!NetworkWait.reachable()) {
+                    delay(pause)
+                    pause = (pause * 2).coerceAtMost(NETWORK_PROBE_MAX_MS)
+                }
+                NetworkWait.set(false)
+                val stalled = player ?: return@launch
+                val id = stalled.currentMediaItem?.mediaId ?: return@launch
+                if (stalled.playbackState != Player.STATE_BUFFERING) return@launch
+                TrackLog.d("BitChord", "$id: the line is back, asking afresh at ${stalled.currentPosition}ms", about = id)
+                // The same song at the same place, no fresh start: see [recoverFrom].
+                retryingMediaId = id
+                if (isLiveStation(stalled)) stalled.seekToDefaultPosition()
+                else stalled.seekTo(stalled.currentMediaItemIndex, stalled.currentPosition)
+                stalled.prepare()
+            }
+        }
+    }
+
+    private val STALL_MS = 3_000L
+
+    private fun stopWaitingForNetwork() {
+        networkWait?.cancel()
+        networkWait = null
+        NetworkWait.set(false)
     }
 
     /**
