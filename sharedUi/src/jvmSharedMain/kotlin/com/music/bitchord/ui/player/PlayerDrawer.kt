@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.sharedui.resources.*
+import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import com.music.bitchord.ui.motion.letsTouchesThrough
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -115,12 +119,15 @@ fun PlayerDrawer(
     // else there and must not be read as a pull.
     val drawerScroll = com.music.bitchord.ui.motion.rememberDrawerScroll(motion) { dismiss() }
 
+    // The page behind the drawer closes it; a screen reader is told so.
+    val close = stringResource(Res.string.close)
     Box(
         modifier = modifier
             .fillMaxSize()
             .letsTouchesThrough { motion.gone }
             .containSheetGestures()
             .drawBehind { drawRect(SCRIM_COLOR, alpha = motion.shown()) }
+            .semantics { contentDescription = close }
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },

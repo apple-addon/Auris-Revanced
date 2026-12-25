@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import com.music.bitchord.ui.openOutside
@@ -280,7 +281,8 @@ private fun Enable(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = !enabling) { onOpenInvitationChange(!openInvitation) }
+            // One switch for a screen reader, named by its row.
+            .toggleable(openInvitation, enabled = !enabling, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onOpenInvitationChange)
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -302,7 +304,7 @@ private fun Enable(
         Spacer(Modifier.width(12.dp))
         Switch(
             checked = openInvitation,
-            onCheckedChange = onOpenInvitationChange,
+            onCheckedChange = null,
             enabled = !enabling,
         )
     }
