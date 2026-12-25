@@ -175,6 +175,7 @@ object SourceRegistry {
     internal fun sourcesForInit(
         stored: List<SourceConfig>,
         retireBundledApple: Boolean = false,
+        retired: (baseUrl: String) -> Boolean = ::isRetiredAppleAddon,
     ): List<SourceConfig> {
         // Seeded rather than persisted-on-first-write, so a build adding a new
         // built-in kind picks it up for existing installs too. SourceConfig's
@@ -203,14 +204,14 @@ object SourceRegistry {
         val withoutBundledApple = if (retireBundledApple && seeded.any { config ->
                 config.kind == SourceKind.ADDON &&
                     config.label == "Apple Music" &&
-                    AddonClient.normalizeBase(config.baseUrl) == RETIRED_APPLE_ADDON_BASE_URL
+                    retired(AddonClient.normalizeBase(config.baseUrl))
             }
         ) {
             seeded
                 .filterNot { config ->
                     config.kind == SourceKind.ADDON &&
                         config.label == "Apple Music" &&
-                        AddonClient.normalizeBase(config.baseUrl) == RETIRED_APPLE_ADDON_BASE_URL
+                        retired(AddonClient.normalizeBase(config.baseUrl))
                 }
                 .map { config ->
                     if (config.kind == SourceKind.YOUTUBE) config.copy(enabled = true) else config
@@ -639,9 +640,17 @@ object SourceRegistry {
 
     private val BUILT_IN_KINDS = listOf(SourceKind.YOUTUBE)
 
-    /** The address an older build seeded automatically; removed on upgrade. */
-    private const val RETIRED_APPLE_ADDON_BASE_URL =
-        "https://music.csproject.org/a/sh_8a2e2865d39041660a07be8cb466aa26"
+    /**
+     * The address an older build seeded automatically; removed on upgrade. Kept
+     * as a fingerprint: it held a listener's own token, which has no place in
+     * an APK or in the source (2026-12-25; the token itself is long dead).
+     */
+    private const val RETIRED_APPLE_ADDON_SHA256 =
+        "bd98d5bcfd0d90739c271c00b49b77d8acbd1fdeacbe4c81ee215d07059e71c9"
+
+    internal fun isRetiredAppleAddon(baseUrl: String): Boolean =
+        java.security.MessageDigest.getInstance("SHA-256").digest(baseUrl.toByteArray())
+            .joinToString("") { "%02x".format(it) } == RETIRED_APPLE_ADDON_SHA256
 
     /**
      * The host a source's address points at, for rows that have no name of

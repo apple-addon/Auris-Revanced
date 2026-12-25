@@ -65,6 +65,8 @@ fun AppleLargeTitle(
     onMore: (() -> Unit)? = null,
     topPadding: Dp = 16.dp,
     bottomPadding: Dp = 7.dp,
+    /** A page inside a tab, such as Library › Saved Videos: smaller than the tab's own title. */
+    subPage: Boolean = false,
 ) {
     Row(
         modifier = modifier
@@ -77,9 +79,9 @@ fun AppleLargeTitle(
                 text = title,
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 34.sp,
+                    fontSize = if (subPage) 28.sp else 34.sp,
                     letterSpacing = 0.sp, // Apple sets no tracking (SystemFont40dp)
-                    lineHeight = 38.sp,
+                    lineHeight = if (subPage) 34.sp else 38.sp,
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,

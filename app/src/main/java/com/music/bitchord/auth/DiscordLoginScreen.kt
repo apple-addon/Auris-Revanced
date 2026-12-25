@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JsResult
-import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -122,110 +121,112 @@ fun DiscordLoginScreen(
     var webView by remember { mutableStateOf<WebView?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
 
-    AndroidView(
-        modifier = modifier.fillMaxSize(),
-        factory = { context ->
-            WebView(context).apply {
-                // Not cosmetic, and not redundant with the modifier above.
-                // A WebView whose LayoutParams height is WRAP_CONTENT — which is
-                // what Compose hands a bare view — makes Chromium set
-                // force_zero_layout_height, so the *layout* viewport becomes 0
-                // while the visual one stays correct. Discord sizes its entire
-                // client off a `height: 100%` chain, so every box in it collapses
-                // and the login form lays out to nothing: a fully populated DOM
-                // that paints an empty screen, with no CSS able to fix it. The
-                // YouTube login next door survives the same quirk only because
-                // that page is ordinary document flow.
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
+    WithLoadingLine(modifier) { progress ->
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                WebView(context).apply {
+                    // Not cosmetic, and not redundant with the modifier above.
+                    // A WebView whose LayoutParams height is WRAP_CONTENT — which is
+                    // what Compose hands a bare view — makes Chromium set
+                    // force_zero_layout_height, so the *layout* viewport becomes 0
+                    // while the visual one stays correct. Discord sizes its entire
+                    // client off a `height: 100%` chain, so every box in it collapses
+                    // and the login form lays out to nothing: a fully populated DOM
+                    // that paints an empty screen, with no CSS able to fix it. The
+                    // YouTube login next door survives the same quirk only because
+                    // that page is ordinary document flow.
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
 
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.userAgentString = browserUserAgent(settings.userAgentString)
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.userAgentString = browserUserAgent(settings.userAgentString)
 
-                var captured = false
-                var attempts = 0
+                    var captured = false
+                    var attempts = 0
 
-                fun harvestToken() {
-                    if (captured) return
-                    if (attempts >= MAX_TOKEN_ATTEMPTS) {
-                        TrackLog.w(
-                            "Discord",
-                            "no token in localStorage after $attempts tries",
-                            about = null,
-                        )
-                        return
-                    }
-                    attempts++
-                    evaluateJavascript(TOKEN_SNIPPET, null)
-                }
-
-                webViewClient = object : WebViewClient() {
-                    @Deprecated("Deprecated in Java")
-                    override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                        if (isSignedIn(url)) harvestToken()
-                        return false
-                    }
-
-                    /**
-                     * The one hook that also fires for `pushState`. Discord's
-                     * client routes itself from the login form to the app without
-                     * a real navigation, so [shouldOverrideUrlLoading] alone can
-                     * miss the moment the token appears — and which URL it lands
-                     * on differs between `/app` and `/channels/@me` depending on
-                     * how the session was established.
-                     */
-                    override fun doUpdateVisitedHistory(
-                        view: WebView?,
-                        url: String?,
-                        isReload: Boolean,
-                    ) {
-                        if (isSignedIn(url)) harvestToken()
-                    }
-
-                    override fun onPageFinished(view: WebView?, url: String?) {
-                        canGoBack = view?.canGoBack() == true
-                        if (isSignedIn(url)) harvestToken()
-                    }
-                }
-
-                webChromeClient = object : WebChromeClient() {
-                    override fun onJsAlert(
-                        view: WebView,
-                        url: String,
-                        message: String,
-                        result: JsResult,
-                    ): Boolean {
-                        result.confirm()
-                        if (captured) return true
-
-                        val token = message.takeUnless {
-                            it.isBlank() || it == "null" || it == "undefined"
+                    fun harvestToken() {
+                        if (captured) return
+                        if (attempts >= MAX_TOKEN_ATTEMPTS) {
+                            TrackLog.w(
+                                "Discord",
+                                "no token in localStorage after $attempts tries",
+                                about = null,
+                            )
+                            return
                         }
-                        if (token == null) {
-                            // Client still booting — the key isn't written yet.
-                            view.postDelayed({ harvestToken() }, TOKEN_RETRY_MS)
+                        attempts++
+                        evaluateJavascript(TOKEN_SNIPPET, null)
+                    }
+
+                    webViewClient = object : WebViewClient() {
+                        @Deprecated("Deprecated in Java")
+                        override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                            if (isSignedIn(url)) harvestToken()
+                            return false
+                        }
+
+                        /**
+                         * The one hook that also fires for `pushState`. Discord's
+                         * client routes itself from the login form to the app without
+                         * a real navigation, so [shouldOverrideUrlLoading] alone can
+                         * miss the moment the token appears — and which URL it lands
+                         * on differs between `/app` and `/channels/@me` depending on
+                         * how the session was established.
+                         */
+                        override fun doUpdateVisitedHistory(
+                            view: WebView?,
+                            url: String?,
+                            isReload: Boolean,
+                        ) {
+                            if (isSignedIn(url)) harvestToken()
+                        }
+
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            canGoBack = view?.canGoBack() == true
+                            if (isSignedIn(url)) harvestToken()
+                        }
+                    }
+
+                    webChromeClient = object : ProgressChromeClient(progress) {
+                        override fun onJsAlert(
+                            view: WebView,
+                            url: String,
+                            message: String,
+                            result: JsResult,
+                        ): Boolean {
+                            result.confirm()
+                            if (captured) return true
+
+                            val token = message.takeUnless {
+                                it.isBlank() || it == "null" || it == "undefined"
+                            }
+                            if (token == null) {
+                                // Client still booting — the key isn't written yet.
+                                view.postDelayed({ harvestToken() }, TOKEN_RETRY_MS)
+                                return true
+                            }
+
+                            captured = true
+                            TrackLog.d("Discord", "token captured after $attempts read(s)", about = null)
+                            // Hide before handing the token over, so the Discord
+                            // client we're sitting on doesn't flash up as the
+                            // overlay tears down.
+                            view.visibility = View.GONE
+                            onTokenCaptured(token)
                             return true
                         }
-
-                        captured = true
-                        TrackLog.d("Discord", "token captured after $attempts read(s)", about = null)
-                        // Hide before handing the token over, so the Discord
-                        // client we're sitting on doesn't flash up as the
-                        // overlay tears down.
-                        view.visibility = View.GONE
-                        onTokenCaptured(token)
-                        return true
                     }
-                }
 
-                webView = this
-                loadUrl("https://discord.com/login")
-            }
-        },
-    )
+                    webView = this
+                    loadUrl("https://discord.com/login")
+                }
+            },
+        )
+    }
 
     BackHandler(enabled = canGoBack) {
         webView?.goBack()

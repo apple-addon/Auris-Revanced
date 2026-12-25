@@ -938,12 +938,11 @@ private fun ActiveAddonCard(
             }
             Spacer(Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Pill(
-                    text = state.slot?.let { slot ->
-                        "#${(slot.index + 1).toString().padStart(2, '0')} · :${slot.port} · ${stringResource(R.string.addon_slot_booked)}"
-                    } ?: stringResource(R.string.addon_slot_pending),
-                    kind = "cyan",
-                )
+                // The place on the server is in the Account card below, for
+                // support; here it only matters while there is none yet.
+                if (state.slot == null) {
+                    Pill(text = stringResource(R.string.addon_slot_pending), kind = "cyan")
+                }
                 Pill(
                     text = if (state.appleLinked) stringResource(R.string.addon_linked) else stringResource(R.string.addon_not_linked),
                     kind = if (state.appleLinked) "on" else "off",
@@ -1007,10 +1006,9 @@ private fun ActiveAddonCard(
             StatusBox(stringResource(R.string.addon_apple_is_linked), "ok")
             Spacer(Modifier.height(12.dp))
             DetailRow(stringResource(R.string.addon_storefront), state.storefront.uppercase(Locale.US).ifBlank { "—" })
-            DetailRow(
-                stringResource(R.string.addon_reauth),
-                if (state.reauthRequired) stringResource(R.string.addon_reauth_yes) else stringResource(R.string.addon_word_no),
-            )
+            if (state.reauthRequired) {
+                DetailRow(stringResource(R.string.addon_reauth), stringResource(R.string.addon_reauth_yes))
+            }
             Spacer(Modifier.height(12.dp))
             if (lastManifest.isNotBlank()) {
                 ManifestBox(
@@ -1155,11 +1153,6 @@ private fun AccountDetailsCard(state: AddonDashboardState) {
             state.slot?.let { slot ->
                 slot.label.ifBlank { "#${(slot.index + 1).toString().padStart(2, '0')}" }
             } ?: stringResource(R.string.addon_pending),
-            mono = true,
-        )
-        DetailRow(
-            stringResource(R.string.addon_row_port),
-            state.slot?.let { it.port.toString() } ?: stringResource(R.string.addon_port_later),
             mono = true,
         )
         DetailRow(stringResource(R.string.addon_row_apple), if (state.appleLinked) stringResource(R.string.addon_word_yes) else stringResource(R.string.addon_word_no))

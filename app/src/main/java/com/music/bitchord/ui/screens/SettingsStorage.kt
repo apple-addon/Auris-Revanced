@@ -49,7 +49,7 @@ internal fun StorageSettings(
             SettingsRow(
                 icon = Icons.Rounded.Folder,
                 title = localMusicFolderTitle,
-                subtitle = remember(localMusicFolderUri) {
+                value = remember(localMusicFolderUri) {
                     LocalMediaRepository.selectedFolderLabel(localMusicFolderUri)
                 } ?: stringResource(R.string.all_audio_folders),
                 onClick = { localMusicFolderPicker.launch(null) },

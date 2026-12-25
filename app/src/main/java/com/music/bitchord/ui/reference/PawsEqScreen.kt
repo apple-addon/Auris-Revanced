@@ -597,6 +597,9 @@ private fun ColumnScope.PawsEqualizerPage(
         LazyRow(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxHeight(),
+            // Low to high from the left in Urdu too, as the curve below is drawn.
+            reverseLayout = !state.parametricMode &&
+                androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl,
             contentPadding = PaddingValues(start = 4.dp, end = if (state.parametricMode) 4.dp else 0.dp),
             horizontalArrangement = Arrangement.spacedBy(if (state.parametricMode) 10.dp else 0.dp),
         ) {
@@ -714,7 +717,7 @@ private fun ColumnScope.PawsEqualizerPage(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         PawsTogglePill("EQ", state.equEnabled, { onStateChange(state.copy(equEnabled = !state.equEnabled)) }, enabled = !locked)
         Spacer(Modifier.weight(0.25f))
-        PawsOutlinePill(presetName.ifBlank { "Preset" }, onOpenPresets, Modifier.weight(1f), enabled = !locked)
+        PawsOutlinePill(audioText(presetName.ifBlank { "User preset" }), onOpenPresets, Modifier.weight(1f), enabled = !locked)
         Spacer(Modifier.weight(0.25f))
         var menuOpen by remember { mutableStateOf(false) }
         Box {
@@ -1735,7 +1738,7 @@ private fun ColumnScope.PawsMsebPage(
                 value = model.valueInRange(index),
                 valueText = String.format(Locale.US, "%+d", model.values[index].roundToInt()),
                 range = -limit..limit,
-                ends = control.negativeEndpoint to control.positiveEndpoint,
+                ends = audioText(control.negativeEndpoint) to audioText(control.positiveEndpoint),
                 enabled = live,
                 step = 1f,
                 onValue = { onChange(MsebReducer.setValue(model, index, it.roundToInt().toFloat())) },

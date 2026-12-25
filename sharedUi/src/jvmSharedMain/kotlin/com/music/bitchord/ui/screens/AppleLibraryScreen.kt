@@ -48,6 +48,10 @@ import com.music.bitchord.data.model.AppleLibraryContent
 import com.music.bitchord.data.model.CARD_ART_PX
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.UiState
+import com.music.bitchord.sharedui.resources.library_pins
+import com.music.bitchord.sharedui.resources.library_saved_videos
+import com.music.bitchord.sharedui.resources.library_extras
+import com.music.bitchord.sharedui.resources.library_local
 import com.music.bitchord.sharedui.resources.Res
 import com.music.bitchord.sharedui.resources.radio
 import com.music.bitchord.sharedui.resources.apple_library_radio
@@ -145,7 +149,7 @@ fun AppleLibraryScreen(
             if (pins.isNotEmpty()) {
                 item(key = "apple-library:pins-header") {
                     AppleSectionHeader(
-                        title = "Pins",
+                        title = stringResource(Res.string.library_pins),
                         showDivider = false,
                         onSeeAll = null,
                     )
@@ -276,7 +280,7 @@ private fun rememberLibraryCategories(
 ): List<AppleLibraryCategory> {
     val out = ArrayList<AppleLibraryCategory>()
     if (hasPins) {
-        out += AppleLibraryCategory("pins", "Pins", Icons.Rounded.PushPin, Res.drawable.apple_library_pins)
+        out += AppleLibraryCategory("pins", stringResource(Res.string.library_pins), Icons.Rounded.PushPin, Res.drawable.apple_library_pins)
     }
     // Apple Music's Library is five categories, in this order. Video titles
     // are one destination, not four competing rows.
@@ -288,13 +292,13 @@ private fun rememberLibraryCategories(
     out += AppleLibraryCategory("radio", stringResource(Res.string.radio), Icons.Rounded.Radio, Res.drawable.apple_library_radio)
     // Every film, documentary, show, Apple TV+ title, music video and
     // video extra the listener saved, each kind in its own section.
-    out += AppleLibraryCategory("tv_and_movies", "Saved Videos", Icons.Rounded.Tv, Res.drawable.apple_library_saved_videos)
+    out += AppleLibraryCategory("tv_and_movies", stringResource(Res.string.library_saved_videos), Icons.Rounded.Tv, Res.drawable.apple_library_saved_videos)
     // Apple's film and TV catalogue. Spotify's and YouTube Music's playlists
     // are in Playlists, under its provider menu.
-    out += AppleLibraryCategory("extras", "Extras", Icons.Rounded.Tv, Res.drawable.apple_library_tv_movies)
+    out += AppleLibraryCategory("extras", stringResource(Res.string.library_extras), Icons.Rounded.Tv, Res.drawable.apple_library_tv_movies)
     // Everything on this phone: All Songs, Downloaded, the listener's own
     // playlists, and folders added as playlists.
-    out += AppleLibraryCategory("local", "Local", Icons.Rounded.Folder, Res.drawable.apple_library_local)
+    out += AppleLibraryCategory("local", stringResource(Res.string.library_local), Icons.Rounded.Folder, Res.drawable.apple_library_local)
     return out
 }
 
@@ -401,7 +405,7 @@ fun AppleLibrarySubcategoryScreen(
         contentPadding = contentPadding,
     ) {
         item(key = "apple-library-sub:title") {
-            AppleLargeTitle(title = title, topPadding = 0.dp)
+            AppleLargeTitle(title = title, topPadding = 2.dp, bottomPadding = 10.dp, subPage = true)
         }
         if (searchBar != null) {
             item(key = "apple-library-sub:search") { searchBar() }

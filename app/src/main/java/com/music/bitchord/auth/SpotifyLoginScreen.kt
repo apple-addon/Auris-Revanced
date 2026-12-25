@@ -82,59 +82,62 @@ fun SpotifyLoginScreen(
     var webView by remember { mutableStateOf<WebView?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
 
-    AndroidView(
-        modifier = modifier.fillMaxSize(),
-        factory = { context ->
-            WebView(context).apply {
-                // MATCH_PARENT, not the WRAP_CONTENT Compose hands a bare view:
-                // see DiscordLoginScreen — a zero layout viewport collapses
-                // any page sized off `height: 100%`, and Spotify's is.
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                // The device's own mobile Chrome, minus the WebView markers. A
-                // desktop user agent served the desktop layout scaled into a
-                // phone, where part of the page fell off screen.
-                settings.userAgentString = browserUserAgent(settings.userAgentString)
-                setBackgroundColor(0xFF121212.toInt())
-                CookieManager.getInstance().setAcceptCookie(true)
-                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+    WithLoadingLine(modifier) { progress ->
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                WebView(context).apply {
+                    // MATCH_PARENT, not the WRAP_CONTENT Compose hands a bare view:
+                    // see DiscordLoginScreen — a zero layout viewport collapses
+                    // any page sized off `height: 100%`, and Spotify's is.
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    // The device's own mobile Chrome, minus the WebView markers. A
+                    // desktop user agent served the desktop layout scaled into a
+                    // phone, where part of the page fell off screen.
+                    settings.userAgentString = browserUserAgent(settings.userAgentString)
+                    setBackgroundColor(0xFF121212.toInt())
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
-                var sent = false
-                webViewClient = object : WebViewClient() {
-                    // Spotify's own pages and the identity providers its sign-in
-                    // hands off to; anything else is not part of logging in.
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView,
-                        request: WebResourceRequest,
-                    ): Boolean = !isLoginHost(request.url)
+                    var sent = false
+                    webViewClient = object : WebViewClient() {
+                        // Spotify's own pages and the identity providers its sign-in
+                        // hands off to; anything else is not part of logging in.
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView,
+                            request: WebResourceRequest,
+                        ): Boolean = !isLoginHost(request.url)
 
-                    override fun onPageFinished(view: WebView, url: String?) {
-                        canGoBack = view.canGoBack()
-                        if (sent || url?.startsWith("https://open.spotify.com") != true) return
-                        val raw = CookieManager.getInstance().getCookie("https://open.spotify.com") ?: return
-                        val token = raw.split(";")
-                            .map { it.trim() }
-                            .firstOrNull { it.startsWith("sp_dc=") }
-                            ?.substringAfter("=")
-                            ?.takeIf { it.isNotBlank() }
-                            ?: return
-                        sent = true
-                        // Hide before handing over, so the web player this
-                        // landed on doesn't flash up as the overlay tears down.
-                        view.visibility = View.GONE
-                        onConnected(token)
+                        override fun onPageFinished(view: WebView, url: String?) {
+                            canGoBack = view.canGoBack()
+                            if (sent || url?.startsWith("https://open.spotify.com") != true) return
+                            val raw = CookieManager.getInstance().getCookie("https://open.spotify.com") ?: return
+                            val token = raw.split(";")
+                                .map { it.trim() }
+                                .firstOrNull { it.startsWith("sp_dc=") }
+                                ?.substringAfter("=")
+                                ?.takeIf { it.isNotBlank() }
+                                ?: return
+                            sent = true
+                            // Hide before handing over, so the web player this
+                            // landed on doesn't flash up as the overlay tears down.
+                            view.visibility = View.GONE
+                            onConnected(token)
+                        }
                     }
+                    webChromeClient = ProgressChromeClient(progress)
+                    webView = this
+                    loadUrl(LOGIN_URL)
                 }
-                webView = this
-                loadUrl(LOGIN_URL)
-            }
-        },
-        onRelease = { it.destroy() },
-    )
+            },
+            onRelease = { it.destroy() },
+        )
+    }
 
     BackHandler(enabled = canGoBack) {
         webView?.goBack()

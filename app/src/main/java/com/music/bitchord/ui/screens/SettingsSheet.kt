@@ -1036,11 +1036,11 @@ internal fun SettingsRow(
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     /**
-     * How many lines the title may take before it is cut short. One for
-     * nearly every row; a title that must stay whole, such as one naming
-     * both services, wraps rather than losing its end at large font sizes.
+     * How many lines the title may take before it is cut short. Two: a
+     * long title wraps rather than losing its end ("Don't repeat songs in
+     * current se…", and more of them at large font sizes).
      */
-    titleMaxLines: Int = 1,
+    titleMaxLines: Int = 2,
 ) {
     Row(
         modifier = Modifier
@@ -1133,7 +1133,8 @@ internal fun SettingsSubRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(start = ROW_INSET, end = ROW_INSET, top = 0.dp, bottom = 10.dp),
+            // Under its parent's title, where the divider above it starts too.
+            .padding(start = TEXT_INSET, end = ROW_INSET, top = 0.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -1142,7 +1143,7 @@ internal fun SettingsSubRow(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (badge != null) {

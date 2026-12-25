@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.uiText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -81,7 +82,7 @@ fun ApplePeopleScreen(
         contentPadding = contentPadding,
     ) {
         item(key = "people:title") {
-            AppleLargeTitle(title = "People")
+            AppleLargeTitle(title = uiText("People"))
         }
         item(key = "people:profile") {
             AccountProfileCard(
@@ -97,14 +98,14 @@ fun ApplePeopleScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = PAGE_GUTTER, vertical = 12.dp),
-                placeholder = { Text("Search people") },
+                placeholder = { Text(uiText("Search people")) },
                 leadingIcon = {
                     Icon(Icons.Rounded.Search, contentDescription = null)
                 },
                 trailingIcon = if (query.isNotEmpty()) {
                     {
                         IconButton(onClick = { onQueryChange("") }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear")
+                            Icon(Icons.Rounded.Close, contentDescription = uiText("Clear"))
                         }
                     }
                 } else {
@@ -127,7 +128,7 @@ fun ApplePeopleScreen(
         when {
             query.isBlank() -> item(key = "people:hint") {
                 Text(
-                    text = "Search Apple Music people by name or handle.",
+                    text = uiText("Search Apple Music people by name or handle."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
@@ -144,7 +145,7 @@ fun ApplePeopleScreen(
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        text = "Searching Apple Music…",
+                        text = uiText("Searching…"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -154,13 +155,13 @@ fun ApplePeopleScreen(
             results is UiState.Error -> item(key = "people:error") {
                 MessageState(
                     message = results.message,
-                    actionLabel = "Retry",
+                    actionLabel = uiText("Retry"),
                     onAction = onRetry,
                 )
             }
 
             results is UiState.Success && results.data.isEmpty() -> item(key = "people:empty") {
-                MessageState("No people found for \u201c$query\u201d.")
+                MessageState(uiText("Nothing found for “%1\$s”.", query))
             }
 
             results is UiState.Success -> items(
@@ -189,7 +190,7 @@ private fun AccountProfileCard(
             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(12.dp))
             Text(
-                text = "Reading your Apple Music profile…",
+                text = uiText("Loading your Apple Music profile…"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -205,7 +206,7 @@ private fun AccountProfileCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            TextButton(onClick = onRetry) { Text("Retry") }
+            TextButton(onClick = onRetry) { Text(uiText("Retry")) }
         }
 
         is UiState.Success -> {
@@ -220,7 +221,7 @@ private fun AccountProfileCard(
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = profile.name.ifBlank { "Your Apple Music profile" },
+                        text = profile.name.ifBlank { uiText("Your Apple Music profile") },
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onBackground,
                         fontWeight = FontWeight.SemiBold,
@@ -238,9 +239,9 @@ private fun AccountProfileCard(
                     }
                     val status = when {
                         state.data.needsAppleFriends ->
-                            "Apple Music Friends is off — enable it in Apple Music"
-                        profile.isPrivate -> "Private profile"
-                        else -> "Apple Music profile"
+                            uiText("Apple Music Friends is off. Turn it on in Apple Music.")
+                        profile.isPrivate -> uiText("Private profile")
+                        else -> uiText("Apple Music profile")
                     }
                     Text(
                         text = status,
@@ -251,8 +252,8 @@ private fun AccountProfileCard(
                     )
                     if (profile.followerCount != null && profile.followingCount != null) {
                         Text(
-                            text = "${profile.followerCount} followers · ${profile.followingCount} following" +
-                                (profile.sharedPlaylistCount?.let { " · $it shared playlists" } ?: ""),
+                            text = uiText("%1\$s followers · %2\$s following", profile.followerCount.toString(), profile.followingCount.toString()) +
+                                (profile.sharedPlaylistCount?.let { " · " + uiText("%1\$s shared playlists", it.toString()) } ?: ""),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -261,13 +262,12 @@ private fun AccountProfileCard(
                     }
                 }
                 if (profile.url != null) {
-                    TextButton(onClick = { onOpen(profile) }) { Text("Open") }
+                    TextButton(onClick = { onOpen(profile) }) { Text(uiText("Open")) }
                 }
             }
             if (state.data.needsAppleFriends) {
                 Text(
-                    text = "Profile search and the signed graph reads work. Collaboration still needs " +
-                        "Apple Music Friends enabled once in Apple Music.",
+                    text = uiText("Collaboration needs Apple Music Friends, which is turned on once in Apple Music."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
@@ -294,7 +294,7 @@ private fun PersonRow(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = profile.name.ifBlank { profile.handle.ifBlank { "Apple Music person" } },
+                    text = profile.name.ifBlank { profile.handle.ifBlank { uiText("Apple Music member") } },
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
@@ -305,7 +305,7 @@ private fun PersonRow(
                     Spacer(Modifier.width(4.dp))
                     Icon(
                         Icons.Rounded.Verified,
-                        contentDescription = "Verified",
+                        contentDescription = uiText("Verified"),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp),
                     )
@@ -314,7 +314,7 @@ private fun PersonRow(
                     Spacer(Modifier.width(4.dp))
                     Icon(
                         Icons.Rounded.Lock,
-                        contentDescription = "Private",
+                        contentDescription = uiText("Private"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(14.dp),
                     )

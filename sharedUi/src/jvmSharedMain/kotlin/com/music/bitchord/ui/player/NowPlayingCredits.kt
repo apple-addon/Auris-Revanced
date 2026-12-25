@@ -23,8 +23,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntRect
@@ -35,6 +37,7 @@ import com.music.bitchord.data.model.Song
 import com.music.bitchord.sharedui.resources.*
 import com.music.bitchord.ui.components.isRtlText
 import com.music.bitchord.ui.haptics.Haptic
+import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -66,7 +69,24 @@ internal fun PortraitCredits(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(creditsModifier.weight(1f)) {
+        Column(
+            Modifier
+                .weight(1f)
+                // Over the lyrics or the queue the two lines are drawn at
+                // [CREDITS_SMALL_SCALE]. Laid out at the row's own width they
+                // then ended a fifth of it early: "Maharani (Fro…" beside a
+                // gap. They are laid out that much wider instead, and cut at
+                // the row's edge while the scale is still on its way.
+                .then(if (scrolls()) Modifier else Modifier.clipToBounds())
+                .layout { measurable, constraints ->
+                    val wide = if (scrolls() || !constraints.hasBoundedWidth) constraints.maxWidth
+                    else (constraints.maxWidth / CREDITS_SMALL_SCALE).roundToInt()
+                    val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = wide))
+                    val width = constraints.maxWidth
+                    layout(width, placeable.height) { placeable.place(0, 0) }
+                }
+                .then(creditsModifier),
+        ) {
             // Only the title's own overflow gates the artist's stagger
             // below — an artist line that's long on its own has no
             // reason to wait on a title that already fits.

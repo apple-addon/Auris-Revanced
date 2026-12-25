@@ -2967,7 +2967,8 @@ internal fun rememberLyricsTranslation(
         romanizationState is LyricsTranslationUiState.SameLanguage ->
             stringResource(Res.string.lyrics_already_romanized)
         lyricsSource != null -> stringResource(Res.string.lyrics_by, lyricsSource.label)
-        lyricsUnavailable -> stringResource(Res.string.no_lyrics_found)
+        // The page itself says there are none; this line opens the sources.
+        lyricsUnavailable -> stringResource(Res.string.try_other_lyrics_sources)
         lyrics.isNullOrEmpty() -> loadingText
         else -> stringResource(Res.string.lyrics_saved_with_download)
     }

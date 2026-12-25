@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.uiText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -374,7 +375,7 @@ internal fun TitleActions(onPlay: (() -> Unit)?, isSaved: Boolean, onToggleSaved
                         modifier = Modifier.size(18.dp),
                     )
                     Text(
-                        text = "Play",
+                        text = uiText("Play"),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium,
@@ -406,7 +407,7 @@ internal fun TitleActions(onPlay: (() -> Unit)?, isSaved: Boolean, onToggleSaved
                         modifier = Modifier.size(18.dp),
                     )
                     Text(
-                        text = if (isSaved) "In Library" else "Add to Library",
+                        text = if (isSaved) uiText("In Library") else uiText("Add to Library"),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium,
@@ -442,7 +443,7 @@ internal fun TitleCastRow(
 ) {
     if (people.isEmpty()) return
     Column {
-        TitleSectionTitle("Cast & Crew")
+        TitleSectionTitle(uiText("Cast & Crew"))
         LazyRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -512,7 +513,7 @@ internal fun TitleRelatedRow(
 ) {
     if (related.isEmpty()) return
     Column {
-        TitleSectionTitle("Related")
+        TitleSectionTitle(uiText("Related"))
         LazyRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -653,7 +654,7 @@ internal fun TitleInformation(detail: com.music.bitchord.data.apple.AppleTvMovie
     val info = detail?.info.orEmpty()
     if (info.isEmpty()) return
     Column {
-        TitleSectionTitle("Information")
+        TitleSectionTitle(uiText("Information"))
         Column(
             Modifier.padding(horizontal = PAGE_GUTTER),
             verticalArrangement = Arrangement.spacedBy(12.dp),

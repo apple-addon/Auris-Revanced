@@ -2,6 +2,7 @@
 
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.uiText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -145,14 +146,14 @@ fun AppleTvPlusScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = PAGE_GUTTER, vertical = 12.dp),
-                placeholder = { Text("Search Apple TV+") },
+                placeholder = { Text(uiText("Search Apple TV+")) },
                 leadingIcon = {
                     Icon(Icons.Rounded.Search, contentDescription = null)
                 },
                 trailingIcon = if (query.isNotEmpty()) {
                     {
                         IconButton(onClick = { onQueryChange("") }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear")
+                            Icon(Icons.Rounded.Close, contentDescription = uiText("Clear"))
                         }
                     }
                 } else {
@@ -183,7 +184,7 @@ fun AppleTvPlusScreen(
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        text = if (searching) "Searching Apple TV+…" else "Loading Apple TV+…",
+                        text = if (searching) uiText("Searching…") else uiText("Loading Apple TV+…"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -193,7 +194,7 @@ fun AppleTvPlusScreen(
             is UiState.Error -> item(key = "tvplus:error") {
                 MessageState(
                     message = state.message,
-                    actionLabel = "Retry",
+                    actionLabel = uiText("Retry"),
                     onAction = onRetry,
                 )
             }
@@ -204,9 +205,9 @@ fun AppleTvPlusScreen(
                     item(key = "tvplus:empty") {
                         MessageState(
                             if (searching) {
-                                "No Apple TV+ titles found for \u201c$query\u201d."
+                                uiText("Nothing found for “%1\$s”.", query)
                             } else {
-                                "Apple TV+ published no titles for this storefront."
+                                uiText("Apple TV+ has no titles for this country.")
                             },
                         )
                     }
@@ -263,12 +264,12 @@ fun TvCatalogueSearchField(query: String, onQueryChange: (String) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = PAGE_GUTTER, vertical = 12.dp),
-        placeholder = { Text("Movies, TV shows, documentaries") },
+        placeholder = { Text(uiText("Movies, TV shows, documentaries")) },
         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
         trailingIcon = if (query.isNotEmpty()) {
             {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Clear")
+                    Icon(Icons.Rounded.Close, contentDescription = uiText("Clear"))
                 }
             }
         } else {
@@ -309,20 +310,20 @@ fun androidx.compose.foundation.lazy.LazyListScope.tvCatalogueShelves(
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = "Searching\u2026",
+                    text = uiText("Searching…"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         is UiState.Error -> item(key = "tvcat:error") {
-            MessageState(message = state.message, actionLabel = "Retry", onAction = onRetry)
+            MessageState(message = state.message, actionLabel = uiText("Retry"), onAction = onRetry)
         }
         is UiState.Success -> {
             val shelves = state.data.shelves.filter { it.items.isNotEmpty() }
             if (shelves.isEmpty()) {
                 item(key = "tvcat:empty") {
-                    MessageState("No movies, shows or documentaries found for \u201c$query\u201d.")
+                    MessageState(uiText("Nothing found for “%1\$s”.", query))
                 }
             } else {
                 itemsIndexed(
@@ -772,7 +773,7 @@ private fun TvPlusRoomsRow(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            "All on Apple TV",
+                            uiText("All on Apple TV"),
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp,
@@ -780,7 +781,7 @@ private fun TvPlusRoomsRow(
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Every title, every region",
+                        uiText("Every title, every region"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onBackground,
                         fontWeight = FontWeight.Medium,
@@ -926,13 +927,13 @@ private fun TvPlusCollectionPage(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = uiText("Back"))
                 }
             }
         }
         item(key = "tvplus:page:title") {
             val loaded = (page as? UiState.Success)?.data?.title?.takeIf { it.isNotBlank() }
-            AppleLargeTitle(title = (loaded ?: route.title).replace('\u00A0', ' '))
+            AppleLargeTitle(title = (loaded ?: uiText(route.title)).replace('\u00A0', ' '))
         }
         when (val state = page) {
             is UiState.Loading -> item(key = "tvplus:page:loading") {
@@ -941,7 +942,7 @@ private fun TvPlusCollectionPage(
                 }
             }
             is UiState.Error -> item(key = "tvplus:page:error") {
-                MessageState(message = state.message, actionLabel = "Retry", onAction = { attempt++ })
+                MessageState(message = state.message, actionLabel = uiText("Retry"), onAction = { attempt++ })
             }
             is UiState.Success -> {
                 val shelves = state.data.shelves

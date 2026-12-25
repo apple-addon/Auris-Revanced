@@ -169,21 +169,6 @@ class UsbAudioStream(
         nativeUsbAudioWriteRawEx(nativeHandle, pcmBuffer, wireFormat)
     }
 
-    /** Re-size the ring at runtime; returns the effective URB count (16–80). */
-    fun setRingDurationMs(ringDurationMs: Int): Int =
-        if (nativeHandle == 0L) 0 else nativeSetRingDurationMs(nativeHandle, ringDurationMs)
-
-    /** Configure the DAC PLL/reconfiguration settle delay (default 35 ms). */
-    fun setSettleDelayMs(settleDelayMs: Int) {
-        if (nativeHandle == 0L) return
-        nativeSetSettleDelayMs(nativeHandle, settleDelayMs)
-    }
-
-    fun setContinuousFeedback(enabled: Boolean) {
-        if (nativeHandle == 0L) return
-        nativeSetContinuousFeedback(nativeHandle, enabled)
-    }
-
     /** Transport strikes (-EPROTO/-EXDEV family) seen since creation. */
     val transportStrikes: Int
         get() = if (nativeHandle != 0L) nativeGetTransportStrikes(nativeHandle) else 0
@@ -243,9 +228,6 @@ class UsbAudioStream(
      * — this is the cheap flush used on seek within the same format.
      */
     fun flushSameFormat() = flush()
-
-    /** Best-effort audio-thread priority: SCHED_FIFO 80 → nice -19 → mlock. */
-    fun configureAudioThread(): String = nativeConfigureAudioThread()
 
     /**
      * Stop accepting new writes. Does NOT drain the pipeline.

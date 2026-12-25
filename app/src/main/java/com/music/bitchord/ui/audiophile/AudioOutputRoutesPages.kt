@@ -110,12 +110,10 @@ fun AudioOutputsSettingsPage(
                     profile.connectionStatus == OutputConnectionStatus.ACTIVE &&
                     (profile.kind == OutputDeviceKind.USB_DAC || profile.kind == OutputDeviceKind.BLUETOOTH)
                 PowerampOutputRow(
-                    title = if (profile.kind == OutputDeviceKind.OTHER) {
-                        "Other Output Devices"
-                    } else {
-                        profile.name
-                    },
-                    driver = outputRouteDriverLabel(route, settings.outputDriver),
+                    title = audioText(
+                        if (profile.kind == OutputDeviceKind.OTHER) "Other Output Devices" else profile.name,
+                    ),
+                    driver = audioText(outputRouteDriverLabel(route, settings.outputDriver)),
                     activeLine = activeLine(profile),
                     icon = icon,
                     trailing = if (canCreate) {
@@ -454,7 +452,7 @@ private fun DsdOutputSection(settings: AudiophileAudioState) {
                 text = if (bitPerfect || settings.outputDriver == OutputDriver.USB_EXCLUSIVE) {
                     audioText("SACD ISO: %1\$s requested. Unsupported DAC formats fail closed.", dsdOutputMode.label)
                 } else {
-                    "PCM fallback. Packed DoP/raw DSD requires Bit-perfect or USB Exclusive."
+                    audioText("PCM fallback. Packed DoP/raw DSD requires Bit-perfect or USB Exclusive.")
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

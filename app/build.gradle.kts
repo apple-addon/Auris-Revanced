@@ -293,6 +293,8 @@ android {
         }
     }
     androidResources {
+        // The app speaks three languages; the libraries brought eighty more.
+        localeFilters += listOf("en", "hi", "ur")
         // Compress everything aapt would otherwise store raw (fonts, flow
         // videos, ONNX models). resources.arsc stays aligned/uncompressed
         // automatically; jniLibs are governed by packaging.jniLibs above.

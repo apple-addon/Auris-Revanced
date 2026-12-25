@@ -143,6 +143,10 @@ object AppleManifestLocator {
         "apple-addon.duckdns.org",
         "addon-utility.csproject.org",
         "addon-utility.duckdns.org",
+        // The names from 2026-12-25 on; the four above keep working.
+        "alac.in",
+        "music.alac.in",
+        "us.alac.in",
     )
 
     /** Whether [baseUrl] is on one of the Auris addon's own servers. */

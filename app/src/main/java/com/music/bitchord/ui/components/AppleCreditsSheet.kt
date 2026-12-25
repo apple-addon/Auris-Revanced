@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.uiText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,7 +55,7 @@ fun AppleCreditsSheet(
                     .padding(PAGE_GUTTER),
             ) {
                 Text(
-                    text = "Credits",
+                    text = uiText("Credits"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
@@ -71,7 +72,7 @@ fun AppleCreditsSheet(
             ) {
                 item(key = "credits-title") {
                     Text(
-                        text = "Credits",
+                        text = uiText("Credits"),
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 30.sp,

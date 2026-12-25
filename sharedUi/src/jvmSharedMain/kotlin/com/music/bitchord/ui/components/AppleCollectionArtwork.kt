@@ -1,16 +1,22 @@
 package com.music.bitchord.ui.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.ShelfItem
 import com.music.bitchord.data.model.artworkAt
+import com.music.bitchord.ui.icons.BitChordIcons
 
 /**
  * A collection's cover, filling [modifier]'s box.
@@ -46,9 +52,23 @@ fun AppleCollectionArtwork(
         }
         return
     }
+    val single = mosaic.firstOrNull() ?: item.thumbnailUrl?.takeIf { it.isNotBlank() }
+    if (single == null) {
+        // No picture anywhere ("Purchased Music"): a note on the tile, as in
+        // Apple's app, instead of an empty square that looks unloaded.
+        BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+            Icon(
+                BitChordIcons.MusicNote,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(maxWidth * 0.42f),
+            )
+        }
+        return
+    }
     Box(modifier) {
         AsyncImage(
-            model = (mosaic.firstOrNull() ?: item.thumbnailUrl)?.artworkAt(artPx),
+            model = single.artworkAt(artPx),
             contentDescription = contentDescription,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),

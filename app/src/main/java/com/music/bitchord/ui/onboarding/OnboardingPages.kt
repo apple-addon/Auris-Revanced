@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.onboarding
 
+import com.music.bitchord.ui.uiText
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -113,14 +114,14 @@ internal fun NameStep(
 ) {
     OnboardingPage(
         badge = { PageBadge(Icons.Rounded.Person) },
-        title = "What should I call you?",
-        subtitle = "It stays on this device — nothing here is uploaded, and nothing needs an account.",
+        title = uiText("What should I call you?"),
+        subtitle = uiText("It stays on this device. Nothing here is uploaded."),
         footer = footer,
     ) {
         OnbField(
             value = name,
             onValueChange = onName,
-            placeholder = "Your name",
+            placeholder = uiText("Your name"),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -157,8 +158,8 @@ internal fun SoundStep(
 
     OnboardingPage(
         badge = { PageBadge(Icons.Rounded.GraphicEq) },
-        title = "How should it sound?",
-        subtitle = "Appix asks the sources for the best copy they hold, up to this ceiling.",
+        title = uiText("How should it sound?"),
+        subtitle = uiText("Appix asks for the best copy there is, up to this quality."),
         footer = footer,
     ) {
         OnbCard(Modifier.fillMaxWidth()) {
@@ -197,7 +198,7 @@ internal fun SoundStep(
                 // the highlight travels between them rather than the page
                 // swapping to a second set of rows.
                 OnbSegmented(
-                    options = listOf("Wi-Fi", "Mobile data"),
+                    options = listOf("Wi-Fi", uiText("Mobile data")),
                     selected = editing,
                     onSelect = onEditing,
                 )
@@ -220,7 +221,7 @@ internal fun SoundStep(
         }
 
         Spacer(Modifier.height(20.dp))
-        OnbSectionLabel("Downloads")
+        OnbSectionLabel(uiText("Downloads"))
         OnbCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text(
@@ -230,7 +231,7 @@ internal fun SoundStep(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "${download.detail} · ${download.perTrack} a track",
+                    text = uiText("%1\$s · %2\$s a track", download.detail, download.perTrack),
                     color = Onb.Subtitle,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -372,19 +373,19 @@ internal fun FeelStep(
 
     OnboardingPage(
         badge = { PageBadge(Icons.Rounded.AutoAwesome) },
-        title = "Make it yours",
-        subtitle = "Appix' player is glass over the music — the whole app takes its colour from the cover.",
+        title = uiText("Make it yours"),
+        subtitle = uiText("The player is glass over the music, and the whole app takes its colour from the cover."),
         footer = footer,
     ) {
         NowPlayingPreview(song = song, palette = palette, glass = liquidGlass)
         Spacer(Modifier.height(14.dp))
         OnbToggle(
             icon = Icons.Rounded.Animation,
-            title = "Liquid glass",
+            title = uiText("Liquid glass"),
             description = if (glassAvailable) {
-                "Frosted glass: the bars and menus blur what is behind them."
+                uiText("Frosted glass: the bars and menus blur what is behind them.")
             } else {
-                "This device cannot render the blur, so the surfaces stay tinted instead."
+                uiText("This phone cannot draw the blur, so the bars stay tinted instead.")
             },
             checked = liquidGlass && glassAvailable,
             onCheckedChange = { onLiquidGlass(it) },
@@ -395,7 +396,7 @@ internal fun FeelStep(
             OnbCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Glass strength", color = Onb.Title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(uiText("Glass strength"), color = Onb.Title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
                         Text(
                             "${(live * 100).toInt()}%",
@@ -427,8 +428,7 @@ internal fun FeelStep(
                     )
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        text = "This phone is dropping ${(pace * 100).toInt()}% of frames drawing this page. " +
-                            "Frosted glass keeps the look for less.",
+                        text = uiText("This phone drops %1\$d%% of its frames on this page. Frosted glass keeps the look for less.", (pace * 100).toInt()),
                         color = Onb.Subtitle,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
@@ -542,7 +542,7 @@ internal fun NowPlayingPreview(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "NOW PLAYING",
+                    uiText("Now playing").uppercase(),
                     color = Onb.Title.copy(alpha = 0.6f),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Black,
@@ -556,7 +556,7 @@ internal fun NowPlayingPreview(
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        text = if (glass) "LIQUID GLASS" else "SOLID",
+                        text = (if (glass) uiText("Liquid glass") else uiText("Solid")).uppercase(),
                         color = Onb.Title.copy(alpha = 0.8f),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
@@ -583,7 +583,7 @@ internal fun NowPlayingPreview(
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = song?.title ?: "Looking for a record…",
+                        text = song?.title ?: uiText("Looking for a record…"),
                         color = Onb.Title,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
@@ -691,14 +691,14 @@ internal fun AccountStep(
 ) {
     OnboardingPage(
         badge = { PageBadge(Icons.Rounded.Groups) },
-        title = "Where should the music come from?",
-        subtitle = "Sign in for your own library and likes. Everything else works without an account.",
+        title = uiText("Where should the music come from?"),
+        subtitle = uiText("Connect them for your own library and likes. You can also do this later in Settings."),
         footer = footer,
     ) {
         ProviderCard(
             provider = HomeProvider.YOUTUBE,
             name = "YouTube Music",
-            detail = state.youtubeName?.let { "Signed in as $it" } ?: "Sign in for your library, likes and history",
+            detail = state.youtubeName?.let { uiText("Signed in as %1\$s", it) } ?: uiText("Sign in for your library, likes and history"),
             connected = state.youtube,
             onClick = onYouTube,
         )
@@ -706,7 +706,7 @@ internal fun AccountStep(
         ProviderCard(
             provider = HomeProvider.SPOTIFY,
             name = "Spotify",
-            detail = if (state.spotify) "Connected" else "Sign in for your playlists and saved songs",
+            detail = if (state.spotify) uiText("Connected") else uiText("Sign in for your playlists and saved songs"),
             connected = state.spotify,
             onClick = onSpotify,
         )
@@ -745,13 +745,13 @@ private fun ProviderCard(
                 ) {
                     Icon(
                         Icons.Rounded.Check,
-                        contentDescription = "Connected",
+                        contentDescription = uiText("Connected"),
                         tint = Onb.Ink,
                         modifier = Modifier.size(16.dp),
                     )
                 }
             } else {
-                Text("Connect", color = Onb.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(uiText("Connect"), color = Onb.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -852,14 +852,14 @@ internal fun ArtistsStep(
 
     OnboardingPage(
         badge = { PageBadge(Icons.Rounded.AutoAwesome) },
-        title = "Who do you already love?",
-        subtitle = "Pick a few and Appix will build your home around them. Skip it if you would rather not.",
+        title = uiText("Who do you already love?"),
+        subtitle = uiText("Pick a few and Appix will build your home around them. Skip it if you would rather not."),
         footer = footer,
     ) {
         OnbField(
             value = query,
             onValueChange = { query = it },
-            placeholder = "Search artists",
+            placeholder = uiText("Search artists"),
             modifier = Modifier.fillMaxWidth(),
             imeAction = ImeAction.Search,
             leading = {
@@ -897,7 +897,7 @@ internal fun ArtistsStep(
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = if (picked.size >= TARGET_PICKS) "${picked.size} picked" else "${picked.size} of $TARGET_PICKS",
+                    text = if (picked.size >= TARGET_PICKS) uiText("%1\$d picked", picked.size) else uiText("%1\$d of %2\$d", picked.size, TARGET_PICKS),
                     color = Onb.Muted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -906,10 +906,10 @@ internal fun ArtistsStep(
         }
         Spacer(Modifier.height(16.dp))
         if (loading && results.isEmpty()) {
-            Text("Finding artists…", color = Onb.Faint, fontSize = 13.sp)
+            Text(uiText("Finding artists…"), color = Onb.Faint, fontSize = 13.sp)
         } else if (results.isEmpty()) {
             Text(
-                "Nothing came back — you can search again from the Artists tab later.",
+                uiText("Nothing came back. You can search for artists later."),
                 color = Onb.Faint,
                 fontSize = 13.sp,
             )
@@ -979,7 +979,7 @@ private fun ArtistTile(
                 ) {
                     Icon(
                         Icons.Rounded.Check,
-                        contentDescription = "Picked",
+                        contentDescription = uiText("Picked"),
                         tint = Color.White,
                         modifier = Modifier.size(28.dp),
                     )
@@ -1029,21 +1029,20 @@ internal fun DoneStep(
 ) {
     OnboardingPage(
         badge = { PageBadge(Icons.Rounded.CheckCircle) },
-        title = if (name.isBlank()) "You're all set" else "You're all set, ${name.trim()}",
-        subtitle = "Everything here can be changed later — nothing is locked in.",
+        title = if (name.isBlank()) uiText("You're all set") else uiText("You're all set, %1\$s", name.trim()),
+        subtitle = uiText("Everything here can be changed later in Settings."),
         footer = footer,
     ) {
-        SummaryChip("Sound", quality.label)
+        SummaryChip(uiText("Sound"), quality.label)
         Spacer(Modifier.height(9.dp))
-        SummaryChip("Glass", if (liquidGlass) "Liquid glass" else "Solid")
+        SummaryChip(uiText("Glass"), if (liquidGlass) uiText("Liquid glass") else uiText("Solid"))
         Spacer(Modifier.height(9.dp))
-        SummaryChip("Catalogue", "Apple Music")
+        SummaryChip(uiText("Catalogue"), "Apple Music")
         Spacer(Modifier.height(9.dp))
-        SummaryChip("Artists", if (artists == 0) "None yet" else "$artists picked")
+        SummaryChip(uiText("Artists"), if (artists == 0) uiText("None yet") else uiText("%1\$d picked", artists))
         Spacer(Modifier.height(20.dp))
         Text(
-            text = "Appix is built for people who can hear the difference. Put on something with a real " +
-                "master and listen.",
+            text = uiText("Appix is built for people who hear the difference. Put on a song you know well and listen."),
             color = Onb.Subtitle,
             fontSize = 13.sp,
             lineHeight = 18.sp,

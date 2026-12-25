@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.onboarding
 
+import com.music.bitchord.ui.uiText
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -311,7 +312,7 @@ fun SetupWizard(
                             onClick = { if (current == STEP_COUNT - 1) finish() else advance() },
                         )
                         if (current == ARTIST_STEP) {
-                            OnbTextAction("Skip for now", advance)
+                            OnbTextAction(uiText("Skip for now"), advance)
                         }
                     }
                     when (current) {
@@ -416,10 +417,11 @@ private const val ACCOUNT_STEP = 3
 private const val ARTIST_STEP = 4
 private const val STEP_COUNT = 6
 
+@Composable
 private fun continueLabel(step: Int, picks: Int): String = when {
-    step == STEP_COUNT - 1 -> "Start listening"
-    step == ARTIST_STEP && picks > 0 -> "Continue with $picks"
-    else -> "Continue"
+    step == STEP_COUNT - 1 -> uiText("Start listening")
+    step == ARTIST_STEP && picks > 0 -> uiText("Continue with %1\$d", picks)
+    else -> uiText("Continue")
 }
 
 /**
@@ -466,7 +468,7 @@ private fun SheetRail(
                 if (step > 0) {
                     Icon(
                         Icons.Rounded.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = uiText("Back"),
                         tint = Onb.Title,
                         modifier = Modifier.size(18.dp),
                     )
@@ -505,7 +507,7 @@ private fun SheetRail(
             ) {
                 Icon(
                     Icons.Rounded.Close,
-                    contentDescription = "Skip setup",
+                    contentDescription = uiText("Skip setup"),
                     tint = Onb.Muted,
                     modifier = Modifier.size(18.dp),
                 )
@@ -551,8 +553,8 @@ private fun YouTubeSignIn(
         LoginBar(
             title = "YouTube Music",
             action = when {
-                waiting -> "Signing in…"
-                ready -> "Use this profile"
+                waiting -> uiText("Signing in…")
+                ready -> uiText("Use this profile")
                 else -> null
             },
             onAction = { if (ready && !waiting) capture++ },
@@ -625,7 +627,7 @@ private fun LoginBar(
         ) {
             Icon(
                 Icons.Rounded.Close,
-                contentDescription = "Close",
+                contentDescription = uiText("Close"),
                 tint = Color.White,
                 modifier = Modifier.size(18.dp),
             )

@@ -1980,6 +1980,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return live.song(handle, station)
     }
 
+    /** The station a shared link names, or null when it could not be read. */
+    suspend fun appleStation(stationId: String): RadioStation? {
+        val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return null
+        val station = com.music.bitchord.data.apple.AppleCatalogue
+            .station(handle.baseUrl, stationId)
+            .getOrNull() ?: return null
+        return RadioStation(
+            id = stationId,
+            name = station.name.ifBlank { station.title.orEmpty() },
+            subtitle = station.subtitle ?: station.provider,
+            artworkUrl = station.artworkURL,
+            isLive = station.isLive == true,
+        )
+    }
+
+    /**
+     * What a tap on [station] plays: a live one's stream, any other one's own
+     * songs. Each falls back to the other, since a list row can say "station"
+     * for either kind. Empty when Apple gives neither.
+     */
+    suspend fun appleStationQueue(station: RadioStation): List<Song> {
+        if (station.isLive) appleLiveStationSong(station)?.let { return listOf(it) }
+        appleStationSongs(station.id)?.let { return it }
+        return if (station.isLive) emptyList() else listOfNotNull(appleLiveStationSong(station.copy(isLive = true)))
+    }
+
     private val _selectedMoodGenre = MutableStateFlow<MoodGenre?>(null)
     val selectedMoodGenre: StateFlow<MoodGenre?> = _selectedMoodGenre.asStateFlow()
 
@@ -6474,7 +6500,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val items = AppSettings.applePins.value
                 pushAppleLocalLibraryPage(
                     collection = "pins",
-                    title = "Pins",
+                    title = uiText(getApplication(), "Pins"),
                     items = items,
                 )
                 return
@@ -6530,7 +6556,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (_detailStack.value.lastOrNull()?.browseId == EXTRAS_LIBRARY_ID) return
                 _detailStack.value += DetailPage(
                     browseId = EXTRAS_LIBRARY_ID,
-                    title = "Extras",
+                    title = uiText(getApplication(), "Extras"),
                     subtitle = "",
                     thumbnailUrl = null,
                     songs = UiState.Success(emptyList()),
@@ -6546,7 +6572,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (_detailStack.value.lastOrNull()?.browseId == SAVED_VIDEOS_HOME_ID) return
                 _detailStack.value += DetailPage(
                     browseId = SAVED_VIDEOS_HOME_ID,
-                    title = "Saved Videos",
+                    title = uiText(getApplication(), "Saved Videos"),
                     subtitle = "",
                     thumbnailUrl = null,
                     songs = UiState.Success(emptyList()),
@@ -6565,7 +6591,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     ?.data?.recentlyAdded.orEmpty()
                 pushAppleLocalLibraryPage(
                     collection = "recentlyAdded",
-                    title = "Recently Added",
+                    title = uiText(getApplication(), "Recently Added"),
                     items = items,
                 )
                 return
@@ -6583,15 +6609,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             "songs" -> text(R.string.songs)
             "made_for_you", "made-for-you" -> "Made For You"
             "music_videos", "music-videos" -> "Music Videos"
-            "genres" -> "Genres"
-            "compilations" -> "Compilations"
-            "composers" -> "Composers"
-            "shows" -> "Shows"
-            "tv-shows" -> "TV Shows"
-            "movies" -> "Movies"
-            "documentaries" -> "Documentaries"
-            "concerts" -> "Concerts"
-            "tv-and-movies", "tv_and_movies" -> "Saved Videos"
+            "genres" -> uiText(getApplication(), "Genres")
+            "compilations" -> uiText(getApplication(), "Compilations")
+            "composers" -> uiText(getApplication(), "Composers")
+            "shows" -> uiText(getApplication(), "Shows")
+            "tv-shows" -> uiText(getApplication(), "TV Shows")
+            "movies" -> uiText(getApplication(), "Movies")
+            "documentaries" -> uiText(getApplication(), "Documentaries")
+            "concerts" -> uiText(getApplication(), "Concerts")
+            "tv-and-movies", "tv_and_movies" -> uiText(getApplication(), "Saved Videos")
             else -> collection.replace('_', ' ')
         }
         val requestId = applePageRequests.incrementAndGet()

@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.uiText
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Notes
@@ -9,7 +10,12 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PriorityHigh
+import androidx.compose.material.icons.rounded.SignalCellularAlt
+import androidx.compose.material.icons.rounded.SlowMotionVideo
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.VideoLabel
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.VolumeOff
@@ -123,7 +129,9 @@ internal fun NowPlayingSettings(
                             rememberAppLocale() ?: Locale.getDefault(),
                         )
                     },
-                    trailing = { Chevron() },
+                    value = translationLanguage.takeIf { it.isNotBlank() }?.let {
+                        translationLanguageName(it, rememberAppLocale() ?: Locale.getDefault())
+                    },
                     onClick = onTranslationLanguage,
                 )
             }
@@ -156,7 +164,7 @@ internal fun NowPlayingSettings(
                 subtitle = animatedArtwork.description,
             )
             SegmentedControl(
-                options = com.music.bitchord.ui.player.AnimatedArtwork.entries.map { it.label },
+                options = com.music.bitchord.ui.player.AnimatedArtwork.entries.map { uiText(it.label) },
                 selectedIndex = com.music.bitchord.ui.player.AnimatedArtwork.entries.indexOf(animatedArtwork),
                 onSelect = { AppSettings.setAnimatedArtwork(com.music.bitchord.ui.player.AnimatedArtwork.entries[it]) },
                 modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
@@ -168,16 +176,18 @@ internal fun NowPlayingSettings(
         // plays, so on cellular this is not a one-time video cost but
         // that cost repeated on every loop — see AppSettings.canvasOverCellular.
         if (animatedCanvas) {
-            row("Reduce Now Playing Motion", "canvas", "motion") {
+            row("Reduce Now Playing motion", "canvas", "motion") {
                 SettingsRow(
-                    title = com.music.bitchord.ui.audio.audioText("Reduce Now Playing Motion"),
+                    icon = Icons.Rounded.SlowMotionVideo,
+                    title = com.music.bitchord.ui.audio.audioText("Reduce Now Playing motion"),
                     trailing = { SettingsSwitch(checked = reducePlayerMotion, onCheckedChange = AppSettings::setReducePlayerMotion) },
                     onClick = { AppSettings.setReducePlayerMotion(!reducePlayerMotion) },
                 )
             }
-            row("Animated Cover in Mini Player", "canvas", "mini") {
+            row("Animated cover in mini player", "canvas", "mini") {
                 SettingsRow(
-                    title = com.music.bitchord.ui.audio.audioText("Animated Cover in Mini Player"),
+                    icon = Icons.Rounded.VideoLabel,
+                    title = com.music.bitchord.ui.audio.audioText("Animated cover in mini player"),
                     trailing = { SettingsSwitch(checked = miniPlayerMotion, onCheckedChange = AppSettings::setMiniPlayerMotion) },
                     onClick = { AppSettings.setMiniPlayerMotion(!miniPlayerMotion) },
                 )
@@ -185,6 +195,7 @@ internal fun NowPlayingSettings(
             val coverCellularTitle = stringResource(R.string.animated_cover_cellular)
             row(coverCellularTitle, "canvas", "cellular") {
                 SettingsRow(
+                    icon = Icons.Rounded.SignalCellularAlt,
                     title = coverCellularTitle,
                     trailing = { SettingsSwitch(checked = canvasOverCellular, onCheckedChange = AppSettings::setCanvasOverCellular) },
                     onClick = { AppSettings.setCanvasOverCellular(!canvasOverCellular) },
@@ -193,6 +204,7 @@ internal fun NowPlayingSettings(
             val spotifyCanvasTitle = stringResource(R.string.spotify_canvas_enabled)
             row(spotifyCanvasTitle, "spotify", "canvas") {
                 SettingsRow(
+                    icon = Icons.Rounded.SmartDisplay,
                     title = spotifyCanvasTitle,
                     trailing = { SettingsSwitch(checked = spotifyCanvasOn, onCheckedChange = AppSettings::setSpotifyCanvasEnabled) },
                     onClick = { AppSettings.setSpotifyCanvasEnabled(!spotifyCanvasOn) },
@@ -202,6 +214,7 @@ internal fun NowPlayingSettings(
                 val prioritizeTitle = stringResource(R.string.prioritize_spotify_canvas)
                 row(prioritizeTitle, "spotify", "canvas", "priority") {
                 SettingsRow(
+                    icon = Icons.Rounded.PriorityHigh,
                     title = prioritizeTitle,
                     trailing = { SettingsSwitch(checked = prioritizeSpotify, onCheckedChange = AppSettings::setPrioritizeSpotifyCanvas) },
                     onClick = { AppSettings.setPrioritizeSpotifyCanvas(!prioritizeSpotify) },

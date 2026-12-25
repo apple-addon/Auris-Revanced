@@ -2024,7 +2024,7 @@ internal fun AppleLibraryCategoryTitle(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 36.dp, end = 8.dp, top = topBarContentPadding() + 2.dp, bottom = 10.dp),
+            .padding(start = PAGE_GUTTER, end = 8.dp, top = topBarContentPadding() + 2.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

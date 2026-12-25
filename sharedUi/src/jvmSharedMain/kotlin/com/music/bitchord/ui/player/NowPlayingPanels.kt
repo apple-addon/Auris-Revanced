@@ -286,7 +286,10 @@ internal fun BoxScope.PortraitLyricsPane(
     // for reading, and a control parked over the words when
     // nobody asked for the controls is one more thing between
     // the reader and them.
-    val translateShown = visible && panels.lyricsControlsOpen
+    //
+    // And never without words: over "No lyrics for this track" there is
+    // nothing to translate or to romanise.
+    val translateShown = visible && panels.lyricsControlsOpen && !lyrics.isNullOrEmpty()
     val translateFade by animateFloatAsState(
         targetValue = if (translateShown) 1f else 0f,
         animationSpec = tween(if (translateShown) 220 else 160),

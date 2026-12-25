@@ -1129,6 +1129,17 @@ object AppleCatalogue {
         }
     }
 
+    /** One station by its own id: its name, its picture and whether it is live. */
+    suspend fun station(baseUrl: String, stationId: String): Result<AppleStation?> {
+        if (stationId.isBlank()) return Result.success(null)
+        return get(
+            baseUrl,
+            listOf("radio", "station", stationId),
+            emptyMap(),
+            AppleStationResponse.serializer(),
+        ).map { it.station }
+    }
+
     /** The station Apple built for one song, when it has one. */
     suspend fun stationForSong(baseUrl: String, songId: String): Result<AppleStation?> {
         if (songId.isBlank()) return Result.success(null)

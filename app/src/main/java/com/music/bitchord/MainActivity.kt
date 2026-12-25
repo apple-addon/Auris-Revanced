@@ -2421,7 +2421,32 @@ private fun BitChordApp(
                 showPageUnderPlayer()
                 val link = com.music.bitchord.data.apple.parseSharedAppleLink(request.url)
                 when (val target = (link as? com.music.bitchord.data.apple.SharedAppleLink.Opens)?.target) {
-                    is AppleLinkTarget.Page -> viewModel.openDetail(target.browseId, title = "")
+                    is AppleLinkTarget.Page -> {
+                        val stationId = target.browseId
+                            .takeIf { it.startsWith(com.music.bitchord.data.apple.AppleSources.STATION_PREFIX) }
+                            ?.removePrefix(com.music.bitchord.data.apple.AppleSources.STATION_PREFIX)
+                        if (stationId == null) {
+                            viewModel.openDetail(target.browseId, title = "")
+                        } else {
+                            // A station plays, as it does everywhere else in
+                            // the app; as a page it was an empty playlist.
+                            val station = viewModel.appleStation(stationId)
+                            val songs = station?.let { viewModel.appleStationQueue(it) }.orEmpty()
+                            when {
+                                songs.isNotEmpty() -> playFrom(
+                                    songs,
+                                    0,
+                                    QueueSource(station!!.name.ifBlank { sharedLinkLabel }, PlaybackSourceType.RADIO),
+                                )
+                                !com.music.bitchord.data.apple.PlanGate.radio -> viewModel.openPlanNeeded(radio = true)
+                                else -> Toast.makeText(
+                                    context,
+                                    if (station == null) R.string.couldnt_open_link else R.string.apple_radio_unplayable,
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        }
+                    }
                     is AppleLinkTarget.Destination ->
                         viewModel.openAppleEditorialDestination(target.destination, title = "")
                     AppleLinkTarget.Replay -> nav.showReplay = true
@@ -4843,13 +4868,15 @@ private fun BitChordApp(
                                 )
                             nav.showAccounts && nav.settingsSubScreen == "addon_dashboard" ->
                                 stringResource(R.string.apple_addon_dashboard)
-                            nav.showAccounts && nav.settingsSubScreen == "addon_plans" -> "Plans"
+                            nav.showAccounts && nav.settingsSubScreen == "addon_plans" ->
+                                com.music.bitchord.ui.uiText("Plans")
                             nav.showAccounts -> stringResource(R.string.accounts)
                             nav.showSources -> stringResource(R.string.sources)
                             nav.showListenTogether -> stringResource(R.string.listen_together)
                             nav.settingsSubScreen?.startsWith("audiophile:") == true ||
                                 nav.settingsSubScreen?.startsWith("reference:") == true ||
-                                nav.settingsSubScreen == "audiophile_audio" -> "Audiophiles"
+                                nav.settingsSubScreen == "audiophile_audio" ->
+                                com.music.bitchord.ui.audio.audioText("Audiophiles")
                             nav.showSettings -> nav.settingsCategory
                                 ?.let { com.music.bitchord.ui.screens.SettingsCategory.fromId(it) }
                                 ?.let { stringResource(it.titleRes) }
@@ -5129,9 +5156,12 @@ private fun BitChordApp(
                                         }
                                     }
                                 }
+                            // A page Apple does not have, or that failed before it
+                            // had a name: nothing to sort and nothing to share.
+                            val nothingThere = detail != null && detail.title.isBlank() && detail.songs is UiState.Error
                             com.music.bitchord.ui.components.TopBarSlot(
                                 ofPages && detail != null && !isLocalDetail && detail.type != BrowseType.ARTIST &&
-                                    !appleNonSongCategory && !appleEditorialPage,
+                                    !appleNonSongCategory && !appleEditorialPage && !nothingThere,
                             ) {
                                 // The menu itself is [FrostedSortMenu], composed
                                 // with the app's other frosted overlays further
@@ -5155,7 +5185,7 @@ private fun BitChordApp(
                             // Gone with the page it belongs to: the leaving page
                             // offers its menu until its slide is over, and the dots
                             // stood beside the next page's buttons until then.
-                            com.music.bitchord.ui.components.TopBarPageMenuButton(ofPages && detail != null && !appleNonSongCategory)
+                            com.music.bitchord.ui.components.TopBarPageMenuButton(ofPages && detail != null && !appleNonSongCategory && !nothingThere)
                             com.music.bitchord.ui.components.TopBarSlot(ofPages) {
                                 TopBarAccountButton(
                                     account = accountState.value,
@@ -6389,11 +6419,11 @@ private fun RootPage(
             val saved by AppSettings.appleSavedVideos.collectAsStateWithLifecycle()
             val counts = saved.groupingBy { com.music.bitchord.ui.savedVideoKind(it) }.eachCount()
             com.music.bitchord.ui.screens.AppleLibrarySubcategoryScreen(
-                title = "Saved Videos",
+                title = com.music.bitchord.ui.uiText("Saved Videos"),
                 rows = com.music.bitchord.ui.SavedVideoKind.entries.map { kind ->
                     com.music.bitchord.ui.screens.AppleLibrarySubcategory(
                         id = "saved_videos:${kind.key}",
-                        label = kind.label,
+                        label = com.music.bitchord.ui.uiText(kind.label),
                         trailing = counts[kind]?.toString(),
                     )
                 },
@@ -6997,29 +7027,19 @@ val appleWall = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
                         return@SearchScreen
                     }
                     pageScope.launch {
-                        val live = item.subtitle.startsWith("Live")
-                        val station = com.music.bitchord.data.model.RadioStation(
-                            id = stationId,
-                            name = item.title,
-                            subtitle = item.subtitle,
-                            artworkUrl = item.thumbnailUrl,
-                            isLive = true,
+                        val songs = viewModel.appleStationQueue(
+                            com.music.bitchord.data.model.RadioStation(
+                                id = stationId,
+                                name = item.title,
+                                subtitle = item.subtitle,
+                                artworkUrl = item.thumbnailUrl,
+                                isLive = item.subtitle.startsWith("Live"),
+                            ),
                         )
-                        val liveSong = if (live) viewModel.appleLiveStationSong(station) else null
-                        if (liveSong != null) {
-                            pageActions.playFrom(listOf(liveSong), 0, source)
-                            return@launch
-                        }
-                        val songs = viewModel.appleStationSongs(stationId)
-                        if (!songs.isNullOrEmpty()) {
-                            pageActions.playFrom(songs, 0, source)
-                            return@launch
-                        }
-                        val fallback = if (!live) viewModel.appleLiveStationSong(station) else null
-                        if (fallback != null) {
-                            pageActions.playFrom(listOf(fallback), 0, source)
-                        } else {
+                        if (songs.isEmpty()) {
                             Toast.makeText(context, R.string.apple_radio_unplayable, Toast.LENGTH_SHORT).show()
+                        } else {
+                            pageActions.playFrom(songs, 0, source)
                         }
                     }
                     return@SearchScreen
@@ -8730,13 +8750,14 @@ private fun RootOverlays(
     // the app down in Chromium's draw functor.
     if (sheets.showSpotifyLogin) {
         BackHandler { sheets.showSpotifyLogin = false }
-        SpotifyLoginScreen(
-            onConnected = { token ->
-                AppSettings.setSpotifySpdcToken(token)
-                sheets.showSpotifyLogin = false
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
+        SignInFrame(stringResource(R.string.sign_in_spotify), { sheets.showSpotifyLogin = false }) {
+            SpotifyLoginScreen(
+                onConnected = { token ->
+                    AppSettings.setSpotifySpdcToken(token)
+                    sheets.showSpotifyLogin = false
+                },
+            )
+        }
     }
 
     if (sheets.showSpotifyCanvasAuth) {
@@ -8884,6 +8905,19 @@ private fun DiscordLoginHost(
 ) {
     if (!visible) return
     BackHandler(onBack = onDismiss)
+    SignInFrame(stringResource(R.string.sign_in_discord), onDismiss) {
+        DiscordLoginScreen(
+            onTokenCaptured = { token ->
+                AppSettings.setDiscordToken(token)
+                onDismiss()
+            },
+        )
+    }
+}
+
+/** A sign-in page of another service: its name and a way out over the page itself. */
+@Composable
+private fun SignInFrame(title: String, onClose: () -> Unit, page: @Composable () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
             Row(
@@ -8893,7 +8927,7 @@ private fun DiscordLoginHost(
                     .padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onDismiss) {
+                IconButton(onClick = onClose) {
                     Icon(
                         Icons.Rounded.Close,
                         contentDescription = stringResource(R.string.close),
@@ -8901,17 +8935,12 @@ private fun DiscordLoginHost(
                     )
                 }
                 Text(
-                    "Sign in to Discord",
+                    title,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
             }
-            DiscordLoginScreen(
-                onTokenCaptured = { token ->
-                    AppSettings.setDiscordToken(token)
-                    onDismiss()
-                },
-            )
+            page()
         }
     }
 }
@@ -10095,12 +10124,12 @@ private fun AppleTvLibraryPage(
         }
     }
     com.music.bitchord.ui.screens.AppleLibrarySubcategoryScreen(
-        title = "Extras",
+        title = com.music.bitchord.ui.uiText("Extras"),
         rows = listOf(
             com.music.bitchord.ui.screens.AppleLibrarySubcategory("tvplus", "Apple TV+"),
-            com.music.bitchord.ui.screens.AppleLibrarySubcategory("movies", "Movies"),
-            com.music.bitchord.ui.screens.AppleLibrarySubcategory("documentaries", "Documentaries"),
-            com.music.bitchord.ui.screens.AppleLibrarySubcategory("tv-shows", "TV Shows"),
+            com.music.bitchord.ui.screens.AppleLibrarySubcategory("movies", com.music.bitchord.ui.uiText("Movies")),
+            com.music.bitchord.ui.screens.AppleLibrarySubcategory("documentaries", com.music.bitchord.ui.uiText("Documentaries")),
+            com.music.bitchord.ui.screens.AppleLibrarySubcategory("tv-shows", com.music.bitchord.ui.uiText("TV Shows")),
         ),
         onCategoryClick = viewModel::openAppleLibrary,
         listState = listState,
@@ -10190,7 +10219,7 @@ private fun AddToPlaylistSheets(
                         sheets.playlistPick.songs = songs
                     }
                 }
-                AddDestinationRow("Local") { toLocal() }
+                AddDestinationRow(stringResource(R.string.local_library)) { toLocal() }
             }
         }
     }

@@ -1806,6 +1806,9 @@ private const val MARQUEE_DP_PER_SEC = 26f
 /** Clear air between the tail of the line and the copy chasing it round. */
 private val MARQUEE_GAP = 48.dp
 
+/** Over how much of its end a standing credit line fades when it is too long. */
+private val STILL_CREDITS_FADE = 22.dp
+
 /** How long a line sits back at its start before the next pass — the "5 seconds" rest. */
 private const val MARQUEE_REST_MS = 5_000L
 
@@ -2003,7 +2006,28 @@ internal fun ArtistCreditsMarquee(
 
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (rtl) Arrangement.End else Arrangement.Start) {
         if (!enabled) {
-            CreditLine(segments = segments, style = style, color = color, onOpenArtist = onOpenArtist, rtl = rtl)
+            // Standing still, so a line too long for its room fades out at its
+            // end instead of stopping in the middle of a letter.
+            val full = remember(text, style) {
+                textMeasurer.measure(text = text, style = style, maxLines = 1, softWrap = false).size.width
+            }
+            Box(
+                Modifier
+                    .weight(1f, fill = false)
+                    .clipToBounds()
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        if (full > size.width + 1f) {
+                            val fade = STILL_CREDITS_FADE.toPx().coerceAtMost(size.width / 2)
+                            val ends = if (rtl) listOf(Color.Transparent, Color.Black) else listOf(Color.Black, Color.Transparent)
+                            val from = if (rtl) 0f else size.width - fade
+                            drawRect(Brush.horizontalGradient(ends, startX = from, endX = from + fade), blendMode = BlendMode.DstIn)
+                        }
+                    },
+            ) {
+                CreditLine(segments = segments, style = style, color = color, onOpenArtist = onOpenArtist, rtl = rtl)
+            }
             return@Row
         }
         BoxWithConstraints(

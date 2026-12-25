@@ -230,7 +230,7 @@ fun AudiophileAudioSettingsScreen(
         ) {
             Column {
                 Text(
-                    text = title,
+                    text = audioText(title),
                     style = MaterialTheme.typography.displayLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
@@ -263,7 +263,7 @@ fun AudiophileAudioSettingsScreen(
         },
         topBar = {
             if (pageChrome == null) AudioSettingsTopBar(
-                title = if (searchOpen) "Search Audio" else title,
+                title = audioText(if (searchOpen) "Search Audio" else title),
                 onBack = callbacks.navigation.onBack,
                 onSearchClick = {
                     searchOpen = !searchOpen

@@ -22,7 +22,7 @@ internal fun LanguageSettings(
             SettingsRow(
                 icon = Icons.Rounded.Language,
                 title = appLanguageTitle,
-                subtitle = stringResource(languageDisplayNameRes(selectedLanguage)),
+                value = stringResource(languageDisplayNameRes(selectedLanguage)),
                 onClick = onAppLanguage,
             )
         }

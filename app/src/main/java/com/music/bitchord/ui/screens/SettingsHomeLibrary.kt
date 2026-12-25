@@ -75,6 +75,7 @@ internal fun HomeLibrarySettings(
                 } else {
                     stringResource(R.string.blocked_artists_count, blockedArtists.size)
                 },
+                value = blockedArtists.size.takeIf { it > 0 }?.toString(),
                 onClick = { sheets.showBlockedArtists = true },
             )
         }

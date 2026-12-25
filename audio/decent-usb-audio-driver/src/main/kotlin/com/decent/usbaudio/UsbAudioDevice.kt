@@ -408,30 +408,6 @@ class UsbAudioDevice private constructor(private val context: Context) {
         return info
     }
 
-    /**
-     * Perform a USB device reset via native ioctl, then close and reopen.
-     * This clears any stale clock/endpoint state left by the kernel driver.
-     * After reset, the DAC reinitializes and will accept our SET_CUR.
-     */
-    fun resetAndReopen() {
-        val conn = connection ?: return
-        val fd = conn.fileDescriptor
-
-        Log.i(TAG, "Performing REAL USBDEVFS_RESET on fd=$fd...")
-
-        // Real USB port reset via native ioctl — resets DAC clock state
-        val ret = UsbAudioStream.nativeUsbReset(fd)
-        Log.i(TAG, "USBDEVFS_RESET result: $ret")
-
-        // Reset releases all interface claims. The fd remains valid.
-        // Clear cache so openDevice re-claims, but KEEP the connection
-        // so the same fd is reused (native claims are on this fd).
-        cachedDeviceInfo = null
-        claimedInterface = null
-        // DO NOT close connection — the fd from reset+native claim must be reused
-        // The next openDevice() will see connection != null and skip re-opening
-    }
-
     /** All parsed CLOCK_SOURCE (0x0A) entity IDs in AudioControl order. */
     private var parsedClockSourceIds: List<Int> = emptyList()
     /** Optional CLOCK_SELECTOR (0x0B) entity ID and its 1-indexed input pin -> clockSourceId list. */
@@ -761,9 +737,6 @@ class UsbAudioDevice private constructor(private val context: Context) {
         return pick
     }
 
-    /** Rates every playback alt states (UAC1); empty when the descriptors do not say. */
-    fun statedRatesFor(alt: Int): String = parsedAltRates[alt]?.toString() ?: ""
-
     private var cachedSupportedRates: List<Int> = emptyList()
 
     /**
@@ -807,22 +780,6 @@ class UsbAudioDevice private constructor(private val context: Context) {
      * all Clock Source entities (supporting dual-crystal 44.1k+48k DACs) and
      * UAC 1.0 AudioStreaming Format Type I tSamFreq descriptor tables.
      */
-    /** Raw UAC2 GET_RANGE response for a clock source, for diagnostics. */
-    fun readClockRangeRaw(clockSourceId: Int): ByteArray {
-        val conn = connection ?: return ByteArray(0)
-        val buf = ByteArray(2048)
-        val ret = conn.controlTransfer(
-            0xA1,
-            0x02,
-            0x0100,
-            (clockSourceId shl 8) or 0,
-            buf,
-            buf.size,
-            500,
-        )
-        return if (ret > 0) buf.copyOf(ret) else ByteArray(0)
-    }
-
     fun querySupportedSampleRates(): List<Int> {
         if (cachedSupportedRates.isNotEmpty()) return cachedSupportedRates
         val conn = connection ?: return emptyList()
@@ -946,12 +903,6 @@ class UsbAudioDevice private constructor(private val context: Context) {
         (buf[offset].toInt() and 0xFF) or
             ((buf[offset + 1].toInt() and 0xFF) shl 8) or
             ((buf[offset + 2].toInt() and 0xFF) shl 16)
-
-    private fun readLeInt32(buf: ByteArray, offset: Int): Int =
-        (buf[offset].toInt() and 0xFF) or
-            ((buf[offset + 1].toInt() and 0xFF) shl 8) or
-            ((buf[offset + 2].toInt() and 0xFF) shl 16) or
-            ((buf[offset + 3].toInt() and 0xFF) shl 24)
 
     private fun selectClockSelectorPinIfNeeded(conn: UsbDeviceConnection, targetClockSourceId: Int) {
         if (parsedClockSelectorId <= 0 || parsedClockSelectorPins.isEmpty()) return
@@ -1309,17 +1260,6 @@ class UsbAudioDevice private constructor(private val context: Context) {
         // Plan without VERIFY_LOCK (settle disabled path still verifies).
         return controller.setAndVerifyRate(layout, sampleRateHz)
     }
-
-    /**
-     * Same-format flush: resets only the stream's packet accumulator and
-     * residual buffer. The interface claim, the active alt setting and the
-     * clock are deliberately kept — this is the cheap seek flush that must
-     * not tear down the USB configuration.
-     */
-    fun flushKeepingClaim(stream: UsbAudioStream) {
-        stream.flushSameFormat()
-    }
-
 }
 
 /**

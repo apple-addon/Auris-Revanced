@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.uiText
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -68,7 +69,7 @@ fun AppleCollaborationSheet(
                 .padding(bottom = 28.dp),
         ) {
             Text(
-                text = "Collaborate",
+                text = uiText("Collaborate"),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
@@ -91,17 +92,17 @@ fun AppleCollaborationSheet(
             Spacer(Modifier.height(16.dp))
 
             when {
-                state.status == null && state.checking -> LoadingLine("Checking collaboration…")
+                state.status == null && state.checking -> LoadingLine(uiText("Checking collaboration…"))
 
                 state.status == null -> {
                     ErrorBanner(
-                        state.error ?: "Apple Music did not answer the collaboration request.",
+                        state.error ?: uiText("Apple Music did not answer."),
                     )
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = onCheckAgain) { Text("Check again") }
+                        Button(onClick = onCheckAgain) { Text(uiText("Check again")) }
                         Spacer(Modifier.width(8.dp))
-                        TextButton(onClick = onDismiss) { Text("Close") }
+                        TextButton(onClick = onDismiss) { Text(uiText("Close")) }
                     }
                 }
 
@@ -136,8 +137,7 @@ fun AppleCollaborationSheet(
                         )
 
                         !status.canCollaborate -> Text(
-                            text = "Apple only enables collaboration on playlists this account " +
-                                "owns and can edit. This one cannot be changed here.",
+                            text = uiText("Collaboration works only on your own playlists that you can edit."),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -154,7 +154,7 @@ fun AppleCollaborationSheet(
                     TextButton(
                         onClick = onDismiss,
                         modifier = Modifier.align(Alignment.End),
-                    ) { Text("Close") }
+                    ) { Text(uiText("Close")) }
                 }
             }
         }
@@ -197,15 +197,13 @@ private fun FriendsGate(
 ) {
     val context = LocalContext.current
     Text(
-        text = "Apple Music Friends is off for this account.",
+        text = uiText("Apple Music Friends is off for this account."),
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold,
     )
     Spacer(Modifier.height(6.dp))
     Text(
-        text = "Apple only lets collaboration terms be accepted in its own app. " +
-            "Open Apple Music, accept them once, then come back and check again. " +
-            "After that this sheet can turn collaboration on and off for you.",
+        text = uiText("Apple asks you to accept its terms once in its own app. Open Apple Music, accept them, then come back and check again."),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -215,9 +213,9 @@ private fun FriendsGate(
             onClick = {
                 openLink(context, profileURL?.takeIf { it.isNotBlank() } ?: APPLE_MUSIC)
             },
-        ) { Text("Open Apple Music") }
+        ) { Text(uiText("Open Apple Music")) }
         Spacer(Modifier.width(8.dp))
-        OutlinedButton(onClick = onCheckAgain, enabled = !busy) { Text("Check again") }
+        OutlinedButton(onClick = onCheckAgain, enabled = !busy) { Text(uiText("Check again")) }
     }
 }
 
@@ -227,27 +225,26 @@ private fun Enabled(
     onShare: (String) -> Unit,
 ) {
     Text(
-        text = "Collaboration is on.",
+        text = uiText("Collaboration is on."),
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold,
     )
     Spacer(Modifier.height(6.dp))
     Text(
-        text = "This playlist accepts songs from the people Apple has let in.",
+        text = uiText("The people you invited can add songs to this playlist."),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(16.dp))
     if (invitationURL.isNullOrBlank()) {
         Text(
-            text = "Apple did not return an invitation link here. Open Apple Music to invite " +
-                "people or to see the current collaborators.",
+            text = uiText("There is no invitation link here. Open Apple Music to invite people or to see who has joined."),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     } else {
         Text(
-            text = "Invitation link",
+            text = uiText("Invitation link"),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -260,7 +257,7 @@ private fun Enabled(
             )
         }
         Spacer(Modifier.height(12.dp))
-        Button(onClick = { onShare(invitationURL) }) { Text("Share invitation") }
+        Button(onClick = { onShare(invitationURL) }) { Text(uiText("Share invitation")) }
     }
 }
 
@@ -273,7 +270,7 @@ private fun Enable(
     onEnable: () -> Unit,
 ) {
     Text(
-        text = "Let other people add songs to this playlist.",
+        text = uiText("Let other people add songs to this playlist."),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -287,14 +284,14 @@ private fun Enable(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                text = "Anyone with the link can join",
+                text = uiText("Anyone with the link can join"),
                 style = MaterialTheme.typography.bodyLarge,
             )
             Text(
                 text = if (openInvitation) {
-                    "The invitation link works for anyone you send it to."
+                    uiText("The invitation link works for anyone you send it to.")
                 } else {
-                    "Only people you invite from Apple Music can join."
+                    uiText("Only people you invite from Apple Music can join.")
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -309,7 +306,7 @@ private fun Enable(
     }
     if (approvalRequired) {
         Text(
-            text = "You will approve each collaborator before they can add songs.",
+            text = uiText("You will approve each collaborator before they can add songs."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp),
@@ -318,7 +315,7 @@ private fun Enable(
     Spacer(Modifier.height(16.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Button(onClick = onEnable, enabled = !enabling) {
-            Text(if (enabling) "Turning on…" else "Turn on collaboration")
+            Text(if (enabling) uiText("Turning on…") else uiText("Turn on collaboration"))
         }
         if (enabling) {
             Spacer(Modifier.width(12.dp))
@@ -342,6 +339,6 @@ private fun shareInvitation(context: Context, url: String, title: String) {
         putExtra(Intent.EXTRA_TEXT, url)
     }
     runCatching {
-        context.startActivity(Intent.createChooser(send, "Share invitation"))
+        context.startActivity(Intent.createChooser(send, uiText(context, "Share invitation")))
     }
 }

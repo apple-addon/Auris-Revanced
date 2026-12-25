@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.uiText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
@@ -133,7 +134,7 @@ internal fun AdvancedSettings(
         if (showSystemLog) {
             SystemLogSheet(onDismiss = { showSystemLog = false })
         }
-        val replayOnboardingTitle = "Replay onboarding"
+        val replayOnboardingTitle = uiText("Show the introduction again")
         row(replayOnboardingTitle, "debug", "onboarding", "setup", "first run") {
             SettingsRow(
                 icon = Icons.Rounded.AutoAwesome,

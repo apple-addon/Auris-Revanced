@@ -1,7 +1,11 @@
 package com.music.bitchord.ui.audio
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.SdStorage
 import androidx.compose.material.icons.rounded.SignalCellularAlt
+import androidx.compose.material.icons.rounded.Upgrade
 import androidx.compose.material.icons.rounded.Wifi
 import com.music.bitchord.ui.components.Switch
 import androidx.compose.runtime.Composable
@@ -56,6 +60,7 @@ internal fun PlaybackBasicsSettings(
         }
         row(stringResource(R.string.source), stringResource(R.string.sources_subtitle), "addon") {
             com.music.bitchord.ui.screens.SettingsRow(
+                icon = Icons.Rounded.Hub,
                 title = stringResource(R.string.source),
                 subtitle = stringResource(R.string.sources_subtitle),
                 onClick = onSources,
@@ -63,6 +68,7 @@ internal fun PlaybackBasicsSettings(
         }
         row(stringResource(R.string.offline_mode), stringResource(R.string.offline_mode_subtitle)) {
             com.music.bitchord.ui.screens.SettingsRow(
+                icon = Icons.Rounded.CloudOff,
                 title = stringResource(R.string.offline_mode),
                 subtitle = stringResource(R.string.offline_mode_subtitle),
                 badge = when {
@@ -78,6 +84,7 @@ internal fun PlaybackBasicsSettings(
         }
         row(stringResource(R.string.seamless_quality_upgrades), stringResource(R.string.seamless_quality_upgrades_subtitle)) {
             com.music.bitchord.ui.screens.SettingsRow(
+                icon = Icons.Rounded.Upgrade,
                 title = stringResource(R.string.seamless_quality_upgrades),
                 subtitle = stringResource(R.string.seamless_quality_upgrades_subtitle),
                 onClick = {
@@ -96,6 +103,7 @@ internal fun PlaybackBasicsSettings(
         }
         row(stringResource(R.string.auto_upgrade_local_storage), "local", "upgrade") {
             com.music.bitchord.ui.screens.SettingsRow(
+                icon = Icons.Rounded.SdStorage,
                 title = stringResource(R.string.auto_upgrade_local_storage),
                 subtitle = stringResource(
                     if (detectedOffline) R.string.auto_upgrade_local_storage_offline_subtitle

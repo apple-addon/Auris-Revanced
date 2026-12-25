@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.uiText
 import androidx.compose.runtime.collectAsState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -111,7 +112,7 @@ fun AppleMusicVideoDialog(
                 }
 
                 is UiState.Error -> MusicVideoMessage(
-                    title = "Music video",
+                    title = uiText("Music video"),
                     message = state.message,
                     onDismiss = onDismiss,
                 )
@@ -187,7 +188,7 @@ private fun MusicVideoPlayback(
         }
 
         playback is UiState.Error -> MusicVideoMessage(
-            title = video.title.ifBlank { "Music video" },
+            title = video.title.ifBlank { uiText("Music video") },
             message = playback.message,
             onDismiss = onClose,
         )
@@ -197,8 +198,8 @@ private fun MusicVideoPlayback(
             val artist = full.artist.ifBlank { video.artist }
             AppleHlsVideoPlayer(
                 playback = full,
-                title = full.title.ifBlank { video.title.ifBlank { "Music video" } },
-                subtitle = listOf(artist, "MUSIC VIDEO")
+                title = full.title.ifBlank { video.title.ifBlank { uiText("Music video") } },
+                subtitle = listOf(artist, uiText("Music video").uppercase())
                     .filter { it.isNotBlank() }
                     .joinToString("  ·  "),
                 onDismiss = onDismiss,
@@ -238,8 +239,8 @@ private fun MusicVideoPreview(
         ?: video.url.orEmpty()
     if (source.isBlank()) {
         MusicVideoMessage(
-            title = video.title.ifBlank { "Music video" },
-            message = "Apple published no stream for this music video.",
+            title = video.title.ifBlank { uiText("Music video") },
+            message = uiText("This music video cannot be played."),
             onDismiss = onDismiss,
         )
         return
@@ -306,7 +307,7 @@ private fun MusicVideoPreview(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = video.title.ifBlank { "Music video" },
+                    text = video.title.ifBlank { uiText("Music video") },
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
                     fontWeight = FontWeight.SemiBold,
@@ -314,7 +315,7 @@ private fun MusicVideoPreview(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = listOf(video.artist, "PREVIEW")
+                    text = listOf(video.artist, uiText("Preview").uppercase())
                         .filter { it.isNotBlank() }
                         .joinToString("  ·  "),
                     style = MaterialTheme.typography.labelSmall,
@@ -324,7 +325,7 @@ private fun MusicVideoPreview(
                 )
             }
             IconButton(onClick = onDismiss) {
-                Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
+                Icon(Icons.Rounded.Close, contentDescription = uiText("Close"), tint = Color.White)
             }
         }
 
@@ -339,7 +340,7 @@ private fun MusicVideoPreview(
         ) {
             Icon(
                 imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = if (playing) "Pause" else "Play",
+                contentDescription = if (playing) uiText("Pause") else uiText("Play"),
                 tint = Color.White,
                 modifier = Modifier.size(40.dp),
             )
@@ -418,7 +419,7 @@ private fun MusicVideoMessage(
             )
             Spacer(Modifier.height(18.dp))
             TextButton(onClick = onDismiss) {
-                Text("Close", color = Color.White)
+                Text(uiText("Close"), color = Color.White)
             }
         }
     }

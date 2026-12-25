@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.uiText
 import androidx.compose.runtime.collectAsState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -144,9 +145,9 @@ private fun TvShowPage(
     val title = show.title.ifBlank { about?.title.orEmpty() }.ifBlank { "Apple TV" }
     val count = show.episodes.size
     val episodeCount = when {
-        seasons.size > 1 -> "${seasons.size} seasons"
-        count == 1 -> "1 episode"
-        count > 1 -> "$count episodes"
+        seasons.size > 1 -> uiText("%1\$d seasons", seasons.size)
+        count == 1 -> uiText("1 episode")
+        count > 1 -> uiText("%1\$d episodes", count)
         else -> ""
     }
     LazyColumn(
@@ -177,7 +178,7 @@ private fun TvShowPage(
             TitleCastRow(about?.people.orEmpty(), onOpenList)
         }
         item(key = "tv-show:episodes-title") {
-            TitleSectionTitle("Episodes")
+            TitleSectionTitle(uiText("Episodes"))
         }
         if (seasons.size > 1) {
             item(key = "tv-show:seasons") {
@@ -188,7 +189,7 @@ private fun TvShowPage(
                     items(seasons, key = { season -> "tv-season:$season" }) { season ->
                         val selected = season == selectedSeason
                         Text(
-                            text = "Season $season",
+                            text = uiText("Season %1\$s", season.toString()),
                             style = MaterialTheme.typography.labelLarge,
                             color = if (selected) Color.Black else Color.White,
                             modifier = Modifier
@@ -211,7 +212,7 @@ private fun TvShowPage(
         if (show.episodes.isEmpty()) {
             item(key = "tv-show:no-episodes") {
                 Text(
-                    text = "No episodes are available for this account.",
+                    text = uiText("No episodes are available for this account."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White.copy(alpha = 0.7f),
                     modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 12.dp),
@@ -253,7 +254,7 @@ private fun TvEpisodeRow(
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = episode.title.ifBlank { "Episode" },
+                text = episode.title.ifBlank { uiText("Episode") },
                 style = MaterialTheme.typography.titleSmall,
                 color = Color.White,
                 fontWeight = FontWeight.SemiBold,
@@ -414,7 +415,7 @@ private fun TvDialogMessage(
             )
             Spacer(Modifier.height(18.dp))
             TextButton(onClick = onDismiss) {
-                Text("Close", color = Color.White)
+                Text(uiText("Close"), color = Color.White)
             }
         }
     }

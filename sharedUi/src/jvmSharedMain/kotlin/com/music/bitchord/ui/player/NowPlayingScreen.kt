@@ -259,6 +259,9 @@ private val TITLE_TEXT_INSET = 12.dp
  * same importance.
  */
 internal val CREDITS_TITLE_SIZE = 22.sp
+
+/** The size of the two lines over the lyrics and the queue, against the open player. */
+internal const val CREDITS_SMALL_SCALE = 0.8f
 internal val CREDITS_ARTIST_SIZE = 17.sp
 
 /**
@@ -3273,7 +3276,7 @@ fun NowPlayingScreen(
                             // operation. Animating fontSize forced both marquee
                             // texts through shaping and measurement every frame.
                             .graphicsLayer {
-                                val scale = 1f - 0.2f * collapse.p()
+                                val scale = 1f - (1f - CREDITS_SMALL_SCALE) * collapse.p()
                                 scaleX = scale
                                 scaleY = scale
                                 transformOrigin = TransformOrigin(0f, 0.5f)

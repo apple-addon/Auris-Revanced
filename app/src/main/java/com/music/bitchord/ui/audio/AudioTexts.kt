@@ -46,8 +46,8 @@ internal val AUDIO_TEXTS: Map<String, Int> = hashMapOf(
     "Lyrics" to R.string.sound_header_lyrics,
     "Cover art" to R.string.sound_cover_art,
     "Player look" to R.string.sound_player_look,
-    "Reduce Now Playing Motion" to R.string.sound_reduce_now_playing_motion,
-    "Animated Cover in Mini Player" to R.string.sound_animated_cover_in_mini_player,
+    "Reduce Now Playing motion" to R.string.sound_reduce_now_playing_motion,
+    "Animated cover in mini player" to R.string.sound_animated_cover_in_mini_player,
     "Theme & text" to R.string.sound_theme_and_text,
     "Motion & display" to R.string.sound_motion_and_display,
     "App icon" to R.string.app_icon,
@@ -604,4 +604,5 @@ internal val AUDIO_TEXTS: Map<String, Int> = hashMapOf(
     "Stadium" to R.string.sound_stadium,
     "Studio" to R.string.sound_studio,
     "Auto" to R.string.sound_auto,
+    "User preset" to R.string.sound_user_preset,
 )

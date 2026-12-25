@@ -1,0 +1,56 @@
+package com.music.bitchord.ui
+
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.w3c.dom.Element
+
+/** The texts behind [uiText]: the same in the code and the English file, and in every language. */
+class UiTextsTest {
+    private val main = listOf(File("src/main"), File("app/src/main")).first { it.isDirectory }
+
+    private fun plain(text: String) =
+        text.replace("\\\"", "\"").replace("\\'", "'").replace("\\$", "$").replace("\\n", "\n")
+
+    private val listed: Map<String, String> =
+        Regex("(?m)^ {4}\"((?:[^\"\\\\]|\\\\.)*)\" to R\\.string\\.(\\w+),")
+            .findAll(File(main, "java/com/music/bitchord/ui/UiTexts.kt").readText())
+            .associate { plain(it.groupValues[1]) to it.groupValues[2] }
+
+    private fun strings(folder: String): Map<String, String> {
+        val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(File(main, "res/$folder/strings.xml")).getElementsByTagName("string")
+        return (0 until nodes.length).map { nodes.item(it) as Element }
+            .associate { it.getAttribute("name") to plain(it.textContent) }
+    }
+
+    @Test
+    fun everyTextIsTheSameInTheCodeAndTheEnglishFile() {
+        assertEquals(UI_TEXTS.keys, listed.keys)
+        val english = strings("values")
+        listed.forEach { (text, name) -> assertEquals(name, text, english[name]) }
+    }
+
+    @Test
+    fun translationsKeepTheirValues() {
+        val value = Regex("%\\d\\\$[sd]")
+        listOf("values-hi", "values-ur").map(::strings).forEach { shown ->
+            listed.forEach { (text, name) ->
+                val there = shown.getValue(name)
+                assertEquals(name, value.findAll(text).map { it.value }.toSet(), value.findAll(there).map { it.value }.toSet())
+            }
+        }
+    }
+
+    /** A changed word in a call would quietly turn that text back into English for everybody else. */
+    @Test
+    fun everyTextAskedForIsListed() {
+        val call = Regex("uiText\\((?:\\w+(?:\\(\\))?, )?\"((?:[^\"\\\\]|\\\\.)*)\"")
+        val missing = File(main, "java").walkTopDown().filter { it.extension == "kt" }.flatMap { file ->
+            call.findAll(file.readText()).map { plain(it.groupValues[1]) }.filter { it !in listed }.map { "${file.name}: $it" }
+        }.toList()
+        assertTrue("Add to UiTexts.kt and the three strings.xml files: $missing", missing.isEmpty())
+    }
+}

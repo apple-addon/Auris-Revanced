@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.uiText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -83,7 +84,7 @@ fun ApplePersonProfileDialog(
                     .align(Alignment.TopEnd)
                     .padding(12.dp),
             ) {
-                Icon(Icons.Rounded.Close, contentDescription = "Close")
+                Icon(Icons.Rounded.Close, contentDescription = uiText("Close"))
             }
             when (state) {
                 is UiState.Loading -> Box(
@@ -107,7 +108,7 @@ fun ApplePersonProfileDialog(
                     )
                     if (onRetry != null) {
                         Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = onRetry) { Text("Retry") }
+                        TextButton(onClick = onRetry) { Text(uiText("Retry")) }
                     }
                 }
 
@@ -128,7 +129,7 @@ private fun PersonProfile(
     onOpenPlaylist: (AppleSocialPlaylist) -> Unit,
 ) {
     val name = profile.name.ifBlank {
-        profile.handle.ifBlank { "Apple Music person" }
+        profile.handle.ifBlank { uiText("Apple Music member") }
     }
     Column(
         modifier = Modifier
@@ -177,7 +178,7 @@ private fun PersonProfile(
                 Spacer(Modifier.size(6.dp))
                 Icon(
                     Icons.Rounded.Verified,
-                    contentDescription = "Verified",
+                    contentDescription = uiText("Verified"),
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp),
                 )
@@ -207,13 +208,13 @@ private fun PersonProfile(
                 )
                 Spacer(Modifier.size(5.dp))
                 Text(
-                    text = "Private profile",
+                    text = uiText("Private profile"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 Text(
-                    text = "Apple Music profile",
+                    text = uiText("Apple Music profile"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -225,8 +226,7 @@ private fun PersonProfile(
         SocialGraphSection(profile = profile, onOpenPlaylist = onOpenPlaylist)
         Spacer(Modifier.height(18.dp))
         Text(
-            text = "Read-only. The follow action needs Apple's own client; the one signed " +
-                "probe was rejected by Apple, so this page does not offer it.",
+            text = uiText("To follow someone, open the profile in Apple Music."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -237,7 +237,7 @@ private fun PersonProfile(
                 onClick = { onOpenExternally(profile) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Open in Apple Music")
+                Text(uiText("Open in Apple Music"))
             }
         }
     }
@@ -250,9 +250,9 @@ private fun SocialGraphSection(
 ) {
     val counts = when {
         profile.followerCount != null && profile.followingCount != null ->
-            "${profile.followerCount} followers · ${profile.followingCount} following"
+            uiText("%1\$s followers · %2\$s following", profile.followerCount.toString(), profile.followingCount.toString())
         profile.followersAvailable || profile.followingAvailable ->
-            "Follower counts unavailable"
+            uiText("Follower numbers are not shown")
         else -> null
     }
     if (counts != null) {
@@ -265,14 +265,14 @@ private fun SocialGraphSection(
         Spacer(Modifier.height(12.dp))
     }
     if (profile.followers.isNotEmpty()) {
-        SocialListSection(title = "Followers", people = profile.followers)
+        SocialListSection(title = uiText("Followers"), people = profile.followers)
     }
     if (profile.following.isNotEmpty()) {
-        SocialListSection(title = "Following", people = profile.following)
+        SocialListSection(title = uiText("Following"), people = profile.following)
     }
     if (profile.sharedPlaylists.isNotEmpty()) {
         Text(
-            text = "Shared playlists",
+            text = uiText("Shared playlists"),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onBackground,
             fontWeight = FontWeight.SemiBold,
@@ -326,7 +326,7 @@ private fun SocialListSection(title: String, people: List<AppleSocialProfile>) {
             Spacer(Modifier.size(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = person.name.ifBlank { person.handle.ifBlank { "Apple Music person" } },
+                    text = person.name.ifBlank { person.handle.ifBlank { uiText("Apple Music member") } },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
@@ -385,7 +385,7 @@ private fun SharedPlaylistRow(
         Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = playlist.title.ifBlank { "Shared playlist" },
+                text = playlist.title.ifBlank { uiText("Shared playlist") },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,

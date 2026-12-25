@@ -83,35 +83,38 @@ fun YtMusicLoginScreen(
         else captureFrom(view, currentOnCaptured, currentOnUnavailable)
     }
 
-    AndroidView(
-        modifier = modifier.fillMaxSize(),
-        factory = { context ->
-            // Clearing the local jar is enough to show a fresh Google login.
-            // Never visit accounts.google.com/Logout here: that invalidates a
-            // previously saved account on Google's server, so adding account B
-            // silently breaks account A.
-            if (mode == WebSessionMode.SIGN_IN) BrowserSession.clearGoogleCookies()
-            else initialCookie?.let(BrowserSession::installGoogleCookies)
-            WebView(context).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
+    WithLoadingLine(modifier) { progress ->
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                // Clearing the local jar is enough to show a fresh Google login.
+                // Never visit accounts.google.com/Logout here: that invalidates a
+                // previously saved account on Google's server, so adding account B
+                // silently breaks account A.
+                if (mode == WebSessionMode.SIGN_IN) BrowserSession.clearGoogleCookies()
+                else initialCookie?.let(BrowserSession::installGoogleCookies)
+                WebView(context).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
 
-                webViewClient = object : WebViewClient() {
-                    override fun onPageFinished(view: WebView?, url: String?) {
-                        // Reaching the Music origin only enables confirmation.
-                        // A multi-channel login can still be waiting for the
-                        // listener to choose an identity on this very page.
-                        // Capturing automatically here is the race that used to
-                        // create a fake "Personal" profile and close too soon.
-                        currentOnPageReady(url?.startsWith(MUSIC_ORIGIN) == true)
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            // Reaching the Music origin only enables confirmation.
+                            // A multi-channel login can still be waiting for the
+                            // listener to choose an identity on this very page.
+                            // Capturing automatically here is the race that used to
+                            // create a fake "Personal" profile and close too soon.
+                            currentOnPageReady(url?.startsWith(MUSIC_ORIGIN) == true)
+                        }
                     }
-                }
 
-                webView = this
-                loadUrl(if (mode == WebSessionMode.SIGN_IN) LOGIN_URL else "$MUSIC_ORIGIN/")
-            }
-        },
-    )
+                    webChromeClient = ProgressChromeClient(progress)
+                    webView = this
+                    loadUrl(if (mode == WebSessionMode.SIGN_IN) LOGIN_URL else "$MUSIC_ORIGIN/")
+                }
+            },
+        )
+    }
 }
 
 /**

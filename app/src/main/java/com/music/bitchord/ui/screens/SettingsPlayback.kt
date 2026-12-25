@@ -140,6 +140,7 @@ internal fun PlaybackSettings(
                 icon = Icons.Rounded.Forward10,
                 title = skipStepTitle,
                 subtitle = "Back and forward by $seekStep seconds in episodes, interviews and videos",
+                value = stringResource(R.string.seconds_short, seekStep),
                 onClick = { picking = true },
             )
             if (picking) {

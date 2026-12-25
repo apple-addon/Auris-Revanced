@@ -26,7 +26,6 @@
     <string name="data_saver">Data-Saver</string>
     <string name="decrease_lyrics_offset">Decrease lyrics offset</string>
     <string name="drag_to_reorder">Drag to reorder</string>
-    <string name="failed">Failed</string>
     <string name="hi_res_lossless">Hi-Res Lossless</string>
     <string name="high_quality">High quality</string>
     <string name="high_quality_upgrading">High quality, upgrading</string>
@@ -94,7 +93,7 @@
     <string name="more">More</string>
     <string name="next_in_queue">Next in queue</string>
     <string name="no_lyrics_for_track">No lyrics for this track</string>
-    <string name="no_lyrics_found">No lyrics found</string>
+    <string name="try_other_lyrics_sources">Try other lyrics sources</string>
     <string name="now_playing">Now playing</string>
     <string name="open_lyrics">Lyrics</string>
     <string name="pause">Pause</string>
@@ -212,11 +211,8 @@
     <string name="subscriptions">Subscriptions</string>
     <string name="switch_to_grid_view">Switch to grid view</string>
     <string name="switch_to_list_view">Switch to list view</string>
-    <string name="your_replay">Your Replay</string>
     <string name="default_replay_holder">Appix listener</string>
     <string name="member_since">Member since</string>
-    <string name="import_spotify">Import Spotify</string>
-    <string name="import_spotify_subtitle">From a playlist link</string>
     <string name="library_search_hint">Search this</string>
     <string name="library_empty_segment">Nothing here yet</string>
     <string name="add_to_queue">Add to queue</string>
@@ -235,4 +231,8 @@
     <string name="apple_albums">Albums</string>
     <string name="apple_songs">Songs</string>
     <string name="apple_playlists">Playlists</string>
+    <string name="library_pins">Pins</string>
+    <string name="library_saved_videos">Saved Videos</string>
+    <string name="library_extras">Extras</string>
+    <string name="library_local">Local</string>
 </resources>

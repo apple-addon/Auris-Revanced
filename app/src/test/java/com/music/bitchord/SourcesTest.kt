@@ -2005,7 +2005,7 @@ class SourcesTest {
             id = "addon-apple",
             kind = SourceKind.ADDON,
             label = "Apple Music",
-            baseUrl = "https://music.csproject.org/a/sh_8a2e2865d39041660a07be8cb466aa26",
+            baseUrl = "https://addon.example/a/retired",
             enabled = true,
         )
         val youtubeOff = SourceConfig(kind = SourceKind.YOUTUBE, enabled = false, stock = true)
@@ -2013,6 +2013,7 @@ class SourcesTest {
         val firstLaunch = SourceRegistry.sourcesForInit(
             listOf(apple, youtubeOff),
             retireBundledApple = true,
+            retired = { it == "https://addon.example/a/retired" },
         )
         assertTrue(firstLaunch.none { it.kind == SourceKind.ADDON })
         assertTrue(firstLaunch.single { it.kind == SourceKind.YOUTUBE }.enabled)
@@ -2020,6 +2021,7 @@ class SourcesTest {
         val laterLaunch = SourceRegistry.sourcesForInit(
             listOf(apple, youtubeOff),
             retireBundledApple = false,
+            retired = { it == "https://addon.example/a/retired" },
         )
         assertTrue("the listener's Apple addon was deleted", laterLaunch.any { it.id == apple.id })
         assertFalse(

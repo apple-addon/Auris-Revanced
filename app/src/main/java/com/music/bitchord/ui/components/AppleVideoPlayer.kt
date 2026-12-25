@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.uiText
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -282,7 +283,7 @@ fun AppleHlsVideoPlayer(
             override fun onPlayerError(error: PlaybackException) {
                 val drm = error.errorCode in PlaybackException.ERROR_CODE_DRM_UNSPECIFIED..PlaybackException.ERROR_CODE_DRM_LICENSE_EXPIRED
                 if (drm && onLicenceRefused?.invoke() == true) return
-                playbackError = error.message ?: "This title could not be played."
+                playbackError = error.message ?: uiText(context, "This title could not be played.")
             }
             override fun onVideoSizeChanged(size: VideoSize) { videoSize = size }
             override fun onTracksChanged(value: Tracks) { tracks = value }
@@ -528,7 +529,7 @@ fun AppleHlsVideoPlayer(
                         tint = Color.White,
                         modifier = Modifier.size(36.dp),
                     )
-                    Text("${seekTotal / 1000} seconds", color = Color.White, fontSize = 13.sp)
+                    Text(uiText("%1\$d seconds", (seekTotal / 1000).toInt()), color = Color.White, fontSize = 13.sp)
                 }
             }
         }
@@ -543,7 +544,7 @@ fun AppleHlsVideoPlayer(
         }
         flash?.let { text ->
             Text(
-                text,
+                uiText(text),
                 color = Color.White,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
@@ -561,11 +562,11 @@ fun AppleHlsVideoPlayer(
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.CenterStart).safeDrawingPadding().padding(16.dp),
             ) {
-                RoundButton(Icons.Rounded.Lock, "Unlock", size = 52) {
+                RoundButton(Icons.Rounded.Lock, uiText("Unlock"), size = 52) {
                     locked = false
                     controlsVisible = true
                     interaction++
-                    showFlash("Unlocked")
+                    showFlash(uiText(context, "Unlocked"))
                 }
             }
         }
@@ -583,7 +584,7 @@ fun AppleHlsVideoPlayer(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { if (playbackError != null) onClose() else onDismiss() }) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = "Close", tint = Color.White)
+                        Icon(Icons.Rounded.ArrowBack, contentDescription = uiText("Close"), tint = Color.White)
                     }
                     Column(Modifier.weight(1f)) {
                         Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -596,18 +597,18 @@ fun AppleHlsVideoPlayer(
                         IconButton(onClick = { menu = "subs"; interaction++ }) {
                             Icon(
                                 if (textOn) Icons.Rounded.ClosedCaption else Icons.Rounded.ClosedCaptionDisabled,
-                                contentDescription = "Subtitles",
+                                contentDescription = uiText("Subtitles"),
                                 tint = Color.White,
                             )
                         }
                     }
                     onMore?.let { more ->
                         IconButton(onClick = more) {
-                            Icon(Icons.Rounded.VideoLibrary, contentDescription = "More videos", tint = Color.White)
+                            Icon(Icons.Rounded.VideoLibrary, contentDescription = uiText("More videos"), tint = Color.White)
                         }
                     }
                     IconButton(onClick = { menu = "main"; interaction++ }) {
-                        Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = Color.White)
+                        Icon(Icons.Rounded.Settings, contentDescription = uiText("Settings"), tint = Color.White)
                     }
                 }
 
@@ -621,7 +622,7 @@ fun AppleHlsVideoPlayer(
                     val ended = player.playbackState == Player.STATE_ENDED
                     RoundButton(
                         when { ended -> Icons.Rounded.Replay; playing -> Icons.Rounded.Pause; else -> Icons.Rounded.PlayArrow },
-                        if (playing) "Pause" else "Play",
+                        if (playing) uiText("Pause") else uiText("Play"),
                         size = 72,
                     ) {
                         when {
@@ -673,19 +674,19 @@ fun AppleHlsVideoPlayer(
                         )
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        ToolButton(Icons.Rounded.LockOpen, "Lock") {
+                        ToolButton(Icons.Rounded.LockOpen, uiText("Lock")) {
                             locked = true
                             menu = null
-                            showFlash("Screen locked")
+                            showFlash(uiText(context, "Screen locked"))
                         }
-                        ToolButton(if (volume <= 0f) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, "Volume") {
+                        ToolButton(if (volume <= 0f) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, uiText("Volume")) {
                             if (volume > 0f) {
                                 mutedFrom = volume
                                 setVolume(0f)
-                                showFlash("Muted")
+                                showFlash(uiText(context, "Muted"))
                             } else {
                                 setVolume(if (mutedFrom > 0f) mutedFrom else 0.5f)
-                                showFlash("Volume ${(volume * 100).roundToInt()}%")
+                                showFlash(uiText(context, "Volume %1\$d%%", (volume * 100).roundToInt()))
                             }
                             interaction++
                         }
@@ -695,12 +696,12 @@ fun AppleHlsVideoPlayer(
                             Spacer(Modifier.width(6.dp))
                             Text(speedLabel(speed), color = Color.White, fontSize = 13.sp)
                         }
-                        ToolButton(Icons.Rounded.AspectRatio, "Aspect ratio") {
+                        ToolButton(Icons.Rounded.AspectRatio, uiText("Aspect ratio")) {
                             fit = VideoFit.entries[(fit.ordinal + 1) % VideoFit.entries.size]
                             showFlash(fit.label)
                             interaction++
                         }
-                        ToolButton(Icons.Rounded.ScreenRotation, "Rotate") { rotate(); interaction++ }
+                        ToolButton(Icons.Rounded.ScreenRotation, uiText("Rotate")) { rotate(); interaction++ }
                     }
                 }
             }
@@ -721,8 +722,8 @@ fun AppleHlsVideoPlayer(
                             playbackError = null
                             player.prepare()
                             player.play()
-                        }) { Text("Retry", color = Color.White) }
-                        TextButton(onClick = onClose) { Text("Close", color = Color.White) }
+                        }) { Text(uiText("Retry"), color = Color.White) }
+                        TextButton(onClick = onClose) { Text(uiText("Close"), color = Color.White) }
                     }
                 }
             }
@@ -864,10 +865,11 @@ private fun SettingsPanel(
     onAudio: (TrackChoice) -> Unit,
     onSubtitle: (TrackChoice?) -> Unit,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val video = tracks.choices(C.TRACK_TYPE_VIDEO) { f -> qualityLabel(f) }
         .sortedByDescending { it.group.getTrackFormat(it.index).bitrate }
-    val audio = tracks.choices(C.TRACK_TYPE_AUDIO) { f -> trackName(f, "Audio") }
-    val text = tracks.choices(C.TRACK_TYPE_TEXT) { f -> trackName(f, "Subtitles") }
+    val audio = tracks.choices(C.TRACK_TYPE_AUDIO) { f -> trackName(f, uiText(context, "Audio")) }
+    val text = tracks.choices(C.TRACK_TYPE_TEXT) { f -> trackName(f, uiText(context, "Subtitles")) }
     val videoOverridden = tracks.groups.any { g -> g.type == C.TRACK_TYPE_VIDEO && g.isSelected && (0 until g.length).count { g.isTrackSelected(it) } == 1 } &&
         video.size > 1
     val textOn = text.any { it.selected }
@@ -894,28 +896,28 @@ private fun SettingsPanel(
                 "format" -> "Video format"
                 else -> "Settings"
             }
-            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
+            Text(uiText(title), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp))
             LazyColumn {
                 when (page) {
                     "main" -> {
-                        item { MenuRow(Icons.Rounded.HighQuality, "Quality", if (videoOverridden) video.firstOrNull { it.selected }?.label?.substringBefore(' ') ?: "Auto" else "Auto") { onPage("quality") } }
-                        if (formats.isNotEmpty()) item { MenuRow(Icons.Rounded.HdrOn, "Video format", formatLabel(format)) { onPage("format") } }
-                        item { MenuRow(Icons.Rounded.Speed, "Playback speed", speedLabel(speed)) { onPage("speed") } }
-                        if (audio.isNotEmpty()) item { MenuRow(Icons.Rounded.Audiotrack, "Audio", audio.firstOrNull { it.selected }?.label ?: "Default") { onPage("audio") } }
-                        if (text.isNotEmpty()) item { MenuRow(Icons.Rounded.Subtitles, "Subtitles", text.firstOrNull { it.selected }?.label ?: "Off") { onPage("subs") } }
-                        item { MenuRow(Icons.Rounded.AspectRatio, "Aspect ratio", fit.label) { onPage("fit") } }
+                        item { MenuRow(Icons.Rounded.HighQuality, uiText("Quality"), if (videoOverridden) video.firstOrNull { it.selected }?.label?.substringBefore(' ') ?: uiText("Auto") else uiText("Auto")) { onPage("quality") } }
+                        if (formats.isNotEmpty()) item { MenuRow(Icons.Rounded.HdrOn, uiText("Video format"), formatLabel(format)) { onPage("format") } }
+                        item { MenuRow(Icons.Rounded.Speed, uiText("Playback speed"), speedLabel(speed)) { onPage("speed") } }
+                        if (audio.isNotEmpty()) item { MenuRow(Icons.Rounded.Audiotrack, uiText("Audio"), audio.firstOrNull { it.selected }?.label ?: uiText("Default")) { onPage("audio") } }
+                        if (text.isNotEmpty()) item { MenuRow(Icons.Rounded.Subtitles, uiText("Subtitles"), text.firstOrNull { it.selected }?.label ?: uiText("Off")) { onPage("subs") } }
+                        item { MenuRow(Icons.Rounded.AspectRatio, uiText("Aspect ratio"), uiText(fit.label)) { onPage("fit") } }
                     }
                     "quality" -> {
-                        item { ChoiceRow("Auto", !videoOverridden) { onQuality(null) } }
+                        item { ChoiceRow(uiText("Auto"), !videoOverridden) { onQuality(null) } }
                         items(video) { c -> ChoiceRow(c.label, videoOverridden && c.selected) { onQuality(c) } }
                     }
-                    "speed" -> items(SPEEDS) { s -> ChoiceRow(if (s == 1f) "Normal" else speedLabel(s), s == speed) { onSpeed(s) } }
+                    "speed" -> items(SPEEDS) { s -> ChoiceRow(if (s == 1f) uiText("Normal") else speedLabel(s), s == speed) { onSpeed(s) } }
                     "audio" -> items(audio) { c -> ChoiceRow(c.label, c.selected) { onAudio(c) } }
                     "subs" -> {
-                        item { ChoiceRow("Off", !textOn) { onSubtitle(null) } }
+                        item { ChoiceRow(uiText("Off"), !textOn) { onSubtitle(null) } }
                         items(text) { c -> ChoiceRow(c.label, c.selected) { onSubtitle(c) } }
                     }
-                    "fit" -> items(VideoFit.entries) { f -> ChoiceRow(f.label, f == fit) { onFit(f) } }
+                    "fit" -> items(VideoFit.entries) { f -> ChoiceRow(uiText(f.label), f == fit) { onFit(f) } }
                     "format" -> items(formats) { f -> ChoiceRow(formatLabel(f), f == format) { onFormat(f) } }
                 }
             }
@@ -1038,20 +1040,19 @@ internal fun SeekTenButton(
             // Apple's own "10", drawn to sit inside its arrow.
             Icon(
                 androidx.compose.ui.res.painterResource(com.music.bitchord.R.drawable.apple_video_seek_10_text),
-                contentDescription = if (forward) "Forward 10 seconds" else "Back 10 seconds",
+                contentDescription = if (forward) uiText("Forward %1\$d seconds", 10) else uiText("Back %1\$d seconds", 10),
                 tint = Color.White,
                 modifier = icon,
             )
         } else {
+            val spoken = if (forward) uiText("Forward %1\$d seconds", seconds) else uiText("Back %1\$d seconds", seconds)
             Text(
                 text = seconds.toString(),
                 color = Color.White,
                 fontSize = (size * iconFraction * if (seconds >= 100) 0.27f else 0.33f).sp,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 maxLines = 1,
-                modifier = Modifier.semantics {
-                    contentDescription = if (forward) "Forward $seconds seconds" else "Back $seconds seconds"
-                },
+                modifier = Modifier.semantics { contentDescription = spoken },
             )
         }
     }
