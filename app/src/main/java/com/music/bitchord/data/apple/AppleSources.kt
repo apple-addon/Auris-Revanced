@@ -1468,8 +1468,7 @@ private fun AppleConcertHubWire.toModel(
                         endIso = attrs.endIso,
                         timezone = attrs.timezone,
                         artistName = artist?.name.orEmpty(),
-                        artworkUrl = artist?.artwork?.url?.takeIf { it.isNotBlank() }
-                            ?: artist?.heroUrl,
+                        artworkUrl = (artist?.artwork?.url?.takeIf { it.isNotBlank() } ?: artist?.heroUrl)?.let(::filledArtwork),
                         venueName = venue?.name.orEmpty(),
                         address = (venue?.structuredAddress as? kotlinx.serialization.json.JsonObject).displayAddress(),
                         ticketVendor = ticket?.vendor.orEmpty(),
@@ -1482,14 +1481,15 @@ private fun AppleConcertHubWire.toModel(
 
 private fun kotlinx.serialization.json.JsonObject?.displayAddress(): String {
     if (this == null) return ""
-    return entries.mapNotNull { (key, value) ->
-        if (key.contains("latitude", true) || key.contains("longitude", true)) {
-            null
-        } else {
-            (value as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull
-        }
-    }.joinToString(", ")
+    fun of(vararg names: String) = entries.firstOrNull { (key, _) -> names.any { key.contains(it, true) } }
+        ?.let { (it.value as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull }?.takeIf { it.isNotBlank() }
+    // Beside the hall the town says where it is; the street, the codes and the post number do not.
+    return of("city", "locality", "town") ?: of("region", "state", "country").orEmpty()
 }
+
+/** Apple's address of a picture with its blanks filled in; a row asks for its own size later. */
+private fun filledArtwork(template: String): String =
+    template.replace("{w}", "600").replace("{h}", "600").replace("{c}", "bb").replace("{f}", "jpg")
 
 /** The page this row opens, as the model the detail stack holds. */
 internal fun AppleItem.browseItem(): BrowseItem {

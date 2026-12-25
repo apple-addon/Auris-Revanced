@@ -7471,9 +7471,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         description: String? = null,
     ) {
         val concerts = destination.kind == "concerts"
-        if (concerts && destination.geo == null) {
+        if (concerts && destination.geo.isBlank()) {
             // The town chosen last, as Apple's own page remembers it.
-            com.music.bitchord.data.apple.ConcertPlaces.last(getApplication())?.let {
+            com.music.bitchord.data.apple.ConcertPlaces.last(getApplication())?.takeIf { it.hash.isNotBlank() }?.let {
                 return openAppleEditorialDestination(destination.copy(geo = it.hash), title, known, heroArtworkUrl, heroIsEditorial, description)
             }
         }

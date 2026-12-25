@@ -106,9 +106,9 @@ class AppleDestinationMappingTest {
         assertFalse(hub.locationRequired)
         assertEquals("gcpv", hub.geoHashLocation)
         assertEquals("Artist", event.artistName)
-        assertEquals("https://img/artist/{w}x{h}.jpg", event.artworkUrl)
+        assertEquals("https://img/artist/600x600.jpg", event.artworkUrl)
         assertEquals("Venue", event.venueName)
-        assertEquals("Mumbai, IN", event.address)
+        assertEquals("Mumbai", event.address)
         assertEquals("Ticketmaster", event.ticketVendor)
         assertEquals("https://tickets.example/show", event.ticketUrl)
         assertEquals("gcpv", server.takeRequest().requestUrl?.queryParameter("geo"))
@@ -127,7 +127,7 @@ class AppleDestinationMappingTest {
         val events = requireNotNull(AppleSources.editorialDestination(handle, AppleEditorialDestination(kind = "concerts", geo = "te7u")).getOrThrow().concertHub).containers.single().events
         assertEquals(listOf("Aditya Gadhvi", "Someone"), events.map { it.name })
         assertNull(events[0].artworkUrl)
-        assertEquals("https://img/hero/{w}x{h}.jpg", events[1].artworkUrl)
+        assertEquals("https://img/hero/600x600.jpg", events[1].artworkUrl)
         assertEquals("Hall", events[1].venueName)
         server.takeRequest()
         Unit

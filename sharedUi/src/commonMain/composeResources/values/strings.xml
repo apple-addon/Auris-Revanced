@@ -318,4 +318,12 @@
     <string name="apple_title_music_video">Music Video</string>
     <string name="apple_title_video_extras">Video Extras</string>
     <string name="back_to_cover">Back to the cover</string>
+    <string name="apple_title_c_popular">Popular</string>
+    <string name="apple_title_c_this_week">This Week</string>
+    <string name="apple_title_c_next_week">Next Week</string>
+    <string name="apple_title_c_more_upcoming">More Upcoming</string>
+    <string name="apple_title_c_upcoming">Upcoming</string>
+    <string name="apple_title_c_concerts_this_week">Concerts This Week</string>
+    <string name="apple_title_c_concerts_next_week">Concerts Next Week</string>
+    <string name="apple_title_c_more_upcoming_concerts">More Upcoming Concerts</string>
 </resources>

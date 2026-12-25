@@ -318,4 +318,12 @@
     <string name="apple_title_music_video">म्यूज़िक वीडियो</string>
     <string name="apple_title_video_extras">वीडियो एक्स्ट्रा</string>
     <string name="back_to_cover">कवर पर वापस</string>
+    <string name="apple_title_c_popular">लोकप्रिय</string>
+    <string name="apple_title_c_this_week">इस हफ़्ते</string>
+    <string name="apple_title_c_next_week">अगले हफ़्ते</string>
+    <string name="apple_title_c_more_upcoming">और आने वाले</string>
+    <string name="apple_title_c_upcoming">आने वाले</string>
+    <string name="apple_title_c_concerts_this_week">इस हफ़्ते के कॉन्सर्ट</string>
+    <string name="apple_title_c_concerts_next_week">अगले हफ़्ते के कॉन्सर्ट</string>
+    <string name="apple_title_c_more_upcoming_concerts">और आने वाले कॉन्सर्ट</string>
 </resources>

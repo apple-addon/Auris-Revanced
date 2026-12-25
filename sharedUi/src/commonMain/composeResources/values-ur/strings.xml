@@ -318,4 +318,12 @@
     <string name="apple_title_music_video">میوزک ویڈیو</string>
     <string name="apple_title_video_extras">ویڈیو ایکسٹراز</string>
     <string name="back_to_cover">کور پر واپس</string>
+    <string name="apple_title_c_popular">مقبول</string>
+    <string name="apple_title_c_this_week">اس ہفتے</string>
+    <string name="apple_title_c_next_week">اگلے ہفتے</string>
+    <string name="apple_title_c_more_upcoming">مزید آنے والے</string>
+    <string name="apple_title_c_upcoming">آنے والے</string>
+    <string name="apple_title_c_concerts_this_week">اس ہفتے کے کنسرٹ</string>
+    <string name="apple_title_c_concerts_next_week">اگلے ہفتے کے کنسرٹ</string>
+    <string name="apple_title_c_more_upcoming_concerts">مزید آنے والے کنسرٹ</string>
 </resources>
