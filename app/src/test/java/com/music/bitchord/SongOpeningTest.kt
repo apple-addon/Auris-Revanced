@@ -26,6 +26,7 @@ class SongOpeningTest {
     private val song = ByteArray(300_000) { (it * 31).toByte() }
     private var knowsOpen = true
     private var refuses = false
+    private var inRanges = false
     private val asked = ArrayList<String>()
     private lateinit var player: OkHttpClient
 
@@ -40,7 +41,7 @@ class SongOpeningTest {
                 return when {
                     path.endsWith("/manifest.json") -> MockResponse().setBody("""{"id":"x","name":"x","version":"1","resources":["search","stream"]}""")
                     refuses -> MockResponse().setResponseCode(402).setBody("""{"code":"other_place"}""")
-                    "/open/" in path -> if (knowsOpen) MockResponse().setBody(Buffer().write(song)).addHeader(SongOpening.HEADER, stated.encodeUtf8().base64()) else MockResponse().setResponseCode(404)
+                    "/open/" in path -> if (knowsOpen) MockResponse().setBody(Buffer().write(song)).addHeader(SongOpening.HEADER, stated.encodeUtf8().base64()).apply { if (inRanges) setResponseCode(206).addHeader("Content-Range", "bytes 0-${song.size - 1}/${song.size}") } else MockResponse().setResponseCode(404)
                     "/stream/" in path -> MockResponse().setBody(stated)
                     else -> MockResponse().setBody(Buffer().write(song))
                 }
@@ -73,6 +74,15 @@ class SongOpeningTest {
         // What was handed over is gone: the next piece is asked for as always.
         fetched(stream.url, "bytes=65536-").close()
         assertEquals(listOf("open/7", "media/7 bytes=65536-"), songCalls())
+    }
+
+    @Test
+    fun `a range from the first byte is as good as the whole song`() = runBlocking {
+        inRanges = true
+        val stream = starting().getOrThrow()
+        assertArrayEquals(song.copyOf(1_000), fetched(stream.url).use { it.body!!.source().readByteArray(1_000) })
+        assertTrue(starting().isSuccess)
+        assertEquals("and the server still knows how", listOf("open/7", "open/7"), songCalls())
     }
 
     @Test

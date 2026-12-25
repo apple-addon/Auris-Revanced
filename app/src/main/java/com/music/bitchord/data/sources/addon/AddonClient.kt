@@ -345,11 +345,11 @@ class AddonClient(rawBaseUrl: String) {
         if (!SongOpening.asks(host)) return null
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
         val response = SongOpening.begin(opener.newCall(request)) ?: return null
-        val stream = SongOpening.stated(response)?.takeIf { response.code == 200 }
+        val stream = SongOpening.stated(response)?.takeIf { SongOpening.fromTheStart(response) }
             ?.let { runCatching { json.decodeFromString<AddonStream>(it) }.getOrNull() }
             ?.takeIf { it.url.isNotBlank() }
         if (stream == null) {
-            if (response.code == 404 || response.isSuccessful) SongOpening.knowsNot(host)
+            if (response.code == 404 || (response.isSuccessful && response.header(SongOpening.HEADER) == null)) SongOpening.knowsNot(host)
             response.close()
             return null
         }

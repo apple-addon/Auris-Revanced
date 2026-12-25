@@ -69,6 +69,10 @@ object SongOpening {
     /** What `/stream` would have answered, out of the header; null when there is none. */
     fun stated(response: Response): String? = response.header(HEADER)?.decodeBase64()?.utf8()?.takeIf { it.isNotBlank() }
 
+    /** The whole song, or, for one that was asked for a moment ago, a range that begins at its first byte. */
+    fun fromTheStart(response: Response): Boolean = response.code == 200 ||
+        (response.code == 206 && response.header("Content-Range")?.trim()?.startsWith("bytes 0-") == true)
+
     /** Keeps [response], the song at [url], for the player. One at a time: a newer song is the one that is heard. */
     fun hold(url: String, response: Response) {
         val now = Held(url, response)
