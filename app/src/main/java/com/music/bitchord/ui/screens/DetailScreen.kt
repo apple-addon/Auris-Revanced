@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.appText
 import androidx.compose.ui.platform.LocalConfiguration
 import com.music.bitchord.ui.uiText
 import android.icu.text.RelativeDateTimeFormatter
@@ -2981,6 +2982,7 @@ private fun AppleNotesPreview(title: String, text: String, ink: Color, minLines:
                     .fillMaxSize()
                     .drawBehind { drawRect(Color.Black, alpha = 0.4f * sheetMotion.shown()) }
                     .clickable(
+                        onClickLabel = appText("Close"),
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null,
                     ) { open = false },

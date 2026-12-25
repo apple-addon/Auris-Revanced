@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.appText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
@@ -113,6 +114,7 @@ fun UpdateAvailableDialog(
             // easy as getting into it. Mid-download it only closes the sheet;
             // the download keeps going and the top-bar icon reopens this.
             .clickable(
+                onClickLabel = appText("Close"),
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = onDismiss,

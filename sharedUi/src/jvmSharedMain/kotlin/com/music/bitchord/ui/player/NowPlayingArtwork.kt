@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.player
 
+import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
@@ -308,6 +310,7 @@ internal fun BoxScope.PortraitSleeve(
     spotifyChromeAlpha: () -> Float,
     onDismissBandTop: (Float) -> Unit,
 ) {
+    val backLabel = stringResource(Res.string.back_to_cover)
     val canvasNow = androidx.compose.runtime.rememberUpdatedState(canvas)
     // The cover on its way out until it has gone, then the playing track's —
     // see [TrackChangeMotion.shownKey]. Read here rather than by the screen,
@@ -887,9 +890,9 @@ internal fun BoxScope.PortraitSleeve(
             // thumbnail puts the queue or the lyrics away again.
             .then(
                 if (panels.queueOpen || panels.lyricsOpen) {
-                    Modifier.clickable {
+                    Modifier.clickable(onClickLabel = backLabel) {
                         panels.closePanels()
-                    }
+                    }.semantics { contentDescription = backLabel }
                 } else {
                     Modifier
                 },

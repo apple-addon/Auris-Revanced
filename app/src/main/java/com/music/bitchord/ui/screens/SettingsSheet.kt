@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.runtime.CompositionLocalProvider
 import com.music.bitchord.ui.inOrder
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.FlowRow
@@ -1111,7 +1114,7 @@ internal fun SettingsRow(
         }
         Spacer(Modifier.width(12.dp))
         if (trailing != null) {
-            trailing()
+            CompositionLocalProvider(LocalRowTitle provides title, content = trailing)
         } else if (value != null || onClick != null) {
             if (value != null && !valueBelow) {
                 Text(
@@ -1167,10 +1170,12 @@ internal fun SettingsSubRow(
                 )
             }
         }
-        SettingsSwitch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-        )
+        CompositionLocalProvider(LocalRowTitle provides title) {
+            SettingsSwitch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+            )
+        }
     }
 }
 
@@ -1228,12 +1233,18 @@ internal fun SettingsSwitch(
     onCheckedChange: ((Boolean) -> Unit)?,
     enabled: Boolean = true,
 ) {
+    val row = LocalRowTitle.current
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         enabled = enabled,
+        // A screen reader stops at the switch by itself: "Skip silence, on", not only "on".
+        modifier = if (row == null) Modifier else Modifier.semantics { contentDescription = row },
     )
 }
+
+/** The title of the setting a switch belongs to. */
+private val LocalRowTitle = androidx.compose.runtime.compositionLocalOf<String?> { null }
 
 /** A continuous setting: label and current value on one line, track beneath. */
 @Composable

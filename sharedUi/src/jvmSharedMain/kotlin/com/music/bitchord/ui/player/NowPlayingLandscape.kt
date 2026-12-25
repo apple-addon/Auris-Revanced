@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -144,6 +146,7 @@ internal fun LandscapeNowPlaying(
     dockHost: Modifier,
     modifier: Modifier = Modifier,
 ) {
+    val backLabel = stringResource(Res.string.back_to_cover)
     // Paused always wins outright over a scrub in progress — see
     // [ARTWORK_PAUSE_SHRINK_SCALE].
     val landscapeArtScale by animateFloatAsState(
@@ -284,7 +287,8 @@ internal fun LandscapeNowPlaying(
                             indication = null,
                         ) {
                             panels.closePanels()
-                        },
+                        }
+                        .then(if (panelOpen) Modifier.semantics { contentDescription = backLabel } else Modifier),
                 ) {
                     // The stats belong to the player, not to the sleeve, so
                     // they leave it along with the rest of the player.

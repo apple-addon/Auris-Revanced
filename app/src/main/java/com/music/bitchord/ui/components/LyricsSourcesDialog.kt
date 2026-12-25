@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.appText
 import androidx.compose.ui.draw.drawBehind
 import com.music.bitchord.ui.motion.popZoom
 import com.music.bitchord.R
@@ -95,6 +96,7 @@ fun LyricsSourcesDialog(
             .fillMaxSize()
             .drawBehind { drawRect(SCRIM_COLOR, alpha = 1f - pop.value) }
             .clickable(
+                onClickLabel = appText("Close"),
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
                 onClick = onDismiss,

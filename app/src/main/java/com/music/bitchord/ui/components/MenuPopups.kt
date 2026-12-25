@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import com.music.bitchord.ui.motion.letsTouchesThrough
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -169,6 +173,7 @@ internal fun GlassPopup(
             }
         }
     }
+    val closeLabel = stringResource(R.string.close)
     // Over the player too, whose own back handling outranks a plain one.
     PlayerBackHandler(enabled = true, onBack = leave)
     com.music.bitchord.ui.HoldMotionCovers()
@@ -198,7 +203,8 @@ internal fun GlassPopup(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = leave,
-                ),
+                )
+                .semantics { contentDescription = closeLabel },
         )
         BoxWithConstraints(
             Modifier

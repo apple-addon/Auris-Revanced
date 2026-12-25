@@ -1,5 +1,6 @@
 package com.music.bitchord.lab
 
+import androidx.compose.ui.semantics.AccessibilityAction
 import com.music.bitchord.ui.player.PlaybackDirection
 import com.music.bitchord.ui.screens.JoinPartySheet
 import com.music.bitchord.ui.screens.InviteSheet
@@ -334,6 +335,7 @@ class ScreenLab {
         val failed = mutableListOf<String>()
         val rest = mutableListOf<String>()
         val english = sortedSetOf<String>()
+        val hard = sortedSetOf<String>()
         // The clock moves only when told to; otherwise an endless animation never lets a page finish.
         org.robolectric.shadows.ShadowChoreographer.setPaused(true)
         org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
@@ -365,6 +367,7 @@ class ScreenLab {
                 rest += "%5d ms  %s %s".format((System.nanoTime() - from) / 1_000_000, name, look.name)
                 val view = activity.window.decorView
                 if (look.name == "hi" || look.name == "ur") texts(view).filter(ENGLISH::containsMatchIn).forEach { english += "$name | ${look.name} | $it" }
+                if (look.name == "en" || look.name == "large") buttons(view, view.resources.displayMetrics.density).forEach { hard += "$name | ${look.name} | $it" }
                 val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
                 view.draw(Canvas(picture))
                 File(out, "$name.${look.name}.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -372,6 +375,7 @@ class ScreenLab {
             }.onFailure { failed += "$name ${look.name}: $it" }
         }
         File(out, "english.txt").writeText(english.joinToString("\n"))
+        File(out, "buttons.txt").writeText(hard.joinToString("\n"))
         File(out, "rest.txt").writeText(rest.sortedDescending().joinToString("\n"))
         File(out, "failed.txt").writeText(failed.joinToString("\n"))
     }
@@ -385,6 +389,25 @@ class ScreenLab {
             }.toList()
         }.orEmpty()
         return own + ((view as? ViewGroup)?.children?.flatMap { texts(it).asSequence() }?.toList().orEmpty())
+    }
+
+    /** What a finger or a screen reader has trouble with: a button nobody named, or one smaller than 40 dp. */
+    private fun buttons(view: View, density: Float): List<String> {
+        val own = (view as? RootForTest)?.semanticsOwner?.rootSemanticsNode?.let { root ->
+            generateSequence(listOf(root)) { level -> level.flatMap { it.children }.takeIf { it.isNotEmpty() } }.flatten()
+                .filter { SemanticsActions.OnClick in it.config && SemanticsProperties.Disabled !in it.config && it.size.width > 0 && it.size.height > 0 && !it.boundsInRoot.isEmpty }.mapNotNull { node ->
+                    val named = node.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() } + node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text } +
+                        listOfNotNull(node.config.getOrElse(SemanticsActions.OnClick) { AccessibilityAction(null, null) }.label)
+                    val at = node.touchBoundsInRoot
+                    val size = "%.0f x %.0f dp at %.0f, %.0f".format(at.width / density, at.height / density, at.left / density, at.top / density)
+                    when {
+                        named.all { it.isBlank() } && SemanticsProperties.EditableText !in node.config -> "no name, $size"
+                        at.width < 40 * density - 1 || at.height < 40 * density - 1 -> "small: ${named.first { it.isNotBlank() }.take(30)}, $size"
+                        else -> null
+                    }
+                }.toList()
+        }.orEmpty()
+        return own + ((view as? ViewGroup)?.children?.flatMap { buttons(it, density).asSequence() }?.toList().orEmpty())
     }
 
     /** Presses the first thing on the page that is named one of [labels]. */

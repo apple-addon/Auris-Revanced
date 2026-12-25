@@ -317,4 +317,5 @@
     <string name="apple_title_station">Station</string>
     <string name="apple_title_music_video">Music Video</string>
     <string name="apple_title_video_extras">Video Extras</string>
+    <string name="back_to_cover">Back to the cover</string>
 </resources>

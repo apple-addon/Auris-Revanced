@@ -9547,6 +9547,7 @@ private fun FrostedSortMenu(
         Modifier
             .fillMaxSize()
             .clickable(
+                onClickLabel = appText("Close"),
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                 indication = null,
                 onClick = onDismiss,

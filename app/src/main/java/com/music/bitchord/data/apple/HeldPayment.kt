@@ -63,7 +63,8 @@ internal data class HeldPayment(
         /** What still waits for [account], or may yet be reported as paid; null when there is nothing. */
         fun read(context: Context, account: String?, now: Long = System.currentTimeMillis()): HeldPayment? {
             val file = file(context)
-            if (!file.exists()) return null
+            // Not known yet who is signed in: no reason to forget anything.
+            if (account == null || !file.exists()) return null
             val held = runCatching { parse(file.readText()) }.getOrNull()
                 ?.takeIf { it.account == account && (it.upi != null || it.paypal != null) && now < it.endsAt + LATE_MS }
             if (held == null) file.delete()
