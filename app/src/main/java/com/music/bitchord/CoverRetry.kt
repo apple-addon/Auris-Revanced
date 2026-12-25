@@ -5,7 +5,8 @@ import coil3.request.ErrorResult
 import coil3.request.ImageResult
 import java.io.File
 import java.io.IOException
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Asks again for a cover on screen whose download failed.
@@ -20,6 +21,8 @@ import kotlinx.coroutines.delay
 internal class CoverRetry(
     private val waits: List<Long> = WAITS,
     private val savedCover: (String) -> File? = { null },
+    /** Returns when the network has come back or is another one. */
+    private val networkChange: suspend () -> Unit = { awaitCancellation() },
 ) : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         var result = chain.proceed()
@@ -31,9 +34,12 @@ internal class CoverRetry(
                 if (kept !is ErrorResult) return kept
             }
         }
-        for (wait in waits) {
-            if ((result as? ErrorResult)?.throwable !is IOException) return result
-            delay(wait)
+        var turn = 0
+        while ((result as? ErrorResult)?.throwable is IOException) {
+            val wait = waits.getOrNull(turn++)
+            // Asked again after a while, at once when the network is back, and
+            // after the last wait only then: for as long as the picture is shown.
+            if (wait != null) withTimeoutOrNull(wait) { networkChange() } else networkChange()
             result = chain.proceed()
         }
         return result

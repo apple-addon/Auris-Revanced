@@ -449,7 +449,7 @@
         <item quantity="other">%1$d ناکام</item>
     </plurals>
     <plurals name="all_songs_downloaded">
-        <item quantity="one">تمام %1$d گانا ڈاؤن لوڈ ہو گیا</item>
+        <item quantity="one">%1$d گانا ڈاؤن لوڈ ہو گیا</item>
         <item quantity="other">تمام %1$d گانے ڈاؤن لوڈ ہو گئے</item>
     </plurals>
     <string name="your_playlists">آپ کی پلے لسٹس</string>

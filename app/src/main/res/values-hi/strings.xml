@@ -287,7 +287,7 @@
         <item quantity="other">%1$d विफल</item>
     </plurals>
     <plurals name="all_songs_downloaded">
-        <item quantity="one">सभी %1$d गाना डाउनलोड हुआ</item>
+        <item quantity="one">%1$d गाना डाउनलोड हो गया</item>
         <item quantity="other">सभी %1$d गाने डाउनलोड हुए</item>
     </plurals>
     <string name="your_playlists">आपकी प्लेलिस्ट</string>

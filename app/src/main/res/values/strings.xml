@@ -456,7 +456,7 @@
         <item quantity="other">%1$d failed</item>
     </plurals>
     <plurals name="all_songs_downloaded">
-        <item quantity="one">All %1$d song downloaded</item>
+        <item quantity="one">%1$d song downloaded</item>
         <item quantity="other">All %1$d songs downloaded</item>
     </plurals>
     <string name="your_playlists">Your playlists</string>
