@@ -323,6 +323,43 @@ class ScreenLab {
         },
         "replay" to { Replay(summary) },
         "replay_empty" to { Replay(null) },
+        "set_general" to { Settings(com.music.bitchord.ui.screens.SettingsPage.GENERAL.id) },
+        "set_provider" to { Settings(com.music.bitchord.ui.screens.SettingsPage.PROVIDER.id) },
+        "set_appearance" to { Settings(com.music.bitchord.ui.screens.SettingsPage.APPEARANCE.id) },
+        "set_playback" to { Settings(com.music.bitchord.ui.screens.SettingsPage.PLAYBACK.id) },
+        "set_now_playing" to { Settings(com.music.bitchord.ui.screens.SettingsPage.NOW_PLAYING.id) },
+        "set_home_library" to { Settings(com.music.bitchord.ui.screens.SettingsPage.HOME_LIBRARY.id) },
+        "set_storage" to { Settings(com.music.bitchord.ui.screens.SettingsPage.STORAGE.id) },
+        "set_advanced" to { Settings(com.music.bitchord.ui.screens.SettingsPage.ADVANCED.id) },
+        "sheet_quality" to { Sheet { com.music.bitchord.ui.screens.QualitySheet(com.music.bitchord.ui.screens.QualityTarget.entries.first(), com.music.bitchord.data.settings.AudioQuality.entries.last()) {} } },
+        "sheet_download_quality" to { Sheet { com.music.bitchord.ui.screens.DownloadQualitySheet(com.music.bitchord.data.settings.DownloadQuality.entries.last()) {} } },
+        "sheet_crossfade" to { Sheet { com.music.bitchord.ui.screens.CrossfadeModeSheet(com.music.bitchord.data.settings.CrossfadeMode.entries.first()) {} } },
+        "sheet_provider" to { Sheet { com.music.bitchord.ui.screens.ProviderAxisSheet(com.music.bitchord.data.settings.ProviderAxis.entries.first(), com.music.bitchord.data.settings.MusicProvider.APPLE, {}) } },
+        "sheet_colours" to { Sheet { com.music.bitchord.ui.screens.PlayerColorsSheet {} } },
+        "sheet_font" to { Sheet { com.music.bitchord.ui.screens.FontSheet {} } },
+        "sheet_blocked" to { Sheet { com.music.bitchord.ui.screens.BlockedArtistsSheet {} } },
+        "party_server" to { com.music.bitchord.ui.screens.PartyServerEditor(remember { dev.chrisbanes.haze.HazeState() }) {} },
+        "discord" to { com.music.bitchord.ui.screens.DiscordScreen(songs[1], 60_000, 185_000, {}, {}, PaddingValues(top = 60.dp)) },
+        "source_editor" to { com.music.bitchord.ui.screens.SourceEditorAlert(remember { dev.chrisbanes.haze.HazeState() }, com.music.bitchord.data.sources.SourceConfig(kind = com.music.bitchord.data.sources.SourceKind.ADDON, baseUrl = ""), {}, {}, {}, androidx.compose.runtime.rememberCoroutineScope()) },
+        "webdav_conflict" to { com.music.bitchord.ui.components.WebDavConflictAlert(remember { dev.chrisbanes.haze.HazeState() }, "Starboy (feat. Daft Punk).flac", true, false, {}, {}, {}, {}, {}) },
+        "collab_friends" to { Collaboration(com.music.bitchord.ui.AppleCollaborationUi("p.1", com.music.bitchord.data.apple.ApplePlaylistCollaboration(needsAppleFriends = true))) },
+        "collab_enable" to { Collaboration(com.music.bitchord.ui.AppleCollaborationUi("p.1", com.music.bitchord.data.apple.ApplePlaylistCollaboration(canCollaborate = true))) },
+        "collab_error" to { Collaboration(com.music.bitchord.ui.AppleCollaborationUi("p.1", error = "Apple Music did not answer")) },
+        "lyrics_share" to {
+            com.music.bitchord.ui.player.AndroidLyricsShareSheet(
+                remember { dev.chrisbanes.haze.HazeState() },
+                com.music.bitchord.ui.player.LyricsShareRequest(songs[1], null, List(6) { com.music.bitchord.ui.player.LyricsShareLine("A line of the song, number $it", null) }),
+                {},
+            )
+        },
+        "replay_share" to { com.music.bitchord.ui.replay.ReplayShareSheet(summary, "A Listener", "11/26", null) {} },
+        "story_intro" to { com.music.bitchord.ui.replay.ReplayStories(summary, com.music.bitchord.ui.replay.ReplayStoryPage.INTRO, {}, {}, paused = true) },
+        "story_minutes" to { com.music.bitchord.ui.replay.ReplayStories(summary, com.music.bitchord.ui.replay.ReplayStoryPage.MINUTES, {}, {}, paused = true) },
+        "story_artists" to { com.music.bitchord.ui.replay.ReplayStories(summary, com.music.bitchord.ui.replay.ReplayStoryPage.ARTISTS, {}, {}, paused = true) },
+        "story_songs" to { com.music.bitchord.ui.replay.ReplayStories(summary, com.music.bitchord.ui.replay.ReplayStoryPage.SONGS, {}, {}, paused = true) },
+        "story_albums" to { com.music.bitchord.ui.replay.ReplayStories(summary, com.music.bitchord.ui.replay.ReplayStoryPage.ALBUMS, {}, {}, paused = true) },
+        "story_habits" to { com.music.bitchord.ui.replay.ReplayStories(summary, com.music.bitchord.ui.replay.ReplayStoryPage.HABITS, {}, {}, paused = true) },
+        "story_summary" to { com.music.bitchord.ui.replay.ReplayStories(summary, com.music.bitchord.ui.replay.ReplayStoryPage.SUMMARY, {}, {}, paused = true) },
         "party_create" to { Sheet { CreatePartySheet(null, "Listener", {}, 8, {}, false, true, null, {}) } },
         "party_join" to { Sheet { JoinPartySheet("ABC", {}, false, true, "Could not reach the party server.", {}) } },
         "party_invite" to { Sheet { InviteSheet("AB12CD", "https://alac.in/jam/AB12CD", {}, {}) } },
@@ -459,6 +496,9 @@ class ScreenLab {
     private fun Dark(page: @Composable () -> Unit): @Composable () -> Unit = {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) { page() }
     }
+
+    @Composable
+    private fun Collaboration(state: com.music.bitchord.ui.AppleCollaborationUi) = com.music.bitchord.ui.components.AppleCollaborationSheet(state, {}, {}, {})
 
     @Composable
     private fun Settings(category: String?) = SettingsScreen(
@@ -639,6 +679,7 @@ class ScreenLab {
 
         /** Pages that come up with a movement of their own. */
         val SLOW = setOf("signin")
-        val LONG = setOf("help", "sound", "sources", "plans", "replay", "dashboard_member", "dashboard_link", "artist", "genre")
+        val LONG = setOf("help", "sound", "sources", "plans", "replay", "dashboard_member", "dashboard_link", "artist", "genre", "discord",
+            "set_general", "set_provider", "set_appearance", "set_playback", "set_now_playing", "set_home_library", "set_storage", "set_advanced")
     }
 }

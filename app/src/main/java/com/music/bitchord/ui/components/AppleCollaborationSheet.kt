@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import com.music.bitchord.ui.openOutside
 import com.music.bitchord.ui.uiText
 import android.content.Context
@@ -209,13 +211,12 @@ private fun FriendsGate(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(16.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Button(
             onClick = {
                 openLink(context, profileURL?.takeIf { it.isNotBlank() } ?: APPLE_MUSIC)
             },
         ) { Text(uiText("Open Apple Music")) }
-        Spacer(Modifier.width(8.dp))
         OutlinedButton(onClick = onCheckAgain, enabled = !busy) { Text(uiText("Check again")) }
     }
 }

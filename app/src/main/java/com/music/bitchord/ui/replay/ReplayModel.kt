@@ -120,66 +120,52 @@ private const val SETTLE_MILLIS = 1_200L
  */
 data class HeadlineRun(val text: String, val bold: Boolean)
 
-private fun runs(vararg parts: Pair<String, Boolean>): List<HeadlineRun> =
-    parts.map { HeadlineRun(it.first, it.second) }
+/** A sentence with its loud words between two stars: "You spent *42 minutes* with music." */
+internal fun headlineRuns(sentence: String): List<HeadlineRun> =
+    sentence.split('*').mapIndexedNotNull { index, text -> text.takeIf { it.isNotEmpty() }?.let { HeadlineRun(it, bold = index % 2 == 1) } }
 
-/** The sentence at the top of [page]. */
-fun ReplaySummary.storyHeadline(context: Context, page: ReplayStoryPage): List<HeadlineRun> = when (page) {
-    ReplayStoryPage.INTRO -> runs(
-        context.getString(R.string.replay_intro_start) to false,
-        " " to false,
-        "Replay" to true,
-        " " to false,
-        context.getString(R.string.replay_intro_end) to false,
-    )
-    ReplayStoryPage.MINUTES -> runs(
-        context.getString(R.string.replay_minutes_start) to false,
-        " " to false,
-        context.resources.getQuantityString(
-            R.plurals.replay_minutes_unit,
-            formatMinutes(totalMs).replace(",", "").toIntOrNull() ?: 0,
-            formatMinutes(totalMs),
-        ) to true,
-        " " to false,
-        context.getString(R.string.replay_minutes_end) to false,
-    )
-    ReplayStoryPage.SONGS -> runs(
-        context.getString(R.string.replay_songs_start) to false,
-        " " to false,
-        context.replayCount(totalPlays, R.plurals.replay_song_count) to true,
-        " " to false,
-        context.getString(R.string.replay_songs_end) to false,
-    )
-    ReplayStoryPage.ARTISTS -> runs(
-        context.getString(R.string.replay_artist_start) to false,
-        " " to false,
-        context.getString(R.string.replay_artist_focus) to true,
-        " " to false,
-        context.getString(R.string.replay_artist_end) to false,
-    )
-    ReplayStoryPage.ALBUMS -> runs(
-        context.getString(R.string.replay_album_start) to false,
-        " " to false,
-        context.getString(R.string.replay_album_focus) to true,
-        " " to false,
-        context.getString(R.string.replay_album_end) to false,
-    )
-    ReplayStoryPage.HABITS -> runs(
-        context.getString(R.string.replay_habits_start) to false,
-        " " to false,
-        context.replayCount(distinctSongs, R.plurals.replay_song_count) to true,
-        " " to false,
-        context.getString(R.string.replay_habits_middle) to false,
-        " " to false,
-        context.replayCount(distinctArtists, R.plurals.replay_artist_count) to true,
-        "." to false,
-    )
-    ReplayStoryPage.SUMMARY -> runs(
-        context.getString(R.string.replay_summary_start) to false,
-        " " to false,
-        label to true,
-        " in music." to false,
-    )
+/** The sentence at the top of [page]: one whole sentence a language, for each puts its words in an order of its own. */
+fun ReplaySummary.storyHeadline(context: Context, page: ReplayStoryPage): List<HeadlineRun> = headlineRuns(
+    when (page) {
+        ReplayStoryPage.INTRO -> context.getString(R.string.replay_line_intro)
+        ReplayStoryPage.MINUTES -> context.getString(
+            R.string.replay_line_minutes,
+            context.resources.getQuantityString(
+                R.plurals.replay_minutes_unit,
+                formatMinutes(totalMs).replace(",", "").toIntOrNull() ?: 0,
+                formatMinutes(totalMs),
+            ),
+        )
+        ReplayStoryPage.SONGS -> context.getString(R.string.replay_line_songs, context.replayCount(distinctSongs, R.plurals.replay_song_count))
+        ReplayStoryPage.ARTISTS -> context.getString(R.string.replay_line_artist)
+        ReplayStoryPage.ALBUMS -> context.getString(R.string.replay_line_album)
+        ReplayStoryPage.HABITS -> context.getString(
+            R.string.replay_line_habits,
+            context.replayCount(distinctSongs, R.plurals.replay_song_count),
+            context.replayCount(distinctArtists, R.plurals.replay_artist_count),
+        )
+        ReplayStoryPage.SUMMARY -> when (period) {
+            ReplayPeriod.THIS_MONTH -> context.getString(
+                R.string.replay_line_summary,
+                LocalDate.now().format(DateTimeFormatter.ofPattern("LLLL", context.resources.configuration.locales[0])),
+            )
+            ReplayPeriod.THIS_YEAR -> context.getString(R.string.replay_line_summary, LocalDate.now().year.toString())
+            ReplayPeriod.ALL_TIME -> context.getString(R.string.replay_line_summary_all)
+        }
+    },
+)
+
+/** "2 hr, 42 plays, mostly around 6 PM." Hours only once there is one. */
+internal fun ReplaySummary.minutesLine(context: Context): String {
+    val plays = context.replayCount(totalPlays, R.plurals.replay_play_count)
+    val facts = if (hours < 1) {
+        plays
+    } else {
+        val whole = hours.toInt()
+        context.getString(R.string.replay_facts_two, context.resources.getQuantityString(R.plurals.hours_short, whole, whole), plays)
+    }
+    return peakHour?.let { context.getString(R.string.replay_facts_peak, facts, formatHour(context, it)) }
+        ?: context.getString(R.string.replay_facts_end, facts)
 }
 
 fun ReplayPeriod.localizedChip(context: Context): String = when (this) {

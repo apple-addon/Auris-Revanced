@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.player.PlaybackDirection
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -496,7 +497,7 @@ private fun DiscordAccountCard(
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -629,7 +630,8 @@ private fun RichPresencePreview(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                ProgressLine(positionMs = positionMs, durationMs = durationMs)
+                // Time runs from left to right in every language, also on the real card.
+                PlaybackDirection { ProgressLine(positionMs = positionMs, durationMs = durationMs) }
             }
         }
 

@@ -124,7 +124,7 @@
     <string name="provider_apple">Apple Music</string>
     <string name="provider_youtube_subtitle">YouTube Music\'s own catalogue and its feed for Home, Flow and Autoplay.</string>
     <string name="provider_spotify_subtitle">Spotify\'s own catalogue and its own discovery. Needs a Spotify sign-in.</string>
-    <string name="provider_apple_subtitle">Apple Music\'s own catalogue, discovery and library, read through an installed Apple Music manifest.</string>
+    <string name="provider_apple_subtitle">Apple Music\'s own catalogue, discovery and library, through your Apple Music addon.</string>
     <string name="apple_home_empty">Apple Music returned nothing to show</string>
     <string name="apple_radio_empty">Apple Music returned no stations</string>
     <string name="apple_radio_unplayable">This station cannot be played right now</string>
@@ -507,7 +507,7 @@
     <string name="like">Favourite</string>
     <string name="listening_history">Listening history</string>
     <string name="lyrics_sources_order">Sources are tried in this order. Drag to reorder them. The first source with lyrics wins unless syllable lyrics are prioritised.</string>
-    <string name="addon_url_description">Paste the addon’s URL — either its root or its manifest.json. Appix reads what it can search and stream, then asks it for tracks over plain HTTP.</string>
+    <string name="addon_url_description">Paste the link of the addon. Appix asks it what it can search and play.</string>
     <string name="monthly_listeners">%1$s monthly listeners</string>
     <string name="name">Name</string>
     <string name="no_playlists_yet">No playlists yet. Use the row above to create one.</string>
@@ -608,31 +608,14 @@
     <string name="minutes_short">%1$d min</string>
     <string name="not_enough_listening">Not enough listening yet</string>
     <string name="not_enough_this_month">Play a few more songs this month to unlock your Replay.</string>
-    <string name="replay_across">Across </string>
-    <string name="replay_album_end"> held your attention.</string>
-    <string name="replay_album_focus">One album</string>
-    <string name="replay_album_start">This time, </string>
-    <string name="replay_artist_end"> kept coming back.</string>
-    <string name="replay_artist_focus">One artist</string>
-    <string name="replay_artist_start">All month, </string>
     <string name="replay_empty_description">Listen a little more and Appix will turn your history into a Replay.</string>
-    <string name="replay_habits_middle"> from </string>
-    <string name="replay_habits_start">You explored </string>
-    <string name="replay_hours_across">%1$s hours</string>
-    <string name="replay_intro_end"> is ready.</string>
-    <string name="replay_intro_start">Your </string>
-    <string name="replay_minutes_end"> with music.</string>
-    <string name="replay_minutes_start">You spent </string>
     <plurals name="replay_minutes_unit">
         <item quantity="one">%1$s minute</item>
         <item quantity="other">%1$s minutes</item>
     </plurals>
-    <string name="replay_private_counting">Built privately from your listening history on this device.</string>
+    <string name="replay_private_counting">Made from what you listened to.</string>
     <string name="replay_share_card_description">A polished card with your main listening highlights.</string>
     <string name="replay_share_summary_description">A full picture with songs, artists, albums, genres, and habits.</string>
-    <string name="replay_songs_end"> filled your month.</string>
-    <string name="replay_songs_start">In total, </string>
-    <string name="replay_summary_start">Your </string>
     <string name="saved">Saved</string>
     <string name="saved_bang">Saved!</string>
     <string name="share_my_replay">Share my Replay</string>
@@ -650,8 +633,8 @@
         <item quantity="other">%1$s artists</item>
     </plurals>
     <plurals name="replay_play_count">
-        <item quantity="one">%1$s Play</item>
-        <item quantity="other">%1$s Plays</item>
+        <item quantity="one">%1$s play</item>
+        <item quantity="other">%1$s plays</item>
     </plurals>
     <plurals name="replay_song_count">
         <item quantity="one">%1$s song</item>
@@ -733,7 +716,7 @@
     </plurals>
     <string name="no_local_albums">Nothing here belongs to an album or playlist yet. Download a complete album or playlist and it will appear here.</string>
     <string name="play_your_replay">Play your Replay</string>
-    <string name="counted_on_device_with_bitchord">Counted on this device with Appix</string>
+    <string name="counted_on_device_with_bitchord">Counted by Appix</string>
     <string name="this_month">This month</string>
     <string name="this_year">This year</string>
     <string name="all_time">All time</string>
@@ -982,7 +965,7 @@
     <string name="font_serif">Serif</string>
     <string name="font_custom">Your own font…</string>
 
-    <string name="custom_now_playing">Now Playing</string>
+    <string name="custom_now_playing">Player colours</string>
     <string name="custom_now_playing_help">Leave a role on Automatic to follow the artwork: ink uses the cover\'s secondary colour, nudged brighter or darker to stay legible. Colours picked here apply only to the player.</string>
     <string name="custom_buttons">Buttons, icons and controls</string>
     <string name="custom_seekbar">Seek bar and volume bar</string>
@@ -1116,7 +1099,7 @@
     <string name="support_messages_failed">Couldn\'t load your messages</string>
     <string name="addon_waiting_apple_id">Waiting for Apple ID email or phone number.</string>
     <string name="addon_check_device">Check your Apple device or SMS.</string>
-    <string name="addon_linked_pending">Apple account linked. Manifest pending.</string>
+    <string name="addon_linked_pending">Apple account linked. Your music is being set up.</string>
     <string name="addon_link_failed">Could not open link.</string>
     <string name="addon_manifest_copied">Your addon link is copied.</string>
     <string name="addon_refreshed">Account refreshed.</string>
@@ -2168,4 +2151,15 @@
     <string name="ui_apple_music_earlier_link">Apple Music, earlier link</string>
     <string name="remove_from_history">Remove from history</string>
     <string name="cover_too_large">This picture is too large</string>
+    <string name="replay_line_intro">Your *Replay* is ready.</string>
+    <string name="replay_line_minutes">You spent *%1$s* with music.</string>
+    <string name="replay_line_songs">In total, you heard *%1$s*.</string>
+    <string name="replay_line_artist">*One artist* kept coming back.</string>
+    <string name="replay_line_album">*One album* held your attention.</string>
+    <string name="replay_line_habits">You explored *%1$s* by *%2$s*.</string>
+    <string name="replay_line_summary">Your *%1$s* in music.</string>
+    <string name="replay_line_summary_all">Your music, *all of it*.</string>
+    <string name="replay_facts_two">%1$s, %2$s</string>
+    <string name="replay_facts_peak">%1$s, mostly around %2$s.</string>
+    <string name="replay_facts_end">%1$s.</string>
 </resources>

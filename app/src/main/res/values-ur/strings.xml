@@ -120,7 +120,7 @@
     <string name="provider_apple">Apple Music</string>
     <string name="provider_youtube_subtitle">YouTube Music کا اپنا کیٹلاگ اور ہوم، Flow اور Autoplay کے لیے اس کی فیڈ۔</string>
     <string name="provider_spotify_subtitle">Spotify کا اپنا کیٹلاگ اور اپنی دریافت۔ Spotify سائن ان درکار ہے۔</string>
-    <string name="provider_apple_subtitle">Apple Music کا اپنا کیٹلاگ، دریافت اور لائبریری، انسٹال شدہ Apple Music مینی فیسٹ کے ذریعے۔</string>
+    <string name="provider_apple_subtitle">Apple Music کا اپنا کیٹلاگ، دریافت اور لائبریری، آپ کے Apple Music ایڈآن کے ذریعے۔</string>
     <string name="apple_home_empty">Apple Music نے دکھانے کے لیے کچھ نہیں بھیجا</string>
     <string name="apple_radio_empty">Apple Music نے کوئی اسٹیشن نہیں بھیجا</string>
     <string name="apple_radio_unplayable">یہ اسٹیشن ابھی نہیں چلایا جا سکتا</string>
@@ -500,7 +500,7 @@
     <string name="like">پسندیدہ میں شامل کریں</string>
     <string name="listening_history">سننے کی تاریخ</string>
     <string name="lyrics_sources_order">ذرائع اسی ترتیب سے آزمائے جاتے ہیں۔ ترتیب بدلنے کے لیے کھینچیں۔ بول والا پہلا ذریعہ جیتتا ہے، جب تک کہ لفظ بہ لفظ بول کو ترجیح نہ دی گئی ہو۔</string>
-    <string name="addon_url_description">ایڈآن کا URL چسپاں کریں — اس کی جڑ یا اس کا manifest.json۔ Appix پڑھتی ہے کہ یہ کیا تلاش اور اسٹریم کر سکتا ہے، پھر سادہ HTTP پر اس سے ٹریکس مانگتی ہے۔</string>
+    <string name="addon_url_description">ایڈآن کا لنک چسپاں کریں۔ Appix اس سے پوچھتی ہے کہ وہ کیا تلاش کر سکتا اور چلا سکتا ہے۔</string>
     <string name="monthly_listeners">%1$s ماہانہ سامعین</string>
     <string name="name">نام</string>
     <string name="no_playlists_yet">ابھی کوئی پلے لسٹ نہیں۔ بنانے کے لیے اوپر والی قطار استعمال کریں۔</string>
@@ -601,31 +601,14 @@
     <string name="minutes_short">%1$d منٹ</string>
     <string name="not_enough_listening">ابھی کافی سننا نہیں ہوا</string>
     <string name="not_enough_this_month">اپنا Replay کھولنے کے لیے اس مہینے کچھ اور گانے چلائیں۔</string>
-    <string name="replay_across">کل ملا کر </string>
-    <string name="replay_album_end"> نے آپ کی توجہ تھامے رکھی۔</string>
-    <string name="replay_album_focus">ایک البم</string>
-    <string name="replay_album_start">اس بار، </string>
-    <string name="replay_artist_end"> بار بار واپس آتا رہا۔</string>
-    <string name="replay_artist_focus">ایک فنکار</string>
-    <string name="replay_artist_start">پورا مہینہ، </string>
     <string name="replay_empty_description">تھوڑا اور سنیں اور Appix آپ کی تاریخ کو Replay میں بدل دے گی۔</string>
-    <string name="replay_habits_middle"> از </string>
-    <string name="replay_habits_start">آپ نے دریافت کیے </string>
-    <string name="replay_hours_across">%1$s گھنٹے</string>
-    <string name="replay_intro_end"> تیار ہے۔</string>
-    <string name="replay_intro_start">آپ کا </string>
-    <string name="replay_minutes_end"> موسیقی کے ساتھ۔</string>
-    <string name="replay_minutes_start">آپ نے گزارے </string>
     <plurals name="replay_minutes_unit">
         <item quantity="one">%1$s منٹ</item>
         <item quantity="other">%1$s منٹ</item>
     </plurals>
-    <string name="replay_private_counting">اس ڈیوائس پر آپ کی سننے کی تاریخ سے نجی طور پر بنایا گیا۔</string>
+    <string name="replay_private_counting">آپ نے جو سنا، اسی سے بنا۔</string>
     <string name="replay_share_card_description">آپ کی سننے کی اہم جھلکیوں کے ساتھ ایک نفیس کارڈ۔</string>
     <string name="replay_share_summary_description">گانوں، فنکاروں، البمز، اصناف اور عادات کے ساتھ مکمل تصویر۔</string>
-    <string name="replay_songs_end"> نے آپ کا مہینہ بھر دیا۔</string>
-    <string name="replay_songs_start">کل ملا کر، </string>
-    <string name="replay_summary_start">آپ کا </string>
     <string name="saved">محفوظ</string>
     <string name="saved_bang">محفوظ ہو گیا!</string>
     <string name="share_my_replay">میرا Replay شیئر کریں</string>
@@ -726,7 +709,7 @@
     </plurals>
     <string name="no_local_albums">یہاں ابھی کچھ بھی کسی البم یا پلے لسٹ کا حصہ نہیں۔ مکمل البم یا پلے لسٹ ڈاؤن لوڈ کریں اور وہ یہاں نظر آئے گی۔</string>
     <string name="play_your_replay">اپنا Replay چلائیں</string>
-    <string name="counted_on_device_with_bitchord">اس ڈیوائس پر Appix کے ساتھ شمار کیا گیا</string>
+    <string name="counted_on_device_with_bitchord">Appix نے شمار کیا</string>
     <string name="this_month">اس مہینے</string>
     <string name="this_year">اس سال</string>
     <string name="all_time">ہمیشہ سے</string>
@@ -891,7 +874,7 @@
     <string name="font_system">سسٹم</string>
     <string name="font_serif">سیرف</string>
     <string name="font_custom">آپ کا اپنا فونٹ…</string>
-    <string name="custom_now_playing">ابھی چل رہا ہے</string>
+    <string name="custom_now_playing">پلیئر کے رنگ</string>
     <string name="custom_now_playing_help">آرٹ ورک کے مطابق چلنے کے لیے کسی کردار کو خودکار پر چھوڑ دیں: متن کور کا ثانوی رنگ استعمال کرتا ہے، پڑھنے کے قابل رہنے کے لیے تھوڑا روشن یا گہرا کیا گیا۔ یہاں چنے گئے رنگ صرف پلیئر پر لاگو ہوتے ہیں۔</string>
     <string name="custom_buttons">بٹن، آئیکنز اور کنٹرولز</string>
     <string name="custom_seekbar">سیک بار اور والیوم بار</string>
@@ -1027,7 +1010,7 @@
     <string name="support_messages_failed">آپ کے پیغامات لوڈ نہیں ہو سکے</string>
     <string name="addon_waiting_apple_id">Apple ID ای میل یا فون نمبر کا انتظار ہے۔</string>
     <string name="addon_check_device">اپنا Apple ڈیوائس یا SMS دیکھیں۔</string>
-    <string name="addon_linked_pending">Apple اکاؤنٹ جڑ گیا۔ مینی فیسٹ باقی ہے۔</string>
+    <string name="addon_linked_pending">Apple اکاؤنٹ جڑ گیا۔ آپ کی موسیقی تیار ہو رہی ہے۔</string>
     <string name="addon_link_failed">لنک نہیں کھل سکا۔</string>
     <string name="addon_manifest_copied">آپ کا ایڈآن لنک کاپی ہو گیا۔</string>
     <string name="addon_refreshed">اکاؤنٹ تازہ ہو گیا۔</string>
@@ -2079,4 +2062,15 @@
     <string name="ui_apple_music_earlier_link">Apple Music، پہلے والا لنک</string>
     <string name="remove_from_history">تاریخ سے ہٹائیں</string>
     <string name="cover_too_large">یہ تصویر بہت بڑی ہے</string>
+    <string name="replay_line_intro">آپ کا *Replay* تیار ہے۔</string>
+    <string name="replay_line_minutes">آپ نے موسیقی کے ساتھ *%1$s* گزارے۔</string>
+    <string name="replay_line_songs">آپ نے کل *%1$s* سنے۔</string>
+    <string name="replay_line_artist">*ایک فنکار* کو آپ نے بار بار سنا۔</string>
+    <string name="replay_line_album">*ایک البم* نے آپ کی توجہ تھامے رکھی۔</string>
+    <string name="replay_line_habits">*%1$s*، *%2$s*: یہ رہا آپ کا سفر۔</string>
+    <string name="replay_line_summary">موسیقی میں آپ کا *%1$s*۔</string>
+    <string name="replay_line_summary_all">آپ کی *اب تک* کی موسیقی۔</string>
+    <string name="replay_facts_two">%1$s، %2$s</string>
+    <string name="replay_facts_peak">%1$s، زیادہ تر %2$s کے آس پاس۔</string>
+    <string name="replay_facts_end">%1$s۔</string>
 </resources>

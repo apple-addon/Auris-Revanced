@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.replay
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -373,64 +376,70 @@ private fun StoryChrome(
     progress: () -> Float,
     onClose: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
-            Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = stringResource(R.string.close_replay),
-                tint = Color.White,
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onClose)
-                    .padding(4.dp),
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            repeat(count) { index ->
-                Segment(
-                    fraction = {
-                        when {
-                            index < current -> 1f
-                            index > current -> 0f
-                            else -> progress()
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
+    // One line above every card, whatever the size of the text: the card begins right under it.
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.15f))) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.close_replay),
+                    tint = Color.White,
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onClose)
+                        .padding(4.dp),
                 )
             }
-        }
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                // "Replay'26" for a year, which is the shape everyone knows this
-                // by. A month or "All time" has no two-digit form and is spelt
-                // out rather than truncated into nonsense.
-                text = if (label.length == 4 && label.all { it.isDigit() }) {
-                    "Replay ${label.takeLast(2)}"
-                } else {
-                    "Replay · $label"
-                },
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.W700,
-                color = Color.White,
-                modifier = Modifier.weight(1f),
-            )
-            // The mark and the word together, the way the card carries it.
-            Icon(
-                painter = painterResource(R.drawable.ic_appix_mark),
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier.size(width = 15.dp, height = 18.dp),
-            )
-            Spacer(Modifier.width(7.dp))
-            Text(
-                text = "Appix",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.W700,
-                color = Color.White.copy(alpha = 0.9f),
-            )
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(count) { index ->
+                    Segment(
+                        fraction = {
+                            when {
+                                index < current -> 1f
+                                index > current -> 0f
+                                else -> progress()
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    // "Replay'26" for a year, which is the shape everyone knows this
+                    // by. A month or "All time" has no two-digit form and is spelt
+                    // out rather than truncated into nonsense.
+                    text = if (label.length == 4 && label.all { it.isDigit() }) {
+                        "Replay ${label.takeLast(2)}"
+                    } else {
+                        "Replay · $label"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.W700,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                // The mark and the word together, the way the card carries it.
+                Icon(
+                    painter = painterResource(R.drawable.ic_appix_mark),
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier.size(width = 15.dp, height = 18.dp),
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = "Appix",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.W700,
+                    color = Color.White.copy(alpha = 0.9f),
+                )
+            }
         }
     }
 }
@@ -551,41 +560,12 @@ private fun ColumnScope.Intro(summary: ReplaySummary, headline: List<HeadlineRun
 
 @Composable
 private fun ColumnScope.Minutes(summary: ReplaySummary, headline: List<HeadlineRun>) {
-    val context = LocalContext.current
     Headline(headline)
     Spacer(Modifier.weight(1f))
     ArtworkCollage(summary)
     Spacer(Modifier.weight(1f))
     Text(
-        // "That's 0 hours" is what an unconditional hours line says for the
-        // first afternoon of listening, and it reads as the page failing to
-        // count rather than as a small number. Under an hour, the plays are the
-        // only figure worth restating.
-        text = buildString {
-            if (summary.hours >= 1) {
-                append(context.getString(R.string.replay_hours_across, grouped(summary.hours)))
-            } else {
-                append(context.getString(R.string.replay_across))
-                append(" ")
-            }
-            // Add a comma+space separator between the hours and the track count
-            if (summary.hours >= 1) {
-                append(", ")
-            }
-            append(context.resources.getQuantityString(
-                R.plurals.replay_play_count,
-                summary.totalPlays,
-                grouped(summary.totalPlays.toLong()),
-            ))
-            // Replace period+comma with just a comma
-            if (summary.peakHour != null) {
-                append(", mostly around ")
-                append(formatHour(context, summary.peakHour!!))
-                append(".")
-            } else {
-                append(".")
-            }
-        },
+        text = summary.minutesLine(LocalContext.current),
         style = MaterialTheme.typography.bodyLarge,
         color = Color.White.copy(alpha = 0.62f),
     )
@@ -667,6 +647,7 @@ private fun ColumnScope.Leaderboard(
                 text = formatListening(context, row.ms),
                 style = MaterialTheme.typography.labelMedium,
                 color = Color.White.copy(alpha = 0.5f),
+                modifier = Modifier.padding(start = 10.dp),
             )
         }
     }
@@ -736,7 +717,7 @@ private fun RecapLine(label: String, value: String) {
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = Color.White.copy(alpha = 0.5f),
-            modifier = Modifier.width(96.dp),
+            modifier = Modifier.width(96.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)).padding(end = 8.dp),
         )
         Text(
             text = value,
