@@ -1,5 +1,7 @@
 package com.music.bitchord.download
 
+import kotlinx.coroutines.flow.collectLatest
+import com.music.bitchord.playback.AppShortcuts
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -44,6 +46,10 @@ class DownloadService : Service() {
 
     private var drain: Job? = null
     private var notifier: Job? = null
+    private var watcher: Job? = null
+
+    /** Android did not let this service run; trying again at once would only repeat that. */
+    private var refused = false
 
     /** What the notification is currently about. */
     @Volatile
@@ -61,7 +67,7 @@ class DownloadService : Service() {
         // intent turns out to be, the cancel below included — a service started
         // with startForegroundService and never promoted takes the app down
         // with it.
-        promote()
+        if (!promote()) return START_NOT_STICKY
 
         if (intent?.action == ACTION_CANCEL_ALL) {
             Downloads.active.value.keys.toList().forEach(Downloads::cancel)
@@ -77,6 +83,7 @@ class DownloadService : Service() {
                 shutdown(stopWork = false)
             }
             notifier = scope.launch { reflectProgress() }
+            watcher = scope.launch { followGate() }
         }
         // Not sticky: a queue is a list of things asked for in a session, and
         // reviving the service without one would put up a notification about
@@ -127,6 +134,10 @@ class DownloadService : Service() {
     private suspend fun work() {
         var idleFor = 0L
         while (true) {
+            if (Downloads.gate.value != DownloadGate.OPEN) {
+                delay(GATE_POLL_MS)
+                continue
+            }
             val song = Downloads.takeNext()
             if (song == null) {
                 // Nothing to take, but something may still be arriving — or
@@ -148,8 +159,35 @@ class DownloadService : Service() {
             val job = scope.launch { Downloads.run(this@DownloadService, song) }
             Downloads.onRunning(song.videoId, job)
             job.join()
-            Downloads.onIdle(song.videoId)
+            delay(Downloads.onIdle(song.videoId))
         }
+    }
+
+    /**
+     * Stops at once when only mobile data is left and the listener wants Wi-Fi,
+     * and gives the notification up when the connection stays away for a while:
+     * [DownloadWaitJob] brings the queue back.
+     */
+    private suspend fun followGate() {
+        Downloads.gate.collectLatest { gate ->
+            if (gate == DownloadGate.WAIT_FOR_WIFI || gate == DownloadGate.OFFLINE_MODE) Downloads.putBackRunning()
+            postNotification()
+            if (gate == DownloadGate.OPEN) return@collectLatest
+            delay(GATE_PATIENCE_MS)
+            stopForNow()
+        }
+    }
+
+    /** Leaves the queue as it is and lets it go on later. */
+    private fun stopForNow() {
+        Downloads.putBackRunning()
+        shutdown(stopWork = true)
+    }
+
+    /** Android's six hours a day are used up; not stopping now would crash the app. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Downloads.outOfTime()
+        stopForNow()
     }
 
     /**
@@ -217,6 +255,8 @@ class DownloadService : Service() {
     private fun shutdown(stopWork: Boolean) {
         if (stopWork) drain?.cancel()
         notifier?.cancel()
+        watcher?.cancel()
+        watcher = null
         drain = null
         notifier = null
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -226,23 +266,22 @@ class DownloadService : Service() {
     override fun onDestroy() {
         scope.cancel()
         Downloads.onStopped()
+        // What is left goes on when it may; nothing to do when the queue is through.
+        if (!refused) Downloads.goOn(this)
         super.onDestroy()
     }
 
     // ---- Notification -------------------------------------------------------
 
-    private fun promote() {
-        val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
-    }
+    /** False when Android does not allow it now: the queue then goes on when the app is opened. */
+    private fun promote(): Boolean = runCatching {
+        startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+    }.onFailure {
+        android.util.Log.w("BitChord", "downloads may not run now: ${it.message}")
+        refused = true
+        Downloads.outOfTime()
+        stopSelf()
+    }.isSuccess
 
     private fun postNotification() {
         val manager = getSystemService(NotificationManager::class.java) ?: return
@@ -260,11 +299,15 @@ class DownloadService : Service() {
         val percent = progressPercent(runningStates)
 
         val song = current
+        val gate = Downloads.gate.value
+        val held = gate != DownloadGate.OPEN && runningStates.isEmpty()
         val title = when {
+            held -> getString(if (gate == DownloadGate.WAIT_FOR_WIFI) R.string.waiting_for_wifi else R.string.waiting_for_connection)
             runningStates.size > 1 -> resources.getQuantityString(R.plurals.downloading_song_count, runningStates.size, runningStates.size)
             else -> song?.title ?: getString(R.string.downloads_running)
         }
         val text = when {
+            held -> getString(R.string.downloads_more_waiting, waiting)
             runningStates.size > 1 && waiting > 0 -> getString(R.string.downloads_more_waiting, waiting)
             runningStates.size > 1 -> song?.title.orEmpty()
             song == null -> getString(R.string.downloads_starting)
@@ -284,7 +327,8 @@ class DownloadService : Service() {
             .setContentTitle(title)
             .setContentText(text)
             // Indeterminate until something has a length to measure against.
-            .setProgress(100, percent, runningStates.isEmpty())
+            .setProgress(if (held) 0 else 100, percent, runningStates.isEmpty() && !held)
+            .setContentIntent(AppShortcuts.open(this, AppShortcuts.DOWNLOADS))
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
@@ -337,20 +381,6 @@ class DownloadService : Service() {
         const val PROGRESS_NOTIFICATION_INTERVAL_MS = 2_000L
 
         /**
-         * How many tracks are fetched at once.
-         *
-         * Sized against what is actually scarce. Bandwidth is not: four
-         * lossless tracks at once is comfortably inside a home connection, and
-         * the transfers were never the bottleneck. Lookup latency is, and four
-         * is where the module engines stop being the limit — the pool behind
-         * them is three deep per module, so a fifth worker would mostly be
-         * queueing for an interpreter rather than resolving anything. It is
-         * also the point past which a failure gets hard to read: eight rows
-         * moving at once is a wall of text, not a download.
-         */
-        const val WORKERS = 4
-
-        /**
          * How long a worker keeps looking at an empty queue before it accepts
          * the queue is empty.
          *
@@ -362,5 +392,10 @@ class DownloadService : Service() {
         const val IDLE_GRACE_MS = 2_000L
 
         const val IDLE_POLL_MS = 100L
+
+        const val GATE_POLL_MS = 500L
+
+        /** How long the notification stays while the connection is away. */
+        const val GATE_PATIENCE_MS = 60_000L
     }
 }

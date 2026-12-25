@@ -106,7 +106,7 @@ internal val UI_TEXTS: Map<String, Int> = hashMapOf(
     "The party server answered %1\$s." to R.string.ui_s_jam_answer,
     "Could not reach the party server." to R.string.ui_s_jam_unreachable,
     "Download failed, check your connection" to R.string.ui_s_download_failed_net,
-    "Downloads are set to Wi-Fi only" to R.string.ui_s_downloads_wifi_only,
+    "Offline mode is on, so nothing can be downloaded. Turn it off in Settings." to R.string.offline_download_refusal,
     "Shuffle on" to R.string.ui_s_shuffle_on,
     "Shuffle off" to R.string.ui_s_shuffle_off,
     "This track cannot be played" to R.string.ui_s_track_unplayable,

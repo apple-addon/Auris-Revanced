@@ -198,6 +198,20 @@ internal object AppleSources {
     ): Result<List<AppleItem>> =
         AppleCatalogue.libraryTracksAll(handle.baseUrl, collection, collectionId, onFirst = onFirst)
 
+    /** The songs behind a page of ours: an album, a playlist, an artist or a station. */
+    suspend fun songsOf(handle: Handle, browseId: String): Result<List<Song>> {
+        val id = browseId.substringAfterLast(':')
+        return when {
+            browseId.startsWith(STATION_PREFIX) -> stationTracks(handle, id)
+            browseId.startsWith(LIB_ALBUM_PREFIX) -> libraryTracks(handle, "albums", id)
+            // "p." is the library's own playlist, everything else is in the catalogue.
+            id.startsWith("p.") -> libraryTracks(handle, "playlists", id)
+            browseId.startsWith(ALBUM_PREFIX) -> catalogTracks(handle, "albums", id)
+            browseId.startsWith(ARTIST_PREFIX) -> catalogTracks(handle, "artists", id)
+            else -> catalogTracks(handle, "playlists", id)
+        }.map { rows -> rows.map { it.song(handle.configId) } }
+    }
+
     /**
      * Apple's album, playlist or artist page, as rows.
      */

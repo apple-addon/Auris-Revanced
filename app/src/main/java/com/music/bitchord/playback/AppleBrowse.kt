@@ -68,16 +68,7 @@ internal object AppleBrowse {
 
     /** What stands behind a card: the songs of an album, a playlist, an artist or a station. */
     suspend fun songs(handle: AppleSources.Handle, browseId: String): List<Song> = kept("songs:$browseId") {
-        val id = browseId.substringAfterLast(':')
-        when {
-            browseId.startsWith(AppleSources.STATION_PREFIX) -> AppleSources.stationTracks(handle, id).getOrNull()
-            browseId.startsWith(AppleSources.LIB_ALBUM_PREFIX) -> AppleSources.libraryTracks(handle, "albums", id).getOrNull()
-            // "p." is the library's own playlist, everything else is in the catalogue.
-            id.startsWith("p.") -> AppleSources.libraryTracks(handle, "playlists", id).getOrNull()
-            browseId.startsWith(AppleSources.ALBUM_PREFIX) -> AppleSources.catalogTracks(handle, "albums", id).getOrNull()
-            browseId.startsWith(AppleSources.ARTIST_PREFIX) -> AppleSources.catalogTracks(handle, "artists", id).getOrNull()
-            else -> AppleSources.catalogTracks(handle, "playlists", id).getOrNull()
-        }.orEmpty().map { it.song(handle.configId) }
+        AppleSources.songsOf(handle, browseId).getOrNull().orEmpty()
     }
 
     /** A live station or an episode plays by itself; a station made from a song is a list like any other. */

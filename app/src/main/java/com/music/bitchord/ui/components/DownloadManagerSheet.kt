@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.download.DownloadGate
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandHorizontally
@@ -358,7 +359,18 @@ private fun DownloadManagerRow(
             )
             Spacer(Modifier.height(4.dp))
             when (progress) {
-                is DownloadProgress.Queued -> RowStatus(stringResource(R.string.queued))
+                is DownloadProgress.Queued -> {
+                    val gate by Downloads.gate.collectAsStateWithLifecycle()
+                    RowStatus(
+                        stringResource(
+                            when (gate) {
+                                DownloadGate.WAIT_FOR_WIFI -> R.string.waiting_for_wifi
+                                DownloadGate.NO_NETWORK -> R.string.waiting_for_connection
+                                else -> R.string.queued
+                            },
+                        ),
+                    )
+                }
                 is DownloadProgress.Running -> {
                     LinearProgressIndicator(
                         // Indeterminate until the first response names a

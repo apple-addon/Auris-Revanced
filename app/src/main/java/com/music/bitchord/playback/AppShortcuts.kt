@@ -1,5 +1,7 @@
 package com.music.bitchord.playback
 
+import android.content.Context
+import android.app.PendingIntent
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ShortcutInfo
@@ -20,6 +22,10 @@ import com.music.bitchord.data.settings.AppIcon
 object AppShortcuts {
     const val ACTION = "com.music.bitchord.SHORTCUT"
     const val EXTRA_PLACE = "place"
+
+    /** Not on the home screen: where a notification leads. */
+    const val DOWNLOADS = "DOWNLOADS"
+    const val PLANS = "PLANS"
 
     enum class Place(val label: Int, val icon: Int) {
         SEARCH(R.string.search, R.mipmap.shortcut_search),
@@ -48,8 +54,20 @@ object AppShortcuts {
 
     fun read(intent: Intent): LinkRequest? =
         when (val place = Place.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_PLACE) }) {
-            null -> null
+            null -> when (intent.getStringExtra(EXTRA_PLACE)) {
+                DOWNLOADS -> LinkRequest.Downloads
+                PLANS -> LinkRequest.Plans
+                else -> null
+            }
             Place.RESUME -> LinkRequest.Resume
             else -> LinkRequest.Tab(place)
         }
+
+    /** For a notification: opens the app at [place]. */
+    fun open(context: Context, place: String): PendingIntent = PendingIntent.getActivity(
+        context,
+        place.hashCode(),
+        Intent(ACTION).setClass(context, AppActivity::class.java).putExtra(EXTRA_PLACE, place).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 }

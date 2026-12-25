@@ -106,11 +106,11 @@ object AutoUpdater {
     private const val RETRY_AFTER_MS = 6L * 60 * 60 * 1000
 
     private const val JOB_ID = 0x0A5517
-    /** Android's shortest period for a background job; Doze can stretch it on a sleeping phone. */
-    private const val JOB_PERIOD_MS = 15L * 60 * 1000
+    /** Every 15 minutes was a hundred wake-ups a day for something that happens a few times a month. */
+    private const val JOB_PERIOD_MS = 2L * 60 * 60 * 1000
 
     /** While the app's process is alive (playing in the background, say), it looks this often. */
-    private const val ALIVE_POLL_MS = 5L * 60 * 1000
+    private const val ALIVE_POLL_MS = 30L * 60 * 1000
     private const val KEY_ETAG = "release_etag"
     internal const val IDLE_JOB_ID = 0x0A5518
 

@@ -240,7 +240,7 @@
     <string name="on_wifi">Wi-Fi پر</string>
     <string name="on_mobile_data">موبائل ڈیٹا پر</string>
     <string name="in_use">استعمال میں</string>
-    <string name="blocking">Wi-Fi کا انتظار</string>
+    <string name="waiting_for_wifi">Wi-Fi کا انتظار</string>
     <string name="crossfade">کراس فیڈ</string>
     <string name="crossfade_automatic">خودکار</string>
     <string name="crossfade_manual">دستی</string>
@@ -415,7 +415,6 @@
     <string name="wifi">Wi-Fi</string>
     <string name="mobile_data">موبائل ڈیٹا</string>
     <string name="couldnt_load_tracks">یہ ٹریکس لوڈ نہیں ہو سکے</string>
-    <string name="wifi_only_download_refusal">ڈاؤن لوڈز صرف Wi-Fi تک محدود ہیں۔ موبائل ڈیٹا استعمال کرنے کے لیے ترتیبات میں اسے بند کریں۔</string>
     <string name="offline_download_refusal">آف لائن موڈ آن ہے، اس لیے کچھ ڈاؤن لوڈ نہیں ہو سکتا۔ ترتیبات میں اسے بند کریں۔</string>
     <string name="downloaded_playlist">ڈاؤن لوڈ شدہ پلے لسٹ</string>
     <string name="downloads_progress">ڈاؤن لوڈز · %1$d%%</string>
@@ -1979,7 +1978,6 @@
     <string name="ui_s_jam_answer">پارٹی سرور کا جواب: %1$s</string>
     <string name="ui_s_jam_unreachable">پارٹی سرور تک نہیں پہنچ سکے۔</string>
     <string name="ui_s_download_failed_net">ڈاؤن لوڈ نہیں ہو سکا، اپنا کنکشن دیکھیں</string>
-    <string name="ui_s_downloads_wifi_only">ڈاؤن لوڈز صرف Wi-Fi پر چالو ہیں</string>
     <string name="ui_s_shuffle_on">شفل چالو کریں</string>
     <string name="ui_s_shuffle_off">شفل بند کریں</string>
     <string name="ui_s_track_unplayable">یہ گانا نہیں چل سکتا</string>
@@ -2032,4 +2030,6 @@
     <string name="sound_x_driver">ڈرائیور</string>
     <string name="sound_x_rate_unknown">فعال ڈیوائس؛ سٹریم کا ریٹ نہیں بتایا گیا</string>
     <string name="sound_x_dvc_heading">براہ راست والیوم کنٹرول</string>
+    <string name="waiting_for_connection">کنکشن کا انتظار</string>
+    <string name="download_waits_for_wifi">شامل کر دیا۔ Wi-Fi ملتے ہی ڈاؤن لوڈ شروع ہوں گے۔</string>
 </resources>

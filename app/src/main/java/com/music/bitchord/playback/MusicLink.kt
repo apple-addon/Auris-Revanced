@@ -36,6 +36,12 @@ sealed interface LinkRequest {
 
     /** "Play music", with nothing said about what. */
     data object Resume : LinkRequest
+
+    /** The list of downloads, from their notification. */
+    data object Downloads : LinkRequest
+
+    /** The plans, from the reminder that one ends. */
+    data object Plans : LinkRequest
 }
 
 /**

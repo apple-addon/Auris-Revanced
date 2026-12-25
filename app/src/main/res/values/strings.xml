@@ -244,7 +244,7 @@
     <string name="on_wifi">On Wi-Fi</string>
     <string name="on_mobile_data">On mobile data</string>
     <string name="in_use">In use</string>
-    <string name="blocking">Waiting for Wi-Fi</string>
+    <string name="waiting_for_wifi">Waiting for Wi-Fi</string>
     <string name="crossfade">Crossfade</string>
     <string name="crossfade_automatic">Automatic</string>
     <string name="crossfade_manual">Manual</string>
@@ -422,7 +422,6 @@
     <string name="wifi">Wi-Fi</string>
     <string name="mobile_data">Mobile data</string>
     <string name="couldnt_load_tracks">Could not load these tracks</string>
-    <string name="wifi_only_download_refusal">Downloads are limited to Wi-Fi. Turn that off in Settings to use mobile data.</string>
     <string name="offline_download_refusal">Offline mode is on, so nothing can be downloaded. Turn it off in Settings.</string>
     <string name="downloaded_playlist">Downloaded playlist</string>
     <string name="downloads_progress">Downloads · %1$d%%</string>
@@ -2068,7 +2067,6 @@
     <string name="ui_s_jam_answer">The party server answered %1$s.</string>
     <string name="ui_s_jam_unreachable">Could not reach the party server.</string>
     <string name="ui_s_download_failed_net">Download failed, check your connection</string>
-    <string name="ui_s_downloads_wifi_only">Downloads are set to Wi-Fi only</string>
     <string name="ui_s_shuffle_on">Shuffle on</string>
     <string name="ui_s_shuffle_off">Shuffle off</string>
     <string name="ui_s_track_unplayable">This track cannot be played</string>
@@ -2121,4 +2119,6 @@
     <string name="sound_x_driver">Driver</string>
     <string name="sound_x_rate_unknown">Active device; stream rate not reported</string>
     <string name="sound_x_dvc_heading">Direct Volume Control</string>
+    <string name="waiting_for_connection">Waiting for a connection</string>
+    <string name="download_waits_for_wifi">Added. Downloads start when you are on Wi-Fi.</string>
 </resources>

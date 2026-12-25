@@ -1,5 +1,6 @@
 package com.music.bitchord.download
 
+import com.music.bitchord.data.apple.AppleSources
 import android.content.Context
 import android.util.Log
 import com.music.bitchord.data.YtMusicRepository
@@ -207,6 +208,15 @@ object DownloadedPlaylistSync {
         // would be undoing a decision the listener made on purpose.
         val deleted = Downloads.deletedByHandIds()
         for (collection in collections) {
+            if (collection.id.startsWith("apple:")) {
+                // Apple's playlists were asked for at YouTube, which knows none of them.
+                val apple = AppleSources.handle() ?: continue
+                val songs = AppleSources.songsOf(apple, collection.id)
+                    .onFailure { Log.w(TAG, "could not read ${collection.title}: ${it.message}") }
+                    .getOrNull().orEmpty()
+                fetchMissing(context, collection, missingFromPlaylist(songs, onDisk, deleted, collection.videoIds.toSet()))
+                continue
+            }
             val checkpoint = readCheckpoint(context, collection.id)
             // Resume at the tail first. It is one page for a playlist whose
             // last walk reached the end, rather than the handful the full walk
@@ -254,24 +264,29 @@ object DownloadedPlaylistSync {
                 writeCheckpoint(context, collection.id, page.checkpoint)
                 continue
             }
-            Log.i(TAG, "${collection.title}: ${missing.size} new track(s) to download")
-            Downloads.markRequested(collection.id, missing.map { it.videoId })
-            Downloads.enqueueAll(context, missing, collection.title, automatic = true)
-            // The record grows with what was asked for, so the next pass knows
-            // these are not new any more — whether or not the download itself
-            // finished.
-            Downloads.rememberCollection(
-                DownloadTarget(
-                    id = collection.id,
-                    title = collection.title,
-                    subtitle = collection.subtitle,
-                    thumbnailUrl = collection.thumbnailUrl,
-                    playlist = collection.playlist,
-                ),
-                missing,
-            )
+            fetchMissing(context, collection, missing)
             writeCheckpoint(context, collection.id, page.checkpoint)
         }
+    }
+
+    private suspend fun fetchMissing(context: Context, collection: SavedCollection, missing: List<Song>) {
+        if (missing.isEmpty()) return
+        Log.i(TAG, "${collection.title}: ${missing.size} new track(s) to download")
+        Downloads.markRequested(collection.id, missing.map { it.videoId })
+        Downloads.enqueueAll(context, missing, collection.title, automatic = true)
+        // The record grows with what was asked for, so the next pass knows
+        // these are not new any more — whether or not the download itself
+        // finished.
+        Downloads.rememberCollection(
+            DownloadTarget(
+                id = collection.id,
+                title = collection.title,
+                subtitle = collection.subtitle,
+                thumbnailUrl = collection.thumbnailUrl,
+                playlist = collection.playlist,
+            ),
+            missing,
+        )
     }
 
     /** The continuation the last walk of [playlistId] stopped on, if any. */

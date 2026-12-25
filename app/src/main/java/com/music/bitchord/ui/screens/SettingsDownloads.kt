@@ -67,7 +67,7 @@ internal fun DownloadsSettings(
                 title = downloadWifiOnlyTitle,
                 checked = wifiOnlyDownloads,
                 onCheckedChange = AppSettings::setWifiOnlyDownloads,
-                badge = stringResource(R.string.blocking).takeIf { wifiOnlyDownloads && metered == true },
+                badge = stringResource(R.string.waiting_for_wifi).takeIf { wifiOnlyDownloads && metered == true },
             )
         }
         val exportDownloadsTitle = stringResource(R.string.export_compatible_downloads)

@@ -258,6 +258,14 @@ class ScreenLab {
                 onQueryChange = {}, onRetry = {}, onOpenProfile = {}, listState = rememberLazyListState(), contentPadding = PaddingValues(top = 60.dp),
             )
         },
+        "downloads_waiting" to {
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                com.music.bitchord.download.DownloadSession.queuedAll(songs, "Starboy")
+                com.music.bitchord.download.DownloadSession.running(songs[0].videoId, 0.4f)
+            }
+            androidx.compose.runtime.DisposableEffect(Unit) { onDispose { com.music.bitchord.download.DownloadSession.clear() } }
+            com.music.bitchord.ui.components.DownloadManagerSheet(onDismiss = {})
+        },
         "downloads" to { Sheet { DownloadManagerSheet({}) } },
         "pick_playlist" to { Sheet { PlaylistPickerSheet(emptyList(), false, {}, { _, _ -> }, tracks = songs.take(1)) } },
         "new_playlist" to { Sheet { PlaylistPickerSheet(emptyList(), false, {}, { _, _ -> }, tracks = songs.take(1), startCreating = true) } },

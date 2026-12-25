@@ -3,21 +3,19 @@ package com.music.bitchord.data.apple
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import com.music.bitchord.AppActivity
 import com.music.bitchord.R
 import com.music.bitchord.auth.AppAuth
+import com.music.bitchord.playback.AppShortcuts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,7 +55,11 @@ internal object PlanReminder {
             prefs.edit().putInt(MINUTES, minutes).apply()
             schedule(context, minutes)
         }
-        val notice = plan.optJSONObject("reminder") ?: return
+        val notice = plan.optJSONObject("reminder") ?: run {
+            // Renewed since: "ends tomorrow" must not stay in the notifications.
+            context.getSystemService(NotificationManager::class.java)?.cancel(NOTICE)
+            return
+        }
         val id = notice.optString("id")
         if (id.isBlank() || id == prefs.getString(SHOWN, null)) return
         if (show(context, notice.optString("title"), notice.optString("text"))) {
@@ -81,12 +83,6 @@ internal object PlanReminder {
                 NotificationManager.IMPORTANCE_DEFAULT,
             ),
         )
-        val open = PendingIntent.getActivity(
-            context,
-            NOTICE,
-            Intent(context, AppActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
         manager.notify(
             NOTICE,
             NotificationCompat.Builder(context, CHANNEL)
@@ -94,7 +90,7 @@ internal object PlanReminder {
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                .setContentIntent(open)
+                .setContentIntent(AppShortcuts.open(context, AppShortcuts.PLANS))
                 .setAutoCancel(true)
                 .build(),
         )

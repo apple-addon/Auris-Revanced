@@ -1,5 +1,13 @@
 package com.music.bitchord.download
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.channels.Channel
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.DefaultLifecycleObserver
 import com.music.bitchord.ui.appText
 import android.content.Context
 import android.os.SystemClock
@@ -319,6 +327,21 @@ object Downloads {
      */
     private val running = LinkedHashMap<String, Job?>()
 
+    /** The songs of [running], for when one has to wait again. Guarded by [lock]. */
+    private val runningSongs = LinkedHashMap<String, Song>()
+
+    /** Tracks being stopped to wait again, true for the front of the queue. Guarded by [lock]. */
+    private val puttingBack = HashMap<String, Boolean>()
+
+    /** How often a track's connection broke, so it is not tried for ever. Guarded by [lock]. */
+    private val tries = HashMap<String, Int>()
+
+    private val queueScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val listChanged = Channel<Long>(Channel.CONFLATED)
+
+    /** Completed once the queue of the last run has been read. */
+    private val restored = CompletableDeferred<Unit>()
+
     /**
      * Completed once the index has been read off disk.
      *
@@ -368,7 +391,15 @@ object Downloads {
             // has to be let go — it is waiting on an answer, not on a
             // successful read.
             indexReady.complete(Unit)
+            restoreList(appContext)
         }
+        queueScope.launch { keepLists(appContext) }
+        queueScope.launch { gate.collect { if (it == DownloadGate.OPEN) goOn(appContext) } }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onStart(owner: LifecycleOwner) = goOn(appContext)
+            },
+        )
     }
 
     /**
@@ -442,15 +473,7 @@ object Downloads {
      * Queue [song], and make sure something is draining the queue.
      *
      * A track already saved, queued or running is left alone rather than
-     * doubled — the menu row shows which of those it is, but a second tap
-     * before the sheet updates should still be a no-op.
-     *
-     * The Wi-Fi-only check is here rather than only at the tap because this is
-     * the one door into the queue, and a setting that can be bypassed by a
-     * caller that forgot about it is not a setting. Callers that can say
-     * something better than a failed row — a single toast for a whole album, say
-     * — check [AppSettings.downloadsAllowedNow] themselves first; this is what
-     * catches the rest.
+     * doubled. Without the connection it may use, it waits: see [gate].
      *
      * @param from what release this track was asked for as part of, when it was
      *   one of many. Carried no further than [DownloadSession], which is the
@@ -460,40 +483,8 @@ object Downloads {
      *   deleted the track, and the app noticing that the track is playing is
      *   not permission to put it back.
      */
-    fun enqueue(context: Context, song: Song, from: String? = null, automatic: Boolean = false) {
-        val id = song.videoId
-        if (!automatic) clearDeletedByHand(id)
-        if (!AppSettings.downloadsAllowedNow) {
-            // Distinct from the duplicate-tap no-op below: nothing is in flight
-            // here to leave alone, and a refusal nobody is told about reads as a
-            // dead button. A download already queued or running started on a
-            // connection that allowed it and is none of this check's business.
-            val inFlight = _active.value[id]
-            if (inFlight !is DownloadState.Queued && inFlight !is DownloadState.Running) {
-                DownloadSession.queued(song, from)
-                fail(id, WIFI_ONLY_REFUSAL)
-            }
-            return
-        }
-        synchronized(lock) {
-            if (id in pending || id in running) return
-            pending[id] = song
-        }
-        _active.update { it + (id to DownloadState.Queued) }
-        DownloadSession.queued(song, from)
-
-        val app = context.applicationContext
-        runCatching {
-            ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
-        }.onFailure {
-            // Refused only when the app has no window and no exemption, which
-            // means the queue has nothing to drain it and would sit there
-            // looking accepted forever.
-            Log.w(TAG, "could not start the download service: ${it.message}")
-            synchronized(lock) { pending.remove(id) }
-            fail(id, "Downloads can't start right now")
-        }
-    }
+    fun enqueue(context: Context, song: Song, from: String? = null, automatic: Boolean = false) =
+        enqueueAll(context, listOf(song), from, automatic)
 
     /**
      * A batch of tracks, queued in one go.
@@ -522,11 +513,14 @@ object Downloads {
             for (song in songs) {
                 val id = song.videoId
                 if (id in pending || id in running) continue
-                if (!AppSettings.downloadsAllowedNow) {
+                // Only the listener's own "nothing may leave the phone" refuses;
+                // without Wi-Fi or a connection the queue waits.
+                if (AppSettings.offlineMode.value) {
                     refused += song
                     continue
                 }
                 pending[id] = song
+                tries.remove(id)
                 accepted += song
             }
         }
@@ -540,16 +534,83 @@ object Downloads {
         }
         for (song in refused) {
             DownloadSession.queued(song, from)
-            fail(song.videoId, WIFI_ONLY_REFUSAL)
+            fail(song.videoId, OFFLINE_REFUSAL)
         }
         if (accepted.isEmpty()) return
-        runCatching {
-            ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
-        }.onFailure {
-            Log.w(TAG, "could not start the download service: ${it.message}")
-            synchronized(lock) { accepted.forEach { pending.remove(it.videoId) } }
-            accepted.forEach { fail(it.videoId, "Downloads can't start right now") }
+        keepList()
+        goOn(app)
+    }
+
+    /** What the queue may use right now; the service stops and starts with it. */
+    val gate: StateFlow<DownloadGate> =
+        combine(
+            AppSettings.offlineMode,
+            AppSettings.effectiveOffline,
+            AppSettings.meteredConnection,
+            AppSettings.wifiOnlyDownloads,
+        ) { offline, unreachable, metered, wifiOnly -> downloadGate(offline, offline || !unreachable, metered, wifiOnly) }
+            .stateIn(queueScope, SharingStarted.Eagerly, DownloadGate.NO_NETWORK)
+
+    /** Goes on with what is waiting: at the start of the app, when a connection comes, from [DownloadWaitJob]. */
+    fun goOn(context: Context) {
+        val app = context.applicationContext
+        queueScope.launch {
+            restored.await()
+            if (synchronized(lock) { pending.isEmpty() }) return@launch
+            when (gate.value) {
+                DownloadGate.OPEN -> startService(app)
+                DownloadGate.WAIT_FOR_WIFI -> DownloadWaitJob.schedule(app, wifi = true)
+                DownloadGate.NO_NETWORK -> DownloadWaitJob.schedule(app, wifi = AppSettings.wifiOnlyDownloads.value)
+                DownloadGate.OFFLINE_MODE -> Unit // [gate] opens again with the switch.
+            }
         }
+    }
+
+    /** Refused when the app is not on the screen and has no exemption: then the queue goes on when it is opened. */
+    private fun startService(app: Context) {
+        if (com.music.bitchord.perf.AppAwake.isOnScreen()) {
+            prefs.edit().remove(KEY_OUT_OF_TIME).apply()
+        } else if (System.currentTimeMillis() - prefs.getLong(KEY_OUT_OF_TIME, 0L) < DAY_MS) {
+            return
+        }
+        runCatching { ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java)) }
+            .onFailure { Log.w(TAG, "downloads wait until the app is opened: ${it.message}") }
+    }
+
+    /**
+     * Android allows a background download six hours a day. Opening the app
+     * starts the count again; until then nothing may be started.
+     */
+    internal fun outOfTime() {
+        prefs.edit().putLong(KEY_OUT_OF_TIME, System.currentTimeMillis()).apply()
+    }
+
+    /** Writes down what is still to come. A finished track may take its time: it is known from the record of saved ones. */
+    private fun keepList(after: Long = KEEP_LIST_AFTER_MS) {
+        listChanged.trySend(after)
+    }
+
+    private suspend fun keepLists(context: Context) {
+        for (after in listChanged) {
+            restored.await()
+            delay(after)
+            val songs = synchronized(lock) { runningSongs.values + pending.values }
+            val from = DownloadSession.state.value.items.associate { it.videoId to it.from }
+            DownloadWaitlist.write(context, songs.map { DownloadWaitlist.Entry(it, from[it.videoId]) })
+        }
+    }
+
+    /** Puts back what an earlier run of the app did not get to. */
+    private fun restoreList(context: Context) {
+        val left = DownloadWaitlist.read(context).filter { it.song.videoId !in _saved.value }
+        if (left.isNotEmpty()) {
+            synchronized(lock) { left.forEach { if (it.song.videoId !in running) pending.putIfAbsent(it.song.videoId, it.song) } }
+            _active.update { now -> left.associate { it.song.videoId to (DownloadState.Queued as DownloadState) } + now }
+            left.groupBy { it.from }.forEach { (from, entries) -> DownloadSession.queuedAll(entries.map { it.song }, from) }
+            Log.i(TAG, "${left.size} downloads go on from before")
+        }
+        restored.complete(Unit)
+        if (left.isNotEmpty()) goOn(context)
     }
 
     /**
@@ -564,11 +625,15 @@ object Downloads {
     fun cancel(videoId: String) {
         val job = synchronized(lock) {
             pending.remove(videoId)
+            puttingBack.remove(videoId)
+            tries.remove(videoId)
+            runningSongs.remove(videoId)
             if (videoId !in running) return@synchronized null
             running.remove(videoId)
         }
         job?.cancel()
         clear(videoId)
+        keepList()
         // A download the user called off is not something they need reminding to
         // check on, so it leaves the manager rather than sitting in it as a
         // permanent "cancelled" row.
@@ -1460,6 +1525,7 @@ object Downloads {
         val entry = pending.entries.firstOrNull() ?: return null
         pending.remove(entry.key)
         running[entry.key] = null
+        runningSongs[entry.key] = entry.value
         entry.value
     }
 
@@ -1468,14 +1534,68 @@ object Downloads {
         val cancelled = synchronized(lock) {
             if (videoId !in running) return@synchronized true
             running[videoId] = job
-            false
+            videoId in puttingBack
         }
         if (cancelled) job.cancel()
     }
 
-    /** [videoId] is finished, one way or another, and no longer holds a worker. */
-    internal fun onIdle(videoId: String) {
-        synchronized(lock) { running.remove(videoId) }
+    /**
+     * [videoId] no longer holds a worker: finished, or it goes back into the
+     * queue. Returns how long the worker should rest before the next one.
+     */
+    internal fun onIdle(videoId: String): Long {
+        var rest = 0L
+        val again = synchronized(lock) {
+            running.remove(videoId)
+            val song = runningSongs.remove(videoId)
+            val front = puttingBack.remove(videoId)
+            if (front == null || song == null) {
+                tries.remove(videoId)
+                null
+            } else {
+                if (front) putFirst(song) else pending[videoId] = song
+                rest = if (front) 0L else RETRY_REST_MS * (tries[videoId] ?: 1)
+                song
+            }
+        }
+        if (again != null) {
+            _active.update { it + (videoId to DownloadState.Queued) }
+            DownloadSession.queued(again)
+        }
+        keepList(KEEP_LIST_WHILE_BUSY_MS)
+        return rest
+    }
+
+    /** Callers hold [lock]. */
+    private fun putFirst(song: Song) {
+        val rest = LinkedHashMap(pending)
+        pending.clear()
+        pending[song.videoId] = song
+        rest.forEach { (id, waiting) -> pending.putIfAbsent(id, waiting) }
+    }
+
+    /** Stops what is being fetched and lets it wait at the front of the queue. */
+    internal fun putBackRunning() {
+        val jobs = synchronized(lock) {
+            running.keys.forEach { puttingBack[it] = true }
+            running.values.toList()
+        }
+        jobs.forEach { it?.cancel() }
+    }
+
+    /**
+     * Whether a track whose connection broke waits for another try. A break
+     * while there is no connection at all is nobody's fault and is not counted.
+     */
+    internal fun triesAgain(videoId: String): Boolean = synchronized(lock) {
+        if (videoId !in running) return@synchronized false
+        if (gate.value == DownloadGate.OPEN) {
+            val count = (tries[videoId] ?: 0) + 1
+            if (count > MAX_TRIES) return@synchronized false
+            tries[videoId] = count
+        }
+        puttingBack[videoId] = false
+        true
     }
 
     /** Whether anything is still queued or in flight — see [DownloadService]'s workers. */
@@ -1490,7 +1610,19 @@ object Downloads {
      * forever as already in flight.
      */
     internal fun onStopped() {
-        synchronized(lock) { running.clear() }
+        // Whatever was still being fetched waits for the next time.
+        val again = synchronized(lock) {
+            val left = runningSongs.values.toList()
+            left.asReversed().forEach(::putFirst)
+            running.clear()
+            runningSongs.clear()
+            puttingBack.clear()
+            left
+        }
+        if (again.isEmpty()) return
+        _active.update { now -> now + again.associate { it.videoId to DownloadState.Queued } }
+        again.forEach { DownloadSession.queued(it) }
+        keepList()
     }
 
     /**
@@ -1562,6 +1694,10 @@ object Downloads {
             clear(id)
             throw e
         } catch (e: Exception) {
+            if (e is java.io.IOException && triesAgain(id)) {
+                Log.w(TAG, "connection broke for $id, it waits for another try: ${e.message}")
+                return@withContext
+            }
             Log.w(TAG, "download failed for $id: ${e.message}", e)
             fail(id, e.friendly())
         }
@@ -2107,15 +2243,16 @@ object Downloads {
         "opus" to "audio/ogg",
     )
 
-    /**
-     * Why a download didn't start, when the reason is a setting rather than a
-     * fault.
-     *
-     * Names the switch, because a refusal that only says no leaves the user
-     * looking for a network problem that isn't there. Shared with the callers
-     * that show it as a toast so the two cannot drift apart.
-     */
-    internal val WIFI_ONLY_REFUSAL get() = appText("Downloads are set to Wi-Fi only")
+    /** Names the switch: a refusal that only says no leaves the listener looking for a fault in the network. */
+    private val OFFLINE_REFUSAL get() = appText("Offline mode is on, so nothing can be downloaded. Turn it off in Settings.")
+
+    /** Breaks of the connection before a track is called failed. */
+    private const val MAX_TRIES = 3
+    private const val RETRY_REST_MS = 2_000L
+    private const val KEEP_LIST_AFTER_MS = 500L
+    private const val KEEP_LIST_WHILE_BUSY_MS = 4_000L
+    private const val KEY_OUT_OF_TIME = "out_of_time_at"
+    private const val DAY_MS = 24 * 60 * 60 * 1000L
 
     /** Dropped when the sheet is reopened; a failure is worth showing once. */
     fun dismissFailure(videoId: String) {

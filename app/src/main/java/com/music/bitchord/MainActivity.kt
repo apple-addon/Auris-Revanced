@@ -2506,7 +2506,7 @@ private fun BitChordApp(
             // both a live session and one recovered after process death.
             LinkRequest.Resume -> if (session.mediaItemCount > 0) session.play()
             // Needs no player, and the search field: served further down.
-            is LinkRequest.Tab -> return@LaunchedEffect
+            is LinkRequest.Tab, LinkRequest.Downloads, LinkRequest.Plans -> return@LaunchedEffect
         }
         MusicLink.handled()
     }
@@ -2813,6 +2813,20 @@ private fun BitChordApp(
             }
         }
     }
+    // A tap on a notification of ours.
+    LaunchedEffect(linkRequest) {
+        when (linkRequest) {
+            LinkRequest.Downloads -> sheets.showDownloadManager = true
+            LinkRequest.Plans -> {
+                showPageUnderPlayer()
+                closeOverTabs(nav, sheets)
+                nav.showAccounts = true
+                nav.settingsSubScreen = "addon_plans"
+            }
+            else -> return@LaunchedEffect
+        }
+        MusicLink.handled()
+    }
     // A shortcut on the home screen: that tab's own page, whatever was open before.
     LaunchedEffect(linkRequest) {
         val place = (linkRequest as? LinkRequest.Tab)?.place ?: return@LaunchedEffect
@@ -3009,10 +3023,8 @@ private fun BitChordApp(
         // after this check for the connection to have changed under it. This is
         // the one place that knows the tap was for forty tracks and can say so
         // once, rather than leaving forty identical failed rows to be read.
-        val blocked = songs.isNotEmpty() && !AppSettings.downloadsAllowedNow
-        // Two refusals, two reasons: blaming the Wi-Fi setting for an offline
-        // switch would send the listener to the wrong page.
-        val offlineRefusal = AppSettings.effectiveOffline.value
+        val blocked = songs.isNotEmpty() && AppSettings.offlineMode.value
+        val waitsForWifi = songs.isNotEmpty() && Downloads.gate.value == com.music.bitchord.download.DownloadGate.WAIT_FOR_WIFI
         if (songs.isNotEmpty() && !blocked) {
             val needsStorage = AppSettings.exportDownloads.value && DownloadStore.needsLegacyPermission() &&
                 ContextCompat.checkSelfPermission(
@@ -3066,12 +3078,10 @@ private fun BitChordApp(
             // long message. So this one is said whatever the count.
             blocked -> Toast.makeText(
                 context,
-                context.getString(
-                    if (offlineRefusal) R.string.offline_download_refusal
-                    else R.string.wifi_only_download_refusal,
-                ),
+                context.getString(R.string.offline_download_refusal),
                 Toast.LENGTH_LONG,
             ).show()
+            waitsForWifi -> Toast.makeText(context, context.getString(R.string.download_waits_for_wifi), Toast.LENGTH_LONG).show()
             requested.size > 1 -> {
                 val message = if (songs.isEmpty()) {
                     context.getString(R.string.already_downloaded)
