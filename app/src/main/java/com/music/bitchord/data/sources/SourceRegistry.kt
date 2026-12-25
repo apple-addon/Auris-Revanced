@@ -339,7 +339,26 @@ object SourceRegistry {
      * protocol happens to be recognised.
      */
     fun add(config: SourceConfig) =
-        publish(configs.value + config.tidied().copy(stock = false))
+        publish(configs.value + withKeptId(config.tidied().copy(stock = false), configs.value, keptOwnId))
+
+    /**
+     * The number our own addon had on this phone. Songs in the queue, the history,
+     * playlists and downloads are known by it; an addon that came back with another
+     * one after signing in again or renewing a plan left them all dead.
+     */
+    private val keptOwnId: String?
+        get() = if (::prefs.isInitialized) prefs.getString(KEY_OWN_ID, null) else null
+
+    internal fun withKeptId(config: SourceConfig, present: List<SourceConfig>, kept: String?): SourceConfig =
+        if (kept != null && isOurs(config) && present.none { isOurs(it) || it.id == kept }) config.copy(id = kept) else config
+
+    private fun isOurs(config: SourceConfig) =
+        config.kind == SourceKind.ADDON && com.music.bitchord.data.apple.AppleManifestLocator.isOwnHost(config.baseUrl)
+
+    private fun rememberOwn(list: List<SourceConfig>) {
+        val own = list.firstOrNull(::isOurs)?.id ?: return
+        if (::prefs.isInitialized && own != keptOwnId) prefs.edit().putString(KEY_OWN_ID, own).apply()
+    }
 
     /**
      * Saves an edit. Stock-ness is not the editor's to set — it stays whatever
@@ -455,7 +474,9 @@ object SourceRegistry {
         publish(reordered + configs.value.filterNot { it.kind.isUserAdded })
     }
 
-    private fun publish(next: List<SourceConfig>, persist: Boolean = true) {        configs.value = next
+    private fun publish(next: List<SourceConfig>, persist: Boolean = true) {
+        rememberOwn(next)
+        configs.value = next
         // Rebuilt against the previous map so that an untouched source keeps
         // the instance it already had, rather than being replaced by an
         // identical-but-cold one every time an unrelated row is toggled.
@@ -648,6 +669,7 @@ object SourceRegistry {
     }
 
     private const val KEY_SOURCES = "sources"
+    private const val KEY_OWN_ID = "own_addon_id"
     /** One-shot migration: existing users must explicitly opt in again. */
     private const val KEY_BUNDLED_APPLE_RETIRED_V1 = "bundled_apple_retired_v1"
     private const val PREFIX = "src:"
