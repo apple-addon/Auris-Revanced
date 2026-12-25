@@ -175,10 +175,6 @@
     <string name="hide_song_status">गाने का स्टेटस छिपाएँ</string>
     <string name="hide_song_status_subtitle">मुख्य प्लेयर में “यहाँ से चल रहा है” या “इन्होंने चलाया” टेक्स्ट छिपाता है</string>
     <string name="off">बंद</string>
-    <string name="low">कम</string>
-    <string name="medium">मध्यम</string>
-    <string name="high">ज़्यादा</string>
-    <string name="standard">मानक</string>
     <string name="lossless">लॉसलेस</string>
     <string name="system">डिवाइस</string>
     <string name="light">लाइट</string>
@@ -519,7 +515,7 @@
     <string name="downloading">डाउनलोड हो रहा है</string>
     <string name="delete_playlist">प्लेलिस्ट मिटाएं</string>
     <string name="delete_download">डाउनलोड मिटाएं</string>
-    <string name="delete_playlist_confirmation">“%1$s” मिटाएं? पुष्टि के लिए फिर से टैप करें।</string>
+    <string name="delete_playlist_confirmation">“%1$s” हटाने के लिए फिर से टैप करें</string>
     <string name="delete_download_confirmation">“%1$s” को इस डिवाइस से हटाएं? पुष्टि के लिए फिर से टैप करें।</string>
     <string name="running">चल रहा है</string>
     <string name="no_lyrics_sources_enabled">कोई नहीं। लिरिक्स नहीं लिए जाएंगे।</string>
@@ -769,7 +765,6 @@
 
     <string name="source_already_added">पहले से %1$s के रूप में जोड़ा गया</string>
 
-    <string name="source_skipped_by_quality">%1$s पर उपयोग नहीं किया गया · गुणवत्ता %2$s पर सेट है</string>
 
     <string name="source_unrecognised">Appix इस लिंक को पहचान नहीं सका</string>
 
@@ -1027,7 +1022,7 @@
     <string name="track_already_in_folder">वह फ़ोल्डर में पहले से है</string>
     <string name="rename_folder">फ़ोल्डर का नाम बदलें</string>
     <string name="delete_folder">फ़ोल्डर हटाएँ</string>
-    <string name="delete_folder_confirmation">„%1$s“ हटाएँ? पुष्टि के लिए फिर से टैप करें।</string>
+    <string name="delete_folder_confirmation">“%1$s” हटाने के लिए फिर से टैप करें</string>
     <string name="podcasts">पॉडकास्ट</string>
     <string name="app_icon">ऐप आइकन</string>
     <string name="app_icon_black_red">काला और लाल</string>
@@ -2165,4 +2160,10 @@
     <string name="ui_check_one_song">1 गाना जाँचें</string>
     <string name="ui_bring_one_playlist">1 प्लेलिस्ट ले आएँ</string>
     <string name="playlist_deleted">प्लेलिस्ट हटा दी गई</string>
+    <string name="quality_data_saver">डेटा सेवर</string>
+    <string name="ui_q_low">AAC 256 kbps, सबसे कम डेटा</string>
+    <string name="ui_q_lossless">24-bit/192 kHz तक; Hi-Res गाने ज़्यादा डेटा लेते हैं</string>
+    <string name="ui_q_dolby">जहाँ Atmos हो वहाँ Atmos, वरना लॉसलेस</string>
+    <string name="ui_q_small_file">AAC 256 kbps, सबसे कम जगह</string>
+    <string name="ui_q_lossless_file">24-bit/192 kHz तक; Hi-Res गाने बड़े होते हैं</string>
 </resources>

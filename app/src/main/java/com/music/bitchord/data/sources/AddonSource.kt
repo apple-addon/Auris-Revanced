@@ -705,8 +705,10 @@ class AddonSource(
             is StreamRequest.Lossless -> AddonClient.TIER_LOSSLESS
             is StreamRequest.HiRes -> AddonClient.TIER_HI_RES
             is StreamRequest.Best -> AddonClient.TIER_HIGH
-            is StreamRequest.Capped ->
-                if (maxKbps <= ModuleSource.LOW_CEILING_KBPS) AddonClient.TIER_LOW else AddonClient.TIER_HIGH
+            // Anything with a ceiling is the addon's small file (AAC 256). Its
+            // "high" is the lossless master: a "Standard" download asked for
+            // 4 MB and got 35.
+            is StreamRequest.Capped -> AddonClient.TIER_LOW
         }
 
     /** Dropped along with the source it belongs to — see [SourceRegistry.publish]. */

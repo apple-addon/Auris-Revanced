@@ -132,9 +132,7 @@ private fun QualityTarget.localizedTitle(): String = stringResource(
 @Composable
 private fun AudioQuality.localizedLabel(): String = stringResource(
     when (this) {
-        AudioQuality.LOW -> R.string.low
-        AudioQuality.MEDIUM -> R.string.medium
-        AudioQuality.HIGH -> R.string.high
+        AudioQuality.LOW -> R.string.quality_data_saver
         AudioQuality.LOSSLESS -> R.string.lossless
         AudioQuality.DOLBY -> R.string.dolby_atmos
     },
@@ -210,7 +208,7 @@ internal fun QualitySheet(
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Text(
-                            text = stringResource(R.string.quality_hourly, quality.detail, quality.hourly),
+                            text = stringResource(R.string.quality_hourly, com.music.bitchord.ui.uiText(quality.detail), quality.hourly),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

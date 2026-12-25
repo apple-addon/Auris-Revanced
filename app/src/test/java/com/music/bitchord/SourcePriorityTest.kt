@@ -2,7 +2,6 @@ package com.music.bitchord
 
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.settings.AudioQuality
-import com.music.bitchord.data.settings.permits
 import com.music.bitchord.data.sources.DeviceCodecs
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceResolver
@@ -68,35 +67,6 @@ class SourcePriorityTest {
     }
 
     // ── Which sources may answer ─────────────────────────────────────────────
-
-    /**
-     * The sources a user added are asked on every rung that pays for a copy.
-     *
-     * They used not to be: High excluded every source that could serve
-     * lossless, which is every addon, and Medium and Low excluded everything
-     * that was not YouTube. So an addon — the kind of source this app is
-     * built around — was shut out of rungs it could serve.
-     */
-    @Test
-    fun `an addon is eligible on every rung that pays for a copy`() {
-        for (rung in listOf(AudioQuality.DOLBY, AudioQuality.LOSSLESS, AudioQuality.HIGH, AudioQuality.MEDIUM)) {
-            assertTrue("$rung permits an addon", rung.permits(SourceKind.ADDON))
-            assertTrue("$rung permits a custom module", rung.permits(SourceKind.CUSTOM_MODULE))
-            assertTrue("$rung permits YouTube", rung.permits(SourceKind.YOUTUBE))
-        }
-    }
-
-    /**
-     * Low is the one rung with a byte budget below a configured source's own
-     * floor: 64kbps against a lowest tier of 128kbps. Letting one answer would
-     * spend twice the data the rung exists to save.
-     */
-    @Test
-    fun `the low rung is YouTube alone`() {
-        assertTrue(AudioQuality.LOW.permits(SourceKind.YOUTUBE))
-        assertFalse(AudioQuality.LOW.permits(SourceKind.ADDON))
-        assertFalse(AudioQuality.LOW.permits(SourceKind.CUSTOM_MODULE))
-    }
 
     /** The order the list says: what the user added first, YouTube last. */
     @Test

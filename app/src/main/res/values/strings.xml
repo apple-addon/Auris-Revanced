@@ -190,7 +190,6 @@
     <string name="source_setup_required">Tap to finish setting up</string>
     <string name="source_addon_turned_off">The addon is turned off.</string>
     <string name="source_turned_off">Turned off.</string>
-    <string name="source_skipped_by_quality">Not used on %1$s · quality is set to %2$s</string>
     <string name="source_unreachable">Can’t reach it right now · %1$s</string>
     <string name="checking">Checking…</string>
     <string name="failed">Failed</string>
@@ -302,10 +301,6 @@
     <string name="hide_song_status">Hide song status</string>
     <string name="hide_song_status_subtitle">Hides the “Playing from” or “Played by” text in the main player</string>
     <string name="off">Off</string>
-    <string name="low">Low</string>
-    <string name="medium">Medium</string>
-    <string name="high">High</string>
-    <string name="standard">Standard</string>
     <string name="lossless">Lossless</string>
     <string name="system">Device</string>
     <string name="light">Light</string>
@@ -719,7 +714,7 @@
     <string name="downloading">Downloading</string>
     <string name="delete_playlist">Delete playlist</string>
     <string name="delete_download">Delete download</string>
-    <string name="delete_playlist_confirmation">Delete “%1$s”? Tap again to confirm.</string>
+    <string name="delete_playlist_confirmation">Tap again to delete “%1$s”</string>
     <string name="delete_download_confirmation">Remove “%1$s” from this device? Tap again to confirm.</string>
     <string name="running">Running</string>
     <string name="no_lyrics_sources_enabled">None. Lyrics will not be fetched.</string>
@@ -1039,7 +1034,7 @@
     <string name="track_already_in_folder">Already in that playlist</string>
     <string name="rename_folder">Rename playlist</string>
     <string name="delete_folder">Delete playlist</string>
-    <string name="delete_folder_confirmation">Delete “%1$s”? Tap again to confirm.</string>
+    <string name="delete_folder_confirmation">Tap again to delete “%1$s”</string>
     <string name="favourite_songs">Favourite Songs</string>
     <string name="local_library">Local</string>
     <string name="local_all_songs">All Songs</string>
@@ -2019,4 +2014,10 @@
     <string name="ui_check_one_song">Check 1 song</string>
     <string name="ui_bring_one_playlist">Bring 1 playlist</string>
     <string name="playlist_deleted">Playlist deleted</string>
+    <string name="quality_data_saver">Data saver</string>
+    <string name="ui_q_low">AAC 256 kbps, uses the least data</string>
+    <string name="ui_q_lossless">Up to 24-bit/192 kHz; Hi-Res songs use more</string>
+    <string name="ui_q_dolby">Atmos where a song has it, otherwise Lossless</string>
+    <string name="ui_q_small_file">AAC 256 kbps, takes the least room</string>
+    <string name="ui_q_lossless_file">Up to 24-bit/192 kHz; Hi-Res songs are larger</string>
 </resources>

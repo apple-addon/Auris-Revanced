@@ -186,7 +186,6 @@
     <string name="source_setup_required">سیٹ اپ مکمل کرنے کے لیے ٹیپ کریں</string>
     <string name="source_addon_turned_off">ایڈ آن بند ہے۔</string>
     <string name="source_turned_off">بند ہے۔</string>
-    <string name="source_skipped_by_quality">%1$s پر استعمال نہیں ہوتا · کوالٹی %2$s پر سیٹ ہے</string>
     <string name="source_unreachable">ابھی اس تک نہیں پہنچا جا سکتا · %1$s</string>
     <string name="checking">جانچ ہو رہی ہے…</string>
     <string name="failed">ناکام</string>
@@ -298,10 +297,6 @@
     <string name="hide_song_status">گانے کی حالت چھپائیں</string>
     <string name="hide_song_status_subtitle">مرکزی پلیئر میں “یہاں سے چل رہا ہے” یا “چلانے والا” متن چھپاتا ہے</string>
     <string name="off">بند</string>
-    <string name="low">کم</string>
-    <string name="medium">درمیانہ</string>
-    <string name="high">زیادہ</string>
-    <string name="standard">معیاری</string>
     <string name="lossless">لاس لیس</string>
     <string name="system">ڈیوائس</string>
     <string name="light">روشن</string>
@@ -712,7 +707,7 @@
     <string name="downloading">ڈاؤن لوڈ ہو رہا ہے</string>
     <string name="delete_playlist">پلے لسٹ حذف کریں</string>
     <string name="delete_download">ڈاؤن لوڈ حذف کریں</string>
-    <string name="delete_playlist_confirmation">“%1$s” حذف کریں؟ تصدیق کے لیے دوبارہ ٹیپ کریں۔</string>
+    <string name="delete_playlist_confirmation">“%1$s” حذف کرنے کے لیے دوبارہ ٹیپ کریں</string>
     <string name="delete_download_confirmation">“%1$s” کو اس ڈیوائس سے ہٹائیں؟ تصدیق کے لیے دوبارہ ٹیپ کریں۔</string>
     <string name="running">چل رہا ہے</string>
     <string name="no_lyrics_sources_enabled">کوئی نہیں۔ بول حاصل نہیں کیے جائیں گے۔</string>
@@ -947,7 +942,7 @@
     <string name="track_already_in_folder">پہلے سے اس پلے لسٹ میں ہے</string>
     <string name="rename_folder">پلے لسٹ کا نام بدلیں</string>
     <string name="delete_folder">پلے لسٹ حذف کریں</string>
-    <string name="delete_folder_confirmation">“%1$s” حذف کریں؟ تصدیق کے لیے دوبارہ ٹیپ کریں۔</string>
+    <string name="delete_folder_confirmation">“%1$s” حذف کرنے کے لیے دوبارہ ٹیپ کریں</string>
     <string name="favourite_songs">پسندیدہ گانے</string>
     <string name="local_library">مقامی</string>
     <string name="local_all_songs">تمام گانے</string>
@@ -1930,4 +1925,10 @@
     <string name="ui_check_one_song">1 گانا چیک کریں</string>
     <string name="ui_bring_one_playlist">1 پلے لسٹ لے آئیں</string>
     <string name="playlist_deleted">پلے لسٹ حذف ہو گئی</string>
+    <string name="quality_data_saver">ڈیٹا سیور</string>
+    <string name="ui_q_low">AAC 256 kbps، سب سے کم ڈیٹا</string>
+    <string name="ui_q_lossless">24-bit/192 kHz تک؛ Hi-Res گانے زیادہ ڈیٹا لیتے ہیں</string>
+    <string name="ui_q_dolby">جہاں Atmos ہو وہاں Atmos، ورنہ لاس لیس</string>
+    <string name="ui_q_small_file">AAC 256 kbps، سب سے کم جگہ</string>
+    <string name="ui_q_lossless_file">24-bit/192 kHz تک؛ Hi-Res گانے بڑے ہوتے ہیں</string>
 </resources>

@@ -217,7 +217,7 @@ object SourceResolver {
         request: StreamRequest? = null,
     ): SourceStream? {
         val request = request ?: requestForNow()
-        val active = SourceRegistry.activeForPlayback()
+        val active = SourceRegistry.active()
         // A pin identifies where the row originally came from; it does not
         // override the source switch. Looking the instance up directly used to
         // reopen disabled addon tracks already sitting in the queue.
@@ -341,7 +341,7 @@ object SourceResolver {
         // explicitly converts the current item in the player. A module match
         // is another recording and can be a wrong song altogether.
         if (target.title.isBlank() || target.isVideo) return null
-        val candidates = candidatesForYouTube(SourceRegistry.activeForPlayback())
+        val candidates = candidatesForYouTube(SourceRegistry.active())
         if (candidates.isEmpty()) return null
         val request = requestForNow()
         // A substitution, and so held to the length: what plays in place of
@@ -376,7 +376,7 @@ object SourceResolver {
      */
     suspend fun youtubeFallback(target: TrackMatcher.Target): SourceStream? {
         if (target.title.isBlank() || target.isVideo) return null
-        val youtube = SourceRegistry.activeForPlayback()
+        val youtube = SourceRegistry.active()
             .firstOrNull { it.kind == SourceKind.YOUTUBE }
             ?: return null
         return matchAndStream(
@@ -433,7 +433,7 @@ object SourceResolver {
         // one is a resolution of its own and can hold a player, a decoder and
         // an artwork bitmap.
         PerfCounters.bump(PerfCounters.Counter.PREPARE)
-        val active = SourceRegistry.activeForPlayback()
+        val active = SourceRegistry.active()
         val pool = upgradeCandidates(
             candidates = candidatesForYouTube(active),
             active = active,
@@ -503,7 +503,7 @@ object SourceResolver {
         trackId: String? = null,
     ): SourceStream? {
         if (target.title.isBlank() || target.isVideo) return null
-        val active = SourceRegistry.activeForPlayback()
+        val active = SourceRegistry.active()
         if (active.isEmpty()) return null
 
         // The track's own source, at the cheap tier. No search: the track id is
@@ -614,7 +614,7 @@ object SourceResolver {
     ): SourceStream? {
         if (target.title.isBlank() || target.durationSec == null || target.isVideo) return null
         val request = requestForNow()
-        val active = SourceRegistry.activeForPlayback()
+        val active = SourceRegistry.active()
         val pool = upgradeCandidates(
             candidates = candidatesForYouTube(active),
             active = active,
@@ -733,16 +733,6 @@ object SourceResolver {
      * [statesNothingLossy] allowance, deliberately — playback can hand an
      * undescribed URL to the decoder and let it work the codec out.
      *
-     * ### Which settings get this far
-     *
-     * [DownloadQuality.LOSSLESS][com.music.bitchord.data.settings.DownloadQuality.LOSSLESS]
-     * and [DownloadQuality.HIGH][com.music.bitchord.data.settings.DownloadQuality.HIGH];
-     * not [DownloadQuality.STANDARD][com.music.bitchord.data.settings.DownloadQuality.STANDARD].
-     * Standard is a 128kbps ceiling chosen to fit more on the device, and a
-     * source cannot be asked for *that* rung — only for the best it has, which
-     * is a bigger file than the setting exists to avoid. YouTube's ladder is the
-     * only one that can be capped, so Standard stays entirely YouTube's.
-     *
      * Note which setting decides this, since it used to be the wrong one: the
      * connection's ceiling ended this here instead, which meant a download on
      * mobile data took a transcode of a recording the user owns losslessly. That
@@ -761,12 +751,6 @@ object SourceResolver {
         request: StreamRequest = requestForDownload(),
     ): SourceStream? = coroutineScope {
         if (target.title.isBlank()) return@coroutineScope null
-        // Standard, and the one rung the sources are no use for: it is a
-        // ceiling of 128kbps chosen to fit more on the device, and a source
-        // has no way to be asked for *that* rung rather than for the best it
-        // has. An addon's 320 is not a better answer to it, it is the wrong
-        // answer to it. YouTube's ladder is the only one that can be capped.
-        if (request is StreamRequest.Capped) return@coroutineScope null
         // The immersive rung counts as bit-exact: it falls back down the
         // lossless ladder rather than to a lossy file, so a source that can
         // only offer a FLAC is still the right source to ask.
@@ -774,7 +758,7 @@ object SourceResolver {
         // [SourceRegistry.active] rather than the playback list: a download is
         // not budgeted by the connection's streaming ceiling. What it keeps is
         // [DownloadQuality]'s answer and what it may spend is
-        // [AppSettings.wifiOnlyDownloads]'s, and a mobile-data rung of Medium
+        // [AppSettings.wifiOnlyDownloads]'s, and a data saver on mobile data
         // has no business deciding that a file saved over Wi-Fi later is a
         // YouTube one. Minus any addon whose manifest says `allowDownloads: 0`:
         // that one plays, but the file comes from whoever is next in line.
@@ -791,10 +775,9 @@ object SourceResolver {
 
         // Who is in the bit-exact walk, and who is left to the race below it.
         //
-        // On the High rung nobody is: there is no lossless answer to look for,
+        // For the small file nobody is: there is no lossless answer to look for,
         // so every ranked source goes into the race and competes on rendition
-        // alone. That is what puts an addon's 320 in front of YouTube's AAC for
-        // a setting whose own description is "best AAC on offer".
+        // alone, which puts an addon's AAC 256 in front of YouTube's.
         val bitExact = if (wantsLossless) ranked.filter { it.kind.canServeLossless } else emptyList()
         val elsewhere = ranked - bitExact.toSet()
 
@@ -809,16 +792,17 @@ object SourceResolver {
             bestAcross(
                 elsewhere,
                 target,
-                // Their best lossy rendition, whichever rung is being served.
+                // The small file when that is what was asked for, which an addon
+                // answers with AAC 256; otherwise their best lossy rendition.
                 // Putting the lossless request to a source that cannot meet it
                 // would only come back marked [SourceStream.belowRequest] to
                 // say so.
-                StreamRequest.Best,
+                request.takeIf { it is StreamRequest.Capped } ?: StreamRequest.Best,
                 waitForAll = true,
                 strictLength = strictLength,
             ) { source, stream ->
-                // Bit-exact audio is *over* budget on the High rung, not a
-                // bonus on it. Someone who picked High over Lossless picked the
+                // Bit-exact audio is *over* budget for the small file, not a
+                // bonus on it. Someone who picked it over Lossless picked the
                 // ~8MB file, and a FLAC filed under this setting would also be
                 // missed by the already-on-disk check in `Downloads.prepare`,
                 // which only looks for lossless extensions when the setting
@@ -1010,7 +994,7 @@ object SourceResolver {
      * is exactly the statement that YouTube's stream is the one not to use.
      */
     fun canSubstituteForYouTube(): Boolean =
-        candidatesForYouTube(SourceRegistry.activeForPlayback()).isNotEmpty()
+        candidatesForYouTube(SourceRegistry.active()).isNotEmpty()
 
     /**
      * Whether anything enabled can hand over a bit-exact copy of a track.
@@ -1033,7 +1017,7 @@ object SourceResolver {
      *   the extension held the FLAC, and the question was never asked.
      */
     fun canServeLossless(alsoConfigId: String? = null): Boolean {
-        val active = SourceRegistry.activeForPlayback()
+        val active = SourceRegistry.active()
         return losslessAvailable(candidatesForYouTube(active), active, alsoConfigId)
     }
 
@@ -1066,7 +1050,7 @@ object SourceResolver {
      * not somewhere a better copy can come from.
      */
     fun canServe(configId: String?): Boolean =
-        servingAvailable(SourceRegistry.activeForPlayback(), configId)
+        servingAvailable(SourceRegistry.active(), configId)
 
     /**
      * The same question, asked of a list rather than of the registry — so it
@@ -1379,7 +1363,7 @@ object SourceResolver {
      * false, so a dropped connection never runs through a queue.
      */
     suspend fun nobodyHolds(target: TrackMatcher.Target): Boolean {
-        val sources = SourceRegistry.activeForPlayback()
+        val sources = SourceRegistry.active()
             .filter { it.kind != SourceKind.YOUTUBE && it.servesAudio && !it.resting }
         // Playback has just searched with these very words, so this is
         // answered from the kept answers.

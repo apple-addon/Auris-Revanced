@@ -34,7 +34,7 @@ class PlanGateTest {
         assertFalse(PlanGate.radio)
         assertFalse(AudioQuality.DOLBY in offeredAudioQualities)
         assertEquals(AudioQuality.LOSSLESS, AudioQuality.DOLBY.withinPlan())
-        assertEquals(AudioQuality.HIGH, AudioQuality.HIGH.withinPlan())
+        assertEquals(AudioQuality.LOW, AudioQuality.LOW.withinPlan())
         listOf("music-video", "music-videos", "uploaded-video", "video-extras", "movie", "tv-show", "tv-shows")
             .forEach { assertTrue(it, PlanGate.hides(it)) }
         listOf("song", "songs", "album", "playlist", "artist", "station", "curator")

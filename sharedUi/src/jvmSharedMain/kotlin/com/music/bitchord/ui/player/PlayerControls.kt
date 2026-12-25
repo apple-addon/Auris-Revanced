@@ -2295,11 +2295,6 @@ private fun LosslessOrStats(
             animated = false,
             modifier = modifier,
         )
-        effectiveQuality == AudioQuality.MEDIUM && nerdStats?.isMediumQuality == true -> LosslessLabel(
-            text = stringResource(Res.string.medium_quality),
-            animated = false,
-            modifier = modifier,
-        )
         else -> {}
     }
 }

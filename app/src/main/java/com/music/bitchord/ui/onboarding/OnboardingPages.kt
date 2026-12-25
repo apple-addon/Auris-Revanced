@@ -154,7 +154,7 @@ internal fun SoundStep(
                     )
                 }
                 Text(
-                    text = selected.detail,
+                    text = uiText(selected.detail),
                     color = Onb.Subtitle,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -177,7 +177,7 @@ internal fun SoundStep(
                     if (index > 0) OnbDivider()
                     QualityRung(
                         label = rung.label,
-                        detail = rung.detail,
+                        detail = uiText(rung.detail),
                         meta = rung.hourly,
                         selected = rung == selected,
                         onClick = { onSelected(rung) },
@@ -197,7 +197,7 @@ internal fun SoundStep(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = uiText("%1\$s · %2\$s a track", download.detail, download.perTrack),
+                    text = uiText("%1\$s · %2\$s a track", uiText(download.detail), download.perTrack),
                     color = Onb.Subtitle,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,

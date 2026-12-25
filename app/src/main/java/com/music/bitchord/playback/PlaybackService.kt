@@ -1711,7 +1711,7 @@ class PlaybackService : MediaLibraryService() {
         // The first stream lookup's one-time work, done before anyone taps:
         // it was 180-260 ms of a cold start. See [MusicSource.prepare].
         scope.launch(Dispatchers.IO) {
-            SourceRegistry.activeForPlayback().forEach { source ->
+            SourceRegistry.active().forEach { source ->
                 runCatching { source.prepare() }
             }
         }

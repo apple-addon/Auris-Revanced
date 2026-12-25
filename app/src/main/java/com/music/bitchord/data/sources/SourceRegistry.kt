@@ -6,7 +6,6 @@ import android.net.Uri
 import com.music.bitchord.auth.EncryptedPrefs
 import com.music.bitchord.data.TrackLog
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.data.settings.permits
 import com.music.bitchord.data.sources.addon.AddonClient
 import com.music.bitchord.data.sources.addon.AddonException
 import com.music.bitchord.data.sources.addon.DetectedFormat
@@ -270,7 +269,7 @@ object SourceRegistry {
      *
      * The user's standing choice and nothing else. Both playback and downloads
      * start here, so disabling an addon excludes it from both. A
-     * stream is budgeted further by [activeForPlayback]; downloads deliberately
+     * stream is budgeted further by [active]; downloads deliberately
      * apply no connection-quality ceiling — see [SourceResolver.forDownload].
      */
     fun active(): List<MusicSource> =
@@ -311,23 +310,6 @@ object SourceRegistry {
     /** The common eligibility gate used by playback and download source walks. */
     internal fun enabledConfigs(configs: List<SourceConfig>): List<SourceConfig> =
         configs.filter { it.enabled && it.isComplete }
-
-    /**
-     * [active], minus the sources the ceiling on the connection in hand does
-     * not pay for — see [AudioQuality.permits].
-     *
-     * Every path that starts or plans a *stream* asks this rather than
-     * [active], so the Wi-Fi and mobile-data rungs stay two independent
-     * answers to "what does this minute cost" and switching networks switches
-     * between them. Downloads deliberately keep asking [active]: what a saved
-     * file is worth is [DownloadQuality][com.music.bitchord.data.settings.DownloadQuality]'s
-     * question, and when it may be fetched is
-     * [AppSettings.wifiOnlyDownloads][com.music.bitchord.data.settings.AppSettings.wifiOnlyDownloads]'s.
-     */
-    fun activeForPlayback(): List<MusicSource> {
-        val ceiling = AppSettings.effectiveAudioQuality
-        return active().filter { ceiling.permits(it.kind) }
-    }
 
     fun instance(configId: String): MusicSource? = instances[configId]
 

@@ -68,7 +68,7 @@ internal object AppleQueueWarm {
             }
             // The song just picked is being looked up and opened right now.
             delay(LOOKUP_AFTER_MS)
-            val source = SourceRegistry.activeForPlayback().firstOrNull { it.configId == handle.configId }
+            val source = SourceRegistry.active().firstOrNull { it.configId == handle.configId }
                 ?: return@launch
             next.forEachIndexed { index, row ->
                 if (ids[index] != null) return@forEachIndexed

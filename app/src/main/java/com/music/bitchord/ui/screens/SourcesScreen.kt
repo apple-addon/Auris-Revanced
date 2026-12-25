@@ -74,7 +74,6 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
-import com.music.bitchord.data.settings.permits
 import com.music.bitchord.data.smb.SmbRepository
 import com.music.bitchord.data.webdav.WebDavRepository
 import com.music.bitchord.data.settings.AudioQuality
@@ -188,7 +187,7 @@ fun SourcesScreen(
     // given source is reached also depends on which connection is up. Reading
     // it here rather than baking it into the switches is deliberate — the
     // preset write that used to do that is what made a mobile-data rung follow
-    // the user onto Wi-Fi. See [AudioQuality.permits].
+    // the user onto Wi-Fi.
     val ceiling = if (metered == true) cellularQuality else wifiQuality
 
     /**
@@ -196,7 +195,7 @@ fun SourcesScreen(
      * anyway. The immersive rung does not: it looks for Atmos first and takes
      * the lossless ladder below it when a track has no spatial master.
      */
-    val cappedByQuality = ceiling != AudioQuality.LOSSLESS && ceiling != AudioQuality.DOLBY
+    val cappedByQuality = ceiling == AudioQuality.LOW
     // Asked of the kinds themselves rather than of the module specifically, so
     // a source added later answers this on its own terms instead of being
     // invisible to it.
@@ -253,15 +252,7 @@ fun SourcesScreen(
                         position = position,
                         config = config,
                         health = health[config.id],
-                        // Switched on, but not reached on this connection. Said
-                        // on the row rather than by moving the switch, so the
-                        // switch keeps meaning "I want this source" and the
-                        // connection keeps meaning "…and here is what it costs
-                        // today".
-                        skippedByQuality = config.enabled && !ceiling.permits(config.kind),
                         awaitingOutput = if (config.enabled && config.awaitsLosslessOutput) losslessOutput else null,
-                        onMetered = metered == true,
-                        ceiling = ceiling,
                         // Anything the user configured is theirs to edit or
                         // delete. YouTube has no address to
                         // change, so a tap on it would open an empty editor.
@@ -777,13 +768,8 @@ private fun SourceRow(
      * plain tap is the thing that unblocks it: the verification page.
      */
     onLongClick: (() -> Unit)? = null,
-    /** On, but skipped by the ceiling the current connection is set to. */
-    skippedByQuality: Boolean = false,
     /** On, but its addon needs a lossless output and this is what is connected instead. Null when not waiting. */
     awaitingOutput: LosslessOutput.State? = null,
-    /** Which of the two ceilings [ceiling] is, so the row can name it. */
-    onMetered: Boolean = false,
-    ceiling: AudioQuality = AudioQuality.LOSSLESS,
     /**
      * The drag grip, for a row whose position is the user's to set. Passed in
      * rather than drawn here because the gesture belongs to the list that knows
@@ -795,7 +781,7 @@ private fun SourceRow(
     // Dimmed for the same reason an off source is: it is not in the walk. The
     // switch stays where the user left it, so the row reads "on, but not
     // today" rather than "off".
-    val dimmed = !config.enabled || skippedByQuality || awaitingOutput != null
+    val dimmed = !config.enabled || awaitingOutput != null
     val rowModifier = if (onLongClick != null) {
         Modifier.combinedClickable(
             onClick = { onClick?.invoke() },
@@ -859,11 +845,6 @@ private fun SourceRow(
                             stringResource(R.string.source_needs_lossless_bt_codec, awaitingOutput.bluetoothCodec)
                         else -> stringResource(R.string.source_needs_lossless_output)
                     }
-                    skippedByQuality -> stringResource(
-                        R.string.source_skipped_by_quality,
-                        stringResource(if (onMetered) R.string.mobile_data else R.string.wifi),
-                        ceiling.localizedLabel(),
-                    )
                     else -> config.statusLine(health)
                 },
                 style = MaterialTheme.typography.bodyMedium,
@@ -876,7 +857,6 @@ private fun SourceRow(
                     // will be up again without anyone doing anything, and
                     // painting that red trains people to ignore the colour by
                     // the time it means something.
-                    skippedByQuality -> MaterialTheme.colorScheme.onSurfaceVariant
                     health is SourceHealth.Rejected -> MaterialTheme.colorScheme.error
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
@@ -897,16 +877,6 @@ private fun SourceRow(
         }
     }
 }
-
-@Composable
-private fun AudioQuality.localizedLabel(): String = stringResource(    when (this) {
-        AudioQuality.LOW -> R.string.low
-        AudioQuality.MEDIUM -> R.string.medium
-        AudioQuality.HIGH -> R.string.high
-        AudioQuality.LOSSLESS -> R.string.lossless
-        AudioQuality.DOLBY -> R.string.dolby_atmos
-    },
-)
 
 /** The second line of a row: what this source is, or what is wrong with it. */
 @Composable

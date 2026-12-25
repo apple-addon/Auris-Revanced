@@ -58,55 +58,6 @@ import java.util.Locale
 
 
 /**
- * Whether a stream started under this ceiling may be served by [kind].
- *
- * Asked per stream rather than written into
- * [SourceConfig.enabled][com.music.bitchord.data.sources.SourceConfig.enabled],
- * which is what this used to do — an `applyQualityPreset` call flipped the
- * module switches the moment a rung was picked. Two things
- * were wrong with that and both were reported together: picking a rung for
- * *mobile data* turned the sources off while sitting on Wi-Fi, and nothing
- * turned them back on when the connection changed, so a Wi-Fi ceiling of
- * Lossless still had no lossless source to reach. A ceiling is a property
- * of the connection in force; the switches on the Sources screen are the
- * user's standing choice. Storing the first in the second lost the second.
- *
- * [SourceKind.YOUTUBE] is permitted on every rung: it is what [maxKbps]
- * caps, and it is the only source that can answer at all when the ones
- * above it are skipped.
- *
- * ### What the rung may exclude, and what it may not
- *
- * A rung used to exclude a source by what it *could* serve rather than by
- * what it would cost: High dropped every source that could serve lossless,
- * and Medium and Low dropped everything that was not YouTube. That shut an
- * addon out of rungs it could serve, which is the opposite of what the source list says — the
- * sources the user added come first, and they come first among themselves,
- * with YouTube last — and it left the High rung unable to play a 320kbps
- * copy from an addon that had one, which is the best copy available.
- *
- * What is excluded now is only what the rung cannot pay for. Low asks for
- * 64kbps, and YouTube's own Opus ladder is the only source that can be
- * asked for *that* tier — an addon is asked for its best lossy rendition,
- * which is 128kbps at the floor, twice the data. Every other rung asks for
- * the best copy available and lets every enabled source answer, which is
- * what [SourceResolver] then weighs: the highest-quality result available
- * plays first, and YouTube is last in the list rather than excluded from it.
- */
-fun AudioQuality.permits(kind: SourceKind): Boolean = when (this) {
-    // Atmos is additive rather than a cap: the immersive mix is looked for
-    // first, and every source that could serve the lossless ladder below it
-    // is still in the walk.
-    AudioQuality.DOLBY, AudioQuality.LOSSLESS -> true
-    // The best copy on offer, whoever holds it. An addon is asked for its
-    // high tier here rather than its lossless one — the rung is what asks
-    // for bit-exact audio, not the source's ability to supply it.
-    AudioQuality.HIGH, AudioQuality.MEDIUM -> true
-    // The one rung with a byte budget too small for a source's own floor.
-    AudioQuality.LOW -> kind == SourceKind.YOUTUBE
-}
-
-/**
  * PCM format requested from Media3's AudioTrack sink.
  *
  * FLOAT_32 is not a cosmetic "hi-res" switch: it makes Media3 convert
@@ -181,19 +132,18 @@ enum class DownloadQuality(
      */
     val wantsAtmos: Boolean = false,
 ) {
-    STANDARD(128, "Standard", "~128 kbps Opus · fits more on the device", "~4 MB", false),
-    HIGH(Int.MAX_VALUE, "High", "Best audio on offer; source quality first", "~8 MB", false),
+    STANDARD(128, "Data saver", "AAC 256 kbps, takes the least room", "~8 MB", false),
     LOSSLESS(
         Int.MAX_VALUE,
         "Lossless",
-        "Up to hi-res · never the spatial mix",
+        "Up to 24-bit/192 kHz; Hi-Res songs are larger",
         "~35 MB",
         true,
     ),
     DOLBY(
         Int.MAX_VALUE,
         "Dolby Atmos",
-        "Immersive E-AC-3 where held, lossless below it",
+        "Atmos where a song has it, otherwise Lossless",
         "~20 MB",
         true,
         wantsAtmos = true,

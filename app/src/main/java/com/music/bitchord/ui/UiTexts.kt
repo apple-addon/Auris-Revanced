@@ -226,4 +226,10 @@ internal val UI_TEXTS: Map<String, Int> = hashMapOf(
     "1 song in your library" to R.string.ui_one_song_in_library,
     "Check 1 song" to R.string.ui_check_one_song,
     "Bring 1 playlist" to R.string.ui_bring_one_playlist,
+    // What each quality is, from the shared list.
+    "AAC 256 kbps, uses the least data" to R.string.ui_q_low,
+    "Up to 24-bit/192 kHz; Hi-Res songs use more" to R.string.ui_q_lossless,
+    "Atmos where a song has it, otherwise Lossless" to R.string.ui_q_dolby,
+    "AAC 256 kbps, takes the least room" to R.string.ui_q_small_file,
+    "Up to 24-bit/192 kHz; Hi-Res songs are larger" to R.string.ui_q_lossless_file,
 )

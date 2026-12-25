@@ -100,8 +100,7 @@ internal fun DownloadsSettings(
 @Composable
 private fun DownloadQuality.localizedLabel(): String = stringResource(
     when (this) {
-        DownloadQuality.STANDARD -> R.string.standard
-        DownloadQuality.HIGH -> R.string.high
+        DownloadQuality.STANDARD -> R.string.quality_data_saver
         DownloadQuality.LOSSLESS -> R.string.lossless
         DownloadQuality.DOLBY -> R.string.dolby_atmos
     },
@@ -178,7 +177,7 @@ internal fun DownloadQualitySheet(
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Text(
-                            text = stringResource(R.string.quality_per_track, quality.detail, quality.perTrack),
+                            text = stringResource(R.string.quality_per_track, com.music.bitchord.ui.uiText(quality.detail), quality.perTrack),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

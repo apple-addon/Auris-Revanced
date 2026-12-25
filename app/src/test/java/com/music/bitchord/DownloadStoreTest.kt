@@ -150,7 +150,6 @@ class DownloadStoreTest {
             StreamRequest.Lossless,
             SourceResolver.requestForDownload(DownloadQuality.LOSSLESS),
         )
-        assertEquals(StreamRequest.Best, SourceResolver.requestForDownload(DownloadQuality.HIGH))
         assertEquals(
             StreamRequest.Capped(128),
             SourceResolver.requestForDownload(DownloadQuality.STANDARD),
@@ -183,20 +182,7 @@ class DownloadStoreTest {
         assertEquals(StreamRequest.Lossless, request)
         assertTrue(request.wantsLossless)
         assertFalse(request.wantsAtmos)
-        assertFalse(SourceResolver.requestForDownload(DownloadQuality.HIGH).wantsAtmos)
         assertFalse(SourceResolver.requestForDownload(DownloadQuality.STANDARD).wantsAtmos)
-    }
-
-    /**
-     * High means "the best rung there is", and the sentinel that says so must
-     * not survive into a request as a literal 2-billion-kbps cap — the
-     * difference between a ceiling nothing exceeds and no ceiling at all is
-     * invisible until something starts formatting the number.
-     */
-    @Test
-    fun `high is uncapped rather than capped very high`() {
-        assertEquals(Int.MAX_VALUE, DownloadQuality.HIGH.maxKbps)
-        assertTrue(SourceResolver.requestForDownload(DownloadQuality.HIGH) !is StreamRequest.Capped)
     }
 
     /** Every rung has to say what it costs, or the picker shows a blank line. */

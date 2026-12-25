@@ -234,7 +234,7 @@ internal class PlaybackStreamResolver(
                     // not get to keep serving: "Off" has to mean off
                     // for a row queued earlier too.
                     serving.sourceConfigId?.let { id ->
-                        SourceRegistry.activeForPlayback().any { it.configId == id }
+                        SourceRegistry.active().any { it.configId == id }
                     } ?: true
                 }
             if (pinned != null) {
@@ -514,7 +514,7 @@ internal class PlaybackStreamResolver(
             // to keep serving: "Off" has to mean off for a row queued
             // earlier too.
             serving.sourceConfigId?.let { id ->
-                SourceRegistry.activeForPlayback().any { it.configId == id }
+                SourceRegistry.active().any { it.configId == id }
             } ?: true
         }
         if (pinned != null) {
