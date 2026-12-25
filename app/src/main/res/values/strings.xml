@@ -1237,7 +1237,10 @@
     <string name="plans_pay_with_app">Pay ₹%1$s with a UPI app</string>
     <string name="plans_upi_copied">UPI ID copied.</string>
     <string name="plans_copy_upi">Copy UPI ID</string>
-    <string name="plans_opening_soon">Opening soon</string>
+    <string name="plans_tell_me">Tell me when it opens</string>
+    <string name="plans_tell_waiting">We will tell you</string>
+    <string name="plans_tell_done">We will write to you when it opens.</string>
+    <string name="plans_tell_undone">We will not write to you about it.</string>
     <string name="plans_get">Get %1$s</string>
     <string name="plans_paid_once">%1$s paid once for %2$s. It doesn\'t renew by itself.</string>
     <string name="plans_per_month">/month</string>
@@ -2130,7 +2133,8 @@
     <string name="ui_acc_your_account_is_on_three_devices_already">Your account is on three devices already.</string>
     <string name="ui_acc_this_phone_was_removed_from_your_account_sig">This phone was removed from your account. Sign in to use it here again.</string>
     <string name="ui_acc_play_here">Play here</string>
-    <string name="ui_acc_it_was_moved_a_moment_ago_try_again_in_x_sec">It was moved a moment ago. Try again in %1$s seconds.</string>
+    <string name="ui_acc_it_was_moved_a_moment_ago_wait">It was moved a moment ago. Wait a little, then it can play here.</string>
+    <string name="ui_acc_play_here_in_x">Play here in %1$s</string>
     <string name="ui_acc_that_did_not_work_check_your_connection_and">That did not work. Check your connection and try again.</string>
     <string name="ui_acc_already_on_x_devices">Already on %1$s devices</string>
     <string name="ui_acc_remove_one_of_them_to_use_your_account_on_th">Remove one of them to use your account on this phone.</string>

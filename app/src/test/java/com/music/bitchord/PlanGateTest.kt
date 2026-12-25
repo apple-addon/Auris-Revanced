@@ -55,4 +55,12 @@ class PlanGateTest {
         PlanGate.show(null)
         assertTrue(PlanGate.video && AudioQuality.DOLBY in offeredAudioQualities)
     }
+
+    @Test fun `the plan somebody waits for is known with and without a plan of their own`() {
+        assertEquals("own:1", PlanGate.read(JSONObject("""{"wish":"own:1"}""")).wish)
+        assertEquals("full:3", PlanGate.read(JSONObject("""{"wish":"full:3","addon_plan":{"trial_available":true}}""")).wish)
+        assertEquals("full:3", PlanGate.read(JSONObject("""{"wish":"full:3","addon_plan":{"name":"Own","access":{}}}""")).wish)
+        PlanGate.wished("own:1")
+        assertEquals("own:1", PlanGate.access.value.wish)
+    }
 }

@@ -122,6 +122,11 @@ class AuthStore(context: Context) {
         get() = prefs.getLong(KEY_APP_LOGIN_STARTED, 0L)
         set(value) = prefs.edit().putLong(KEY_APP_LOGIN_STARTED, value).apply()
 
+    /** The secret of the sign-in that is open; see [SignInProof]. */
+    var appLoginSecret: String?
+        get() = prefs.getString(KEY_APP_LOGIN_SECRET, null)
+        set(value) = prefs.edit().putString(KEY_APP_LOGIN_SECRET, value).apply()
+
     /** The Discord account's bearer token. See DiscordRPC for why a user token. */
     var discordToken: String?
         get() = prefs.getString(KEY_DISCORD_TOKEN, null)
@@ -247,6 +252,7 @@ class AuthStore(context: Context) {
         private const val KEY_DEVICE = "account_device_v1"
         private const val KEY_ACCOUNT_ADDON = "account_addon_state"
         private const val KEY_APP_LOGIN_STARTED = "app_login_started_at"
+        private const val KEY_APP_LOGIN_SECRET = "app_login_secret"
         private const val KEY_DISCORD_TOKEN = "discord_token"
         private const val KEY_WEBDAV_PASSWORD = "webdav_password"
         private const val KEY_SMB_PASSWORD = "smb_password"

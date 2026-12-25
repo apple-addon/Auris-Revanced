@@ -1,5 +1,6 @@
 package com.music.bitchord
 
+import com.music.bitchord.ui.openOutside
 import com.music.bitchord.ui.player.PlaybackDirection
 import com.music.bitchord.ui.appText
 import androidx.compose.ui.graphics.luminance
@@ -5963,7 +5964,7 @@ private fun RootPage(
                         item.description,
                     )
                 ) {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(externalUrl)))
+                    context.openOutside(externalUrl)
                 }
             }
         }
@@ -6657,7 +6658,7 @@ private fun RootPage(
                             item.description,
                         )
                     ) {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(externalUrl)))
+                        context.openOutside(externalUrl)
                     }
                 }
             },
@@ -6679,7 +6680,7 @@ private fun RootPage(
                 }
             },
             onConcertTicket = { url ->
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                context.openOutside(url)
             },
             // A folder on Library › Local has its own menu: play, shuffle,
             // rename, remove. Everything else keeps the usual one.
@@ -7004,7 +7005,7 @@ val appleWall = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
                                 thumbnailUrl = genre.artworkUrl,
                             )
                         } else if (url != null) {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            context.openOutside(url)
                         }
                     }
                     target is AppleLinkTarget.Page -> viewModel.openDetail(
@@ -7013,9 +7014,7 @@ val appleWall = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
                         subtitle = "",
                         thumbnailUrl = genre.artworkUrl,
                     )
-                    url != null -> context.startActivity(
-                        Intent(Intent.ACTION_VIEW, Uri.parse(url)),
-                    )
+                    url != null -> context.openOutside(url)
                 }
             },
             onQueryChange = viewModel::onQueryChange,
@@ -7146,7 +7145,7 @@ val appleWall = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
                             null,
                         )
                     ) {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(external)))
+                        context.openOutside(external)
                     }
                     return@SearchScreen
                 }
@@ -7790,7 +7789,7 @@ private fun RootOverlays(
                 val url = person.url?.takeIf { it.startsWith("http") }
                     ?: ("https://music.apple.com/profile/" + person.handle)
                 if (url.startsWith("http")) {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    context.openOutside(url)
                 }
             },
             onOpenPlaylist = { playlist ->
@@ -8686,7 +8685,7 @@ private fun RootOverlays(
                     if (update.apkUrl != null) {
                         scope.launch { AppUpdateChecker.downloadApk(context) }
                     } else {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
+                        context.openOutside(update.releaseUrl)
                         sheets.showUpdateDialog = false
                     }
                 },
@@ -8699,7 +8698,7 @@ private fun RootOverlays(
                 },
                 onOpenReleasePage = {
                     AppUpdateChecker.resetDownload()
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
+                    context.openOutside(update.releaseUrl)
                     sheets.showUpdateDialog = false
                 },
             )
@@ -8726,9 +8725,7 @@ private fun RootOverlays(
                     sheets.showAnnouncementDialog = false
                     AppAnnouncements.dismiss(context, news.id)
                     news.url?.let { link ->
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
-                        }
+                        context.openOutside(link)
                     }
                 },
             )

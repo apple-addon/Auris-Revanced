@@ -269,6 +269,7 @@ class ScreenLab {
             }
         },
         "ask_place" to { com.music.bitchord.ui.components.OtherPlaceAlert(remember { dev.chrisbanes.haze.HazeState() }) {} },
+        "ask_place_wait" to { com.music.bitchord.ui.components.OtherPlaceAlert(remember { dev.chrisbanes.haze.HazeState() }, wait = 279) {} },
         "ask_devices" to { com.music.bitchord.ui.components.TooManyDevicesAlert(remember { dev.chrisbanes.haze.HazeState() }, devices) },
         "ask_stopped" to { com.music.bitchord.ui.components.StoppedAlert(remember { dev.chrisbanes.haze.HazeState() }) {} },
         "ask_foreign" to { com.music.bitchord.ui.components.ForeignThingsAlert(remember { dev.chrisbanes.haze.HazeState() }, 12) },

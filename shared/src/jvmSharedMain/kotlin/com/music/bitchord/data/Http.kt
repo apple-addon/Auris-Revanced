@@ -131,19 +131,9 @@ object Http {
      * User-Agent because that is the header the gate passes through.
      */
     private val listenerId: String = java.util.UUID.randomUUID().toString().replace("-", "").take(16)
-    private val OWN_HOSTS = setOf(
-        "music.csproject.org",
-        "apple-addon.duckdns.org",
-        "addon-utility.csproject.org",
-        "addon-utility.duckdns.org",
-        // The names from 2026-12-25 on; the four above keep working.
-        "alac.in",
-        "music.alac.in",
-        "us.alac.in",
-    )
     private val listenerInterceptor = okhttp3.Interceptor { chain ->
         val request = chain.request()
-        if (request.url.host.lowercase() !in OWN_HOSTS) return@Interceptor chain.proceed(request)
+        if (!OwnNames.has(request.url.host)) return@Interceptor chain.proceed(request)
         val agent = request.header("User-Agent") ?: "okhttp/${okhttp3.OkHttp.VERSION}"
         val named = request.newBuilder()
         if (!agent.contains("AppixListener/")) named.header("User-Agent", "$agent AppixListener/$listenerId")
@@ -311,7 +301,7 @@ object Http {
             runCatching {
                 // Our own servers have an address for this; the link itself answered
                 // 401 to it, some four hundred times a day.
-                val door = if (parsed.host in OWN_HOSTS) parsed.resolve("/healthz") ?: parsed else parsed
+                val door = if (OwnNames.has(parsed.host)) parsed.resolve("/healthz") ?: parsed else parsed
                 val request = Request.Builder().url(door).head().build()
                 client.newBuilder()
                     .callTimeout(2, TimeUnit.SECONDS)

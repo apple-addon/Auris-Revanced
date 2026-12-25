@@ -149,6 +149,12 @@ object AppleAddonDashboard {
             runCatching { parseState(JSONObject(body)).at(System.currentTimeMillis() / 1000L) }.getOrNull()
         }
 
+    /** "Write to me when this plan opens"; a null [tier] takes it back. */
+    suspend fun tellMe(sessionToken: String, tier: String?, months: Int) {
+        val wish = JSONObject().apply { if (tier != null) put("tier", tier).put("months", months) }
+        PlanGate.wished(call("/account/api/tell-me", sessionToken, method = "POST", body = wish).optString("wish"))
+    }
+
     suspend fun rotateManifest(sessionToken: String) {
         call("/account/api/manifest/rotate", sessionToken, method = "POST", body = JSONObject())
     }

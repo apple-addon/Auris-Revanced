@@ -15,6 +15,8 @@ internal data class PlanAccess(
     val tier: String = "",
     /** The free days are still open to this listener. */
     val trialAvailable: Boolean = false,
+    /** The plan somebody wants to hear about when it opens, like `own:1`. */
+    val wish: String = "",
 )
 
 /**
@@ -35,11 +37,16 @@ internal object PlanGate {
         _access.value = me?.let(::read) ?: PlanAccess()
     }
 
+    fun wished(plan: String) {
+        _access.value = _access.value.copy(wish = plan)
+    }
+
     fun read(me: JSONObject): PlanAccess {
-        val plan = me.optJSONObject("addon_plan") ?: return PlanAccess()
+        val wish = me.optString("wish")
+        val plan = me.optJSONObject("addon_plan") ?: return PlanAccess(wish = wish)
         // Without a running plan there are no limits to tell, only whether the free days are open.
         val may = plan.optJSONObject("access")
-            ?: return PlanAccess(trialAvailable = plan.optBoolean("trial_available"))
+            ?: return PlanAccess(trialAvailable = plan.optBoolean("trial_available"), wish = wish)
         return PlanAccess(
             plan = plan.optString("name"),
             tier = plan.optString("tier"),
@@ -47,6 +54,7 @@ internal object PlanGate {
             dolby = may.optBoolean("dolby", true),
             radio = may.optBoolean("radio", true),
             video = may.optBoolean("video", true),
+            wish = wish,
         )
     }
 

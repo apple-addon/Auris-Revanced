@@ -1,5 +1,6 @@
 package com.music.bitchord.data.apple
 
+import com.music.bitchord.data.OwnNames
 import com.music.bitchord.data.account.Refusal
 import com.music.bitchord.data.sources.SourceKind
 import com.music.bitchord.data.sources.SourceRegistry
@@ -139,32 +140,19 @@ object AppleManifestLocator {
      * unknown token, 402 without a paid slot), so a fresh 200 from it is the
      * server's own word that this listener's addon is real (2026-12-15, user).
      */
-    private val OLD_HOSTS = setOf(
-        "music.csproject.org",
-        "apple-addon.duckdns.org",
-        "addon-utility.csproject.org",
-        "addon-utility.duckdns.org",
-    )
-    private val OWN_HOSTS = OLD_HOSTS + setOf(
-        // The names from 2026-12-25 on.
-        "alac.in",
-        "music.alac.in",
-        "us.alac.in",
-    )
-
     /**
      * [baseUrl] under the name it has today, or null when it has that already. The
-     * old names were not ours and end on 2027-01-19; the links are the same.
+     * links are the same under both.
      */
     internal fun underNewName(baseUrl: String): String? {
         val url = baseUrl.trim()
         val host = runCatching { java.net.URI(url).host?.lowercase() }.getOrNull() ?: return null
-        return if (host in OLD_HOSTS && "/legacy/" in url) "https://music.alac.in" + url.substringAfter(host).replace(Regex("^:\\d+"), "") else null
+        return if (host in OwnNames.OLD && "/legacy/" in url) "https://music.alac.in" + url.substringAfter(host).replace(Regex("^:\\d+"), "") else null
     }
 
     /** Whether [baseUrl] is on one of the Auris addon's own servers. */
     fun isOwnHost(baseUrl: String): Boolean =
-        runCatching { java.net.URI(baseUrl.trim()).host?.lowercase() }.getOrNull() in OWN_HOSTS
+        OwnNames.has(runCatching { java.net.URI(baseUrl.trim()).host }.getOrNull())
 
     /** What the Apple choices may show. */
     enum class Access {
@@ -224,7 +212,8 @@ object AppleManifestLocator {
     fun init(context: android.content.Context) {
         val stored = context.getSharedPreferences("apple_addon_access", android.content.Context.MODE_PRIVATE)
         prefs = stored
-        OWN_HOSTS.forEach(com.music.bitchord.data.Rescue::watch)
+        OwnNames.TODAY.forEach(com.music.bitchord.data.Rescue::watch)
+        if (OwnNames.oldCount()) OwnNames.OLD.forEach(com.music.bitchord.data.Rescue::watch)
         confirmed = stored.getStringSet(KEY_CONFIRMED, null)?.toSet().orEmpty()
     }
 
@@ -326,7 +315,7 @@ object AppleManifestLocator {
 
     /**
      * Asks the server, bypassing every saved copy, whether the installed Apple
-     * addon is a real Auris one: an addon on one of [OWN_HOSTS] whose manifest
+     * addon is a real Auris one: an addon on one of [OwnNames] whose manifest
      * answers 200 and is Apple's. A switched-off one is asked about too, for
      * [membership]; the Spotify + Apple and Apple Music combinations still
      * need it on. Returns whether those are unlocked.
@@ -335,11 +324,12 @@ object AppleManifestLocator {
         verifying.withLock {
             lastAskedAt = System.currentTimeMillis()
             // A link under an old name moves over once the new one has answered for this
-            // very link. Everything else about the source stays as the listener has it.
+            // very link, or without asking when the old name has run out. Everything else about the source stays as the listener has it.
             for (config in SourceRegistry.configs.value.filter { it.kind == SourceKind.ADDON }) {
                 val next = underNewName(config.baseUrl) ?: continue
-                if (ask(next) != Verdict.CONFIRMED) continue
-                confirmed = confirmed + fingerprint(next)
+                val answered = ask(next) == Verdict.CONFIRMED
+                if (!answered && OwnNames.oldCount()) continue
+                if (answered) confirmed = confirmed + fingerprint(next)
                 invalidate()
                 SourceRegistry.update(config.copy(baseUrl = next))
                 android.util.Log.i("BitChord", "the addon's link has its new name now")

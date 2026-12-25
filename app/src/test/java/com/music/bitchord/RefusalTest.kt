@@ -16,4 +16,11 @@ class RefusalTest {
         assertNull(Refusal.inBody("""{"code":"something new"}"""))
         assertNull(Refusal.inBody("<html>"))
     }
+
+    @Test
+    fun `the wait is shown in minutes and seconds`() {
+        assertEquals("4:39", com.music.bitchord.ui.components.countdown(279))
+        assertEquals("1:00", com.music.bitchord.ui.components.countdown(60))
+        assertEquals("0:07", com.music.bitchord.ui.components.countdown(7))
+    }
 }

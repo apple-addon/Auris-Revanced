@@ -148,7 +148,7 @@ object AppAuth {
         if (data.path?.trimEnd('/') != "/callback") return
         val code = data.getQueryParameter("code")?.takeIf { it.isNotBlank() }
         val provider = data.getQueryParameter("provider")?.takeIf { it.isNotBlank() }
-        val error = data.getQueryParameter("error")?.takeIf { it.isNotBlank() }
+        val error = data.getQueryParameter("error")?.takeIf { it.isNotBlank() }?.take(200)
         // Consume the intent data so reusing the activity does not replay it.
         intent.data = null
         // Only the answer to a sign-in this app started: any web page can open
@@ -163,10 +163,12 @@ object AppAuth {
     /** Opens Chrome Custom Tabs for the chosen provider's website login. */
     fun startLogin(context: Context, provider: LoginProvider) {
         _error.value = null
+        val secret = SignInProof.secret()
         val url = when (provider) {
             LoginProvider.GOOGLE -> "$SITE/portal/auth/google?client=android"
             LoginProvider.DISCORD -> "$SITE/login?client=android"
-        }
+        } + "&challenge=" + SignInProof.fingerprint(secret)
+        store.appLoginSecret = secret
         store.appLoginStartedAt = System.currentTimeMillis()
         runCatching { openWebTab(context, Uri.parse(url)) }
             .onFailure { _error.value = appText("Could not open the sign-in page") }
@@ -211,7 +213,7 @@ object AppAuth {
         _error.value = null
         try {
             val session = withContext(Dispatchers.IO) {
-                val body = JSONObject().put("code", code).toString()
+                val body = JSONObject().put("code", code).put("verifier", store.appLoginSecret.orEmpty()).toString()
                 val request = Request.Builder()
                     .url(SITE + EXCHANGE_PATH)
                     .post(body.toRequestBody("application/json".toMediaType()))
@@ -230,6 +232,7 @@ object AppAuth {
             addonState = if (session.active && addonBase(session) != null) AccountAddonState.SIGNING_IN else AccountAddonState.WAITING
             if (readyNow) installAddon(session)
             storeSession(session)
+            store.appLoginSecret = null
             if (readyNow) {
                 finishAddonInstall(session)
             } else if (session.active) {

@@ -1,5 +1,7 @@
 package com.music.bitchord.data.sources.module
 
+import com.music.bitchord.data.OwnNames
+
 /**
  * What an Auris-locked module checks before it will run.
  *
@@ -15,20 +17,16 @@ package com.music.bitchord.data.sources.module
  * themselves are obfuscated so finding the check is work rather than a grep.
  */
 internal object AurisModuleIdentity {
-    /**
-     * The website: sign-in, account, plans, help. The older name below belongs to
-     * somebody else and ends on 2027-01-19: nothing new may depend on it.
-     */
+    /** The website: sign-in, account, plans, help. */
     const val SITE = "https://alac.in"
 
     const val ID = "auris"
     const val NAME = "Auris"
-    const val WEBSITE = "https://addon-utility.csproject.org"
 
     private const val OLD_HOST = "https://addon-utility.csproject.org/"
 
     /** Only our own origin receives the host secret; a user-added source never sees it. */
-    fun isHome(url: String): Boolean = url.startsWith("$SITE/") || url.startsWith(OLD_HOST)
+    fun isHome(url: String): Boolean = url.startsWith("$SITE/") || (OwnNames.oldCount() && url.startsWith(OLD_HOST))
 
     /** XOR-packed so the key is not a readable string in the APK. */
     private val PACKED_KEY = intArrayOf(
@@ -47,8 +45,11 @@ internal object AurisModuleIdentity {
         }
     }
 
-    /** JSON object literal handed to every module as its `context.app`. */
+    /**
+     * JSON object literal handed to every module as its `context.app`. The website in it is
+     * a mark that existing modules may compare, never an address anything is loaded from.
+     */
     val json: String by lazy {
-        """{"id":"$ID","key":"$KEY","name":"$NAME","website":"$WEBSITE"}"""
+        """{"id":"$ID","key":"$KEY","name":"$NAME","website":"https://addon-utility.csproject.org"}"""
     }
 }

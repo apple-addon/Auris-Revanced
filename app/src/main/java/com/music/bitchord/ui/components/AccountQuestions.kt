@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.components
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.LaunchedEffect
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,7 +40,7 @@ internal fun AccountQuestions(hazeState: HazeState, onPlay: () -> Unit, onSuppor
     val devices by Devices.state.collectAsStateWithLifecycle()
     val saved by SavedThings.status.collectAsStateWithLifecycle()
     when {
-        refusal == Refusal.OTHER_PLACE -> OtherPlaceAlert(hazeState, onPlay)
+        refusal == Refusal.OTHER_PLACE -> OtherPlaceAlert(hazeState, onPlay = onPlay)
         refusal == Refusal.STOPPED -> StoppedAlert(hazeState, onSupport)
         devices.tooMany -> TooManyDevicesAlert(hazeState, devices)
         saved.foreign > 0 -> ForeignThingsAlert(hazeState, saved.foreign)
@@ -44,22 +48,37 @@ internal fun AccountQuestions(hazeState: HazeState, onPlay: () -> Unit, onSuppor
 }
 
 @Composable
-internal fun OtherPlaceAlert(hazeState: HazeState, onPlay: () -> Unit) {
+internal fun OtherPlaceAlert(hazeState: HazeState, wait: Int = 0, onPlay: () -> Unit) {
     val scope = rememberCoroutineScope()
+    // Seconds until the account may be moved here once more, counted down on the button.
+    var left by remember { mutableIntStateOf(wait) }
+    LaunchedEffect(left > 0) {
+        val until = SystemClock.elapsedRealtime() + left * 1_000L
+        while (left > 0) {
+            delay(200)
+            left = ((until - SystemClock.elapsedRealtime() + 999) / 1_000).toInt().coerceAtLeast(0)
+        }
+    }
     var busy by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     Question(
         hazeState = hazeState,
         title = uiText("Playing in another place"),
-        body = note ?: uiText("Your account is playing on another network right now. It can play in one place at a time."),
+        body = when {
+            left > 0 -> uiText("It was moved a moment ago. Wait a little, then it can play here.")
+            else -> note ?: uiText("Your account is playing on another network right now. It can play in one place at a time.")
+        },
         onDismiss = Refusals::putAway,
         actions = listOf(
-            Choice(uiText("Play here"), enabled = !busy) {
+            Choice(if (left > 0) uiText("Play here in %1\$s", countdown(left)) else uiText("Play here"), enabled = !busy && left == 0) {
                 busy = true
                 scope.launch {
                     when (val moved = Refusals.playHere()) {
                         Refusals.Here -> onPlay()
-                        is Refusals.Wait -> note = appText("It was moved a moment ago. Try again in %1\$s seconds.", moved.seconds)
+                        is Refusals.Wait -> {
+                            note = null
+                            left = moved.seconds
+                        }
                         Refusals.Failed -> note = appText("That did not work. Check your connection and try again.")
                     }
                     busy = false
@@ -69,6 +88,9 @@ internal fun OtherPlaceAlert(hazeState: HazeState, onPlay: () -> Unit) {
         ),
     )
 }
+
+/** 279 is "4:39". */
+internal fun countdown(seconds: Int): String = String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
 
 @Composable
 internal fun StoppedAlert(hazeState: HazeState, onSupport: () -> Unit) = Question(

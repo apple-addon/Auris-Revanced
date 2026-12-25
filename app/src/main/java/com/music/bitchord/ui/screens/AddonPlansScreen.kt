@@ -399,6 +399,28 @@ fun AddonPlansScreen(contentPadding: PaddingValues, modifier: Modifier = Modifie
     val catalogue = loaded ?: remember { AddonPlans.saved(context) }
     val access by PlanGate.access.collectAsStateWithLifecycle()
     val payments = rememberPlanPayments()
+    val scope = rememberCoroutineScope()
+    var telling by remember { mutableStateOf(false) }
+
+    // "Tell me" while a plan is closed; a second tap takes it back.
+    fun tell(plan: AddonPlan, months: Int, wished: Boolean) {
+        val reason = AddonOffline.reason(context)
+        if (reason != null) return payments.say(reason)
+        telling = true
+        scope.launch {
+            try {
+                AppleAddonDashboard.tellMe(AppAuth.session.value?.sessionToken.orEmpty(), plan.tier.takeUnless { wished }, months)
+                payments.say(context.getString(if (wished) R.string.plans_tell_undone else R.string.plans_tell_done))
+                refreshPlan()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                payments.say(AddonOffline.explain(context, e, R.string.plans_failed))
+            } finally {
+                telling = false
+            }
+        }
+    }
 
     // On every visit, and again when the internet comes back.
     LaunchedEffect(Unit) {
@@ -417,8 +439,10 @@ fun AddonPlansScreen(contentPadding: PaddingValues, modifier: Modifier = Modifie
             onMonths = { picked -> if (picked != months) PlanPayment.leaving { chosen = picked } },
             mine = access.tier == plan.tier,
             onSale = catalogue.onSale(plan, months) && (months > 0 || access.trialAvailable),
+            wished = access.wish == "${plan.tier}:$months",
+            onTell = { tell(plan, months, access.wish == "${plan.tier}:$months") },
             freeDays = catalogue.trialDays,
-            busy = payments.busy,
+            busy = payments.busy || telling,
             checkout = payments.checkout?.takeIf { it.tier == plan.tier && it.months == months },
             onChoose = { PlanPayment.leaving { payments.start(plan, months, catalogue.pay) } },
             onCancel = { PlanPayment.leaving { payments.say(context.getString(R.string.plans_cancelled)) } },
@@ -731,6 +755,9 @@ private fun PlanCard(
     /** The listener has this plan now. */
     mine: Boolean,
     onSale: Boolean,
+    /** Not on sale, and the listener asked to hear when it is. */
+    wished: Boolean,
+    onTell: () -> Unit,
     freeDays: Int,
     busy: Boolean,
     checkout: Checkout?,
@@ -814,9 +841,12 @@ private fun PlanCard(
             val text = when {
                 months == 0 -> stringResource(if (onSale) R.string.plans_start_now else R.string.plans_new_members)
                 onSale -> stringResource(R.string.plans_get, plan.name)
-                else -> stringResource(R.string.plans_opening_soon)
+                else -> stringResource(if (wished) R.string.plans_tell_waiting else R.string.plans_tell_me)
             }
-            val enabled = onSale && !busy
+            // Months that are not open yet: there is nothing to buy, but something to ask for.
+            val closed = !onSale && months > 0
+            val enabled = (onSale || closed) && !busy
+            val onClick = if (closed) onTell else onChoose
             val size = Modifier.fillMaxWidth().height(40.dp)
             val inside = PaddingValues(horizontal = 12.dp)
             if (checkout != null) {
@@ -824,7 +854,7 @@ private fun PlanCard(
                 checkout.paypal?.let { PaypalBox(it, price.total, onCancel) }
             } else if (plan.best) {
                 Button(
-                    onClick = onChoose,
+                    onClick = onClick,
                     enabled = enabled,
                     modifier = size,
                     shape = CircleShape,
@@ -843,7 +873,7 @@ private fun PlanCard(
                 }
             } else {
                 OutlinedButton(
-                    onClick = onChoose,
+                    onClick = onClick,
                     enabled = enabled,
                     modifier = size,
                     shape = CircleShape,

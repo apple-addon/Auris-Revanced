@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.openOutside
 import com.music.bitchord.ui.uiText
 import android.content.Context
 import android.content.Intent
@@ -326,11 +327,7 @@ private fun Enable(
 
 private const val APPLE_MUSIC = "https://music.apple.com"
 
-private fun openLink(context: Context, url: String) {
-    runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    }
-}
+private fun openLink(context: Context, url: String) = context.openOutside(url)
 
 private fun shareInvitation(context: Context, url: String, title: String) {
     val send = Intent(Intent.ACTION_SEND).apply {

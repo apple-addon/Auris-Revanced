@@ -1383,7 +1383,10 @@
     <string name="plans_pay_with_app">UPI ऐप से ₹%1$s चुकाएँ</string>
     <string name="plans_upi_copied">UPI ID कॉपी हो गया।</string>
     <string name="plans_copy_upi">UPI ID कॉपी करें</string>
-    <string name="plans_opening_soon">जल्द खुलेगा</string>
+    <string name="plans_tell_me">खुलने पर मुझे बताएँ</string>
+    <string name="plans_tell_waiting">हम आपको बताएँगे</string>
+    <string name="plans_tell_done">इसके खुलने पर हम आपको लिखेंगे।</string>
+    <string name="plans_tell_undone">हम आपको इसके बारे में नहीं लिखेंगे।</string>
     <string name="plans_get">%1$s लें</string>
     <string name="plans_paid_once">%2$s के लिए %1$s, एक ही बार का भुगतान। यह अपने आप रिन्यू नहीं होता।</string>
     <string name="plans_per_month">/महीना</string>
@@ -2276,7 +2279,8 @@
     <string name="ui_acc_your_account_is_on_three_devices_already">आपका अकाउंट पहले से तीन डिवाइस पर है।</string>
     <string name="ui_acc_this_phone_was_removed_from_your_account_sig">यह फ़ोन आपके अकाउंट से हटा दिया गया है। यहाँ फिर इस्तेमाल करने के लिए साइन इन करें।</string>
     <string name="ui_acc_play_here">यहाँ चलाएँ</string>
-    <string name="ui_acc_it_was_moved_a_moment_ago_try_again_in_x_sec">इसे अभी-अभी बदला गया है। %1$s सेकंड बाद फिर कोशिश करें।</string>
+    <string name="ui_acc_it_was_moved_a_moment_ago_wait">इसे अभी-अभी बदला गया है। थोड़ा रुकें, फिर यह यहाँ चल सकता है।</string>
+    <string name="ui_acc_play_here_in_x">%1$s में यहाँ चलाएँ</string>
     <string name="ui_acc_that_did_not_work_check_your_connection_and">यह नहीं हो सका। अपना कनेक्शन जाँचें और फिर कोशिश करें।</string>
     <string name="ui_acc_already_on_x_devices">पहले से %1$s डिवाइस पर</string>
     <string name="ui_acc_remove_one_of_them_to_use_your_account_on_th">इस फ़ोन पर अपना अकाउंट इस्तेमाल करने के लिए इनमें से एक हटाएँ।</string>
