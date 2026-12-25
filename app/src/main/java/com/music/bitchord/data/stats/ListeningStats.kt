@@ -2,6 +2,8 @@ package com.music.bitchord.data.stats
 
 import android.content.Context
 import android.util.Log
+import com.music.bitchord.data.model.RADIO_KIND_EPISODE
+import com.music.bitchord.data.model.RADIO_KIND_LIVE
 import com.music.bitchord.data.model.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -145,6 +147,7 @@ object ListeningStats {
                     albumId = song.albumId,
                     artistId = song.artistId,
                     art = song.thumbnailUrl,
+                    radio = song.radioKind,
                 )
             }
             track.ms += playedMs
@@ -158,41 +161,45 @@ object ListeningStats {
             if (track.art == null) track.art = song.thumbnailUrl
             if (countsAsPlay) track.plays++
 
-            // The lead artist, not the credit as a string. A track billed
-            // "Cheema Y & Gur Sidhu" is not a third artist who happens to share
-            // both their names, and filing it as one is how a chart lists the
-            // same person twice — once solo and again in each collaboration —
-            // with their listening split between the rows.
-            //
-            // The *lead* rather than everyone named, which is the reading the
-            // rest of the app already makes: a row's artist id points at
-            // whoever its page opens, and crediting a feature the same as a
-            // headline act puts a guest verse on a chart of what someone
-            // listens to.
-            primaryArtist(song.artist)?.let { name ->
-                // Asked here rather than in the recorder, because here is where
-                // the credit has already been reduced to a person: asking about
-                // "Cheema Y & Gur Sidhu" gets a picture of nobody and a genre of
-                // nothing.
-                ArtistFacts.noticed(name)
-                val artist = bucket.artists.getOrPut(name.lowercase(Locale.ROOT)) {
-                    NameEntry(name = name, art = song.thumbnailUrl)
+            // A station has no artist and no album: "Live Station" stood at the
+            // top of the artists. Its minutes still count as listening.
+            if (song.radioKind == null) {
+                // The lead artist, not the credit as a string. A track billed
+                // "Cheema Y & Gur Sidhu" is not a third artist who happens to share
+                // both their names, and filing it as one is how a chart lists the
+                // same person twice — once solo and again in each collaboration —
+                // with their listening split between the rows.
+                //
+                // The *lead* rather than everyone named, which is the reading the
+                // rest of the app already makes: a row's artist id points at
+                // whoever its page opens, and crediting a feature the same as a
+                // headline act puts a guest verse on a chart of what someone
+                // listens to.
+                primaryArtist(song.artist)?.let { name ->
+                    // Asked here rather than in the recorder, because here is where
+                    // the credit has already been reduced to a person: asking about
+                    // "Cheema Y & Gur Sidhu" gets a picture of nobody and a genre of
+                    // nothing.
+                    ArtistFacts.noticed(name)
+                    val artist = bucket.artists.getOrPut(name.lowercase(Locale.ROOT)) {
+                        NameEntry(name = name, art = song.thumbnailUrl)
+                    }
+                    artist.ms += playedMs
+                    if (countsAsPlay) artist.plays++
+                    if (artist.id == null) artist.id = song.artistId
                 }
-                artist.ms += playedMs
-                if (countsAsPlay) artist.plays++
-                if (artist.id == null) artist.id = song.artistId
-            }
 
-            song.albumName?.trim()?.takeIf { it.isNotEmpty() }?.let { name ->
-                // Keyed on album *and* artist: "Greatest Hits" is not one
-                // release, and merging every one of them into a single row is
-                // how a compilation nobody owns tops the album chart.
-                val album = bucket.albums.getOrPut(albumKey(name, song.artist)) {
-                    NameEntry(name = name, sub = song.artist, art = song.thumbnailUrl)
+                song.albumName?.trim()?.takeIf { it.isNotEmpty() }?.let { name ->
+                    // Keyed on album *and* artist: "Greatest Hits" is not one
+                    // release, and merging every one of them into a single row is
+                    // how a compilation nobody owns tops the album chart.
+                    val album = bucket.albums.getOrPut(albumKey(name, song.artist)) {
+                        NameEntry(name = name, sub = song.artist, art = song.thumbnailUrl)
+                    }
+                    album.ms += playedMs
+                    if (countsAsPlay) album.plays++
+                    if (album.id == null) album.id = song.albumId
                 }
-                album.ms += playedMs
-                if (countsAsPlay) album.plays++
-                if (album.id == null) album.id = song.albumId
             }
 
             bucket.hours[at.hour] += playedMs
@@ -510,6 +517,7 @@ object ListeningStats {
 
         fun toSummary(period: ReplayPeriod, today: LocalDate): ReplaySummary {
             val rankedSongs = tracks.values
+                .filter { it.radioKind == null }
                 .sortedWith(compareByDescending<TrackEntry> { it.ms }.thenByDescending { it.plays })
                 .map {
                     RankedSong(
@@ -525,6 +533,8 @@ object ListeningStats {
             // into every month it would freeze at whatever was known the first
             // time they came up, and be missing from every month before that.
             val rankedArtists = artists.values
+                // Counted by builds that took a station's second line for a name.
+                .filterNot { it.name.equals(STATION_LINE, ignoreCase = true) }
                 .sortedWith(compareByDescending<NameEntry> { it.ms }.thenByDescending { it.plays })
                 .map {
                     RankedEntry(
@@ -650,6 +660,9 @@ object ListeningStats {
     private const val MAX_NAMES = 400
 }
 
+/** What stands under the name of a live station. */
+private const val STATION_LINE = "Live Station"
+
 /** One track's totals inside a bucket. */
 @Serializable
 data class TrackEntry(
@@ -663,7 +676,16 @@ data class TrackEntry(
     var ms: Long = 0L,
     var plays: Int = 0,
     var last: Long = 0L,
+    /** [Song.radioKind] of a station or an episode; older files do not have it. */
+    val radio: String? = null,
 ) {
+    /** Apple's id of the station or episode this is, or null for a song. */
+    val stationId: String?
+        get() = com.music.bitchord.data.sources.SourceRegistry.parseTrackKey(id)?.second?.takeIf { it.startsWith("ra.") }
+
+    val radioKind: String?
+        get() = radio ?: stationId?.let { if (artist == STATION_LINE) RADIO_KIND_LIVE else RADIO_KIND_EPISODE }
+
     fun song() = Song(
         videoId = id,
         title = title,
@@ -672,6 +694,7 @@ data class TrackEntry(
         artistId = artistId,
         albumId = albumId,
         albumName = album,
+        radioKind = radioKind,
     )
 
     fun absorb(other: TrackEntry) {

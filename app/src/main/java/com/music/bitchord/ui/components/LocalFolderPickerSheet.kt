@@ -78,6 +78,8 @@ fun LocalFolderPickerSheet(
     onDone: (paths: Set<String>, onOffer: Set<String>) -> Unit,
     onRescan: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Set while the app may not read the music on this phone: the button asks for that instead. */
+    onAllow: (() -> Unit)? = null,
 ) {
     // Everything is ticked to begin with: unticking the few that are not music
     // is less work than finding the many that are.
@@ -158,14 +160,16 @@ fun LocalFolderPickerSheet(
         }
         Spacer(Modifier.height(12.dp))
         Button(
-            onClick = { onDone(selected, all.mapTo(HashSet()) { it.path }) },
-            enabled = selected.isNotEmpty(),
+            onClick = { onAllow?.invoke() ?: onDone(selected, all.mapTo(HashSet()) { it.path }) },
+            enabled = onAllow != null || selected.isNotEmpty(),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 22.dp),
         ) {
             Text(
-                if (selected.isEmpty()) {
+                if (onAllow != null) {
+                    com.music.bitchord.ui.uiText("Allow access")
+                } else if (selected.isEmpty()) {
                     stringResource(R.string.local_choose_folders)
                 } else {
                     pluralStringResource(R.plurals.local_show_folders, selected.size, selected.size)

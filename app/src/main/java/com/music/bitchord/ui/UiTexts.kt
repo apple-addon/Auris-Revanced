@@ -188,4 +188,5 @@ internal val UI_TEXTS: Map<String, Int> = hashMapOf(
     // Labels of `AnimatedArtwork`, which lives in the shared screens.
     "Like Apple" to R.string.ui_like_apple,
     "When opened" to R.string.ui_when_opened,
+    "Allow access" to R.string.ui_allow_access,
 )

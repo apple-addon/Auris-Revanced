@@ -1992,4 +1992,5 @@
     <string name="ui_do_you_use_these_too">Do you use these too?</string>
     <string name="ui_like_apple">Like Apple</string>
     <string name="ui_when_opened">When opened</string>
+    <string name="ui_allow_access">Allow access</string>
 </resources>

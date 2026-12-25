@@ -5161,7 +5161,10 @@ private fun BitChordApp(
                             val nothingThere = detail != null && detail.title.isBlank() && detail.songs is UiState.Error
                             com.music.bitchord.ui.components.TopBarSlot(
                                 ofPages && detail != null && !isLocalDetail && detail.type != BrowseType.ARTIST &&
-                                    !appleNonSongCategory && !appleEditorialPage && !nothingThere,
+                                    !appleNonSongCategory && !appleEditorialPage && !nothingThere &&
+                                    // Charts, Apple TV+ and other pages of shelves have no songs to sort.
+                                    (detail.songs as? UiState.Success)?.data?.isEmpty() != true &&
+                                    !detail.browseId.startsWith("apple:charts"),
                             ) {
                                 // The menu itself is [FrostedSortMenu], composed
                                 // with the app's other frosted overlays further
@@ -5881,7 +5884,31 @@ private fun RootPage(
             currentSong = player.song,
             isPlaying = player.isPlaying,
             onSongClick = { songs, index ->
-                pageActions.playFrom(songs, index, QueueSource(historyLabel, PlaybackSourceType.HISTORY))
+                val tapped = songs[index]
+                val source = QueueSource(historyLabel, PlaybackSourceType.HISTORY)
+                val stationId = com.music.bitchord.data.sources.SourceRegistry.parseTrackKey(tapped.videoId)?.second
+                if (tapped.radioKind != null && stationId != null) {
+                    // A station is tuned afresh: its row keeps no stream.
+                    pageScope.launch {
+                        val station = com.music.bitchord.data.model.RadioStation(
+                            id = stationId,
+                            name = tapped.title,
+                            subtitle = tapped.artist,
+                            artworkUrl = tapped.thumbnailUrl,
+                            isLive = tapped.radioKind == com.music.bitchord.data.model.RADIO_KIND_LIVE,
+                        )
+                        val tuned = viewModel.appleStationQueue(station)
+                        if (tuned.isEmpty()) {
+                            Toast.makeText(context, R.string.apple_radio_unplayable, Toast.LENGTH_SHORT).show()
+                        } else {
+                            pageActions.playFrom(tuned, 0, source)
+                        }
+                    }
+                } else {
+                    // Behind a song come the songs: a station in the queue would never end.
+                    val row = songs.filter { it.radioKind == null }
+                    pageActions.playFrom(row, row.indexOf(tapped), source)
+                }
             },
             onSongLongPress = pageActions.openSongMenu,
             onSongSwipe = pageActions.onSongSwipe,
@@ -6347,13 +6374,7 @@ private fun RootPage(
                 contentPadding = listPadding,
                 currentSong = player.song,
                 isPlaying = player.isPlaying,
-                genres = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
-                    com.music.bitchord.ui.screens.GenreTile(
-                        name = it.name,
-                        artworkUrl = it.artworkURL,
-                        id = it.id,
-                    )
-                },
+                genres = viewModel.appleChartGenres.collectAsStateWithLifecycle().value,
                 selectedGenre = chartGenre.takeIf { it.isNotBlank() },
                 onGenreClick = { genre -> viewModel.openAppleCharts(genre.id) },
                 onSongClick = { songs, index ->
@@ -7951,9 +7972,13 @@ private fun RootOverlays(
     }
     if (sheets.addingLocalFolders) {
         var permissionTick by remember { mutableIntStateOf(0) }
+        var refused by remember { mutableStateOf(false) }
         val askPermission = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission(),
-        ) { granted -> if (granted) permissionTick++ }
+        ) { granted ->
+            refused = !granted
+            if (granted) permissionTick++
+        }
         var musicFolders by remember { mutableStateOf<List<LocalMediaRepository.MusicFolder>?>(null) }
         var pickerMessage by remember { mutableStateOf<String?>(null) }
         var rescan by remember { mutableIntStateOf(0) }
@@ -7976,6 +8001,13 @@ private fun RootOverlays(
             musicFolders = LocalMediaRepository.musicFolders(LocalMediaRepository.getAllLocalMusic(context))
             com.music.bitchord.data.LocalFolderPlaylists.markOffered()
         }
+        // Back from the app's own page in the phone's settings, with the access given there.
+        val pickerLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(pickerLifecycle) {
+            pickerLifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                if (pickerMessage != null && LocalMediaRepository.hasStoragePermission(context)) permissionTick++
+            }
+        }
         GlassPopup(
             onDismissRequest = { sheets.addingLocalFolders = false },
         ) {
@@ -7996,6 +8028,22 @@ private fun RootOverlays(
                     sheets.addingLocalFolders = false
                 },
                 onRescan = { rescan++ },
+                onAllow = if (pickerMessage == null) null else {
+                    {
+                        // Refused once, Android may not ask again: its own page
+                        // for the app is then the only place that can allow it.
+                        if (refused && !LocalMediaRepository.hasStoragePermission(context)) {
+                            context.startActivity(
+                                Intent(
+                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null),
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        } else {
+                            rescan++
+                        }
+                    }
+                },
             )
         }
     }

@@ -482,6 +482,10 @@ object AppleCatalogue {
             keepAs = chartsName(types, genre, chart, limit),
         )
 
+    /** The genres [charts] can be asked for in the listener's country. */
+    suspend fun chartGenres(baseUrl: String): Result<List<AppleGenre>> =
+        get(baseUrl, listOf("charts", "genres"), emptyMap(), AppleGenreList.serializer()).map { it.genres }
+
     private fun chartsName(types: String, genre: String, chart: String, limit: Int): String? =
         keptPageName("charts", "$types-$genre-$chart-$limit")
 

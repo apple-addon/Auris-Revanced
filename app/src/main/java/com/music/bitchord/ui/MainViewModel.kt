@@ -606,8 +606,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             requestId = applePageRequests.incrementAndGet(),
             appleCatalogue = true,
         )
-        loadAppleGenres()
+        loadAppleChartGenres()
         loadAppleCharts(genre)
+    }
+
+    /**
+     * The genres Apple keeps charts for, by the numbers its charts know them
+     * under. The chips used to be the Search page's tiles, "Replay 2026" and
+     * "Apple Music Radio" among them, and every one of them opened an error.
+     */
+    val appleChartGenres: StateFlow<List<com.music.bitchord.ui.screens.GenreTile>> get() = _appleChartGenres
+    private val _appleChartGenres = MutableStateFlow<List<com.music.bitchord.ui.screens.GenreTile>>(emptyList())
+
+    private fun loadAppleChartGenres() {
+        if (_appleChartGenres.value.isNotEmpty()) return
+        viewModelScope.launch {
+            val handle = com.music.bitchord.data.apple.AppleSources.handle() ?: return@launch
+            com.music.bitchord.data.apple.AppleCatalogue.chartGenres(handle.baseUrl).onSuccess { genres ->
+                _appleChartGenres.value = genres.map {
+                    com.music.bitchord.ui.screens.GenreTile(name = it.name, artworkUrl = it.artworkURL, id = it.id)
+                }
+            }
+        }
     }
 
     /**
