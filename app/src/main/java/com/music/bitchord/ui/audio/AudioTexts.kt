@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.audio
 
+import com.music.bitchord.ui.inOrder
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
@@ -17,11 +18,13 @@ import com.music.bitchord.R
 @Composable
 internal fun audioText(english: String, vararg values: Any): String {
     val id = AUDIO_TEXTS[english]
-    return when {
+    val text = when {
         id == null -> if (values.isEmpty()) english else english.format(*values)
         values.isEmpty() -> stringResource(id)
         else -> stringResource(id, *values)
     }
+    // "44.1 kHz" and "-6.0 dB" stay as they are in an Urdu line too.
+    return text.inOrder()
 }
 
 /** [audioText] for the places that are not drawing: toasts, share titles. */

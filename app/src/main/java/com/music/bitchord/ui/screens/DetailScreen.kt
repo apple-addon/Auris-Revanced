@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.platform.LocalContext
+import com.music.bitchord.ui.durationText
+import androidx.compose.ui.draw.alpha
 import com.music.bitchord.ui.appText
 import androidx.compose.ui.platform.LocalConfiguration
 import com.music.bitchord.ui.uiText
@@ -2847,7 +2850,7 @@ private fun AppleReleaseHeader(
             if (songs.isNotEmpty() || page.appleCatalogue) {
                 Spacer(Modifier.height(12.dp))
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().restingWhen(page.songs is UiState.Error),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -3113,16 +3116,7 @@ private fun AppleCollectionFooter(page: DetailPage, songs: List<Song>) {
 }
 
 @Composable
-private fun appleDuration(ms: Long): String {
-    val total = (ms / 1000L).coerceAtLeast(0L)
-    val hours = total / 3600L
-    val minutes = (total % 3600L) / 60L
-    return if (hours > 0) {
-        stringResource(R.string.duration_hours_minutes, hours.toInt(), minutes.toInt())
-    } else {
-        stringResource(R.string.minutes_short, minutes.toInt())
-    }
-}
+private fun appleDuration(ms: Long): String = durationText(LocalContext.current, (ms.coerceAtLeast(0L) / 60_000L).toInt())
 
 /**
  * The audio badges on one centred row, each with its own logo (the Dolby
@@ -4092,6 +4086,10 @@ private fun PageBackground(
         }
     }
 }
+
+/** Buttons of a page whose songs could not be read: there is nothing they could do. */
+private fun Modifier.restingWhen(failed: Boolean): Modifier =
+    if (!failed) this else alpha(0.3f).clearAndSetSemantics {}
 
 /**
  * Where the top of the artwork currently is.
@@ -5218,12 +5216,8 @@ private fun BrowseType.localizedLabel(): String? = when (this) {
  */
 @Composable
 private fun List<Song>.playtime(): String? {
-    val minutes = sumOf { it.durationMillis() } / 60_000
-    return when {
-        minutes <= 0 -> null
-        minutes < 60 -> stringResource(R.string.minutes_short, minutes.toInt())
-        else -> stringResource(R.string.duration_hours_minutes, (minutes / 60).toInt(), (minutes % 60).toInt())
-    }
+    val minutes = (sumOf { it.durationMillis() } / 60_000).toInt()
+    return if (minutes <= 0) null else durationText(LocalContext.current, minutes)
 }
 
 

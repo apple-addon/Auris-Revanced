@@ -391,77 +391,75 @@ internal fun LandscapeNowPlaying(
                 )
             },
             lyricsPane = {
-                ReadingDirection {
-                    LandscapeLyricsPane(
-                        hasLyrics = lyricsTranslation.displayedLyrics.isNotEmpty(),
-                        placeholder = if (lyricsUnavailable) {
-                            stringResource(Res.string.lyrics_not_available)
-                        } else {
-                            lyricsLoadingText
-                        },
-                        status = lyricsTranslation.status,
-                        onStatusClick = { overlays.lyricsProviders = true },
-                        picking = lyricPicker.picking,
-                        pickBar = {
-                            LyricsPickBar(
-                                shareEnabled = lyricPicker.picks.isNotEmpty() &&
-                                    !lyricPicker.overBudget,
-                                onCancel = lyricPicker.cancel,
-                                onShare = lyricPicker.share,
-                            )
-                        },
-                        romanizationToggle = {
-                            if (!lyrics.isNullOrEmpty()) {
-                                RomanizationToggleButton(
-                                    state = lyricsTranslation.romanizationState,
-                                    showingRomanization = lyricsTranslation.showingRomanization,
-                                    enabled = true,
-                                    onClick = lyricsTranslation.toggleRomanization,
-                                )
-                            }
-                        },
-                        translationToggle = {
-                            if (!lyrics.isNullOrEmpty()) {
-                                TranslationToggleButton(
-                                    state = lyricsTranslation.translationState,
-                                    showingTranslation = lyricsTranslation.showingTranslation,
-                                    enabled = true,
-                                    onClick = lyricsTranslation.toggleTranslation,
-                                )
-                            }
-                        },
-                    ) { panelModifier ->
-                        LyricsTranslationMotion(
-                            trigger = lyricsTranslation.transition,
-                            reduceMotion = lyricsTranslation.reduceMotion,
-                            modifier = panelModifier,
-                        ) { particleProgress ->
-                            // [controlsOpen] is a constant `true`: that flag
-                            // exists because the portrait player hides its
-                            // transport behind the lyrics and needs a tap to
-                            // bring it back. Here there is nothing hidden for
-                            // a tap to reveal, and leaving the reveal gesture
-                            // armed would only eat taps meant for the lines.
-                            LyricsPanel(
-                                lines = lyrics.orEmpty(),
-                                subLines = lyricsTranslation.subLines,
-                                trackKey = song.videoId,
-                                playhead = lyricsPlayhead,
-                                looking = !lyricsUnavailable,
-                                isPlaying = isPlaying && position.advancing,
-                                onSeekToLine = seekToLyric,
-                                controlsOpen = true,
-                                onRevealControls = {},
-                                onHideControls = {},
-                                translationProgress = particleProgress,
-                                canPick = lyricsShareEnabled,
-                                picking = lyricPicker.picking,
-                                picked = lyricPicker.picks,
-                                onPickLine = lyricPicker.pick,
-                                onTogglePick = lyricPicker.toggle,
-                                modifier = Modifier.fillMaxSize(),
+                LandscapeLyricsPane(
+                    hasLyrics = lyricsTranslation.displayedLyrics.isNotEmpty(),
+                    placeholder = if (lyricsUnavailable) {
+                        stringResource(Res.string.lyrics_not_available)
+                    } else {
+                        lyricsLoadingText
+                    },
+                    status = lyricsTranslation.status,
+                    onStatusClick = { overlays.lyricsProviders = true },
+                    picking = lyricPicker.picking,
+                    pickBar = {
+                        LyricsPickBar(
+                            shareEnabled = lyricPicker.picks.isNotEmpty() &&
+                                !lyricPicker.overBudget,
+                            onCancel = lyricPicker.cancel,
+                            onShare = lyricPicker.share,
+                        )
+                    },
+                    romanizationToggle = {
+                        if (!lyrics.isNullOrEmpty()) {
+                            RomanizationToggleButton(
+                                state = lyricsTranslation.romanizationState,
+                                showingRomanization = lyricsTranslation.showingRomanization,
+                                enabled = true,
+                                onClick = lyricsTranslation.toggleRomanization,
                             )
                         }
+                    },
+                    translationToggle = {
+                        if (!lyrics.isNullOrEmpty()) {
+                            TranslationToggleButton(
+                                state = lyricsTranslation.translationState,
+                                showingTranslation = lyricsTranslation.showingTranslation,
+                                enabled = true,
+                                onClick = lyricsTranslation.toggleTranslation,
+                            )
+                        }
+                    },
+                ) { panelModifier ->
+                    LyricsTranslationMotion(
+                        trigger = lyricsTranslation.transition,
+                        reduceMotion = lyricsTranslation.reduceMotion,
+                        modifier = panelModifier,
+                    ) { particleProgress ->
+                        // [controlsOpen] is a constant `true`: that flag
+                        // exists because the portrait player hides its
+                        // transport behind the lyrics and needs a tap to
+                        // bring it back. Here there is nothing hidden for
+                        // a tap to reveal, and leaving the reveal gesture
+                        // armed would only eat taps meant for the lines.
+                        LyricsPanel(
+                            lines = lyrics.orEmpty(),
+                            subLines = lyricsTranslation.subLines,
+                            trackKey = song.videoId,
+                            playhead = lyricsPlayhead,
+                            looking = !lyricsUnavailable,
+                            isPlaying = isPlaying && position.advancing,
+                            onSeekToLine = seekToLyric,
+                            controlsOpen = true,
+                            onRevealControls = {},
+                            onHideControls = {},
+                            translationProgress = particleProgress,
+                            canPick = lyricsShareEnabled,
+                            picking = lyricPicker.picking,
+                            picked = lyricPicker.picks,
+                            onPickLine = lyricPicker.pick,
+                            onTogglePick = lyricPicker.toggle,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                 }
             },

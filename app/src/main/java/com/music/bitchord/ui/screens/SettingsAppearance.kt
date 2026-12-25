@@ -146,6 +146,7 @@ internal fun AppearanceSettings(
                     valueRange = AppSettings.MIN_LIQUID_GLASS_INTENSITY..
                         AppSettings.MAX_LIQUID_GLASS_INTENSITY,
                     steps = 8,
+                    active = liquidGlass,
                 )
             }
         }

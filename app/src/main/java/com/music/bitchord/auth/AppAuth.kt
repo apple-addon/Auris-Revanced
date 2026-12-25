@@ -1,5 +1,7 @@
 package com.music.bitchord.auth
 
+import com.music.bitchord.R
+import com.music.bitchord.data.apple.AddonOffline
 import com.music.bitchord.ui.appText
 import android.content.Context
 import android.content.Intent
@@ -164,7 +166,7 @@ object AppAuth {
         }
         store.appLoginStartedAt = System.currentTimeMillis()
         runCatching { openWebTab(context, Uri.parse(url)) }
-            .onFailure { _error.value = it.message ?: appText("Could not open the sign-in page") }
+            .onFailure { _error.value = appText("Could not open the sign-in page") }
     }
 
     /** A page of ours, or of a payment, in a browser tab over the app. */
@@ -233,7 +235,7 @@ object AppAuth {
             _revision.value += 1
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            _error.value = e.message ?: appText("Sign in failed")
+            _error.value = AddonOffline.explain(appContext, e, R.string.ui_s_signin_failed)
         } finally {
             _busy.value = false
             _pendingLink.value = null
@@ -276,7 +278,7 @@ object AppAuth {
             _revision.value += 1
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            if (!quiet) _error.value = e.message ?: appText("Could not refresh your account")
+            if (!quiet) _error.value = AddonOffline.explain(appContext, e, R.string.ui_s_account_refresh_failed)
         }
     }
 

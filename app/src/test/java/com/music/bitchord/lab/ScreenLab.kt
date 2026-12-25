@@ -1,5 +1,6 @@
 package com.music.bitchord.lab
 
+import com.music.bitchord.ui.audiophile.AudiophileAudioPage
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.viewinterop.AndroidView
@@ -428,11 +429,12 @@ class ScreenLab {
         // The clock moves only when told to; otherwise an endless animation never lets a page finish.
         org.robolectric.shadows.ShadowChoreographer.setPaused(true)
         org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
-        val all = pages + SettingsCategory.entries.associate { "set_" + it.id to @Composable { Settings(it.id) } }
+        val sound = AudiophileAudioPage.entries.associate { "snd_" + it.name.lowercase() to @Composable { AudiophileAudioScreen(contentPadding = PaddingValues(top = 60.dp), initialPage = it, onExit = {}) } }
+        val all = pages + sound + SettingsCategory.entries.associate { "set_" + it.id to @Composable { Settings(it.id) } }
         for (look in looks) for ((name, page) in all) {
             if (only.isNotEmpty() && only.none { name == it || (it.endsWith("*") && name.startsWith(it.dropLast(1))) }) continue
             runCatching {
-                val upright = look.qualifiers.format(if (name in LONG || name.startsWith("set_")) "h1900dp" else "h850dp")
+                val upright = look.qualifiers.format(if (name in LONG || name.startsWith("set_") || name.startsWith("snd_")) "h1900dp" else "h850dp")
                 RuntimeEnvironment.setQualifiers(
                     if (name.endsWith("_land")) upright.replace(Regex("w\\d+dp-h\\d+dp"), "w850dp-h400dp-land") else upright,
                 )

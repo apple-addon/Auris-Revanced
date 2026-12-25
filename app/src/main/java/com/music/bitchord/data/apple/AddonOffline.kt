@@ -22,6 +22,7 @@ internal object AddonOffline {
         is UnknownHostException -> reason(context) ?: context.getString(R.string.addon_offline)
         is IOException -> reason(context) ?: context.getString(R.string.addon_unreachable)
         is AddonDashboardException -> error.text?.let(context::getString) ?: error.message ?: context.getString(otherwise)
-        else -> error.message ?: context.getString(otherwise)
+        // Anything else is a program's own sentence, never one for a listener.
+        else -> context.getString(otherwise)
     }
 }

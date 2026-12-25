@@ -231,8 +231,8 @@
     <string name="cancel_all">سب منسوخ کریں</string>
     <string name="app_language">ایپ کی زبان</string>
     <string name="app_language_description">Appix میں استعمال ہونے والی زبان منتخب کریں۔</string>
-    <string name="english">انگریزی</string>
-    <string name="hindi">ہندی</string>
+    <string name="english">English</string>
+    <string name="hindi">हिन्दी</string>
     <string name="show_all">سب دکھائیں</string>
     <string name="switch_to_grid_view">گرڈ ویو پر جائیں</string>
     <string name="switch_to_list_view">فہرست ویو پر جائیں</string>
@@ -240,7 +240,7 @@
     <string name="on_wifi">Wi-Fi پر</string>
     <string name="on_mobile_data">موبائل ڈیٹا پر</string>
     <string name="in_use">استعمال میں</string>
-    <string name="blocking">رکاوٹ</string>
+    <string name="blocking">Wi-Fi کا انتظار</string>
     <string name="crossfade">کراس فیڈ</string>
     <string name="crossfade_automatic">خودکار</string>
     <string name="crossfade_manual">دستی</string>
@@ -534,7 +534,7 @@
     <string name="save_name">نام محفوظ کریں</string>
     <string name="save_order">محفوظ کریں</string>
     <string name="saved_to_downloads">ڈاؤن لوڈز میں محفوظ ہو گیا</string>
-    <string name="saved_to_youtube_music_account">آپ کے YouTube Music اکاؤنٹ میں محفوظ ہو گیا</string>
+    <string name="saved_to_youtube_music_account">آپ کے YouTube Music اکاؤنٹ میں محفوظ ہوگی</string>
     <string name="search_this_folder">اس فولڈر میں تلاش کریں</string>
     <string name="search_this_list">اس فہرست میں تلاش کریں</string>
     <string name="second_button">دوسرا بٹن</string>
@@ -672,7 +672,7 @@
     <string name="artist">فنکار</string>
     <string name="webdav">WebDAV</string>
     <string name="webdav_subtitle">آپ کے سرور پر موسیقی</string>
-    <string name="webdav_not_configured">ذرائع میں سرور منسلک کریں</string>
+    <string name="webdav_not_configured">سرور جوڑنے کے لیے ٹیپ کریں</string>
     <string name="webdav_empty">WebDAV سرور پر کوئی آڈیو فائل نہیں ملی۔ ترتیبات میں URL چیک کریں۔</string>
     <string name="webdav_description">Appix کو WebDAV موسیقی فولڈر کی طرف لے جائیں — آپ کی Nextcloud Music ڈائریکٹری یا WebDAV چلانے والا کوئی بھی سرور۔</string>
     <string name="webdav_server_url_hint">https://cloud.example.com/remote.php/dav/files/user/Music</string>
@@ -688,7 +688,7 @@
     <string name="webdav_upload_summary">%1$d اپ لوڈ · %2$d چھوڑے · %3$d ناکام</string>
     <string name="smb">SMB</string>
     <string name="smb_subtitle">فائل شیئر پر موسیقی</string>
-    <string name="smb_not_configured">ذرائع میں شیئر منسلک کریں</string>
+    <string name="smb_not_configured">شیئر کیا ہوا فولڈر جوڑنے کے لیے ٹیپ کریں</string>
     <string name="smb_empty">SMB شیئر پر کوئی آڈیو فائل نہیں ملی۔ ذرائع میں سرور چیک کریں۔</string>
     <string name="smb_description">Appix کو مشترکہ موسیقی فولڈر کی طرف لے جائیں — SMB چلانے والا NAS یا Windows شیئر۔</string>
     <string name="smb_server_hint">nas.local یا 192.168.1.10:4445</string>
@@ -851,7 +851,6 @@
     <string name="flow_started">Flow شروع ہو گیا</string>
     <string name="flow_locked_title">Flow 16 پسندیدہ گانوں پر کھلتا ہے</string>
     <string name="flow_locked_subtitle">اپنا نہ ختم ہونے والا مکس شروع کرنے کے لیے مزید %1$d پسند کریں</string>
-    <string name="flow_temp_playlist">Flow · عارضی</string>
     <string name="flow_growing">آپ کے سننے کے ساتھ بڑھ رہا ہے</string>
     <string name="flow_save">Flow محفوظ کریں</string>
     <string name="flow_saved">Flow پلے لسٹس میں محفوظ ہو گیا</string>
@@ -866,7 +865,6 @@
     <string name="flow_apply">لاگو کریں اور دوبارہ بنائیں</string>
     <string name="flow_save_title">Flow محفوظ کریں</string>
     <string name="flow_mix_title">اس مکس میں · %1$d</string>
-    <string name="flow_temp_meta">%1$d ٹریکس · عارضی</string>
     <string name="flow_new_mix">نیا مکس</string>
     <string name="flow_memory">یادداشت</string>
     <string name="flow_memory_subtitle">ہمیشہ کی پسند بمقابلہ جو آپ حال ہی میں سن رہے ہیں</string>
@@ -1009,7 +1007,7 @@
     <string name="sign_in_with_google">Google سے سائن ان کریں</string>
     <string name="sign_in_with_discord">Discord سے سائن ان کریں</string>
     <string name="apple_addon_dashboard">Apple ایڈ آن ڈیش بورڈ</string>
-    <string name="apple_addon_dashboard_summary">رکنیت، Apple Music لنک، مینی فیسٹ، بلنگ اور سلاٹس</string>
+    <string name="apple_addon_dashboard_summary">رکنیت، Apple Music لنک اور بلنگ</string>
     <string name="offline_page_message">انٹرنیٹ کنکشن نہیں ہے - آف لائن موڈ آن ہے</string>
     <string name="offline_page_turn_off">آف لائن موڈ بند کریں</string>
     <string name="offline_connect_first">آف لائن موڈ بند کرنے کے لیے انٹرنیٹ سے منسلک ہوں</string>
@@ -1034,11 +1032,11 @@
     <string name="addon_check_device">اپنا Apple ڈیوائس یا SMS دیکھیں۔</string>
     <string name="addon_linked_pending">Apple اکاؤنٹ جڑ گیا۔ مینی فیسٹ باقی ہے۔</string>
     <string name="addon_link_failed">لنک نہیں کھل سکا۔</string>
-    <string name="addon_manifest_copied">مینی فیسٹ URL کاپی ہو گیا۔</string>
+    <string name="addon_manifest_copied">آپ کا ایڈآن لنک کاپی ہو گیا۔</string>
     <string name="addon_refreshed">اکاؤنٹ تازہ ہو گیا۔</string>
     <string name="addon_refresh_failed">اکاؤنٹ تازہ نہیں ہو سکا۔</string>
-    <string name="addon_new_link_ready">آپ کا نیا مینی فیسٹ لنک تیار ہے۔</string>
-    <string name="addon_rotate_failed">نیا مینی فیسٹ لنک نہیں مل سکا۔</string>
+    <string name="addon_new_link_ready">آپ کا نیا ایڈآن لنک تیار ہے۔</string>
+    <string name="addon_rotate_failed">نیا ایڈآن لنک نہیں مل سکا۔</string>
     <string name="addon_activate_first">پہلے ایڈآن چالو کریں۔</string>
     <string name="addon_id_password_needed">Apple ID ای میل یا فون نمبر اور پاس ورڈ ضروری ہیں۔</string>
     <string name="addon_login_starting">Apple لاگ ان شروع ہو رہا ہے…</string>
@@ -1048,13 +1046,13 @@
     <string name="addon_code_sending">کوڈ Apple کو بھیجا جا رہا ہے…</string>
     <string name="addon_code_sent">کوڈ پہنچ گیا۔ Apple کا انتظار ہے…</string>
     <string name="addon_code_failed">کوڈ کی تصدیق نہیں ہو سکی۔</string>
-    <string name="addon_manifest_making">ایڈآن مینی فیسٹ بن رہا ہے…</string>
-    <string name="addon_manifest_made">مینی فیسٹ بن گیا۔</string>
-    <string name="addon_manifest_ready">ایڈآن مینی فیسٹ تیار ہے۔</string>
-    <string name="addon_manifest_failed">مینی فیسٹ نہیں بن سکا۔</string>
+    <string name="addon_manifest_making">آپ کا ایڈآن لنک بن رہا ہے…</string>
+    <string name="addon_manifest_made">آپ کا ایڈآن لنک بن گیا۔</string>
+    <string name="addon_manifest_ready">آپ کا ایڈآن لنک تیار ہے۔</string>
+    <string name="addon_manifest_failed">آپ کا ایڈآن لنک نہیں بن سکا۔</string>
     <string name="addon_sign_in_again">ڈیش بورڈ کھولنے کے لیے دوبارہ سائن ان کریں۔</string>
     <string name="addon_login_complete">Apple لاگ ان مکمل ہوا۔</string>
-    <string name="addon_new_link_title">نیا مینی فیسٹ لنک لیں؟</string>
+    <string name="addon_new_link_title">نیا ایڈآن لنک لیں؟</string>
     <string name="addon_new_link_text">آپ کا موجودہ لنک فوراً کام کرنا بند کر دے گا۔ Appix خود نئے لنک پر چلا جائے گا، لیکن جن دوسری ایپس میں آپ اسے استعمال کرتے ہیں وہاں اسے دوبارہ شامل کرنا ہوگا۔\n\nکیا آپ جاری رکھنا چاہتے ہیں؟</string>
     <string name="addon_yes">ہاں</string>
     <string name="addon_no">نہیں</string>
@@ -1085,9 +1083,8 @@
     <string name="addon_no_plan_yet">ابھی کوئی پلان نہیں۔</string>
     <string name="addon_renew">تجدید کریں</string>
     <string name="addon_see_plans">پلان دیکھیں</string>
-    <string name="addon_connected">Apple Music جڑا ہوا ہے۔ آپ کا مینی فیسٹ تیار ہے۔</string>
-    <string name="addon_link_and_make">Apple Music جوڑیں اور اپنا مینی فیسٹ بنائیں۔</string>
-    <string name="addon_slot_pending">سلاٹ باقی ہے</string>
+    <string name="addon_connected">Apple Music جڑا ہوا ہے۔ آپ کا ایڈآن لنک تیار ہے۔</string>
+    <string name="addon_link_and_make">اپنا ایڈآن لنک پانے کے لیے Apple Music جوڑیں۔</string>
     <string name="addon_linked">جڑا ہوا ہے</string>
     <string name="addon_not_linked">نہیں جڑا</string>
     <string name="addon_signed_in">سائن ان ہے</string>
@@ -1107,13 +1104,13 @@
     <string name="addon_id_help">کوئی بھی ای میل یا ملک کے کوڈ کے ساتھ بین الاقوامی نمبر۔</string>
     <string name="addon_password">Apple ID پاس ورڈ</string>
     <string name="addon_send_code">کوڈ بھیجیں</string>
-    <string name="addon_password_note">پاس ورڈ گمنام طور پر بھیجا جاتا ہے اور مٹا دیا جاتا ہے۔</string>
+    <string name="addon_password_note">آپ کا پاس ورڈ Apple کو جاتا ہے اور کبھی محفوظ نہیں ہوتا۔</string>
     <string name="addon_code_prompt">Apple نے تصدیق بھیجی ہے۔ اپنے ڈیوائس سے 6 ہندسوں کا کوڈ درج کریں۔</string>
     <string name="addon_code_label">6 ہندسوں کا Apple کوڈ</string>
     <string name="addon_code_enter">6 ہندسوں کا کوڈ درج کریں۔</string>
     <string name="addon_verify_code">کوڈ کی تصدیق کریں</string>
     <string name="addon_back">واپس</string>
-    <string name="addon_generate_now">Apple لاگ ان مکمل ہوا۔ اپنا ایڈآن مینی فیسٹ بنائیں۔</string>
+    <string name="addon_generate_now">Apple میں سائن ان ہو گیا۔ اب اپنا ایڈآن لنک لیں۔</string>
     <string name="addon_get_addon">ایڈآن حاصل کریں</string>
     <string name="addon_account">اکاؤنٹ</string>
     <string name="addon_account_text">شناخت اور پلان</string>
@@ -1121,12 +1118,11 @@
     <string name="addon_row_email">ای میل</string>
     <string name="addon_row_plan">پلان</string>
     <string name="addon_row_expires">ختم ہوگا</string>
-    <string name="addon_row_slot">سلاٹ</string>
     <string name="addon_pending">باقی</string>
     <string name="addon_row_apple">Apple جڑا ہوا ہے</string>
-    <string name="addon_manifest_url">مینی فیسٹ URL</string>
+    <string name="addon_manifest_url">آپ کا ایڈآن لنک</string>
     <string name="addon_copy">کاپی کریں</string>
-    <string name="addon_manifest_masked">مینی فیسٹ URL چھپا ہوا ہے۔ پورا URL لینے کے لیے کاپی کریں دبائیں۔ اسے پاس ورڈ کی طرح رکھیں۔</string>
+    <string name="addon_manifest_masked">لنک کا کچھ حصہ چھپا ہوا ہے۔ کاپی کرنے پر پورا لنک ملتا ہے۔ اسے پاس ورڈ کی طرح رکھیں۔</string>
     <string name="addon_faq">سوال جواب / حل</string>
     <string name="addon_offline">آپ آف لائن ہیں، انٹرنیٹ سے جڑیں۔</string>
     <string name="addon_offline_mode">آف لائن موڈ چالو ہے۔ اسے سیٹنگز میں بند کریں۔</string>
@@ -1943,8 +1939,6 @@
     <string name="preset_light">ہلکا</string>
     <string name="preset_balanced">متوازن</string>
     <string name="preset_full">مکمل</string>
-    <string name="duration_hours_minutes">%1$d گھنٹے %2$d منٹ</string>
-    <string name="duration_hours">%1$d گھنٹے</string>
     <string name="downloads_running">ڈاؤن لوڈ ہو رہا ہے</string>
     <string name="downloads_more_waiting">مزید %1$d باقی</string>
     <string name="downloads_starting">شروع ہو رہا ہے</string>
@@ -2028,4 +2022,10 @@
     <string name="ui_s_lyr_pax">Apple Music کے اوقات، لفظ بہ لفظ</string>
     <string name="ui_s_lyr_lib">صرف پوری سطریں، اور ہمیشہ دستیاب</string>
     <string name="saved_to_apple_library">آپ کی Apple Music لائبریری میں محفوظ ہوگی</string>
+    <string name="hour_of_day">%1$s %2$d بجے</string>
+    <string name="preset_custom">اپنا</string>
+    <plurals name="hours_short">
+        <item quantity="one">%1$d گھنٹہ</item>
+        <item quantity="other">%1$d گھنٹے</item>
+    </plurals>
 </resources>

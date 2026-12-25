@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.replay
 
+import com.music.bitchord.ui.durationText
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -264,9 +265,7 @@ enum class ReplayStoryPage {
 fun formatListening(context: Context, ms: Long): String {
     val minutes = ms / 60_000
     return when {
-        minutes < 60 -> context.getString(R.string.minutes_short, minutes)
-        minutes < 1_440 && minutes % 60 == 0L -> context.getString(R.string.duration_hours, minutes / 60)
-        minutes < 1_440 -> context.getString(R.string.duration_hours_minutes, minutes / 60, minutes % 60)
+        minutes < 1_440 -> durationText(context, minutes.toInt())
         else -> context.getString(R.string.minutes_grouped_short, grouped(minutes))
     }
 }
@@ -277,11 +276,19 @@ fun formatMinutes(ms: Long): String = grouped(ms / 60_000)
 fun grouped(value: Long): String = String.format(Locale.US, "%,d", value)
 
 /** "3 pm", "midnight" — an hour of the day said the way anyone would say it. */
-fun formatHour(context: Context, hour: Int): String = when (hour) {
-    0 -> context.getString(R.string.midnight)
-    12 -> context.getString(R.string.midday)
-    in 1..11 -> context.getString(R.string.hour_am, hour)
-    else -> context.getString(R.string.hour_pm, hour - 12)
+fun formatHour(context: Context, hour: Int): String {
+    val locale = context.resources.configuration.locales[0]
+    return when {
+        hour == 0 -> context.getString(R.string.midnight)
+        hour == 12 -> context.getString(R.string.midday)
+        // "evening, 6 o'clock": Android knows which part of the day an hour is in.
+        locale.language != "en" -> {
+            val at = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, hour) }.time
+            context.getString(R.string.hour_of_day, android.icu.text.SimpleDateFormat("BBBB", locale).format(at), (hour + 11) % 12 + 1)
+        }
+        hour < 12 -> context.getString(R.string.hour_am, hour)
+        else -> context.getString(R.string.hour_pm, hour - 12)
+    }
 }
 
 /** `2026-08-14` as "14 August". */

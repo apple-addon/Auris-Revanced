@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.res.pluralStringResource
 import com.music.bitchord.ui.uiText
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -161,6 +162,7 @@ fun FlowScreen(
     ) {
         item(key = "flow:hero") {
             FlowHero(
+                open = status.unlocked || songs.isNotEmpty(),
                 mood = draftMood,
                 trackCount = songs.size,
                 isSaved = isSaved,
@@ -300,6 +302,7 @@ private const val FLOW_GENRES_COLLAPSED = 10
  */
 @Composable
 private fun FlowHero(
+    open: Boolean,
     mood: FlowMood,
     trackCount: Int,
     isSaved: Boolean,
@@ -383,8 +386,8 @@ private fun FlowHero(
             AnimatedContent(
                 targetState = when {
                     isSaved -> stringResource(R.string.saved)
-                    trackCount > 0 -> stringResource(R.string.flow_temp_meta, trackCount)
-                    else -> stringResource(R.string.flow_temp_playlist)
+                    trackCount > 0 -> pluralStringResource(R.plurals.song_count_plural, trackCount, trackCount)
+                    else -> ""
                 },
                 transitionSpec = {
                     (fadeIn(animationSpec = androidx.compose.animation.core.tween(180)) +
@@ -415,73 +418,76 @@ private fun FlowHero(
                 )
             }
         }
-        Spacer(Modifier.height(14.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val press = remember { MutableInteractionSource() }
-            val pressed by press.collectIsPressedAsState()
-            val scale by animateFloatAsState(
-                targetValue = if (pressed) 0.96f else 1f,
-                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                label = "flow-play-press",
-            )
-            Button(
-                onClick = onPlay,
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
-                interactionSource = press,
-                modifier = Modifier
-                    .weight(1f)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                    },
+        // Nothing to play yet: the card below says what opens it.
+        if (open) {
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    stringResource(R.string.play),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                val press = remember { MutableInteractionSource() }
+                val pressed by press.collectIsPressedAsState()
+                val scale by animateFloatAsState(
+                    targetValue = if (pressed) 0.96f else 1f,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "flow-play-press",
                 )
-            }
-            FlowGlassCircle(
-                icon = Icons.Rounded.Shuffle,
-                description = stringResource(R.string.shuffle),
-                onClick = onShuffle,
-            )
-            FlowGlassCircle(
-                icon = if (currentLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                description = stringResource(R.string.like),
-                onClick = onToggleLike,
-                filled = currentLiked,
-            )
-            Box(contentAlignment = Alignment.TopEnd) {
-                FlowGlassCircle(
-                    icon = Icons.Rounded.Tune,
-                    description = stringResource(R.string.flow_tuner),
-                    onClick = onTune,
-                    selected = tunerOpen,
-                )
-                if (tunerDirty) {
-                    Box(
-                        Modifier
-                            .padding(top = 2.dp, end = 2.dp)
-                            .size(9.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
-                            .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape),
+                Button(
+                    onClick = onPlay,
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
+                    interactionSource = press,
+                    modifier = Modifier
+                        .weight(1f)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        },
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(R.string.play),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                     )
+                }
+                FlowGlassCircle(
+                    icon = Icons.Rounded.Shuffle,
+                    description = stringResource(R.string.shuffle),
+                    onClick = onShuffle,
+                )
+                FlowGlassCircle(
+                    icon = if (currentLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    description = stringResource(R.string.like),
+                    onClick = onToggleLike,
+                    filled = currentLiked,
+                )
+                Box(contentAlignment = Alignment.TopEnd) {
+                    FlowGlassCircle(
+                        icon = Icons.Rounded.Tune,
+                        description = stringResource(R.string.flow_tuner),
+                        onClick = onTune,
+                        selected = tunerOpen,
+                    )
+                    if (tunerDirty) {
+                        Box(
+                            Modifier
+                                .padding(top = 2.dp, end = 2.dp)
+                                .size(9.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                                .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape),
+                        )
+                    }
                 }
             }
         }
-        if (!isSaved) {
+        if (open && !isSaved) {
             Spacer(Modifier.height(10.dp))
             TextButton(onClick = onSave, modifier = Modifier.padding(horizontal = PAGE_GUTTER - 12.dp)) {
                 Text(

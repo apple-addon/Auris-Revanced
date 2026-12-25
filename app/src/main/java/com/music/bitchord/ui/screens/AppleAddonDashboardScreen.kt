@@ -946,11 +946,6 @@ private fun ActiveAddonCard(
             }
             Spacer(Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                // The place on the server is in the Account card below, for
-                // support; here it only matters while there is none yet.
-                if (state.slot == null && !state.appleLinked) {
-                    Pill(text = stringResource(R.string.addon_slot_pending), kind = "cyan")
-                }
                 Pill(
                     text = if (state.appleLinked) stringResource(R.string.addon_linked) else stringResource(R.string.addon_not_linked),
                     kind = if (state.appleLinked) "on" else "off",
@@ -1156,13 +1151,6 @@ private fun AccountDetailsCard(state: AddonDashboardState) {
         )
         DetailRow(stringResource(R.string.addon_row_plan), state.plan.ifBlank { "—" })
         DetailRow(stringResource(R.string.addon_row_expires), state.expiryText.ifBlank { "—" })
-        DetailRow(
-            stringResource(R.string.addon_row_slot),
-            state.slot?.let { slot ->
-                slot.label.ifBlank { "#${(slot.index + 1).toString().padStart(2, '0')}" }
-            } ?: stringResource(R.string.addon_pending),
-            mono = true,
-        )
         DetailRow(stringResource(R.string.addon_row_apple), if (state.appleLinked) stringResource(R.string.addon_word_yes) else stringResource(R.string.addon_word_no))
     }
 }

@@ -3318,23 +3318,21 @@ fun NowPlayingScreen(
                     (panels.queueDragging || (panels.queueOpen && collapse.queueShowing && collapse.done))
                 val panelFades = rememberPanelFades(lyricsPanelVisible, queuePanelVisible)
                 if (lyricsPanelVisible || playerPrewarmStage >= 2) {
-                    ReadingDirection {
-                        PortraitLyricsPane(
-                            visible = lyricsPanelVisible,
-                            fade = panelFades.lyrics,
-                            panels = panels,
-                            lyrics = lyrics,
-                            lyricsTranslation = lyricsTranslation,
-                            song = song,
-                            lyricsPlayhead = lyricsPlayhead,
-                            lyricsUnavailable = lyricsUnavailable,
-                            isPlaying = isPlaying,
-                            position = position,
-                            onSeekToLine = seekToLyric,
-                            canPick = lyricsShareEnabled,
-                            lyricPicker = lyricPicker,
-                        )
-                    }
+                    PortraitLyricsPane(
+                        visible = lyricsPanelVisible,
+                        fade = panelFades.lyrics,
+                        panels = panels,
+                        lyrics = lyrics,
+                        lyricsTranslation = lyricsTranslation,
+                        song = song,
+                        lyricsPlayhead = lyricsPlayhead,
+                        lyricsUnavailable = lyricsUnavailable,
+                        isPlaying = isPlaying,
+                        position = position,
+                        onSeekToLine = seekToLyric,
+                        canPick = lyricsShareEnabled,
+                        lyricPicker = lyricPicker,
+                    )
                 }
 
                 if (queuePanelVisible || playerPrewarmStage >= 3) {

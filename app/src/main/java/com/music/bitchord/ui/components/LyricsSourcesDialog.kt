@@ -386,7 +386,7 @@ private fun ReorderableSourceList(
 
     Column(
         modifier = Modifier
-            .heightIn(max = SOURCES_MAX_HEIGHT)
+            .heightIn(max = SOURCES_MAX_HEIGHT * LocalDensity.current.fontScale.coerceIn(1f, 1.4f))
             // Measured outside [verticalScroll] on purpose: inside it, this
             // would report the full, unclipped height of every row stacked up
             // rather than the capped card height, since verticalScroll gives

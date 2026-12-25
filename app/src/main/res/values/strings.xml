@@ -236,7 +236,7 @@
     <string name="app_language">App language</string>
     <string name="app_language_description">Choose the language used by Appix.</string>
     <string name="english">English</string>
-    <string name="hindi">Hindi</string>
+    <string name="hindi">हिन्दी</string>
     <string name="show_all">Show all</string>
     <string name="switch_to_grid_view">Switch to grid view</string>
     <string name="switch_to_list_view">Switch to list view</string>
@@ -244,7 +244,7 @@
     <string name="on_wifi">On Wi-Fi</string>
     <string name="on_mobile_data">On mobile data</string>
     <string name="in_use">In use</string>
-    <string name="blocking">Blocking</string>
+    <string name="blocking">Waiting for Wi-Fi</string>
     <string name="crossfade">Crossfade</string>
     <string name="crossfade_automatic">Automatic</string>
     <string name="crossfade_manual">Manual</string>
@@ -679,7 +679,7 @@
     <string name="artist">artist</string>
     <string name="webdav">WebDAV</string>
     <string name="webdav_subtitle">Music on your server</string>
-    <string name="webdav_not_configured">Connect a server under Sources</string>
+    <string name="webdav_not_configured">Tap to connect a server</string>
     <string name="webdav_empty">No audio files found on the WebDAV server. Check the URL in Settings.</string>
     <string name="webdav_description">Point Appix at a WebDAV music folder — your Nextcloud Music directory or any server speaking WebDAV.</string>
     <string name="webdav_server_url_hint">https://cloud.example.com/remote.php/dav/files/user/Music</string>
@@ -695,7 +695,7 @@
     <string name="webdav_upload_summary">%1$d uploaded · %2$d skipped · %3$d failed</string>
     <string name="smb">SMB</string>
     <string name="smb_subtitle">Music on a file share</string>
-    <string name="smb_not_configured">Connect a share under Sources</string>
+    <string name="smb_not_configured">Tap to connect a shared folder</string>
     <string name="smb_empty">No audio files found on the SMB share. Check the server in Sources.</string>
     <string name="smb_description">Point Appix at a shared music folder — a NAS or Windows share speaking SMB.</string>
     <string name="smb_server_hint">nas.local or 192.168.1.10:4445</string>
@@ -829,7 +829,7 @@
     <string name="listen_together_top_bar_fallback">Fallback · %1$s</string>
 
 
-    <string name="urdu">Urdu</string>
+    <string name="urdu">اردو</string>
 
 
     <string name="export_compatible_downloads">Export compatible downloads</string>
@@ -931,7 +931,6 @@
     <string name="flow_started">Flow started</string>
     <string name="flow_locked_title">Flow unlocks at 16 favourites</string>
     <string name="flow_locked_subtitle">Like %1$d more to start your endless mix</string>
-    <string name="flow_temp_playlist">Flow · temporary</string>
     <string name="flow_growing">Growing as you listen</string>
     <string name="flow_save">Save Flow</string>
     <string name="flow_saved">Flow saved to playlists</string>
@@ -946,7 +945,6 @@
     <string name="flow_apply">Apply &amp; rebuild</string>
     <string name="flow_save_title">Save Flow</string>
     <string name="flow_mix_title">In this mix · %1$d</string>
-    <string name="flow_temp_meta">%1$d tracks · temporary</string>
     <string name="flow_new_mix">New mix</string>
     <string name="flow_memory">Memory</string>
     <string name="flow_memory_subtitle">All-time likes vs what you have been playing lately</string>
@@ -1096,7 +1094,7 @@
     <string name="sign_in_with_discord">Sign in with Discord</string>
     <string name="login_method">Login method</string>
     <string name="apple_addon_dashboard">Apple Addon Dashboard</string>
-    <string name="apple_addon_dashboard_summary">Membership, Apple Music link, manifest, billing and slots</string>
+    <string name="apple_addon_dashboard_summary">Membership, Apple Music link and billing</string>
     <string name="google" translatable="false">Google</string>
     <string name="offline_page_message">No internet connection - Offline mode enabled</string>
     <string name="offline_page_turn_off">Turn off offline mode</string>
@@ -1123,11 +1121,11 @@
     <string name="addon_check_device">Check your Apple device or SMS.</string>
     <string name="addon_linked_pending">Apple account linked. Manifest pending.</string>
     <string name="addon_link_failed">Could not open link.</string>
-    <string name="addon_manifest_copied">Manifest URL copied.</string>
+    <string name="addon_manifest_copied">Your addon link is copied.</string>
     <string name="addon_refreshed">Account refreshed.</string>
     <string name="addon_refresh_failed">Could not refresh account.</string>
-    <string name="addon_new_link_ready">Your new manifest link is ready.</string>
-    <string name="addon_rotate_failed">Could not get a new manifest link.</string>
+    <string name="addon_new_link_ready">Your new addon link is ready.</string>
+    <string name="addon_rotate_failed">Could not get a new addon link.</string>
     <string name="addon_activate_first">Activate the addon first.</string>
     <string name="addon_id_password_needed">Apple ID email or phone number and password are required.</string>
     <string name="addon_login_starting">Starting Apple login…</string>
@@ -1137,13 +1135,13 @@
     <string name="addon_code_sending">Sending code to Apple…</string>
     <string name="addon_code_sent">Code delivered. Waiting for Apple…</string>
     <string name="addon_code_failed">Code verification failed.</string>
-    <string name="addon_manifest_making">Generating addon manifest…</string>
-    <string name="addon_manifest_made">Manifest generated.</string>
-    <string name="addon_manifest_ready">Addon manifest ready.</string>
-    <string name="addon_manifest_failed">Manifest generation failed.</string>
+    <string name="addon_manifest_making">Making your addon link…</string>
+    <string name="addon_manifest_made">Your addon link is made.</string>
+    <string name="addon_manifest_ready">Your addon link is ready.</string>
+    <string name="addon_manifest_failed">Your addon link could not be made.</string>
     <string name="addon_sign_in_again">Sign in again to open the dashboard.</string>
     <string name="addon_login_complete">Apple login complete.</string>
-    <string name="addon_new_link_title">Get a new manifest link?</string>
+    <string name="addon_new_link_title">Get a new addon link?</string>
     <string name="addon_new_link_text">Your current link will stop working right away. Appix will switch to the new link by itself, but you\'ll need to add it again in any other app where you use it.\n\nDo you want to continue?</string>
     <string name="addon_yes">Yes</string>
     <string name="addon_no">No</string>
@@ -1174,9 +1172,8 @@
     <string name="addon_no_plan_yet">No plan yet.</string>
     <string name="addon_renew">Renew</string>
     <string name="addon_see_plans">See plans</string>
-    <string name="addon_connected">Apple Music is connected. Your manifest is ready.</string>
-    <string name="addon_link_and_make">Link Apple Music and generate your manifest.</string>
-    <string name="addon_slot_pending">slot pending</string>
+    <string name="addon_connected">Apple Music is connected. Your addon link is ready.</string>
+    <string name="addon_link_and_make">Link Apple Music to get your addon link.</string>
     <string name="addon_linked">linked</string>
     <string name="addon_not_linked">not linked</string>
     <string name="addon_signed_in">signed in</string>
@@ -1196,13 +1193,13 @@
     <string name="addon_id_help">Any email domain or international number with country code.</string>
     <string name="addon_password">Apple ID password</string>
     <string name="addon_send_code">Send code</string>
-    <string name="addon_password_note">Password is passed anonymously and wiped.</string>
+    <string name="addon_password_note">Your password goes to Apple and is never saved.</string>
     <string name="addon_code_prompt">Apple sent a verification prompt. Enter the 6-digit code from your device.</string>
     <string name="addon_code_label">6-digit Apple code</string>
     <string name="addon_code_enter">Enter the 6-digit code.</string>
     <string name="addon_verify_code">Verify code</string>
     <string name="addon_back">Back</string>
-    <string name="addon_generate_now">Apple login complete. Generate your addon manifest.</string>
+    <string name="addon_generate_now">Signed in to Apple. Now get your addon link.</string>
     <string name="addon_get_addon">Get addon</string>
     <string name="addon_account">Account</string>
     <string name="addon_account_text">Identity and plan</string>
@@ -1210,12 +1207,11 @@
     <string name="addon_row_email">Email</string>
     <string name="addon_row_plan">Plan</string>
     <string name="addon_row_expires">Expires</string>
-    <string name="addon_row_slot">Slot</string>
     <string name="addon_pending">pending</string>
     <string name="addon_row_apple">Apple linked</string>
-    <string name="addon_manifest_url">MANIFEST URL</string>
+    <string name="addon_manifest_url">YOUR ADDON LINK</string>
     <string name="addon_copy">Copy</string>
-    <string name="addon_manifest_masked">Manifest URL is masked. Use Copy to copy the full URL. Treat it like a password.</string>
+    <string name="addon_manifest_masked">Part of the link is hidden. Copy takes the whole link. Treat it like a password.</string>
     <string name="addon_faq">FAQ / fixes</string>
     <string name="addon_offline">You are offline, connect to the internet.</string>
     <string name="addon_offline_mode">Offline mode is on. Turn it off in Settings.</string>
@@ -2032,8 +2028,6 @@
     <string name="preset_light">Light</string>
     <string name="preset_balanced">Balanced</string>
     <string name="preset_full">Full</string>
-    <string name="duration_hours_minutes">%1$d hr %2$d min</string>
-    <string name="duration_hours">%1$d hr</string>
     <string name="downloads_running">Downloading</string>
     <string name="downloads_more_waiting">%1$d more waiting</string>
     <string name="downloads_starting">Starting</string>
@@ -2117,4 +2111,10 @@
     <string name="ui_s_lyr_pax">Apple Music timings, word by word</string>
     <string name="ui_s_lyr_lib">Whole lines only, and always up</string>
     <string name="saved_to_apple_library">Saved to your Apple Music library</string>
+    <string name="hour_of_day">%1$s %2$d</string>
+    <string name="preset_custom">Custom</string>
+    <plurals name="hours_short">
+        <item quantity="one">%1$d hr</item>
+        <item quantity="other">%1$d hr</item>
+    </plurals>
 </resources>
