@@ -508,7 +508,7 @@
     <string name="lead_with_song_subtitle">Puts the title on the bold line instead of the artist</string>
     <string name="like">Favourite</string>
     <string name="listening_history">Listening history</string>
-    <string name="lyrics_sources_order">Sources are tried in this order. Drag to reorder them. The first source with lyrics wins unless syllable lyrics are prioritized.</string>
+    <string name="lyrics_sources_order">Sources are tried in this order. Drag to reorder them. The first source with lyrics wins unless syllable lyrics are prioritised.</string>
     <string name="addon_url_description">Paste the addon’s URL — either its root or its manifest.json. Appix reads what it can search and stream, then asks it for tracks over plain HTTP.</string>
     <string name="monthly_listeners">%1$s monthly listeners</string>
     <string name="name">Name</string>
@@ -525,7 +525,7 @@
     <string name="playlist_name">Playlist name</string>
     <string name="presence">Presence</string>
     <string name="preview">Preview</string>
-    <string name="prioritize_syllable_lyrics">Prioritize syllable lyrics</string>
+    <string name="prioritize_syllable_lyrics">Prioritise syllable lyrics</string>
     <string name="prioritize_syllable_lyrics_subtitle">Keep searching past a line-synced match for word-by-word lyrics</string>
     <string name="quality_hourly">%1$s\n%2$s</string>
     <string name="quality_per_track">%1$s\n%2$s per track</string>
@@ -929,7 +929,7 @@
     <string name="flow">Flow</string>
     <string name="flow_subtitle">Your personal soundtrack</string>
     <string name="flow_started">Flow started</string>
-    <string name="flow_locked_title">Flow unlocks at 16 favorites</string>
+    <string name="flow_locked_title">Flow unlocks at 16 favourites</string>
     <string name="flow_locked_subtitle">Like %1$d more to start your endless mix</string>
     <string name="flow_temp_playlist">Flow · temporary</string>
     <string name="flow_growing">Growing as you listen</string>
@@ -938,7 +938,7 @@
     <string name="flow_save_failed">Couldn\'t save Flow</string>
     <string name="flow_tuner">Flow Tuner</string>
     <string name="flow_discovery">Discovery</string>
-    <string name="flow_discovery_subtitle">More fresh finds vs favorites</string>
+    <string name="flow_discovery_subtitle">More fresh finds vs favourites</string>
     <string name="flow_genres">Genres in my Flow</string>
     <string name="flow_genres_more">Show %1$d more</string>
     <string name="flow_genres_fewer">Show fewer</string>
@@ -1205,7 +1205,7 @@
     <string name="addon_generate_now">Apple login complete. Generate your addon manifest.</string>
     <string name="addon_get_addon">Get addon</string>
     <string name="addon_account">Account</string>
-    <string name="addon_account_text">Identity, plan and wrapper</string>
+    <string name="addon_account_text">Identity and plan</string>
     <string name="addon_row_login">Login</string>
     <string name="addon_row_email">Email</string>
     <string name="addon_row_plan">Plan</string>
@@ -1281,7 +1281,7 @@
     <string name="sound_sample_rates_that_are_not_in">Sample rates that are not in the allowed list are resampled to the closest higher allowed rate</string>
     <string name="sound_perfect_bit_perfect_never_resamples_a">Perfect Bit Perfect never resamples: a track whose rate the DAC can\'t take is played by the system mixer instead</string>
     <string name="sound_base_rate_synchronous_scaling">Base-Rate Synchronous Scaling</string>
-    <string name="sound_prioritize_integer_multiples_of_the_source">Prioritize integer multiples of the source sample rate (44.1 kHz family to 88.2/176.4 kHz, 48 kHz family to 96/192 kHz)</string>
+    <string name="sound_prioritize_integer_multiples_of_the_source">Prioritise integer multiples of the source sample rate (44.1 kHz family to 88.2/176.4 kHz, 48 kHz family to 96/192 kHz)</string>
     <string name="sound_same_as_the_song_16_24">Same as the song (16, 24 or 32-bit PCM)</string>
     <string name="sound_32_bit_float_into_androids_mixer">32-bit float into Android\'s mixer</string>
     <string name="sound_playing_as">Playing as</string>
@@ -1292,7 +1292,7 @@
     <string name="sound_hardware_volume_is_used_when_supported">Hardware volume is used when supported; otherwise, software volume is used</string>
     <string name="sound_usb_dacs_typically_have_an_independent">USB DACs typically have an independent on-device volume control that Hardware Volume does not affect</string>
     <string name="sound_software_volume_is_not_applied_in">Software volume is not applied in Perfect Bit Perfect mode</string>
-    <string name="sound_synchronize_hardware_volume">Synchronize Hardware Volume</string>
+    <string name="sound_synchronize_hardware_volume">Synchronise Hardware Volume</string>
     <string name="sound_restores_the_previously_saved_volume_if">Restores the previously saved volume. If disabled, the device\'s current hardware volume is used, which is typically MAXIMUM</string>
     <string name="sound_enable_this_option_for_devices_that">Enable this option for devices that lack on-device volume controls or do not retain their volume setting. Disable it for devices with volume controls that preserve their level between connections</string>
     <string name="sound_applied_on_the_new_connection">Applied on the new connection</string>
@@ -2104,4 +2104,17 @@
     <string name="ui_s_conflict_dsp">Only one of them can work on the sound. Bit-perfect is turned off first, then %1$s is applied.</string>
     <string name="ui_s_conflict_ok_direct">Turn off DSP and enable</string>
     <string name="ui_s_conflict_ok_dsp">Turn off Bit-perfect</string>
+    <string name="ui_s_flow_love">Love</string>
+    <string name="ui_s_flow_workout">Workout</string>
+    <string name="ui_s_flow_chill">Chill</string>
+    <string name="ui_s_flow_sad">Sad</string>
+    <string name="ui_s_flow_focus">Focus</string>
+    <string name="ui_s_flow_party">Party</string>
+    <string name="ui_s_privacy_unlisted">Unlisted</string>
+    <string name="ui_s_privacy_public">Public</string>
+    <string name="ui_s_lyr_apple">Full lyrics from your own Apple Music account</string>
+    <string name="ui_s_lyr_red">Apple timings by recording, syllable by syllable</string>
+    <string name="ui_s_lyr_pax">Apple Music timings, word by word</string>
+    <string name="ui_s_lyr_lib">Whole lines only, and always up</string>
+    <string name="saved_to_apple_library">Saved to your Apple Music library</string>
 </resources>

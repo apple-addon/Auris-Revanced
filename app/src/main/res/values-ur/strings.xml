@@ -1116,7 +1116,7 @@
     <string name="addon_generate_now">Apple لاگ ان مکمل ہوا۔ اپنا ایڈآن مینی فیسٹ بنائیں۔</string>
     <string name="addon_get_addon">ایڈآن حاصل کریں</string>
     <string name="addon_account">اکاؤنٹ</string>
-    <string name="addon_account_text">شناخت، پلان اور ریپر</string>
+    <string name="addon_account_text">شناخت اور پلان</string>
     <string name="addon_row_login">لاگ ان</string>
     <string name="addon_row_email">ای میل</string>
     <string name="addon_row_plan">پلان</string>
@@ -2015,4 +2015,17 @@
     <string name="ui_s_conflict_dsp">آواز پر ان میں سے ایک ہی کام کر سکتا ہے۔ پہلے Bit-perfect بند ہوگا، پھر %1$s لاگو ہوگا۔</string>
     <string name="ui_s_conflict_ok_direct">DSP بند کر کے چالو کریں</string>
     <string name="ui_s_conflict_ok_dsp">Bit-perfect بند کریں</string>
+    <string name="ui_s_flow_love">محبت</string>
+    <string name="ui_s_flow_workout">ورزش</string>
+    <string name="ui_s_flow_chill">سکون</string>
+    <string name="ui_s_flow_sad">اداس</string>
+    <string name="ui_s_flow_focus">توجہ</string>
+    <string name="ui_s_flow_party">پارٹی</string>
+    <string name="ui_s_privacy_unlisted">صرف لنک سے</string>
+    <string name="ui_s_privacy_public">سب کے لیے</string>
+    <string name="ui_s_lyr_apple">آپ کے اپنے Apple Music اکاؤنٹ سے پورے بول</string>
+    <string name="ui_s_lyr_red">ہر ریکارڈنگ کے Apple اوقات، حرف بہ حرف</string>
+    <string name="ui_s_lyr_pax">Apple Music کے اوقات، لفظ بہ لفظ</string>
+    <string name="ui_s_lyr_lib">صرف پوری سطریں، اور ہمیشہ دستیاب</string>
+    <string name="saved_to_apple_library">آپ کی Apple Music لائبریری میں محفوظ ہوگی</string>
 </resources>

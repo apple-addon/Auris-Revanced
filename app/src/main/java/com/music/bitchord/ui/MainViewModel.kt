@@ -545,7 +545,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val handle = com.music.bitchord.data.apple.AppleSources.handle()
             if (handle == null) {
-                onResult(0, songs.size)
+                onResult(0, songs.size.coerceAtLeast(1))
                 return@launch
             }
             val created = com.music.bitchord.data.apple.AppleCatalogue
@@ -553,7 +553,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .getOrNull()
             val playlistId = created?.id
             if (created?.ok != true || playlistId.isNullOrBlank()) {
-                onResult(0, songs.size)
+                onResult(0, songs.size.coerceAtLeast(1))
                 return@launch
             }
             val ids = songs.mapNotNull { song ->

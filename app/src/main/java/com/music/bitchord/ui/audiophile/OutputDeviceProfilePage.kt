@@ -308,7 +308,7 @@ private fun OutputDeviceFormatSection(
                 )
                 AudiophileSwitchRow(
                     label = "Base-Rate Synchronous Scaling",
-                    subtitle = "Prioritize integer multiples of the source sample rate " +
+                    subtitle = "Prioritise integer multiples of the source sample rate " +
                         "(44.1 kHz family to 88.2/176.4 kHz, 48 kHz family to 96/192 kHz)",
                     checked = profile.baseRateSynchronousScaling,
                     onCheckedChange = { v -> update { it.copy(baseRateSynchronousScaling = v) } },
@@ -415,7 +415,7 @@ private fun UsbVolumeSection(
             ),
         )
         AudiophileSwitchRow(
-            label = "Synchronize Hardware Volume",
+            label = "Synchronise Hardware Volume",
             subtitle = "Restores the previously saved volume. If disabled, the device's current hardware volume " +
                 "is used, which is typically MAXIMUM",
             checked = profile.syncHardwareVolume,

@@ -339,7 +339,7 @@ class ExclusiveUsbOutput(
 
     private fun savedLevelKey(deviceKey: String) = "hw_level_db:$deviceKey"
 
-    /** Remembers the DAC's own level for "Synchronize Hardware Volume". */
+    /** Remembers the DAC's own level for "Synchronise Hardware Volume". */
     private fun saveHardwareLevelLocked() {
         val key = currentDeviceKey ?: return
         if (!hardwareVolume || !dacBaseKnown) return
@@ -1079,7 +1079,7 @@ class ExclusiveUsbOutput(
                     read
                 }
                 claimDb = base
-                // "Synchronize Hardware Volume": put back the level saved for
+                // "Synchronise Hardware Volume": put back the level saved for
                 // this DAC (DACs that forget it come up at MAXIMUM).
                 val saved = if (profileNow?.syncHardwareVolume != false) {
                     volumePrefs?.takeIf { it.contains(savedLevelKey(deviceKey)) }

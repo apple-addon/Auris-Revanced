@@ -1351,7 +1351,7 @@
     <string name="addon_generate_now">Apple लॉगिन पूरा हुआ। अपना ऐडऑन मैनिफ़ेस्ट बनाएँ।</string>
     <string name="addon_get_addon">ऐडऑन लें</string>
     <string name="addon_account">खाता</string>
-    <string name="addon_account_text">पहचान, प्लान और रैपर</string>
+    <string name="addon_account_text">पहचान और प्लान</string>
     <string name="addon_row_login">लॉगिन</string>
     <string name="addon_row_email">ईमेल</string>
     <string name="addon_row_plan">प्लान</string>
@@ -2250,4 +2250,17 @@
     <string name="ui_s_conflict_dsp">आवाज़ पर इनमें से एक ही काम कर सकता है। पहले Bit-perfect बंद होगा, फिर %1$s लागू होगा।</string>
     <string name="ui_s_conflict_ok_direct">DSP बंद करके चालू करें</string>
     <string name="ui_s_conflict_ok_dsp">Bit-perfect बंद करें</string>
+    <string name="ui_s_flow_love">प्यार</string>
+    <string name="ui_s_flow_workout">वर्कआउट</string>
+    <string name="ui_s_flow_chill">सुकून</string>
+    <string name="ui_s_flow_sad">उदास</string>
+    <string name="ui_s_flow_focus">ध्यान</string>
+    <string name="ui_s_flow_party">पार्टी</string>
+    <string name="ui_s_privacy_unlisted">सिर्फ़ लिंक से</string>
+    <string name="ui_s_privacy_public">सबके लिए</string>
+    <string name="ui_s_lyr_apple">आपके अपने Apple Music खाते से पूरे बोल</string>
+    <string name="ui_s_lyr_red">हर रिकॉर्डिंग के Apple समय, अक्षर दर अक्षर</string>
+    <string name="ui_s_lyr_pax">Apple Music के समय, शब्द दर शब्द</string>
+    <string name="ui_s_lyr_lib">सिर्फ़ पूरी पंक्तियाँ, और हमेशा उपलब्ध</string>
+    <string name="saved_to_apple_library">आपकी Apple Music लाइब्रेरी में सेव होगी</string>
 </resources>

@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.style.TextDirection
 import com.music.bitchord.ui.appText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -242,7 +244,10 @@ fun UpdateAvailableDialog(
                         // Column.background(...), not a Surface, so without
                         // this the notes render at LocalContentColor's black
                         // default regardless of theme.
-                        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                        CompositionLocalProvider(
+                            LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                            LocalTextStyle provides LocalTextStyle.current.copy(textDirection = TextDirection.Content),
+                        ) {
                             RichText(style = RichTextStyle.Default) {
                                 Markdown(notes)
                             }

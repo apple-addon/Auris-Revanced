@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.text.style.TextDirection
 import com.music.bitchord.ui.appText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -126,6 +127,8 @@ fun AnnouncementDialog(
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontSize = 13.sp,
                             lineHeight = 18.sp,
+                            // Written by the server, perhaps in another script than the app's.
+                            textDirection = TextDirection.Content,
                         ),
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,

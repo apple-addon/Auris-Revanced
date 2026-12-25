@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.inOrder
 import androidx.compose.ui.res.stringResource
 import com.music.bitchord.R
 import android.content.Intent
@@ -1361,7 +1362,7 @@ private fun ManifestBox(
         )
         Spacer(Modifier.height(8.dp))
         ManifestField(
-            value = AppleAddonDashboard.maskManifest(lastManifest),
+            value = AppleAddonDashboard.maskManifest(lastManifest).inOrder(),
             onCopy = onCopy,
             copyLabel = stringResource(R.string.addon_copy),
             mono = true,

@@ -5076,7 +5076,7 @@ private fun OpenedShelfTitle(title: String, color: Color) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = title,
+            text = com.music.bitchord.ui.components.appleTitle(title),
             color = color,
             fontSize = 17.sp,
             fontWeight = FontWeight.Medium,

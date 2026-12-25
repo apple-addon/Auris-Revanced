@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.uiText
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -100,6 +102,8 @@ fun PlaylistPickerSheet(
      */
     collectionTitle: String? = null,
     collectionThumbnailUrl: String? = null,
+    /** The playlists are Apple's: made in the listener's own library, where only they see them. */
+    apple: Boolean = false,
     startCreating: Boolean = false,
 ) {
     var creating by remember { mutableStateOf(startCreating) }
@@ -109,6 +113,7 @@ fun PlaylistPickerSheet(
 
     if (creating) {
         NewPlaylistForm(
+            apple = apple,
             // Nowhere to go back to when the sheet opened straight onto the
             // form; the sheet's own dismiss is the way out.
             onBack = if (startCreating) null else ({ creating = false }),
@@ -320,6 +325,7 @@ private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, onClick: () -
  */
 @Composable
 private fun NewPlaylistForm(
+    apple: Boolean,
     onBack: (() -> Unit)?,
     onCreate: (String, PlaylistPrivacy) -> Unit,
     modifier: Modifier = Modifier,
@@ -369,7 +375,7 @@ private fun NewPlaylistForm(
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 Text(
-                    text = stringResource(R.string.saved_to_youtube_music_account),
+                    text = stringResource(if (apple) R.string.saved_to_apple_library else R.string.saved_to_youtube_music_account),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -426,20 +432,23 @@ private fun NewPlaylistForm(
             }
         }
 
-        SheetHeading(stringResource(R.string.who_can_see_it).uppercase(Locale.getDefault()))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PlaylistPrivacy.entries.forEach { option ->
-                PrivacyPill(
-                    icon = option.icon,
-                    label = option.label,
-                    selected = option == privacy,
-                    onClick = { privacy = option },
-                )
+        if (!apple) {
+            SheetHeading(stringResource(R.string.who_can_see_it).uppercase(Locale.getDefault()))
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PlaylistPrivacy.entries.forEach { option ->
+                    PrivacyPill(
+                        icon = option.icon,
+                        label = uiText(option.label),
+                        selected = option == privacy,
+                        onClick = { privacy = option },
+                    )
+                }
             }
         }
 

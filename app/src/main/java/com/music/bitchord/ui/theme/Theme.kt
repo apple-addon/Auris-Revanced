@@ -222,7 +222,12 @@ fun BitChordTheme(
         typography = BitChordTypography.withFamily(family)
             .let { if (appleType) it.appleSpacing() else it },
         content = {
-            content()
+            // A text that names no colour is the page's, not black: "In this
+            // mix" stood black on black.
+            CompositionLocalProvider(
+                androidx.compose.material3.LocalContentColor provides colors.onBackground,
+                content = content,
+            )
             val policyState by AppSettings.audioPolicyState.collectAsStateWithLifecycle()
             AudioConflictDialog(
                 pending = policyState.pendingConflict,

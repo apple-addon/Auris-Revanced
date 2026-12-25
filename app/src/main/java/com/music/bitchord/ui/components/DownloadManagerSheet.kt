@@ -232,7 +232,7 @@ fun DownloadManagerSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
                 ) {
                     Text(stringResource(R.string.cancel_all))
                 }
-            } else {
+            } else if (items.isNotEmpty()) {
                 TextButton(
                     onClick = {
                         DownloadSession.clear()

@@ -360,7 +360,7 @@ internal fun EditorialGenreShelf(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = shelf.title,
+                text = com.music.bitchord.ui.components.appleTitle(shelf.title),
                 style = MaterialTheme.typography.headlineMedium,
                 color = palette.onBackground,
                 modifier = if (cardRows > 1) Modifier else Modifier.weight(1f),

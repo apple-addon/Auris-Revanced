@@ -185,7 +185,7 @@
     <string name="shelf_concerts">Concerts</string>
     <string name="shelf_featured_playlists_for_you">Featured playlists for you</string>
     <string name="shelf_for_you">For you</string>
-    <string name="shelf_forgotten_favorites">Forgotten favorites</string>
+    <string name="shelf_forgotten_favorites">Forgotten favourites</string>
     <string name="shelf_from_the_community">From the community</string>
     <string name="shelf_from_your_library">From your library</string>
     <string name="shelf_hits_today">Hits today</string>
@@ -246,7 +246,7 @@
     <string name="apple_title_radio_station">Radio Station</string>
     <string name="apple_title_live_station">Live Station</string>
     <string name="apple_title_favourite_artists">Favourite Artists</string>
-    <string name="apple_title_favorite_artists">Favorite Artists</string>
+    <string name="apple_title_favorite_artists">Favourite Artists</string>
     <string name="apple_title_replay_your_top_music">Replay: Your Top Music</string>
     <string name="apple_title_on_air_now">On Air Now</string>
     <string name="apple_title_latest_radio_episodes">Latest Radio Episodes</string>

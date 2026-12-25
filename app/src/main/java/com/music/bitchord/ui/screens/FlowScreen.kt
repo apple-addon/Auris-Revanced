@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.uiText
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -355,7 +356,7 @@ private fun FlowHero(
             targetState = if (mood == FlowMood.FLOW) {
                 stringResource(R.string.flow_subtitle)
             } else {
-                mood.label + " · " + stringResource(R.string.flow_subtitle)
+                uiText(mood.label) + " · " + stringResource(R.string.flow_subtitle)
             },
             transitionSpec = {
                 (fadeIn(animationSpec = androidx.compose.animation.core.tween(200)) +
@@ -551,7 +552,7 @@ private fun FlowMoodStrip(
                 FilterChip(
                     selected = selected,
                     onClick = { onMood(m) },
-                    label = { Text(m.label) },
+                    label = { Text(uiText(m.label)) },
                     modifier = Modifier.graphicsLayer {
                         scaleX = lift
                         scaleY = lift

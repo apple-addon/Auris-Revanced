@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.uiText
 import com.music.bitchord.ui.appText
 import androidx.compose.ui.draw.drawBehind
 import com.music.bitchord.ui.motion.popZoom
@@ -503,10 +504,10 @@ private fun ReorderableSourceList(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = source.detail,
+                                text = uiText(source.detail),
                                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp),
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }

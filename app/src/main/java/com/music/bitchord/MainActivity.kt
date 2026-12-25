@@ -5999,7 +5999,7 @@ private fun RootPage(
                 sheets.flowSaveName = if (flowMood == com.music.bitchord.data.flow.FlowMood.FLOW) {
                     appText("My Flow")
                 } else {
-                    "Flow · ${flowMood.label}"
+                    "Flow · " + appText(flowMood.label)
                 }
                 sheets.showFlowSave = true
             },
@@ -7902,6 +7902,7 @@ private fun RootOverlays(
         ) {
             PlaylistPickerSheet(
                 playlists = if (applePicker) applePlaylists else playlists,
+                apple = applePicker,
                 loading = if (applePicker) applePlaylistsLoading else playlistsLoading,
                 tracks = target,
                 collectionTitle = sheets.playlistPick.title,
@@ -7970,6 +7971,8 @@ private fun RootOverlays(
                             showQueueNotice(
                                 when {
                                     added > 0 -> context.getString(R.string.song_added_to_playlist)
+                                    // Made empty, as asked: nothing went wrong.
+                                    failed == 0 -> context.getString(R.string.folder_created)
                                     else -> context.getString(R.string.failed)
                                 },
                             )

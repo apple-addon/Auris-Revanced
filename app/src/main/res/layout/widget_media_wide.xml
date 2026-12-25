@@ -23,6 +23,7 @@
 
     <LinearLayout
         android:id="@+id/widget_band"
+        android:layoutDirection="ltr"
         android:layout_width="match_parent"
         android:layout_height="@dimen/widget_band_wide"
         android:layout_gravity="bottom"

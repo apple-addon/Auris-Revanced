@@ -1,5 +1,26 @@
 package com.music.bitchord.lab
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.flow.MutableStateFlow
+import dev.chrisbanes.haze.HazeState
+import com.music.bitchord.ui.components.AnnouncementDialog
+import com.music.bitchord.ui.components.TranslationLanguageDialog
+import com.music.bitchord.ui.components.LyricsSourcesDialog
+import com.music.bitchord.ui.components.AppLanguageDialog
+import com.music.bitchord.ui.components.UpdateAvailableDialog
+import com.music.bitchord.ui.components.AppleMovieSheet
+import com.music.bitchord.ui.components.PlaylistPickerSheet
+import com.music.bitchord.ui.components.DownloadManagerSheet
+import com.music.bitchord.ui.screens.FlowScreen
+import com.music.bitchord.ui.auth.AccountGate
+import com.music.bitchord.data.flow.FlowTuner
+import com.music.bitchord.data.flow.FlowStatus
+import com.music.bitchord.data.flow.FlowMood
+import com.music.bitchord.auth.AppLoginSession
+import com.music.bitchord.auth.AppAuth
+import com.music.bitchord.R
 import androidx.compose.ui.semantics.AccessibilityAction
 import com.music.bitchord.ui.player.PlaybackDirection
 import com.music.bitchord.ui.screens.JoinPartySheet
@@ -203,6 +224,39 @@ class ScreenLab {
         "local_album" to { Album(DetailPage("local:1", "Starboy", "The Weeknd", null, UiState.Success(songs), BrowseType.ALBUM, description = "A heist takes 12 months to plan.")) },
         "playlist_empty" to { Album(DetailPage(AppleSources.PAGE_PREFIX + "p.1", "Road trip", "You", null, UiState.Success(emptyList()), BrowseType.PLAYLIST)) },
         "settings" to { Settings(null) },
+        "signin" to {
+            remember { AppAuth::class.java.getDeclaredField("_session").apply { isAccessible = true }.let { @Suppress("UNCHECKED_CAST") (it.get(AppAuth) as MutableStateFlow<AppLoginSession?>).value = null } }
+            AccountGate { }
+        },
+        "dashboard_member" to { Dashboard("""{"provider":"google","name":"A Listener","email":"listener@example.org","google_linked":true,"active":true,"expiry":${System.currentTimeMillis() / 1000 + 12 * 86400},"days_left":12,"plan_days":30,"plan":"full","apple_linked":true,"storefront":"in","manifest_url":"https://music.alac.in/a/example/manifest.json","slot":{"index":4,"label":"#05","state":"idle"}}""") },
+        "dashboard_new" to { Dashboard("""{"provider":"google","name":"A Listener","email":"listener@example.org","google_linked":true,"active":false,"purchases_open":false}""") },
+        "dashboard_link" to { Dashboard("""{"provider":"google","name":"A Listener","email":"listener@example.org","google_linked":true,"active":true,"expiry":${System.currentTimeMillis() / 1000 + 2 * 86400},"days_left":2,"renewal_due":true,"plan_days":30,"plan":"own","apple_linked":false,"manifest_url":"https://music.alac.in/a/example/manifest.json"}""") },
+        "artist" to {
+            Album(DetailPage(AppleSources.ARTIST_PREFIX + "1", "The Weeknd", "", null, UiState.Success(songs), BrowseType.ARTIST, sections = shelves.takeLast(2).map { it.copy(title = "Essential Albums") }, description = "Born in Toronto.", appleCatalogue = true))
+        },
+        "genre" to { Album(DetailPage(AppleSources.GENRE_PREFIX + "1", "Bollywood", "", null, UiState.Success(emptyList()), BrowseType.OTHER, sections = shelves, appleCatalogue = true)) },
+        "flow" to { Flow(FlowStatus(true, 12, 5), UiState.Success(songs)) },
+        "flow_locked" to { Flow(FlowStatus(false, 2, 1), UiState.Success(emptyList())) },
+        "people_found" to {
+            val friend = AppleSocialProfile(id = "2", handle = "friend", name = "A Friend", isOnboarded = true)
+            ApplePeopleScreen(
+                profile = UiState.Success(AppleSocialProfileEnvelope(friend)), results = UiState.Success(listOf(friend, friend.copy(id = "3", name = "Private Friend", isPrivate = true))), query = "friend",
+                onQueryChange = {}, onRetry = {}, onOpenProfile = {}, listState = rememberLazyListState(), contentPadding = PaddingValues(top = 60.dp),
+            )
+        },
+        "downloads" to { Sheet { DownloadManagerSheet({}) } },
+        "pick_playlist" to { Sheet { PlaylistPickerSheet(emptyList(), false, {}, { _, _ -> }, tracks = songs.take(1)) } },
+        "new_playlist" to { Sheet { PlaylistPickerSheet(emptyList(), false, {}, { _, _ -> }, tracks = songs.take(1), startCreating = true) } },
+        "new_playlist_apple" to { Sheet { PlaylistPickerSheet(emptyList(), false, {}, { _, _ -> }, apple = true, startCreating = true) } },
+        "film" to { AppleMovieSheet(ShelfItem("Severance", "Thriller", null, null, "apple:tvshow:1", description = "Mark leads a team of office workers whose memories have been divided."), {}, {}, onToggleSaved = {}) },
+        "update" to { UpdateAvailableDialog("1.1", "Faster start.\nNew: Share.", HazeState(), {}, {}, {}, {}, {}) },
+        "language" to { AppLanguageDialog(HazeState(), {}) },
+        "lyrics_sources" to { LyricsSourcesDialog(HazeState(), {}) },
+        "translation" to { TranslationLanguageDialog(HazeState(), {}) },
+        "news" to { AnnouncementDialog("A short pause tonight", "The service restarts at 3 in the morning. Downloads keep playing.", "Read more", "https://alac.in", HazeState(), {}, {}) },
+        "widget_wide" to { Widget(R.layout.widget_media_wide) },
+        "widget_compact" to { Widget(R.layout.widget_media_compact) },
+        "widget_pill" to { Widget(R.layout.widget_media_pill) },
         "player" to { Player() },
         "player_live" to { Player(songs[0].copy(title = "Apple Music Chill", artist = "Apple Music", liveStreamUrl = "https://example.org/live.m3u8", radioKind = "live")) },
         "player_urdu" to { Player(songs[1].copy(title = "\u062a\u0645 \u06c1\u06cc \u06c1\u0648 \u0627\u0628 \u062a\u0645 \u06c1\u06cc \u06c1\u0648 \u0632\u0646\u062f\u06af\u06cc \u0627\u0628 \u062a\u0645 \u06c1\u06cc \u06c1\u0648", artist = "\u0627\u0631\u06cc\u062c\u06cc\u062a \u0633\u0646\u06af\u06be")) },
@@ -292,6 +346,38 @@ class ScreenLab {
         windowWidth = LocalConfiguration.current.screenWidthDp.dp, windowHeight = LocalConfiguration.current.screenHeightDp.dp,
     )
 
+    /** The account page as somebody signed in finds it. */
+    @Composable
+    private fun Dashboard(answer: String) {
+        remember {
+            val session = AppAuth::class.java.getDeclaredField("_session").apply { isAccessible = true }
+            @Suppress("UNCHECKED_CAST")
+            (session.get(AppAuth) as MutableStateFlow<AppLoginSession?>).value = AppLoginSession("google", "1", "A Listener", "listener@example.org", sessionToken = "lab")
+            AppAuth.keepDashboard("lab", answer)
+        }
+        AppleAddonDashboardScreen(PaddingValues(top = 60.dp), {}, {}, {})
+    }
+
+    @Composable
+    private fun Flow(status: FlowStatus, state: UiState<List<Song>>) = FlowScreen(
+        tracksState = state, mood = FlowMood.FLOW, tuner = FlowTuner(), status = status, bannedIds = emptySet(), isSaved = false, isGrowing = false, rebuilding = false,
+        listState = rememberLazyListState(), onPlay = {}, onShuffle = {}, onSave = {}, onNewMix = {}, onToggleLike = {}, currentLiked = false, onApply = { _, _, _, _, _ -> }, onUnban = {},
+        onBan = {}, onSongClick = { _, _ -> }, onSongLongPress = {}, onRetry = {}, contentPadding = PaddingValues(top = 60.dp),
+    )
+
+    @Composable
+    private fun Widget(layout: Int) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        AndroidView(
+            factory = { context ->
+                android.view.LayoutInflater.from(context).inflate(layout, null).apply {
+                    findViewById<android.widget.TextView>(R.id.widget_title)?.text = songs[1].title
+                    findViewById<android.widget.TextView>(R.id.widget_artist)?.text = songs[1].artist
+                }
+            },
+            modifier = Modifier.width(320.dp).height(if (layout == R.layout.widget_media_compact) 160.dp else 90.dp),
+        )
+    }
+
     @Composable
     private fun Search(query: String, results: UiState<List<SearchResult>>?) = SearchScreen(
         query = query, onQueryChange = {}, filter = SearchFilter.ALL, currentSong = songs[0], isPlaying = true, onFilterChange = {}, results = results,
@@ -331,11 +417,14 @@ class ScreenLab {
         File(out!!).mkdirs()
         PlayerPlatform.install(AndroidPlayerHost(RuntimeEnvironment.getApplication()))
         com.music.bitchord.ui.AppUi.install(com.music.bitchord.ui.AndroidAppUiHost)
-        AppSettings.init(RuntimeEnvironment.getApplication(), AuthStore(RuntimeEnvironment.getApplication()))
+        val authStore = AuthStore(RuntimeEnvironment.getApplication())
+        AppSettings.init(RuntimeEnvironment.getApplication(), authStore)
+        AppAuth.init(RuntimeEnvironment.getApplication(), authStore)
         val failed = mutableListOf<String>()
         val rest = mutableListOf<String>()
         val english = sortedSetOf<String>()
         val hard = sortedSetOf<String>()
+        val hidden = sortedSetOf<String>()
         // The clock moves only when told to; otherwise an endless animation never lets a page finish.
         org.robolectric.shadows.ShadowChoreographer.setPaused(true)
         org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
@@ -355,7 +444,11 @@ class ScreenLab {
                 activity.setContent {
                     BitChordTheme { Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { page() } }
                 }
-                repeat(8) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(120)) }
+                repeat(if (name in SLOW) 40 else 8) {
+                    // A page's own waiting runs on the clock on the wall.
+                    if (name in SLOW) Thread.sleep(60)
+                    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(120))
+                }
                 TAPS[name]?.let { labels ->
                     val hit = tap(activity.window.decorView, labels)
                     if (!hit) failed += "$name ${look.name}: nothing called ${labels.first()}"
@@ -370,12 +463,14 @@ class ScreenLab {
                 if (look.name == "en" || look.name == "large") buttons(view, view.resources.displayMetrics.density).forEach { hard += "$name | ${look.name} | $it" }
                 val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
                 view.draw(Canvas(picture))
+                unseen(view, picture).forEach { hidden += "$name | ${look.name} | $it" }
                 File(out, "$name.${look.name}.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 controller.pause().stop().destroy()
             }.onFailure { failed += "$name ${look.name}: $it" }
         }
         File(out, "english.txt").writeText(english.joinToString("\n"))
         File(out, "buttons.txt").writeText(hard.joinToString("\n"))
+        File(out, "hidden.txt").writeText(hidden.joinToString("\n"))
         File(out, "rest.txt").writeText(rest.sortedDescending().joinToString("\n"))
         File(out, "failed.txt").writeText(failed.joinToString("\n"))
     }
@@ -389,6 +484,28 @@ class ScreenLab {
             }.toList()
         }.orEmpty()
         return own + ((view as? ViewGroup)?.children?.flatMap { texts(it).asSequence() }?.toList().orEmpty())
+    }
+
+    /** Texts that stand on the page and cannot be seen in the picture: the ground's own colour, or nearly. */
+    private fun unseen(view: View, picture: Bitmap): List<String> {
+        val own = (view as? RootForTest)?.semanticsOwner?.unmergedRootSemanticsNode?.let { root ->
+            generateSequence(listOf(root)) { level -> level.flatMap { it.children }.takeIf { it.isNotEmpty() } }.flatten().mapNotNull { node ->
+                val text = node.config.getOrElse(SemanticsProperties.Text) { emptyList() }.joinToString("") { it.text }.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val at = node.boundsInWindow
+                val left = at.left.toInt().coerceIn(0, picture.width); val right = at.right.toInt().coerceIn(0, picture.width)
+                val top = at.top.toInt().coerceIn(0, picture.height); val bottom = at.bottom.toInt().coerceIn(0, picture.height)
+                if (right - left < 8 || bottom - top < 8) return@mapNotNull null
+                var low = 255f; var high = 0f
+                for (y in top until bottom step 2) for (x in left until right step 1) {
+                    val c = picture.getPixel(x, y)
+                    val light = 0.3f * (c shr 16 and 255) + 0.59f * (c shr 8 and 255) + 0.11f * (c and 255)
+                    if (light < low) low = light
+                    if (light > high) high = light
+                }
+                if (high - low < 24f) "%.0f of 255: %s".format(high - low, text.take(50)) else null
+            }.toList()
+        }.orEmpty()
+        return own + ((view as? ViewGroup)?.children?.flatMap { unseen(it, picture).asSequence() }?.toList().orEmpty())
     }
 
     /** What a finger or a screen reader has trouble with: a button nobody named, or one smaller than 40 dp. */
@@ -436,6 +553,8 @@ class ScreenLab {
         /** Two Latin words in a row, or one long one: a name such as "Apple Music" still has to be told apart by eye. */
         val ENGLISH = Regex("[A-Za-z]{3,}")
 
-        val LONG = setOf("help", "sound", "sources", "plans", "replay")
+        /** Pages that come up with a movement of their own. */
+        val SLOW = setOf("signin", "film")
+        val LONG = setOf("help", "sound", "sources", "plans", "replay", "dashboard_member", "dashboard_link", "artist", "genre")
     }
 }

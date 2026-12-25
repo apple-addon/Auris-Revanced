@@ -55,6 +55,18 @@ internal fun Context.inAppLanguage(): Context {
 }
 
 internal val UI_TEXTS: Map<String, Int> = hashMapOf(
+    "Love" to R.string.ui_s_flow_love,
+    "Workout" to R.string.ui_s_flow_workout,
+    "Chill" to R.string.ui_s_flow_chill,
+    "Sad" to R.string.ui_s_flow_sad,
+    "Focus" to R.string.ui_s_flow_focus,
+    "Party" to R.string.ui_s_flow_party,
+    "Unlisted" to R.string.ui_s_privacy_unlisted,
+    "Public" to R.string.ui_s_privacy_public,
+    "Full lyrics from your own Apple Music account" to R.string.ui_s_lyr_apple,
+    "Apple timings by recording, syllable by syllable" to R.string.ui_s_lyr_red,
+    "Apple Music timings, word by word" to R.string.ui_s_lyr_pax,
+    "Whole lines only, and always up" to R.string.ui_s_lyr_lib,
     "Enable %1\$s?" to R.string.ui_s_conflict_enable,
     "Only one of them can work on the sound. Quality Options is turned off first, then %1\$s is enabled." to R.string.ui_s_conflict_direct,
     "Only one of them can work on the sound. Bit-perfect is turned off first, then %1\$s is applied." to R.string.ui_s_conflict_dsp,
