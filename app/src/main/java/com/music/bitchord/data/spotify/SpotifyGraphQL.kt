@@ -94,14 +94,23 @@ internal object SpotifyGraphQL {
         if (SpotifyOps.hash(operation) == null) {
             throw SpotifyGraphQLException("this build of Spotify no longer offers the '$operation' operation")
         }
+        SpotifyOps.asked()
         val token = token()
             ?: throw SpotifyGraphQLException("could not get a Spotify token for this session")
         try {
             queryWithToken(operation, variables, token)
         } catch (error: SpotifyGraphQLException) {
+            if (error.rateLimited) throw error
+            if (!error.unauthorised) {
+                // Refused as unknown: the table may be older than Spotify's
+                // player. Read afresh, once a start, and asked again if it changed.
+                val old = SpotifyOps.hash(operation)
+                SpotifyOps.refresh()
+                if (SpotifyOps.hash(operation) == old) throw error
+                return@withContext queryWithToken(operation, variables, token)
+            }
             // A stale token is worth one more try with a fresh one; a second
             // refusal is a refusal.
-            if (!error.unauthorised) throw error
             SpotifyToken.invalidate()
             val fresh = token() ?: throw error
             queryWithToken(operation, variables, fresh)

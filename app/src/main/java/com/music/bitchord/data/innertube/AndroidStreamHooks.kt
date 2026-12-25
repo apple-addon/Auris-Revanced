@@ -1,5 +1,8 @@
 package com.music.bitchord.data.innertube
 
+import kotlinx.coroutines.flow.first
+import com.music.bitchord.data.sources.SourceRegistry
+import com.music.bitchord.data.sources.SourceKind
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
@@ -103,6 +106,7 @@ object AndroidStreamHooks {
                 override fun putLong(key: String, value: Long) = prefs.edit().putLong(key, value).apply()
             },
             poTokenProvider = poTokens.asTokenProvider(),
+            wanted = { SourceRegistry.configs.first { list -> list.any { it.kind == SourceKind.YOUTUBE && it.enabled } } },
         )
     }
 }

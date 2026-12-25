@@ -73,18 +73,26 @@ object InnerTubeXResolver {
     private var playerDir: File? = null
     private var warmup: Job? = null
 
+    @Volatile
+    private var inUse = false
+
     /**
      * @param filesDir where the preprocessed EJS players are kept.
      * @param poTokenProvider the platform's BotGuard minter — the phone's
      *   WebView one. Null where there is none, which leaves the clients that
      *   need a PoToken out of the catalog.
+     * @param wanted returns once YouTube may play here at all. Until then nothing
+     *   is prepared: it takes a hidden browser, seconds of processor time and
+     *   megabytes, on every start, which a listener without YouTube paid for nothing.
      */
-    fun init(filesDir: File, store: ConfigStore, poTokenProvider: TokenProvider?) {
+    fun init(filesDir: File, store: ConfigStore, poTokenProvider: TokenProvider?, wanted: suspend () -> Unit = {}) {
         prefs = store
         poTokens = poTokenProvider
         playerDir = File(filesDir, "innertubex_players").apply { mkdirs() }
         scope.launch {
             cipherService.setPreprocessedPlayerCache(::readPlayer, ::writePlayer)
+            wanted()
+            inUse = true
             warm(WARM_DELAY_MS)
         }
     }
@@ -276,7 +284,7 @@ object InnerTubeXResolver {
         excluded.clear()
         minted.clear()
         // A new cookie or visitor means a new player config and PoToken binding.
-        if (prefs != null) warm(0)
+        if (inUse) warm(0)
     }
 
     private fun excludedFor(videoId: String): Set<String> {

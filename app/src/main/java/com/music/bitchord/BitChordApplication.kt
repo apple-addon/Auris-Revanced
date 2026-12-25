@@ -213,7 +213,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             // made in the first seconds uses the current hashes rather than
             // the ones the app shipped with.
             com.music.bitchord.data.spotify.SpotifyOps.init(this)
-            // …and refreshed from Spotify's own bundles in the background.
+            // …and refreshed from Spotify's own bundles in the background, on
+            // a phone that uses anything of Spotify's.
             // The hashes change with every Spotify build, and a request naming
             // an old one is refused in a way that looks exactly like an empty
             // page. The lookup is several megabytes of JavaScript, so it is
@@ -227,7 +228,7 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             // to close the app. It was — a bad pattern read the player's page
             // and threw "No group 1" a second after launch.
             backgroundScope().launch {
-                com.music.bitchord.data.spotify.SpotifyOps.refresh()
+                if (com.music.bitchord.data.spotify.SpotifyOps.inUse()) com.music.bitchord.data.spotify.SpotifyOps.refresh()
             }
             AndroidStreamHooks.initInnerTubeX(this)
             // Its own directory: canvas clips are looping video, not audio, and

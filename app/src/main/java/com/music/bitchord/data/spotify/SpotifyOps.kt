@@ -1,5 +1,7 @@
 package com.music.bitchord.data.spotify
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
 import android.content.Context
 import com.music.bitchord.data.DebugLog as Log
 import com.music.bitchord.data.Http
@@ -55,6 +57,9 @@ import java.io.File
 internal object SpotifyOps {
 
     private const val TAG = "SpotifyOps"
+
+    private const val IN_USE_MS = 14L * 24 * 60 * 60 * 1000
+    private const val ASKED_AGAIN_MS = 24L * 60 * 60 * 1000
 
     /**
      * The operations this app asks for, with the hashes the web player used
@@ -117,6 +122,7 @@ internal object SpotifyOps {
     /** Where the fetched table is kept, and when it was last looked at. */
     private var cache: File? = null
     private var checkedAt: File? = null
+    private var askedAt: File? = null
 
     /** Whether a refresh has already been tried in this process. */
     @Volatile
@@ -143,6 +149,7 @@ internal object SpotifyOps {
         if (!directory.isDirectory && !directory.mkdirs()) return
         cache = File(directory, "ops.json")
         checkedAt = File(directory, "ops.checked")
+        askedAt = File(directory, "ops.asked")
         val cached = cache?.takeIf { it.isFile }?.let { file ->
             runCatching {
                 json.parseToJsonElement(file.readText()).jsonObject["operations"]?.jsonObject
@@ -177,6 +184,21 @@ internal object SpotifyOps {
     }
 
     /**
+     * Something of Spotify's was asked for. Remembered for [IN_USE_MS]: only a
+     * phone that uses Spotify reads the table ahead at its next starts, which
+     * would be megabytes for nothing on every other.
+     */
+    fun asked() {
+        val file = askedAt ?: return
+        if (System.currentTimeMillis() - file.lastModified() > ASKED_AGAIN_MS) {
+            runCatching { if (!file.createNewFile()) file.setLastModified(System.currentTimeMillis()) }
+        }
+    }
+
+    fun inUse(now: Long = System.currentTimeMillis()): Boolean =
+        askedAt?.let { it.exists() && now - it.lastModified() < IN_USE_MS } == true
+
+    /**
      * Fetches the current build and reads its operations out of it.
      *
      * Returns the new table when the build changed, null when it did not, when
@@ -184,7 +206,12 @@ internal object SpotifyOps {
      * failed look leaves the table in use, which is the whole point of having
      * one bundled.
      */
-    suspend fun refresh(): Map<String, String>? = withContext(Dispatchers.IO) {
+    suspend fun refresh(): Map<String, String>? = withContext(Dispatchers.IO) { reading.withLock { read() } }
+
+    /** Whoever asks while the table is being read waits for it, rather than going on with the old one. */
+    private val reading = Mutex()
+
+    private suspend fun read(): Map<String, String>? = withContext(Dispatchers.IO) {
         if (refreshed) return@withContext null
         refreshed = true
         if (!due()) return@withContext null
