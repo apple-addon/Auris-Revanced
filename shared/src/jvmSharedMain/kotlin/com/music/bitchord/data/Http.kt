@@ -151,6 +151,17 @@ object Http {
     @Volatile
     var deviceNumber: String? = null
 
+    /**
+     * [url] for somebody who fetches it on this phone's behalf, a Chromecast: it sends no
+     * header of ours, so the number goes along in the address. Without it the server
+     * counted the Chromecast as one device more. Only for addresses of ours.
+     */
+    fun onBehalf(url: String): String {
+        val number = deviceNumber ?: return url
+        val address = url.toHttpUrlOrNull()?.takeIf { OwnNames.has(it.host) } ?: return url
+        return address.newBuilder().setQueryParameter("device", number).build().toString()
+    }
+
     /** Told the code of every refusal of ours that has one. */
     @Volatile
     var onRefused: ((code: String) -> Unit)? = null

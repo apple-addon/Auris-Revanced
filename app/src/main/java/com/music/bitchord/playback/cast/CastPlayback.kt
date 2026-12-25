@@ -506,7 +506,7 @@ class CastPlayback(
             metadata.artworkUri?.takeIf { it.scheme == "http" || it.scheme == "https" }
                 ?.let { addImage(WebImage(it)) }
         }
-        val info = MediaInfo.Builder(stream.url)
+        val info = MediaInfo.Builder(com.music.bitchord.data.Http.onBehalf(stream.url))
             .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
             .setContentType(stream.mimeType)
             .setMetadata(music)

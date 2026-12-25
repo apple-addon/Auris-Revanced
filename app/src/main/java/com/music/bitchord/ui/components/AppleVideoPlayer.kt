@@ -334,9 +334,13 @@ fun AppleHlsVideoPlayer(
         }
     }
     // Back to the phone's own setting, whatever the rotate button left: the
-    // app never holds an orientation of its own (see the manifest).
+    // app never holds an orientation of its own (see the manifest). Only when it
+    // closes: turning rebuilds the window, and its old copy took the turn back while
+    // going (S24, 2026-12-25).
     DisposableEffect(activity) {
-        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+        onDispose {
+            if (activity?.isChangingConfigurations != true) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
     }
     // No turn on its own: the screen stays as the phone holds it until the
     // rotate button asks for the other one. A fixed orientation, not a
@@ -351,11 +355,11 @@ fun AppleHlsVideoPlayer(
         }
     }
 
-    // Paused with the app, not left playing behind another one.
+    // Paused with the app, not left playing behind another one. Turning is not leaving.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle, player) {
+    DisposableEffect(lifecycle, player, activity) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) player.pause()
+            if (event == Lifecycle.Event.ON_STOP && activity?.isChangingConfigurations != true) player.pause()
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
