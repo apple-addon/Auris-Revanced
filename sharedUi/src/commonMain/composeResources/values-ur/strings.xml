@@ -298,6 +298,23 @@
     <string name="seek_back">%1$d سیکنڈ پیچھے</string>
     <string name="equalizer">ایکولائزر</string>
     <string name="close">بند کریں</string>
-    <string name="video_extras">ویڈیو ایکسٹراز</string>
-    <string name="music_video">میوزک ویڈیو</string>
+    <string name="apple_title_all">سبھی</string>
+    <string name="apple_title_categories">زمرے</string>
+    <string name="apple_title_category">زمرہ</string>
+    <string name="apple_title_videos">ویڈیوز</string>
+    <string name="apple_title_curators">کیوریٹرز</string>
+    <string name="apple_title_curator">کیوریٹر</string>
+    <string name="apple_title_genres">اصناف</string>
+    <string name="apple_title_genre">صنف</string>
+    <string name="apple_title_podcasts">پوڈکاسٹس</string>
+    <string name="apple_title_podcast">پوڈکاسٹ</string>
+    <string name="apple_title_episode">قسط</string>
+    <string name="apple_title_more">مزید</string>
+    <string name="apple_title_album">البم</string>
+    <string name="apple_title_artist">فنکار</string>
+    <string name="apple_title_song">گانا</string>
+    <string name="apple_title_playlist">پلے لسٹ</string>
+    <string name="apple_title_station">اسٹیشن</string>
+    <string name="apple_title_music_video">میوزک ویڈیو</string>
+    <string name="apple_title_video_extras">ویڈیو ایکسٹراز</string>
 </resources>

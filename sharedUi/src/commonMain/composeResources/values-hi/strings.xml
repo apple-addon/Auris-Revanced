@@ -145,7 +145,7 @@
     <string name="retry">फिर कोशिश करें</string>
     <string name="saved_to_youtube_music">YouTube Music में सेव की गई</string>
     <string name="search">खोजें</string>
-    <string name="search_empty">YouTube Music पर लाखों गाने खोजें।</string>
+    <string name="search_empty">लाखों गाने, एल्बम और कलाकार खोजें।</string>
     <string name="search_hint">कलाकार, गाने, लिरिक्स और बहुत कुछ</string>
     <string name="selected">चयनित</string>
     <string name="share">शेयर करें</string>
@@ -298,6 +298,23 @@
     <string name="seek_back">%1$d सेकंड पीछे</string>
     <string name="equalizer">इक्वलाइज़र</string>
     <string name="close">बंद करें</string>
-    <string name="video_extras">वीडियो एक्स्ट्रा</string>
-    <string name="music_video">म्यूज़िक वीडियो</string>
+    <string name="apple_title_all">सभी</string>
+    <string name="apple_title_categories">श्रेणियाँ</string>
+    <string name="apple_title_category">श्रेणी</string>
+    <string name="apple_title_videos">वीडियो</string>
+    <string name="apple_title_curators">क्यूरेटर</string>
+    <string name="apple_title_curator">क्यूरेटर</string>
+    <string name="apple_title_genres">शैलियाँ</string>
+    <string name="apple_title_genre">शैली</string>
+    <string name="apple_title_podcasts">पॉडकास्ट</string>
+    <string name="apple_title_podcast">पॉडकास्ट</string>
+    <string name="apple_title_episode">एपिसोड</string>
+    <string name="apple_title_more">और</string>
+    <string name="apple_title_album">एल्बम</string>
+    <string name="apple_title_artist">कलाकार</string>
+    <string name="apple_title_song">गाना</string>
+    <string name="apple_title_playlist">प्लेलिस्ट</string>
+    <string name="apple_title_station">स्टेशन</string>
+    <string name="apple_title_music_video">म्यूज़िक वीडियो</string>
+    <string name="apple_title_video_extras">वीडियो एक्स्ट्रा</string>
 </resources>

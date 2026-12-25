@@ -298,6 +298,23 @@
     <string name="seek_back">Back %1$d seconds</string>
     <string name="equalizer">Equalizer</string>
     <string name="close">Close</string>
-    <string name="video_extras">Video Extras</string>
-    <string name="music_video">Music Video</string>
+    <string name="apple_title_all">All</string>
+    <string name="apple_title_categories">Categories</string>
+    <string name="apple_title_category">Category</string>
+    <string name="apple_title_videos">Videos</string>
+    <string name="apple_title_curators">Curators</string>
+    <string name="apple_title_curator">Curator</string>
+    <string name="apple_title_genres">Genres</string>
+    <string name="apple_title_genre">Genre</string>
+    <string name="apple_title_podcasts">Podcasts</string>
+    <string name="apple_title_podcast">Podcast</string>
+    <string name="apple_title_episode">Episode</string>
+    <string name="apple_title_more">More</string>
+    <string name="apple_title_album">Album</string>
+    <string name="apple_title_artist">Artist</string>
+    <string name="apple_title_song">Song</string>
+    <string name="apple_title_playlist">Playlist</string>
+    <string name="apple_title_station">Station</string>
+    <string name="apple_title_music_video">Music Video</string>
+    <string name="apple_title_video_extras">Video Extras</string>
 </resources>

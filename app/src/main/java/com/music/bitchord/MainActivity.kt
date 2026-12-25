@@ -6896,6 +6896,7 @@ private fun RootPage(
             ) }
         }
         TAB_SEARCH -> IsolatedScope { SearchScreen(
+            noResultsText = stringResource(R.string.no_results),
             query = viewModel.query.collectAsStateWithLifecycle().value,
             topResults = viewModel.searchTop.collectAsStateWithLifecycle().value.let { top ->
                 // Only for the query on screen and Apple's own All page.

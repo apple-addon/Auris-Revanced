@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.inOrder
 import com.music.bitchord.ui.uiText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -187,7 +188,7 @@ private fun PersonProfile(
         if (profile.handle.isNotBlank()) {
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "@${profile.handle}",
+                text = "@${profile.handle}".inOrder(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -334,7 +335,7 @@ private fun SocialListSection(title: String, people: List<AppleSocialProfile>) {
                 )
                 if (person.handle.isNotBlank()) {
                     Text(
-                        text = "@${person.handle}",
+                        text = "@${person.handle}".inOrder(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

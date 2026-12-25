@@ -1,5 +1,20 @@
 package com.music.bitchord.lab
 
+import com.music.bitchord.ui.screens.SearchScreen
+import com.music.bitchord.ui.screens.AppleTvPlusScreen
+import com.music.bitchord.ui.screens.ApplePeopleScreen
+import com.music.bitchord.ui.screens.AppleHomeScreen
+import com.music.bitchord.ui.screens.AppleChartsScreen
+import com.music.bitchord.data.model.ShelfItem
+import com.music.bitchord.data.model.SearchResult
+import com.music.bitchord.data.model.SearchFilter
+import com.music.bitchord.data.model.HomeShelf
+import com.music.bitchord.data.model.BrowseItem
+import com.music.bitchord.data.apple.AppleTvPlusShelf
+import com.music.bitchord.data.apple.AppleTvPlusPage
+import com.music.bitchord.data.apple.AppleTvPlusItem
+import com.music.bitchord.data.apple.AppleSocialProfileEnvelope
+import com.music.bitchord.data.apple.AppleSocialProfile
 import androidx.core.view.children
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.node.RootForTest
@@ -85,6 +100,7 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = Application::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 class ScreenLab {
     /** [size] stands for the page's own height: a list longer than the screen is drawn whole. */
     private class Look(val name: String, val qualifiers: String, val font: Float = 1f)
@@ -166,7 +182,46 @@ class ScreenLab {
         "local_album" to { Album(DetailPage("local:1", "Starboy", "The Weeknd", null, UiState.Success(songs), BrowseType.ALBUM, description = "A heist takes 12 months to plan.")) },
         "playlist_empty" to { Album(DetailPage(AppleSources.PAGE_PREFIX + "p.1", "Road trip", "You", null, UiState.Success(emptyList()), BrowseType.PLAYLIST)) },
         "settings" to { Settings(null) },
+        "home" to { AppleHomeScreen(state = UiState.Success(shelves), listState = rememberLazyListState(), currentSong = songs[0], isPlaying = true, onItemClick = { _, _ -> }, onRetry = {}, contentPadding = PaddingValues(top = 60.dp)) },
+        "home_failed" to { AppleHomeScreen(state = UiState.Error("No internet connection"), listState = rememberLazyListState(), currentSong = null, isPlaying = false, onItemClick = { _, _ -> }, onRetry = {}, contentPadding = PaddingValues(top = 60.dp)) },
+        "charts" to { AppleChartsScreen(state = UiState.Success(songs), sections = shelves.takeLast(1), listState = rememberLazyListState(), contentPadding = PaddingValues(top = 60.dp), currentSong = songs[0], isPlaying = true, onSongClick = { _, _ -> }, onItemClick = {}, onRetry = {}) },
+        "search_start" to { Search("", null) },
+        "search_results" to { Search("starboy", UiState.Success(songs.map { SearchResult.Track(it) } + cards.map { SearchResult.Browse(it) })) },
+        "search_nothing" to { Search("qwxzv", UiState.Success(emptyList())) },
+        "search_failed" to { Search("starboy", UiState.Error("No internet connection")) },
+        "people" to {
+            ApplePeopleScreen(
+                profile = UiState.Success(AppleSocialProfileEnvelope(AppleSocialProfile(id = "1", handle = "listener", name = "A Listener", isOnboarded = true))),
+                results = UiState.Success(emptyList()), query = "", onQueryChange = {}, onRetry = {}, onOpenProfile = {}, listState = rememberLazyListState(), contentPadding = PaddingValues(top = 60.dp),
+            )
+        },
+        "tv" to {
+            val item = AppleTvPlusItem(id = "1", kind = "show", type = "Show", title = "Severance", subtitle = "Thriller", description = "Mark leads a team of office workers.")
+            AppleTvPlusScreen(
+                home = UiState.Success(AppleTvPlusPage(shelves = listOf(AppleTvPlusShelf(id = "a", title = "Top Charts", items = listOf(item, item.copy(id = "2", title = "Slow Horses")))))),
+                results = UiState.Loading, query = "", onQueryChange = {}, onRetry = {}, onItemClick = {}, listState = rememberLazyListState(), contentPadding = PaddingValues(top = 60.dp),
+            )
+        },
         "quality" to { Sheet { QualitySheet(QualityTarget.WIFI, AudioQuality.LOSSLESS) {} } },
+    )
+
+    private val cards = listOf(
+        BrowseItem(AppleSources.ALBUM_PREFIX + "1440873107", "Starboy", "The Weeknd", null, BrowseType.ALBUM),
+        BrowseItem(AppleSources.ARTIST_PREFIX + "479756766", "The Weeknd", "", null, BrowseType.ARTIST),
+        BrowseItem(AppleSources.CPAGE_PREFIX + "pl.1", "The Weeknd Essentials", "Apple Music", null, BrowseType.PLAYLIST),
+        BrowseItem(AppleSources.MUSIC_VIDEO_PREFIX + "5", "Starboy (feat. Daft Punk)", "The Weeknd", null, BrowseType.OTHER),
+    )
+    private val shelves = listOf("Top Picks for You", "Recently Played", "New Releases for You", "Stations for You").map { title ->
+        HomeShelf(title, cards.map { ShelfItem(title = it.title, subtitle = it.subtitle, thumbnailUrl = null, videoId = null, browseId = it.browseId) })
+    }
+
+    @Composable
+    private fun Search(query: String, results: UiState<List<SearchResult>>?) = SearchScreen(
+        query = query, onQueryChange = {}, filter = SearchFilter.ALL, currentSong = songs[0], isPlaying = true, onFilterChange = {}, results = results,
+        loadingMore = false, onLoadMore = {}, listState = rememberLazyListState(), scrollResetTrigger = 0, focusRequested = false, onFocusHandled = {},
+        onSongClick = { _, _ -> }, onSongLongPress = {}, onSongSwipe = {}, onTopResultPlay = {}, onTopResultPlaylist = {}, onBrowseClick = {}, history = emptyList(),
+        suggestions = emptyList(), typeaheadResults = emptyList(), onSubmit = {}, onSuggestionClick = {}, onHistoryClick = {}, onHistoryRemove = {}, onHistoryClear = {},
+        contentPadding = PaddingValues(top = 60.dp), topPadding = 60.dp,
     )
 
     /** The first-run pages are dark in either theme. */

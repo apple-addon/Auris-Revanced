@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.inOrder
 import com.music.bitchord.ui.uiText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -230,7 +231,7 @@ private fun AccountProfileCard(
                     )
                     if (profile.handle.isNotBlank()) {
                         Text(
-                            text = "@${profile.handle}",
+                            text = "@${profile.handle}".inOrder(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -322,7 +323,7 @@ private fun PersonRow(
             }
             if (profile.handle.isNotBlank()) {
                 Text(
-                    text = "@${profile.handle}",
+                    text = "@${profile.handle}".inOrder(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

@@ -1,5 +1,10 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.sharedui.resources.*
+import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import com.music.bitchord.ui.components.AppleDancingBars
 import com.music.bitchord.ui.components.ExplicitTitleText
 
 import androidx.compose.foundation.background
@@ -220,10 +225,10 @@ private fun ChartSongRow(
             )
         }
         if (isPlaying) {
-            Text(
-                text = "PLAYING",
-                style = MaterialTheme.typography.labelSmall,
+            val nowPlaying = stringResource(Res.string.now_playing)
+            AppleDancingBars(
                 color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 10.dp).semantics { contentDescription = nowPlaying },
             )
         }
     }

@@ -2,6 +2,7 @@
 
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.inOrder
 import com.music.bitchord.ui.appText
 import com.music.bitchord.ui.uiText
 import androidx.compose.foundation.background
@@ -138,7 +139,7 @@ fun AppleTvPlusScreen(
         contentPadding = contentPadding,
     ) {
         item(key = "tvplus:title") {
-            AppleLargeTitle(title = "Apple TV+")
+            AppleLargeTitle(title = "Apple TV+".inOrder())
         }
         item(key = "tvplus:search") {
             OutlinedTextField(

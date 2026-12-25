@@ -55,7 +55,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import com.music.bitchord.ui.components.hangIntoGutter
-import com.music.bitchord.ui.components.kindLine
+import com.music.bitchord.ui.components.shownKindLine
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.SwipeToDismissBox
@@ -212,6 +212,8 @@ fun SearchScreen(
     /** Long-press handler for typeahead rows — opens the song actions sheet. */
     onTypeaheadLongPress: ((Song) -> Unit)? = null,
     modifier: Modifier = Modifier,
+    /** What [results] says when the search went well and found nothing; anything else can be tried again. */
+    noResultsText: String? = null,
     contentPadding: PaddingValues,
     /**
      * Room above the search field. The phone's frosted bar floats over the top
@@ -534,7 +536,14 @@ fun SearchScreen(
                     }
                 }
                 results is UiState.Loading -> songListSkeleton(circular = filter == SearchFilter.ARTISTS)
-                results is UiState.Error -> item { MessageState(results.message) }
+                results is UiState.Error -> item {
+                    // Nothing went wrong when there is nothing of that name.
+                    MessageState(
+                        message = results.message,
+                        actionLabel = stringResource(Res.string.retry).takeIf { results.message != noResultsText },
+                        onAction = onSubmit,
+                    )
+                }
                 results is UiState.Success -> {
                     val tracks = presentation.tracks
                     val topResult = presentation.topResult
@@ -584,7 +593,7 @@ fun SearchScreen(
                         section.title?.let { title ->
                             item(key = "search-section:$title") {
                                 Text(
-                                    text = title,
+                                    text = appleTitle(title),
                                     modifier = Modifier.padding(
                                         start = PAGE_GUTTER,
                                         end = PAGE_GUTTER,
@@ -1383,7 +1392,7 @@ private fun RecentSearchEntityContent(
             if (!words) Spacer(Modifier.height(2.dp))
             if (!words) Text(
                 // A page's own line already says what it is ("Category").
-                text = if (entity.opensPage && entity.subtitle.isNotBlank()) entity.subtitle else kindLine(
+                text = if (entity.opensPage && entity.subtitle.isNotBlank()) entity.subtitle else shownKindLine(
                     when {
                         song -> "Song"
                         else -> entity.entityType.name.lowercase(Locale.ROOT)
@@ -1432,13 +1441,13 @@ private fun BrowseRow(
     val shape = if (item.type == BrowseType.ARTIST) CircleShape else RoundedCornerShape(SEARCH_ART_CORNER)
     val subtitle = when {
         item.browseId.startsWith("apple:videoextra:") && item.subtitle.isNotBlank() ->
-            stringResource(Res.string.video_extras) + " • ${item.subtitle}"
+            appleTitle("Video Extras") + " • ${item.subtitle}"
         item.browseId.startsWith("apple:mv:") && item.subtitle.isNotBlank() ->
-            stringResource(Res.string.music_video) + " • ${item.subtitle}"
+            appleTitle("Music Video") + " • ${item.subtitle}"
         else -> {
             val kind = item.type.takeIf { it != BrowseType.OTHER }?.name
                 ?.lowercase(Locale.ROOT)?.replaceFirstChar { it.uppercase(Locale.ROOT) }
-            if (showKind || item.subtitle.isBlank()) kindLine(kind, item.subtitle) else item.subtitle
+            if (showKind || item.subtitle.isBlank()) shownKindLine(kind, item.subtitle) else item.subtitle
         }
     }
     Row(
@@ -1516,7 +1525,7 @@ private fun SearchFilterTabs(
         ) {
             availableFilters.forEach { entry ->
                 val selected = entry == filter
-                val label = if (entry == SearchFilter.ALL) "Top Results" else entry.label
+                val label = appleTitle(if (entry == SearchFilter.ALL) "Top Results" else entry.label)
                 Column(
                     modifier = Modifier
                         .clickable {
@@ -1579,7 +1588,7 @@ private fun SearchFilterTabs(
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
                 Text(
-                    text = entry.label,
+                    text = appleTitle(entry.label),
                     style = MaterialTheme.typography.labelLarge,
                     color = if (selected) MaterialTheme.colorScheme.background
                     else MaterialTheme.colorScheme.onBackground,

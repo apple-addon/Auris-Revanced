@@ -145,6 +145,13 @@ fun kindLine(kind: String?, detail: String): String = when {
     else -> "$kind • $detail"
 }
 
+/** [kindLine] in the app's language: the kind is this app's word, the rest is Apple's. */
+@Composable
+fun shownKindLine(kind: String?, detail: String): String {
+    val line = kindLine(kind, detail)
+    return if (kind.isNullOrBlank() || !line.startsWith(kind)) line else appleTitle(kind) + line.drop(kind.length)
+}
+
 /** Where a divider under a track row starts: clear of the 52dp of artwork. */
 val ROW_DIVIDER_INSET: Dp get() = PAGE_GUTTER + 68.dp
 
@@ -590,9 +597,10 @@ private fun SongRowContent(
         label = "song row background",
     )
     // Built once per artist line rather than on every pass of the row.
-    val subtitle = remember(song.artist, song.downloadFormat, showArtist, kind) {
+    val line = shownKindLine(kind, song.artist.takeIf { showArtist }.orEmpty())
+    val subtitle = remember(line, song.downloadFormat) {
         listOfNotNull(
-            kindLine(kind, song.artist.takeIf { showArtist }.orEmpty()).takeIf { it.isNotBlank() },
+            line.takeIf { it.isNotBlank() },
             song.downloadFormat,
         ).joinToString(" · ")
     }
