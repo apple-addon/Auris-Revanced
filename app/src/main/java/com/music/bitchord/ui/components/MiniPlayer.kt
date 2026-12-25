@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.player.PlaybackDirection
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.music.bitchord.ui.motion.pressFeedback
 import com.music.bitchord.R
@@ -620,51 +621,56 @@ fun MiniPlayer(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (isLoading) {
-                Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onBackground,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(SPINNER_SIZE),
-                    )
-                }
-            } else {
-                val playPress = remember { MutableInteractionSource() }
-                IconButton(
-                    onClick = {
-                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
-                        onPlayPause()
-                    },
-                    modifier = Modifier.size(glyphSlot),
-                    interactionSource = playPress,
-                ) {
-                    MiniPlayPauseGlyph(
-                        isPlaying = isPlaying,
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(glyphSize).pressFeedback(playPress),
-                        live = liveRadio,
-                    )
-                }
-            }
-            Spacer(Modifier.width(if (apple) 8.dp else TRANSPORT_GAP))
-            // Faded and inert rather than removed while the host holds the
-            // controls, so the bar keeps its shape — see [controlsLocked].
-            val nextPress = remember { MutableInteractionSource() }
-            IconButton(
-                onClick = {
-                    haptics.play(Haptic.SkipNext)
-                    onNext()
-                },
-                // Nothing to skip to on a live station: faded, as Apple's.
-                enabled = !controlsLocked && !liveRadio,
-                modifier = Modifier.size(glyphSlot),
-                interactionSource = nextPress,
-            ) {
-                Box(Modifier.pressFeedback(nextPress)) {
-                    MiniPlayerNextGlyph(
-                        tint = MaterialTheme.colorScheme.onBackground
-                            .copy(alpha = if (controlsLocked || liveRadio) 0.3f else 1f),
-                    )
+            // Play, then next, from left to right in every language, as in the player.
+            PlaybackDirection {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (isLoading) {
+                        Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.onBackground,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(SPINNER_SIZE),
+                            )
+                        }
+                    } else {
+                        val playPress = remember { MutableInteractionSource() }
+                        IconButton(
+                            onClick = {
+                                haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                                onPlayPause()
+                            },
+                            modifier = Modifier.size(glyphSlot),
+                            interactionSource = playPress,
+                        ) {
+                            MiniPlayPauseGlyph(
+                                isPlaying = isPlaying,
+                                tint = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.size(glyphSize).pressFeedback(playPress),
+                                live = liveRadio,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(if (apple) 8.dp else TRANSPORT_GAP))
+                    // Faded and inert rather than removed while the host holds the
+                    // controls, so the bar keeps its shape — see [controlsLocked].
+                    val nextPress = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = {
+                            haptics.play(Haptic.SkipNext)
+                            onNext()
+                        },
+                        // Nothing to skip to on a live station: faded, as Apple's.
+                        enabled = !controlsLocked && !liveRadio,
+                        modifier = Modifier.size(glyphSlot),
+                        interactionSource = nextPress,
+                    ) {
+                        Box(Modifier.pressFeedback(nextPress)) {
+                            MiniPlayerNextGlyph(
+                                tint = MaterialTheme.colorScheme.onBackground
+                                    .copy(alpha = if (controlsLocked || liveRadio) 0.3f else 1f),
+                            )
+                        }
+                    }
                 }
             }
         }

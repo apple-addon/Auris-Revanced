@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.sentencesInOrder
 import com.music.bitchord.ui.inLine
 import androidx.compose.ui.platform.LocalContext
 import com.music.bitchord.ui.durationText
@@ -2912,7 +2913,7 @@ private fun AppleReleaseHeader(
                 Box(if (coming) Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {} else Modifier) {
                     AppleNotesPreview(
                         title = page.title,
-                        text = description,
+                        text = description.sentencesInOrder(),
                         ink = palette.onBackground,
                         minLines = if (coming) 2 else 1,
                     )

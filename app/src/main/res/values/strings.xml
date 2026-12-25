@@ -540,7 +540,6 @@
     <string name="save_order">Save</string>
     <string name="saved_to_downloads">Saved to Downloads</string>
     <string name="saved_to_youtube_music_account">Saved to your YouTube Music account</string>
-    <string name="search_this_folder">Search this folder</string>
     <string name="search_this_list">Search this list</string>
     <string name="second_button">Second button</string>
     <string name="share">Share</string>
@@ -2124,4 +2123,5 @@
     <string name="backup_no_read">Couldn\'t open that file</string>
     <string name="backup_not_ours">That doesn\'t look like an Appix backup</string>
     <string name="backup_other_app">That backup is from another app</string>
+    <string name="tap_again">Tap again</string>
 </resources>

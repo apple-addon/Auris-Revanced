@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.sentencesInOrder
 import com.music.bitchord.ui.components.ExplicitTitleText
 
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -750,7 +751,7 @@ private fun AppleHeroCarousel(
                             )
                             if (item.description.isNotBlank()) {
                                 Text(
-                                    text = item.description,
+                                    text = item.description.sentencesInOrder(),
                                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                                     color = Color.White.copy(alpha = 0.8f),
                                     maxLines = 2,

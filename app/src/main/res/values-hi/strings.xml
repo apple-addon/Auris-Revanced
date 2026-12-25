@@ -346,7 +346,6 @@
     <string name="save_name">नाम सेव करें</string>
     <string name="saved_to_downloads">डाउनलोड्स में सेव किया गया</string>
     <string name="saved_to_youtube_music_account">आपके YouTube Music खाते में सेव होगी</string>
-    <string name="search_this_folder">इस फ़ोल्डर में खोजें</string>
     <string name="search_this_list">इस लिस्ट में खोजें</string>
     <string name="second_button">दूसरा बटन</string>
     <string name="share">शेयर करें</string>
@@ -1190,7 +1189,7 @@
     <string name="provider_square_cover_colours_subtitle">चौकोर कवर के पीछे भी वही रंग दिखेंगे जो फ़ुल-स्क्रीन कवर के पीछे दिखते हैं। बंद करने पर स्थिर कवर के अपने रंग।</string>
     <string name="provider_apple_page_palette">Apple Music पेज के रंग</string>
     <string name="provider_apple_page_palette_subtitle">Apple के कवर के रंगों वाले पेज इस्तेमाल करें। बंद करने पर Appix के अपने रंग दिखते हैं।</string>
-    <string name="apple_new_tab">New</string>
+    <string name="apple_new_tab">नया</string>
     <string name="apple_library_empty">कोई संगीत नहीं</string>
     <string name="apple_library_empty_playlists">आपकी Apple Music लाइब्रेरी में कोई प्लेलिस्ट नहीं</string>
     <string name="apple_library_search_in">%1$s में खोजें</string>
@@ -2270,4 +2269,5 @@
     <string name="backup_no_read">वह फ़ाइल खुल नहीं सकी</string>
     <string name="backup_not_ours">यह Appix का बैकअप नहीं लगता</string>
     <string name="backup_other_app">यह बैकअप किसी और ऐप का है</string>
+    <string name="tap_again">फिर टैप करें</string>
 </resources>

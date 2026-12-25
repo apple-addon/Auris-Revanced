@@ -343,6 +343,7 @@ fun LocalMusicScreen(
                 SelectionBar()
             } else {
                 LocalSearchField(
+                    folder = title,
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
                     sortOrder = sortOrder,
@@ -1492,6 +1493,7 @@ private fun List<Song>.sortedForLibrary(order: LocalMusicSort): List<Song> = whe
  */
 @Composable
 private fun LocalSearchField(
+    folder: String,
     query: String,
     onQueryChange: (String) -> Unit,
     sortOrder: LocalMusicSort,
@@ -1519,7 +1521,9 @@ private fun LocalSearchField(
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) {
                 Text(
-                    text = stringResource(R.string.search_this_folder),
+                    text = stringResource(R.string.apple_library_search_in, folder),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1655,7 +1659,9 @@ private fun DownloadSelectionBar(
                 )
             }
         }
-        TextButton(onClick = onDelete, enabled = count > 0) {
+        // Asked twice, as in the menus: one tap took a whole album off the phone.
+        var sure by remember(count) { mutableStateOf(false) }
+        TextButton(onClick = { if (sure) onDelete() else sure = true }, enabled = count > 0) {
             Icon(
                 Icons.Rounded.Delete,
                 contentDescription = null,
@@ -1663,7 +1669,12 @@ private fun DownloadSelectionBar(
                 modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.delete), color = Color(0xFFFF453A))
+            Text(
+                stringResource(if (sure) R.string.tap_again else R.string.delete),
+                color = Color(0xFFFF453A),
+                maxLines = 1,
+                softWrap = false,
+            )
         }
         TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
     }

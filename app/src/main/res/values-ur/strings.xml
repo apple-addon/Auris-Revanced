@@ -533,7 +533,6 @@
     <string name="save_order">محفوظ کریں</string>
     <string name="saved_to_downloads">ڈاؤن لوڈز میں محفوظ ہو گیا</string>
     <string name="saved_to_youtube_music_account">آپ کے YouTube Music اکاؤنٹ میں محفوظ ہوگی</string>
-    <string name="search_this_folder">اس فولڈر میں تلاش کریں</string>
     <string name="search_this_list">اس فہرست میں تلاش کریں</string>
     <string name="second_button">دوسرا بٹن</string>
     <string name="share">شیئر کریں</string>
@@ -2035,4 +2034,5 @@
     <string name="backup_no_read">وہ فائل کھل نہیں سکی</string>
     <string name="backup_not_ours">یہ Appix کا بیک اپ نہیں لگتا</string>
     <string name="backup_other_app">یہ بیک اپ کسی اور ایپ کا ہے</string>
+    <string name="tap_again">دوبارہ ٹیپ کریں</string>
 </resources>
