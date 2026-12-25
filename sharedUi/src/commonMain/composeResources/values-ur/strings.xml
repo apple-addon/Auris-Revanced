@@ -330,4 +330,6 @@
     <string name="apple_title_performing_artists">فنکار</string>
     <string name="apple_title_composition_lyrics">موسیقی اور بول</string>
     <string name="apple_title_production_engineering">پروڈکشن اور انجینئرنگ</string>
+    <string name="apple_title_more_to_see">دیکھنے کے لیے مزید</string>
+    <string name="apple_title_more_to_hear">سننے کے لیے مزید</string>
 </resources>

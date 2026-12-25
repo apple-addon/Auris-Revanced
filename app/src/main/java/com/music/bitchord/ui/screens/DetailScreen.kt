@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Radio
 import com.music.bitchord.ui.sentencesInOrder
@@ -245,6 +248,10 @@ private const val SLEEVE_RATIO = 0.92f
 private const val COLLECTION_HERO_RATIO = 1.56f
 
 private val PILL_SHAPE = RoundedCornerShape(12.dp)
+
+/** The cover beside the title, and the room of the page's buttons, on a phone held sideways. */
+private val SIDEWAYS_COVER = 150.dp
+private val SIDEWAYS_BUTTONS = 170.dp
 
 /**
  * Where the search field sits once it is open — directly under the header,
@@ -977,7 +984,9 @@ fun DetailScreen(
                 // a listener's own playlist has neither, and Apple Music gives
                 // it the square-cover header, cover on top. An album with one
                 // gets it too (After Hours, 2026-12-16, user side by side).
-                val uberRelease = page.appleCatalogue && !isArtist &&
+                // Nor sideways: 3:4 of that width is twice the screen's height.
+                val sideways = maxWidth > maxHeight
+                val uberRelease = page.appleCatalogue && !isArtist && !sideways &&
                     (page.type == BrowseType.PLAYLIST || page.type == BrowseType.ALBUM) &&
                     com.music.bitchord.data.apple.ReleaseLooks.tallHeader(
                         album = page.type == BrowseType.ALBUM,
@@ -991,10 +1000,9 @@ fun DetailScreen(
                         wideHero -> COLLECTION_HERO_RATIO
                         else -> SLEEVE_RATIO
                     }
-                    ).coerceAtMost(maxHeight * 0.6f)
-                // Sideways the picture would fill the screen and push the title and Play off it.
+                    ).coerceAtMost(maxHeight * if (sideways) 0.36f else 0.6f)
                 val releasePictureHeight = (maxWidth * 4f / 3f).coerceAtMost(maxHeight * 0.9f)
-                val coverLimit = maxHeight * if (maxWidth > maxHeight) 0.35f else 0.5f
+                val coverLimit = maxHeight * 0.5f
                 // The header's own clip. An uber header is the 3:4 editorial
                 // image, so it wants the tall rendition first; every other
                 // collection header leads with the square cover.
@@ -1104,6 +1112,7 @@ fun DetailScreen(
                         palette = palette,
                         topPadding = topBarContentPadding() + 8.dp,
                         uber = uberRelease,
+                        sideways = sideways,
                         coverLimit = if (uberRelease) releasePictureHeight * 0.75f - 144.dp else coverLimit,
                         appleScheme = applePagePalette && page.appleCatalogue && !isAppleEditorial,
                         description = page.description,
@@ -2587,6 +2596,11 @@ private fun AppleReleaseHeader(
     palette: ArtworkPalette,
     topPadding: Dp,
     uber: Boolean,
+    /**
+     * The cover beside the words instead of over them. The bars stand over the lower third
+     * of a phone held sideways, and one under the other left the title and Play behind them.
+     */
+    sideways: Boolean,
     /** The largest the cover may be, so that what is under it stays on the first screen. */
     coverLimit: Dp,
     description: String?,
@@ -2685,92 +2699,84 @@ private fun AppleReleaseHeader(
         // 2026-12-16) leaves 68dp each side of the square cover.
         val coverSide = (maxWidth - if (uber) 144.dp else 136.dp).coerceAtMost(coverLimit).coerceAtLeast(0.dp)
 
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.height(topPadding + if (uber) 10.dp else 6.dp))
-            if (!uber) {
-                if (page.thumbnailUrl != null) {
-                    val coverShape = RoundedCornerShape(14.dp)
-                    // Never the square first and the tall moving header after
-                    // it: until the page says which it has, its place is empty.
-                    val headerKnown = page.songs !is UiState.Loading || remember(page.browseId) {
-                        !com.music.bitchord.data.apple.ReleaseLooks.headerUnknown(page.browseId)
-                    }
-                    val coverAlpha by androidx.compose.animation.core.animateFloatAsState(
-                        targetValue = if (headerKnown) 1f else 0f,
-                        label = "coverKnown",
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(coverSide)
-                            .graphicsLayer { alpha = coverAlpha }
-                            .drawBehind {
-                                // C22210U1: a transparent 8dp-rounded rect
-                                // the size of the cover, casting a shadow
-                                // of blur 8dp, dy 3dp, in Apple's colour.
-                                val shade = coverShadow ?: return@drawBehind
-                                drawIntoCanvas { canvas ->
-                                    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                                        style = android.graphics.Paint.Style.FILL
-                                        color = android.graphics.Color.TRANSPARENT
-                                        setShadowLayer(8.dp.toPx(), 0f, 3.dp.toPx(), shade.toArgb())
-                                    }
-                                    val r = 8.dp.toPx()
-                                    canvas.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, r, r, paint)
+        val cover: @Composable (Dp) -> Unit = { coverSide ->
+            if (page.thumbnailUrl != null) {
+                val coverShape = RoundedCornerShape(14.dp)
+                // Never the square first and the tall moving header after
+                // it: until the page says which it has, its place is empty.
+                val headerKnown = page.songs !is UiState.Loading || remember(page.browseId) {
+                    !com.music.bitchord.data.apple.ReleaseLooks.headerUnknown(page.browseId)
+                }
+                val coverAlpha by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (headerKnown) 1f else 0f,
+                    label = "coverKnown",
+                )
+                Box(
+                    modifier = Modifier
+                        .size(coverSide)
+                        .graphicsLayer { alpha = coverAlpha }
+                        .drawBehind {
+                            // C22210U1: a transparent 8dp-rounded rect
+                            // the size of the cover, casting a shadow
+                            // of blur 8dp, dy 3dp, in Apple's colour.
+                            val shade = coverShadow ?: return@drawBehind
+                            drawIntoCanvas { canvas ->
+                                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                    style = android.graphics.Paint.Style.FILL
+                                    color = android.graphics.Color.TRANSPARENT
+                                    setShadowLayer(8.dp.toPx(), 0f, 3.dp.toPx(), shade.toArgb())
                                 }
+                                val r = 8.dp.toPx()
+                                canvas.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, r, r, paint)
                             }
-                            .clip(coverShape)
-                            // No stroke: on a dark cover it read as a frame
-                            // the artwork didn't fill.
-                            .background(palette.elevated),
-                    ) {
-                        // The card's own grid first, so the header is the
-                        // picture the listener just tapped from the first
-                        // frame; the tracks' covers only for a page opened
-                        // without one (a link, a search row).
-                        val mosaic = remember(page.thumbnailUrl, page.mosaicArtworkUrls, songs) {
-                            page.mosaicArtworkUrls.ifEmpty { placeholderMosaic(page.thumbnailUrl, songs) }
                         }
-                        // The copy the list already drew, until the sharp one
-                        // lands: no grey square while it downloads.
-                        if (mosaic.size < 4) CachedCover(mosaic.firstOrNull() ?: page.thumbnailUrl)
-                        // A playlist with Apple's placeholder art shows the
-                        // covers of its first releases, 2x2, as in the library.
-                        com.music.bitchord.ui.components.AppleCollectionArtwork(
-                            item = ShelfItem(
-                                title = page.title,
-                                subtitle = "",
-                                thumbnailUrl = page.thumbnailUrl,
-                                videoId = null,
-                                browseId = null,
-                                mosaicArtworkUrls = mosaic,
-                            ),
-                            artPx = HEADER_ART_PX,
+                        .clip(coverShape)
+                        // No stroke: on a dark cover it read as a frame
+                        // the artwork didn't fill.
+                        .background(palette.elevated),
+                ) {
+                    // The card's own grid first, so the header is the
+                    // picture the listener just tapped from the first
+                    // frame; the tracks' covers only for a page opened
+                    // without one (a link, a search row).
+                    val mosaic = remember(page.thumbnailUrl, page.mosaicArtworkUrls, songs) {
+                        page.mosaicArtworkUrls.ifEmpty { placeholderMosaic(page.thumbnailUrl, songs) }
+                    }
+                    // The copy the list already drew, until the sharp one
+                    // lands: no grey square while it downloads.
+                    if (mosaic.size < 4) CachedCover(mosaic.firstOrNull() ?: page.thumbnailUrl)
+                    // A playlist with Apple's placeholder art shows the
+                    // covers of its first releases, 2x2, as in the library.
+                    com.music.bitchord.ui.components.AppleCollectionArtwork(
+                        item = ShelfItem(
+                            title = page.title,
+                            subtitle = "",
+                            thumbnailUrl = page.thumbnailUrl,
+                            videoId = null,
+                            browseId = null,
+                            mosaicArtworkUrls = mosaic,
+                        ),
+                        artPx = HEADER_ART_PX,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                    // Musicify's non-uber header puts a TextureView over
+                    // the square cover — see
+                    // epoxy_layout_collection_page_header. The still art
+                    // stays underneath until the first frame lands, so a
+                    // slow decode is a still cover rather than a hole.
+                    canvas?.let { clip ->
+                        HeaderClip(
+                            clip = clip,
+                            isPlaying = headerVisible,
                             modifier = Modifier.matchParentSize(),
                         )
-                        // Musicify's non-uber header puts a TextureView over
-                        // the square cover — see
-                        // epoxy_layout_collection_page_header. The still art
-                        // stays underneath until the first frame lands, so a
-                        // slow decode is a still cover rather than a hole.
-                        canvas?.let { clip ->
-                            HeaderClip(
-                                clip = clip,
-                                isPlaying = headerVisible,
-                                modifier = Modifier.matchParentSize(),
-                            )
-                        }
                     }
-                } else {
-                    Spacer(Modifier.height(coverSide))
                 }
-                Spacer(Modifier.height(22.dp))
             } else {
-                Spacer(Modifier.height(coverSide + 15.dp))
+                Spacer(Modifier.height(coverSide))
             }
-
+        }
+        val words: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -2895,6 +2901,38 @@ private fun AppleReleaseHeader(
                     }
                 }
                 Spacer(Modifier.height(16.dp))
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (sideways) {
+                // Between the back button and the page's own buttons, level with them.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp)
+                        .padding(start = 84.dp, end = SIDEWAYS_BUTTONS),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    cover(SIDEWAYS_COVER)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        content = words,
+                    )
+                }
+            } else {
+                Spacer(Modifier.height(topPadding + if (uber) 10.dp else 6.dp))
+                if (!uber) {
+                    cover(coverSide)
+                    Spacer(Modifier.height(22.dp))
+                } else {
+                    Spacer(Modifier.height(coverSide + 15.dp))
+                }
+                words()
             }
 
             if (!description.isNullOrBlank()) {

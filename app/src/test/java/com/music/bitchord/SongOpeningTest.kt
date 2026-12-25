@@ -45,6 +45,7 @@ class SongOpeningTest {
                 val stated = """{"url":"$address","format":"m4a","codec":"alac","quality":"LOSSLESS"}"""
                 return when {
                     path.endsWith("/manifest.json") -> MockResponse().setBody("""{"id":"x","name":"x","version":"1","resources":["search","stream"]}""")
+                    "/404" in path -> MockResponse().setResponseCode(404).setBody("""{"error":"not found"}""")
                     refuses -> MockResponse().setResponseCode(402).setBody("""{"code":"other_place"}""")
                     "/open/" in path -> if (knowsOpen) MockResponse().setBody(Buffer().write(song)).addHeader(SongOpening.HEADER, stated.encodeUtf8().base64()).apply { if (inRanges) setResponseCode(206).addHeader("Content-Range", "bytes 0-${song.size - 1}/${song.size}") } else MockResponse().setResponseCode(404)
                     path.endsWith("/links") -> if (!knowsLinks) MockResponse().setResponseCode(404) else {
@@ -108,6 +109,13 @@ class SongOpeningTest {
         assertTrue(starting().getOrThrow().url.contains("/media/7"))
         assertTrue(starting().isSuccess)
         assertEquals(listOf("open/7", "stream/7", "stream/7"), songCalls())
+    }
+
+    @Test
+    fun `a song that does not exist says nothing about the server`() = runBlocking {
+        assertTrue(starting("404").isFailure)
+        assertTrue(starting().isSuccess)
+        assertEquals(listOf("open/404", "stream/404", "open/7"), songCalls())
     }
 
     @Test

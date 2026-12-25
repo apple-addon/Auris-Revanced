@@ -330,4 +330,6 @@
     <string name="apple_title_performing_artists">कलाकार</string>
     <string name="apple_title_composition_lyrics">संगीत और बोल</string>
     <string name="apple_title_production_engineering">प्रोडक्शन और इंजीनियरिंग</string>
+    <string name="apple_title_more_to_see">देखने के लिए और</string>
+    <string name="apple_title_more_to_hear">सुनने के लिए और</string>
 </resources>

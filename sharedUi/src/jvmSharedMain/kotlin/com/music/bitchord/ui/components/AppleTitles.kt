@@ -90,6 +90,8 @@ private val APPLE_TITLES: Map<String, StringResource> = hashMapOf(
     "live albums" to Res.string.apple_title_live_albums,
     "compilations" to Res.string.apple_title_compilations,
     "appears on" to Res.string.apple_title_appears_on,
+    "more to see" to Res.string.apple_title_more_to_see,
+    "more to hear" to Res.string.apple_title_more_to_hear,
     "featured on" to Res.string.apple_title_featured_on,
     "music videos" to Res.string.apple_title_music_videos,
     "playlists" to Res.string.apple_title_playlists,

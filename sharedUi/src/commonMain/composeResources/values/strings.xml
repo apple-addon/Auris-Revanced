@@ -330,4 +330,6 @@
     <string name="apple_title_performing_artists">Performing Artists</string>
     <string name="apple_title_composition_lyrics">Composition &amp; Lyrics</string>
     <string name="apple_title_production_engineering">Production &amp; Engineering</string>
+    <string name="apple_title_more_to_see">More To See</string>
+    <string name="apple_title_more_to_hear">More To Hear</string>
 </resources>

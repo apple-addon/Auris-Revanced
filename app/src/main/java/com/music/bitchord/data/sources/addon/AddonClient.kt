@@ -332,7 +332,12 @@ class AddonClient(rawBaseUrl: String) {
             key = keyOf(trackId, params.toString()),
             describe = { "▶ addon stream(${redact(baseUrl)}) id=$trackId tier=$tier" },
         ) {
-            (if (starting) opened(trackId, params) else null) ?: fetch<AddonStream>(endpoint(listOf("stream", trackId), params))
+            var refused = false
+            (if (starting) opened(trackId, params) { refused = true } else null)
+                ?: fetch<AddonStream>(endpoint(listOf("stream", trackId), params)).also {
+                    // It has the song and still knew nothing of `/open`: an older server.
+                    if (refused && it.isSuccess) baseUrl.toHttpUrlOrNull()?.host?.let { host -> ServerSkills.knowsNot(host, "open") }
+                }
         }
     }
 
@@ -347,6 +352,7 @@ class AddonClient(rawBaseUrl: String) {
         val params = settingsFor(tier, atmos = atmosHint(tier == TIER_ATMOS))
         val wanted = trackIds.distinct().filterNot { streams.holds(keyOf(it, params.toString())) }.take(MAX_AHEAD)
         if (wanted.isEmpty()) return emptyList()
+        known.removeIf { !streams.holds(it) }
         val answer = try {
             json.decodeFromString<AddonLinks>(body(endpoint(listOf("links"), mapOf("ids" to wanted.joinToString(",")) + params)))
         } catch (stop: CancellationException) {
@@ -382,7 +388,7 @@ class AddonClient(rawBaseUrl: String) {
      * The address together with the song itself, already on its way: see [SongOpening].
      * Null whenever it is not just that; `/stream` is asked then and says what is wrong.
      */
-    private suspend fun opened(trackId: String, params: Map<String, String>): Result<AddonStream>? {
+    private suspend fun opened(trackId: String, params: Map<String, String>, onUnknown: () -> Unit): Result<AddonStream>? {
         val url = endpoint(listOf("open", trackId), params + (SongOpening.FIRST to SongOpening.FIRST_BYTES.toString()))
         val host = url.toHttpUrlOrNull()?.host ?: return null
         if (!ServerSkills.asks(host, "open")) return null
@@ -392,7 +398,12 @@ class AddonClient(rawBaseUrl: String) {
             ?.let { runCatching { json.decodeFromString<AddonStream>(it) }.getOrNull() }
             ?.takeIf { it.url.isNotBlank() }
         if (stream == null) {
-            if (response.code == 404 || (response.isSuccessful && response.header(SongOpening.HEADER) == null)) ServerSkills.knowsNot(host, "open")
+            // Not found is said of a song too, and "not here" of one whose sound lies elsewhere.
+            val unknown = when (response.code) {
+                404 -> "not here" !in runCatching { response.peekBody(200).string() }.getOrDefault("")
+                else -> response.isSuccessful && response.header(SongOpening.HEADER) == null
+            }
+            if (unknown) onUnknown()
             response.close()
             return null
         }
