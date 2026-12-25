@@ -960,6 +960,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var applePeopleSearchJob: Job? = null
 
     /** Opens the separate People screen and reads the account's own profile. */
+    /** "Bring your playlists", over whatever page is open. */
+    fun openPlaylistImport() {
+        if (_detailStack.value.lastOrNull()?.browseId == PLAYLIST_IMPORT_ID) return
+        _detailStack.value += DetailPage(
+            browseId = PLAYLIST_IMPORT_ID,
+            title = uiText(getApplication(), "Bring your playlists"),
+            subtitle = "",
+            thumbnailUrl = null,
+            songs = UiState.Success(emptyList()),
+            type = BrowseType.OTHER,
+            requestId = applePageRequests.incrementAndGet(),
+            appleCatalogue = true,
+        )
+    }
+
     fun openApplePeople() {
         val browseId = "apple:people"
         if (_detailStack.value.lastOrNull()?.browseId == browseId) return
@@ -9306,6 +9321,9 @@ private const val EXTRAS_LIBRARY_ID = "apple:library:extras"
 
 private val YOUTUBE_ID = Regex("^[A-Za-z0-9_-]{11}$")
 const val SAVED_VIDEOS_HOME_ID = "apple:library:tv_and_movies"
+/** The page that brings playlists from other services. */
+const val PLAYLIST_IMPORT_ID = "apple:import"
+
 private const val SAVED_VIDEOS_PREFIX = "apple:library:saved_videos:"
 
 /** The kinds Library > Movies and videos lists, in its order. */

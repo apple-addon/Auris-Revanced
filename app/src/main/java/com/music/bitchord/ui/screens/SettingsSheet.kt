@@ -132,7 +132,7 @@ fun SettingsScreen(
     /** The back swipe over an open category, which leans that page alone. */
     categoryBack: com.music.bitchord.PageBackGesture? = null,
     /** Brings a Spotify playlist into the account's own playlists. */
-    onImportSpotifyPlaylist: () -> Unit = {},
+    onImportPlaylists: () -> Unit = {},
 ) {
     // Opened over a page whose search box had the keyboard up (Search's ⋮
     // menu): that box took focus back as the menu closed and the keyboard
@@ -452,7 +452,7 @@ fun SettingsScreen(
             HomeLibrarySettings(
                 search = search,
                 sheets = sheets,
-                onImportSpotifyPlaylist = onImportSpotifyPlaylist,
+                onImportPlaylists = onImportPlaylists,
                 onOpenReplay = onOpenReplay,
             )
         }

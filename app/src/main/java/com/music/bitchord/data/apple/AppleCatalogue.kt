@@ -13,6 +13,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -1418,10 +1420,11 @@ object AppleCatalogue {
         bytes: ByteArray,
         contentType: String,
         serializer: kotlinx.serialization.KSerializer<T>,
+        params: Map<String, String> = emptyMap(),
     ): Result<T> = withContext(Dispatchers.IO) {
         runCatching {
             val request = Request.Builder()
-                .url(endpoint(baseUrl, segments, emptyMap()))
+                .url(endpoint(baseUrl, segments, params))
                 .post(bytes.toRequestBody(contentType.toMediaType()))
                 .build()
             http.newCall(request).execute().use { response ->
@@ -1459,6 +1462,48 @@ object AppleCatalogue {
                     )
                 }
                 json.decodeFromString(serializer, text)
+            }
+        }
+    }
+
+    /** The listener's imports from other services, the newest first. */
+    suspend fun imports(baseUrl: String): Result<List<ImportJob>> =
+        get(baseUrl, listOf("library", "import"), emptyMap(), ImportJobs.serializer()).map { it.jobs }
+
+    /** One import with the songs that are still open. */
+    suspend fun import(baseUrl: String, id: Long): Result<ImportJob> =
+        get(baseUrl, listOf("library", "import", id.toString()), emptyMap(), ImportJob.serializer())
+
+    suspend fun importLink(baseUrl: String, link: String): Result<ImportStarted> =
+        postJson(baseUrl, listOf("library", "import"), buildJsonObject { put("link", link) }.toString(), ImportStarted.serializer())
+
+    suspend fun importFile(baseUrl: String, name: String, bytes: ByteArray): Result<ImportStarted> =
+        postBytes(
+            baseUrl, listOf("library", "import"), bytes, "application/octet-stream", ImportStarted.serializer(),
+            params = mapOf("name" to name),
+        )
+
+    suspend fun importLists(baseUrl: String, lists: ImportLists): Result<ImportStarted> =
+        postJson(baseUrl, listOf("library", "import"), json.encodeToString(ImportLists.serializer(), lists), ImportStarted.serializer())
+
+    /** The right recording for one song of an import; a blank [choice] says none of them is. */
+    suspend fun chooseImport(baseUrl: String, id: Long, list: Int, pos: Int, choice: String): Result<Unit> =
+        postJson(
+            baseUrl,
+            listOf("library", "import", id.toString(), "choose"),
+            buildJsonObject { put("list", list); put("pos", pos); put("id", choice) }.toString(),
+            kotlinx.serialization.json.JsonObject.serializer(),
+        ).map { }
+
+    suspend fun stopImport(baseUrl: String, id: Long): Result<Unit> =
+        postJson(baseUrl, listOf("library", "import", id.toString(), "stop"), "{}", kotlinx.serialization.json.JsonObject.serializer()).map { }
+
+    /** Takes the import off the list; the music it brought stays. */
+    suspend fun forgetImport(baseUrl: String, id: Long): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val request = Request.Builder().url(endpoint(baseUrl, listOf("library", "import", id.toString()), emptyMap())).delete().build()
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw AppleException("Apple Music request failed (${response.code})")
             }
         }
     }

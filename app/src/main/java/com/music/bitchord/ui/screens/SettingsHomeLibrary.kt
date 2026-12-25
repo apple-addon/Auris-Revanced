@@ -23,7 +23,7 @@ import com.music.bitchord.data.settings.LibrarySort
 internal fun HomeLibrarySettings(
     search: SettingsSearch,
     sheets: SettingsSheets,
-    onImportSpotifyPlaylist: () -> Unit,
+    onImportPlaylists: () -> Unit,
     onOpenReplay: () -> Unit,
 ) {
     val blockedArtists by AppSettings.blockedArtists.collectAsStateWithLifecycle()
@@ -43,13 +43,12 @@ internal fun HomeLibrarySettings(
                 modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
             )
         }
-        val importSpotifyTitle = stringResource(R.string.import_spotify)
-        row(importSpotifyTitle, "spotify", "import", "playlist") {
+        val importTitle = com.music.bitchord.ui.uiText("Bring your playlists")
+        row(importTitle, "spotify", "youtube", "jiosaavn", "deezer", "import", "playlist", "transfer") {
             SettingsRow(
                 icon = Icons.Rounded.Download,
-                title = importSpotifyTitle,
-                subtitle = stringResource(R.string.import_spotify_subtitle),
-                onClick = onImportSpotifyPlaylist,
+                title = importTitle,
+                onClick = onImportPlaylists,
             )
         }
     }

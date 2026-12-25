@@ -83,6 +83,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Radio
@@ -184,7 +185,6 @@ import com.music.bitchord.ui.components.ArtworkFlightLayer
 import com.music.bitchord.ui.components.cancelArtworkFlight
 import com.music.bitchord.data.settings.LibrarySort
 import com.music.bitchord.data.settings.ThemeMode
-import com.music.bitchord.ui.components.SpotifyImportAlert
 import com.music.bitchord.ui.screens.AccountsScreen
 import com.music.bitchord.ui.screens.AppleAddonDashboardScreen
 import com.music.bitchord.ui.screens.DiscordDialog
@@ -5126,12 +5126,25 @@ private fun BitChordApp(
                             val inCategory = ofPages && detail != null && appleNonSongCategory
                             val (categoryCollection, categoryRequest) = lastCategory[0]
                             com.music.bitchord.ui.components.TopBarSlot(inCategory && categoryCollection == "playlists") {
-                                    IconButton(onClick = { sheets.newApplePlaylistOpen = true }) {
-                                        Icon(
-                                            Icons.AutoMirrored.Rounded.PlaylistAdd,
-                                            contentDescription = stringResource(R.string.new_playlist),
-                                            tint = MaterialTheme.colorScheme.onSurface,
-                                        )
+                                    com.music.bitchord.ui.components.MenuAnchor(
+                                        listOf(
+                                            com.music.bitchord.ui.components.AnchoredMenu.Option(
+                                                stringResource(R.string.new_playlist),
+                                                Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                            ) { sheets.newApplePlaylistOpen = true },
+                                            com.music.bitchord.ui.components.AnchoredMenu.Option(
+                                                com.music.bitchord.ui.uiText("Bring your playlists"),
+                                                Icons.Rounded.Download,
+                                            ) { viewModel.openPlaylistImport() },
+                                        ),
+                                    ) { open ->
+                                        IconButton(onClick = open) {
+                                            Icon(
+                                                Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                                contentDescription = stringResource(R.string.new_playlist),
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
                                     }
                                 }
                             val categorySorts = com.music.bitchord.ui.screens.appleLibrarySortOptions(categoryCollection)
@@ -6228,9 +6241,10 @@ private fun RootPage(
                 nav.settingsSubScreen = null
                 nav.showAccounts = true
             },
-            // Bringing a Spotify playlist in is a setting of the
-            // account, not a tile in the Library: it is done
-            // once, not browsed.
+            onImportPlaylists = {
+                nav.showSettings = false
+                viewModel.openPlaylistImport()
+            },
             category = nav.settingsCategory,
             onOpenCategory = { nav.settingsCategory = it },
             categoryBack = nav.settingsCategoryBack,
@@ -6455,6 +6469,18 @@ private fun RootPage(
                 onCategoryClick = viewModel::openAppleLibrary,
                 listState = pageDetailListState,
                 contentPadding = listPadding,
+            )
+        } else if (page.browseId == com.music.bitchord.ui.PLAYLIST_IMPORT_ID) {
+            val spotifyToken by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
+            val youTubeIn by viewModel.signedIn.collectAsStateWithLifecycle()
+            com.music.bitchord.ui.screens.PlaylistImportScreen(
+                accounts = listOfNotNull(
+                    com.music.bitchord.data.apple.ImportAccount.SPOTIFY.takeIf { spotifyToken.isNotBlank() },
+                    com.music.bitchord.data.apple.ImportAccount.YOUTUBE.takeIf { youTubeIn },
+                ),
+                listState = pageDetailListState,
+                contentPadding = listPadding,
+                onBrought = viewModel::loadAppleLibrary,
             )
         } else if (page.browseId == "apple:people") {
             ApplePeopleScreen(
@@ -8150,34 +8176,6 @@ private fun RootOverlays(
         }
     }
 
-    com.music.bitchord.ui.motion.KeepWhileLeaving(Unit.takeIf { sheets.showSpotifyImportDialog }) {
-        BackHandler(enabled = sheets.showSpotifyImportDialog) { sheets.showSpotifyImportDialog = false }
-        SpotifyImportAlert(
-            hazeState = hazeState,
-            signedIn = signedIn(),
-            onImported = { title, privacy, songs ->
-                viewModel.createPlaylistWithVideoIds(
-                    title,
-                    privacy,
-                    songs.map { it.videoId },
-                    songs,
-                ) { browseId, pTitle, savedLocally ->
-                    showQueueNotice(
-                        context.getString(
-                            if (savedLocally && signedIn()) R.string.spotify_import_local_fallback
-                            else R.string.spotify_import_done,
-                            pTitle,
-                        ),
-                    )
-                    browseId?.let { id ->
-                        viewModel.openDetail(id, pTitle, "${songs.size} songs", songs.firstOrNull()?.thumbnailUrl)
-                    }
-                }
-            },
-            onDismiss = { sheets.showSpotifyImportDialog = false },
-        )
-    }
-
     // ---- Album / playlist actions ----
     // Opened by holding a card on any tab, or from the release page's own
     // overflow. What a track's long-press menu is to one song, this is to
@@ -9323,7 +9321,6 @@ internal class RootSheets {
     var addingLocalFolders by mutableStateOf(false)
     /** The folder held on Library › Local, whose menu is open. */
     var localFolderMenu by mutableStateOf<ShelfItem?>(null)
-    var showSpotifyImportDialog by mutableStateOf(false)
     /** The album / playlist menu — see [BrowseMenu]. */
     val browseMenu = BrowseMenu()
     /** The reorder sheet — see [Reorder]. */
