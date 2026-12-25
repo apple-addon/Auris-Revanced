@@ -81,7 +81,11 @@ data class AuthCallback(
  * Sources belongs to the listener. See [AccountAddonState].
  */
 object AppAuth {
+    /** Where a sign-in starts: the address Google and Discord send people back to. */
     private const val WEBSITE = AurisModuleIdentity.WEBSITE
+
+    /** Where everything after it goes on. */
+    private const val SITE = AurisModuleIdentity.SITE
     private const val EXCHANGE_PATH = "/portal/auth/exchange"
     private const val REFRESH_PATH = "/portal/auth/refresh"
     private const val LOGIN_WINDOW_MS = 15 * 60_000L
@@ -210,7 +214,7 @@ object AppAuth {
             val session = withContext(Dispatchers.IO) {
                 val body = JSONObject().put("code", code).toString()
                 val request = Request.Builder()
-                    .url(WEBSITE + EXCHANGE_PATH)
+                    .url(SITE + EXCHANGE_PATH)
                     .post(body.toRequestBody("application/json".toMediaType()))
                     .build()
                 com.music.bitchord.data.Http.client.newCall(request).execute().use { response ->
@@ -250,7 +254,7 @@ object AppAuth {
             val updated = withContext(Dispatchers.IO) {
                 val body = JSONObject().put("session_token", current.sessionToken).toString()
                 val request = Request.Builder()
-                    .url(WEBSITE + REFRESH_PATH)
+                    .url(SITE + REFRESH_PATH)
                     .post(body.toRequestBody("application/json".toMediaType()))
                     .build()
                 com.music.bitchord.data.Http.client.newCall(request).execute().use { response ->

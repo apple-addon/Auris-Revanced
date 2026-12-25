@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.text.style.TextDirection
+import com.music.bitchord.ui.inLine
 import androidx.compose.ui.platform.LocalContext
 import com.music.bitchord.ui.durationText
 import com.music.bitchord.R
@@ -288,20 +290,15 @@ internal fun TitleHero(artworkUrl: String?, title: String, onDismiss: () -> Unit
                         brush = Brush.verticalGradient(
                             0f to Color.Transparent,
                             0.10f to Color.Black,
+                            // Goes over into the page behind it. It used to fade to
+                            // black, or to white in light mode, and break off
+                            // against the page's own colour.
+                            0.45f to Color.Black,
+                            1f to Color.Transparent,
                         ),
                         blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
                     )
                 },
-        )
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.4f to Color.Transparent,
-                        1f to MaterialTheme.colorScheme.background,
-                    ),
-                ),
         )
         IconButton(
             onClick = onDismiss,
@@ -433,6 +430,7 @@ internal fun TitleAbout(text: String) {
         style = MaterialTheme.typography.bodyMedium.copy(
             fontSize = 15.sp,
             lineHeight = 20.sp,
+            textDirection = TextDirection.Content,
         ),
         color = Color.White.copy(alpha = 0.82f),
         modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 18.dp),
@@ -683,10 +681,11 @@ internal fun TitleInformation(detail: com.music.bitchord.data.apple.AppleTvMovie
 }
 
 /** "Action · 2025 · 2 hr 35 min · A", as Apple's page heads a title. */
+@Composable
 internal fun titleInfoLine(detail: com.music.bitchord.data.apple.AppleTvMovieDetail, extra: String = ""): String =
     listOf(detail.genres.firstOrNull().orEmpty(), detail.year, extra, detail.rating)
         .filter { it.isNotBlank() }
-        .joinToString(" · ")
+        .inLine()
 
 @Composable
 private fun runtimeText(durationMs: Long): String {

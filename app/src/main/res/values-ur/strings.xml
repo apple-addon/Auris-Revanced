@@ -1592,7 +1592,7 @@
     <string name="sound_stereo_expand_2">سٹیریو پھیلاؤ (%)</string>
     <string name="sound_0_50x_to_3_00x">\u20660.50x\u2069 سے \u20663.00x\u2069</string>
     <string name="sound_volume_2">والیوم (%)</string>
-    <string name="sound_save">محفوظ کریں</string>
+    <string name="sound_save">محفوظ</string>
     <string name="sound_mix">مکس</string>
     <string name="sound_0_00_to_1_00">0.00 سے 1.00</string>
     <string name="sound_save_reverb">ریورب محفوظ کریں</string>

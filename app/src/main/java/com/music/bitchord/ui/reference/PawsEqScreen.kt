@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.reference
 
+import com.music.bitchord.ui.inOrder
 import androidx.compose.ui.res.stringResource
 import com.music.bitchord.R
 import com.music.bitchord.ui.uiText
@@ -131,6 +132,9 @@ internal val PawsDialogColors get() = (if (PawsTheme.light) androidx.compose.mat
  * Every control writes the same [PowerampEqState]/[MsebState] snapshots the
  * audio path already reads; nothing here processes sound itself.
  */
+/** The most the equalizer's texts grow with the phone's text size. */
+private const val PAWS_TEXT_MOST = 1.15f
+
 @Composable
 fun PawsEqScreen(
     state: PowerampEqState,
@@ -222,6 +226,13 @@ fun PawsEqScreen(
         }
     }
     PawsWindow(overApp, back, leave) {
+        // Faders and knobs stand side by side by the ten: with the phone's largest
+        // text their numbers ran into each other. A little larger is all there is room for.
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides
+                androidx.compose.ui.unit.Density(density.density, density.fontScale.coerceAtMost(PAWS_TEXT_MOST)),
+        ) {
         MaterialTheme(colorScheme = PawsDialogColors) {
             val tools = remember { PawsBandTools() }
             remember(model.effectiveBands()) { tools.adopt(model.effectiveBands().size) }
@@ -291,6 +302,7 @@ fun PawsEqScreen(
                     onDismiss = { presetsOpen = false },
                 )
             }
+        }
         }
     }
 }
@@ -557,7 +569,7 @@ private fun ColumnScope.PawsEqualizerPage(
     val preampW = (screenW * 0.135f).coerceIn(50.dp, 60.dp)
     // Every band of a ten-band EQ at once; more than that scroll, eight in view.
     val inView = if (state.effectiveBands().size in 1..10) state.effectiveBands().size else 8
-    val bandW = ((bankW - 24.dp - preampW - 8.dp) / inView).coerceIn(30.dp, 52.dp)
+    val bandW = ((bankW - 24.dp - preampW - 8.dp) / inView).coerceIn(27.dp, 52.dp)
     val tight = bandW < 36.dp
     val toneKnob = if (sideways) 56.dp else (screenW * 0.215f).coerceIn(64.dp, 92.dp)
     val channelBands = state.effectiveBands()
@@ -1788,7 +1800,7 @@ private fun PawsHSliderRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(audioText(label), style = PawsLabel, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(valueText, style = PawsValue)
+            Text(valueText.inOrder(), style = PawsValue)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             PawsStepButton(Icons.Rounded.Remove, enabled) { onValue((value - step).coerceIn(range.start, range.endInclusive)) }
@@ -1830,8 +1842,8 @@ private fun PawsHSliderRow(
             PawsStepButton(Icons.Rounded.Add, enabled) { onValue((value + step).coerceIn(range.start, range.endInclusive)) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 42.dp)) {
-            Text(ends.first, style = PawsValue.copy(fontSize = 11.sp, color = PawsColors.TextOff), modifier = Modifier.weight(1f))
-            Text(ends.second, style = PawsValue.copy(fontSize = 11.sp, color = PawsColors.TextOff))
+            Text(audioText(ends.first).inOrder(), style = PawsValue.copy(fontSize = 11.sp, color = PawsColors.TextOff), modifier = Modifier.weight(1f))
+            Text(audioText(ends.second).inOrder(), style = PawsValue.copy(fontSize = 11.sp, color = PawsColors.TextOff))
         }
     }
 }

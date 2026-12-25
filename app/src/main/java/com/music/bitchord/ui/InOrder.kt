@@ -16,3 +16,8 @@ internal fun String.inOrder(): String =
 /** Two marks nobody sees, around a text without Arabic letters. */
 internal fun String.keptTogether(): String =
     if (isEmpty() || any { it in '\u0590'..'\u08FF' }) this else "\u2066$this\u2069"
+
+/** The parts of one line ("Thriller · 2026 · 2 hr 5 min"), each reading its own way inside an Urdu one. */
+@Composable
+internal fun List<String>.inLine(separator: String = " · "): String =
+    if (LocalLayoutDirection.current == LayoutDirection.Rtl) joinToString(separator) { "\u2068$it\u2069" } else joinToString(separator)

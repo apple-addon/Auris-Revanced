@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.inLine
 import androidx.compose.ui.platform.LocalContext
 import com.music.bitchord.ui.durationText
 import androidx.compose.ui.draw.alpha
@@ -2620,7 +2621,7 @@ private fun AppleReleaseHeader(
         year,
         if (count > 0) pluralStringResource(R.plurals.song_count_plural, count, count) else null,
         duration,
-    ).joinToString(" · ")
+    ).inLine()
     val updated = page.lastUpdated?.let { appleUpdatedLabel(it) }
     // A playlist's header carries only the update stamp; an album's carries
     // the release line. The audio badges sit beside it, not on a row of their

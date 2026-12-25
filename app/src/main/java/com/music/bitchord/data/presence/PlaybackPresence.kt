@@ -170,7 +170,7 @@ object PlaybackPresence {
     private fun post(token: String, device: String, body: org.json.JSONObject): Boolean = runCatching {
         body.put("device", device).put("version", BuildConfig.VERSION_NAME)
         val request = Request.Builder()
-            .url(AurisModuleIdentity.WEBSITE + PATH)
+            .url(AurisModuleIdentity.SITE + PATH)
             .header("Authorization", "Bearer $token")
             .post(body.toString().toRequestBody(JSON))
             .build()

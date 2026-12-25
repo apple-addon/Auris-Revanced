@@ -1,5 +1,11 @@
 package com.music.bitchord.lab
 
+import com.music.bitchord.ui.reference.MsebState
+import com.music.bitchord.ui.reference.PowerampProcessingState
+import com.music.bitchord.ui.reference.PowerampEqState
+import com.music.bitchord.ui.reference.PowerampEqPage
+import com.music.bitchord.ui.reference.PawsEqScreen
+import com.music.bitchord.data.apple.AppleTvMovieDetail
 import com.music.bitchord.ui.audiophile.AudiophileAudioPage
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -249,6 +255,12 @@ class ScreenLab {
         "pick_playlist" to { Sheet { PlaylistPickerSheet(emptyList(), false, {}, { _, _ -> }, tracks = songs.take(1)) } },
         "new_playlist" to { Sheet { PlaylistPickerSheet(emptyList(), false, {}, { _, _ -> }, tracks = songs.take(1), startCreating = true) } },
         "new_playlist_apple" to { Sheet { PlaylistPickerSheet(emptyList(), false, {}, { _, _ -> }, apple = true, startCreating = true) } },
+        "film_full" to {
+            AppleMovieSheet(
+                ShelfItem("Severance", "Thriller", null, null, "apple:movie:1"), {}, {}, isSaved = true, onToggleSaved = {},
+                detail = AppleTvMovieDetail(title = "Severance", description = "Mark leads a team of office workers whose memories have been divided.", year = "2026", rating = "16+", genres = listOf("Thriller"), durationMs = 7_500_000),
+            )
+        },
         "film" to { AppleMovieSheet(ShelfItem("Severance", "Thriller", null, null, "apple:tvshow:1", description = "Mark leads a team of office workers whose memories have been divided."), {}, {}, onToggleSaved = {}) },
         "update" to { UpdateAvailableDialog("1.1", "Faster start.\nNew: Share.", HazeState(), {}, {}, {}, {}, {}) },
         "language" to { AppLanguageDialog(HazeState(), {}) },
@@ -380,6 +392,12 @@ class ScreenLab {
     }
 
     @Composable
+    private fun Equalizer(page: PowerampEqPage) = PawsEqScreen(
+        state = PowerampEqState(), mseb = MsebState(), initialPage = page, presetName = "Bass Extreme", presets = emptyList(), selectedPresetId = null, processing = PowerampProcessingState.LIVE,
+        openPresets = false, onStateChange = {}, onMsebChange = {}, onRestore = {}, onPresetSelected = {}, onPresetAction = { _, _ -> }, onMenu = {}, onMsebAction = {}, onClose = {},
+    )
+
+    @Composable
     private fun Search(query: String, results: UiState<List<SearchResult>>?) = SearchScreen(
         query = query, onQueryChange = {}, filter = SearchFilter.ALL, currentSong = songs[0], isPlaying = true, onFilterChange = {}, results = results,
         loadingMore = false, onLoadMore = {}, listState = rememberLazyListState(), scrollResetTrigger = 0, focusRequested = false, onFocusHandled = {},
@@ -430,7 +448,8 @@ class ScreenLab {
         org.robolectric.shadows.ShadowChoreographer.setPaused(true)
         org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
         val sound = AudiophileAudioPage.entries.associate { "snd_" + it.name.lowercase() to @Composable { AudiophileAudioScreen(contentPadding = PaddingValues(top = 60.dp), initialPage = it, onExit = {}) } }
-        val all = pages + sound + SettingsCategory.entries.associate { "set_" + it.id to @Composable { Settings(it.id) } }
+        val eq = PowerampEqPage.entries.associate { "eq_" + it.name.lowercase() to @Composable { Equalizer(it) } }
+        val all = pages + sound + eq + SettingsCategory.entries.associate { "set_" + it.id to @Composable { Settings(it.id) } }
         for (look in looks) for ((name, page) in all) {
             if (only.isNotEmpty() && only.none { name == it || (it.endsWith("*") && name.startsWith(it.dropLast(1))) }) continue
             runCatching {
@@ -465,6 +484,18 @@ class ScreenLab {
                 if (look.name == "en" || look.name == "large") buttons(view, view.resources.displayMetrics.density).forEach { hard += "$name | ${look.name} | $it" }
                 val picture = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
                 view.draw(Canvas(picture))
+                // A window of its own (a dialog, a sheet) lies over the page.
+                org.robolectric.shadows.ShadowDialog.getShownDialogs().filter { it.isShowing }.forEach { dialog ->
+                    dialog.window?.decorView?.let { over ->
+                        if (over.width == 0) {
+                            over.measure(View.MeasureSpec.makeMeasureSpec(picture.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(picture.height, View.MeasureSpec.EXACTLY))
+                            over.layout(0, 0, picture.width, picture.height)
+                        }
+                        over.draw(Canvas(picture))
+                        if (look.name == "hi" || look.name == "ur") texts(over).filter(ENGLISH::containsMatchIn).forEach { english += "$name | ${look.name} | $it" }
+                    }
+                }
+                org.robolectric.shadows.ShadowDialog.reset()
                 unseen(view, picture).forEach { hidden += "$name | ${look.name} | $it" }
                 File(out, "$name.${look.name}.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 controller.pause().stop().destroy()
@@ -556,7 +587,7 @@ class ScreenLab {
         val ENGLISH = Regex("[A-Za-z]{3,}")
 
         /** Pages that come up with a movement of their own. */
-        val SLOW = setOf("signin", "film")
+        val SLOW = setOf("signin")
         val LONG = setOf("help", "sound", "sources", "plans", "replay", "dashboard_member", "dashboard_link", "artist", "genre")
     }
 }

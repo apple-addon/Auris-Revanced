@@ -73,7 +73,7 @@ internal object SupportInbox {
     private fun call(path: String, request: Request.Builder): String? = runCatching {
         val token = AppAuth.session.value?.sessionToken?.takeIf { it.isNotBlank() } ?: return null
         val call = Http.client.newCall(
-            request.url(AurisModuleIdentity.WEBSITE + path).header("Authorization", "Bearer $token").build(),
+            request.url(AurisModuleIdentity.SITE + path).header("Authorization", "Bearer $token").build(),
         )
         call.timeout().timeout(20, TimeUnit.SECONDS)
         call.execute().use { response -> if (response.isSuccessful) response.body?.string().orEmpty() else null }
@@ -123,7 +123,7 @@ internal object HelpTopics {
     /** The newest list, or null when the server could not be reached. */
     suspend fun refresh(context: Context): List<HelpTopic>? = withContext(Dispatchers.IO) {
         try {
-            val request = Request.Builder().url(AurisModuleIdentity.WEBSITE + PATH)
+            val request = Request.Builder().url(AurisModuleIdentity.SITE + PATH)
                 .header(LANGUAGE_HEADER, appLanguageTag()).build()
             val call = Http.client.newCall(request)
             call.timeout().timeout(20, TimeUnit.SECONDS)
