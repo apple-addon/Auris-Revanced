@@ -84,6 +84,31 @@ data class AddonUpiReservation(
     val starts: Long,
 )
 
+data class AddonPaypalOrder(val id: String, val url: String, val total: String)
+
+enum class AddonPaypalStatus {
+    /** Not paid yet, or being taken right now. */
+    WAITING,
+
+    /** PayPal looks at the payment itself; the plan comes later without the listener doing anything. */
+    CHECKING,
+    PAID,
+    REFUNDED,
+
+    /** Refused, cancelled or run out: nothing was taken. */
+    OVER;
+
+    companion object {
+        fun of(status: String): AddonPaypalStatus = when (status) {
+            "paid" -> PAID
+            "pending" -> CHECKING
+            "refunded" -> REFUNDED
+            "failed", "closed" -> OVER
+            else -> WAITING
+        }
+    }
+}
+
 data class AddonPortalStatus(
     val phase: String,
     val message: String,
@@ -103,7 +128,7 @@ class AddonDashboardException(message: String, val code: Int = 0, val text: Int?
  * Bearer token, like the web dashboard's own JavaScript.
  */
 object AppleAddonDashboard {
-    const val BASE_URL = AurisModuleIdentity.WEBSITE
+    const val BASE_URL = AurisModuleIdentity.SITE
     private const val BASE = BASE_URL
     private val JSON = "application/json".toMediaType()
 
@@ -131,10 +156,6 @@ object AppleAddonDashboard {
     suspend fun reserveUpi(sessionToken: String, tier: String, months: Int): AddonUpiReservation =
         reserve(sessionToken, JSONObject().put("tier", tier).put("months", months))
 
-    /** The same for a bigger plan on the days already paid. */
-    suspend fun reserveUpgrade(sessionToken: String, tier: String): AddonUpiReservation =
-        reserve(sessionToken, JSONObject().put("tier", tier).put("upgrade", true))
-
     private suspend fun reserve(sessionToken: String, body: JSONObject): AddonUpiReservation {
         val json = call("/upi/reserve", sessionToken, method = "POST", body = body)
         return AddonUpiReservation(
@@ -157,6 +178,23 @@ object AppleAddonDashboard {
     suspend fun cancelUpi(sessionToken: String) {
         call("/upi/cancel", sessionToken, method = "POST", body = JSONObject())
     }
+
+    /** Opens a PayPal order for this plan; [AddonPaypalOrder.url] is the page to pay on. */
+    suspend fun startPaypal(sessionToken: String, tier: String, months: Int): AddonPaypalOrder {
+        val json = call(
+            "/account/api/paypal/start",
+            sessionToken,
+            method = "POST",
+            body = JSONObject().put("tier", tier).put("months", months).put("app", true),
+        )
+        return AddonPaypalOrder(id = json.getString("id"), url = json.getString("url"), total = json.optString("total"))
+    }
+
+    /** Where the PayPal order stands. */
+    suspend fun paypalStatus(sessionToken: String, id: String): AddonPaypalStatus =
+        AddonPaypalStatus.of(
+            call("/account/api/paypal/status?id=" + java.net.URLEncoder.encode(id, "UTF-8"), sessionToken).optString("status"),
+        )
 
     suspend fun startTrial(sessionToken: String) {
         call("/account/api/trial", sessionToken, method = "POST", body = JSONObject())

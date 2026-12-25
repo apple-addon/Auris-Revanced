@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.uiText
 import com.music.bitchord.R
 
 import android.net.Uri
@@ -385,7 +386,7 @@ fun SongActionsSheet(
             onViewCredits?.let { credits ->
                 ActionRow(
                     icon = Icons.Rounded.Info,
-                    label = "View Credits",
+                    label = uiText("View credits"),
                     accent = palette.accent,
                     onClick = credits,
                 )

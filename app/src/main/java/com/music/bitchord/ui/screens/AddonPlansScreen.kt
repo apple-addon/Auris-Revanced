@@ -86,11 +86,14 @@ import com.music.bitchord.data.apple.AddonDashboardException
 import com.music.bitchord.data.apple.AddonOffline
 import com.music.bitchord.data.apple.AddonPlan
 import com.music.bitchord.data.apple.AddonPlans
+import com.music.bitchord.data.apple.ShownPrice
+import com.music.bitchord.data.apple.PlanPay
+import com.music.bitchord.data.apple.AddonPaypalStatus
+import com.music.bitchord.data.apple.AddonPaypalOrder
 import com.music.bitchord.data.apple.AddonUpiReservation
 import com.music.bitchord.data.apple.AppleAddonDashboard
 import com.music.bitchord.data.apple.PlanCatalogue
 import com.music.bitchord.data.apple.PlanGate
-import com.music.bitchord.data.apple.PlanUpgrade
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.ui.components.QrCode
 import kotlinx.coroutines.CancellationException
@@ -101,18 +104,17 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-private fun periodLabel(months: Int): String = when (months) {
-    0 -> stringResource(R.string.plans_free)
-    1 -> stringResource(R.string.plans_one_month)
-    else -> stringResource(R.string.plans_months, months)
-}
+private fun periodLabel(months: Int): String =
+    if (months == 1) stringResource(R.string.plans_one_month) else stringResource(R.string.plans_months, months)
 
 /** An amount held for one plan, and when the server lets go of it (elapsed time). */
 private class Checkout(
     val tier: String,
     val name: String,
     val months: Int,
-    val reservation: AddonUpiReservation,
+    /** Paid with a UPI app, or, in other countries, on PayPal's page. */
+    val upi: AddonUpiReservation?,
+    val paypal: AddonPaypalOrder?,
     val endsAt: Long,
 )
 
@@ -127,25 +129,31 @@ internal object PlanPayment {
     }
 }
 
+/** The plan without an Apple account of one's own. */
+private const val FULL_TIER = "full"
+
 private const val PAID_CHECK_MS = 3_000L
 
 /** After the time is over the bank's message can still come: asked this often, for ten minutes. */
 private const val LATE_CHECK_MS = 10_000L
 private const val LATE_CHECKS = 60
 
-/** Stands for a payment that upgrades the days already paid, in place of a number of months. */
-private const val UPGRADE = -1
+/** PayPal's page is open in the browser: asked this often while the app is in front. */
+private const val PAYPAL_CHECK_MS = 2_000L
 
-/** One payment at a time: what is being paid, what to tell, and [start] (tier, name, months or [UPGRADE]). */
+/** PayPal keeps an order for three hours. */
+private const val PAYPAL_WAIT_MS = 3 * 60 * 60 * 1_000L
+
+/** One payment at a time: what is being paid, what to tell, and [start] (plan, months). */
 private class PlanPayments(
     val busy: Boolean,
     val checkout: Checkout?,
     val notice: String?,
     val say: (String) -> Unit,
-    val start: (String, String, Int) -> Unit,
+    val start: (AddonPlan, Int, PlanPay) -> Unit,
 )
 
-/** The plan as the server has it now, with its limits and upgrades. */
+/** The plan as the server has it now, with its limits. */
 private suspend fun refreshPlan() {
     val token = AppAuth.session.value?.sessionToken?.takeIf { it.isNotBlank() } ?: return
     runCatching { AppleAddonDashboard.fetchState(token) }
@@ -168,8 +176,14 @@ private fun rememberPlanPayments(): PlanPayments {
 
     fun say(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 
+    fun token() = AppAuth.session.value?.sessionToken.orEmpty()
+
     suspend fun paid(open: Checkout): Boolean = try {
-        AppleAddonDashboard.upiPaid(AppAuth.session.value?.sessionToken.orEmpty(), open.reservation)
+        when {
+            open.upi != null -> AppleAddonDashboard.upiPaid(token(), open.upi)
+            else -> open.paypal != null &&
+                AppleAddonDashboard.paypalStatus(token(), open.paypal.id) == AddonPaypalStatus.PAID
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
@@ -177,18 +191,18 @@ private fun rememberPlanPayments(): PlanPayments {
     }
 
     suspend fun finish(open: Checkout) {
-        val starts = open.reservation.starts * 1000
+        val starts = (open.upi?.starts ?: 0L) * 1000
         notice = when {
             starts > System.currentTimeMillis() + 60_000 ->
                 context.getString(R.string.plans_paid_starts, open.name, DateFormat.getDateInstance().format(Date(starts)))
-            open.reservation.renewal -> context.getString(R.string.plans_paid_renewed, open.name)
+            open.upi?.renewal == true -> context.getString(R.string.plans_paid_renewed, open.name)
+            // Nothing to link: this plan brings its own Apple Music.
+            open.tier == FULL_TIER -> context.getString(R.string.plans_paid_full, open.name)
             else -> context.getString(R.string.plans_paid_new, open.name)
         }
         afterCancel = null
         // Before the box goes: closing it ends the wait this may run in.
         AppAuth.refresh(context, quiet = true)
-        // An upgrade opens what this page stood in front of, and the notice goes with it.
-        if (open.months == UPGRADE) notice?.let(::say)
         checkout = null
         refreshPlan()
     }
@@ -200,7 +214,7 @@ private fun rememberPlanPayments(): PlanPayments {
 
     // Waits for the payment. Leaving for the UPI app and coming back keeps it going.
     LaunchedEffect(checkout) {
-        val open = checkout ?: return@LaunchedEffect
+        val open = checkout?.takeIf { it.upi != null } ?: return@LaunchedEffect
         while (SystemClock.elapsedRealtime() < open.endsAt) {
             delay(PAID_CHECK_MS)
             if (paid(open)) {
@@ -212,6 +226,40 @@ private fun rememberPlanPayments(): PlanPayments {
         afterCancel = null
         late = open
         checkout = null
+    }
+
+    // PayPal is paid on its own page, in the browser: asked while the app is in
+    // front, and so at once when the listener comes back from there.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(checkout) {
+        val open = checkout ?: return@LaunchedEffect
+        val order = open.paypal ?: return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (checkout === open) {
+                val status = try {
+                    AppleAddonDashboard.paypalStatus(token(), order.id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    AddonPaypalStatus.WAITING // Asked again in a moment.
+                }
+                val over = when (status) {
+                    AddonPaypalStatus.PAID -> return@repeatOnLifecycle finish(open)
+                    AddonPaypalStatus.CHECKING -> R.string.plans_paypal_checking
+                    AddonPaypalStatus.REFUNDED -> R.string.plans_paypal_refunded
+                    AddonPaypalStatus.OVER -> R.string.plans_paypal_over
+                    AddonPaypalStatus.WAITING ->
+                        if (SystemClock.elapsedRealtime() > open.endsAt) R.string.plans_paypal_over else null
+                }
+                if (over != null) {
+                    notice = context.getString(over)
+                    afterCancel = null
+                    checkout = null
+                    return@repeatOnLifecycle
+                }
+                delay(PAYPAL_CHECK_MS)
+            }
+        }
     }
 
     LaunchedEffect(late) {
@@ -227,31 +275,29 @@ private fun rememberPlanPayments(): PlanPayments {
         late = null
     }
 
-    val start: (String, String, Int) -> Unit = choose@{ tier, name, months ->
+    val start: (AddonPlan, Int, PlanPay) -> Unit = choose@{ plan, months, pay ->
         if (busy) return@choose
         AddonOffline.reason(context)?.let { return@choose say(it) }
-        val token = AppAuth.session.value?.sessionToken.orEmpty()
+        val token = token()
         if (token.isBlank()) return@choose say(context.getString(R.string.plans_sign_in_again))
         busy = true
         notice = null
         late = null
         scope.launch {
             try {
-                if (months == 0) {
-                    AppleAddonDashboard.startTrial(token)
-                    notice = context.getString(R.string.plans_trial_ready)
-                    AppAuth.refresh(context, quiet = true)
-                    refreshPlan()
-                } else {
-                    val reservation = if (months == UPGRADE) {
-                        AppleAddonDashboard.reserveUpgrade(token, tier)
-                    } else {
-                        AppleAddonDashboard.reserveUpi(token, tier, months)
-                    }
-                    if (reservation.upiLink.isBlank()) throw AddonDashboardException(context.getString(R.string.plans_no_upi))
+                if (pay == PlanPay.PAYPAL) {
+                    val order = AppleAddonDashboard.startPaypal(token, plan.tier, months)
                     checkout = Checkout(
-                        tier, name, months, reservation,
-                        endsAt = SystemClock.elapsedRealtime() + reservation.expiresIn * 1000,
+                        plan.tier, plan.name, months, upi = null, paypal = order,
+                        endsAt = SystemClock.elapsedRealtime() + PAYPAL_WAIT_MS,
+                    )
+                    AppAuth.openWebTab(context, Uri.parse(order.url))
+                } else {
+                    val held = AppleAddonDashboard.reserveUpi(token, plan.tier, months)
+                    if (held.upiLink.isBlank()) throw AddonDashboardException(context.getString(R.string.plans_no_upi))
+                    checkout = Checkout(
+                        plan.tier, plan.name, months, upi = held, paypal = null,
+                        endsAt = SystemClock.elapsedRealtime() + held.expiresIn * 1000,
                     )
                 }
             } catch (e: CancellationException) {
@@ -285,7 +331,7 @@ private fun rememberPlanPayments(): PlanPayments {
                                         finish(open)
                                         return@launch
                                     }
-                                    runCatching { AppleAddonDashboard.cancelUpi(AppAuth.session.value?.sessionToken.orEmpty()) }
+                                    if (open.upi != null) runCatching { AppleAddonDashboard.cancelUpi(token()) }
                                         .onFailure {
                                             if (it is CancellationException) throw it
                                             // It was paid a moment before the cancel.
@@ -324,8 +370,7 @@ fun AddonPlansScreen(contentPadding: PaddingValues, modifier: Modifier = Modifie
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val loaded by AddonPlans.catalogue.collectAsStateWithLifecycle()
     val catalogue = loaded ?: remember { AddonPlans.saved(context) }
-    var chosen by rememberSaveable { mutableIntStateOf(3) }
-    val months = chosen.takeIf { it in catalogue.periods } ?: catalogue.periods.first()
+    val access by PlanGate.access.collectAsStateWithLifecycle()
     val payments = rememberPlanPayments()
 
     // On every visit, and again when the internet comes back.
@@ -335,16 +380,19 @@ fun AddonPlansScreen(contentPadding: PaddingValues, modifier: Modifier = Modifie
         }
     }
 
-    val plans = catalogue.plansFor(months)
     val card: @Composable (AddonPlan, Modifier) -> Unit = { plan, place ->
+        // The longest period first: it costs the least a month.
+        var chosen by rememberSaveable(plan.tier) { mutableIntStateOf(plan.periods.last()) }
+        val months = chosen.takeIf { it in plan.prices } ?: plan.periods.last()
         PlanCard(
             plan = plan,
             months = months,
-            trialDays = catalogue.trialDays,
+            onMonths = { picked -> if (picked != months) PlanPayment.leaving { chosen = picked } },
+            mine = access.tier == plan.tier,
             onSale = catalogue.onSale(plan, months),
             busy = payments.busy,
             checkout = payments.checkout?.takeIf { it.tier == plan.tier && it.months == months },
-            onChoose = { PlanPayment.leaving { payments.start(plan.tier, plan.name, months) } },
+            onChoose = { PlanPayment.leaving { payments.start(plan, months, catalogue.pay) } },
             onCancel = { PlanPayment.leaving { payments.say(context.getString(R.string.plans_cancelled)) } },
             say = payments.say,
             modifier = place,
@@ -352,7 +400,7 @@ fun AddonPlansScreen(contentPadding: PaddingValues, modifier: Modifier = Modifie
     }
 
     BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        val wide = maxWidth >= 840.dp
+        val wide = maxWidth >= 700.dp
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -360,32 +408,19 @@ fun AddonPlansScreen(contentPadding: PaddingValues, modifier: Modifier = Modifie
                 .padding(contentPadding)
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            PeriodSwitch(
-                catalogue = catalogue,
-                selected = months,
-                onSelect = { picked -> if (picked != months) PlanPayment.leaving { chosen = picked } },
-                modifier = Modifier.align(Alignment.End).widthIn(max = 420.dp),
-            )
             payments.notice?.let { PlanNotice(it) }
-            UpgradeCards(payments)
-            if (wide && plans.size > 1) {
+            catalogue.note.takeIf { it.isNotBlank() }?.let { PlanNotice(it) }
+            if (wide && catalogue.plans.size > 1) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    plans.forEach { plan -> card(plan, Modifier.weight(1f)) }
+                    catalogue.plans.forEach { plan -> card(plan, Modifier.weight(1f)) }
                 }
             } else {
-                plans.forEach { plan ->
+                catalogue.plans.forEach { plan ->
                     card(plan, Modifier.align(Alignment.CenterHorizontally).widthIn(max = 560.dp))
                 }
             }
-            Text(
-                text = stringResource(R.string.plans_need_apple),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 }
@@ -413,91 +448,20 @@ private fun PlanNotice(text: String) {
     )
 }
 
-/** The bigger plans for the days already paid, at the difference only. */
-@Composable
-private fun UpgradeCards(payments: PlanPayments, lacks: (PlanUpgrade) -> String? = { null }) {
-    val context = LocalContext.current
-    val access by PlanGate.access.collectAsStateWithLifecycle()
-    val loaded by AddonPlans.catalogue.collectAsStateWithLifecycle()
-    val catalogue = loaded ?: remember { AddonPlans.saved(context) }
-    val offers = access.upgrades.mapNotNull { offer ->
-        catalogue.plans.firstOrNull { it.tier == offer.tier }?.let { offer to it }
-    }
-    if (offers.isEmpty()) return
-    UpgradeWords(access.title.ifBlank { stringResource(R.string.plans_upgrade_title) }, access.text)
-    offers.forEach { (offer, plan) ->
-        PlanCard(
-            plan = plan,
-            months = UPGRADE,
-            trialDays = 0,
-            onSale = offer.onSale,
-            busy = payments.busy,
-            checkout = payments.checkout?.takeIf { it.tier == plan.tier && it.months == UPGRADE },
-            onChoose = { PlanPayment.leaving { payments.start(plan.tier, plan.name, UPGRADE) } },
-            onCancel = { PlanPayment.leaving { payments.say(context.getString(R.string.plans_cancelled)) } },
-            say = payments.say,
-            modifier = Modifier.widthIn(max = 560.dp),
-            upgrade = offer,
-            lacks = lacks(offer),
-        )
-    }
-}
-
-@Composable
-private fun UpgradeWords(title: String, text: String) {
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = title,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        if (text.isNotBlank()) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/** The dashboard's upgrade section: the bigger plans, or why there is none to offer. */
-@Composable
-internal fun DashboardUpgrades() {
-    val access by PlanGate.access.collectAsStateWithLifecycle()
-    val payments = rememberPlanPayments()
-    Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        payments.notice?.let { PlanNotice(it) }
-        if (access.upgrades.isNotEmpty()) UpgradeCards(payments)
-        else if (access.title.isNotBlank()) UpgradeWords(access.title, access.text)
-    }
-}
-
-/** In place of a page the listener's plan leaves out: says so, with the upgrades below it. */
+/** In place of a page the listener's plan leaves out: says so, with the way to the plans. */
 @Composable
 internal fun PlanNeededPage(
     title: String?,
-    radio: Boolean,
     contentPadding: PaddingValues,
+    onOpenPlans: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val access by PlanGate.access.collectAsStateWithLifecycle()
-    val payments = rememberPlanPayments()
-    // The price goes by the days left, so it is asked for on every visit.
+    // Perhaps the plan has changed since: then the page opens by itself.
     LaunchedEffect(Unit) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            AppSettings.effectiveOffline.collect { offline ->
-                if (!offline) {
-                    refreshPlan()
-                    AddonPlans.refresh(context)
-                }
-            }
+            AppSettings.effectiveOffline.collect { offline -> if (!offline) refreshPlan() }
         }
     }
     Column(
@@ -534,24 +498,51 @@ internal fun PlanNeededPage(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            payments.notice?.let { PlanNotice(it) }
-            UpgradeCards(payments) { offer ->
-                when {
-                    radio && !offer.radio -> context.getString(R.string.plans_no_radio, offer.name)
-                    !radio && !offer.video -> context.getString(R.string.plans_no_video, offer.name)
-                    else -> null
-                }
-            }
+            Button(onClick = onOpenPlans, shape = CircleShape) { Text(stringResource(R.string.plans_see)) }
         }
+    }
+}
+
+/** PayPal's page is open in the browser: the way back to it, and out of it. */
+@Composable
+private fun PaypalBox(order: AddonPaypalOrder, total: String, onCancel: () -> Unit) {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = stringResource(R.string.plans_paypal_waiting),
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            text = stringResource(R.string.plans_paypal_note),
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 3.dp, bottom = 10.dp),
+        )
+        Button(
+            onClick = { AppAuth.openWebTab(context, Uri.parse(order.url)) },
+            modifier = Modifier.fillMaxWidth().height(40.dp),
+            shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 12.dp),
+        ) { Text(stringResource(R.string.plans_pay_paypal, order.total.ifBlank { total }), fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onCancel,
+            modifier = Modifier.fillMaxWidth().height(40.dp),
+            shape = CircleShape,
+            contentPadding = PaddingValues(horizontal = 12.dp),
+        ) { Text(stringResource(R.string.plans_cancel_payment), fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
     }
 }
 
 /** The QR for [checkout], a button for paying on this phone, and the time left. */
 @Composable
-private fun PayBox(checkout: Checkout, onCancel: () -> Unit, say: (String) -> Unit) {
+private fun PayBox(checkout: Checkout, held: AddonUpiReservation, onCancel: () -> Unit, say: (String) -> Unit) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val held = checkout.reservation
     val left by produceState(held.expiresIn, checkout) {
         while (true) {
             value = ((checkout.endsAt - SystemClock.elapsedRealtime()) / 1000).coerceAtLeast(0)
@@ -610,7 +601,7 @@ private fun PayBox(checkout: Checkout, onCancel: () -> Unit, say: (String) -> Un
 
 @Composable
 private fun PeriodSwitch(
-    catalogue: PlanCatalogue,
+    plan: AddonPlan,
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -623,13 +614,13 @@ private fun PeriodSwitch(
             .padding(4.dp)
             .selectableGroup(),
     ) {
-        catalogue.periods.forEach { period ->
+        plan.periods.forEach { period ->
             val on = period == selected
             val fill by animateColorAsState(
-                if (on) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+                if (on) MaterialTheme.colorScheme.background.copy(alpha = 0.7f) else Color.Transparent,
                 label = "period",
             )
-            val off = catalogue.plans.maxOf { it.percentOff(period) }
+            val less = plan.prices.getValue(period).percentLess
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -653,14 +644,14 @@ private fun PeriodSwitch(
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
                 )
-                if (off > 0) {
+                if (less > 0) {
                     Text(
-                        text = stringResource(R.string.plans_up_to_off, off),
-                        fontSize = 9.5.sp,
-                        lineHeight = 13.sp,
+                        text = stringResource(R.string.plans_less, less),
+                        fontSize = 10.5.sp,
+                        lineHeight = 14.sp,
                         maxLines = 1,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = savingGreen(),
                     )
                 }
             }
@@ -708,7 +699,9 @@ private fun Modifier.websiteGlow(base: Color): Modifier = drawBehind {
 private fun PlanCard(
     plan: AddonPlan,
     months: Int,
-    trialDays: Int,
+    onMonths: (Int) -> Unit,
+    /** The listener has this plan now. */
+    mine: Boolean,
     onSale: Boolean,
     busy: Boolean,
     checkout: Checkout?,
@@ -716,9 +709,8 @@ private fun PlanCard(
     onCancel: () -> Unit,
     say: (String) -> Unit,
     modifier: Modifier = Modifier,
-    upgrade: PlanUpgrade? = null,
-    lacks: String? = null,
 ) {
+    val price = plan.prices.getValue(months)
     val shape = RoundedCornerShape(18.dp)
     val ribbon = Brush.horizontalGradient(BEST_COLOURS)
     Column(
@@ -761,7 +753,7 @@ private fun PlanCard(
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                plan.percentOff(months).takeIf { it > 0 }?.let { OffBadge(it) }
+                if (mine) MineBadge()
             }
             Spacer(Modifier.height(5.dp))
             FlowRow(
@@ -783,40 +775,20 @@ private fun PlanCard(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            if (upgrade != null) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        text = "₹${upgrade.rupees}",
-                        fontSize = 26.sp,
-                        lineHeight = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Spacer(Modifier.width(7.dp))
-                    Text(
-                        text = if (upgrade.days == 1) stringResource(R.string.plans_last_day) else stringResource(R.string.plans_days_left, upgrade.days),
-                        fontSize = 12.sp,
-                        lineHeight = 20.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                lacks?.let {
-                    Text(text = it, fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.error)
-                }
-            } else Crossfade(targetState = months, label = "price") { shown -> PlanPrice(plan, shown, trialDays) }
-            Spacer(Modifier.height(8.dp))
-
-            val text = when {
-                !onSale -> stringResource(R.string.plans_opening_soon)
-                upgrade != null -> stringResource(R.string.plans_upgrade_for, upgrade.rupees)
-                months == 0 -> stringResource(R.string.plans_start, plan.name)
-                else -> stringResource(R.string.plans_get, plan.name)
+            Crossfade(targetState = price, label = "price") { shown -> PlanPrice(shown) }
+            if (plan.periods.size > 1) {
+                Spacer(Modifier.height(8.dp))
+                PeriodSwitch(plan, months, onMonths)
             }
+            Spacer(Modifier.height(10.dp))
+
+            val text = stringResource(if (onSale) R.string.plans_get else R.string.plans_opening_soon, plan.name)
             val enabled = onSale && !busy
             val size = Modifier.fillMaxWidth().height(40.dp)
             val inside = PaddingValues(horizontal = 12.dp)
             if (checkout != null) {
-                PayBox(checkout, onCancel, say)
+                checkout.upi?.let { PayBox(checkout, it, onCancel, say) }
+                checkout.paypal?.let { PaypalBox(it, price.total, onCancel) }
             } else if (plan.best) {
                 Button(
                     onClick = onChoose,
@@ -847,7 +819,7 @@ private fun PlanCard(
             }
             Spacer(Modifier.height(9.dp))
             Text(
-                text = upgrade?.pitch?.ifBlank { null } ?: plan.headline,
+                text = plan.headline,
                 fontSize = 14.sp,
                 lineHeight = 18.sp,
                 fontWeight = FontWeight.Bold,
@@ -871,92 +843,48 @@ private fun PlanCard(
                     )
                 }
             }
-            if (upgrade != null) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.plans_difference),
-                    fontSize = 10.5.sp,
-                    lineHeight = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            plan.rupees[months]?.let { price ->
-                Spacer(Modifier.height(7.dp))
-                Box(
-                    Modifier.fillMaxWidth().height(1.dp)
-                        .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = if (price == 0) {
-                        stringResource(R.string.plans_free_days, trialDays)
-                    } else {
-                        stringResource(R.string.plans_paid_once, price, periodLabel(months))
-                    },
-                    fontSize = 10.5.sp,
-                    lineHeight = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlanPrice(plan: AddonPlan, months: Int, trialDays: Int) {
-    val price = plan.rupees[months] ?: return
-    val saving = plan.saving(months)
-    Column {
-        if (saving > 0) {
-            Text(
-                text = "₹${plan.fullPrice(months)}",
-                fontSize = 12.sp,
-                lineHeight = 14.sp,
-                textDecoration = TextDecoration.LineThrough,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Spacer(Modifier.height(7.dp))
+            Box(
+                Modifier.fillMaxWidth().height(1.dp)
+                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
             )
-        }
-        Row {
+            Spacer(Modifier.height(6.dp))
             Text(
-                text = "₹$price",
-                fontSize = 27.sp,
-                lineHeight = 31.sp,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.alignByBaseline(),
-            )
-            Spacer(Modifier.width(5.dp))
-            Text(
-                text = when (months) {
-                    0 -> stringResource(R.string.plans_for_days, trialDays)
-                    1 -> stringResource(R.string.plans_per_month)
-                    else -> stringResource(R.string.plans_for_period, periodLabel(months))
-                },
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.alignByBaseline(),
-            )
-        }
-        if (saving > 0) {
-            val exact = price % months == 0
-            val monthly = Math.round(price.toFloat() / months)
-            Text(
-                text = stringResource(if (exact) R.string.plans_save else R.string.plans_save_about, saving, monthly),
-                fontSize = 12.sp,
+                text = stringResource(R.string.plans_paid_once, price.total, periodLabel(months)),
+                fontSize = 11.sp,
                 lineHeight = 15.sp,
-                color = savingGreen(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
 }
 
 @Composable
-private fun OffBadge(percent: Int) {
+private fun PlanPrice(price: ShownPrice) {
+    Row {
+        Text(
+            text = price.price,
+            fontSize = 27.sp,
+            lineHeight = 31.sp,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.alignByBaseline(),
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = stringResource(R.string.plans_per_month),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.alignByBaseline(),
+        )
+    }
+}
+
+@Composable
+private fun MineBadge() {
     Text(
-        text = stringResource(R.string.plans_off, percent),
+        text = stringResource(R.string.plans_yours),
         fontSize = 11.sp,
         lineHeight = 14.sp,
         fontWeight = FontWeight.Bold,

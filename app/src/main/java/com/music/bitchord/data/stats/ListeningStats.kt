@@ -304,6 +304,27 @@ object ListeningStats {
         }
     }
 
+    /**
+     * What was heard in this app, the latest first, with when that was: each
+     * song once, at its last time. From this month's file and the two before,
+     * which is further back than a History page is ever scrolled.
+     */
+    suspend fun recent(limit: Int = RECENT_SONGS): List<Pair<Song, Long>> = withContext(Dispatchers.IO) {
+        flushAndAwait()
+        val newest = HashMap<String, TrackEntry>()
+        months().takeLast(RECENT_MONTHS).forEach { month ->
+            read(month.toString())?.tracks.orEmpty().forEach { track ->
+                if (track.last > (newest[track.id]?.last ?: 0L)) newest[track.id] = track
+            }
+        }
+        // By name as well as by id: a station has one id when it is played from
+        // Radio and another from a link, and stood in the list twice.
+        newest.values.sortedByDescending { it.last }
+            .distinctBy { it.title.lowercase(Locale.ROOT) to it.artist.lowercase(Locale.ROOT) }
+            .take(limit)
+            .map { it.song() to it.last }
+    }
+
     /** Every month with a file, oldest first. */
     fun months(): List<YearMonth> {
         if (!ready) return emptyList()
@@ -492,15 +513,7 @@ object ListeningStats {
                 .sortedWith(compareByDescending<TrackEntry> { it.ms }.thenByDescending { it.plays })
                 .map {
                     RankedSong(
-                        song = Song(
-                            videoId = it.id,
-                            title = it.title,
-                            artist = it.artist,
-                            thumbnailUrl = it.art,
-                            artistId = it.artistId,
-                            albumId = it.albumId,
-                            albumName = it.album,
-                        ),
+                        song = it.song(),
                         ms = it.ms,
                         plays = it.plays,
                     )
@@ -624,6 +637,9 @@ object ListeningStats {
     private const val ARTISTS_TO_RESOLVE = 15
 
     /** Three years, which is longer than "all time" means to most people. */
+    private const val RECENT_SONGS = 300
+    private const val RECENT_MONTHS = 3
+
     private const val KEEP_MONTHS = 36
 
     /**
@@ -648,6 +664,16 @@ data class TrackEntry(
     var plays: Int = 0,
     var last: Long = 0L,
 ) {
+    fun song() = Song(
+        videoId = id,
+        title = title,
+        artist = artist,
+        thumbnailUrl = art,
+        artistId = artistId,
+        albumId = albumId,
+        albumName = album,
+    )
+
     fun absorb(other: TrackEntry) {
         ms += other.ms
         plays += other.plays

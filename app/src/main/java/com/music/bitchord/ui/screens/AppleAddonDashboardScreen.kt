@@ -522,8 +522,6 @@ fun AppleAddonDashboardScreen(
 
                     ValidityCard(state = current, onRenew = { PlanPayment.leaving(onOpenPlans) })
 
-                    if (current.active) DashboardUpgrades()
-
                     if (!current.active) {
                         HelpLinks(onFaq = { openOnline("${AppleAddonDashboard.BASE_URL}/faq") })
                     } else {
@@ -861,7 +859,7 @@ private fun ValidityCard(state: AddonDashboardState, onRenew: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text(
             text = when {
-                state.active -> "${state.plan.ifBlank { stringResource(R.string.addon_period) }} · ${state.expiryText.ifBlank { "—" }}"
+                state.active -> state.plan.ifBlank { stringResource(R.string.addon_period) }
                 state.plansOpen -> stringResource(R.string.addon_choose_to_start)
                 else -> stringResource(R.string.addon_no_plan_yet)
             },
@@ -876,6 +874,15 @@ private fun ValidityCard(state: AddonDashboardState, onRenew: () -> Unit) {
             primary = true,
             enabled = !state.active || state.renewOpen,
         )
+        // The other plan can be taken on any day; Renew alone hid the page until the last five.
+        if (state.active && !state.renewOpen) {
+            Spacer(Modifier.height(8.dp))
+            DashboardButton(
+                text = stringResource(R.string.plans_see),
+                onClick = onRenew,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         if (state.active && state.renewNote.isNotBlank()) {
             Spacer(Modifier.height(8.dp))
             Text(
@@ -940,7 +947,7 @@ private fun ActiveAddonCard(
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // The place on the server is in the Account card below, for
                 // support; here it only matters while there is none yet.
-                if (state.slot == null) {
+                if (state.slot == null && !state.appleLinked) {
                     Pill(text = stringResource(R.string.addon_slot_pending), kind = "cyan")
                 }
                 Pill(

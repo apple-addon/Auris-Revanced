@@ -329,6 +329,8 @@ fun DetailScreen(
     onSongSwipe: (Song) -> Unit,
     onShuffle: (List<Song>) -> Unit,
     onSectionItemClick: (ShelfItem) -> Unit,
+    /** Asks for the page again, from its error message. */
+    onRetry: () -> Unit = {},
     onEditorialLinkClick: (AppleEditorialLink) -> Unit = {},
     onConcertLocation: (String) -> Unit = {},
     onConcertTicket: (String) -> Unit = {},
@@ -1143,7 +1145,7 @@ fun DetailScreen(
                 }
             }
 
-            if (isArtist) {
+            if (isArtist && !nothingHere) {
                 item(key = "artist-meta") {
                     ArtistMetaRow(
                         page = page,
@@ -1264,7 +1266,13 @@ fun DetailScreen(
                     detailSkeleton(isArtist)
                 }
                 is UiState.Error -> item(key = "error", contentType = LazyContent.MESSAGE) {
-                    MessageState(state.message)
+                    // Nothing to ask again for: Apple itself has no such page.
+                    val gone = state.message == stringResource(R.string.apple_page_missing)
+                    MessageState(
+                        state.message,
+                        actionLabel = stringResource(R.string.retry).takeIf { !gone },
+                        onAction = onRetry.takeIf { !gone },
+                    )
                 }
                 is UiState.Success -> if (isArtist) {
                     // An artist's full song list would bury the album shelves, so
@@ -4537,7 +4545,7 @@ private fun SectionHeading(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = title,
+            text = com.music.bitchord.ui.components.appleTitle(title),
             style = MaterialTheme.typography.headlineMedium,
             color = palette.onBackground,
             modifier = Modifier.weight(1f, fill = false),

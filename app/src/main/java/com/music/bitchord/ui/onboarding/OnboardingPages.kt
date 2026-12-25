@@ -94,41 +94,7 @@ import org.jetbrains.compose.resources.painterResource
  */
 
 // ---------------------------------------------------------------------------
-// 1. the name
-// ---------------------------------------------------------------------------
-
-/**
- * What the listener is called.
- *
- * The name goes on the card, and the card is the page: it leans with the phone,
- * catches a sheen as it turns, and prints the name in its own type as it is
- * typed. The field underneath is the plain way to change it — a listener who
- * taps straight through the field never has to notice the card is doing
- * anything at all.
- */
-@Composable
-internal fun NameStep(
-    name: String,
-    onName: (String) -> Unit,
-    footer: @Composable ColumnScope.() -> Unit,
-) {
-    OnboardingPage(
-        badge = { PageBadge(Icons.Rounded.Person) },
-        title = uiText("What should I call you?"),
-        subtitle = uiText("It stays on this device. Nothing here is uploaded."),
-        footer = footer,
-    ) {
-        OnbField(
-            value = name,
-            onValueChange = onName,
-            placeholder = uiText("Your name"),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-// ---------------------------------------------------------------------------
-// 2. the sound, and where it comes from
+// 1. the sound, and where it comes from
 // ---------------------------------------------------------------------------
 
 /**
@@ -323,7 +289,7 @@ private fun QualityRung(
 }
 
 // ---------------------------------------------------------------------------
-// 3. the feel: glass, and the player it is for
+// 2. the feel: glass, and the player it is for
 // ---------------------------------------------------------------------------
 
 /**
@@ -493,7 +459,7 @@ private fun GlassStrength(value: Float, onChange: (Float) -> Unit) {
 }
 
 // ---------------------------------------------------------------------------
-// 3b. the player itself, in miniature
+// 2b. the player itself, in miniature
 // ---------------------------------------------------------------------------
 
 /**
@@ -659,7 +625,7 @@ internal fun NowPlayingPreview(
 }
 
 // ---------------------------------------------------------------------------
-// 4. the account, and which catalogue
+// 3. the account, and which catalogue
 // ---------------------------------------------------------------------------
 
 /** Which services are connected, as the page needs to know it. */
@@ -681,17 +647,13 @@ internal data class SignInState(
 @Composable
 internal fun AccountStep(
     state: SignInState,
-    provider: HomeProvider,
-    onProvider: (HomeProvider) -> Unit,
-    apple: Boolean,
-    onApple: () -> Unit,
     onYouTube: () -> Unit,
     onSpotify: () -> Unit,
     footer: @Composable ColumnScope.() -> Unit,
 ) {
     OnboardingPage(
         badge = { PageBadge(Icons.Rounded.Groups) },
-        title = uiText("Where should the music come from?"),
+        title = uiText("Do you use these too?"),
         subtitle = uiText("Connect them for your own library and likes. You can also do this later in Settings."),
         footer = footer,
     ) {
@@ -805,208 +767,7 @@ internal fun ProviderMark(provider: HomeProvider, size: androidx.compose.ui.unit
 private val SpotifyGreen = Color(0xFF1DB954)
 
 // ---------------------------------------------------------------------------
-// 5. the artists
-// ---------------------------------------------------------------------------
-
-/**
- * A few artists to start from.
- *
- * The search is YouTube Music's own, so it works before anybody has signed in —
- * which is the whole reason the page can be offered at all. What is picked is
- * kept on the device; a signed-in listener is not asked to subscribe to
- * anything from here, because a first run is not the moment to be writing to
- * somebody's account.
- */
-@Composable
-internal fun ArtistsStep(
-    picked: List<OnboardingState.Pick>,
-    onToggle: (OnboardingState.Pick) -> Unit,
-    footer: @Composable ColumnScope.() -> Unit,
-) {
-    var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<OnboardingState.Pick>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-
-    LaunchedEffect(query) {
-        loading = true
-        // Typing is a search per keystroke otherwise, and YouTube Music does not
-        // thank anybody for that.
-        if (query.isNotBlank()) delay(280)
-        val asked = query.ifBlank { SEED_QUERY }
-        val found = runCatching {
-            YtMusicRepository.searchPage(asked, SearchFilter.ARTISTS).getOrNull()
-        }.getOrNull()
-        results = found?.rows.orEmpty()
-            .filterIsInstance<SearchResult.Browse>()
-            .mapNotNull { row ->
-                val item = row.item
-                if (item.type != BrowseType.ARTIST) return@mapNotNull null
-                OnboardingState.Pick(
-                    name = item.title,
-                    imageUrl = item.thumbnailUrl,
-                    browseId = item.browseId,
-                )
-            }
-        loading = false
-    }
-
-    OnboardingPage(
-        badge = { PageBadge(Icons.Rounded.AutoAwesome) },
-        title = uiText("Who do you already love?"),
-        subtitle = uiText("Pick a few and Appix will build your home around them. Skip it if you would rather not."),
-        footer = footer,
-    ) {
-        OnbField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = uiText("Search artists"),
-            modifier = Modifier.fillMaxWidth(),
-            imeAction = ImeAction.Search,
-            leading = {
-                Icon(
-                    Icons.Rounded.Search,
-                    contentDescription = null,
-                    tint = Onb.Muted,
-                    modifier = Modifier.size(18.dp),
-                )
-            },
-        )
-        if (picked.isNotEmpty()) {
-            Spacer(Modifier.height(14.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                picked.take(8).forEach { pick ->
-                    Box(
-                        modifier = Modifier
-                            .padding(end = 8.dp)
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(Onb.SurfaceHigh),
-                    ) {
-                        if (pick.imageUrl != null) {
-                            AsyncImage(
-                                model = pick.imageUrl,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = if (picked.size >= TARGET_PICKS) uiText("%1\$d picked", picked.size) else uiText("%1\$d of %2\$d", picked.size, TARGET_PICKS),
-                    color = Onb.Muted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        if (loading && results.isEmpty()) {
-            Text(uiText("Finding artists…"), color = Onb.Faint, fontSize = 13.sp)
-        } else if (results.isEmpty()) {
-            Text(
-                uiText("Nothing came back. You can search for artists later."),
-                color = Onb.Faint,
-                fontSize = 13.sp,
-            )
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(330.dp),
-            ) {
-                items(results, key = { it.browseId ?: it.name }) { artist ->
-                    ArtistTile(
-                        artist = artist,
-                        picked = picked.any { it.name == artist.name },
-                        onClick = { onToggle(artist) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** One artist: a round portrait that rings and lifts when picked. */
-@Composable
-private fun ArtistTile(
-    artist: OnboardingState.Pick,
-    picked: Boolean,
-    onClick: () -> Unit,
-) {
-    val lift by animateFloatAsState(if (picked) 1f else 0f, tween(220), label = "onbArtist")
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                val s = 1f + 0.04f * lift
-                scaleX = s
-                scaleY = s
-            }
-            .clickable(onClick = onClick),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Box(
-                modifier = Modifier
-                    .size(84.dp)
-                    .clip(CircleShape)
-                    .background(Onb.SurfaceHigh),
-            ) {
-                if (artist.imageUrl != null) {
-                    AsyncImage(
-                        model = artist.imageUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
-            if (picked) {
-                Box(
-                    modifier = Modifier
-                        .size(84.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.35f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.Check,
-                        contentDescription = uiText("Picked"),
-                        tint = Color.White,
-                        modifier = Modifier.size(28.dp),
-                    )
-                }
-            } else if (lift > 0f) {
-                Canvas(Modifier.size(84.dp)) {
-                    drawCircle(
-                        color = Onb.PillPrimary.copy(alpha = lift),
-                        style = Stroke(width = 3f * density),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = artist.name,
-            color = if (picked) Onb.Title else Onb.Subtitle,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 2.dp),
-        )
-    }
-}
-
-// ---------------------------------------------------------------------------
-// 6. the end
+// 4. the end
 // ---------------------------------------------------------------------------
 
 /**
@@ -1019,27 +780,19 @@ private fun ArtistTile(
  */
 @Composable
 internal fun DoneStep(
-    name: String,
     quality: AudioQuality,
     liquidGlass: Boolean,
-    provider: HomeProvider,
-    apple: Boolean,
-    artists: Int,
     footer: @Composable ColumnScope.() -> Unit,
 ) {
     OnboardingPage(
         badge = { PageBadge(Icons.Rounded.CheckCircle) },
-        title = if (name.isBlank()) uiText("You're all set") else uiText("You're all set, %1\$s", name.trim()),
+        title = uiText("You're all set"),
         subtitle = uiText("Everything here can be changed later in Settings."),
         footer = footer,
     ) {
         SummaryChip(uiText("Sound"), quality.label)
         Spacer(Modifier.height(9.dp))
         SummaryChip(uiText("Glass"), if (liquidGlass) uiText("Liquid glass") else uiText("Solid"))
-        Spacer(Modifier.height(9.dp))
-        SummaryChip(uiText("Catalogue"), "Apple Music")
-        Spacer(Modifier.height(9.dp))
-        SummaryChip(uiText("Artists"), if (artists == 0) uiText("None yet") else uiText("%1\$d picked", artists))
         Spacer(Modifier.height(20.dp))
         Text(
             text = uiText("Appix is built for people who hear the difference. Put on a song you know well and listen."),
@@ -1063,9 +816,6 @@ private fun SummaryChip(label: String, value: String) {
         }
     }
 }
-
-/** What the grid shows before anybody has typed: an ordinary chart search. */
-private const val SEED_QUERY = "hits"
 
 /**
  * How long the glass-strength slider waits before the value is published.

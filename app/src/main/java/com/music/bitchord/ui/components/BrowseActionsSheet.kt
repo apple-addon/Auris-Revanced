@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import com.music.bitchord.ui.uiText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -433,7 +434,7 @@ private fun BrowseActionsBody(
             onToggleSavedVideo?.let {
                 ActionRow(
                     if (isSavedVideo) Icons.Rounded.Remove else Icons.Rounded.Add,
-                    if (isSavedVideo) "Remove from Library" else "Add to Library",
+                    stringResource(if (isSavedVideo) R.string.remove_from_library else R.string.add_to_library),
                     onClick = it,
                 )
             }
@@ -448,10 +449,10 @@ private fun BrowseActionsBody(
                 ActionRow(Icons.Rounded.Groups, stringResource(R.string.collaborate), onClick = it)
             }
             onChangeCover?.let {
-                ActionRow(Icons.Rounded.Image, "Change cover", onClick = it)
+                ActionRow(Icons.Rounded.Image, uiText("Change cover"), onClick = it)
             }
             onResetCover?.let {
-                ActionRow(Icons.Rounded.RestartAlt, "Reset cover", onClick = it)
+                ActionRow(Icons.Rounded.RestartAlt, uiText("Reset cover"), onClick = it)
             }
             if (onRename != null) {
                 ActionRow(Icons.Rounded.Edit, stringResource(R.string.rename)) {

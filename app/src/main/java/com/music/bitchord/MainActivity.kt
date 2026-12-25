@@ -5876,6 +5876,7 @@ private fun RootPage(
     if (key == "history") {
         HistoryScreen(
             state = historyState,
+            heardAt = viewModel.historyTimes.collectAsStateWithLifecycle().value,
             listState = scroll.history,
             currentSong = player.song,
             isPlaying = player.isPlaying,
@@ -6326,8 +6327,11 @@ private fun RootPage(
         if (lockedRadio || lockedVideo) {
             com.music.bitchord.ui.screens.PlanNeededPage(
                 title = null,
-                radio = lockedRadio,
                 contentPadding = listPadding,
+                onOpenPlans = {
+                    nav.settingsSubScreen = "addon_plans"
+                    nav.showAccounts = true
+                },
             )
         } else if (page.browseId.startsWith(com.music.bitchord.ui.PLAN_NEEDED_ID)) {
             // Upgraded: what was asked for can be opened now.
@@ -6450,6 +6454,7 @@ private fun RootPage(
             )
         } else DetailScreen(
             page = page,
+            onRetry = viewModel::retryDetail,
             currentSong = player.song,
             isPlaying = player.isPlaying,
             listState = pageDetailListState,
@@ -6727,8 +6732,11 @@ private fun RootPage(
         TAB_RADIO -> if (!planAccess.radio) {
             com.music.bitchord.ui.screens.PlanNeededPage(
                 title = stringResource(R.string.radio),
-                radio = true,
                 contentPadding = listPadding,
+                onOpenPlans = {
+                    nav.settingsSubScreen = "addon_plans"
+                    nav.showAccounts = true
+                },
             )
         } else {
             // Apple's ordered Radio grouping. Stations share the same direct

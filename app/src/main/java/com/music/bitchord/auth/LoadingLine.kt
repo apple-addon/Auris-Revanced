@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
@@ -34,7 +35,9 @@ internal open class ProgressChromeClient(private val progress: PageProgress) : W
 @Composable
 internal fun WithLoadingLine(modifier: Modifier = Modifier, page: @Composable (PageProgress) -> Unit) {
     val progress = remember { PageProgress() }
-    Box(modifier.fillMaxSize()) {
+    // Clipped: until its first page is there, a WebView paints its own colour
+    // over everything, and the title with the way out was gone behind it.
+    Box(modifier.fillMaxSize().clipToBounds()) {
         page(progress)
         val percent = progress.percent.intValue
         if (percent < 100) {

@@ -15,41 +15,44 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** One plan. [rupees] holds only the periods it is sold for, by months; 0 is the free trial. */
+/** A price in the listener's own money, written by the server; the app never works one out. */
+internal data class ShownPrice(
+    /** For one month of the period. */
+    val price: String,
+    /** For the whole period: what is paid. */
+    val total: String,
+    /** Against paying month by month; 0 says nothing. */
+    val percentLess: Int = 0,
+)
+
+/** One plan, with its price by the number of months it is sold for. */
 internal data class AddonPlan(
     val tier: String,
     val name: String,
     val headline: String,
     val chips: List<String>,
     val features: List<String>,
-    val rupees: Map<Int, Int>,
+    val prices: Map<Int, ShownPrice>,
     val best: Boolean = false,
     val tag: String = "",
 ) {
-    /** What the same months cost bought one at a time. */
-    fun fullPrice(months: Int): Int = (rupees[1] ?: 0) * months
-
-    fun saving(months: Int): Int =
-        rupees[months]?.let { (fullPrice(months) - it).coerceAtLeast(0) } ?: 0
-
-    /** Rounded down, so the badge never promises more than the price gives. */
-    fun percentOff(months: Int): Int =
-        fullPrice(months).takeIf { it > 0 }?.let { saving(months) * 100 / it } ?: 0
+    val periods: List<Int> get() = prices.keys.sorted()
 }
+
+/** How a plan is paid for in the listener's country. */
+internal enum class PlanPay { UPI, PAYPAL, NONE }
 
 /** The server's `/api/plans`: what is offered, and which of it can be bought now. */
 internal data class PlanCatalogue(
     val plans: List<AddonPlan>,
-    val open: Boolean = false,
-    /** On sale while the rest is closed, as "tier:months". */
+    /** On sale now, as "tier:months". */
     val openPlans: Set<String> = emptySet(),
-    val trialDays: Int = 3,
+    val pay: PlanPay = PlanPay.NONE,
+    /** What to say in place of a price that cannot be paid from here; mostly empty. */
+    val note: String = "",
 ) {
-    val periods: List<Int> get() = plans.flatMap { it.rupees.keys }.distinct().sorted()
-
-    fun plansFor(months: Int): List<AddonPlan> = plans.filter { months in it.rupees }
-
-    fun onSale(plan: AddonPlan, months: Int): Boolean = open || "${plan.tier}:$months" in openPlans
+    fun onSale(plan: AddonPlan, months: Int): Boolean =
+        pay != PlanPay.NONE && "${plan.tier}:$months" in openPlans
 }
 
 /**
@@ -75,8 +78,12 @@ internal object AddonPlans {
     suspend fun refresh(context: Context) {
         withContext(Dispatchers.IO) {
             try {
+                // Signed in, a member keeps the money and the way they paid with before.
+                val token = com.music.bitchord.auth.AppAuth.session.value?.sessionToken.orEmpty()
                 val request = Request.Builder().url(AppleAddonDashboard.BASE_URL + "/api/plans")
-                    .header(LANGUAGE_HEADER, appLanguageTag()).build()
+                    .header(LANGUAGE_HEADER, appLanguageTag())
+                    .apply { if (token.isNotBlank()) header("Authorization", "Bearer $token") }
+                    .build()
                 val body = Http.client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) return@withContext
                     response.body?.string().orEmpty()
@@ -99,25 +106,40 @@ internal object AddonPlans {
         val rows = json.getJSONArray("plans")
         val plans = List(rows.length()) { index ->
             val row = rows.getJSONObject(index)
-            val prices = row.getJSONObject("prices")
             AddonPlan(
                 tier = row.getString("tier"),
                 name = row.getString("name"),
                 headline = row.optString("headline"),
                 chips = row.optJSONArray("chips").texts(),
                 features = row.optJSONArray("features").texts(),
-                rupees = prices.keys().asSequence().associate { it.toInt() to prices.getInt(it) },
+                prices = shownPrices(row),
                 best = row.optBoolean("best"),
                 tag = row.optString("tag"),
             )
-        }
-        require(plans.any { it.rupees.isNotEmpty() }) { "no plans" }
+        }.filter { it.prices.isNotEmpty() }
+        require(plans.isNotEmpty()) { "no plans" }
         return PlanCatalogue(
             plans = plans,
-            open = json.optBoolean("open"),
             openPlans = json.optJSONArray("open_plans").texts().toSet(),
-            trialDays = json.optInt("trial_days", 3),
+            pay = when (json.optString("pay")) {
+                "upi" -> PlanPay.UPI
+                "paypal" -> PlanPay.PAYPAL
+                else -> PlanPay.NONE
+            },
+            note = json.optString("note"),
         )
+    }
+
+    private fun shownPrices(row: JSONObject): Map<Int, ShownPrice> {
+        val shown = row.optJSONObject("shown") ?: return emptyMap()
+        return shown.keys().asSequence().associate { months ->
+            val price = shown.getJSONObject(months)
+            months.toInt() to ShownPrice(
+                price = price.getString("price"),
+                total = price.getString("total"),
+                percentLess = price.optInt("percent_less"),
+            )
+        }
     }
 
     private fun JSONArray?.texts(): List<String> =
@@ -127,59 +149,33 @@ internal object AddonPlans {
     val BUILT_IN = PlanCatalogue(
         plans = listOf(
             AddonPlan(
-                tier = "prelude",
-                name = "Prelude",
-                headline = "Try everything first",
-                chips = listOf("Hi-Res", "Dolby", "Radio", "Video"),
-                features = listOf(
-                    "Everything in Pinnacle",
-                    "Your 3 days start when you play your first song",
-                    "Once per Apple account",
-                ),
-                rupees = mapOf(0 to 0),
-            ),
-            AddonPlan(
-                tier = "pure",
-                name = "Pure",
-                headline = "Lossless",
-                chips = listOf("Lossless"),
-                features = listOf(
-                    "Lossless up to 24-bit/48 kHz",
-                    "20 GB a month",
-                    "After 20 GB, music keeps playing in AAC 256",
-                ),
-                rupees = mapOf(1 to 29, 3 to 79),
-            ),
-            AddonPlan(
-                tier = "pristine",
-                name = "Pristine",
-                headline = "Hi-Res + Dolby",
-                chips = listOf("Lossless", "Dolby", "Hi-Res"),
-                features = listOf(
-                    "Everything in Pure",
-                    "Hi-Res Lossless up to 24-bit/192 kHz",
-                    "Dolby Atmos",
-                    "50 GB a month",
-                    "After 50 GB, music keeps playing in Lossless up to 24-bit/48 kHz",
-                ),
-                rupees = mapOf(1 to 59, 3 to 159, 6 to 299),
-            ),
-            AddonPlan(
-                tier = "pinnacle",
-                name = "Pinnacle",
-                headline = "Hi-Res + Video",
+                tier = "own",
+                name = "Your Apple Music",
+                headline = "If you already have Apple Music",
                 chips = listOf("Lossless", "Dolby", "Hi-Res", "Radio", "Video", "TV+"),
                 features = listOf(
-                    "Everything in Pristine",
-                    "No GB limit",
-                    "Apple Radio",
-                    "Video songs",
-                    "Apple's series, documentaries and films",
-                    "Apple TV+ included if you are on the Apple Music Student Plan",
+                    "Sign in with your own Apple Music subscription",
+                    "Hi-Res Lossless up to 24-bit/192 kHz",
+                    "Dolby Atmos",
+                    "No limit on songs",
+                    "Apple Radio, music videos, films and shows",
                 ),
-                rupees = mapOf(1 to 79, 3 to 209, 6 to 399),
-                best = true,
-                tag = "BEST DEAL",
+                prices = mapOf(1 to ShownPrice("₹39", "₹39")),
+            ),
+            AddonPlan(
+                tier = "full",
+                name = "Everything included",
+                headline = "No Apple Music needed",
+                chips = listOf("Lossless", "Dolby", "Hi-Res", "Radio", "Video"),
+                features = listOf(
+                    "No Apple Music subscription and no Apple ID needed",
+                    "Hi-Res Lossless up to 24-bit/192 kHz",
+                    "Dolby Atmos",
+                    "No limit on songs",
+                    "Apple Radio, music videos, films and shows",
+                    "Your own library, likes and playlists",
+                ),
+                prices = mapOf(1 to ShownPrice("₹139", "₹139"), 3 to ShownPrice("₹119", "₹357", 14)),
             ),
         ),
     )

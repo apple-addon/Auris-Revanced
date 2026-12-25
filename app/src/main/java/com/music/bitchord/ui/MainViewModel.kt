@@ -4796,31 +4796,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** When each song of [history] was last heard; empty for YouTube's own history, which does not say. */
+    val historyTimes: StateFlow<Map<String, Long>> get() = _historyTimes
+    private val _historyTimes = MutableStateFlow<Map<String, Long>>(emptyMap())
+
     /**
-     * The account's listening history.
+     * What has been listened to: this phone's own record, which needs no
+     * account and holds every source. Only a YouTube Music listener who is
+     * signed in there gets that account's history, with what was played on
+     * other devices. It used to be the only one, and the page told an Apple
+     * Music listener to sign in (2026-12-25).
      *
      * Loaded on each visit rather than cached: it is a page whose whole subject
      * is what happened most recently, and one that opened showing the state it
-     * was in last time would be answering a different question. Guests get the
-     * signed-out message straight away, since there is no account to have a
-     * history on.
+     * was in last time would be answering a different question.
      */
     fun loadHistory() {
-        if (!_signedIn.value) {
-            _history.value = UiState.Error(text(R.string.history_sign_in_required))
-            return
-        }
         val identity = listenerKey()
+        val ofYouTube = _signedIn.value && !com.music.bitchord.ui.components.AppleChrome.active
         _history.value = UiState.Loading
         viewModelScope.launch {
-            val next = YtMusicRepository.history().fold(
+            val heard = if (ofYouTube) {
+                YtMusicRepository.history().map { songs -> songs.map { it to 0L } }
+            } else {
+                runCatching { com.music.bitchord.data.stats.ListeningStats.recent() }
+            }
+            val next = heard.fold(
                 onSuccess = { songs ->
                     if (songs.isEmpty()) UiState.Error(text(R.string.history_empty))
-                    else UiState.Success(songs)
+                    else UiState.Success(songs.map { it.first })
                 },
                 onFailure = { UiState.Error(it.friendly()) },
             )
-            if (identity == listenerKey()) _history.value = next
+            if (identity != listenerKey()) return@launch
+            _historyTimes.value = heard.getOrDefault(emptyList()).filter { it.second > 0L }.associate { it.first.videoId to it.second }
+            _history.value = next
         }
     }
 
@@ -8462,6 +8472,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Pops one page; returns false when there was nothing to pop. */
+    /** The open page again from the start, after it could not be loaded. */
+    fun retryDetail() {
+        val stack = _detailStack.value
+        val page = stack.lastOrNull() ?: return
+        _detailStack.value = stack.dropLast(1)
+        openDetail(page.browseId, page.title, page.subtitle, page.thumbnailUrl, page.type)
+    }
+
     fun closeDetail(): Boolean {
         val stack = _detailStack.value
         if (stack.isEmpty()) return false
@@ -9236,6 +9254,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 R.string.youtube_request_rejected
             },
         )
+        // The number behind it means nothing to a listener; it is in the log.
+        message?.startsWith("Apple Music request failed") == true -> text(R.string.apple_no_answer)
         else -> message ?: text(R.string.something_went_wrong)
     }
 

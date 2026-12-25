@@ -1,6 +1,9 @@
 package com.music.bitchord
 
 import com.music.bitchord.data.apple.AddonPlans
+import com.music.bitchord.data.apple.ShownPrice
+import com.music.bitchord.data.apple.PlanPay
+import com.music.bitchord.data.apple.AddonPaypalStatus
 import com.music.bitchord.data.apple.AppleAddonDashboard
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -17,48 +20,58 @@ import org.robolectric.annotation.Config
 class AddonPlansTest {
     private val builtIn = AddonPlans.BUILT_IN
 
-    private fun row(name: String) = builtIn.plans.first { it.name == name }.let { plan ->
-        listOf(1, 3, 6).map { Triple(plan.rupees[it], plan.saving(it), plan.percentOff(it)) }
-    }
-
-    @Test
-    fun pricesAndSavings() {
-        assertEquals(listOf(Triple(29, 0, 0), Triple(79, 8, 9), Triple(null, 0, 0)), row("Pure"))
-        assertEquals(listOf(Triple(59, 0, 0), Triple(159, 18, 10), Triple(299, 55, 15)), row("Pristine"))
-        assertEquals(listOf(Triple(79, 0, 0), Triple(209, 28, 11), Triple(399, 75, 15)), row("Pinnacle"))
-    }
-
-    @Test
-    fun eachPeriodShowsOnlyWhatItSells() {
-        assertEquals(listOf(0, 1, 3, 6), builtIn.periods)
-        assertEquals(listOf("Prelude"), builtIn.plansFor(0).map { it.name })
-        assertEquals(listOf("Pure", "Pristine", "Pinnacle"), builtIn.plansFor(3).map { it.name })
-        assertEquals(listOf("Pristine", "Pinnacle"), builtIn.plansFor(6).map { it.name })
-    }
-
-    /** The answer of `/api/plans` on 2026-12-20, shortened, with a plan and a period the app has never heard of. */
+    /** The answer of `/api/plans` for the US on 2026-12-25, shortened, with a plan the app has never heard of. */
     private val answer = """
         {"plans":[
-          {"tier":"pristine","name":"Pristine","headline":"Hi-Res + Dolby","chips":["Dolby"],
-           "features":["50 GB a month"],"best":false,"tag":"","prices":{"1":59,"6":299}},
-          {"tier":"family","name":"Family","headline":"For five","chips":[],"features":[],
-           "best":true,"tag":"NEW","prices":{"12":999}}],
-         "open":false,"open_plans":["pristine:6"],"trial_days":5}
+          {"tier":"own","name":"Your Apple Music","headline":"If you already have Apple Music","chips":["Dolby"],
+           "features":["No limit on songs"],"best":false,"tag":"","prices":{"1":39},
+           "shown":{"1":{"price":"$3.99","total":"$3.99","percent_less":0}}},
+          {"tier":"full","name":"Everything included","headline":"No Apple Music needed","chips":[],"features":[],
+           "best":true,"tag":"NEW","prices":{"1":139,"3":357},
+           "shown":{"1":{"price":"$11.99","total":"$11.99","percent_less":0},"3":{"price":"$9.99","total":"$29.97","percent_less":16}}},
+          {"tier":"family","name":"Family","prices":{"1":999}}],
+         "open":false,"open_plans":["own:1","full:3"],"trial_days":3,"country":"us","money":"USD","pay":"paypal","note":""}
     """
 
     @Test
     fun theServerDecidesWhatIsOffered() {
         val read = AddonPlans.parse(answer)
-        val (pristine, family) = read.plans
-        assertEquals(listOf(1, 6, 12), read.periods)
-        assertTrue(read.onSale(pristine, 6))
-        assertFalse(read.onSale(pristine, 1))
-        assertFalse(read.onSale(family, 12))
-        assertTrue(read.copy(open = true).onSale(family, 12))
-        assertEquals("NEW" to 5, family.tag to read.trialDays)
-        // No monthly price: no saving to claim.
-        assertEquals(0, family.percentOff(12))
-        assertTrue(builtIn.plans.none { plan -> builtIn.periods.any { builtIn.onSale(plan, it) } })
+        // No price the listener can be shown: not offered.
+        assertEquals(listOf("own", "full"), read.plans.map { it.tier })
+        val (own, full) = read.plans
+        assertEquals(listOf(1), own.periods)
+        assertEquals(listOf(1, 3), full.periods)
+        assertEquals(ShownPrice("$9.99", "$29.97", 16), full.prices[3])
+        assertEquals("NEW" to PlanPay.PAYPAL, full.tag to read.pay)
+        assertTrue(read.onSale(own, 1))
+        assertTrue(read.onSale(full, 3))
+        assertFalse(read.onSale(full, 1))
+        // Nothing can be bought where there is no way to pay.
+        assertFalse(read.copy(pay = PlanPay.NONE).onSale(own, 1))
+    }
+
+    @Test
+    fun theCopyInTheAppSellsNothing() {
+        assertEquals(listOf("own", "full"), builtIn.plans.map { it.tier })
+        assertTrue(builtIn.plans.none { plan -> plan.periods.any { builtIn.onSale(plan, it) } })
+    }
+
+    /** The list an older version kept has no written prices: the built-in copy is shown until the server answers. */
+    @Test
+    fun aListFromBeforeIsNotUsed() {
+        assertTrue(runCatching { AddonPlans.parse("""{"plans":[{"tier":"pure","name":"Pure","prices":{"1":29}}]}""") }.isFailure)
+    }
+
+    @Test
+    fun paypalAnswersAreUnderstood() {
+        val given = listOf("open", "taking", "pending", "paid", "failed", "closed", "refunded", "something new")
+        assertEquals(
+            listOf(
+                AddonPaypalStatus.WAITING, AddonPaypalStatus.WAITING, AddonPaypalStatus.CHECKING, AddonPaypalStatus.PAID,
+                AddonPaypalStatus.OVER, AddonPaypalStatus.OVER, AddonPaypalStatus.REFUNDED, AddonPaypalStatus.WAITING,
+            ),
+            given.map(AddonPaypalStatus::of),
+        )
     }
 
     @Test

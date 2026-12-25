@@ -11,13 +11,28 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import android.text.format.DateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
+import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.UiState
 import com.music.bitchord.data.model.isSameTrackAs
+import com.music.bitchord.ui.components.AppleLargeTitle
 import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.PlayingAccent
 import com.music.bitchord.ui.components.ROW_DIVIDER_INSET
@@ -38,6 +53,8 @@ import com.music.bitchord.ui.components.songListSkeleton
 @Composable
 fun HistoryScreen(
     state: UiState<List<Song>>,
+    /** When each song was last heard, by its id; the list is then headed by day. */
+    heardAt: Map<String, Long>,
     listState: LazyListState,
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
@@ -59,20 +76,31 @@ fun HistoryScreen(
         modifier = modifier.fillMaxSize(),
         contentPadding = contentPadding,
     ) {
+        item(key = "history:title") {
+            AppleLargeTitle(stringResource(R.string.listening_history), topPadding = 2.dp, bottomPadding = 10.dp, subPage = true)
+        }
         when (state) {
             is UiState.Loading -> songListSkeleton(count = 10, keyPrefix = "skeleton:history")
 
             is UiState.Error -> item(key = "history:message") {
                 MessageState(
                     message = state.message,
-                    actionLabel = stringResource(R.string.try_again),
+                    // Nothing went wrong when nothing has been played yet.
+                    actionLabel = stringResource(R.string.try_again)
+                        .takeIf { state.message != stringResource(R.string.history_empty) },
                     onAction = onRetry,
                 )
             }
 
             is UiState.Success -> {
                 val songs = state.data
+                val today = LocalDate.now()
+                fun dayOf(song: Song): LocalDate? = heardAt[song.videoId]
+                    ?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate() }
                 itemsIndexed(songs, keys) { index, song ->
+                    val day = dayOf(song)
+                    val before = songs.getOrNull(index - 1)?.let(::dayOf)
+                    if (day != null && (index == 0 || day != before)) DayHeading(day, today, first = index == 0)
                     SongRow(
                         song = song,
                         onClick = { onSongClick(songs, index) },
@@ -83,7 +111,7 @@ fun HistoryScreen(
                         searchPlayingStyle = true,
                         activeTint = PlayingAccent,
                     )
-                    if (index < songs.lastIndex) {
+                    if (index < songs.lastIndex && dayOf(songs[index + 1]) == day) {
                         HorizontalDivider(
                             modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
                             thickness = 0.5.dp,
@@ -94,6 +122,26 @@ fun HistoryScreen(
             }
         }
     }
+}
+
+/** "Today", "Yesterday", "Monday", then the date, over the first song of each day. */
+@Composable
+private fun DayHeading(day: LocalDate, today: LocalDate, first: Boolean) {
+    val locale = LocalConfiguration.current.locales[0]
+    val days = ChronoUnit.DAYS.between(day, today)
+    Text(
+        text = when {
+            days <= 0L -> stringResource(R.string.history_today)
+            days == 1L -> stringResource(R.string.history_yesterday)
+            days < 7L -> day.dayOfWeek.getDisplayName(TextStyle.FULL_STANDALONE, locale)
+            else -> day.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMMM"), locale))
+        },
+        style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier
+            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = if (first) 4.dp else 22.dp, bottom = 6.dp)
+            .semantics { heading() },
+    )
 }
 
 /** Keyed by [keys], for the reason given where they are made. */

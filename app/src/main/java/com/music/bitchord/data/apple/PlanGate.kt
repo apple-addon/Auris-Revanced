@@ -5,28 +5,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 
-/** A bigger plan for the days already paid; [rupees] is only the difference. */
-internal data class PlanUpgrade(
-    val tier: String,
-    val name: String,
-    val rupees: Int,
-    val days: Int,
-    val onSale: Boolean,
-    val radio: Boolean = true,
-    val video: Boolean = true,
-    val pitch: String = "",
-)
-
 /** What the listener's plan includes. Everything, unless the server says otherwise. */
 internal data class PlanAccess(
     val plan: String = "",
     val dolby: Boolean = true,
     val radio: Boolean = true,
     val video: Boolean = true,
-    val upgrades: List<PlanUpgrade> = emptyList(),
-    /** The upgrade section's words, from the server; blank without a running plan. */
-    val title: String = "",
-    val text: String = "",
+    /** `own`, `full`, `prelude` (the free days) or, without a plan, blank. */
+    val tier: String = "",
 )
 
 /**
@@ -50,28 +36,12 @@ internal object PlanGate {
     fun read(me: JSONObject): PlanAccess {
         val plan = me.optJSONObject("addon_plan") ?: return PlanAccess()
         val may = plan.optJSONObject("access") ?: return PlanAccess()
-        val offers = plan.optJSONArray("upgrades")
         return PlanAccess(
             plan = plan.optString("name"),
-            title = plan.optString("upgrade_title"),
-            text = plan.optString("upgrade_text"),
+            tier = plan.optString("tier"),
             dolby = may.optBoolean("dolby", true),
             radio = may.optBoolean("radio", true),
             video = may.optBoolean("video", true),
-            upgrades = List(offers?.length() ?: 0) { index ->
-                val offer = offers!!.getJSONObject(index)
-                val adds = offer.optJSONObject("access")
-                PlanUpgrade(
-                    tier = offer.getString("tier"),
-                    name = offer.getString("name"),
-                    rupees = offer.getInt("rupees"),
-                    pitch = offer.optString("pitch"),
-                    days = offer.getInt("days"),
-                    onSale = offer.optBoolean("on_sale"),
-                    radio = adds?.optBoolean("radio", true) ?: true,
-                    video = adds?.optBoolean("video", true) ?: true,
-                )
-            },
         )
     }
 

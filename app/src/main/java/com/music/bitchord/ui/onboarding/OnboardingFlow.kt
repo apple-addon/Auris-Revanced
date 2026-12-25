@@ -104,7 +104,6 @@ fun SetupWizard(
     val scope = rememberCoroutineScope()
 
     var step by rememberSaveable { mutableIntStateOf(0) }
-    var name by rememberSaveable { mutableStateOf(OnboardingState.name(context)) }
     var editing by remember { mutableIntStateOf(0) }
     var wifi by remember { mutableStateOf(AppSettings.audioQualityWifi.value) }
     var cellular by remember { mutableStateOf(AppSettings.audioQualityCellular.value) }
@@ -119,19 +118,6 @@ fun SetupWizard(
     // on the page that owns the slider; this is what the flow remembers once
     // the page has let go of it.
     var intensity by remember { mutableFloatStateOf(AppSettings.liquidGlassIntensity.value) }
-    // The catalogue is the one answer that cannot be half-applied: Flow and
-    // Autoplay each train against whichever provider built them, which is why
-    // the settings screen restarts the app for it. What is remembered here is
-    // where it started, so the restart only happens if the listener moved it.
-    val providerAtEntry = remember { AppSettings.homeProvider.value }
-    var provider by remember { mutableStateOf(providerAtEntry) }
-    // Apple Music is what a new install starts on, and what setup leaves it on
-    // unless another catalogue is picked here.
-    val appleAtEntry = remember {
-        AppSettings.providerAxes.value.ui == com.music.bitchord.data.settings.MusicProvider.APPLE
-    }
-    var apple by remember { mutableStateOf(appleAtEntry) }
-    var picks by remember { mutableStateOf(OnboardingState.picks(context)) }
     var demo by remember { mutableStateOf<Song?>(null) }
     var ytSignedIn by remember { mutableStateOf(BitChordApplication.authStore.isSignedIn) }
     var ytName by remember { mutableStateOf(BitChordApplication.authStore.activeSession?.name) }
@@ -216,12 +202,10 @@ fun SetupWizard(
      * Everything the flow promised, made true.
      *
      * The settings are written as they are chosen — that is what makes the flow
-     * honest — so this is only the part that has to happen once: the picks, the
-     * catalogue, and the record that it is over.
+     * honest — so this is only the part that has to happen once: the record that
+     * it is over.
      */
     fun finish() {
-        OnboardingState.savePicks(context, picks)
-        OnboardingState.saveName(context, name)
         // The look and library are Apple Music only now; connecting YouTube
         // Music or Spotify here is an integration, not a catalogue switch.
         OnboardingState.markCompleted(context)
@@ -231,7 +215,6 @@ fun SetupWizard(
     }
 
     fun dismiss() {
-        OnboardingState.saveName(context, name)
         OnboardingState.markCompleted(context)
         leave { onFinished() }
     }
@@ -308,19 +291,11 @@ fun SetupWizard(
                     }
                     val footer: @Composable ColumnScope.() -> Unit = {
                         OnbPillButton(
-                            text = continueLabel(current, picks.size),
+                            text = uiText(if (current == STEP_COUNT - 1) "Start listening" else "Continue"),
                             onClick = { if (current == STEP_COUNT - 1) finish() else advance() },
                         )
-                        if (current == ARTIST_STEP) {
-                            OnbTextAction(uiText("Skip for now"), advance)
-                        }
                     }
                     when (current) {
-                        NAME_STEP -> NameStep(
-                            name = name,
-                            onName = { name = it },
-                            footer = footer,
-                        )
                         SOUND_STEP -> SoundStep(
                             onWifi = wifi,
                             onCellular = cellular,
@@ -344,32 +319,13 @@ fun SetupWizard(
                         )
                         ACCOUNT_STEP -> AccountStep(
                             state = SignInState(ytSignedIn, ytName, spotifyConnected),
-                            provider = provider,
-                            onProvider = { provider = it; apple = false },
-                            apple = apple,
-                            onApple = { apple = true },
                             onYouTube = { signIn = SignIn.YOUTUBE },
                             onSpotify = { signIn = SignIn.SPOTIFY },
                             footer = footer,
                         )
-                        ARTIST_STEP -> ArtistsStep(
-                            picked = picks,
-                            onToggle = { artist ->
-                                picks = if (picks.any { it.name == artist.name }) {
-                                    picks.filterNot { it.name == artist.name }
-                                } else {
-                                    picks + artist
-                                }
-                            },
-                            footer = footer,
-                        )
                         else -> DoneStep(
-                            name = name,
                             quality = wifi,
                             liquidGlass = liquidGlass,
-                            provider = provider,
-                            apple = apple,
-                            artists = picks.size,
                             footer = footer,
                         )
                     }
@@ -410,24 +366,15 @@ private enum class SignIn { YOUTUBE, SPOTIFY }
 private const val SHEET_AFTER_BONES_MS = 220L
 private const val DEMO_QUERY = "hits"
 
-private const val NAME_STEP = 0
-private const val SOUND_STEP = 1
-private const val FEEL_STEP = 2
-private const val ACCOUNT_STEP = 3
-private const val ARTIST_STEP = 4
-private const val STEP_COUNT = 6
-
-@Composable
-private fun continueLabel(step: Int, picks: Int): String = when {
-    step == STEP_COUNT - 1 -> uiText("Start listening")
-    step == ARTIST_STEP && picks > 0 -> uiText("Continue with %1\$d", picks)
-    else -> uiText("Continue")
-}
+private const val SOUND_STEP = 0
+private const val FEEL_STEP = 1
+private const val ACCOUNT_STEP = 2
+private const val STEP_COUNT = 4
 
 /**
  * The sheet's top: its handle, the step rail, and the way out.
  *
- * Segments rather than a bar, because six steps is a small enough number that
+ * Segments rather than a bar, because four steps is a small enough number that
  * the listener can see how much is left without reading a fraction — and the
  * one being worked on stretches, so the rail itself says where they are.
  */

@@ -13,26 +13,11 @@ import kotlinx.coroutines.flow.asStateFlow
  * the same way: this is a fact about a *screen* — has this install been
  * introduced to the app yet — rather than a preference, and it has to be
  * answerable from `onCreate` before anything else has been read.
- *
- * The picks are kept here too, and locally rather than on an account, because
- * the artist step is offered whether or not anybody signs in: a listener who
- * skipped every sign-in still gets a home shelf built from what they chose.
  */
 object OnboardingState {
 
     private const val FILE = "bitchord_onboarding"
     private const val KEY_COMPLETED = "onboarding_completed"
-    private const val KEY_PICKS = "onboarding_artists"
-    private const val KEY_NAME = "listener_name"
-    private const val PICK_FIELD = '\u001F'
-    private const val PICK_ROW = '\n'
-
-    /** One artist chosen during the flow. */
-    data class Pick(
-        val name: String,
-        val imageUrl: String? = null,
-        val browseId: String? = null,
-    )
 
     /** True once the flow has been finished once — or deliberately skipped. */
     fun isCompleted(context: Context): Boolean =
@@ -49,26 +34,6 @@ object OnboardingState {
         runCatching {
             context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
                 .edit().putBoolean(KEY_COMPLETED, true).apply()
-        }
-    }
-
-    /**
-     * The name printed on the listener's pass.
-     *
-     * Kept with the rest of the flow's own facts rather than in the settings
-     * store: it is not a preference the app reads to decide anything, it is
-     * the word the pass shows. Blank when the listener never typed one — the
-     * pass then falls back to a neutral label rather than inventing a name.
-     */
-    fun name(context: Context): String =
-        runCatching {
-            context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY_NAME, "").orEmpty()
-        }.getOrDefault("")
-
-    fun saveName(context: Context, name: String) {
-        runCatching {
-            context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-                .edit().putString(KEY_NAME, name.trim()).apply()
         }
     }
 
@@ -104,29 +69,4 @@ object OnboardingState {
     fun replayHandled() {
         _replay.value = false
     }
-
-    fun savePicks(context: Context, picks: List<Pick>) {
-        val encoded = picks.joinToString(PICK_ROW.toString()) { pick ->
-            listOf(pick.name, pick.imageUrl.orEmpty(), pick.browseId.orEmpty()).joinToString(PICK_FIELD.toString())
-        }
-        runCatching {
-            context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-                .edit().putString(KEY_PICKS, encoded).apply()
-        }
-    }
-
-    fun picks(context: Context): List<Pick> =
-        runCatching {
-            val raw = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-                .getString(KEY_PICKS, null) ?: return emptyList()
-            raw.split(PICK_ROW).mapNotNull { row ->
-                val parts = row.split(PICK_FIELD)
-                val name = parts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                Pick(
-                    name = name,
-                    imageUrl = parts.getOrNull(1)?.takeIf { it.isNotBlank() },
-                    browseId = parts.getOrNull(2)?.takeIf { it.isNotBlank() },
-                )
-            }
-        }.getOrDefault(emptyList())
 }

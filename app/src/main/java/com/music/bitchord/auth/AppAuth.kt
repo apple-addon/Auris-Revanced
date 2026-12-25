@@ -162,11 +162,12 @@ object AppAuth {
             LoginProvider.DISCORD -> "$WEBSITE/login?client=android"
         }
         store.appLoginStartedAt = System.currentTimeMillis()
-        runCatching { openAuthTab(context, Uri.parse(url)) }
+        runCatching { openWebTab(context, Uri.parse(url)) }
             .onFailure { _error.value = it.message ?: "Could not open the sign-in page" }
     }
 
-    private fun openAuthTab(context: Context, uri: Uri) {
+    /** A page of ours, or of a payment, in a browser tab over the app. */
+    internal fun openWebTab(context: Context, uri: Uri) {
         fun tabIntent(): Intent = Intent(Intent.ACTION_VIEW, uri).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
             // Custom Tabs extras without pulling in the browser library: any

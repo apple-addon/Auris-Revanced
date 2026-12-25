@@ -15,6 +15,12 @@ package com.music.bitchord.data.sources.module
  * themselves are obfuscated so finding the check is work rather than a grep.
  */
 internal object AurisModuleIdentity {
+    /**
+     * The website: sign-in, account, plans, help. [WEBSITE] and [HOST] below stay
+     * the older name, which the modules check and the stored sources point at.
+     */
+    const val SITE = "https://alac.in"
+
     const val ID = "auris"
     const val NAME = "Auris"
     const val WEBSITE = "https://addon-utility.csproject.org"

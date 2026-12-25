@@ -76,7 +76,7 @@ fun AppleLargeTitle(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = title,
+                text = appleTitle(title),
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = if (subPage) 28.sp else 34.sp,
@@ -194,7 +194,7 @@ fun AppleSectionHeader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = title,
+                text = appleTitle(title),
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontSize = AppleTokens.ShelfTitleSize,
                     fontWeight = FontWeight.Bold,

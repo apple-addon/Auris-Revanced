@@ -249,21 +249,6 @@ internal fun OnbPillButton(
     }
 }
 
-/** A quiet text action, for the choices that must stay available without competing. */
-@Composable
-internal fun OnbTextAction(text: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(50))
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, color = Onb.Muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
 /** A surface in the flow: glass when the listener has it on, a solid when they do not. */
 @Composable
 internal fun OnbCard(
@@ -347,54 +332,6 @@ internal fun OnbToggle(
             )
         }
     }
-}
-
-/** The round single-line field the name and the artist search are typed into. */
-@Composable
-internal fun OnbField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    modifier: Modifier = Modifier,
-    leading: (@Composable () -> Unit)? = null,
-    imeAction: ImeAction = ImeAction.Done,
-) {
-    val shape = remember { RoundedCornerShape(50) }
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        singleLine = true,
-        textStyle = TextStyle(
-            color = Onb.Title,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = OnbSubtitleTracking,
-        ),
-        cursorBrush = SolidColor(Onb.Title),
-        keyboardOptions = KeyboardOptions(imeAction = imeAction),
-        modifier = modifier,
-        decorationBox = { inner ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onbSurface(shape = shape)
-                    .clip(shape)
-                    .padding(horizontal = 18.dp, vertical = 15.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (leading != null) {
-                    leading()
-                    Spacer(Modifier.size(10.dp))
-                }
-                Box(Modifier.weight(1f)) {
-                    if (value.isEmpty()) {
-                        Text(placeholder, color = Onb.Faint, fontSize = 16.sp)
-                    }
-                    inner()
-                }
-            }
-        },
-    )
 }
 
 /**

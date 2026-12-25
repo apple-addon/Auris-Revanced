@@ -407,7 +407,7 @@ internal fun TitleActions(onPlay: (() -> Unit)?, isSaved: Boolean, onToggleSaved
                         modifier = Modifier.size(18.dp),
                     )
                     Text(
-                        text = if (isSaved) uiText("In Library") else uiText("Add to Library"),
+                        text = if (isSaved) uiText("In library") else uiText("Add to library"),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium,

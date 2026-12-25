@@ -173,7 +173,7 @@ class DiscordRPC(
          */
         private const val APPLICATION_ID = "1583854263254388849"
 
-        const val PROJECT_URL = "https://addon-utility.csproject.org"
+        const val PROJECT_URL = "https://alac.in"
 
         const val DEFAULT_BUTTON_1 = "Listen on YouTube Music"
         const val DEFAULT_BUTTON_2 = "Visit Appix"
@@ -198,7 +198,7 @@ class DiscordRPC(
          * the fallback is the one thing that must never be missing.
          */
         private const val FALLBACK_ART_URL =
-            "https://addon-utility.csproject.org/static/appix-presence.png"
+            "https://alac.in/static/appix-presence.png"
 
         /** Only a plain id is a YouTube one; the rest have no page there. */
         private fun isYouTube(song: Song): Boolean =

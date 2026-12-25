@@ -24,12 +24,7 @@ import org.robolectric.annotation.Config
 class PlanGateTest {
     private val pure = JSONObject(
         """{"addon_plan":{"tier":"pure","name":"Pure",
-        "access":{"dolby":false,"hires":false,"radio":false,"video":false},
-        "upgrade_title":"Upgrade your plan","upgrade_text":"Pay the difference.",
-        "upgrades":[{"pitch":"Hear Dolby Atmos.","tier":"pristine","name":"Pristine","days":90,"until":1,"rupees":80,"on_sale":true,
-          "access":{"dolby":true,"hires":true,"radio":false,"video":false}},
-         {"tier":"pinnacle","name":"Pinnacle","days":90,"until":1,"rupees":130,"on_sale":false,
-          "access":{"dolby":true,"hires":true,"radio":true,"video":true}}]}}""",
+        "access":{"dolby":false,"hires":false,"radio":false,"video":false}}}""",
     )
 
     @After fun reset() = PlanGate.show(null)
@@ -48,15 +43,8 @@ class PlanGateTest {
         assertNotNull(AppleItem(id = "1", type = "album", title = "Record").shelfItem("c"))
     }
 
-    @Test fun `offers carry their price and what they still leave out`() {
-        val (pristine, pinnacle) = PlanGate.read(pure).upgrades
-        assertEquals(80, pristine.rupees)
-        assertEquals("Hear Dolby Atmos.", pristine.pitch)
-        assertEquals("Upgrade your plan", PlanGate.read(pure).title)
-        assertTrue(pristine.onSale)
-        assertFalse(pristine.radio)
-        assertTrue(pinnacle.radio && pinnacle.video)
-        assertFalse(pinnacle.onSale)
+    @Test fun `the plan is known by its name and its kind`() {
+        assertEquals("Pure" to "pure", PlanGate.read(pure).let { it.plan to it.tier })
     }
 
     @Test fun `everything stays without a known limit`() {
