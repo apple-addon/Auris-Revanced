@@ -2315,4 +2315,5 @@
     <string name="concerts_no_city">“%1$s” नाम की कोई जगह नहीं मिली।</string>
     <string name="connection_broken">कनेक्शन टूट गया। फिर से कोशिश करें।</string>
     <string name="play_station">स्टेशन चलाएँ</string>
+    <string name="playlist_no_songs_yet">इस प्लेलिस्ट में अभी कोई गाना नहीं है। किसी भी गाने के मेन्यू से जोड़ें।</string>
 </resources>

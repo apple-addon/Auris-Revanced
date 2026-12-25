@@ -66,6 +66,14 @@ internal fun AndroidLyricsShareSheet(
     request: LyricsShareRequest,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+) = com.music.bitchord.ui.theme.OverPlayerTheme { LyricsShareDrawer(hazeState, request, onDismiss, modifier) }
+
+@Composable
+private fun LyricsShareDrawer(
+    hazeState: HazeState,
+    request: LyricsShareRequest,
+    onDismiss: () -> Unit,
+    modifier: Modifier,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

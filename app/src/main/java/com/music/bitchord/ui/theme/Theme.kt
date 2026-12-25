@@ -241,6 +241,18 @@ fun BitChordTheme(
     }
 }
 
+/** The dark colours in either theme, for what stands over the player: that is dark in both. */
+@Composable
+internal fun OverPlayerTheme(content: @Composable () -> Unit) {
+    val accent by AppSettings.accentChoice.collectAsStateWithLifecycle()
+    MaterialTheme(
+        colorScheme = if (accent == AccentChoice.RED) AppleDarkColors.copy(primary = AccentRed) else AppleDarkColors,
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes,
+        content = content,
+    )
+}
+
 /**
  * Draws the status and navigation bar glyphs dark or light.
  *

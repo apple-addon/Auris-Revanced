@@ -1356,9 +1356,7 @@ fun DetailScreen(
                             }
                         }
                     }
-                } else if (page.appleCatalogue && state.data.isEmpty() &&
-                    (page.trackCount?.let { it > 0 } ?: true)
-                ) {
+                } else if (state.data.isEmpty() && page.songsStillComing()) {
                     // The meta and the first tracks arrive as separate
                     // responses. On an Apple page the answer in between is not
                     // "nothing here matches"; it is the same skeleton the
@@ -1377,6 +1375,11 @@ fun DetailScreen(
                     if (searching && matches.isEmpty() && state.data.isNotEmpty()) {
                         item(key = "no-matches") {
                             MessageState(stringResource(R.string.nothing_matches, query))
+                        }
+                    }
+                    if (state.data.isEmpty() && page.type == BrowseType.PLAYLIST && page.suggestedSongs.isEmpty()) {
+                        item(key = "no-songs", contentType = LazyContent.MESSAGE) {
+                            MessageState(stringResource(R.string.playlist_no_songs_yet))
                         }
                     }
                     if (arranging != null && arrangeDrag != null) arrangeRows(arranging, arrangeDrag) { row ->
@@ -1468,7 +1471,7 @@ fun DetailScreen(
                             showDuration = !page.appleCatalogue,
                             // The header names the album's artist; a row names
                             // only someone else, as Apple's does.
-                            showArtist = !numbered || !song.artist.equals(credit, ignoreCase = true),
+                            showArtist = videoWord != null || !numbered || !song.artist.equals(credit, ignoreCase = true),
                         )
                         if ((appleSongLibrary || page.appleCatalogue) && likes[song.videoId] == com.music.bitchord.data.model.LikeStatus.LIKE) {
                             Icon(
@@ -4424,6 +4427,14 @@ private fun ArtistMetaRow(
         }
     }
 }
+
+/**
+ * Whether an Apple page without songs is one whose songs are on their way: its head and
+ * its songs come as separate answers. Apple states no count for a playlist of the
+ * listener's own, and a new one, still empty, stood under loading rows for ever.
+ */
+internal fun DetailPage.songsStillComing(): Boolean = appleCatalogue &&
+    (trackCount?.let { it > 0 } ?: !browseId.startsWith(com.music.bitchord.data.apple.AppleSources.PAGE_PREFIX + "p."))
 
 /** The card a music video among the songs opens as: the same page as from a shelf. */
 private fun Song.asMusicVideoCard() = ShelfItem(

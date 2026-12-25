@@ -2447,6 +2447,14 @@ private fun BitChordApp(
      * without spending the request is what lets the second run serve it.
      */
     val linkRequest by MusicLink.pending.collectAsStateWithLifecycle()
+    // A link or a shortcut leads somewhere else; a menu left open floated over the page it led to.
+    LaunchedEffect(linkRequest) {
+        if (linkRequest != null) {
+            sheets.songMenu.song = null
+            sheets.browseMenu.target = null
+            com.music.bitchord.ui.components.AnchoredMenu.close()
+        }
+    }
     LaunchedEffect(linkRequest, controller) {
         val request = linkRequest ?: return@LaunchedEffect
         // Nothing here can be served without somewhere to play it — even the
@@ -4233,6 +4241,7 @@ private fun BitChordApp(
                 // progress, and closing the sheet would hide the only
                 // answer to "did that work?".
                 onDownload = { downloadSong(song) },
+                onDownloadDeleted = { sheets.songMenu.song = null },
                 // The other direction: a device file going up to the
                 // server. Closed first, unlike a download — progress and
                 // the summary notice live outside the sheet.

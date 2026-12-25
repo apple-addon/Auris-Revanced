@@ -326,4 +326,8 @@
     <string name="apple_title_c_concerts_this_week">Concerts This Week</string>
     <string name="apple_title_c_concerts_next_week">Concerts Next Week</string>
     <string name="apple_title_c_more_upcoming_concerts">More Upcoming Concerts</string>
+    <string name="apple_title_c_popular_concerts">Popular Concerts</string>
+    <string name="apple_title_performing_artists">Performing Artists</string>
+    <string name="apple_title_composition_lyrics">Composition &amp; Lyrics</string>
+    <string name="apple_title_production_engineering">Production &amp; Engineering</string>
 </resources>

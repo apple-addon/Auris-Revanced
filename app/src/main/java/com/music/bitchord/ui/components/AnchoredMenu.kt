@@ -56,6 +56,10 @@ internal object AnchoredMenu {
         if (options.isNotEmpty()) open = Open(anchor, options)
     }
 
+    fun close() {
+        open = null
+    }
+
     /** Draws the open menu. Called once, by the root, over its pages. */
     @Composable
     fun Host() {

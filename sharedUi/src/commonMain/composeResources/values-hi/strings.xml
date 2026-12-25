@@ -326,4 +326,8 @@
     <string name="apple_title_c_concerts_this_week">इस हफ़्ते के कॉन्सर्ट</string>
     <string name="apple_title_c_concerts_next_week">अगले हफ़्ते के कॉन्सर्ट</string>
     <string name="apple_title_c_more_upcoming_concerts">और आने वाले कॉन्सर्ट</string>
+    <string name="apple_title_c_popular_concerts">लोकप्रिय कॉन्सर्ट</string>
+    <string name="apple_title_performing_artists">कलाकार</string>
+    <string name="apple_title_composition_lyrics">संगीत और बोल</string>
+    <string name="apple_title_production_engineering">प्रोडक्शन और इंजीनियरिंग</string>
 </resources>

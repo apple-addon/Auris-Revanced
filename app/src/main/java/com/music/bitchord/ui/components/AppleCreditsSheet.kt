@@ -88,7 +88,7 @@ fun AppleCreditsSheet(
                 state.data.sections.forEach { section ->
                     item(key = "credits-section:${section.kind}:${section.title}") {
                         Text(
-                            text = section.title.uppercase(),
+                            text = com.music.bitchord.ui.components.appleTitle(section.title).uppercase(),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(

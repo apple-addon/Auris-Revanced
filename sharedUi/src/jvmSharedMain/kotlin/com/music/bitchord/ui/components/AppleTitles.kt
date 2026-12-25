@@ -29,6 +29,10 @@ fun appleTitle(title: String): String {
 private val APPLE_TITLES: Map<String, StringResource> = hashMapOf(
     "all" to Res.string.apple_title_all,
     "popular" to Res.string.apple_title_c_popular,
+    "popular concerts" to Res.string.apple_title_c_popular_concerts,
+    "performing artists" to Res.string.apple_title_performing_artists,
+    "composition & lyrics" to Res.string.apple_title_composition_lyrics,
+    "production & engineering" to Res.string.apple_title_production_engineering,
     "this week" to Res.string.apple_title_c_this_week,
     "next week" to Res.string.apple_title_c_next_week,
     "more upcoming" to Res.string.apple_title_c_more_upcoming,

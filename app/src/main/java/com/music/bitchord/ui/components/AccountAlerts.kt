@@ -545,6 +545,7 @@ fun WebDavConflictAlert(
                 label = stringResource(R.string.webdav_apply_to_all),
                 detail = null,
                 checked = applyToAll,
+                box = true,
                 onClick = { onApplyToAllChange(!applyToAll) },
             )
         }
@@ -614,6 +615,8 @@ private fun ChoiceRow(
     label: String,
     detail: String?,
     checked: Boolean,
+    /** One option on its own, not one of a list: it shows that it can be ticked. */
+    box: Boolean = false,
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -649,7 +652,9 @@ private fun ChoiceRow(
             }
         }
         Spacer(Modifier.width(10.dp))
-        if (checked) {
+        if (box) {
+            TickCircle(checked)
+        } else if (checked) {
             Icon(
                 imageVector = Icons.Rounded.Check,
                 contentDescription = stringResource(R.string.selected),

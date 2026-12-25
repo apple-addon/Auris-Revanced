@@ -139,6 +139,8 @@ fun SongActionsSheet(
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onDownload: () -> Unit,
+    /** After "Delete" on the saved song: there may be nothing left the menu is about. */
+    onDownloadDeleted: () -> Unit = {},
     /**
      * Copies this track to the WebDAV server. Null hides the row — the caller
      * passes one only for a readable device file while a server is
@@ -419,7 +421,7 @@ fun SongActionsSheet(
             }
 
         // A stream has no file to fetch.
-        if (song.radioKind == null) DownloadRow(song, palette, isOffline, onDownload)
+        if (song.radioKind == null) DownloadRow(song, palette, isOffline, onDownload, onDownloadDeleted)
         WebDavUploadRow(song, palette, isOffline, onUploadToWebDav)
         // Behind a live station nothing would ever have its turn.
         if (song.radioKind != com.music.bitchord.data.model.RADIO_KIND_LIVE) {
@@ -713,7 +715,13 @@ private val SHEET_SHAPE = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
  * arrangement the sleep timer row already uses.
  */
 @Composable
-private fun DownloadRow(song: Song, palette: ArtworkPalette, isOffline: Boolean, onDownload: () -> Unit) {
+private fun DownloadRow(
+    song: Song,
+    palette: ArtworkPalette,
+    isOffline: Boolean,
+    onDownload: () -> Unit,
+    onDeleted: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val active by Downloads.active.collectAsStateWithLifecycle()
@@ -775,7 +783,12 @@ private fun DownloadRow(song: Song, palette: ArtworkPalette, isOffline: Boolean,
                 value = stringResource(R.string.delete),
                 tint = palette.accent,
                 accent = palette.accent,
-            ) { scope.launch { Downloads.delete(context, song.videoId) } }
+            ) {
+                scope.launch {
+                    Downloads.delete(context, song.videoId)
+                    onDeleted()
+                }
+            }
         } else if (!isOffline) {
             ActionRow(
                 icon = Icons.Rounded.Download,

@@ -235,6 +235,7 @@ fun UpdateAvailableDialog(
                     )
                     Box(
                         modifier = Modifier
+                            .fillMaxWidth()
                             .padding(top = 4.dp)
                             .heightIn(max = NOTES_MAX_HEIGHT)
                             .verticalScroll(rememberScrollState()),
@@ -364,35 +365,41 @@ private fun SkipThisUpdateRow(checked: Boolean, onCheckedChange: (Boolean) -> Un
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val accent = MaterialTheme.colorScheme.primary
-        Box(
-            modifier = Modifier
-                .size(20.dp)
-                .background(
-                    if (checked) accent else Color.Transparent,
-                    androidx.compose.foundation.shape.CircleShape,
-                )
-                .border(
-                    1.5.dp,
-                    if (checked) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
-                    androidx.compose.foundation.shape.CircleShape,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (checked) {
-                androidx.compose.material3.Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-        }
+        TickCircle(checked)
         androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
         Text(
             text = stringResource(R.string.update_skip_this_one),
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
         )
+    }
+}
+
+/** A round tick box: an empty ring until it is ticked. */
+@Composable
+internal fun TickCircle(checked: Boolean) {
+    val accent = MaterialTheme.colorScheme.primary
+    Box(
+        modifier = Modifier
+            .size(20.dp)
+            .background(
+                if (checked) accent else Color.Transparent,
+                androidx.compose.foundation.shape.CircleShape,
+            )
+            .border(
+                1.5.dp,
+                if (checked) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                androidx.compose.foundation.shape.CircleShape,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked) {
+            androidx.compose.material3.Icon(
+                imageVector = androidx.compose.material.icons.Icons.Rounded.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(14.dp),
+            )
+        }
     }
 }
