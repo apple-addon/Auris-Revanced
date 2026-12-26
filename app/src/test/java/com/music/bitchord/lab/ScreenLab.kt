@@ -276,6 +276,9 @@ class ScreenLab {
                 com.music.bitchord.ui.screens.SavedThingsCard(com.music.bitchord.data.account.SavedThings.Status(on = false))
             }
         },
+        "ask_three" to { com.music.bitchord.ui.components.ThreePlayingAlert(remember { dev.chrisbanes.haze.HazeState() }, playingNow) {} },
+        "ask_three_list" to { com.music.bitchord.ui.components.ThreePlayingAlert(remember { dev.chrisbanes.haze.HazeState() }, playingNow, listed = true) {} },
+        "ask_over" to { com.music.bitchord.ui.components.StoppedForAlert(remember { dev.chrisbanes.haze.HazeState() }, com.music.bitchord.data.account.TurnQuestion.Over("Galaxy S24 FE")) },
         "ask_place" to { com.music.bitchord.ui.components.OtherPlaceAlert(remember { dev.chrisbanes.haze.HazeState() }) {} },
         "ask_place_on" to { com.music.bitchord.ui.components.OtherPlaceAlert(remember { dev.chrisbanes.haze.HazeState() }, on = "POCO X6 Pro 5G") {} },
         "ask_place_wait" to { com.music.bitchord.ui.components.OtherPlaceAlert(remember { dev.chrisbanes.haze.HazeState() }, wait = 279) {} },
@@ -502,6 +505,12 @@ class ScreenLab {
         onSongClick = { _, _ -> }, onSongLongPress = {}, onSongSwipe = {}, onTopResultPlay = {}, onTopResultPlaylist = {}, onBrowseClick = {}, history = emptyList(),
         suggestions = emptyList(), typeaheadResults = emptyList(), onSubmit = {}, onSuggestionClick = {}, onHistoryClick = {}, onHistoryRemove = {}, onHistoryClear = {},
         contentPadding = PaddingValues(top = 60.dp), topPadding = 60.dp,
+    )
+
+    private val playingNow = listOf(
+        com.music.bitchord.data.account.PlayingDevice("1", "Galaxy S24 FE", "Appix"),
+        com.music.bitchord.data.account.PlayingDevice("2", "POCO X6 Pro 5G", "Appix"),
+        com.music.bitchord.data.account.PlayingDevice("3", "BitChord", "BitChord"),
     )
 
     private val devices = System.currentTimeMillis().let { now ->

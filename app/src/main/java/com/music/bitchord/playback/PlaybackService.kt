@@ -1276,6 +1276,7 @@ class PlaybackService : MediaLibraryService() {
          * on the audio, which is what the media notification shows too.
          */
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            reportTurn()
             if (playWhenReady) pausedByVolume = false
             releaseLiveAfterPause(playWhenReady)
             // usbdevfs has no AudioTrack to pause; the writer's own gate has
@@ -1818,6 +1819,9 @@ class PlaybackService : MediaLibraryService() {
         // After the player exists and before the session is built: the
         // session's wrapper reports the user's actions to it.
         partySync = PartySync(scope, stopping = { transportFades.stopping }) { player }.also { it.start() }
+        com.music.bitchord.data.account.Turn.stopWith(com.music.bitchord.data.account.TurnKeeper.Source.MUSIC) { why ->
+            Handler(Looper.getMainLooper()).post { stopForOthers(why) }
+        }
         SleepTimer.onDue = {
             partySync?.stepOut("the sleep timer ran out")
             com.music.bitchord.ui.components.VideoSession.fallAsleep()
@@ -2010,9 +2014,10 @@ class PlaybackService : MediaLibraryService() {
             // why an open-ended read of one is worth avoiding.
             ChunkedDataSource.Factory(
                 OkHttpDataSource.Factory(
-                    com.music.bitchord.data.Rescue.over(
+                    // Outermost: a request held for the listener's turn is held once, not rescued.
+                    com.music.bitchord.data.account.Turn.over(com.music.bitchord.data.Rescue.over(
                         Http.client.newBuilder().addInterceptor(com.music.bitchord.data.sources.addon.SongOpening.interceptor).build(),
-                    ),
+                    )),
                 ),
                 STREAM_CHUNK_BYTES,
             ),
@@ -2331,6 +2336,8 @@ class PlaybackService : MediaLibraryService() {
         player,
         crossfade,
         onUserIntent = { partySync?.onLocalIntent() },
+        onPressedPlay = ::turnPressed,
+        onRemote = { reportTurn() },
         deferPlayToParty = { partySync?.shouldDeferPlay() == true },
         lockedTransport = { playing -> partySync?.onLockedTransport(playing) == true },
         cast = castPlayback,
@@ -4836,6 +4843,16 @@ class PlaybackService : MediaLibraryService() {
         // Not prepared again here: that asked for the song at once, failed the
         // same way and came back here, every few seconds for as long as the
         // app lived. [releaseLiveAfterPause] prepares it when play is pressed.
+        //
+        // The other devices of the account need no words here: the question says it.
+        turnQuestion(error)?.let { why ->
+            recoveries.remove(mediaId)
+            heldForReason = true
+            com.music.bitchord.data.account.Turn.refused(why)
+            partySync?.stepOut("other devices of the account play")
+            player.playWhenReady = false
+            return
+        }
         (accountBlockedReason(error) ?: noSourceReason(error))?.let { reason ->
             TrackLog.w("BitChord", "$mediaId: cannot play: $reason", about = mediaId)
             recoveries.remove(mediaId)
@@ -5664,6 +5681,14 @@ class PlaybackService : MediaLibraryService() {
         return null
     }
 
+    /** Refused because of the devices that play on the account now: what to ask about it. */
+    private fun turnQuestion(error: Throwable?): com.music.bitchord.data.account.TurnQuestion? =
+        generateSequence(error) { it.cause?.takeIf { cause -> cause !== it } }.take(PERMANENT_CAUSE_DEPTH)
+            .filterIsInstance<androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException>()
+            .firstNotNullOfOrNull { cause ->
+                cause.takeIf { it.responseCode == 402 }?.let { com.music.bitchord.data.account.TurnAnswers.question(String(it.responseBody, Charsets.UTF_8)) }
+            }
+
     private fun accountBlockedReason(error: Throwable?): String? {
         var cause = error
         var depth = 0
@@ -5671,7 +5696,7 @@ class PlaybackService : MediaLibraryService() {
             if (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException &&
                 cause.responseCode == 402
             ) {
-                Refusal.wordsIn(String(cause.responseBody, Charsets.UTF_8))?.let { return it }
+                Refusal.inBody(String(cause.responseBody, Charsets.UTF_8))?.let { return it.words }
                 val text = runCatching {
                     org.json.JSONObject(String(cause.responseBody, Charsets.UTF_8))
                         .takeIf { it.optBoolean("account") }
@@ -8468,8 +8493,62 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /** The sleep timer's time is up: quiet wherever the music plays, on the phone or on a receiver. */
+    /** The sleep timer's time is up. */
     private fun fallAsleep() {
+        goQuiet()
+        SleepTimer.due()
+    }
+
+    /**
+     * No room among the devices that play, or stopped from another one: this one stops where it is,
+     * and a party goes on without it. The buffer stays, so that it goes on in the same moment later.
+     */
+    private fun stopForOthers(why: com.music.bitchord.data.account.TurnQuestion) {
+        partySync?.stepOut("other devices of the account play")
+        goQuiet()
+        // The question is on the app's own pages; with the app put away these words say why it is quiet.
+        if (!ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            announce(com.music.bitchord.ui.components.wordsOf(why), long = true)
+        }
+    }
+
+    /** Whether the account's turn is needed for what plays, and through which link; see [com.music.bitchord.data.account.Turn]. */
+    private fun reportTurn(exoPlayer: Player? = player) {
+        val exo = exoPlayer ?: return
+        val on = if (castPlayback.active) {
+            castPlayback.playWhenReady
+        } else {
+            // Silent for a call or another app's sound it is not listened to, and another device may begin.
+            exo.playWhenReady && exo.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+                (exo.playbackState == Player.STATE_READY || exo.playbackState == Player.STATE_BUFFERING)
+        }
+        val link = if (on) addonLinkOf(exo.currentMediaItem) else null
+        com.music.bitchord.data.account.Turn.playing(com.music.bitchord.data.account.TurnKeeper.Source.MUSIC, link != null, link)
+    }
+
+    /** A person pressed play: the account's other device stops, if [item] comes from our addon. */
+    private fun turnPressed(item: MediaItem?) {
+        addonLinkOf(item)?.let {
+            com.music.bitchord.data.account.Turn.pressed(com.music.bitchord.data.account.TurnKeeper.Source.MUSIC, it)
+        }
+    }
+
+    /** The link of our own addon [item]'s sound comes through; null for the phone's files and every other source. */
+    private fun addonLinkOf(item: MediaItem?): String? {
+        val id = item?.mediaId ?: return null
+        if (isLocalPlayback(id, item)) return null
+        val uri = item.localConfiguration?.uri
+        val source = uri?.let { QualityUpgrade.forcedStream(it)?.sourceConfigId }
+            ?: SourceRegistry.parseTrackKey(id)?.first
+            ?: StreamChoice.of(id)?.sourceConfigId
+            ?: uri?.takeIf { it.authority == "source" }?.getQueryParameter("s")
+            ?: return null
+        return SourceRegistry.config(source)?.baseUrl
+            ?.takeIf(com.music.bitchord.data.apple.AppleManifestLocator::isOwnHost)
+    }
+
+    /** Quiet wherever the music plays, on the phone or on a receiver. */
+    private fun goQuiet() {
         if (castPlayback.active) {
             castPlayback.pause()
         } else {
@@ -8477,7 +8556,6 @@ class PlaybackService : MediaLibraryService() {
                 if (!transportFades.fadeOutThen(playing) { playing.pause() }) playing.pause()
             }
         }
-        SleepTimer.due()
     }
 
     /**
@@ -10029,16 +10107,19 @@ class PlaybackService : MediaLibraryService() {
         playing: Boolean = exoPlayer.isPlaying,
         again: Boolean = false,
         routine: Boolean = false,
-    ) = PlaybackPresence.update(
-        song = exoPlayer.currentMediaItem?.toSong(),
-        positionMs = exoPlayer.currentPosition,
-        durationMs = exoPlayer.duration,
-        playing = playing,
-        stats = NerdStats.current.value,
-        speed = AppSettings.playbackSpeed.value,
-        again = again,
-        routine = routine,
-    )
+    ) {
+        reportTurn(exoPlayer)
+        PlaybackPresence.update(
+            song = exoPlayer.currentMediaItem?.toSong(),
+            positionMs = exoPlayer.currentPosition,
+            durationMs = exoPlayer.duration,
+            playing = playing,
+            stats = NerdStats.current.value,
+            speed = AppSettings.playbackSpeed.value,
+            again = again,
+            routine = routine,
+        )
+    }
 
     // ---- Discord Rich Presence -------------------------------------------------
 
@@ -10325,6 +10406,8 @@ class PlaybackService : MediaLibraryService() {
         partySync?.stop()
         partySync = null
         SleepTimer.onDue = null
+        com.music.bitchord.data.account.Turn.stopWith(com.music.bitchord.data.account.TurnKeeper.Source.MUSIC, null)
+        com.music.bitchord.data.account.Turn.playing(com.music.bitchord.data.account.TurnKeeper.Source.MUSIC, on = false)
         player?.let(::savePlaybackState)
         // And to leave the widgets showing a play button. Nothing else reports a
         // swipe-away, so a widget left on the home screen would sit there with a
@@ -10525,6 +10608,10 @@ class PlaybackService : MediaLibraryService() {
         private val deferPlayToParty: () -> Boolean,
         /** @see PartySync.onLockedTransport */
         private val lockedTransport: (Boolean) -> Boolean,
+        /** Somebody pressed play, in the app, on the notification, the headphones, the watch or the car. */
+        private val onPressedPlay: (MediaItem?) -> Unit,
+        /** The receiver began or stopped to play. */
+        private val onRemote: () -> Unit,
         /** What plays on a Cast receiver, whose clock this reports while it is the speaker. */
         private val cast: CastPlayback,
         /** Crossfade, Fade, and Gapless: play/pause/stop and manual-change fades. */
@@ -10695,6 +10782,7 @@ class PlaybackService : MediaLibraryService() {
             CastController.setVolume(CastController.volume.value + delta)
 
         override fun onRemotePlaybackChanged() {
+            onRemote()
             val flags = FlagSet.Builder()
             val playWhenReady = getPlayWhenReady()
             val state = getPlaybackState()
@@ -10778,7 +10866,17 @@ class PlaybackService : MediaLibraryService() {
          */
         private fun locked(): Boolean = ListenTogether.state.value.controlsLocked
 
+        /**
+         * Next, back and a tapped row are a person's press like play itself (Apple's USER_TAP_SKIP and
+         * USER_TAP_ITEM); the next song by itself is none. While paused nobody listens to the skip.
+         */
+        private fun skipPressed(index: Int) {
+            if (!getPlayWhenReady()) return
+            onPressedPlay(if (index in 0 until wrappedPlayer.mediaItemCount) wrappedPlayer.getMediaItemAt(index) else wrappedPlayer.currentMediaItem)
+        }
+
         override fun play() {
+            onPressedPlay(wrappedPlayer.currentMediaItem)
             // Locked, this plays only here — the party carries on untouched and
             // this device rejoins it wherever it has got to. See
             // [PartySync.onLockedTransport], which owns that catch-up.
@@ -10821,6 +10919,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun setPlayWhenReady(playWhenReady: Boolean) {
+            if (playWhenReady) onPressedPlay(wrappedPlayer.currentMediaItem)
             if (lockedTransport(playWhenReady)) return
             onUserIntent()
             if (playWhenReady && deferPlayToParty()) return
@@ -10880,6 +10979,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun seekToPrevious() {
             if (locked()) return
+            skipPressed(wrappedPlayer.previousMediaItemIndex)
             onUserIntent()
             if (cast.active) {
                 castPrevious()
@@ -11029,6 +11129,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
             if (locked()) return
+            if (mediaItemIndex != wrappedPlayer.currentMediaItemIndex) skipPressed(mediaItemIndex)
             onUserIntent()
             crossfade.onSkipRequested()
             if (mediaItemIndex !in 0 until wrappedPlayer.mediaItemCount) return
@@ -11085,6 +11186,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun seekToPreviousMediaItem() {
             if (locked()) return
+            skipPressed(wrappedPlayer.previousMediaItemIndex)
             onUserIntent()
             crossfade.onSkipRequested()
             if (cast.active) {
@@ -11096,6 +11198,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun seekToNextMediaItem() {
             if (locked()) return
+            skipPressed(wrappedPlayer.nextMediaItemIndex)
             onUserIntent()
             crossfade.onSkipRequested()
             fades.manualChange(wrappedPlayer) { wrappedPlayer.seekToNextMediaItem() }
@@ -11103,6 +11206,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun seekToNext() {
             if (locked()) return
+            skipPressed(wrappedPlayer.nextMediaItemIndex)
             onUserIntent()
             if (!cast.active && stepEpisode(1)) return
             crossfade.onSkipRequested()

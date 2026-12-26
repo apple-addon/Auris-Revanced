@@ -2118,7 +2118,14 @@
     <string name="ui_acc_your_account_is_playing_on_device_short">Your account is playing on %1$s, in another place.</string>
     <string name="ui_acc_your_account_is_playing_on_another_network_r">Your account is playing on another network right now. It can play in one place at a time.</string>
     <string name="ui_acc_your_account_is_playing_in_another_place">Your account is playing in another place.</string>
-    <string name="ui_acc_your_account_is_on_three_devices_already">Your account is on three devices already.</string>
+    <string name="ui_acc_three_devices_are_playing">Three devices are playing on your network</string>
+    <string name="ui_acc_show_devices">Show devices</string>
+    <string name="ui_acc_playing_now">Playing now</string>
+    <string name="ui_acc_stop_one_of_them_to_play_here">Stop one of them to play here.</string>
+    <string name="ui_acc_x_is_playing_now">%1$s is playing now</string>
+    <string name="ui_acc_another_device_is_playing_now">Another device is playing now</string>
+    <string name="ui_acc_ok">OK</string>
+    <string name="ui_acc_your_account_is_on_three_devices_already">Your account is on as many devices as it can be.</string>
     <string name="ui_acc_this_phone_was_removed_from_your_account_sig">This phone was removed from your account. Sign in to use it here again.</string>
     <string name="ui_acc_play_here">Play here</string>
     <string name="ui_acc_it_was_moved_a_moment_ago_wait">It was moved a moment ago. Wait a little, then it can play here.</string>
@@ -2136,7 +2143,7 @@
     <string name="ui_acc_last_used_yesterday">Last used yesterday</string>
     <string name="ui_acc_last_used_x">Last used %1$s</string>
     <string name="ui_acc_your_devices">Your devices</string>
-    <string name="ui_acc_x_of_x_in_use_your_account_plays_in_one_plac">%1$s of %2$s in use. Your account plays in one place at a time.</string>
+    <string name="ui_acc_x_of_x_in_use_your_account_plays_in_one_plac">The devices signed in to your account. Three of them can play at the same time.</string>
     <string name="ui_acc_another_player">Another player</string>
     <string name="ui_acc_your_things_on_every_phone">Your things on every phone</string>
     <string name="ui_acc_playlists_made_in_the_app_favourites_pins_sa">Playlists made in the app, favourites, pins, saved videos and stations, presets, settings and listening history.</string>

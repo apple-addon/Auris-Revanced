@@ -23,19 +23,6 @@ class RefusalTest {
     }
 
     @Test
-    fun `the device that plays is named when the server knows it`() {
-        val named = """{"code":"other_place","account":true,"on":"POCO X6 Pro 5G"}"""
-        assertEquals("POCO X6 Pro 5G", Refusal.playingOn(named))
-        assertEquals("Your account is playing on POCO X6 Pro 5G, in another place.", Refusal.wordsIn(named))
-        assertEquals("Anjali's S24", Refusal.playingOn("""{"code":"other_place","on":"Anjali\u0027s S24"}"""))
-        assertEquals("", Refusal.playingOn("""{"code":"other_place"}"""))
-        assertEquals("Your account is playing in another place.", Refusal.wordsIn("""{"code":"other_place"}"""))
-        assertEquals("", Refusal.playingOn("""{"code":"other_place","on":null}"""))
-        assertEquals("", Refusal.playingOn("<html>"))
-        assertNull(Refusal.wordsIn("""{"account":true,"error":"Your plan has ended"}"""))
-    }
-
-    @Test
     fun `the wait is shown in minutes and seconds`() {
         assertEquals("4:39", com.music.bitchord.ui.components.countdown(279))
         assertEquals("1:00", com.music.bitchord.ui.components.countdown(60))

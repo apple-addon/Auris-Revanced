@@ -392,8 +392,14 @@ class AddonClient(rawBaseUrl: String) {
         val url = endpoint(listOf("open", trackId), params + (SongOpening.FIRST to SongOpening.FIRST_BYTES.toString()))
         val host = url.toHttpUrlOrNull()?.host ?: return null
         if (!ServerSkills.asks(host, "open")) return null
+        if (!SongOpening.wanted()) return null
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
-        val response = SongOpening.begin(opener.newCall(request)) ?: return null
+        var response = SongOpening.begin(opener.newCall(request)) ?: return null
+        // Faster than the press that makes it this phone's turn: once that is through, again.
+        if (response.code == 402 && SongOpening.turnHad()) {
+            response.close()
+            response = SongOpening.begin(opener.newCall(request)) ?: return null
+        }
         val stream = SongOpening.stated(response)?.takeIf { SongOpening.fromTheStart(response) }
             ?.let { runCatching { json.decodeFromString<AddonStream>(it) }.getOrNull() }
             ?.takeIf { it.url.isNotBlank() }

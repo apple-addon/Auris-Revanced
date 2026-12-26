@@ -54,6 +54,23 @@ object SongOpening {
 
     suspend fun starting(): Boolean = coroutineContext[Key] != null
 
+    /**
+     * Whether somebody listens here. The server takes an opening as pressing play, which stops the
+     * listener's other phone; the song of a restored queue is only made ready. Set by `Turn`.
+     */
+    @Volatile
+    var listening: () -> Boolean = { true }
+
+    /** Refused as another device's turn: true once the press that asked for the turn is through. */
+    @Volatile
+    var turnHad: () -> Boolean = { false }
+
+    /** The press itself comes a few milliseconds after the player has begun to look the song up. */
+    internal suspend fun wanted(): Boolean =
+        listening() || kotlinx.coroutines.withTimeoutOrNull(PRESS_MS) { while (!listening()) kotlinx.coroutines.delay(4) } != null
+
+    private const val PRESS_MS = 80L
+
     /** How long an answer waits for the player. */
     private const val HELD_MS = 2_000L
 

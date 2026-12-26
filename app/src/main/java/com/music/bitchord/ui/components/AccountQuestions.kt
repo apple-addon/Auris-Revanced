@@ -1,5 +1,15 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import com.music.bitchord.data.account.TurnQuestion
+import com.music.bitchord.data.account.TurnKeeper
+import com.music.bitchord.data.account.Turn
+import com.music.bitchord.data.account.PlayingDevice
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
@@ -37,15 +47,127 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun AccountQuestions(hazeState: HazeState, onPlay: () -> Unit, onSupport: () -> Unit) {
     val refusal by Refusals.open.collectAsStateWithLifecycle()
+    val turn by Turn.question.collectAsStateWithLifecycle()
     val devices by Devices.state.collectAsStateWithLifecycle()
     val saved by SavedThings.status.collectAsStateWithLifecycle()
+    // The video goes on where it is on screen; everything else through the music's own play.
+    val goOn = { if (Turn.last != TurnKeeper.Source.VIDEO || !VideoSession.goOn()) onPlay() }
+    val quiet = turn
     when {
-        refusal == Refusal.OTHER_PLACE -> OtherPlaceAlert(hazeState, on = Refusals.playingOn, onPlay = onPlay)
+        quiet is TurnQuestion.Full -> ThreePlayingAlert(hazeState, quiet.playing, listed = quiet.again) { device ->
+            Turn.stopInstead(device.id)
+            goOn()
+        }
+        quiet is TurnQuestion.Over -> StoppedForAlert(hazeState, quiet)
+        quiet is TurnQuestion.Elsewhere -> OtherPlaceAlert(hazeState, on = quiet.on, onPlay = goOn)
         refusal == Refusal.STOPPED -> StoppedAlert(hazeState, onSupport)
         devices.tooMany -> TooManyDevicesAlert(hazeState, devices)
         saved.foreign > 0 -> ForeignThingsAlert(hazeState, saved.foreign)
     }
 }
+
+/** Why it is quiet here, in one sentence. */
+internal fun wordsOf(why: TurnQuestion): String = when (why) {
+    is TurnQuestion.Full -> appText("Three devices are playing on your network")
+    is TurnQuestion.Over ->
+        if (why.by.isEmpty()) appText("Another device is playing now") else appText("%1\$s is playing now", why.by)
+    is TurnQuestion.Elsewhere ->
+        if (why.on.isEmpty()) appText("Your account is playing in another place.") else appText("Your account is playing on %1\$s, in another place.", why.on)
+}
+
+/**
+ * Three devices play already. Under it the way to the list of them, where each can be stopped for
+ * this one, which then goes on at once. [listed]: the one just chosen had stopped by itself, so the
+ * list comes straight away.
+ */
+@Composable
+internal fun ThreePlayingAlert(
+    hazeState: HazeState,
+    playing: List<PlayingDevice>,
+    listed: Boolean = false,
+    onStop: (PlayingDevice) -> Unit,
+) {
+    var open by remember { mutableStateOf(listed) }
+    if (!open) {
+        Question(
+            hazeState = hazeState,
+            title = uiText("Three devices are playing on your network"),
+            body = "",
+            onDismiss = Turn::putAway,
+            actions = listOf(
+                Choice(uiText("Show devices")) { open = true },
+                Choice(uiText("Not now"), onClick = Turn::putAway),
+            ),
+        )
+        return
+    }
+    // Somebody may stop by themselves, or begin, while the list is looked at.
+    LaunchedEffect(Unit) {
+        while (true) {
+            Turn.look()
+            delay(3_000)
+        }
+    }
+    BackHandler(onBack = Turn::putAway)
+    AlertScaffold(hazeState = hazeState, onDismiss = Turn::putAway) {
+        QuestionText(uiText("Playing now"), uiText("Stop one of them to play here."))
+        // Sideways with large text the three do not fit: they scroll, "Not now" stays.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            playing.forEach { device ->
+                AlertRule()
+                PlayingRow(device) { onStop(device) }
+            }
+        }
+        AlertRule()
+        AlertAction(label = uiText("Not now"), emphasised = false, onClick = Turn::putAway)
+    }
+}
+
+/** One of the three, with its player when that is not Appix, and "Stop" at the end of the row. */
+@Composable
+private fun PlayingRow(device: PlayingDevice, onStop: () -> Unit) {
+    val stop = uiText("Stop")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(onClickLabel = stop, role = Role.Button, onClick = onStop)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = device.name.ifEmpty { uiText("Another player") } + if (device.nth > 1) " ${device.nth}" else "",
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 19.sp),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (device.app.isNotEmpty() && device.app != "Appix" && device.name != device.app) {
+                Text(
+                    text = device.app,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 15.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Text(
+            text = stop,
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.W600),
+            color = MaterialTheme.colorScheme.error,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Stopped from another device of the account, which plays now. */
+@Composable
+internal fun StoppedForAlert(hazeState: HazeState, why: TurnQuestion.Over) = Question(
+    hazeState = hazeState,
+    // Read while drawing, so that it follows the app's language like the rest of the page.
+    title = if (why.by.isEmpty()) uiText("Another device is playing now") else uiText("%1\$s is playing now", why.by),
+    body = "",
+    onDismiss = Turn::putAway,
+    actions = listOf(Choice(uiText("OK"), onClick = Turn::putAway)),
+)
 
 @Composable
 internal fun OtherPlaceAlert(hazeState: HazeState, wait: Int = 0, on: String = "", onPlay: () -> Unit) {
@@ -70,7 +192,7 @@ internal fun OtherPlaceAlert(hazeState: HazeState, wait: Int = 0, on: String = "
             on.isNotEmpty() -> uiText("Your account is playing on %1\$s right now, on another network. It can play in one place at a time.", on)
             else -> uiText("Your account is playing on another network right now. It can play in one place at a time.")
         },
-        onDismiss = Refusals::putAway,
+        onDismiss = Turn::putAway,
         actions = listOf(
             Choice(if (left > 0) uiText("Play here in %1\$s", countdown(left)) else uiText("Play here"), enabled = !busy && left == 0) {
                 busy = true
@@ -86,7 +208,7 @@ internal fun OtherPlaceAlert(hazeState: HazeState, wait: Int = 0, on: String = "
                     busy = false
                 }
             },
-            Choice(uiText("Not now"), onClick = Refusals::putAway),
+            Choice(uiText("Not now"), onClick = Turn::putAway),
         ),
     )
 }
@@ -177,19 +299,18 @@ internal class Choice(
 )
 
 @Composable
-private fun Question(hazeState: HazeState, title: String, body: String, onDismiss: () -> Unit, actions: List<Choice>) {
-    BackHandler(onBack = onDismiss)
-    AlertScaffold(hazeState = hazeState, onDismiss = onDismiss) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 19.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.W600),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
+private fun QuestionText(title: String, body: String) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 19.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.W600),
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
+        if (body.isNotEmpty()) {
             Text(
                 text = body,
                 modifier = Modifier.padding(top = 6.dp),
@@ -198,6 +319,14 @@ private fun Question(hazeState: HazeState, title: String, body: String, onDismis
                 textAlign = TextAlign.Center,
             )
         }
+    }
+}
+
+@Composable
+private fun Question(hazeState: HazeState, title: String, body: String, onDismiss: () -> Unit, actions: List<Choice>) {
+    BackHandler(onBack = onDismiss)
+    AlertScaffold(hazeState = hazeState, onDismiss = onDismiss) {
+        QuestionText(title, body)
         actions.forEachIndexed { index, action ->
             AlertRule()
             AlertAction(
