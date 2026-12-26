@@ -157,7 +157,7 @@ internal fun PortraitCredits(
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontSize = CREDITS_TITLE_SIZE,
                             lineHeight = 27.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             shadow = playerShadow,
                         ),
                         color = ink,

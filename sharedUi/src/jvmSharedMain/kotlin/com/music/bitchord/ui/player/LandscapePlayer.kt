@@ -468,7 +468,7 @@ internal fun LandscapeCredits(
                 var titleOverflowing by remember { mutableStateOf(false) }
                 MarqueeText(
                     text = song.title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(fontSize = CREDITS_TITLE_SIZE, fontWeight = FontWeight.Medium),
                     color = Color.White,
                     onOverflowChange = { titleOverflowing = it },
                     trailing = if (song.isExplicit == true) {
@@ -484,7 +484,7 @@ internal fun LandscapeCredits(
                     credits = remember(song.artist, song.artists, song.artistId) {
                         artistCredits(song.artist, song.artists, song.artistId)
                     },
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.W500),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = CREDITS_ARTIST_SIZE, fontWeight = FontWeight.Normal),
                     color = Color.White.copy(alpha = 0.55f),
                     // A title that's also scrolling gets to go first — starting
                     // together reads as clutter, so the artist waits a beat.

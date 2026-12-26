@@ -12,6 +12,25 @@ internal fun durationText(context: Context, minutes: Int): String {
     return if (minutes % 60 == 0) counted else "$counted $rest"
 }
 
+/** "9 songs, 28 minutes", "31 songs, 1 hour 39 minutes": what an Apple album or playlist holds, in whole words. */
+internal fun songsAndTime(context: Context, songs: Int, minutes: Int): String {
+    val res = context.resources
+    val counted = res.getQuantityString(R.plurals.song_count_plural, songs, songs)
+    val hours = minutes / 60
+    val rest = minutes % 60
+    val time = when {
+        minutes <= 0 -> return counted
+        hours == 0 -> res.getQuantityString(R.plurals.minute_count, rest, rest)
+        rest == 0 -> res.getQuantityString(R.plurals.hour_count, hours, hours)
+        else -> context.getString(
+            R.string.hours_and_minutes,
+            res.getQuantityString(R.plurals.hour_count, hours, hours),
+            res.getQuantityString(R.plurals.minute_count, rest, rest),
+        )
+    }
+    return context.getString(R.string.songs_and_time, counted, time)
+}
+
 /** "3 days ago" in Android's own words, in every language it knows; null for the last minute. */
 internal fun timeAgo(then: java.time.Instant, locale: java.util.Locale): String? {
     val age = java.time.Duration.between(then, java.time.Instant.now())
@@ -25,6 +44,12 @@ internal fun timeAgo(then: java.time.Instant, locale: java.util.Locale): String?
         days < 365 -> days / 30 to android.icu.text.RelativeDateTimeFormatter.RelativeUnit.MONTHS
         else -> days / 365 to android.icu.text.RelativeDateTimeFormatter.RelativeUnit.YEARS
     }
-    return android.icu.text.RelativeDateTimeFormatter.getInstance(locale)
+    // "1d ago", as Apple has it; older Androids write even their narrowest style out.
+    return android.icu.text.RelativeDateTimeFormatter.getInstance(
+        android.icu.util.ULocale.forLocale(locale),
+        null,
+        android.icu.text.RelativeDateTimeFormatter.Style.NARROW,
+        android.icu.text.DisplayContext.CAPITALIZATION_NONE,
+    )
         .format(count.toDouble(), android.icu.text.RelativeDateTimeFormatter.Direction.LAST, unit)
 }

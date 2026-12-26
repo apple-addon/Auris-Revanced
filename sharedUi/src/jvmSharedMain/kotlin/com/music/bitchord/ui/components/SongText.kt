@@ -1,5 +1,10 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,18 +43,25 @@ import com.music.bitchord.data.model.Song
  * the next and the node is left alone.
  */
 @Composable
-fun Modifier.thumbnailBorder(shape: Shape): Modifier =
-    // On a dark page any light stroke shows as a grey frame round a dark
-    // cover — two pixels of it on a 3x screen — and the artwork reads as not
-    // filling its box. Apple draws none there, so neither does this. On a
-    // light page a faint dark edge keeps a white cover from melting into it.
-    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-        this
-    } else {
-        border(width = 0.5.dp, color = THUMBNAIL_BORDER_LIGHT, shape = shape)
+fun Modifier.thumbnailBorder(shape: Shape): Modifier {
+    // Half a dp of light on a dark page and of shadow on a light one, over the cover itself, as Apple's
+    // (measured 2026-12-26; it was left off dark pages before). Compose's own border rounds that up to two
+    // whole pixels on a 3x screen, which reads as a frame around the cover: this is drawn as thin as it is.
+    val color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) THUMBNAIL_BORDER_DARK else THUMBNAIL_BORDER_LIGHT
+    return drawWithCache {
+        val stroke = 0.5.dp.toPx()
+        val outline = shape.createOutline(
+            Size((size.width - stroke).coerceAtLeast(0f), (size.height - stroke).coerceAtLeast(0f)), layoutDirection, this,
+        )
+        onDrawWithContent {
+            drawContent()
+            translate(stroke / 2f, stroke / 2f) { drawOutline(outline, color, style = Stroke(stroke)) }
+        }
     }
+}
 
-private val THUMBNAIL_BORDER_LIGHT = Color.Black.copy(alpha = 0.06f)
+private val THUMBNAIL_BORDER_LIGHT = Color.Black.copy(alpha = 0.1f)
+private val THUMBNAIL_BORDER_DARK = Color.White.copy(alpha = 0.32f)
 
 /**
  * A song title with the catalogue-standard outlined E for explicit audio.

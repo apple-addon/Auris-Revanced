@@ -1,5 +1,13 @@
 package com.music.bitchord.ui.screens
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import com.music.bitchord.ui.theme.appleLine
+import com.music.bitchord.ui.theme.appleQuiet
+import com.music.bitchord.ui.components.SongRowMeasure
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.heading
+import com.music.bitchord.ui.components.APPLE_ALBUM_TEXT_START
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
@@ -515,8 +523,15 @@ fun DetailScreen(
     // What a numbered row shows regardless of [songSort] — an album's track
     // numbers are the sleeve's own and must not relabel themselves to match
     // wherever a sort put the row.
-    val originalTrackNumbers = remember(rawSongs) {
-        rawSongs.withIndex().associate { (i, s) -> s.videoId to i + 1 }
+    val appleAlbum = page.type == BrowseType.ALBUM && page.appleCatalogue
+    val originalTrackNumbers = remember(rawSongs, appleAlbum) {
+        if (appleAlbum) albumNumbers(rawSongs) else rawSongs.withIndex().associate { (i, s) -> s.videoId to i + 1 }
+    }
+    // A playlist, Apple's or the listener's own there: covers, and margins narrower than an album's.
+    val appleList = page.type == BrowseType.PLAYLIST && page.appleCatalogue && page.browseId != "apple:library:songs"
+    // "Disc 2" stands over its songs only while they are in the sleeve's order.
+    val discs = remember(rawSongs, appleAlbum, songSort) {
+        if (appleAlbum && songSort == SongSort.DEFAULT) discStarts(rawSongs) else emptyMap()
     }
     val isArtist = page.type == BrowseType.ARTIST
     val isAppleCurator = page.browseId.startsWith(com.music.bitchord.data.apple.AppleSources.CURATOR_PREFIX)
@@ -832,10 +847,24 @@ fun DetailScreen(
     val opening = firstFramesOf(matches.isNotEmpty(), listState)
     // Nothing may stand below a list that is still growing: the shelves after the songs were drawn at the
     // songs' own place and pushed down as those came in (user, 2026-12-24).
+    val credit = page.headerLines(songs.size).first.ifBlank {
+        if (page.type == BrowseType.ALBUM) songs.firstOrNull()?.artist.orEmpty() else ""
+    }
+    val appleMeasure = when {
+        appleAlbum -> SongRowMeasure(moreTint = palette.appleQuiet(), moreSize = 24.dp, moreOutset = 6.dp)
+        appleList -> SongRowMeasure(gutter = APPLE_LIST_GUTTER, lineGap = 0.5.dp, moreTint = palette.appleQuiet(), moreSize = 22.dp, moreOutset = 10.dp)
+        else -> SongRowMeasure()
+    }
     // The rows' own measure, for the places of those still to come.
     val rowShape = when {
         appleSongLibrary -> SongRowShape(art = 48.dp, padding = 8.dp)
-        page.type == BrowseType.ALBUM -> SongRowShape(art = 48.dp, padding = 0.dp, numbered = true)
+        appleList -> SongRowShape(art = 48.dp, padding = 4.dp, gutter = APPLE_LIST_GUTTER, gap = 12.dp)
+        appleAlbum -> SongRowShape(
+            numbered = true,
+            appleAlbum = true,
+            credit = if (rawSongs.isEmpty()) namesSeveral(page.subtitle) else rawSongs.any { !it.artist.equals(credit, ignoreCase = true) },
+        )
+        page.type == BrowseType.ALBUM -> SongRowShape(art = 52.dp, padding = 4.dp, numbered = true)
         else -> SongRowShape(art = 48.dp, padding = 4.dp)
     }
     val rowsAreIn = isArtist || isAppleEditorial ||
@@ -869,9 +898,6 @@ fun DetailScreen(
     // services are concerned. A browse card's subtitle sometimes omits it, in
     // which case the tracks themselves know who it is. Only for an album: a
     // playlist's first track says nothing about who made the playlist.
-    val credit = page.headerLines(songs.size).first.ifBlank {
-        if (page.type == BrowseType.ALBUM) songs.firstOrNull()?.artist.orEmpty() else ""
-    }
     var canvas by remember(page.browseId) {
         mutableStateOf<CanvasArtwork?>(
             (page.motionArtworkUrl ?: page.motionTallUrl)
@@ -1110,7 +1136,12 @@ fun DetailScreen(
                     AppleReleaseHeader(
                         page = page,
                         palette = palette,
-                        topPadding = topBarContentPadding() + 8.dp,
+                        // Over a playlist's tall picture Apple counts its own bar, 56dp, whatever ours is.
+                        topPadding = if (uberRelease && page.type == BrowseType.PLAYLIST) {
+                            com.music.bitchord.ui.components.topWindowInset() + 56.dp
+                        } else {
+                            topBarContentPadding() + 8.dp
+                        },
                         uber = uberRelease,
                         sideways = sideways,
                         coverLimit = if (uberRelease) releasePictureHeight * 0.75f - 144.dp else coverLimit,
@@ -1405,7 +1436,7 @@ fun DetailScreen(
                         // compare, and an allocation per row per frame of scroll.
                         val videoWord = if (song.musicVideo) com.music.bitchord.ui.components.appleTitle("Music Video") else null
                         val rowSong = remember(song, numbered, page.thumbnailUrl, videoWord) {
-                            if (videoWord != null) {
+                            if (videoWord != null && !appleAlbum) {
                                 song.copy(artist = "$videoWord • ${song.artist}")
                             } else if (numbered || song.thumbnailUrl != null) {
                                 song
@@ -1413,6 +1444,9 @@ fun DetailScreen(
                                 song.copy(thumbnailUrl = page.thumbnailUrl)
                             }
                         }
+                        val disc = if (query.isBlank()) discs[position] else null
+                        if (disc != null) DiscHeading(disc, first = position == 0, palette = palette)
+                        val favourite = (appleSongLibrary || page.appleCatalogue) && likes[song.videoId] == com.music.bitchord.data.model.LikeStatus.LIKE
                         // Library › Songs, as Apple's: rows 64dp apart, and a
                         // small star in the left margin on a favourite.
                         Box(contentAlignment = Alignment.CenterStart) {
@@ -1442,7 +1476,9 @@ fun DetailScreen(
                             // what the filter — or a sort — left standing.
                             trackNumber = originalTrackNumbers[song.videoId].takeIf { numbered },
                             chartPosition = originalTrackNumbers[song.videoId].takeIf { page.showsPositions && !numbered },
-                            subtitleColor = if (page.appleCatalogue) {
+                            subtitleColor = if (appleAlbum || appleList) {
+                                palette.appleQuiet()
+                            } else if (page.appleCatalogue) {
                                 palette.appleSecondary(0.58f)
                             } else {
                                 palette.onBackgroundVariant
@@ -1455,7 +1491,9 @@ fun DetailScreen(
                             activeTint = if (page.appleCatalogue) palette.onBackground else palette.accent,
                             searchPlayingStyle = !page.appleCatalogue,
                             appleNowPlaying = page.appleCatalogue,
-                            titleStyle = if (page.appleCatalogue) {
+                            titleStyle = if (appleList) {
+                                MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp)
+                            } else if (page.appleCatalogue) {
                                 MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp)
                             } else {
                                 MaterialTheme.typography.titleMedium
@@ -1463,6 +1501,10 @@ fun DetailScreen(
                             subtitleStyle = if (appleSongLibrary) {
                                 // Library › Songs: Apple's credit line is 15sp.
                                 MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp)
+                            } else if (appleAlbum) {
+                                MaterialTheme.typography.bodyMedium
+                            } else if (appleList) {
+                                MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp)
                             } else if (page.appleCatalogue) {
                                 MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)
                             } else {
@@ -1471,7 +1513,8 @@ fun DetailScreen(
                             artSize = if (page.appleCatalogue) 48.dp else 52.dp,
                             rowVerticalPadding = when {
                                 appleSongLibrary -> 8.dp
-                                page.appleCatalogue && numbered -> 0.dp
+                                // Fifty-six with the line under it.
+                                appleList -> 3.75.dp
                                 else -> 4.dp
                             },
                             // Musicify's collection rows are title, credit
@@ -1480,18 +1523,40 @@ fun DetailScreen(
                             showDuration = !page.appleCatalogue,
                             // The header names the album's artist; a row names
                             // only someone else, as Apple's does.
-                            showArtist = videoWord != null || !numbered || !song.artist.equals(credit, ignoreCase = true),
+                            showArtist = videoWord != null && !appleAlbum || !numbered || !song.artist.equals(credit, ignoreCase = true),
+                            artGap = if (appleList) 12.dp else 14.dp,
+                            measure = appleMeasure,
+                            favourite = favourite && appleAlbum,
+                            videoMark = videoWord.takeIf { appleAlbum },
                         )
-                        if ((appleSongLibrary || page.appleCatalogue) && likes[song.videoId] == com.music.bitchord.data.model.LikeStatus.LIKE) {
+                        if (favourite && !appleAlbum) {
                             Icon(
                                 androidx.compose.material.icons.Icons.Rounded.Star,
                                 contentDescription = null,
                                 tint = Color(0xFFFFCC00),
-                                modifier = Modifier.padding(start = 6.dp).size(12.dp),
+                                modifier = if (appleList) Modifier.padding(start = 2.5.dp).size(11.dp) else Modifier.padding(start = 6.dp).size(12.dp),
                             )
                         }
                         }
-                        if (position < matches.lastIndex) {
+                        if (appleAlbum) {
+                            when {
+                                position == matches.lastIndex -> AppleLine(palette)
+                                // The last song of a disc has the next one's name under it, not a line.
+                                query.isNotBlank() || (position + 1) !in discs -> AppleLine(palette, start = APPLE_ALBUM_TEXT_START)
+                            }
+                        } else if (appleList) {
+                            AppleLine(
+                                palette,
+                                start = when {
+                                    position == matches.lastIndex -> APPLE_LIST_GUTTER
+                                    // Under the position, as Apple's charts have it.
+                                    page.showsPositions -> 71.dp
+                                    else -> APPLE_LIST_GUTTER + 60.dp
+                                },
+                                end = APPLE_LIST_GUTTER,
+                                thickness = 0.5.dp,
+                            )
+                        } else if (position < matches.lastIndex) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(
                                     start = when {
@@ -1555,6 +1620,13 @@ fun DetailScreen(
                 }
             }
 
+            // Under the songs, as on Apple's page; below the rows of other albums nobody found it.
+            if (page.appleCatalogue && !isArtist && rowsAreIn) {
+                item(key = "apple-footer") {
+                    AppleCollectionFooter(page = page, songs = rawSongs, palette = palette)
+                }
+            }
+
             // Albums / Singles & EPs carousels (artist pages).
             itemsIndexed(
                 if (rowsAreIn) sectionRows else emptyList(),
@@ -1592,10 +1664,11 @@ fun DetailScreen(
                             title = shelf.title,
                             palette = palette,
                             onShowAll = if (canShowAll) { { onActiveShelfChange(shelf) } } else null,
-                            horizontalPadding = ARTIST_CONTENT_GUTTER,
+                            horizontalPadding = if (appleList) APPLE_LIST_GUTTER else ARTIST_CONTENT_GUTTER,
+                            chevron = apple,
                         )
                         LazyRow(
-                            contentPadding = PaddingValues(horizontal = ARTIST_CONTENT_GUTTER),
+                            contentPadding = PaddingValues(horizontal = if (appleList) APPLE_LIST_GUTTER else ARTIST_CONTENT_GUTTER),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             itemsIndexed(
@@ -1613,11 +1686,6 @@ fun DetailScreen(
                             }
                         }
                     }
-                }
-            }
-            if (page.appleCatalogue && !isArtist && rowsAreIn) {
-                item(key = "apple-footer") {
-                    AppleCollectionFooter(page = page, songs = songs)
                 }
             }
             if (isArtist) aboutItem()
@@ -2568,15 +2636,15 @@ private fun CachedCover(url: String?) {
 @Composable
 private fun appleHeaderTitle(isPlaylist: Boolean) = MaterialTheme.typography.titleLarge.copy(
     fontWeight = if (isPlaylist) FontWeight.Medium else FontWeight.Bold,
-    fontSize = if (isPlaylist) 20.sp else 22.sp,
+    fontSize = if (isPlaylist) 20.5.sp else 22.sp,
     lineHeight = if (isPlaylist) 25.sp else 28.sp,
     letterSpacing = 0.sp,
 )
 
 @Composable
-private fun appleHeaderCredit() = MaterialTheme.typography.titleLarge.copy(
+private fun appleHeaderCredit(isPlaylist: Boolean) = MaterialTheme.typography.titleLarge.copy(
     fontWeight = FontWeight.Normal,
-    fontSize = 20.sp,
+    fontSize = if (isPlaylist) 20.5.sp else 20.sp,
     lineHeight = 25.sp,
     letterSpacing = 0.sp,
 )
@@ -2640,12 +2708,16 @@ private fun AppleReleaseHeader(
     // own — Musicify's caption_and_audio_badges_flexbox.
     // A playlist Apple gives no date for (the listener's own) says what it holds.
     val caption = if (isPlaylist) updated ?: albumMeta else albumMeta.takeIf { it.isNotBlank() } ?: updated
-    val badges = appleQualityBadges(page, songs)
+    // An Apple album says what it is on one line, genre, year and sound; how many songs and how
+    // long is under them, and the Digital Master with it (Apple's own page, 2026-12-26).
+    val album = !isPlaylist && page.appleCatalogue
+    val albumWords = if (album) listOfNotNull(page.genre, year) else emptyList()
+    val badges = appleQualityBadges(page, songs).let { if (album) it - DIGITAL_MASTER else it }
     // The listener's own playlist: already theirs, so the transport's third
     // button is its settings (⋯) rather than an add-to-library that does
     // nothing, and the title loses its own ⋯.
     val captionLine = listOfNotNull(
-        caption?.takeIf { it.isNotBlank() },
+        (if (album) albumWords.joinToString() else caption)?.takeIf { it.isNotBlank() },
         badges.joinToString(" · ").takeIf { it.isNotBlank() },
     ).joinToString("  ·  ")
 
@@ -2806,7 +2878,7 @@ private fun AppleReleaseHeader(
                 val artistId = if (isPlaylist) null else songs.firstOrNull()?.artistId
                 Text(
                     text = credit,
-                    style = appleHeaderCredit(),
+                    style = appleHeaderCredit(isPlaylist),
                     color = palette.onBackground,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
@@ -2831,9 +2903,10 @@ private fun AppleReleaseHeader(
             }
             if (captionLine.isNotBlank()) {
                 AppleCaptionWithBadges(
-                    caption = caption?.takeIf { it.isNotBlank() },
+                    caption = caption?.takeIf { it.isNotBlank() && !album },
+                    words = albumWords,
                     badges = badges,
-                    color = palette.appleSecondary(0.68f),
+                    color = palette.appleQuiet(),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             } else if (page.appleCatalogue && (isPlaylist || page.songs is UiState.Loading)) {
@@ -2842,7 +2915,8 @@ private fun AppleReleaseHeader(
                 // kept until the answer brings them, the very ones, so the
                 // buttons below never move.
                 AppleCaptionWithBadges(
-                    caption = " ",
+                    caption = " ".takeIf { isPlaylist },
+                    words = if (isPlaylist) emptyList() else listOf("Pop", "2000"),
                     badges = if (isPlaylist) emptyList() else listOf("Lossless"),
                     color = Color.Transparent,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clearAndSetSemantics {},
@@ -2856,7 +2930,8 @@ private fun AppleReleaseHeader(
                 Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth().restingWhen(page.songs is UiState.Error),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    // Apple's playlists have them a little further apart than its albums.
+                    horizontalArrangement = Arrangement.spacedBy(if (isPlaylist) 16.dp else 12.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     CircleIconButton(
@@ -2865,6 +2940,7 @@ private fun AppleReleaseHeader(
                         palette = palette,
                         onClick = onShuffle,
                         size = 48.dp,
+                        lightFill = true,
                     )
                     ApplePillButton(
                         label = stringResource(R.string.play),
@@ -2886,6 +2962,7 @@ private fun AppleReleaseHeader(
                             palette = palette,
                             onClick = onToggleLibrary,
                             size = 48.dp,
+                            lightFill = true,
                         )
                         onSearch != null -> CircleIconButton(
                             icon = if (searching) Icons.Rounded.Close else BitChordIcons.Search,
@@ -2897,6 +2974,7 @@ private fun AppleReleaseHeader(
                             palette = palette,
                             onClick = onSearch,
                             size = 48.dp,
+                            lightFill = true,
                         )
                     }
                 }
@@ -2944,8 +3022,17 @@ private fun AppleReleaseHeader(
                         title = page.title,
                         text = description.sentencesInOrder(),
                         ink = palette.onBackground,
+                        quiet = palette.appleQuiet(),
+                        inline = isPlaylist,
                         minLines = if (coming) 2 else 1,
                     )
+                }
+            }
+            if (page.appleCatalogue && page.songs !is UiState.Error) {
+                if (isPlaylist) {
+                    AppleLine(palette, start = APPLE_LIST_GUTTER, end = APPLE_LIST_GUTTER, thickness = 0.5.dp)
+                } else {
+                    AppleLine(palette)
                 }
             }
         }
@@ -2958,41 +3045,96 @@ private fun AppleReleaseHeader(
  * and `collection_notes_dialog`).
  */
 @Composable
-private fun AppleNotesPreview(title: String, text: String, ink: Color, minLines: Int = 1) {
+private fun AppleNotesPreview(
+    title: String,
+    text: String,
+    ink: Color,
+    quiet: Color,
+    /** A playlist's: MORE right after the last word that fits. An album's fades out before it. */
+    inline: Boolean,
+    minLines: Int = 1,
+) {
     var cut by remember(text) { mutableStateOf(false) }
+    // Where the words themselves end: English notes on an Urdu page end on the right.
+    var endsRight by remember(text) { mutableStateOf(true) }
+    var moreWidth by remember { mutableIntStateOf(0) }
     var open by remember(text) { mutableStateOf(false) }
-    Row(
-        verticalAlignment = Alignment.Bottom,
+    val more = stringResource(R.string.notes_more)
+    val gutter = if (inline) APPLE_LIST_GUTTER else PAGE_GUTTER
+    val leftToRight = LocalLayoutDirection.current == LayoutDirection.Ltr
+    val room = airy(text, 0.6.sp)
+    if (inline && leftToRight) {
+        val style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 18.sp, letterSpacing = room)
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(start = gutter, end = gutter, bottom = 16.dp)) {
+            val width = constraints.maxWidth
+            val shown = remember(text, width, style, more, ink) {
+                notesUpToMore(text, more, ink) { !measurer.measure(it, style, maxLines = 2, constraints = androidx.compose.ui.unit.Constraints(maxWidth = width)).hasVisualOverflow }
+            }
+            cut = shown.length != text.length
+            Text(
+                text = shown,
+                style = style,
+                color = quiet,
+                minLines = minLines,
+                maxLines = 2,
+                modifier = Modifier.fillMaxWidth().clickable(enabled = cut) { open = true },
+            )
+        }
+    } else Box(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = cut) { open = true }
-            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            .padding(start = gutter, end = gutter, bottom = 15.dp),
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontSize = 15.sp,
                 lineHeight = 20.sp,
+                letterSpacing = room,
                 // Apple writes these in English for Urdu too: they read from their own side.
                 textDirection = TextDirection.Content,
             ),
-            color = ink.copy(alpha = 0.82f),
+            color = quiet,
             minLines = minLines,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            onTextLayout = { cut = it.hasVisualOverflow },
-            modifier = Modifier.weight(1f),
+            onTextLayout = {
+                cut = it.hasVisualOverflow
+                val last = it.getLineEnd(it.lineCount - 1, visibleEnd = true) - 1
+                endsRight = last < 0 || it.getBidiRunDirection(last) == androidx.compose.ui.text.style.ResolvedTextDirection.Ltr
+            },
+            // The second line fades out before MORE, as Apple's does.
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { compositingStrategy = if (cut) androidx.compose.ui.graphics.CompositingStrategy.Offscreen else androidx.compose.ui.graphics.CompositingStrategy.Auto }
+                .drawWithContent {
+                    drawContent()
+                    if (!cut) return@drawWithContent
+                    val clear = moreWidth + 8.dp.toPx()
+                    val fade = 56.dp.toPx()
+                    val from = if (endsRight) size.width - clear - fade else clear + fade
+                    val to = if (endsRight) size.width - clear else clear
+                    drawRect(
+                        brush = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = from, endX = to),
+                        topLeft = Offset(0f, size.height / 2f),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstOut,
+                    )
+                },
         )
         if (cut) {
             Text(
-                text = stringResource(R.string.notes_more),
+                text = more,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    fontSize = 15.sp,
+                    fontSize = 12.5.sp,
                     lineHeight = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                 ),
                 color = ink,
-                modifier = Modifier.padding(start = 8.dp),
+                modifier = Modifier
+                    .align(if (endsRight) androidx.compose.ui.AbsoluteAlignment.BottomRight else androidx.compose.ui.AbsoluteAlignment.BottomLeft)
+                    .onSizeChanged { moreWidth = it.width },
             )
         }
     }
@@ -3090,21 +3232,21 @@ private fun ApplePillButton(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (icon != null) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = if (primary) palette.background else palette.onBackground,
-                    modifier = Modifier.size(17.dp),
+                    modifier = Modifier.size(19.dp),
                 )
             }
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
                 ),
                 color = if (primary) palette.background else palette.onBackground,
                 maxLines = 1,
@@ -3113,44 +3255,78 @@ private fun ApplePillButton(
     }
 }
 
-/** Apple's foot-of-page credits on an album or playlist. */
+/** Apple's margin on a playlist; an album has the app's own, 20. */
+private val APPLE_LIST_GUTTER = 16.dp
+
+/** One of Apple's lines: 1dp on an album, half that on a playlist, from the margin or the titles to the other margin. */
 @Composable
-private fun AppleCollectionFooter(page: DetailPage, songs: List<Song>) {
+private fun AppleLine(palette: ArtworkPalette, start: Dp = PAGE_GUTTER, end: Dp = PAGE_GUTTER, thickness: Dp = 1.dp) = HorizontalDivider(
+    modifier = Modifier.padding(start = start, end = end),
+    thickness = thickness,
+    color = palette.appleLine(),
+)
+
+/**
+ * The room Apple leaves between small letters. Not between those that are joined, Hindi's and Urdu's:
+ * there it tears the words apart.
+ */
+@Composable
+private fun airy(text: String, room: androidx.compose.ui.unit.TextUnit): androidx.compose.ui.unit.TextUnit =
+    if (LocalLayoutDirection.current == LayoutDirection.Rtl || text.any { it.code in 0x0590..0x10FF || it.code in 0xFB1D..0xFEFC }) 0.sp else room
+
+/** "Disc 2", over the songs of an album that has more than one. */
+@Composable
+private fun DiscHeading(disc: Int, first: Boolean, palette: ArtworkPalette) = Text(
+    text = stringResource(R.string.disc_number, disc),
+    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+    color = palette.onBackground,
+    modifier = Modifier
+        .fillMaxWidth()
+        .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = if (first) 15.dp else 21.dp, bottom = 14.dp)
+        .semantics { heading() },
+)
+
+/**
+ * What Apple writes under the songs of an album or playlist: the Digital Master, the day it came out,
+ * how much there is of it, and whose it is.
+ */
+@Composable
+private fun AppleCollectionFooter(page: DetailPage, songs: List<Song>, palette: ArtworkPalette) {
     if (!page.appleCatalogue) return
+    val context = LocalContext.current
     val count = page.trackCount ?: songs.size
-    val duration = page.durationMs?.let { appleDuration(it) } ?: songs.playtime()
-    val counted = pluralStringResource(R.plurals.song_count_plural, count, count)
-    val rows = buildList {
-        page.releaseDate?.takeIf { it.isNotBlank() }?.let { add(writtenOut(it)) }
-        if (count > 0) add(counted + duration?.let { " · $it" }.orEmpty())
-        page.recordLabel?.takeIf { it.isNotBlank() }?.let { add(it) }
-        page.copyright?.takeIf { it.isNotBlank() }?.let { add(it) }
-    }
+    val minutes = ((page.durationMs ?: songs.sumOf { it.durationMillis() }) / 60_000L).toInt()
+    val rows = listOfNotNull(
+        page.releaseDate?.takeIf { it.isNotBlank() }?.let { writtenOut(it) },
+        if (count > 0) com.music.bitchord.ui.songsAndTime(context, count, minutes) else null,
+        page.copyright?.takeIf { it.isNotBlank() },
+    )
     if (rows.isEmpty() && !page.digitalMaster) return
+    val gutter = if (page.type == BrowseType.PLAYLIST) APPLE_LIST_GUTTER else PAGE_GUTTER
+    val style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp)
+    val quiet = palette.appleQuiet()
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(start = HEADER_GUTTER, end = HEADER_GUTTER, top = 24.dp, bottom = 12.dp),
+            .padding(start = gutter, end = gutter, top = 24.dp, bottom = 12.dp),
     ) {
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
         if (page.digitalMaster) {
-            Text(
-                text = "Apple Digital Master",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(top = 12.dp),
-            )
+            Row(Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_digital_master),
+                    contentDescription = null,
+                    tint = quiet,
+                    modifier = Modifier.size(width = 13.dp, height = 12.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(text = DIGITAL_MASTER, style = style, color = quiet)
+            }
         }
-        rows.forEach { row ->
-            Text(
-                text = row,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
+        rows.forEach { row -> Text(text = row, style = style.copy(letterSpacing = airy(row, 0.4.sp)), color = quiet) }
     }
 }
+
+private const val DIGITAL_MASTER = "Apple Digital Master"
 
 @Composable
 private fun appleDuration(ms: Long): String = durationText(LocalContext.current, (ms.coerceAtLeast(0L) / 60_000L).toInt())
@@ -3167,27 +3343,31 @@ private fun AppleCaptionWithBadges(
     badges: List<String>,
     color: Color,
     modifier: Modifier = Modifier,
+    /** An album's genre and year, on the badges' own line and before them. */
+    words: List<String> = emptyList(),
 ) {
+    val all = words + badges + listOfNotNull(caption)
+    val between = if (words.isEmpty()) "  ·  " else " • "
     val style = MaterialTheme.typography.labelSmall.copy(
         fontSize = 11.sp,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = 0.2.sp,
+        fontWeight = if (words.isEmpty()) FontWeight.Medium else FontWeight.SemiBold,
+        letterSpacing = airy(all.joinToString(), if (words.isEmpty()) 0.5.sp else 0.3.sp),
     )
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        if (badges.isNotEmpty()) {
+        if (badges.isNotEmpty() || words.isNotEmpty()) {
             androidx.compose.foundation.layout.FlowRow(
                 horizontalArrangement = Arrangement.Center,
                 verticalArrangement = Arrangement.Center,
                 itemVerticalAlignment = Alignment.CenterVertically,
                 maxLines = 2,
             ) {
-                badges.forEachIndexed { index, label ->
+                (words + badges).forEachIndexed { index, label ->
                     if (index > 0) {
-                        Text(text = "  ·  ", style = style, color = color, maxLines = 1)
+                        Text(text = between, style = style, color = color, maxLines = 1)
                     }
                     val kind = com.music.bitchord.ui.components.appleAudioBadgeKind(label)
                     if (kind != null) {
@@ -3234,7 +3414,7 @@ private fun appleQualityBadges(page: DetailPage, songs: List<Song> = emptyList()
             songs.any { it.sourceQuality?.contains("lossless", ignoreCase = true) == true } -> out += "Lossless"
         }
     }
-    if (page.digitalMaster) out += "Apple Digital Master"
+    if (page.digitalMaster) out += DIGITAL_MASTER
     if (!com.music.bitchord.data.apple.PlanGate.dolby) out.removeAll { it.contains("Dolby", ignoreCase = true) }
     return out.toList()
 }
@@ -4598,17 +4778,20 @@ private fun SectionHeading(
     palette: ArtworkPalette,
     onShowAll: (() -> Unit)? = null,
     horizontalPadding: Dp = PAGE_GUTTER,
+    /** Apple's way: an arrow beside the title, and the whole line opens the rest. */
+    chevron: Boolean = false,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (chevron && onShowAll != null) Modifier.clickable(onClick = onShowAll) else Modifier)
             .padding(
                 start = horizontalPadding,
                 end = horizontalPadding,
                 top = 10.dp,
                 bottom = 8.dp,
             ),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = if (chevron) Arrangement.Start else Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -4617,7 +4800,14 @@ private fun SectionHeading(
             color = palette.onBackground,
             modifier = Modifier.weight(1f, fill = false),
         )
-        if (onShowAll != null) {
+        if (onShowAll != null && chevron) {
+            Icon(
+                imageVector = BitChordIcons.ChevronRight,
+                contentDescription = stringResource(R.string.show_all),
+                tint = palette.appleQuiet(),
+                modifier = Modifier.padding(start = 2.dp).size(24.dp),
+            )
+        } else if (onShowAll != null) {
             Text(
                 text = stringResource(R.string.show_all),
                 style = MaterialTheme.typography.titleSmall,
@@ -5313,21 +5503,24 @@ private fun ArrangedSongRow(song: Song, page: DetailPage, palette: ArtworkPalett
         onClick = {},
         onLongPress = {},
         rowBackground = Color.Transparent,
-        subtitleColor = if (apple) palette.appleSecondary(0.58f) else palette.onBackgroundVariant,
+        subtitleColor = if (apple) palette.appleQuiet() else palette.onBackgroundVariant,
         downloadedTint = downloadedTint,
         titleStyle = if (apple) {
-            MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp)
+            MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp)
         } else {
             MaterialTheme.typography.titleMedium
         },
         subtitleStyle = if (apple) {
-            MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)
+            MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp)
         } else {
             MaterialTheme.typography.bodyMedium
         },
         artSize = if (apple) 48.dp else 52.dp,
         rowVerticalPadding = 4.dp,
         showDuration = false,
+        artGap = if (apple) 12.dp else 14.dp,
+        // At the very place the playlist's own rows have, or they would jump when it is rearranged.
+        measure = if (apple) SongRowMeasure(gutter = APPLE_LIST_GUTTER, lineGap = 0.5.dp) else SongRowMeasure(),
     )
 }
 

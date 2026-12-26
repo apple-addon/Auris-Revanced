@@ -1,7 +1,9 @@
 package com.music.bitchord
 
+import androidx.compose.material.icons.rounded.Share
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
+import com.music.bitchord.ui.screens.isAppleRelease
 import com.music.bitchord.ui.plainWords
 import com.music.bitchord.ui.openOutside
 import com.music.bitchord.ui.player.PlaybackDirection
@@ -5138,6 +5140,7 @@ private fun BitChordApp(
                         // Search owns one page field below the large page title.
                         // The top bar carries no second field.
                         accessory = null,
+                        buttonsApart = detail?.isAppleRelease() == true && !nav.showSettings && !nav.showAccounts && !nav.showListenTogether,
                         actionsShown = {
                             // Apple's rooms have a back button and nothing else, and so do
                             // Settings. While Apple's search is open its field takes the top
@@ -5353,7 +5356,8 @@ private fun BitChordApp(
                             // had a name: nothing to sort and nothing to share.
                             val nothingThere = detail != null && detail.title.isBlank() && detail.songs is UiState.Error
                             com.music.bitchord.ui.components.TopBarSlot(
-                                ofPages && detail != null && !isLocalDetail && detail.type != BrowseType.ARTIST &&
+                                // An Apple album or playlist sorts from its own menu, as Apple's do.
+                                ofPages && detail != null && !detail.isAppleRelease() && !isLocalDetail && detail.type != BrowseType.ARTIST &&
                                     !appleNonSongCategory && !appleEditorialPage && !nothingThere &&
                                     // Charts, Apple TV+ and other pages of shelves have no songs to sort.
                                     (detail.songs as? UiState.Success)?.data?.isEmpty() != true &&
@@ -5378,11 +5382,26 @@ private fun BitChordApp(
                             com.music.bitchord.ui.components.TopBarSlot(ofPages) {
                                 TopBarDownloadButton(onClick = { sheets.showDownloadManager = true })
                             }
+                            val shareLink = detail?.takeIf { it.isAppleRelease() }
+                                ?.let { com.music.bitchord.data.MusicShare.link(it.browseId, it.title) }
+                            // The one of the page just left, while its button goes.
+                            val lastLink = remember { arrayOf<String?>(null) }
+                            if (shareLink != null) lastLink[0] = shareLink
+                            com.music.bitchord.ui.components.TopBarSlot(ofPages && shareLink != null && !nothingThere) {
+                                val shareContext = LocalContext.current
+                                IconButton(onClick = { lastLink[0]?.let { com.music.bitchord.data.MusicShare.send(shareContext, it) } }) {
+                                    Icon(
+                                        Icons.Rounded.Share,
+                                        contentDescription = stringResource(R.string.share),
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
                             // Gone with the page it belongs to: the leaving page
                             // offers its menu until its slide is over, and the dots
                             // stood beside the next page's buttons until then.
                             com.music.bitchord.ui.components.TopBarPageMenuButton(ofPages && detail != null && !appleNonSongCategory && !nothingThere)
-                            com.music.bitchord.ui.components.TopBarSlot(ofPages) {
+                            com.music.bitchord.ui.components.TopBarSlot(ofPages && detail?.isAppleRelease() != true) {
                                 TopBarAccountButton(
                                     account = accountState.value,
                                     onOpen = {
@@ -8654,6 +8673,17 @@ private fun RootOverlays(
                         com.music.bitchord.data.MusicShare.send(context, link)
                     }
                 },
+            // The page's own menu holds what its bar has no button for.
+            onSort = if (detail?.isAppleRelease() == true && detail.browseId == target.browseId &&
+                (detail.songs as? UiState.Success)?.data.orEmpty().size > 1
+            ) {
+                {
+                    sheets.browseMenu.target = null
+                    sheets.songSortMenuOpen = true
+                }
+            } else {
+                null
+            },
             isPinned = pinItem != null && applePins.any {
                 (it.browseId ?: it.videoId) == (pinItem.browseId ?: pinItem.videoId)
             },

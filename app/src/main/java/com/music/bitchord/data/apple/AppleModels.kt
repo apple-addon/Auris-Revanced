@@ -103,6 +103,8 @@ data class AppleItem(
     @SerialName("explicit") val explicit: Boolean? = null,
     @SerialName("trackNumber") val trackNumber: Int? = null,
     @SerialName("discNumber") val discNumber: Int? = null,
+    /** How much a song is played beside the others of its album, 0 to 1; Apple names it on an album's page. */
+    @SerialName("popularity") val popularity: Double? = null,
     /** A looping square/tall motion rendition, when the addon publishes one. */
     @SerialName("motionArtworkURL") val motionArtworkURL: String? = null,
     @SerialName("motionTallURL") val motionTallURL: String? = null,

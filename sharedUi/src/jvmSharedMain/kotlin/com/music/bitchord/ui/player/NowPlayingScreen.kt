@@ -258,11 +258,13 @@ private val TITLE_TEXT_INSET = 12.dp
  * two read as one block with the title on top rather than as two lines of the
  * same importance.
  */
-internal val CREDITS_TITLE_SIZE = 22.sp
+// Both lines as large as each other, as Apple has them (measured on the S24 FE, 2026-12-26): the bold 22
+// over 17 made the title shout.
+internal val CREDITS_TITLE_SIZE = 20.5.sp
 
 /** The size of the two lines over the lyrics and the queue, against the open player. */
 internal const val CREDITS_SMALL_SCALE = 0.8f
-internal val CREDITS_ARTIST_SIZE = 17.sp
+internal val CREDITS_ARTIST_SIZE = 20.5.sp
 
 /**
  * How strongly the artist is written.

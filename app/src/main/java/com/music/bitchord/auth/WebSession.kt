@@ -111,12 +111,7 @@ object BrowserSession {
             jar.split(';').forEach { entry ->
                 val name = entry.substringBefore('=').trim()
                 if (name.isEmpty()) return@forEach
-                // Both the host-only and the domain-wide form: a cookie set on
-                // `.google.com` is not removed by expiring it on the host, and
-                // which of the two a given cookie used is not recorded here.
-                manager.setCookie(origin, "$name=; Max-Age=0; Path=/")
-                manager.setCookie(origin, "$name=; Max-Age=0; Path=/; Domain=$host")
-                manager.setCookie(origin, "$name=; Max-Age=0; Path=/; Domain=.$host")
+                expiring(name, host).forEach { manager.setCookie(origin, it) }
                 cleared++
             }
         }
@@ -124,11 +119,29 @@ object BrowserSession {
         Log.d("BitChord", "cleared $cleared browser cookies for Google")
     }
 
+    /**
+     * What to set to be rid of the cookie [name] on [host]: the host-only and the domain-wide form, since a
+     * cookie set on `.google.com` is not removed by expiring it on the host, and which of the two a given
+     * cookie used is not recorded here.
+     *
+     * With `Secure`, always. The browser drops a `__Secure-` or `__Host-` cookie that comes without it, in
+     * silence, and those two are the ones that say who is signed in: they were never cleared, so "Add
+     * account" went straight on to YouTube Music as the listener who was there already (2026-12-26).
+     */
+    internal fun expiring(name: String, host: String): List<String> {
+        val gone = "$name=; Max-Age=0; Path=/; Secure"
+        // A __Host- cookie may not name a domain, or it is dropped as well.
+        if (name.startsWith("__Host-")) return listOf(gone)
+        val parent = host.split('.').takeLast(2).joinToString(".")
+        return listOf(gone, "$gone; Domain=$host", "$gone; Domain=.$host", "$gone; Domain=.$parent").distinct()
+    }
+
     private val GOOGLE_ORIGINS = listOf(
         "https://music.youtube.com",
         "https://www.youtube.com",
         "https://youtube.com",
         "https://accounts.google.com",
+        "https://accounts.youtube.com",
         "https://www.google.com",
         "https://google.com",
     )

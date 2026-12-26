@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -205,6 +206,7 @@ private fun ChartSongRow(
             modifier = Modifier
                 .size(48.dp)
                 .clip(RoundedCornerShape(5.dp))
+                .thumbnailBorder(RoundedCornerShape(5.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
         Spacer(Modifier.width(12.dp))
@@ -246,6 +248,7 @@ private fun ChartCard(item: ShelfItem, onClick: () -> Unit) {
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(7.dp))
+                .thumbnailBorder(RoundedCornerShape(7.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             AsyncImage(

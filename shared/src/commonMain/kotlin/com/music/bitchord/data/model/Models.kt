@@ -216,6 +216,11 @@ data class Song(    val videoId: String,
      * end with. It opens in the video player; asked for as a song it answers "not found".
      */
     val musicVideo: Boolean = false,
+    /** Its place on its own disc, and which disc, as the album's sleeve counts them. */
+    val trackNumber: Int? = null,
+    val discNumber: Int? = null,
+    /** One of its album's best-loved songs: Apple puts a dot beside those. */
+    val popular: Boolean = false,
 ) {
     /** Whether Play, the queue and downloads may take this row of a list. */
     val queueable: Boolean get() = !unavailable && !musicVideo
@@ -367,6 +372,16 @@ fun String?.artworkAt(px: Int): String? = this?.let { url ->
         url.replace(SIZE_HINT, "w$px-h$px")
     }
 }
+
+/**
+ * A wide Apple picture asked for in the very shape it is drawn in, 3:2. The server names 1600x1100, and Apple
+ * cuts a picture to the size it is asked for: the card then cut it a second time and its sides were missing.
+ */
+fun String.artworkThreeByTwo(): String =
+    if (!contains("mzstatic.com")) this else APPLE_SQUARE_SIZE.replace(this) { match ->
+        val wide = (match.groupValues[1].toIntOrNull() ?: 0) > (match.groupValues[2].toIntOrNull() ?: 0)
+        if (wide) "/1200x800${match.groupValues[3]}" else match.value
+    }
 
 private val SIZE_HINT = Regex("""w\d+-h\d+""")
 

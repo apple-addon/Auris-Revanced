@@ -132,10 +132,33 @@ fun SongRowSkeleton(
     modifier: Modifier = Modifier,
     shape: SongRowShape = SongRowShape(),
 ) {
+    if (shape.appleAlbum) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                // With the line under the row it stands for.
+                .height(if (shape.credit) APPLE_ALBUM_CREDIT_ROW else APPLE_ALBUM_ROW + 1.dp)
+                .padding(horizontal = PAGE_GUTTER),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.width(TRACK_NUMBER_WIDTH), contentAlignment = Alignment.Center) {
+                ShimmerBox(Modifier.size(12.dp), CircleShape)
+            }
+            Spacer(Modifier.width(APPLE_ALBUM_TEXT_START - PAGE_GUTTER - TRACK_NUMBER_WIDTH))
+            Column(Modifier.weight(1f)) {
+                SkeletonLine(fraction = TitleWidths[index % TitleWidths.size], height = 14.dp)
+                if (shape.credit) {
+                    Spacer(Modifier.height(8.dp))
+                    SkeletonLine(fraction = SubtitleWidths[index % SubtitleWidths.size], height = 11.dp)
+                }
+            }
+        }
+        return
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER, vertical = shape.padding),
+            .padding(horizontal = shape.gutter, vertical = shape.padding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (shape.numbered) {
@@ -145,7 +168,7 @@ fun SongRowSkeleton(
         } else {
             ShimmerBox(Modifier.size(shape.art), if (circular) CircleShape else RoundedCornerShape(8.dp))
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(shape.gap))
         Column(Modifier.weight(1f)) {
             SkeletonLine(fraction = TitleWidths[index % TitleWidths.size], height = 14.dp)
             Spacer(Modifier.height(7.dp))
@@ -154,6 +177,9 @@ fun SongRowSkeleton(
     }
 }
 
+/** An Apple album's row with its credit, and the line under it. */
+private val APPLE_ALBUM_CREDIT_ROW = 60.4.dp
+
 /** The measure of the rows a placeholder stands for, so that the songs come in at its very place. */
 @Immutable
 data class SongRowShape(
@@ -161,6 +187,12 @@ data class SongRowShape(
     val padding: Dp = 8.dp,
     /** An album's row: a number instead of a cover. */
     val numbered: Boolean = false,
+    /** An Apple album's row, measured as [APPLE_ALBUM_ROW]; [credit] when its songs name their artists. */
+    val appleAlbum: Boolean = false,
+    /** The row's margin, and the room between its cover and its words. */
+    val gutter: Dp = PAGE_GUTTER,
+    val gap: Dp = 14.dp,
+    val credit: Boolean = true,
 )
 
 /** A run of track-row placeholders, for search hits and release track lists. */

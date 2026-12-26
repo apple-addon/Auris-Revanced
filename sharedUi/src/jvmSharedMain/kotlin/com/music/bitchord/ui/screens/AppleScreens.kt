@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.sentencesInOrder
 import com.music.bitchord.ui.components.ExplicitTitleText
 
@@ -295,6 +296,7 @@ private fun AppleSuperHeroShelf(
                 .fillMaxWidth()
                 .aspectRatio(0.75f)
                 .clip(RoundedCornerShape(14.dp))
+                .thumbnailBorder(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .longPressMenuClickable(
                     onClick = { onItemClick(item, shelf.title) },
@@ -393,7 +395,8 @@ fun AppleBrowseScreen(
         ) {
             if (title != null) {
                 item(key = "apple-browse:title") {
-                    AppleLargeTitle(title = title, topPadding = 0.dp)
+                    // Over the big cards' small capitals Apple leaves 46dp from the title's middle.
+                    AppleLargeTitle(title = title, topPadding = 0.dp, bottomPadding = 20.dp)
                 }
             }
             when (val page = state) {
@@ -457,6 +460,7 @@ private fun AppleSongRow(
             Modifier
                 .size(48.dp)
                 .clip(RoundedCornerShape(AppleTokens.CornerSmall))
+                .thumbnailBorder(RoundedCornerShape(AppleTokens.CornerSmall))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             if (item.thumbnailUrl != null) {
@@ -537,6 +541,7 @@ private fun AppleShelfCarousel(
                             .fillMaxWidth()
                             .aspectRatio(if (videoRow) 16f / 9f else 1f)
                             .clip(RoundedCornerShape(AppleTokens.CornerMedium))
+                            .thumbnailBorder(RoundedCornerShape(AppleTokens.CornerMedium))
                             .fillUntilLoaded(MaterialTheme.colorScheme.surfaceVariant) { cardLoaded.value },
                     ) {
                         AsyncImage(
@@ -622,6 +627,7 @@ private fun AppleHeroCarousel(
                         .width(AppleTokens.HomeHeroWidth)
                         .aspectRatio(AppleTokens.HeroAspect)
                         .clip(RoundedCornerShape(AppleTokens.HeroCorner))
+                        .thumbnailBorder(RoundedCornerShape(AppleTokens.HeroCorner))
                         .fillUntilLoaded(MaterialTheme.colorScheme.surfaceVariant) { heroLoaded.value }
                         .longPressMenuClickable(
                             onClick = { onItemClick(item, shelf.title) },

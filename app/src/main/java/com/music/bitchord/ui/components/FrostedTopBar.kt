@@ -185,6 +185,8 @@ fun FrostedTopBar(
     accessory: (@Composable () -> Unit)? = null,
     /** Whether the page has any [actions]: the ring goes with its page then, whole. Asked in a scope of its own. */
     actionsShown: @Composable () -> Boolean = { true },
+    /** Every button in a circle of its own, as on Apple's albums and playlists, instead of one ring around them all. */
+    buttonsApart: Boolean = false,
     actions: @Composable () -> Unit = {},
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -251,7 +253,7 @@ fun FrostedTopBar(
                 val shown = actionsShown()
                 WithItsPage(shown) {
                     CompositionLocalProvider(LocalTopBarLeaving provides !shown) {
-                        ArtworkPageActions(hazeState = backButtonHazeState, content = actions)
+                        ArtworkPageActions(hazeState = backButtonHazeState, apart = buttonsApart, content = actions)
                     }
                 }
             }
@@ -295,8 +297,14 @@ internal fun TopBarSlot(shown: Boolean, content: @Composable () -> Unit) {
         exit = if (still) ExitTransition.None else {
             shrinkHorizontally(tween(SLOT_MS), shrinkTowards = Alignment.End) + fadeOut(tween(CONTROL_GOES_MS))
         },
-    ) { content() }
+    ) {
+        val circle = LocalOwnCircle.current
+        if (circle == null) content() else Box(Modifier.padding(start = 10.dp).then(circle())) { content() }
+    }
 }
+
+/** The surface of a button that stands by itself; null in the ring they share. */
+private val LocalOwnCircle = compositionLocalOf<(@Composable () -> Modifier)?> { null }
 
 private const val CONTROL_GOES_MS = 80
 private const val CONTROL_WAITS_MS = 40
@@ -339,8 +347,15 @@ private fun ArtworkPageBackButton(
 private fun ArtworkPageActions(
     hazeState: HazeState?,
     modifier: Modifier = Modifier,
+    apart: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    if (apart) {
+        CompositionLocalProvider(LocalOwnCircle provides { artworkPageSurface(shape = CircleShape, hazeState = hazeState) }) {
+            Row(modifier, verticalAlignment = Alignment.CenterVertically) { content() }
+        }
+        return
+    }
     Row(
         modifier = modifier
             .then(artworkPageSurface(shape = CircleShape, hazeState = hazeState))

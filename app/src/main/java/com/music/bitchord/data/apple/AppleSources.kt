@@ -1040,6 +1040,10 @@ internal fun AppleItem.song(configId: String): Song {
         // Without films and videos in the plan, a row Apple greys out.
         unavailable = !playable || (video && !PlanGate.video),
         musicVideo = video,
+        trackNumber = trackNumber?.takeIf { it > 0 },
+        discNumber = discNumber?.takeIf { it > 0 },
+        // From 0.7 up, as Apple's own app has it (Musicify `MediaEntity.isPopular`).
+        popular = (popularity ?: 0.0) >= 0.7,
     )
     // When the row already names a motion rendition, hand it to the player
     // instead of making it search the catalogue again.

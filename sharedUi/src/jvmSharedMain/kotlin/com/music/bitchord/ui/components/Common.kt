@@ -1,5 +1,13 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.runtime.Immutable
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import com.music.bitchord.ui.LocalPullToRefreshEnabled
 import com.music.bitchord.ui.AppUiHost
 import com.music.bitchord.ui.AppUi
@@ -387,6 +395,11 @@ fun SongRow(
     kind: String? = null,
     artGap: Dp = 14.dp,
     artCorner: Dp = 8.dp,
+    measure: SongRowMeasure = SongRowMeasure(),
+    /** Of an Apple album's row: a star in the margin, where a well-loved song has its dot. */
+    favourite: Boolean = false,
+    /** Of an Apple album's row: the word for the little screen before a video's title. */
+    videoMark: String? = null,
 ) {
     val haptics = rememberHaptics()
     val swipeStateHolder = remember { mutableStateOf<SwipeToDismissBoxState?>(null) }
@@ -436,6 +449,9 @@ fun SongRow(
             kind = kind,
             artGap = artGap,
             artCorner = artCorner,
+            measure = measure,
+            favourite = favourite,
+            videoMark = videoMark,
         )
         return
     }
@@ -500,6 +516,9 @@ fun SongRow(
             kind = kind,
             artGap = artGap,
             artCorner = artCorner,
+            measure = measure,
+            favourite = favourite,
+            videoMark = videoMark,
         )
     }
 }
@@ -585,6 +604,11 @@ private fun SongRowContent(
     kind: String? = null,
     artGap: Dp = 14.dp,
     artCorner: Dp = 8.dp,
+    measure: SongRowMeasure = SongRowMeasure(),
+    /** Of an Apple album's row: a star in the margin, where a well-loved song has its dot. */
+    favourite: Boolean = false,
+    /** Of an Apple album's row: the word for the little screen before a video's title. */
+    videoMark: String? = null,
 ) {
     val titleColor by animateColorAsState(
         targetValue = if (isCurrent && !appleNowPlaying) activeTint else MaterialTheme.colorScheme.onBackground,
@@ -608,6 +632,8 @@ private fun SongRowContent(
     // has no match: shown, but not something a tap or a menu can act on.
     val matching = song.isMatchPending
     val unavailable = song.isMatchMissing
+    // An Apple album's row is measured differently from every other: see [AppleAlbumRowText].
+    val appleAlbum = trackNumber != null && appleNowPlaying
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -615,10 +641,33 @@ private fun SongRowContent(
             .drawBehind { drawRect(activeBackground.value) }
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onMore ?: onLongPress)
-            .padding(horizontal = PAGE_GUTTER, vertical = rowVerticalPadding),
+            .then(
+                if (appleAlbum) {
+                    Modifier
+                        .heightIn(min = APPLE_ALBUM_ROW)
+                        .padding(horizontal = PAGE_GUTTER, vertical = if (subtitle.isEmpty()) 0.dp else APPLE_ALBUM_CREDIT_PADDING)
+                } else {
+                    Modifier.padding(horizontal = measure.gutter, vertical = rowVerticalPadding)
+                },
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (trackNumber != null) {
+        if (appleAlbum) {
+            AppleAlbumRowText(
+                song = song,
+                number = trackNumber ?: 0,
+                credit = subtitle,
+                titleStyle = titleStyle,
+                creditStyle = subtitleStyle,
+                titleColor = titleColor,
+                quiet = subtitleColor,
+                playing = isCurrent && isPlaying,
+                playingColor = activeTint,
+                favourite = favourite,
+                videoMark = videoMark,
+                modifier = Modifier.weight(1f),
+            )
+        } else if (trackNumber != null) {
             // Centred between the screen edge and the title (see
             // [TRACK_NUMBER_WIDTH]). Same height as the artwork, so rows stay
             // level.
@@ -685,7 +734,9 @@ private fun SongRowContent(
         // A number is followed by the page gutter again, so the gap from the
         // screen edge to the number and from the number to the title match,
         // whatever its digit count.
-        if (chartPosition != null && trackNumber == null) {
+        if (appleAlbum) {
+            Unit
+        } else if (chartPosition != null && trackNumber == null) {
             // Measured off Apple's chart: 11 dp after the cover, the title
             // 27 dp on. The empty second line keeps it level with the title.
             Spacer(Modifier.width(11.dp))
@@ -702,14 +753,14 @@ private fun SongRowContent(
         } else {
             Spacer(Modifier.width(if (trackNumber == null) artGap else PAGE_GUTTER))
         }
-        Column(Modifier.weight(1f)) {
+        if (!appleAlbum) Column(Modifier.weight(1f)) {
             ExplicitSongTitle(
                 song = song,
                 style = titleStyle,
                 color = titleColor,
             )
             if (subtitle.isNotEmpty() || showArtist) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(measure.lineGap))
                 Text(
                     text = subtitle,
                     style = subtitleStyle,
@@ -759,10 +810,124 @@ private fun SongRowContent(
         }
         // Same sheet the long-press opens, for anyone who doesn't think to hold.
         if (onMore != null && !matching && !unavailable) {
-            RowMoreButton(onClick = onMore)
+            RowMoreButton(
+                onClick = onMore,
+                tint = measure.moreTint ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                iconSize = measure.moreSize,
+                outset = measure.moreOutset,
+            )
         }
     }
 }
+
+/** What a row on Apple's own pages has otherwise than the app's: its margin, how close its two lines are, its three dots. */
+@Immutable
+data class SongRowMeasure(
+    val gutter: Dp = PAGE_GUTTER,
+    val lineGap: Dp = 2.dp,
+    val moreTint: Color? = null,
+    val moreSize: Dp = 20.dp,
+    val moreOutset: Dp = ROW_MORE_OUTSET,
+)
+
+/**
+ * The number, title and credit of a row on an Apple album, measured on Apple's own app (S24 FE,
+ * 2026-12-26). The number stands on the title's line, not in the middle of the row, and the margin
+ * before it has a dot on the album's best-loved songs, or the star of a favourite.
+ */
+@Composable
+private fun AppleAlbumRowText(
+    song: Song,
+    number: Int,
+    credit: String,
+    titleStyle: TextStyle,
+    creditStyle: TextStyle,
+    titleColor: Color,
+    quiet: Color,
+    playing: Boolean,
+    playingColor: Color,
+    favourite: Boolean,
+    videoMark: String?,
+    modifier: Modifier = Modifier,
+) {
+    val dot = song.popular && !favourite
+    val well = stringResource(Res.string.popular_song)
+    // Three figures from the hundredth song on.
+    val numberWidth = if (number < 100) TRACK_NUMBER_WIDTH else 34.dp
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .width(numberWidth)
+                    .then(if (dot) Modifier.semantics { contentDescription = well } else Modifier)
+                    .drawBehind {
+                        if (!dot) return@drawBehind
+                        val out = (PAGE_GUTTER - APPLE_MARGIN_MARK).toPx()
+                        drawCircle(
+                            color = quiet.copy(alpha = quiet.alpha * 0.6f),
+                            radius = 2.9.dp.toPx(),
+                            center = Offset(if (layoutDirection == LayoutDirection.Ltr) -out else size.width + out, size.height / 2f),
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "$number",
+                    style = titleStyle,
+                    color = if (playing) Color.Transparent else quiet,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Visible,
+                )
+                if (playing) AppleDancingBars(color = playingColor)
+                if (favourite) {
+                    Icon(
+                        Icons.Rounded.Star,
+                        contentDescription = null,
+                        tint = Color(0xFFFFCC00),
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .offset(x = APPLE_MARGIN_MARK - PAGE_GUTTER - 6.dp)
+                            .size(12.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.width(APPLE_ALBUM_NUMBER_GAP))
+            if (videoMark != null) {
+                Icon(
+                    Icons.Rounded.Tv,
+                    contentDescription = videoMark,
+                    tint = quiet,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(11.dp))
+            }
+            ExplicitSongTitle(song = song, style = titleStyle, color = titleColor, modifier = Modifier.weight(1f))
+        }
+        if (credit.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = credit,
+                style = creditStyle,
+                color = quiet,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = numberWidth + APPLE_ALBUM_NUMBER_GAP),
+            )
+        }
+    }
+}
+
+/** From the screen's edge to the middle of a row's dot or star. */
+private val APPLE_MARGIN_MARK = 9.dp
+private val APPLE_ALBUM_NUMBER_GAP = 7.dp
+
+/** A row with a title only; the line under it makes 48. One with a credit is as tall as its text and this. */
+val APPLE_ALBUM_ROW = 47.dp
+private val APPLE_ALBUM_CREDIT_PADDING = 9.dp
+
+/** Where the text of an Apple album's rows begins, and the lines between them with it. */
+val APPLE_ALBUM_TEXT_START: Dp get() = PAGE_GUTTER + TRACK_NUMBER_WIDTH + APPLE_ALBUM_NUMBER_GAP
 
 /**
  * The ⋮ at the end of a row. Its circle is a touch target nobody sees, so it
@@ -776,10 +941,11 @@ fun RowMoreButton(
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     iconSize: Dp = 20.dp,
+    outset: Dp = ROW_MORE_OUTSET,
 ) {
     Box(
         modifier = modifier
-            .hangIntoGutter(ROW_MORE_OUTSET)
+            .hangIntoGutter(outset)
             .size(36.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick),

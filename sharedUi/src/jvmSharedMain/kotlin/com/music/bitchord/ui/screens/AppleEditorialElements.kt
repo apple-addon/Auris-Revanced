@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.data.model.ROW_ART_PX
+import com.music.bitchord.data.model.artworkThreeByTwo
+import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.ui.components.ExplicitTitleText
 
 import androidx.compose.material.icons.rounded.MoreVert
@@ -74,7 +77,8 @@ fun AppleNewEditorialElement(
     // Home's space between groups, so the tabs keep one rhythm.
     Column(Modifier.fillMaxWidth()) {
         AppleNewEditorialElementBody(element, onItemClick, onItemLongPress, onShelfHeaderClick, onLinkClick)
-        Spacer(Modifier.height(AppleTokens.CarouselBottom))
+        // Apple's next heading is 48dp below the big cards and 55 below a row's words, to its middle.
+        Spacer(Modifier.height(if (element.kind == "316") NEW_HERO_BOTTOM else NEW_SHELF_BOTTOM))
     }
 }
 
@@ -257,6 +261,7 @@ private fun AppleRoomFeatureCard(
                 .fillMaxWidth()
                 .aspectRatio(if (video) 16f / 9f else 1f)
                 .clip(RoundedCornerShape(AppleTokens.CornerLarge))
+                .thumbnailBorder(RoundedCornerShape(AppleTokens.CornerLarge))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             AsyncImage(
@@ -339,6 +344,7 @@ private fun AppleRoomShelfCard(
                 .fillMaxWidth()
                 .aspectRatio(if (videoCard) 16f / 9f else 1f)
                 .clip(RoundedCornerShape(AppleTokens.CornerMedium))
+                .thumbnailBorder(RoundedCornerShape(AppleTokens.CornerMedium))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             AsyncImage(
@@ -515,6 +521,31 @@ fun AppleGenreFeatureCards(
     )
 }
 
+/** Between a big card's small capitals and its title. */
+private val EYEBROW_GAP = 2.dp
+
+private val NEW_HERO_BOTTOM = 21.dp
+private val NEW_SHELF_BOTTOM = 20.dp
+
+/**
+ * The grey line under a big card's title, by Apple's own rule (Musicify `getHeroViewSubTitle`): whose
+ * album or playlist it is, and of a radio show its name. It used to be the description first, which
+ * the picture under it says again.
+ */
+internal fun ShelfItem.heroSecondLine(): String {
+    val said = description.takeIf { it.isNotBlank() && it != footerTitle }
+    return when (editorialType.lowercase().removeSuffix("s")) {
+        "album", "playlist", "song", "music-video", "uploaded-video", "music-movie" -> subtitle.ifBlank { said.orEmpty() }
+        "station" -> said ?: showName.ifBlank { subtitle.takeIf { it != footerTitle }.orEmpty() }
+        else -> description.ifBlank { subtitle }
+    }
+}
+
+/** The small cover in a big card's corner: of a release or a song, never of a playlist or a station. */
+internal fun ShelfItem.heroCover(): String? = footerArtworkUrl?.takeIf {
+    it.isNotBlank() && editorialType.lowercase().removeSuffix("s") in setOf("album", "song", "music-video", "uploaded-video", "music-movie")
+}
+
 @Composable
 private fun AppleEditorialHeroes(
     items: List<ShelfItem>,
@@ -524,15 +555,19 @@ private fun AppleEditorialHeroes(
 ) {
     val eyebrowStyle = MaterialTheme.typography.labelSmall.copy(
         fontSize = AppleTokens.EyebrowSize,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
     )
     // Title2: regular weight. A bold title wrapping to two lines on one card
     // made the whole row reserve that height, a gap above every other image.
     val titleStyle = MaterialTheme.typography.titleLarge.copy(
-        fontSize = AppleTokens.SectionTitleSize,
+        fontSize = 20.6.sp,
         fontWeight = FontWeight.Normal,
     )
     val underStyle = titleStyle
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    val cardWidth = with(LocalDensity.current) {
+        (minOf(window.width, window.height).toDp() * AppleTokens.FeatureCardShare).coerceIn(280.dp, 420.dp)
+    }
     // Apple's showcase cell gives its text a flexible area over an image
     // pinned to the bottom, so every image in the row starts on one line
     // however many lines a card's title takes. The tallest text block is
@@ -540,8 +575,8 @@ private fun AppleEditorialHeroes(
     // a card scrolled in later can never push the row's images down.
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val textBlock = remember(items, density, eyebrowStyle, titleStyle, underStyle) {
-        val width = with(density) { AppleTokens.FeatureCardWidth.roundToPx() }
+    val textBlock = remember(items, density, eyebrowStyle, titleStyle, underStyle, cardWidth) {
+        val width = with(density) { cardWidth.roundToPx() }
         val constraints = Constraints(maxWidth = width)
         fun lines(text: String, style: TextStyle, maxLines: Int): Int =
             if (text.isBlank()) 0
@@ -549,9 +584,9 @@ private fun AppleEditorialHeroes(
         val tallest = items.maxOfOrNull { item ->
             lines(item.badge.uppercase(), eyebrowStyle, 1) +
                 lines(item.designTag.ifBlank { item.title }, titleStyle, 1) +
-                lines(item.description.ifBlank { item.subtitle }, underStyle, 1)
+                lines(item.heroSecondLine(), underStyle, 1)
         } ?: 0
-        with(density) { tallest.toDp() }
+        with(density) { tallest.toDp() + EYEBROW_GAP }
     }
     // Snaps a card at a time onto the page's 20dp edge, as Apple's does;
     // free-scrolling left it resting a few dp off wherever the finger let go.
@@ -569,7 +604,7 @@ private fun AppleEditorialHeroes(
             Column(
                 // The words above the picture open the card too.
                 Modifier
-                    .width(AppleTokens.FeatureCardWidth)
+                    .width(cardWidth)
                     .longPressMenuClickable(
                         onClick = { onItemClick(item, shelfTitle) },
                         onLongClick = onItemLongPress?.let { { it(item) } },
@@ -586,36 +621,39 @@ private fun AppleEditorialHeroes(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    Spacer(Modifier.height(EYEBROW_GAP))
+                    // Too long for its line it ends with its last whole word, as Apple's, and no dots.
                     Text(
                         text = item.designTag.ifBlank { item.title },
                         style = titleStyle,
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        overflow = TextOverflow.Clip,
                     )
-                    val under = item.description.ifBlank { item.subtitle }
+                    val under = item.heroSecondLine()
                     if (under.isNotBlank()) {
                         Text(
                             text = under,
                             style = underStyle,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            overflow = TextOverflow.Clip,
                         )
                     }
                 }
-                // showcase.xml: an 8dp space between the text and the image.
-                Spacer(Modifier.height(8.dp))
+                // Measured on Apple's: 24dp from the middle of the second line to the image.
+                Spacer(Modifier.height(11.5.dp))
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         // default_showcase_aspect_ratio = 1.4545.
                         .aspectRatio(AppleTokens.FeatureAspect)
                         .clip(RoundedCornerShape(AppleTokens.CornerLarge))
+                        .thumbnailBorder(RoundedCornerShape(AppleTokens.CornerLarge))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(
-                        model = (item.heroArtworkUrl ?: item.thumbnailUrl)?.artworkAt(HEADER_ART_PX),
+                        model = (item.heroArtworkUrl ?: item.thumbnailUrl)?.artworkAt(HEADER_ART_PX)?.artworkThreeByTwo(),
                         contentDescription = item.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -623,12 +661,13 @@ private fun AppleEditorialHeroes(
                     if (item.isLive) {
                         AppleLiveBadge(Modifier.align(Alignment.TopStart).padding(10.dp))
                     }
-                    if (item.footerTitle.isNotBlank()) {
+                    val cover = item.heroCover()
+                    if (item.footerTitle.isNotBlank() || cover != null) {
                         Box(
                             Modifier
                                 .align(Alignment.BottomStart)
                                 .fillMaxWidth()
-                                .height(86.dp)
+                                .height(96.dp)
                                 .background(
                                     Brush.verticalGradient(
                                         0f to Color.Transparent,
@@ -636,22 +675,36 @@ private fun AppleEditorialHeroes(
                                     ),
                                 ),
                         )
-                        Text(
-                            text = item.footerTitle,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontSize = AppleTokens.FootnoteSize,
-                            ),
-                            color = Color.White,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                // Measured on Apple's: 12dp in, running the card's width.
-                                .padding(start = 12.dp, end = 12.dp, bottom = 7.dp),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            // Measured on Apple's: 12dp in, the text's last line 10dp up.
+                            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 12.dp),
+                        ) {
+                            Text(
+                                text = item.footerTitle,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.3.sp, lineHeight = 18.sp),
+                                color = Color.White,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(bottom = 10.dp),
+                            )
+                            // The release itself, where the picture is of something else.
+                            if (cover != null) {
+                                Spacer(Modifier.width(16.dp))
+                                AsyncImage(
+                                    model = cover.artworkAt(ROW_ART_PX),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .padding(bottom = 12.dp)
+                                        .size(58.dp)
+                                        .clip(RoundedCornerShape(AppleTokens.CornerSmall))
+                                        .thumbnailBorder(RoundedCornerShape(AppleTokens.CornerSmall))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                )
+                            }
+                        }
                     }
-                    // Apple's card draws no small cover in the corner (measured
-                    // on the phone), so the caption has the card's full width.
                 }
             }
         }
@@ -699,6 +752,7 @@ private fun AppleEditorialTrackPages(
                                 .padding(vertical = 4.dp)
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(AppleTokens.CornerSmall))
+                                .thumbnailBorder(RoundedCornerShape(AppleTokens.CornerSmall))
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                         )
                         Spacer(Modifier.width(16.dp))
@@ -865,6 +919,7 @@ private fun AppleEpisodeRowBody(item: ShelfItem, onClick: () -> Unit, onMenu: ((
             Modifier
                 .size(AppleTokens.EpisodeArt)
                 .clip(RoundedCornerShape(AppleTokens.CornerSmall))
+                .thumbnailBorder(RoundedCornerShape(AppleTokens.CornerSmall))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             AsyncImage(
@@ -990,6 +1045,7 @@ private fun AppleRadioExpandedPages(
                             Modifier
                                 .size(96.dp)
                                 .clip(RoundedCornerShape(AppleTokens.CornerMedium))
+                                .thumbnailBorder(RoundedCornerShape(AppleTokens.CornerMedium))
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                         ) {
                             AsyncImage(
@@ -1109,6 +1165,7 @@ private fun AppleEditorialCard(
                 .fillMaxWidth()
                 .aspectRatio(if (videoCard) 16f / 9f else 1f)
                 .clip(RoundedCornerShape(AppleTokens.CornerMedium))
+                .thumbnailBorder(RoundedCornerShape(AppleTokens.CornerMedium))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             AsyncImage(

@@ -23,9 +23,10 @@ import kotlinx.serialization.json.jsonObject
 
 private const val MUSIC_ORIGIN = "https://music.youtube.com"
 
+/** Google's page for one account more: it asks for an address whoever else it may still know. */
 private const val LOGIN_URL =
-    "https://accounts.google.com/ServiceLogin" +
-        "?ltmpl=music&service=youtube&passive=true" +
+    "https://accounts.google.com/AddSession" +
+        "?ltmpl=music&service=youtube" +
     "&continue=https%3A%2F%2Fmusic.youtube.com%2F"
 
 private const val TAG = "BitChord"

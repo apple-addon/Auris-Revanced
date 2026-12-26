@@ -635,6 +635,14 @@ fun ArtworkPalette.withAppleInk(fill: Color): ArtworkPalette {
     )
 }
 
+/** Apple's quiet type on an album or playlist: numbers, credits, notes, the foot of the page. */
+fun ArtworkPalette.appleQuiet(): Color =
+    if (onBackground == Color.White) AppleCollectionScheme.lit(wash, Color(0xFFEBEBF5), 0.6f) else onBackgroundVariant
+
+/** The lines between Apple's rows. */
+fun ArtworkPalette.appleLine(): Color =
+    if (onBackground == Color.White) AppleCollectionScheme.lit(wash, Color.White, 0.17f) else onBackground.copy(alpha = 0.2f)
+
 /** Secondary type at [onDark] of white on a dark page; Apple's one secondary shade on a light one. */
 fun ArtworkPalette.appleSecondary(onDark: Float): Color =
     if (onBackground == Color.White) onBackground.copy(alpha = onDark) else onBackgroundVariant

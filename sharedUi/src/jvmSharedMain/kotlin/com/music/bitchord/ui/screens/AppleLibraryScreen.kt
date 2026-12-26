@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.ui.components.thumbnailBorder
 import com.music.bitchord.sharedui.resources.apple_library_downloaded
 import com.music.bitchord.sharedui.resources.downloaded
 import androidx.compose.material.icons.rounded.DownloadForOffline
@@ -243,6 +244,7 @@ private fun ApplePinCard(
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(10.dp))
+                .thumbnailBorder(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             com.music.bitchord.ui.components.AppleCollectionArtwork(
@@ -342,6 +344,7 @@ private fun AppleTileRow(
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(AppleTokens.CornerMedium))
+                        .thumbnailBorder(RoundedCornerShape(AppleTokens.CornerMedium))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     com.music.bitchord.ui.components.AppleCollectionArtwork(

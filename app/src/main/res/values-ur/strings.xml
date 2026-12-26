@@ -573,6 +573,13 @@
     <string name="verb_listening">سن رہا ہے</string>
     <string name="verb_playing">چلا رہا ہے</string>
     <string name="verb_watching">دیکھ رہا ہے</string>
+    <plurals name="hour_count">
+        <item quantity="one">%1$d گھنٹہ</item>
+        <item quantity="other">%1$d گھنٹے</item>
+    </plurals>
+    <string name="hours_and_minutes">%1$s %2$s</string>
+    <string name="songs_and_time">%1$s، %2$s</string>
+    <string name="disc_number">ڈسک %1$d</string>
     <plurals name="minute_count">
         <item quantity="one">%1$d منٹ</item>
         <item quantity="other">%1$d منٹ</item>
@@ -714,6 +721,8 @@
     <string name="accounts">اکاؤنٹس</string>
     <string name="personal">ذاتی</string>
     <string name="add_account">اکاؤنٹ شامل کریں</string>
+    <string name="add_youtube_account">YouTube Music اکاؤنٹ شامل کریں</string>
+    <string name="provider_youtube_name">YouTube Music</string>
     <string name="selected_account">منتخب اکاؤنٹ</string>
     <string name="account_profiles_help">ایک Google اکاؤنٹ میں ذاتی اور برانڈ پروفائلز ہو سکتے ہیں۔ ہر ایک کی اپنی لائبریری، پسند اور تاریخ ہوتی ہے۔</string>
     <string name="choose_profile">پروفائل منتخب کریں</string>

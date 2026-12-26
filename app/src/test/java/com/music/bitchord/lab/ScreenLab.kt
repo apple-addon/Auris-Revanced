@@ -187,6 +187,25 @@ class ScreenLab {
         song("1440873517", "\u0924\u0941\u092e \u0939\u0940 \u0939\u094b", "Arijit Singh"),
     )
 
+    /** An album as Apple shows one: a dot, a video, other artists, and what stands under the songs. */
+    private fun sleeve(disc: Int?): DetailPage {
+        val own = songs[0].copy(artist = "The Weeknd", durationText = "3:50")
+        val rows = listOf(
+            own.copy(videoId = "a1", trackNumber = 1, discNumber = 1, popular = true),
+            songs[1].copy(videoId = "a2", trackNumber = 2, discNumber = 1, durationText = "4:10"),
+            own.copy(videoId = "a3", title = "Party Monster", trackNumber = 3, discNumber = 1, isExplicit = true),
+            own.copy(videoId = "a4", title = "I Feel It Coming", trackNumber = if (disc == null) 4 else 1, discNumber = disc ?: 1, popular = true),
+            own.copy(videoId = "a5", title = "The Making of Starboy", trackNumber = if (disc == null) 5 else 2, discNumber = disc ?: 1, musicVideo = true),
+        )
+        return DetailPage(
+            AppleSources.ALBUM_PREFIX + "1", "Starboy", "The Weeknd", null, UiState.Success(rows), BrowseType.ALBUM,
+            description = "A heist takes 12 months to plan, and this one was planned by somebody who had all the time in the world and every synthesiser in Paris to do it with.",
+            appleCatalogue = true, genre = "R&B/Soul", releaseDate = "2016-11-25", trackCount = 5, digitalMaster = disc != null,
+            copyright = "\u2117 2016 The Weeknd XO, Inc., Marketed by Republic Records, a Division of UMG Recordings, Inc.",
+            qualityBadges = listOf("Dolby Atmos", "Lossless"), sections = shelves.take(1),
+        )
+    }
+
     private val pages: Map<String, @Composable () -> Unit> = linkedMapOf(
         "songmenu" to {
             Sheet {
@@ -237,6 +256,15 @@ class ScreenLab {
         "setup_account" to Dark { AccountStep(SignInState(false, null, false), {}, {}) { OnbPillButton(com.music.bitchord.ui.uiText("Continue"), {}) } },
         "setup_done" to Dark { DoneStep(AudioQuality.LOSSLESS, true) { OnbPillButton(com.music.bitchord.ui.uiText("Continue"), {}) } },
         "album" to { Album(DetailPage(AppleSources.ALBUM_PREFIX + "1", songs[1].title, songs[1].artist, null, UiState.Success(songs), BrowseType.ALBUM, description = "A heist takes 12 months to plan.", appleCatalogue = true)) },
+        "album_apple" to { Album(sleeve(disc = null)) },
+        "album_discs" to { Album(sleeve(disc = 2)) },
+        "playlist_apple" to {
+            Album(sleeve(disc = null).copy(
+                browseId = AppleSources.PAGE_PREFIX + "pl.1", title = "Today\u2019s Hits", subtitle = "Apple Music Hits", type = BrowseType.PLAYLIST,
+                description = "Today\u2019s Hits is home to the biggest songs in pop, hip-hop, R&B and more. These are the biggest songs in the world, and they change every week.",
+                genre = null, releaseDate = null, copyright = null, qualityBadges = emptyList(), lastUpdated = java.time.Instant.now().minusSeconds(100_000).toString(),
+            ))
+        },
         "album_land" to { Album(DetailPage(AppleSources.ALBUM_PREFIX + "1", songs[1].title, songs[1].artist, null, UiState.Success(songs), BrowseType.ALBUM, appleCatalogue = true)) },
         "album_photo_land" to { Album(DetailPage(AppleSources.ALBUM_PREFIX + "1", "Abbey Road (Remastered)", "The Beatles", null, UiState.Success(songs), BrowseType.ALBUM, appleCatalogue = true, heroArtworkUrl = "https://example.org/{w}x{h}.jpg", heroIsEditorial = true, trackCount = 3)) },
         "album_photo" to { Album(DetailPage(AppleSources.ALBUM_PREFIX + "1", "Abbey Road (Remastered)", "The Beatles", null, UiState.Success(songs), BrowseType.ALBUM, appleCatalogue = true, heroArtworkUrl = "https://example.org/{w}x{h}.jpg", heroIsEditorial = true, trackCount = 3)) },

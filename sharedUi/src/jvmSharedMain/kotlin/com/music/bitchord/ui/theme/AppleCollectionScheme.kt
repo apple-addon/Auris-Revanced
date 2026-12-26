@@ -81,6 +81,16 @@ object AppleCollectionScheme {
         return Color(ch(fill.red, tint.red), ch(fill.green, tint.green), ch(fill.blue, tint.blue))
     }
 
+    /**
+     * The other way round, on its dark pages: [tint] at [strength] added to [fill] as light. Its quiet
+     * type is the page's own colour with 0.6 of #EBEBF5 on top, so it is warm on a gold cover and blue on
+     * a blue one (the same step on three pages of Apple's app, 2026-12-26). White at an alpha is grey on all.
+     */
+    fun lit(fill: Color, tint: Color, strength: Float): Color {
+        fun ch(under: Float, over: Float) = (under + over * strength).coerceIn(0f, 1f)
+        return Color(ch(fill.red, tint.red), ch(fill.green, tint.green), ch(fill.blue, tint.blue))
+    }
+
     /** Apple's `m27131b`: whether white type goes on [fill]; black does otherwise. */
     fun takesWhiteType(fill: Color): Boolean = luminance(fill.toArgb() and 0xFFFFFF) < 0.43f
 

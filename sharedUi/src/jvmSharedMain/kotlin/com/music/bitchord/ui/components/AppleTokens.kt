@@ -80,8 +80,8 @@ object AppleTokens {
     /** The gap between square cards in a shelf: Apple's 35px stride gap. */
     val ShelfCardGutter = 12.dp
 
-    /** `Subhead` — the 15sp "See All" and card subtitle. */
-    val SubheadSize = 15.sp
+    /** A card's title and subtitle: drawn as wide as Apple's on the same phone (S24 FE, 2026-12-26; 15sp was 7 % wider). */
+    val SubheadSize = 14.sp
 
     /** `Body` — the 17sp feature-card subtitle and search field text. */
     val BodySize = 17.sp
@@ -108,6 +108,9 @@ object AppleTokens {
      */
     val FeatureCardWidth = 316.dp
 
+    /** The same as a share of the screen: Apple's leaves as much of the next card on a wider phone. */
+    const val FeatureCardShare = 0.822f
+
     /** The width of a Radio "On Air Now" card. */
     val OnAirCardWidth = 316.dp
 
@@ -120,7 +123,7 @@ object AppleTokens {
     /** `default_showcase_aspect_ratio` — New's feature artwork. */
     // Measured on the phone: Apple's card is 888 x 592px, 1.50:1, which is
     // multiply_showcase_aspect_ratio; default_showcase's 1.4545 was too tall.
-    const val FeatureAspect = 1.4955f
+    const val FeatureAspect = 1.5f
 
     /** A Home hero card's portrait crop. */
     const val HeroAspect = 0.75f

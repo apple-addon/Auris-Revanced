@@ -386,6 +386,13 @@
     <string name="verb_listening">सुन रहे हैं</string>
     <string name="verb_playing">चला रहे हैं</string>
     <string name="verb_watching">देख रहे हैं</string>
+    <plurals name="hour_count">
+        <item quantity="one">%1$d घंटा</item>
+        <item quantity="other">%1$d घंटे</item>
+    </plurals>
+    <string name="hours_and_minutes">%1$s %2$s</string>
+    <string name="songs_and_time">%1$s, %2$s</string>
+    <string name="disc_number">डिस्क %1$d</string>
     <plurals name="minute_count">
         <item quantity="one">%1$d मिनट</item>
         <item quantity="other">%1$d मिनट</item>
@@ -614,6 +621,8 @@
     <string name="accounts">खाते</string>
 
     <string name="add_account">खाता जोड़ें</string>
+    <string name="add_youtube_account">YouTube Music खाता जोड़ें</string>
+    <string name="provider_youtube_name">YouTube Music</string>
 
     <string name="provider_add_addon">ऐडऑन जोड़ें</string>
     <string name="add_addon">ऐडऑन जोड़ें</string>
