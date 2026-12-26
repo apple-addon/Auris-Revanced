@@ -127,7 +127,10 @@ fun VideoSessionPlayer() {
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         BackHandler(onBack = VideoSession::toMini)
-        VideoPlayerPage(session)
+        Box(Modifier.fillMaxSize()) {
+            VideoPlayerPage(session)
+            VideoTurnAsked(onAgain = {}, onClose = {})
+        }
     }
 }
 

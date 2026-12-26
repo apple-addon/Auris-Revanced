@@ -305,6 +305,8 @@ fun AppleTvPlayerDialog(
     /** Ask for the title again at SD; false when there is nothing lower. */
     onLicenceRefused: (() -> Boolean)? = null,
     onChangeFormat: ((String, Long) -> Unit)? = null,
+    /** The same title once more, after room was made for it among the devices that play. */
+    onAgain: () -> Unit = {},
 ) {
     // Back steps the video down to the player rather than ending it
     // (VideoSession); this full-screen window is only the first of its sizes.
@@ -341,7 +343,7 @@ fun AppleTvPlayerDialog(
                     CircularProgressIndicator(color = Color.White)
                 }
 
-                is UiState.Error -> TvDialogMessage(
+                is UiState.Error -> if (!turnAsked()) TvDialogMessage(
                     title = "Apple TV",
                     message = state.message,
                     onDismiss = onDismiss,
@@ -355,6 +357,7 @@ fun AppleTvPlayerDialog(
                     onChangeFormat = onChangeFormat,
                 )
             }
+            VideoTurnAsked(onAgain = onAgain, onClose = onDismiss)
         }
     }
 }

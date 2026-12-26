@@ -59,7 +59,7 @@ internal object Refusals {
         when (refusal) {
             Refusal.DEVICE_REMOVED -> scope.launch { Devices.removed() }
             Refusal.TOO_MANY_DEVICES -> scope.launch { Devices.again() }
-            Refusal.OTHER_PLACE, Refusal.THREE_PLAYING -> TurnAnswers.question(body)?.let(Turn::refused)
+            Refusal.OTHER_PLACE, Refusal.THREE_PLAYING -> TurnAnswers.question(body)?.let { Turn.refused(it) }
             Refusal.STOPPED -> if (System.currentTimeMillis() > quietUntil) _open.value = refusal
         }
     }

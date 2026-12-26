@@ -1,5 +1,12 @@
 package com.music.bitchord.ui.components
 
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.semantics.Role
@@ -48,22 +55,80 @@ internal fun AccountQuestions(hazeState: HazeState, onPlay: () -> Unit, onSuppor
     val turn by Turn.question.collectAsStateWithLifecycle()
     val devices by Devices.state.collectAsStateWithLifecycle()
     val saved by SavedThings.status.collectAsStateWithLifecycle()
-    // The video goes on where it is on screen; everything else through the music's own play.
-    val goOn = { if (Turn.last != TurnKeeper.Source.VIDEO || !VideoSession.goOn()) onPlay() }
+    val overVideo by VideoWindows.open.collectAsStateWithLifecycle()
     val quiet = turn
     when {
-        quiet is TurnQuestion.Full -> ThreePlayingAlert(hazeState, quiet.playing, listed = quiet.again) { device ->
-            Turn.playInstead(TurnKeeper.Instead.Device(device.id))
-            goOn()
-        }
-        quiet is TurnQuestion.Elsewhere -> ElsewhereAlert(hazeState, maySwitch = Turn.isKnown) {
-            Turn.playInstead(TurnKeeper.Instead.OtherPlace)
-            goOn()
-        }
-        quiet != null -> StoppedForAlert(hazeState, quiet)
+        // A video's own window lies over this one and asks by itself.
+        quiet != null && overVideo > 0 -> Unit
+        // The video goes on where it is on screen; everything else through the music's own play.
+        quiet != null -> TurnAsked(hazeState, quiet) { if (Turn.last != TurnKeeper.Source.VIDEO || !VideoSession.goOn()) onPlay() }
         refusal == Refusal.STOPPED -> StoppedAlert(hazeState, onSupport)
         devices.tooMany -> TooManyDevicesAlert(hazeState, devices)
         saved.foreign > 0 -> ForeignThingsAlert(hazeState, saved.foreign)
+    }
+}
+
+/** The question for [quiet]. [goOn] starts here what was refused or stopped, once room is made for it. */
+@Composable
+private fun TurnAsked(hazeState: HazeState, quiet: TurnQuestion, goOn: () -> Unit) {
+    when (quiet) {
+        is TurnQuestion.Full -> ThreePlayingAlert(hazeState, quiet.playing, listed = quiet.again) { device ->
+            Turn.playInstead(TurnKeeper.Instead.Device(device.id))
+            goOn()
+        }
+        TurnQuestion.Elsewhere -> ElsewhereAlert(hazeState, maySwitch = Turn.isKnown) {
+            Turn.playInstead(TurnKeeper.Instead.OtherPlace)
+            goOn()
+        }
+        else -> StoppedForAlert(hazeState, quiet)
+    }
+}
+
+/** Whether it is quiet here because of the account's other devices, and the listener is being asked about it. */
+@Composable
+internal fun turnAsked(): Boolean = Turn.question.collectAsStateWithLifecycle().value != null
+
+/** How many windows of a video lie over the app's own one. */
+internal object VideoWindows {
+    private val _open = MutableStateFlow(0)
+    val open: StateFlow<Int> = _open.asStateFlow()
+
+    fun opened() = _open.update { it + 1 }
+    fun closed() = _open.update { (it - 1).coerceAtLeast(0) }
+}
+
+/**
+ * The same question inside a video's own window, which lies over the app's: a fourth device saw only a
+ * black page with the sentence, and no way to the list (2026-12-26). Goes on with the video that is
+ * there, or loads the one that was refused again ([onAgain]). Put away before any video came,
+ * nothing is left to look at and the window closes ([onClose]).
+ */
+@Composable
+internal fun VideoTurnAsked(onAgain: () -> Unit, onClose: () -> Unit) {
+    DisposableEffect(Unit) {
+        VideoWindows.opened()
+        onDispose(VideoWindows::closed)
+    }
+    val turn by Turn.question.collectAsStateWithLifecycle()
+    var asked by remember { mutableStateOf(false) }
+    var chosen by remember { mutableStateOf(false) }
+    val close by rememberUpdatedState(onClose)
+    LaunchedEffect(turn != null) {
+        if (turn != null) {
+            asked = true
+        } else if (asked) {
+            if (!chosen && VideoSession.active.value == null) close()
+            asked = false
+            chosen = false
+        }
+    }
+    val quiet = turn ?: return
+    // No page to blur in here: a plain card, or the picture would shine through the words.
+    CompositionLocalProvider(LocalPlainAlerts provides true) {
+        TurnAsked(remember { HazeState() }, quiet) {
+            chosen = true
+            if (!VideoSession.goOn()) onAgain()
+        }
     }
 }
 

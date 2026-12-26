@@ -665,6 +665,9 @@ private fun ChoiceRow(
     }
 }
 
+/** Cards without the page shining through, for windows that have no page to blur. */
+internal val LocalPlainAlerts = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 /** The scrim + frosted card frame shared by every UIAlertController-style dialog. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
@@ -701,7 +704,7 @@ fun AlertScaffold(
                 .width(ALERT_WIDTH)
                 .clip(shape)
                 .then(
-                    if (reduceDynamicBlur) {
+                    if (reduceDynamicBlur || LocalPlainAlerts.current) {
                         Modifier.background(MaterialTheme.colorScheme.surface)
                     } else {
                         Modifier.optimizedHazeEffect(

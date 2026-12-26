@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.runtime.mutableIntStateOf
 import com.music.bitchord.ui.plainWords
 import com.music.bitchord.ui.appText
 import com.music.bitchord.ui.uiText
@@ -92,6 +93,7 @@ fun AppleMusicVideoDialog(
     val stepDown: () -> Unit = {
         if (ready && VideoSession.active.value != null) VideoSession.toPlayer() else onDismiss()
     }
+    var again by remember { mutableIntStateOf(0) }
     Dialog(
         onDismissRequest = stepDown,
         properties = DialogProperties(
@@ -124,8 +126,11 @@ fun AppleMusicVideoDialog(
                     onDismiss = stepDown,
                     onClose = onDismiss,
                     onMore = { onOpenList(TvListTarget.Video(state.data.id, state.data.title)) },
+                    again = again,
                 )
             }
+            // Refused or stopped for another device: asked in here, over the video.
+            VideoTurnAsked(onAgain = { again++ }, onClose = onDismiss)
         }
     }
 }
@@ -137,13 +142,15 @@ private fun MusicVideoPlayback(
     onDismiss: () -> Unit,
     onClose: () -> Unit,
     onMore: () -> Unit,
+    /** One more each time the stream is to be asked for anew. */
+    again: Int,
 ) {
     var descriptor by remember(video.id) {
         mutableStateOf<UiState<AppleTvPlayback>?>(VideoSession.loadedPlayback(video.id)?.let { UiState.Success(it) })
     }
     var previewFallback by remember(video.id) { mutableStateOf(false) }
 
-    LaunchedEffect(video.id) {
+    LaunchedEffect(video.id, again) {
         // Already playing (back to full screen from the player or the bar).
         if (descriptor is UiState.Success) return@LaunchedEffect
         descriptor = UiState.Loading
@@ -188,6 +195,9 @@ private fun MusicVideoPlayback(
         ) {
             CircularProgressIndicator(color = Color.White)
         }
+
+        // The question over it says the same, with something to do about it.
+        playback is UiState.Error && turnAsked() -> Unit
 
         playback is UiState.Error -> MusicVideoMessage(
             title = video.title.ifBlank { uiText("Music video") },

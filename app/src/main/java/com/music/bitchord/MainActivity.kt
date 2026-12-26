@@ -8018,6 +8018,7 @@ private fun RootOverlays(
             onDismiss = viewModel::dismissAppleTvPlayback,
             onLicenceRefused = viewModel::retryAppleTvPlaybackInSd,
             onChangeFormat = viewModel::switchAppleTvFormat,
+            onAgain = viewModel::reloadAppleTvPlayback,
         )
     }
     viewModel.appleCollaboration.collectAsStateWithLifecycle().value?.let { collaboration ->

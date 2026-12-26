@@ -108,7 +108,8 @@ internal object Turn {
     /** Somebody is stopped, and this one may play in their place. Whoever calls this starts the music as well. */
     fun playInstead(of: TurnKeeper.Instead) = keeper.pressedInstead(of)
 
-    fun refused(why: TurnQuestion) = keeper.refused(why)
+    /** See [TurnKeeper.refused]. */
+    fun refused(why: TurnQuestion, sure: Boolean = false) = keeper.refused(why, sure)
     fun claimed(): Boolean = keeper.claimedBlocking()
     fun putAway() = keeper.putAway()
 

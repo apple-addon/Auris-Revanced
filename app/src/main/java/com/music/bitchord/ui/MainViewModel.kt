@@ -1102,6 +1102,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _appleTvPlayback.asStateFlow()
 
     private var lastTvRequest: Triple<String, String, Int>? = null
+    private var lastTvStart: Pair<String?, Long> = null to 0L
 
     /**
      * Opened at the best version this phone can play and be licensed for:
@@ -1118,6 +1119,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     ) {
         if (!com.music.bitchord.data.apple.PlanGate.video) return openPlanNeeded(radio = false)
         lastTvRequest = Triple(kind, contentId, step)
+        lastTvStart = format to startPositionMs
         val caps = com.music.bitchord.data.apple.VideoCapabilities
         // Apple Music's music films are clear HLS (numeric ids); TV+ is Widevine.
         val protected = !contentId.all(Char::isDigit)
@@ -1155,6 +1157,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     onFailure = { failure -> UiState.Error(failure.friendly()) },
                 )
         }
+    }
+
+    /** The title that was just refused because of other devices, once more as it was asked for. */
+    fun reloadAppleTvPlayback() {
+        val (kind, id, step) = lastTvRequest ?: return
+        loadAppleTvPlayback(kind, id, step, lastTvStart.first, lastTvStart.second)
     }
 
     fun dismissAppleTvPlayback() {
