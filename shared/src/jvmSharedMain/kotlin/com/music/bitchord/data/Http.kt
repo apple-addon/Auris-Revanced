@@ -142,8 +142,9 @@ object Http {
         // The plan runs, but not here or not on this phone: whoever asked gets
         // the refusal as it is, and the listener one question about it.
         if (response.code == 402) {
-            val code = runCatching { REFUSAL_CODE.find(response.peekBody(4_096).string())?.groupValues?.get(1) }.getOrNull()
-            if (code != null && asksTheListener(code, response.request.header("X-Appix-Read-Ahead") == "1")) onRefused?.invoke(code)
+            val body = runCatching { response.peekBody(4_096).string() }.getOrDefault("")
+            val code = REFUSAL_CODE.find(body)?.groupValues?.get(1)
+            if (code != null && asksTheListener(code, response.request.header("X-Appix-Read-Ahead") == "1")) onRefused?.invoke(code, body)
         }
         response
     }
@@ -170,9 +171,9 @@ object Http {
      */
     internal fun asksTheListener(code: String, readAhead: Boolean): Boolean = !(readAhead && code == "other_place")
 
-    /** Told the code of every refusal of ours that has one. */
+    /** Told the code of every refusal of ours that has one, and the whole answer. */
     @Volatile
-    var onRefused: ((code: String) -> Unit)? = null
+    var onRefused: ((code: String, body: String) -> Unit)? = null
 
     private val REFUSAL_CODE = Regex("\"code\"\\s*:\\s*\"([a-z_]+)\"")
 

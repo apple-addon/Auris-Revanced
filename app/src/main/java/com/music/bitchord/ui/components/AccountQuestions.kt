@@ -40,7 +40,7 @@ internal fun AccountQuestions(hazeState: HazeState, onPlay: () -> Unit, onSuppor
     val devices by Devices.state.collectAsStateWithLifecycle()
     val saved by SavedThings.status.collectAsStateWithLifecycle()
     when {
-        refusal == Refusal.OTHER_PLACE -> OtherPlaceAlert(hazeState, onPlay = onPlay)
+        refusal == Refusal.OTHER_PLACE -> OtherPlaceAlert(hazeState, on = Refusals.playingOn, onPlay = onPlay)
         refusal == Refusal.STOPPED -> StoppedAlert(hazeState, onSupport)
         devices.tooMany -> TooManyDevicesAlert(hazeState, devices)
         saved.foreign > 0 -> ForeignThingsAlert(hazeState, saved.foreign)
@@ -48,7 +48,7 @@ internal fun AccountQuestions(hazeState: HazeState, onPlay: () -> Unit, onSuppor
 }
 
 @Composable
-internal fun OtherPlaceAlert(hazeState: HazeState, wait: Int = 0, onPlay: () -> Unit) {
+internal fun OtherPlaceAlert(hazeState: HazeState, wait: Int = 0, on: String = "", onPlay: () -> Unit) {
     val scope = rememberCoroutineScope()
     // Seconds until the account may be moved here once more, counted down on the button.
     var left by remember { mutableIntStateOf(wait) }
@@ -66,7 +66,9 @@ internal fun OtherPlaceAlert(hazeState: HazeState, wait: Int = 0, onPlay: () -> 
         title = uiText("Playing in another place"),
         body = when {
             left > 0 -> uiText("It was moved a moment ago. Wait a little, then it can play here.")
-            else -> note ?: uiText("Your account is playing on another network right now. It can play in one place at a time.")
+            note != null -> note.orEmpty()
+            on.isNotEmpty() -> uiText("Your account is playing on %1\$s right now, on another network. It can play in one place at a time.", on)
+            else -> uiText("Your account is playing on another network right now. It can play in one place at a time.")
         },
         onDismiss = Refusals::putAway,
         actions = listOf(

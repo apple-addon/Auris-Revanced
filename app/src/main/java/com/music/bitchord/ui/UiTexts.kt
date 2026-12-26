@@ -277,6 +277,8 @@ internal val UI_TEXTS: Map<String, Int> = hashMapOf(
     "Playing in another place" to R.string.ui_acc_playing_in_another_place,
     "Your account is playing on another network right now. It can play in one place at a time." to R.string.ui_acc_your_account_is_playing_on_another_network_r,
     "Your account is playing in another place." to R.string.ui_acc_your_account_is_playing_in_another_place,
+    "Your account is playing on %1\$s right now, on another network. It can play in one place at a time." to R.string.ui_acc_your_account_is_playing_on_device,
+    "Your account is playing on %1\$s, in another place." to R.string.ui_acc_your_account_is_playing_on_device_short,
     "Your account is on three devices already." to R.string.ui_acc_your_account_is_on_three_devices_already,
     "This phone was removed from your account. Sign in to use it here again." to R.string.ui_acc_this_phone_was_removed_from_your_account_sig,
     "Play here" to R.string.ui_acc_play_here,

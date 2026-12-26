@@ -5671,7 +5671,7 @@ class PlaybackService : MediaLibraryService() {
             if (cause is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException &&
                 cause.responseCode == 402
             ) {
-                Refusal.inBody(String(cause.responseBody, Charsets.UTF_8))?.let { return it.words }
+                Refusal.wordsIn(String(cause.responseBody, Charsets.UTF_8))?.let { return it }
                 val text = runCatching {
                     org.json.JSONObject(String(cause.responseBody, Charsets.UTF_8))
                         .takeIf { it.optBoolean("account") }

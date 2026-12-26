@@ -2261,6 +2261,8 @@
     <string name="backup_other_app">यह बैकअप किसी और ऐप का है</string>
     <string name="tap_again">फिर टैप करें</string>
     <string name="ui_acc_playing_in_another_place">दूसरी जगह चल रहा है</string>
+    <string name="ui_acc_your_account_is_playing_on_device">आपका अकाउंट अभी %1$s पर, किसी और नेटवर्क पर चल रहा है। यह एक समय में एक ही जगह चलता है।</string>
+    <string name="ui_acc_your_account_is_playing_on_device_short">आपका अकाउंट किसी और जगह %1$s पर चल रहा है।</string>
     <string name="ui_acc_your_account_is_playing_on_another_network_r">आपका अकाउंट अभी किसी और नेटवर्क पर चल रहा है। यह एक समय में एक ही जगह चलता है।</string>
     <string name="ui_acc_your_account_is_playing_in_another_place">आपका अकाउंट दूसरी जगह चल रहा है।</string>
     <string name="ui_acc_your_account_is_on_three_devices_already">आपका अकाउंट पहले से तीन डिवाइस पर है।</string>

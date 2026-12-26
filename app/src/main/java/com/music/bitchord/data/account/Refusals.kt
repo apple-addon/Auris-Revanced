@@ -37,6 +37,24 @@ internal enum class Refusal(val code: String) {
     companion object {
         fun of(code: String?): Refusal? = entries.firstOrNull { it.code == code }
 
+        /**
+         * The device of the account that plays now, "POCO X6 Pro 5G"; "" when the server does not
+         * say, as for another app that uses the link. It answers the first question everybody has.
+         */
+        fun playingOn(body: String): String =
+            runCatching { JSONObject(body).run { if (isNull("on")) "" else getString("on") } }.getOrDefault("").trim().take(60)
+
+        /** What the player says in place of the song; null for an ended plan or anything else. */
+        fun wordsIn(body: String): String? {
+            val refusal = inBody(body) ?: return null
+            val device = playingOn(body)
+            return if (refusal == OTHER_PLACE && device.isNotEmpty()) {
+                appText("Your account is playing on %1\$s, in another place.", device)
+            } else {
+                refusal.words
+            }
+        }
+
         /** From the body of a 402; null for an ended plan or anything else. */
         fun inBody(body: String): Refusal? = of(CODE.find(body)?.groupValues?.get(1))
 
@@ -50,18 +68,26 @@ internal object Refusals {
     private val _open = MutableStateFlow<Refusal?>(null)
     val open: StateFlow<Refusal?> = _open.asStateFlow()
 
+    /** The device that plays while [open] is [Refusal.OTHER_PLACE]; "" when that is not known. */
+    @Volatile
+    var playingOn: String = ""
+        private set
+
     /** Put away by the listener: not asked again until something was played or a minute has gone. */
     private var quietUntil = 0L
 
     fun install() {
-        Http.onRefused = { code -> Refusal.of(code)?.let(::seen) }
+        Http.onRefused = { code, body -> Refusal.of(code)?.let { seen(it, body) } }
     }
 
-    private fun seen(refusal: Refusal) {
+    private fun seen(refusal: Refusal, body: String) {
         when (refusal) {
             Refusal.DEVICE_REMOVED -> scope.launch { Devices.removed() }
             Refusal.TOO_MANY_DEVICES -> scope.launch { Devices.again() }
-            Refusal.OTHER_PLACE, Refusal.STOPPED -> if (System.currentTimeMillis() > quietUntil) _open.value = refusal
+            Refusal.OTHER_PLACE, Refusal.STOPPED -> if (System.currentTimeMillis() > quietUntil) {
+                playingOn = Refusal.playingOn(body)
+                _open.value = refusal
+            }
         }
     }
 
