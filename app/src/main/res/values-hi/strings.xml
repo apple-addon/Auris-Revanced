@@ -1298,6 +1298,8 @@
     <string name="addon_renew">रिन्यू करें</string>
     <string name="addon_see_plans">प्लान देखें</string>
     <string name="addon_connected">Apple Music जुड़ा है। आपका ऐडऑन लिंक तैयार है।</string>
+    <string name="addon_any_player">ऐडऑन सपोर्ट करने वाले हर प्लेयर में चलता है, Appix में सबसे अच्छा</string>
+    <string name="addon_card_title">Appix ऐडऑन</string>
     <string name="addon_link_and_make">अपना ऐडऑन लिंक पाने के लिए Apple Music जोड़ें।</string>
     <string name="addon_linked">जुड़ा है</string>
     <string name="addon_not_linked">नहीं जुड़ा</string>

@@ -1063,6 +1063,8 @@
     <string name="addon_renew">تجدید کریں</string>
     <string name="addon_see_plans">پلان دیکھیں</string>
     <string name="addon_connected">Apple Music جڑا ہوا ہے۔ آپ کا ایڈآن لنک تیار ہے۔</string>
+    <string name="addon_any_player">ایڈ آن سپورٹ کرنے والے ہر پلیئر میں چلتا ہے، Appix میں سب سے بہتر</string>
+    <string name="addon_card_title">Appix ایڈ آن</string>
     <string name="addon_link_and_make">اپنا ایڈآن لنک پانے کے لیے Apple Music جوڑیں۔</string>
     <string name="addon_linked">جڑا ہوا ہے</string>
     <string name="addon_not_linked">نہیں جڑا</string>

@@ -944,7 +944,7 @@ private fun ActiveAddonCard(
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.app_name),
+                    text = stringResource(R.string.addon_card_title),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
@@ -1372,7 +1372,7 @@ private fun ManifestBox(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = stringResource(R.string.addon_manifest_masked),
+            text = stringResource(R.string.addon_any_player) + "\n" + stringResource(R.string.addon_manifest_masked),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

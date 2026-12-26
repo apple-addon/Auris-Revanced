@@ -149,6 +149,9 @@ internal object AddonPlans {
     private fun JSONArray?.texts(): List<String> =
         if (this == null) emptyList() else List(length()) { getString(it) }
 
+    /** Said first wherever the addon is sold (the owner, 2026-12-26); the server says it in the same words. */
+    private const val ANY_PLAYER = "Works in any player that supports addons, best in Appix"
+
     /** Nothing is on sale here: only the server can say so. */
     val BUILT_IN = PlanCatalogue(
         plans = listOf(
@@ -158,6 +161,7 @@ internal object AddonPlans {
                 headline = "If you already have Apple Music",
                 chips = listOf("Lossless", "Dolby", "Hi-Res", "Radio", "Video", "TV+"),
                 features = listOf(
+                    ANY_PLAYER,
                     "Sign in with your own Apple Music subscription",
                     "Hi-Res Lossless up to 24-bit/192 kHz",
                     "Dolby Atmos",
@@ -172,6 +176,7 @@ internal object AddonPlans {
                 headline = "No Apple Music needed",
                 chips = listOf("Lossless", "Dolby", "Hi-Res", "Radio", "Video"),
                 features = listOf(
+                    ANY_PLAYER,
                     "No Apple Music subscription and no Apple ID needed",
                     "Hi-Res Lossless up to 24-bit/192 kHz",
                     "Dolby Atmos",

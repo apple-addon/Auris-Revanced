@@ -1151,6 +1151,8 @@
     <string name="addon_renew">Renew</string>
     <string name="addon_see_plans">See plans</string>
     <string name="addon_connected">Apple Music is connected. Your addon link is ready.</string>
+    <string name="addon_any_player">Works in any player that supports addons, best in Appix</string>
+    <string name="addon_card_title">Appix addon</string>
     <string name="addon_link_and_make">Link Apple Music to get your addon link.</string>
     <string name="addon_linked">linked</string>
     <string name="addon_not_linked">not linked</string>
