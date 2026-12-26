@@ -725,6 +725,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             com.music.bitchord.data.account.Turn.pressed(com.music.bitchord.data.account.TurnKeeper.Source.VIDEO)
+            com.music.bitchord.data.apple.VideoLine.shared.ready(handle.baseUrl)
             // The stream alongside the details rather than after them; the
             // player picks it up when it opens (see MusicVideoStreamAhead).
             com.music.bitchord.ui.components.MusicVideoStreamAhead.start(videoId) {
@@ -1134,6 +1135,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             com.music.bitchord.data.account.Turn.pressed(com.music.bitchord.data.account.TurnKeeper.Source.VIDEO)
+            com.music.bitchord.data.apple.VideoLine.shared.ready(handle.baseUrl)
             _appleTvPlayback.value = com.music.bitchord.data.apple.AppleSources
                 .tvPlayback(handle, kind, contentId, maxHeight, wanted, format.takeIf { step == 0 })
                 .map { it.copy(startPositionMs = startPositionMs) }

@@ -803,13 +803,10 @@ fun AppleHlsVideoPlayer(
  * Pictures, sound and licence over the app's own client. Android's knows neither the
  * phone's number nor our rescue of a stuck line: the server took the licence for one
  * from another device, and no video played on an account with three (2026-12-25).
- * On connections of its own, so a film's pieces never stand in front of a page.
+ * On connections of its own, see [com.music.bitchord.data.apple.VideoLine].
  */
 private fun videoSources(context: android.content.Context): androidx.media3.exoplayer.source.MediaSource.Factory {
-    val client = com.music.bitchord.data.Http.client.newBuilder()
-        .connectionPool(okhttp3.ConnectionPool(4, 5, java.util.concurrent.TimeUnit.MINUTES))
-        .build()
-    val http = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(client)
+    val http = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(com.music.bitchord.data.apple.VideoLine.shared.client)
     return androidx.media3.exoplayer.source.DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, http))
         .setDrmSessionManagerProvider(
             androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider().apply { setDrmHttpDataSourceFactory(http) },
