@@ -20,8 +20,13 @@ func NewSafeConn(conn *websocket.Conn) *SafeConn {
 func (s *SafeConn) WriteJSON(v interface{}) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_ = s.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-	return s.conn.WriteJSON(v)
+	_ = s.conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
+	err := s.conn.WriteJSON(v)
+	if err != nil {
+		// A phone that takes nothing any more held the whole party for five seconds at each frame. It comes back by itself.
+		_ = s.conn.Close()
+	}
+	return err
 }
 
 func (s *SafeConn) Close() error {

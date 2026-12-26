@@ -1,6 +1,7 @@
 package protocol
 
 import (
+	"github.com/KabirSinghBhatia/BitChord/backend/config"
 	"errors"
 	"strings"
 )
@@ -99,6 +100,8 @@ func (r *JoinRequest) Validate() error {
 			return errors.New("avatarUrl must not exceed 1000 characters")
 		} else if !strings.HasPrefix(trimmed, "http://") && !strings.HasPrefix(trimmed, "https://") {
 			return errors.New("avatarUrl must be an http(s) URL")
+		} else if !config.IsAvatarHost(trimmed) {
+			r.AvatarUrl = nil // shown without a picture, see config.AvatarHosts
 		} else {
 			r.AvatarUrl = &trimmed
 		}

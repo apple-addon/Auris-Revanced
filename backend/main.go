@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -72,8 +73,8 @@ func main() {
 
 	handler := corsMiddleware(mux)
 
-	addr := fmt.Sprintf("0.0.0.0:%d", config.Port)
-	log.Printf("BitChord Listen Together (Go) starting on %s...", addr)
+	addr := net.JoinHostPort(config.Bind, strconv.Itoa(config.Port))
+	log.Printf("Appix Listen Together starting on %s...", addr)
 	server := &http.Server{
 		Addr:              addr,
 		Handler:           handler,
@@ -222,7 +223,7 @@ func handleRoot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	jsonResponse(w, http.StatusOK, map[string]interface{}{
-		"service":    "bitchord-listen-together",
+		"service":    "appix-listen-together",
 		"members":    store.MemberCount(),
 		"parties":    store.Len(),
 		"serverMs":   clock.NowMs(),
@@ -555,7 +556,9 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BitChord Listen Together - Party {{.Code}}</title>
+    <title>Listen together in Appix: party {{.Code}}</title>
+    <meta name="robots" content="noindex">
+    <meta name="referrer" content="no-referrer">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -578,14 +581,14 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
             width: 100%;
             padding: 36px 28px;
             text-align: center;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 40px rgba(124, 77, 255, 0.1);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 40px rgba(250, 45, 72, 0.1);
         }
         .badge {
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            background: rgba(124, 77, 255, 0.15);
-            color: #b388ff;
+            background: rgba(250, 45, 72, 0.15);
+            color: #ff7a8c;
             font-size: 13px;
             font-weight: 600;
             padding: 6px 14px;
@@ -649,7 +652,7 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
             display: block;
             width: 100%;
             padding: 16px 24px;
-            background: linear-gradient(135deg, #7c4dff 0%, #3d5afe 100%);
+            background: #fa2d48;
             color: #ffffff;
             font-size: 16px;
             font-weight: 600;
@@ -658,7 +661,7 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
             border: none;
             cursor: pointer;
             transition: transform 0.15s ease, opacity 0.15s ease;
-            box-shadow: 0 8px 24px rgba(124, 77, 255, 0.35);
+            box-shadow: 0 8px 24px rgba(250, 45, 72, 0.35);
         }
         .btn:hover {
             transform: translateY(-1px);
@@ -674,7 +677,7 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
             line-height: 1.5;
         }
         .footer-note a {
-            color: #b388ff;
+            color: #ff7a8c;
             text-decoration: none;
         }
         .footer-note a:hover {
@@ -690,7 +693,7 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
                 <span>Listen Together • {{.MemberCount}} in party</span>
             </div>
             <h1>Join the Music Party</h1>
-            <p class="subtitle">Opening BitChord to sync playback in real time.</p>
+            <p class="subtitle">Everybody hears the same song at the same moment.</p>
             <div class="code-box">
                 <div class="code-label">Party Code</div>
                 <div class="code-val">{{.Code}}</div>
@@ -698,10 +701,10 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
                     <div class="now-playing">🎵 {{.CurrentSongTitle}} - {{.CurrentSongArtist}}</div>
                 {{end}}
             </div>
-            <a id="joinBtn" href="{{.IntentURI}}" class="btn">Join Party in BitChord</a>
+            <a id="joinBtn" href="{{.IntentURI}}" class="btn">Join in Appix</a>
             <p class="footer-note">
                 Didn’t open automatically? Tap the button above.<br>
-                Don't have BitChord yet? <a href="https://github.com/kushagrasinghx/BitChord/releases" target="_blank" rel="noopener">Download it here</a>.
+                No Appix on this phone yet? <a href="https://alac.in/download">Get it here</a>.</a>.
             </p>
             <script>
                 var intentUri = {{.IntentURI}};
@@ -721,13 +724,13 @@ var inviteTemplate = template.Must(template.New("invite").Parse(`<!DOCTYPE html>
                 <span>Party Inactive</span>
             </div>
             <h1>Party Not Found</h1>
-            <p class="subtitle">This party code has expired or does not exist on this server.</p>
+            <p class="subtitle">This party is over, or the code is not right.</p>
             <div class="code-box">
                 <div class="code-label">Party Code</div>
                 <div class="code-val" style="color: #a1a1aa;">{{.Code}}</div>
             </div>
             <p class="footer-note">
-                Please ask the host for a new invite link or check your server configuration.
+                Please ask the host for a new invitation.
             </p>
         {{end}}
     </div>

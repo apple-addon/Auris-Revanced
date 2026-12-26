@@ -13,12 +13,13 @@ func TestGetOrigin(t *testing.T) {
 		t.Errorf("Expected a non-http(s) origin to be ignored, got %q", got)
 	}
 
-	t.Setenv("JAM_PUBLIC_ORIGIN", "https://party.example.com/invite")
-	if got := getOrigin("JAM_PUBLIC_ORIGIN"); got != "" {
-		t.Errorf("Expected an origin with a path to be ignored, got %q", got)
+	// It may live in a folder of a site: https://alac.in/party
+	t.Setenv("JAM_PUBLIC_ORIGIN", "https://party.example.com/party/")
+	if got := getOrigin("JAM_PUBLIC_ORIGIN"); got != "https://party.example.com/party" {
+		t.Errorf("Expected the folder to stay, got %q", got)
 	}
 
-	for _, bad := range []string{"https://party.example.com?a=b", "https://party.example.com#frag", "https://user@party.example.com"} {
+	for _, bad := range []string{"https://party.example.com?a=b", "https://party.example.com#frag", "https://user@party.example.com", "https://party.example.com/a/../b"} {
 		t.Setenv("JAM_PUBLIC_ORIGIN", bad)
 		if got := getOrigin("JAM_PUBLIC_ORIGIN"); got != "" {
 			t.Errorf("Expected %q to be ignored, got %q", bad, got)
@@ -104,5 +105,17 @@ func TestIsAllowedOrigin(t *testing.T) {
 	}
 	if IsAllowedOrigin("") {
 		t.Errorf("empty origin allowed")
+	}
+}
+
+func TestAvatarHosts(t *testing.T) {
+	for address, want := range map[string]bool{
+		"https://lh3.googleusercontent.com/a/x=s96-c": true, "https://cdn.discordapp.com/avatars/1/2.png": true, "https://alac.in/x.png": true,
+		"http://lh3.googleusercontent.com/a": false, "https://evil.example/x.png": false, "https://evilgoogleusercontent.com/x": false,
+		"https://googleusercontent.com@evil.example/x": false, "https://a@googleusercontent.com/x": false, "//alac.in/x": false, "": false,
+	} {
+		if got := IsAvatarHost(address); got != want {
+			t.Errorf("IsAvatarHost(%q) = %v", address, got)
+		}
 	}
 }

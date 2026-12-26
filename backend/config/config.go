@@ -20,6 +20,28 @@ func getInt(key string, fallback int) int {
 	return parsed
 }
 
+func getString(key, fallback string) string {
+	if val := strings.TrimSpace(os.Getenv(key)); val != "" {
+		return val
+	}
+	return fallback
+}
+
+// IsAvatarHost says whether a member's picture may be shown to the others.
+func IsAvatarHost(address string) bool {
+	u, err := url.Parse(address)
+	if err != nil || u.Scheme != "https" || u.User != nil {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	for _, allowed := range AvatarHosts {
+		if host == allowed || strings.HasSuffix(host, "."+allowed) {
+			return true
+		}
+	}
+	return false
+}
+
 func getCSV(key string, fallback string) []string {
 	val := os.Getenv(key)
 	if val == "" {
@@ -56,8 +78,8 @@ func getOrigin(key string) string {
 		return ""
 	}
 	u, err := url.Parse(val)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
-		log.Printf("%s %q is not an http(s) origin; ignoring", key, val)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || strings.Contains(u.Path, "..") || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+		log.Printf("%s %q is not an http(s) address; ignoring", key, val)
 		return ""
 	}
 	return val
@@ -97,6 +119,11 @@ var (
 	TrustProxy           = getBool("JAM_TRUST_PROXY", false)
 	PublicOrigin         = getOrigin("JAM_PUBLIC_ORIGIN")
 	Port                 = getInt("PORT", 8000)
+	// Only this machine unless told otherwise: the web server in front holds the certificate and the limits.
+	Bind                 = getString("JAM_BIND", "127.0.0.1")
+	// Pictures of members are opened by every phone in the party, so only from the places our sign-ins give: anybody
+	// else's address would tell its owner where the others are.
+	AvatarHosts          = getCSV("JAM_AVATAR_HOSTS", "googleusercontent.com,cdn.discordapp.com,alac.in")
 )
 
 // Open-app heartbeats. The interval is handed back on every ping, so it can be
