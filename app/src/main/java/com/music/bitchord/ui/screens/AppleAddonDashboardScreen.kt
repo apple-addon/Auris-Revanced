@@ -609,7 +609,7 @@ private fun DashboardTopBar(
                     letterSpacing = 1.2.sp,
                 )
                 Text(
-                    text = "Addon Utility",
+                    text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                 )
@@ -944,7 +944,7 @@ private fun ActiveAddonCard(
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "Addon Utility",
+                    text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                 )

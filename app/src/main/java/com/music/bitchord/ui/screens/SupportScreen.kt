@@ -398,7 +398,7 @@ private fun Bubble(message: InboxMessage) {
                 AppIcon.BLACK_RED,
                 CircleShape,
                 Modifier.size(30.dp),
-                contentDescription = stringResource(R.string.support_inbox_us),
+                contentDescription = stringResource(R.string.app_name),
             )
             Spacer(Modifier.width(8.dp))
         }

@@ -1089,7 +1089,6 @@
     <string name="help_summary">Quick answers to common problems</string>
     <string name="help_empty">Nothing here yet. Write to us in Your inbox.</string>
     <string name="help_offline">You are offline. These answers are from your last visit.</string>
-    <string name="support_inbox_us" translatable="false">Addon Utility</string>
     <string name="support_message_hint">Write your message</string>
     <string name="support_message_send">Send</string>
     <string name="support_message_failed">Couldn\'t send your message. Your draft is saved.</string>
