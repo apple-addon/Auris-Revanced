@@ -159,7 +159,9 @@ fun SearchField(
         )
         Spacer(Modifier.width(4.dp))
       }
-        Box(Modifier.weight(1f)) {
+        // In the middle of whatever stands in it: the picture of the field is taller than its text,
+        // and the hint hung at its top until the field itself came, and jumped.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) {
                 Text(
                     text = placeholder,
