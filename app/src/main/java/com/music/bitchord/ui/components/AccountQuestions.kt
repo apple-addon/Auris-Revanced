@@ -11,9 +11,7 @@ import com.music.bitchord.data.account.TurnKeeper
 import com.music.bitchord.data.account.Turn
 import com.music.bitchord.data.account.PlayingDevice
 import kotlinx.coroutines.delay
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,11 +53,14 @@ internal fun AccountQuestions(hazeState: HazeState, onPlay: () -> Unit, onSuppor
     val quiet = turn
     when {
         quiet is TurnQuestion.Full -> ThreePlayingAlert(hazeState, quiet.playing, listed = quiet.again) { device ->
-            Turn.stopInstead(device.id)
+            Turn.playInstead(TurnKeeper.Instead.Device(device.id))
             goOn()
         }
-        quiet is TurnQuestion.Over -> StoppedForAlert(hazeState, quiet)
-        quiet is TurnQuestion.Elsewhere -> OtherPlaceAlert(hazeState, on = quiet.on, onPlay = goOn)
+        quiet is TurnQuestion.Elsewhere -> ElsewhereAlert(hazeState) {
+            Turn.playInstead(TurnKeeper.Instead.OtherPlace)
+            goOn()
+        }
+        quiet != null -> StoppedForAlert(hazeState, quiet)
         refusal == Refusal.STOPPED -> StoppedAlert(hazeState, onSupport)
         devices.tooMany -> TooManyDevicesAlert(hazeState, devices)
         saved.foreign > 0 -> ForeignThingsAlert(hazeState, saved.foreign)
@@ -71,8 +72,8 @@ internal fun wordsOf(why: TurnQuestion): String = when (why) {
     is TurnQuestion.Full -> appText("Three devices are playing on your network")
     is TurnQuestion.Over ->
         if (why.by.isEmpty()) appText("Another device is playing now") else appText("%1\$s is playing now", why.by)
-    is TurnQuestion.Elsewhere ->
-        if (why.on.isEmpty()) appText("Your account is playing in another place.") else appText("Your account is playing on %1\$s, in another place.", why.on)
+    TurnQuestion.Elsewhere -> appText("Another device is playing")
+    TurnQuestion.Moved -> appText("The song started playing on another device")
 }
 
 /**
@@ -88,6 +89,17 @@ internal fun ThreePlayingAlert(
     onStop: (PlayingDevice) -> Unit,
 ) {
     var open by remember { mutableStateOf(listed) }
+    // Without a number of its own, on a link that was pasted in, a phone is not told who the three are.
+    if (playing.isEmpty() && !open) {
+        Question(
+            hazeState = hazeState,
+            title = uiText("Three devices are playing on your network"),
+            body = "",
+            onDismiss = Turn::putAway,
+            actions = listOf(Choice(uiText("OK"), onClick = Turn::putAway)),
+        )
+        return
+    }
     if (!open) {
         Question(
             hazeState = hazeState,
@@ -160,61 +172,31 @@ private fun PlayingRow(device: PlayingDevice, onStop: () -> Unit) {
 
 /** Stopped from another device of the account, which plays now. */
 @Composable
-internal fun StoppedForAlert(hazeState: HazeState, why: TurnQuestion.Over) = Question(
+internal fun StoppedForAlert(hazeState: HazeState, why: TurnQuestion) = Question(
     hazeState = hazeState,
     // Read while drawing, so that it follows the app's language like the rest of the page.
-    title = if (why.by.isEmpty()) uiText("Another device is playing now") else uiText("%1\$s is playing now", why.by),
+    title = when {
+        why == TurnQuestion.Moved -> uiText("The song started playing on another device")
+        why is TurnQuestion.Over && why.by.isNotEmpty() -> uiText("%1\$s is playing now", why.by)
+        else -> uiText("Another device is playing now")
+    },
     body = "",
     onDismiss = Turn::putAway,
     actions = listOf(Choice(uiText("OK"), onClick = Turn::putAway)),
 )
 
+/** The account plays on another network, where nothing may play beside this. [onSwitch] stops it there and goes on here. */
 @Composable
-internal fun OtherPlaceAlert(hazeState: HazeState, wait: Int = 0, on: String = "", onPlay: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    // Seconds until the account may be moved here once more, counted down on the button.
-    var left by remember { mutableIntStateOf(wait) }
-    LaunchedEffect(left > 0) {
-        val until = SystemClock.elapsedRealtime() + left * 1_000L
-        while (left > 0) {
-            delay(200)
-            left = ((until - SystemClock.elapsedRealtime() + 999) / 1_000).toInt().coerceAtLeast(0)
-        }
-    }
-    var busy by remember { mutableStateOf(false) }
-    var note by remember { mutableStateOf<String?>(null) }
-    Question(
-        hazeState = hazeState,
-        title = uiText("Playing in another place"),
-        body = when {
-            left > 0 -> uiText("It was moved a moment ago. Wait a little, then it can play here.")
-            note != null -> note.orEmpty()
-            on.isNotEmpty() -> uiText("Your account is playing on %1\$s right now, on another network. It can play in one place at a time.", on)
-            else -> uiText("Your account is playing on another network right now. It can play in one place at a time.")
-        },
-        onDismiss = Turn::putAway,
-        actions = listOf(
-            Choice(if (left > 0) uiText("Play here in %1\$s", countdown(left)) else uiText("Play here"), enabled = !busy && left == 0) {
-                busy = true
-                scope.launch {
-                    when (val moved = Refusals.playHere()) {
-                        Refusals.Here -> onPlay()
-                        is Refusals.Wait -> {
-                            note = null
-                            left = moved.seconds
-                        }
-                        Refusals.Failed -> note = appText("That did not work. Check your connection and try again.")
-                    }
-                    busy = false
-                }
-            },
-            Choice(uiText("Not now"), onClick = Turn::putAway),
-        ),
-    )
-}
-
-/** 279 is "4:39". */
-internal fun countdown(seconds: Int): String = String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
+internal fun ElsewhereAlert(hazeState: HazeState, onSwitch: () -> Unit) = Question(
+    hazeState = hazeState,
+    title = uiText("Another device is playing"),
+    body = "",
+    onDismiss = Turn::putAway,
+    actions = listOf(
+        Choice(uiText("Switch"), onClick = onSwitch),
+        Choice(uiText("Not now"), onClick = Turn::putAway),
+    ),
+)
 
 @Composable
 internal fun StoppedAlert(hazeState: HazeState, onSupport: () -> Unit) = Question(

@@ -26,13 +26,17 @@ internal sealed interface TurnQuestion {
     /** Stopped from the device [by], which plays now in place of this one; "" when the server does not say. */
     data class Over(val by: String) : TurnQuestion
 
-    /** The account plays on another network, on the device [on] if known. */
-    data class Elsewhere(val on: String) : TurnQuestion
+    /** The account plays on another network. Whoever switches stops everything that plays there. */
+    data object Elsewhere : TurnQuestion
+
+    /** Stopped, because somebody switched to a device on another network. */
+    data object Moved : TurnQuestion
 }
 
 /**
  * Three devices of an account play at the same time in one place, whatever app they use (the user's
- * decision, 2026-12-26). A fourth is shown the three and may stop one of them.
+ * decision, 2026-12-26). A fourth is shown the three and may stop one of them. On another network
+ * nothing plays beside them: a device there may switch, and then all of them stop.
  *
  * - Whoever starts music here ([pressed]) tells the server beside it ([take]). The sound waits for
  *   none of it; when there is no room it stops again and the question comes.
@@ -49,8 +53,8 @@ internal class TurnKeeper(
     private val scope: CoroutineScope,
     /** May this device go on? Answers after a while, or at once when it may not. */
     private val ask: suspend () -> Answer,
-    /** This device plays from now on, in place of the device of this id if there is one. */
-    private val take: suspend (instead: String?) -> Taken,
+    /** This device plays from now on, in place of somebody else if told so. */
+    private val take: suspend (Instead?) -> Taken,
     /** No turn, or not any more: what sounds here is to stop. */
     private val stop: (Set<Source>, TurnQuestion) -> Unit,
     private val now: () -> Long,
@@ -61,6 +65,12 @@ internal class TurnKeeper(
         data object Mine : Answer
         data class Theirs(val why: TurnQuestion) : Answer
         data object Failed : Answer
+    }
+
+    /** Who stops for this device: one of the three beside it, or everything on the other network. */
+    sealed interface Instead {
+        data class Device(val id: String) : Instead
+        data object OtherPlace : Instead
     }
 
     sealed interface Taken {
@@ -103,11 +113,11 @@ internal class TurnKeeper(
         if (claim?.isActive != true) claim = scope.async { claimIt(null) }
     }
 
-    /** A person stopped [device] to play here; what sounded [last] goes on in the same moment. */
-    fun pressedInstead(device: String) = synchronized(lock) {
+    /** A person stopped somebody to play here; what sounded [last] goes on in the same moment. */
+    fun pressedInstead(of: Instead) = synchronized(lock) {
         press(last)
         claim?.cancel()
-        claim = scope.async { claimIt(device) }
+        claim = scope.async { claimIt(of) }
     }
 
     private fun press(source: Source) {
@@ -120,7 +130,7 @@ internal class TurnKeeper(
         lock.notifyAll()
     }
 
-    private suspend fun claimIt(instead: String?): Boolean {
+    private suspend fun claimIt(instead: Instead?): Boolean {
         repeat(CLAIM_TRIES) { round ->
             when (val taken = take(instead)) {
                 Taken.Done -> return true

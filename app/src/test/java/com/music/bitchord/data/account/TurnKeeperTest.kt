@@ -1,6 +1,7 @@
 package com.music.bitchord.data.account
 
 import com.music.bitchord.data.account.TurnKeeper.Answer
+import com.music.bitchord.data.account.TurnKeeper.Instead
 import com.music.bitchord.data.account.TurnKeeper.Source
 import com.music.bitchord.data.account.TurnKeeper.Taken
 import org.junit.Assert.assertNull
@@ -22,6 +23,8 @@ class TurnKeeperTest {
     private class Server(private val test: TestScope) {
         val playing = LinkedHashSet<String>()
         val stoppedBy = mutableMapOf<String, String>()
+        val moved = mutableSetOf<String>()
+        var at = "home"
         var asks = 0
         var presses = 0
         var way = 80L
@@ -30,19 +33,21 @@ class TurnKeeperTest {
 
         fun list() = playing.map { PlayingDevice(it, "Phone $it", "Appix") }
 
-        suspend fun ask(who: String): Answer {
+        suspend fun ask(who: String, place: String): Answer {
             asks++
             delay(way)
             if (down) return Answer.Failed
             if (hasty) return Answer.Mine
             var over = false
             try {
-                if (who !in playing && who !in stoppedBy) {
+                if (who !in playing && who !in stoppedBy && who !in moved) {
+                    if (playing.isNotEmpty() && place != at) { over = true; return Answer.Theirs(TurnQuestion.Elsewhere) }
                     if (playing.size >= 3) { over = true; return Answer.Theirs(TurnQuestion.Full(list())) }
                     playing += who
                 }
                 repeat(250) {
                     stoppedBy.remove(who)?.let { by -> over = true; delay(way); return Answer.Theirs(TurnQuestion.Over("Phone $by")) }
+                    if (moved.remove(who)) { over = true; delay(way); return Answer.Theirs(TurnQuestion.Moved) }
                     delay(100)
                 }
                 over = true
@@ -53,14 +58,16 @@ class TurnKeeperTest {
             }
         }
 
-        suspend fun press(who: String, instead: String?): Taken {
+        suspend fun press(who: String, instead: Instead?, place: String): Taken {
             presses++
             delay(way)
             if (down) return Taken.Failed
             val said = when {
-                instead != null && instead !in playing -> Taken.Refused(TurnQuestion.Full(list(), again = true))
-                instead != null -> { playing -= instead; stoppedBy[instead] = who; playing += who; Taken.Done }
-                who in playing || playing.size < 3 -> { playing += who; stoppedBy.remove(who); Taken.Done }
+                instead == Instead.OtherPlace -> { moved += playing; playing.clear(); at = place; playing += who; Taken.Done }
+                playing.isNotEmpty() && place != at -> Taken.Refused(TurnQuestion.Elsewhere)
+                instead is Instead.Device && instead.id !in playing -> Taken.Refused(TurnQuestion.Full(list(), again = true))
+                instead is Instead.Device -> { playing -= instead.id; stoppedBy[instead.id] = who; playing += who; Taken.Done }
+                who in playing || playing.size < 3 -> { at = place; playing += who; stoppedBy.remove(who); moved.remove(who); Taken.Done }
                 else -> Taken.Refused(TurnQuestion.Full(list()))
             }
             delay(way)
@@ -68,20 +75,21 @@ class TurnKeeperTest {
         }
     }
 
-    private inner class Phone(val test: TestScope, val server: Server, val name: String) {
+    private inner class Phone(val test: TestScope, val server: Server, val name: String, val place: String = "home") {
         var sounds = false
         var stopped = 0
         val turn: TurnKeeper = TurnKeeper(
             scope = test.backgroundScope,
-            ask = { server.ask(name) },
-            take = { server.press(name, it) },
+            ask = { server.ask(name, place) },
+            take = { server.press(name, it, place) },
             stop = { _, _ -> stopped++; sound(false) },
             now = { test.currentTime },
         )
         val asked get() = turn.question.value
 
         fun press() { turn.pressed(Source.MUSIC); sound(true) }
-        fun stopInstead(other: String) { turn.pressedInstead(other); press() }
+        fun stopInstead(other: String) { turn.pressedInstead(Instead.Device(other)); press() }
+        fun switch() { turn.pressedInstead(Instead.OtherPlace); press() }
         fun sound(on: Boolean) { sounds = on; turn.playing(Source.MUSIC, on) }
     }
 
@@ -121,6 +129,27 @@ class TurnKeeperTest {
             b.press(); wait(3 * way + 300)
             assertFalse(b.sounds); assertEquals(setOf("a", "c", "d"), (b.asked as TurnQuestion.Full).playing.map { it.id }.toSet())
         }
+    }
+
+    @Test
+    fun `on another network play is asked first, and switching stops everything there`() = runTest {
+        val (server, phones) = home(3); val (a, b, c) = phones
+        listOf(a, b, c).forEach { it.press(); wait(1_000) }
+        val far = Phone(this, server, "x", place = "office")
+        far.press(); wait(500)
+        assertFalse(far.sounds); assertEquals(TurnQuestion.Elsewhere, far.asked)
+        assertTrue(a.sounds && b.sounds && c.sounds)
+        far.switch()
+        assertTrue("in the same moment", far.sounds)
+        wait(1_000)
+        for (one in listOf(a, b, c)) { assertFalse(one.sounds); assertEquals(TurnQuestion.Moved, one.asked) }
+        wait(120_000)
+        assertTrue(far.sounds)
+        // At home again: the same question there, and the way back.
+        a.press(); wait(500)
+        assertFalse(a.sounds); assertEquals(TurnQuestion.Elsewhere, a.asked)
+        a.switch(); wait(1_000)
+        assertTrue(a.sounds); assertFalse(far.sounds); assertEquals(TurnQuestion.Moved, far.asked)
     }
 
     @Test
@@ -205,7 +234,7 @@ class TurnKeeperTest {
 
     @Test
     fun `a refused song stops it, but not right after a press`() = runTest {
-        val (_, phones) = home(1); val a = phones[0]; val why = TurnQuestion.Elsewhere("POCO")
+        val (_, phones) = home(1); val a = phones[0]; val why = TurnQuestion.Elsewhere
         a.press(); wait(1_000); a.turn.refused(why)
         assertTrue(a.sounds)
         wait(20_000); a.turn.refused(why)
@@ -258,7 +287,7 @@ class TurnKeeperTest {
         a.turn.pressed(Source.VIDEO); a.turn.playing(Source.VIDEO, true); wait(20_000)
         a.turn.refused(TurnQuestion.Over("Phone b"))
         assertEquals(Source.VIDEO, a.turn.last)
-        a.turn.pressedInstead("b")
+        a.turn.pressedInstead(Instead.Device("b"))
         assertEquals(Source.VIDEO, a.turn.last)
     }
 }

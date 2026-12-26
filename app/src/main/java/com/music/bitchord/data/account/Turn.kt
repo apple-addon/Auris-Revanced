@@ -99,8 +99,8 @@ internal object Turn {
         keeper.playing(source, on)
     }
 
-    /** [device] is stopped, and this one may play in its place. Whoever calls this starts the music as well. */
-    fun stopInstead(device: String) = keeper.pressedInstead(device)
+    /** Somebody is stopped, and this one may play in their place. Whoever calls this starts the music as well. */
+    fun playInstead(of: TurnKeeper.Instead) = keeper.pressedInstead(of)
 
     fun refused(why: TurnQuestion) = keeper.refused(why)
     fun claimed(): Boolean = keeper.claimedBlocking()
@@ -122,10 +122,16 @@ internal object Turn {
         return TurnAnswers.answer(code, body)
     }
 
-    private suspend fun take(instead: String?): TurnKeeper.Taken {
+    private suspend fun take(instead: TurnKeeper.Instead?): TurnKeeper.Taken {
         val link = link() ?: return TurnKeeper.Taken.Failed
         val began = SystemClock.elapsedRealtime()
-        val url = "$link/press".toHttpUrlOrNull()?.newBuilder()?.apply { instead?.let { addQueryParameter("stop", it) } }?.build()
+        val url = "$link/press".toHttpUrlOrNull()?.newBuilder()?.apply {
+            when (instead) {
+                is TurnKeeper.Instead.Device -> addQueryParameter("stop", instead.id)
+                TurnKeeper.Instead.OtherPlace -> addQueryParameter("switch", "1")
+                null -> Unit
+            }
+        }?.build()
             ?: return TurnKeeper.Taken.Failed
         val (code, body) = quick.newCall(Request.Builder().url(url).post(ByteArray(0).toRequestBody()).build()).answer()
             ?: return TurnKeeper.Taken.Failed

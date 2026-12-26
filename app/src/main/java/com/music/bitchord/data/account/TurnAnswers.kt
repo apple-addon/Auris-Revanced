@@ -15,7 +15,10 @@ internal object TurnAnswers {
         val said = parsed(body) ?: return Answer.Mine
         if (said.optBoolean("mine", true)) return Answer.Mine
         // "Another device" is the server's word for one without a name; the app has its own, in three languages.
-        return Answer.Theirs(question(said) ?: TurnQuestion.Over(said.text("by").takeUnless { it == "Another device" }.orEmpty()))
+        val by = said.text("by")
+        // With a name somebody stopped this device; without one there is no room for it.
+        if (by.isNotEmpty() && Refusal.of(said.text("code")) == Refusal.OTHER_PLACE) return Answer.Theirs(TurnQuestion.Moved)
+        return Answer.Theirs(question(said) ?: TurnQuestion.Over(by.takeUnless { it == "Another device" }.orEmpty()))
     }
 
     /** "This device plays from now on." */
@@ -40,7 +43,7 @@ internal object TurnAnswers {
 
     private fun question(said: JSONObject): TurnQuestion? = when (Refusal.of(said.text("code"))) {
         Refusal.THREE_PLAYING -> TurnQuestion.Full(devices(said.optJSONArray("playing") ?: JSONArray()))
-        Refusal.OTHER_PLACE -> TurnQuestion.Elsewhere(said.text("on"))
+        Refusal.OTHER_PLACE -> TurnQuestion.Elsewhere
         else -> null
     }
 

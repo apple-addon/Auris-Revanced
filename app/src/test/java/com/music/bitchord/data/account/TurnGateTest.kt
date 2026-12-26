@@ -132,7 +132,7 @@ class TurnGateTest {
         val rest = call("/a/x/media/2").later()
         Thread.sleep(500)
         assertFalse(rest.isDone); assertEquals(2, asked.size)
-        turn.pressedInstead("1")
+        turn.pressedInstead(TurnKeeper.Instead.Device("1"))
         assertEquals("200 sound", rest.get(5, TimeUnit.SECONDS))
         assertEquals("heard /a/x/media/2", asked.last())
     }
@@ -183,9 +183,13 @@ class TurnGateTest {
         assertEquals(Taken.Refused(TurnQuestion.Full(list, again = true)), TurnAnswers.taken(409, three.replace("three_playing", "gone")))
         assertEquals(list, TurnAnswers.playing(three))
         assertEquals(Answer.Theirs(TurnQuestion.Full(list)), TurnAnswers.answer(402, three))
-        assertEquals(TurnQuestion.Elsewhere("POCO X6 Pro 5G"), TurnAnswers.question("""{"code":"other_place","on":"POCO X6 Pro 5G"}"""))
-        assertEquals(TurnQuestion.Elsewhere(""), TurnAnswers.question("""{"code":"other_place","on":null}"""))
+        val other = """{"mine":false,"code":"other_place","error":"Another device is playing.","playing":[{"id":"1","name":"POCO","app":"Appix"}]}"""
+        assertEquals(TurnQuestion.Elsewhere, TurnAnswers.question(other))
+        assertEquals("begun without a press while another network plays", Answer.Theirs(TurnQuestion.Elsewhere), TurnAnswers.answer(200, other))
+        assertEquals("switched away from", Answer.Theirs(TurnQuestion.Moved), TurnAnswers.answer(200, """{"mine":false,"by":"POCO","code":"other_place"}"""))
         assertNull(TurnAnswers.question("""{"account":true,"error":"Your plan has ended"}"""))
+        assertEquals("a pasted link gets no list", TurnQuestion.Full(emptyList()), TurnAnswers.question("""{"code":"three_playing"}"""))
+        assertEquals("and no word on a press", Taken.Failed, TurnAnswers.taken(403, """{"detail":"no"}"""))
         assertNull(TurnAnswers.question("<html>"))
 
         assertEquals(Answer.Mine, TurnAnswers.answer(200, """{"mine":true}"""))
@@ -207,6 +211,7 @@ class TurnGateTest {
         assertEquals("Galaxy S24 is playing now", com.music.bitchord.ui.components.wordsOf(TurnQuestion.Over("Galaxy S24")))
         assertEquals("Another device is playing now", com.music.bitchord.ui.components.wordsOf(TurnQuestion.Over("")))
         assertEquals("Three devices are playing on your network", com.music.bitchord.ui.components.wordsOf(TurnQuestion.Full(emptyList())))
-        assertEquals("Your account is playing on POCO, in another place.", com.music.bitchord.ui.components.wordsOf(TurnQuestion.Elsewhere("POCO")))
+        assertEquals("Another device is playing", com.music.bitchord.ui.components.wordsOf(TurnQuestion.Elsewhere))
+        assertEquals("The song started playing on another device", com.music.bitchord.ui.components.wordsOf(TurnQuestion.Moved))
     }
 }

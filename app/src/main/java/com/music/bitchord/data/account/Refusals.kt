@@ -1,9 +1,7 @@
 package com.music.bitchord.data.account
 
 import com.music.bitchord.data.Http
-import com.music.bitchord.data.apple.AppleManifestLocator
 import com.music.bitchord.ui.appText
-import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -11,10 +9,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONObject
 
 /** Why the addon does not answer this phone, though the plan runs. */
 internal enum class Refusal(val code: String) {
@@ -31,7 +25,7 @@ internal enum class Refusal(val code: String) {
 
     val words: String
         get() = when (this) {
-            OTHER_PLACE -> appText("Your account is playing in another place.")
+            OTHER_PLACE -> appText("Another device is playing")
             THREE_PLAYING -> appText("Three devices are playing on your network")
             TOO_MANY_DEVICES -> appText("Your account is on as many devices as it can be.")
             DEVICE_REMOVED -> appText("This phone was removed from your account. Sign in to use it here again.")
@@ -73,25 +67,5 @@ internal object Refusals {
     fun putAway() {
         quietUntil = System.currentTimeMillis() + 60_000L
         _open.value = null
-    }
-
-    sealed interface Moved
-    data object Here : Moved
-    /** Moved a moment ago: not again before [seconds] have gone. */
-    data class Wait(val seconds: Int) : Moved
-    data object Failed : Moved
-
-    /** The account plays here from now on, and no longer where it did. */
-    suspend fun playHere(): Moved = withContext(Dispatchers.IO) {
-        val base = AppleManifestLocator.ownBase() ?: return@withContext Failed
-        runCatching {
-            Http.client.newCall(Request.Builder().url(base.trimEnd('/') + "/here").post(ByteArray(0).toRequestBody()).build()).execute().use { response ->
-                when {
-                    response.isSuccessful -> Here
-                    response.code == 429 -> Wait(runCatching { JSONObject(response.body?.string().orEmpty()).optInt("wait", 30) }.getOrDefault(30))
-                    else -> throw IOException("HTTP ${response.code}")
-                }
-            }
-        }.getOrDefault(Failed)
     }
 }
