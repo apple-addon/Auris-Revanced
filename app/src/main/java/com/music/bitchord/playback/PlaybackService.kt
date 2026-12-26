@@ -775,7 +775,10 @@ class PlaybackService : MediaLibraryService() {
         transition.commands.forEach { command ->
             when (command) {
                 AudioFocusCommand.PLAY -> player?.play()
-                AudioFocusCommand.PAUSE -> eachPlayer { it.pause() }
+                AudioFocusCommand.PAUSE -> {
+                    partySync?.stepOut("another app took the audio")
+                    eachPlayer { it.pause() }
+                }
                 AudioFocusCommand.DUCK -> applyDuckGain(settings.duckVolumePercent / 100f)
                 AudioFocusCommand.UNDUCK -> applyDuckGain(1f)
                 AudioFocusCommand.REQUEST_FOCUS, AudioFocusCommand.ABANDON_FOCUS -> Unit
@@ -1816,7 +1819,7 @@ class PlaybackService : MediaLibraryService() {
         // session's wrapper reports the user's actions to it.
         partySync = PartySync(scope) { player }.also { it.start() }
         SleepTimer.onDue = {
-            partySync?.onSleep()
+            partySync?.stepOut("the sleep timer ran out")
             com.music.bitchord.ui.components.VideoSession.fallAsleep()
         }
         startPartyAutoplay()
@@ -2231,6 +2234,7 @@ class PlaybackService : MediaLibraryService() {
             val active = player ?: return
             if (now == 0 && active.playWhenReady) {
                 PawsTrace.event("VOLUME", "volume 0: pause")
+                partySync?.stepOut("the volume went to 0")
                 active.pause()
                 pausedByVolume = true
             } else if (before == 0 && now > 0 && pausedByVolume) {
@@ -4836,6 +4840,7 @@ class PlaybackService : MediaLibraryService() {
             TrackLog.w("BitChord", "$mediaId: cannot play: $reason", about = mediaId)
             recoveries.remove(mediaId)
             heldForReason = true
+            partySync?.stepOut("the account cannot play")
             player.playWhenReady = false
             announce(reason, long = true)
             return

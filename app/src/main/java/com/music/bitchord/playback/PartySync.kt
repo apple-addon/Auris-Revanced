@@ -364,23 +364,18 @@ class PartySync(
             focusLost = false
             return
         }
-        if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS &&
-            ListenTogether.state.value.inParty
-        ) {
-            Log.i(TAG, "another app took the audio; dropping out of the party until asked back")
-            focusLost = true
-            deferredPlayPending = false
-            startJob?.cancel()
-        }
+        if (stoppedByAndroid(reason)) stepOut("another app took the audio, or the headphones were pulled out")
     }
 
     /**
-     * The sleep timer ran out. The party plays on for the others; this device leaves it alone, and
-     * is left alone by it, until its listener presses play. Without this the next tick of
-     * [reconcile] pressed play again, and the timer never stopped anything in a party.
+     * This phone went quiet without its listener pressing pause: the party plays on for the others,
+     * and this device is left alone until play is pressed here. Everything that silences the player
+     * past the session has to say so. Otherwise the next tick of [reconcile] presses play again:
+     * pull the headphones out and the party went on aloud, 0.7 s later, from the speaker.
      */
-    fun onSleep() {
+    fun stepOut(why: String) {
         if (!ListenTogether.state.value.inParty) return
+        Log.i(TAG, "$why; dropping out of the party until asked back")
         focusLost = true
         deferredPlayPending = false
         startJob?.cancel()
@@ -1250,3 +1245,8 @@ internal fun detectSingleMove(
     }
     return null
 }
+
+/** Whether the player stopped for a reason of Android's rather than by a press. */
+internal fun stoppedByAndroid(reason: Int): Boolean =
+    reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS ||
+        reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY
