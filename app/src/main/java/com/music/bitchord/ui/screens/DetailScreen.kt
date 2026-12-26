@@ -2092,11 +2092,14 @@ private fun AppleLibraryListRow(
     item: ShelfItem,
     onClick: () -> Unit,
     onLongPress: (() -> Unit)?,
+    /** An artist: a small round picture in a low row, as Apple's Library has them (measured on the S24 FE, 2026-12-27). */
+    artist: Boolean = false,
 ) {
+    val picture = if (artist) CircleShape else RoundedCornerShape(6.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(80.dp)
+            .height(if (artist) 56.dp else 80.dp)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .padding(start = 16.dp, end = PAGE_GUTTER),
         verticalAlignment = Alignment.CenterVertically,
@@ -2105,8 +2108,9 @@ private fun AppleLibraryListRow(
             item = item,
             artPx = ROW_ART_PX,
             modifier = Modifier
-                .size(64.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .size(if (artist) 48.dp else 64.dp)
+                .clip(picture)
+                .thumbnailBorder(picture)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
         Spacer(Modifier.width(16.dp))
@@ -2601,11 +2605,17 @@ private fun AppleLibraryShelfCategory(
                         key = { index, item ->
                             "apple-library-category:row:$index:${item.browseId ?: item.videoId ?: item.title}"
                         },
-                    ) { _, item ->
+                    ) { index, item ->
                         // Apple rules a line above every row, the first one
-                        // included, from the text's edge to the screen's.
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = APPLE_LIBRARY_ROW_TEXT_START),
+                        // included, from the text's edge to the screen's. Between
+                        // artists it runs to the margin, and there is none on top.
+                        val artists = collection == "artists"
+                        if (!artists || index > 0) HorizontalDivider(
+                            modifier = if (artists) {
+                                Modifier.padding(start = 80.dp, end = PAGE_GUTTER)
+                            } else {
+                                Modifier.padding(start = APPLE_LIBRARY_ROW_TEXT_START)
+                            },
                             thickness = 0.5.dp,
                             color = palette.divider,
                         )
@@ -2613,6 +2623,7 @@ private fun AppleLibraryShelfCategory(
                             item = item,
                             onClick = { onItemClick(item) },
                             onLongPress = onItemLongPress?.let { { it(item) } },
+                            artist = artists,
                         )
                     }
                     if (arranging != null && arrangeDrag != null) {
