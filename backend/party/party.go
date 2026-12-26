@@ -11,6 +11,7 @@ import (
 	"github.com/KabirSinghBhatia/BitChord/backend/clock"
 	"github.com/KabirSinghBhatia/BitChord/backend/codes"
 	"github.com/KabirSinghBhatia/BitChord/backend/config"
+	"unicode/utf8"
 )
 
 // PartyError represents an error with an HTTP status code and wire error code.
@@ -36,6 +37,33 @@ type Track struct {
 	ThumbnailUrl *string `json:"thumbnailUrl,omitempty"`
 	DurationMs   *int64  `json:"durationMs,omitempty"`
 	FromAutoplay bool    `json:"fromAutoplay"`
+	// Apple's number of the song, when the host's app knows it: another Appix takes the very same recording and its
+	// lyrics. Apps that do not know the field leave it out or pass it by.
+	AppleId string `json:"appleId,omitempty"`
+}
+
+// cut shortens text to at most limit bytes without splitting a letter: Hindi and Urdu take three bytes each.
+func cut(text string, limit int) string {
+	if len(text) <= limit {
+		return text
+	}
+	for limit > 0 && !utf8.RuneStart(text[limit]) {
+		limit--
+	}
+	return text[:limit]
+}
+
+func appleNumber(raw interface{}) string {
+	id, _ := raw.(string)
+	if len(id) == 0 || len(id) > 20 {
+		return ""
+	}
+	for _, c := range id {
+		if c < '0' || c > '9' {
+			return ""
+		}
+	}
+	return id
 }
 
 func TrackFromWire(raw map[string]interface{}) *Track {
@@ -46,25 +74,17 @@ func TrackFromWire(raw map[string]interface{}) *Track {
 	if vid == "" {
 		return nil
 	}
-	if len(vid) > 128 {
-		vid = vid[:128]
-	}
+	vid = cut(vid, 128)
 
 	title, _ := raw["title"].(string)
-	if len(title) > 300 {
-		title = title[:300]
-	}
+	title = cut(title, 300)
 
 	artist, _ := raw["artist"].(string)
-	if len(artist) > 300 {
-		artist = artist[:300]
-	}
+	artist = cut(artist, 300)
 
 	var thumbPtr *string
 	if t, ok := raw["thumbnailUrl"].(string); ok && t != "" {
-		if len(t) > 1000 {
-			t = t[:1000]
-		}
+		t = cut(t, 1000)
 		thumbPtr = &t
 	}
 
@@ -83,6 +103,7 @@ func TrackFromWire(raw map[string]interface{}) *Track {
 		ThumbnailUrl: thumbPtr,
 		DurationMs:   durPtr,
 		FromAutoplay: fromAutoplay,
+		AppleId:      appleNumber(raw["appleId"]),
 	}
 }
 

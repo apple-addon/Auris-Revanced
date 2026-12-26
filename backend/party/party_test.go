@@ -1,9 +1,11 @@
 package party
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/KabirSinghBhatia/BitChord/backend/codes"
 	"github.com/KabirSinghBhatia/BitChord/backend/config"
@@ -532,4 +534,28 @@ func videoIds(queue []*Track) string {
 		ids[i] = item.VideoId
 	}
 	return strings.Join(ids, ",")
+}
+
+func TestAppleNumberPassesThroughAndNothingElseDoes(t *testing.T) {
+	for given, want := range map[string]string{"1440829625": "1440829625", "": "", "12a": "", "-5": "", "123456789012345678901": "", "<b>": ""} {
+		got := TrackFromWire(map[string]interface{}{"videoId": "src:x::1", "title": "T", "appleId": given})
+		if got.AppleId != want {
+			t.Errorf("%q gave %q, want %q", given, got.AppleId, want)
+		}
+	}
+	if got := TrackFromWire(map[string]interface{}{"videoId": "v", "appleId": 5.0}); got.AppleId != "" {
+		t.Errorf("a number that is no text must be left out")
+	}
+	plain, _ := json.Marshal(TrackFromWire(map[string]interface{}{"videoId": "v"}))
+	if strings.Contains(string(plain), "appleId") {
+		t.Errorf("without a number the field stays away: %s", plain)
+	}
+}
+
+func TestLongNamesAreCutBetweenLetters(t *testing.T) {
+	long := strings.Repeat("क", 200) // 600 bytes
+	got := TrackFromWire(map[string]interface{}{"videoId": "v", "title": "a" + long, "artist": long})
+	if !utf8.ValidString(got.Title) || !utf8.ValidString(got.Artist) || len(got.Title) > 300 || len(got.Artist) != 300 {
+		t.Errorf("cut in the middle of a letter: %d %d", len(got.Title), len(got.Artist))
+	}
 }
