@@ -4862,8 +4862,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (raw.isEmpty()) return
         _home.value = UiState.Success(raw)
         CoversAhead.rows(getApplication(), raw.map { it.items })
+        readKeptPagesAhead(raw.flatMap { it.items.take(6) })
     }
-
 
     /** Refreshes the core feed without blanking the current Play page first. */
     private suspend fun refreshHome(identity: String?) {
@@ -7536,7 +7536,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // A kept schedule would show what was on then.
             val kept = if (destination.kind == "schedule") null
             else com.music.bitchord.data.apple.AppleSources.keptDestination(handle, destination)
-            if (kept != null) draw(kept)
+            if (kept != null) {
+                unlessLate(openedAt)
+                draw(kept)
+            }
             com.music.bitchord.data.apple.AppleSources.editorialDestination(handle, destination)
                 .onSuccess { content ->
                     if (content.elements.isEmpty() && content.concertHub == null) {
@@ -7596,7 +7599,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             val kept = com.music.bitchord.data.apple.AppleSources.keptEditorial(handle, curatorId, ordinaryCurator)
-            if (kept != null) applyAppleEditorial(browseId, kept)
+            if (kept != null) {
+                unlessLate(openedAt)
+                applyAppleEditorial(browseId, kept)
+            }
             val result = if (ordinaryCurator) {
                 com.music.bitchord.data.apple.AppleSources.curatorPage(handle, curatorId)
             } else {
@@ -7623,6 +7629,46 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun untilPageRests(openedAt: Long, filled: Boolean) {
         val left = openedAt + (if (filled) PAGE_AT_REST_MS else PAGE_NEARLY_AT_REST_MS) - SystemClock.elapsedRealtime()
         if (left > 0) delay(left)
+    }
+
+    /** A kept copy that took a slow phone long to read comes in the middle of the movement as well. */
+    private suspend fun unlessLate(openedAt: Long) {
+        if (SystemClock.elapsedRealtime() - openedAt > KEPT_COPY_LATE_MS) untilPageRests(openedAt, filled = false)
+    }
+
+    private var keptPagesJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Albums and artists on the page that were opened before: their kept copies are read into
+     * memory while nothing else happens, so that a tap draws them in the first frame. Reads the
+     * phone only, never the network.
+     */
+    private fun readKeptPagesAhead(items: List<ShelfItem>) {
+        val src = com.music.bitchord.data.apple.AppleSources
+        val ids = items.mapNotNull { it.browseId }
+            .filter { it.startsWith(src.ALBUM_PREFIX) || it.startsWith(src.ARTIST_PREFIX) }
+            .distinct().take(KEPT_PAGES_AHEAD)
+        if (ids.isEmpty()) return
+        keptPagesJob?.cancel()
+        keptPagesJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(2_500)
+            val handle = src.handle() ?: return@launch
+            val listener = listenerKey().orEmpty()
+            for (id in ids) {
+                if (ReadyPages.of(listener, id) != null) continue
+                val artist = id.startsWith(src.ARTIST_PREFIX)
+                val kept = src.keptCatalogDetail(handle, if (artist) "artists" else "albums", id.substringAfterLast(':')) ?: continue
+                if (kept.tracks.isEmpty() || artist && kept.related.isEmpty()) continue
+                ReadyPages.keep(
+                    listener, id,
+                    ReadyPages.Page(
+                        handle.configId, kept.tracks.map { it.song(handle.configId) },
+                        kept.related.mapNotNull { it.pageShelf(handle.configId) }, kept.meta, kept.tracksRoomId,
+                    ),
+                )
+                delay(40)
+            }
+        }
     }
 
     private var pagesAheadJob: kotlinx.coroutines.Job? = null
@@ -7767,6 +7813,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     else -> src.keptLibraryTracks(handle, "playlists", browseId.removePrefix(src.PAGE_PREFIX))
                 }
                 if (keptItems.isNullOrEmpty()) return@run false
+                unlessLate(openedAt)
                 if (_detailStack.value.none { it.browseId == browseId && it.songs is UiState.Loading }) return@run false
                 setApplePage(
                     browseId = browseId,

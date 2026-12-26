@@ -10,6 +10,12 @@ internal const val PAGE_AT_REST_MS = 520L
 /** For a page that is still empty: its movement is as good as over, and the wait is not noticed. */
 internal const val PAGE_NEARLY_AT_REST_MS = 280L
 
+/** A kept copy read within this time still belongs to the page's first frames. */
+internal const val KEPT_COPY_LATE_MS = 110L
+
+/** How many of the page's albums and artists have their kept copies read ahead. */
+internal const val KEPT_PAGES_AHEAD = 24
+
 /**
  * Albums and artists opened since the app started, ready to be drawn in the first frame. Not
  * playlists: their songs change by the listener's own hand.
