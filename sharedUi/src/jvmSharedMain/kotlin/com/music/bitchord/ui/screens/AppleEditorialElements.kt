@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.screens
 
+import com.music.bitchord.data.model.artworkCutTo
 import com.music.bitchord.ui.theme.AppleCollectionScheme
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.artworkThreeByTwo
@@ -1302,7 +1303,10 @@ private fun AppleRadioOnAir(
         ) {
             itemsIndexed(element.items, key = { index, item -> "on-air:$index:${item.stationId ?: item.title}" }) { _, item ->
                 // The card wears the colour of the show that is on, as Apple's does.
-                val fill = pageColour(item.pageBackgroundColor)
+                // Apple names no colour for a show: it is read off the show's picture.
+                val showArt = item.heroArtworkUrl?.takeIf { item.isLive }
+                val showPalette = com.music.bitchord.ui.theme.rememberArtworkPalette(imageUrl = showArt?.artworkAt(ROW_ART_PX), artPx = ROW_ART_PX)
+                val fill = if (showArt != null) showPalette.wash else pageColour(item.pageBackgroundColor)
                 val ink = if (fill == null) MaterialTheme.colorScheme.onBackground else if (AppleCollectionScheme.takesWhiteType(fill)) Color.White else Color.Black
                 val quiet = if (fill == null) MaterialTheme.colorScheme.onSurfaceVariant else ink.copy(alpha = 0.7f)
                 Column(
@@ -1324,7 +1328,7 @@ private fun AppleRadioOnAir(
                     ) {
                         AsyncImage(
                             // The show's own picture where Apple has one, else the station's.
-                            model = (item.heroArtworkUrl ?: item.thumbnailUrl)?.artworkAt(HEADER_ART_PX),
+                            model = showArt?.artworkCutTo(1200, 800) ?: (item.heroArtworkUrl ?: item.thumbnailUrl)?.artworkAt(HEADER_ART_PX),
                             contentDescription = item.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),

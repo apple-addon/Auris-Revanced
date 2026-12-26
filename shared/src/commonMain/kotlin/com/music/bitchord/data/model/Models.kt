@@ -385,6 +385,13 @@ fun String.artworkThreeByTwo(): String =
         if (wide) "/1200x800${match.groupValues[3]}" else match.value
     }
 
+/**
+ * An Apple picture cut anew to [width] by [height]: the size in its address is what Apple cuts the original to,
+ * so a square of a wide picture gets its sides back.
+ */
+fun String.artworkCutTo(width: Int, height: Int): String =
+    if (!contains("mzstatic.com")) this else APPLE_SQUARE_SIZE.replace(this) { "/${width}x$height${it.groupValues[3]}" }
+
 private val SIZE_HINT = Regex("""w\d+-h\d+""")
 
 private val APPLE_SQUARE_SIZE = Regex("""/(\d+)x(\d+)([a-z]{0,3}\.(?:jpg|jpeg|png|webp))(?=$|\?)""")

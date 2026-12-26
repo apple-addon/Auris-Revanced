@@ -1,6 +1,7 @@
 package com.music.bitchord.ui.screens
 
 import com.music.bitchord.data.model.ShelfItem
+import com.music.bitchord.data.model.artworkCutTo
 import com.music.bitchord.data.model.artworkThreeByTwo
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,6 +42,7 @@ class HeroLineTest {
         assertEquals("$apple/1200x800sr.jpg", "$apple/1600x1100sr.jpg".artworkThreeByTwo())
         assertEquals("$apple/600x600bb.jpg", "$apple/600x600bb.jpg".artworkThreeByTwo())
         assertEquals("$apple/600x800bb.jpg", "$apple/600x800bb.jpg".artworkThreeByTwo())
+        assertEquals("$apple/1200x800sr.jpg", "$apple/900x900sr.jpg".artworkCutTo(1200, 800))
         assertEquals("https://example.org/1600x1100.jpg", "https://example.org/1600x1100.jpg".artworkThreeByTwo())
     }
 }

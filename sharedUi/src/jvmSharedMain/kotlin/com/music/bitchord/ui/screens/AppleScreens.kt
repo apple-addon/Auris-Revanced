@@ -724,27 +724,27 @@ private fun AppleHeroCarousel(
                             .align(Alignment.BottomStart)
                             .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                     ) {
+                        if (item.badge.isNotBlank()) {
+                            Text(
+                                text = item.badge,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                                color = Color.White.copy(alpha = 0.45f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(bottom = 1.dp),
+                            )
+                        }
                         // Playlists Made for You, Replay: the art carries the
                         // name, so the card only says who is in it.
                         if (item.cardNote.isNotBlank()) {
                             Text(
                                 text = item.cardNote,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 16.sp),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 18.sp),
                                 color = Color.White,
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         } else {
-                            if (item.badge.isNotBlank()) {
-                                Text(
-                                    text = item.badge,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                                    color = Color.White.copy(alpha = 0.45f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(bottom = 1.dp),
-                                )
-                            }
                             ExplicitTitleText(
                                 text = item.title,
                                 explicit = item.explicit,
