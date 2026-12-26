@@ -2336,7 +2336,7 @@ class PlaybackService : MediaLibraryService() {
         player,
         crossfade,
         onUserIntent = { partySync?.onLocalIntent() },
-        onPressedPlay = { turnPressed(player.currentMediaItem) },
+        onPressedPlay = ::turnPressed,
         onRemote = { reportTurn() },
         deferPlayToParty = { partySync?.shouldDeferPlay() == true },
         lockedTransport = { playing -> partySync?.onLockedTransport(playing) == true },
@@ -10605,7 +10605,7 @@ class PlaybackService : MediaLibraryService() {
         /** @see PartySync.onLockedTransport */
         private val lockedTransport: (Boolean) -> Boolean,
         /** Somebody pressed play, in the app, on the notification, the headphones, the watch or the car. */
-        private val onPressedPlay: () -> Unit,
+        private val onPressedPlay: (MediaItem?) -> Unit,
         /** The receiver began or stopped to play. */
         private val onRemote: () -> Unit,
         /** What plays on a Cast receiver, whose clock this reports while it is the speaker. */
@@ -10862,8 +10862,17 @@ class PlaybackService : MediaLibraryService() {
          */
         private fun locked(): Boolean = ListenTogether.state.value.controlsLocked
 
+        /**
+         * Next, back and a tapped row are a person's press like play itself (Apple's USER_TAP_SKIP and
+         * USER_TAP_ITEM); the next song by itself is none. While paused nobody listens to the skip.
+         */
+        private fun skipPressed(index: Int) {
+            if (!getPlayWhenReady()) return
+            onPressedPlay(if (index in 0 until wrappedPlayer.mediaItemCount) wrappedPlayer.getMediaItemAt(index) else wrappedPlayer.currentMediaItem)
+        }
+
         override fun play() {
-            onPressedPlay()
+            onPressedPlay(wrappedPlayer.currentMediaItem)
             // Locked, this plays only here — the party carries on untouched and
             // this device rejoins it wherever it has got to. See
             // [PartySync.onLockedTransport], which owns that catch-up.
@@ -10906,7 +10915,7 @@ class PlaybackService : MediaLibraryService() {
         }
 
         override fun setPlayWhenReady(playWhenReady: Boolean) {
-            if (playWhenReady) onPressedPlay()
+            if (playWhenReady) onPressedPlay(wrappedPlayer.currentMediaItem)
             if (lockedTransport(playWhenReady)) return
             onUserIntent()
             if (playWhenReady && deferPlayToParty()) return
@@ -10966,6 +10975,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun seekToPrevious() {
             if (locked()) return
+            skipPressed(wrappedPlayer.previousMediaItemIndex)
             onUserIntent()
             if (cast.active) {
                 castPrevious()
@@ -11115,6 +11125,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
             if (locked()) return
+            if (mediaItemIndex != wrappedPlayer.currentMediaItemIndex) skipPressed(mediaItemIndex)
             onUserIntent()
             crossfade.onSkipRequested()
             if (mediaItemIndex !in 0 until wrappedPlayer.mediaItemCount) return
@@ -11171,6 +11182,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun seekToPreviousMediaItem() {
             if (locked()) return
+            skipPressed(wrappedPlayer.previousMediaItemIndex)
             onUserIntent()
             crossfade.onSkipRequested()
             if (cast.active) {
@@ -11182,6 +11194,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun seekToNextMediaItem() {
             if (locked()) return
+            skipPressed(wrappedPlayer.nextMediaItemIndex)
             onUserIntent()
             crossfade.onSkipRequested()
             fades.manualChange(wrappedPlayer) { wrappedPlayer.seekToNextMediaItem() }
@@ -11189,6 +11202,7 @@ class PlaybackService : MediaLibraryService() {
 
         override fun seekToNext() {
             if (locked()) return
+            skipPressed(wrappedPlayer.nextMediaItemIndex)
             onUserIntent()
             if (!cast.active && stepEpisode(1)) return
             crossfade.onSkipRequested()

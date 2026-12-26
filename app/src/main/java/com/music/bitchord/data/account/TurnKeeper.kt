@@ -23,6 +23,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  *   stops at once. The sound waits for none of it.
  *
  * An answer to a question from before a press is about the past and counts for nothing.
+ *
+ * After Apple's PlaybackLeaseManagerImpl and PushNotificationsService: only a person's play, tap or
+ * skip takes the turn; a queue restored at the start asks for nothing; the music stops first and the
+ * question comes after it.
  */
 internal class TurnKeeper(
     private val scope: CoroutineScope,
@@ -112,7 +116,8 @@ internal class TurnKeeper(
         // The fade of the pause still counts as playing.
         if (isLost && now() - lostAt < SETTLE_MS) return@synchronized
         isLost = false
-        playing.add(source)
+        // What waits for somebody to listen need not wait for the next look.
+        if (playing.add(source)) lock.notifyAll()
         last = source
         if (watch?.isActive != true) watch = scope.launch { keepAsking() }
     }
@@ -170,6 +175,11 @@ internal class TurnKeeper(
         stop(stopped)
     }
 
+    /** The app is opened again: a question from longer ago than Apple keeps its own is not asked any more. */
+    fun appOpened() {
+        if (synchronized(lock) { now() - lostAt } >= QUESTION_KEEPS_MS) putAway()
+    }
+
     /** Closed without switching: the music stays paused. */
     fun putAway() {
         _question.value = false
@@ -207,5 +217,7 @@ internal class TurnKeeper(
         const val CALM_MS = 60_000L
         const val FAILED_MS = 5_000L
         const val WAKE_MS = 3_000L
+        /** PushNotificationsHandler: 600000. */
+        const val QUESTION_KEEPS_MS = 10 * 60_000L
     }
 }

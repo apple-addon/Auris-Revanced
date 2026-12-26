@@ -182,6 +182,27 @@ class TurnKeeperTest {
     }
 
     @Test
+    fun `the question waits for the app to be opened, ten minutes at most`() = runTest {
+        for ((after, asked) in listOf(9 * 60_000L to true, 11 * 60_000L to false)) {
+            val server = Server(); val a = Phone(this, server, "a"); val b = Phone(this, server, "b")
+            a.press(); wait(5_000); b.press(); wait(after)
+            a.turn.appOpened()
+            assertEquals(asked, a.turn.question.value)
+            assertFalse(a.sounds)
+            b.sound(false)
+        }
+    }
+
+    @Test
+    fun `next pressed while it plays here changes nothing for this phone`() = runTest {
+        val server = Server(); val a = Phone(this, server, "a")
+        a.press(); wait(20_000)
+        repeat(8) { a.turn.pressed(Source.MUSIC); wait(200) }
+        wait(120_000)
+        assertTrue(a.sounds); assertFalse(a.turn.question.value); assertEquals(0, a.stopped)
+    }
+
+    @Test
     fun `a song that begins by itself asks but does not take`() = runTest {
         val server = Server(); val a = Phone(this, server, "a"); val b = Phone(this, server, "b")
         b.press(); wait(5_000)

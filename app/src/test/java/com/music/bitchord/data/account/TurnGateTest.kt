@@ -132,6 +132,19 @@ class TurnGateTest {
     }
 
     @Test
+    fun `a song that begins by itself is fetched at once, not at the next look`() {
+        elsewhere = true
+        val song = call("/a/x/media/1").later()
+        Thread.sleep(400)
+        elsewhere = false
+        val began = System.nanoTime()
+        turn.playing(Source.MUSIC, true)
+        assertEquals("200 sound", song.get(5, TimeUnit.SECONDS))
+        val took = (System.nanoTime() - began) / 1_000_000
+        assertTrue("$took ms", took < 1_500)
+    }
+
+    @Test
     fun `a held request ends when the player gives it up`() {
         elsewhere = true
         val call = call("/a/x/media/1"); val song = call.later()
