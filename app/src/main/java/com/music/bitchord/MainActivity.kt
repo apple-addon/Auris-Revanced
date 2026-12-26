@@ -8776,8 +8776,9 @@ private fun RootOverlays(
                 browseMenuBody(target, SongActionsPresentation.Menu)
             }
         } else {
-            com.music.bitchord.ui.components.PageShadedMenu { com.music.bitchord.ui.components.GlassActionMenu(
+            com.music.bitchord.ui.components.PageShadedMenu(ofPage = !target.fromCard) { com.music.bitchord.ui.components.GlassActionMenu(
                 anchor = com.music.bitchord.ui.components.rememberTouchAnchor(target.browseId ?: target.title),
+                pageFill = com.music.bitchord.ui.components.PagePalettes.underMenus.takeIf { !target.fromCard },
                 onDismiss = close,
                 overPage = true,
                 coverUrl = cover,

@@ -77,6 +77,8 @@ fun GlassActionMenu(
     overPage: Boolean = false,
     /** Whose gradient the menu stands on where there is no glass. */
     coverUrl: String? = null,
+    /** The colour of the page this is the menu of; see [MenuGround]. */
+    pageFill: androidx.compose.ui.graphics.Color? = null,
     /** The rows. The panel is bounded to the room beside the button; the rows bring their own scroll. */
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -241,7 +243,7 @@ fun GlassActionMenu(
                 // The panel is bounded by heightIn above, which is what lets
                 // the rows' own scroll work.
         ) {
-            MenuGround(coverUrl, Modifier.fillMaxWidth().padding(vertical = 6.dp), content = content)
+            MenuGround(coverUrl, Modifier.fillMaxWidth().padding(vertical = 6.dp), pageFill = pageFill, content = content)
         }
     }
 }

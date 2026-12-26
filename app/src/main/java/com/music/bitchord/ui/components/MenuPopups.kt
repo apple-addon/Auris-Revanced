@@ -92,10 +92,17 @@ internal fun MenuGround(
     coverUrl: String?,
     modifier: Modifier = Modifier,
     onGlass: Boolean = true,
+    /** The page's own menu, without glass: a shade of the page, as the bars have it, and no cover. */
+    pageFill: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    if (coverUrl == null || (onGlass && heldMenuUsesGlass(reduceDynamicBlur))) {
+    val glass = onGlass && heldMenuUsesGlass(reduceDynamicBlur)
+    if (!glass && pageFill != null) {
+        Column(Modifier.background(com.music.bitchord.ui.theme.AppleCollectionScheme.barSurface(pageFill)).then(modifier), content = content)
+        return
+    }
+    if (coverUrl == null || glass) {
         Column(modifier, content = content)
         return
     }

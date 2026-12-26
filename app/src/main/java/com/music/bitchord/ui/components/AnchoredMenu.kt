@@ -65,8 +65,9 @@ internal object AnchoredMenu {
     fun Host() {
         val menu = open ?: return
         val close = { open = null }
-        com.music.bitchord.ui.components.PageShadedMenu { GlassActionMenu(
+        com.music.bitchord.ui.components.PageShadedMenu(ofPage = true) { GlassActionMenu(
             anchor = menu.anchor,
+            pageFill = PagePalettes.underMenus,
             onDismiss = close,
             menuWidth = 250.dp,
             overPage = true,
