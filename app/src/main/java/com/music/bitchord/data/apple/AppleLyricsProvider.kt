@@ -54,7 +54,7 @@ object AppleLyricsProvider {
             first.getOrNull()
         } ?: return null
         if (response.ttml.isBlank()) return null
-        return TtmlLyrics.parse(response.ttml).takeIf { it.isNotEmpty() }
+        return TtmlLyrics.parse(response.ttml, untimedToo = true).takeIf { it.isNotEmpty() }
     }
 }
 

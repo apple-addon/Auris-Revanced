@@ -1,5 +1,7 @@
 package com.music.bitchord.data.presence
 
+import kotlinx.coroutines.withTimeoutOrNull
+import android.os.PowerManager
 import android.content.Context
 import android.os.SystemClock
 import com.music.bitchord.BuildConfig
@@ -50,6 +52,9 @@ object PlaybackPresence {
     /** The server counts the position on by itself, so this only confirms it. */
     private const val ROUTINE_MS = 120_000L
     private const val ART_PX = 300
+
+    /** Long enough for the settling, one call and its first repeats. */
+    private const val AWAKE_MS = 20_000L
     private val JSON = "application/json".toMediaType()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -57,6 +62,18 @@ object PlaybackPresence {
     private val ledger = PlayLedger { UUID.randomUUID().toString() }
     private var appContext: Context? = null
     private var lastAskedAt = 0L
+
+    /** Ends the settling early: a stop is final, and the app may be gone a moment later. */
+    private val hurry = Channel<Unit>(Channel.CONFLATED)
+
+    /** Reports in a row that did not get through. */
+    @Volatile private var failures = 0
+
+    /**
+     * Held from a pause until its report is out. With the screen off the phone sleeps as soon as the
+     * music stops, before the report had settled, and the server showed the song as playing.
+     */
+    private var awake: PowerManager.WakeLock? = null
 
     /** Once the server has been told something, it also has to be told it ended. */
     @Volatile private var announced = false
@@ -66,15 +83,35 @@ object PlaybackPresence {
         if (appContext != null) return
         val app = context.applicationContext
         appContext = app
+        awake = runCatching {
+            (app.getSystemService(Context.POWER_SERVICE) as PowerManager)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "appix:presence").apply { setReferenceCounted(false) }
+        }.getOrNull()
         scope.launch {
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             prefs.getString(KEY_WAITING, null)?.let { saved ->
                 synchronized(ledger) { ledger.restore(saved) }
             }
             for (ignored in wake) {
-                delay(SETTLE_MS)
-                runCatching { send(app) }
+                withTimeoutOrNull(SETTLE_MS) { hurry.receive() }
+                val through = runCatching { send(app) }.getOrDefault(false)
+                runCatching { awake?.let { if (it.isHeld) it.release() } }
+                if (through) failures = 0 else tryAgain()
             }
+        }
+    }
+
+    /**
+     * A report lost to a dead line used to be lost for good: after a pause nothing else is sent, so
+     * the server went on showing the song as playing.
+     */
+    private fun tryAgain() {
+        val wait = presenceRetryMs(failures++) ?: return
+        val attempt = failures
+        scope.launch {
+            delay(wait)
+            // A newer report has been through, or is on its way with the newest state.
+            if (failures == attempt) wake.trySend(Unit)
         }
     }
 
@@ -118,21 +155,27 @@ object PlaybackPresence {
                 wall = System.currentTimeMillis(),
             )
         }
-        if (news || !routine || now - lastAskedAt >= ROUTINE_MS) ask(now)
+        if (news || !routine || now - lastAskedAt >= ROUTINE_MS) ask(now, stayAwake = !playing)
     }
 
     /** The player is gone, or what it plays is not for us. */
     fun stopped() {
         val now = SystemClock.elapsedRealtime()
-        if (synchronized(ledger) { ledger.stop(now) }) ask(now)
+        if (synchronized(ledger) { ledger.stop(now) }) {
+            ask(now, stayAwake = true)
+            hurry.trySend(Unit)
+        }
     }
 
-    private fun ask(now: Long) {
+    private fun ask(now: Long, stayAwake: Boolean) {
         lastAskedAt = now
+        failures = 0
+        if (stayAwake) runCatching { awake?.acquire(AWAKE_MS) }
         wake.trySend(Unit)
     }
 
-    private fun send(app: Context) {
+    /** True when there is nothing left to tell. */
+    private fun send(app: Context): Boolean {
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val session = AppAuth.session.value
         val token = session?.sessionToken.orEmpty()
@@ -140,7 +183,7 @@ object PlaybackPresence {
             synchronized(ledger) { ledger.clear() }
             announced = false
             prefs.edit().remove(KEY_WAITING).remove(KEY_OWNER).apply()
-            return
+            return true
         }
         // One person's plays never go out under another's name.
         val owner = session.provider + ":" + session.subject
@@ -153,18 +196,21 @@ object PlaybackPresence {
         var more = true
         while (more) {
             val body = synchronized(ledger) {
-                if (!ledger.hasPlay && ledger.finishedCount == 0 && !announced) return
+                if (!ledger.hasPlay && ledger.finishedCount == 0 && !announced) return true
                 ledger.report(SystemClock.elapsedRealtime(), System.currentTimeMillis())
             }
             val count = body.getJSONArray("done").length()
-            val sent = !AppSettings.offlineMode.value && post(token, device(app), body)
+            // Offline mode is a choice, not a fault: what was played is sent when it ends.
+            val offline = AppSettings.offlineMode.value
+            val sent = !offline && post(token, device(app), body)
             synchronized(ledger) {
                 if (sent) ledger.delivered(count)
                 more = sent && count > 0 && ledger.finishedCount > 0
                 prefs.edit().putString(KEY_WAITING, ledger.save()).apply()
             }
-            if (sent) announced = body.optString("state") != "stopped"
+            if (sent) announced = body.optString("state") != "stopped" else return offline
         }
+        return true
     }
 
     private fun post(token: String, device: String, body: org.json.JSONObject): Boolean = runCatching {
@@ -191,6 +237,12 @@ object PlaybackPresence {
 
     /** A file on the phone is keyed by its own address. */
     private fun isOwnFile(song: Song): Boolean = "://" in song.videoId || song.videoId.startsWith("/")
+}
+
+/** How long to wait before a lost report is sent again; null after about an hour. */
+internal fun presenceRetryMs(failures: Int): Long? = when {
+    failures > 15 -> null
+    else -> longArrayOf(3_000L, 10_000L, 30_000L, 60_000L, 120_000L, 300_000L).let { it[minOf(failures, it.size - 1)] }
 }
 
 /** Apple songs by their catalogue number, as the server knows them already. */

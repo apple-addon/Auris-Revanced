@@ -15,7 +15,8 @@ import kotlin.math.sin
 
 /**
  * Debug builds only: logs how loud each octave is in the PCM Android accepted
- * for the speaker, twice a second. Levels only; no sound is kept.
+ * for the speaker, twice a second. Levels only; no sound is kept, unless the
+ * audio lab asks for a stretch of it to compare with its own test file.
  */
 @OptIn(UnstableApi::class)
 internal class OutputMeter(
@@ -23,6 +24,7 @@ internal class OutputMeter(
     private val encoding: Int,
     private val channels: Int,
     private val rate: Int,
+    private val delegateName: String = output.javaClass.simpleName,
 ) : ForwardingAudioOutput(output) {
     private val b0 = DoubleArray(CENTRES.size)
     private val a1 = DoubleArray(CENTRES.size)
@@ -48,6 +50,15 @@ internal class OutputMeter(
         val view = buffer.duplicate().order(ByteOrder.nativeOrder())
         val from = buffer.position()
         val done = super.write(buffer, encodedAccessUnitCount, presentationTimeUs)
+        capture?.let { c ->
+            val n = minOf(buffer.position() - from, c.room.remaining())
+            if (n > 0 && c.encoding.let { it == 0 || it == encoding }) {
+                c.encoding = encoding
+                c.rate = rate
+                c.output = delegateName
+                c.room.put(view.duplicate().apply { position(from); limit(from + n) })
+            }
+        }
         val bytes = if (encoding == C.ENCODING_PCM_FLOAT) 4 else if (encoding == C.ENCODING_PCM_16BIT) 2 else return done
         var at = from
         while (at + bytes * channels <= buffer.position()) {
@@ -81,7 +92,16 @@ internal class OutputMeter(
 
     private fun db(p: Double) = 10 * log10(p + 1e-12)
 
-    private companion object {
-        val CENTRES = doubleArrayOf(62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
+    /** A stretch of what the output accepted, for the audio lab. */
+    class Capture(bytes: Int) {
+        val room: ByteBuffer = ByteBuffer.allocate(bytes)
+        @Volatile var encoding = 0
+        @Volatile var rate = 0
+        @Volatile var output = ""
+    }
+
+    companion object {
+        @Volatile var capture: Capture? = null
+        private val CENTRES = doubleArrayOf(62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
     }
 }

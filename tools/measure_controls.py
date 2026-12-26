@@ -158,6 +158,8 @@ class Bench:
     def expect(s, name, bands=(), gain=0.0, post=None, limit=-55.0, src="noise", right=None, wire=24, **settings):
         """Queue one case; flush() lets the phone run them all, then compares."""
         if name in s.skip: return
+        # Android's own output gets its volume after this point, and the DAC page is not its page.
+        if getattr(s, "mixer", False) and re.search(r"^Volume |DAC page|^USB ", name): s.pending = {}; return
         s.queue.append((name, dict(bands=bands, gain=gain, post=post, limit=limit, src=src, right=right, wire=wire), {**s.pending, **s.basis(**settings)})); s.pending = {}
 
     def fetch(s):
@@ -384,6 +386,7 @@ def tf(x, y, rate):
 
 def g_rate(b):
     def run(name, src, sr, want, cutoff=None, **k):
+        if getattr(b, "mixer", False) and "DAC page" in name: return
         b.cur = None; b.base(); b.lab.set(**k); b.play(src); y, w, rate, _ = b.grab()
         x = up(b.f[src], sr, rate) if rate != sr else b.f[src]; f, m, ph, nz = tf(x, y, rate); top = min(sr, rate) / 2
         band = (f > 40) & (f < min(18000, top * .85)); err = np.abs(m[band]).max(); im = 0.
@@ -530,7 +533,9 @@ def g_matrix(b):
 GROUPS = dict(matrix=g_matrix, eq=g_eq, knobs=g_knobs, character=g_character, combo=g_combo, limiter=g_limiter, reverb=g_reverb, rate=g_rate, dither=g_dither, dsd=g_dsd, fades=g_fades, dac=g_dac)
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("--serial", required=True); ap.add_argument("--group", default=",".join(GROUPS)); ap.add_argument("--skip", help="log of an earlier run: leave out what passed there"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--serial", required=True); ap.add_argument("--group", default=",".join(GROUPS)); ap.add_argument("--skip", help="log of an earlier run: leave out what passed there")
+    ap.add_argument("--mixer", action="store_true", help="no USB DAC: measure the sound before Android's own output (Bluetooth, speaker, cable)")
+    ap.add_argument("--driver", default=None, help="with --mixer: AUDIO_TRACK, AAUDIO, HI_RES or OPENSL_ES"); a = ap.parse_args()
     signal.signal(signal.SIGTERM, signal.default_int_handler); signal.signal(signal.SIGINT, signal.default_int_handler)  # a stop still puts the settings back
     lab = SteadyLab(a.serial); work = tempfile.mkdtemp(prefix="appix_measure_"); files = make_files(work); lab.adb("shell", "mkdir", "-p", REMOTE_IN)
     have = lab.adb("shell", "ls", REMOTE_IN).stdout.decode()
@@ -541,11 +546,13 @@ if __name__ == "__main__":
     open(f"{work}/settings.txt", "wb").write(lab.adb("exec-out", "run-as", PACKAGE, "cat", "files/lab/settings.txt").stdout)
     b = Bench(lab, files)
     if a.skip: b.skip = {l[5:].split(":")[0] for l in open(a.skip) if l.startswith("PASS")}
+    b.mixer = a.mixer
+    if a.driver: lab.set(outputDriver=a.driver)
     b.base(); b.play("noise")
-    for _ in range(4):
+    for _ in range(0 if a.mixer else 4):
         if (lab.send("status").get("usb") or {}).get("active"): break
         b.play("noise"); time.sleep(1)
-    if not (lab.send("status").get("usb") or {}).get("active"):
+    if not a.mixer and not (lab.send("status").get("usb") or {}).get("active"):
         lab.set(stateRestore=True, eqRestore=True, engine=before["engine"], playerVolume=before["playerVolume"]); lab.send("restoreQueue")
         print(json.dumps(lab.send("status"))[:1500])
         sys.exit("The app is not driving the DAC (permission, or unplugged)")
@@ -555,5 +562,6 @@ if __name__ == "__main__":
             try: GROUPS[g](b); b.flush()
             except Exception: traceback.print_exc(limit=3); b.row(f"group {g}", False, "stopped early")
     finally:
+        if a.driver: lab.set(outputDriver=before["outputDriver"])
         lab.send("pause"); lab.set(stateRestore=True, eqRestore=True); lab.set(engine=before["engine"], playerVolume=before["playerVolume"], dsdOutputMode=before["dsdOutputMode"]); print("restored", lab.send("restoreQueue"))
     print(f"{sum(o for _, o, _ in b.res)}/{len(b.res)} passed")

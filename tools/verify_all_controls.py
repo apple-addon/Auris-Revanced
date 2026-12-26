@@ -117,6 +117,9 @@ def main() -> int:
     ap.add_argument("--files", default=None, help="directory with the generated test files")
     ap.add_argument("--only", choices=("all", "mid"), default="all",
                     help="mid: only the mid-song EQ on/off cases and the next song")
+    ap.add_argument("--mixer", action="store_true",
+                    help="no USB DAC: read the sound before Android's own output (Bluetooth, speaker, cable)")
+    ap.add_argument("--driver", default=None, help="with --mixer: AUDIO_TRACK, AAUDIO, HI_RES or OPENSL_ES")
     args = ap.parse_args()
     lab = Lab(args.serial)
     work = args.files or tempfile.mkdtemp(prefix="auris_lab_")
@@ -131,6 +134,8 @@ def main() -> int:
     before = lab.send("status")
     queue = lab.send("saveQueue")
     lab.set(eqSnapshot=True)
+    if args.driver:
+        lab.set(outputDriver=args.driver)
     print("saved:", json.dumps({k: before.get(k) for k in
           ("engine", "playerVolume", "rs.type", "rs.dither", "adv.usbSoftwareVolumeEnabled", "eq")}), queue)
 
@@ -178,7 +183,7 @@ def main() -> int:
             else:
                 ok = off is None
                 detail += ", sound changed" if ok else ", sound NOT changed"
-            ok = ok and wire == want
+            ok = ok and (wire == want or args.mixer)
             results.append((label, bool(ok), detail))
             print(("PASS " if ok else "FAIL ") + label + ": " + detail + f" (t={time.time() - t0:.1f}s)", flush=True)
         lab.send("pause")
@@ -202,10 +207,10 @@ def main() -> int:
         shift = wire - src_bits
         expected = src << shift if shift >= 0 else src >> -shift
         off = align(expected, cap)
-        detail = f"file {src_bits}-bit {rate} Hz -> DAC {wire}-bit {rate_out} Hz"
+        detail = f"file {src_bits}-bit {rate} Hz -> {meta.get('output') or 'DAC'} {wire}-bit {rate_out} Hz"
         ok = True
         if expect == "exact":
-            ok = wire == src_bits and rate_out == rate and off is not None
+            ok = (wire == src_bits or args.mixer) and rate_out == rate and off is not None
             if ok:
                 # Everything from the probe to the end of the capture (or file).
                 i0 = len(cap) // 2
@@ -260,6 +265,8 @@ def main() -> int:
         mid_song()
         check("Next song after a mid-song switch starts at its own depth w16_44.wav", "w16_44", ".wav", "exact")
     finally:
+        if args.driver:
+            lab.set(outputDriver=before["outputDriver"])
         lab.set(eqRestore=True, engine=before["engine"], playerVolume=before["playerVolume"],
                 **{"rs.dither": before["rs.dither"],
                    "adv.usbSoftwareVolumeEnabled": before["adv.usbSoftwareVolumeEnabled"]})

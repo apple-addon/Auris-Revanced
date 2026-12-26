@@ -43,7 +43,8 @@ object TtmlLyrics {
      */
     private const val BACKGROUND_ROLE = "x-bg"
 
-    fun parse(ttml: String): List<LyricLine> = runCatching {
+    /** [untimedToo]: words without any times are lyrics as well. Only for Apple's own: from another source they could stand before timed ones. */
+    fun parse(ttml: String, untimedToo: Boolean = false): List<LyricLine> = runCatching {
         val factory = DocumentBuilderFactory.newInstance().apply {
             // The document declares four namespaces and we address attributes
             // by their qualified names (ttm:agent), so leave prefixes intact.
@@ -74,12 +75,32 @@ object TtmlLyrics {
             val line = lineFrom(paragraph) ?: continue
             sung += line to paragraph.qualified("ttm:agent").takeIf { it.isNotEmpty() }
         }
+        if (sung.isEmpty()) return@runCatching if (untimedToo) untimed(paragraphs) else emptyList()
         sung.sortBy { it.first.timeMs }
 
         val sides = lineAlignments(sung.map { it.second }, agentTypes(document))
         sung.mapIndexed { index, (line, _) -> line.copy(alignment = sides[index]) }
             .withInstrumentalGaps()
     }.getOrDefault(emptyList())
+
+    /**
+     * The words alone. Apple has only those for some songs (`itunes:timing="None"`, 175 of 2,657
+     * looked at) and shows them as a text that does not move; here they were dropped, and the
+     * song was said to have no lyrics. A blank line stands between the verses.
+     */
+    private fun untimed(paragraphs: org.w3c.dom.NodeList): List<LyricLine> {
+        val out = ArrayList<LyricLine>(paragraphs.length + 8)
+        var verse: org.w3c.dom.Node? = null
+        for (i in 0 until paragraphs.length) {
+            val paragraph = paragraphs.item(i) as? Element ?: continue
+            val text = paragraph.textContent?.trim().orEmpty()
+            if (text.isEmpty()) continue
+            if (out.isNotEmpty() && paragraph.parentNode !== verse) out += LyricLine(0L, "")
+            verse = paragraph.parentNode
+            out += LyricLine(0L, text)
+        }
+        return out
+    }
 
     /** One optional parser feature, set if this parser has it. */
     private fun DocumentBuilderFactory.harden(feature: String, value: Boolean = true) {

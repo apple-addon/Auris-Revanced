@@ -257,7 +257,7 @@ class AurisAudioOutputProvider(
                         }
                     })
                     publishNativeTelemetry(output.telemetry())
-                    return output
+                    return output.followed(outputConfig)
                 } catch (error: Exception) {
                     val detail = "INIT FAILED: ${driver.label}: ${error.message ?: error.javaClass.simpleName}"
                     markNativeFailure(driver, outputConfig, detail)

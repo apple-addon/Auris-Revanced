@@ -46,7 +46,8 @@ import java.io.File
  * cmd=capture --el bytes N --el waitMs T --es tag NAME
  *            Copies the next N bytes sent to the DAC (after conversion and
  *            DoP/raw packing) to files/lab/cap_NAME.bin plus a .json of the
- *            session state at capture time.
+ *            session state at capture time. Without a live USB stream: the
+ *            next N bytes for Android's own output, whichever driver it is.
  * Every reply is a single logcat line tagged AUDIO_LAB.
  */
 class AudioLabReceiver : BroadcastReceiver() {
@@ -65,8 +66,12 @@ class AudioLabReceiver : BroadcastReceiver() {
                         ExclusiveUsbOutput.debugArmCapture = intent.getLongExtra("bytes", 1L shl 20)
                         reply("arm", JSONObject().put("armed", ExclusiveUsbOutput.debugArmCapture))
                     }
-                    "startcap" -> reply("startcap", JSONObject().put("ok",
-                        ExclusiveUsbOutput.debugInstance?.debugStartCapture(intent.getLongExtra("bytes", 1L shl 20)) ?: false))
+                    "startcap" -> {
+                        val bytes = intent.getLongExtra("bytes", 1L shl 20)
+                        val usb = ExclusiveUsbOutput.debugInstance?.debugStartCapture(bytes) ?: false
+                        if (!usb) mixerStart(bytes)
+                        reply("startcap", JSONObject().put("ok", true).put("mixer", !usb))
+                    }
                     "take" -> reply("take", take(app, intent))
                     "knob" -> {
                         val db = intent.getStringExtra("db")?.toDoubleOrNull() ?: 0.0
@@ -458,11 +463,15 @@ class AudioLabReceiver : BroadcastReceiver() {
     }
 
     private fun capture(app: Context, intent: Intent): JSONObject {
-        val usb = ExclusiveUsbOutput.debugInstance ?: return JSONObject().put("error", "no USB output")
+        val usb = ExclusiveUsbOutput.debugInstance
         val bytes = intent.getLongExtra("bytes", 1L shl 20)
         val waitMs = intent.getLongExtra("waitMs", 3_000L)
         val tag = intent.getStringExtra("tag") ?: "cap"
-        if (!usb.debugStartCapture(bytes)) return JSONObject().put("error", "no live USB stream")
+        if (usb == null || !usb.debugStartCapture(bytes)) {
+            mixerStart(bytes)
+            Thread.sleep(waitMs)
+            return mixerTake(app, intent, tag)
+        }
         val before = usb.debugStatus()
         Thread.sleep(waitMs)
         val data = usb.debugTakeCapture()
@@ -475,9 +484,39 @@ class AudioLabReceiver : BroadcastReceiver() {
         return meta.put("file", File(dir, "cap_$tag.bin").absolutePath)
     }
 
+    /**
+     * Without an exclusive USB stream the sound is read just before Android's own output, whichever
+     * driver carries it: speaker, cable, Bluetooth. Written as packed 24-bit PCM like the DAC's bytes,
+     * so the same tools check both; float carries 24 bits exactly.
+     */
+    private fun mixerStart(bytes: Long) {
+        OutputMeter.capture = OutputMeter.Capture((bytes * 4 / 3).toInt().coerceAtLeast(1 shl 16))
+    }
+
+    private fun mixerTake(app: Context, intent: Intent, tag: String): JSONObject {
+        val c = OutputMeter.capture ?: return JSONObject().put("error", "nothing was being captured")
+        OutputMeter.capture = null
+        val raw = java.nio.ByteBuffer.wrap(c.room.array(), 0, c.room.position()).order(java.nio.ByteOrder.nativeOrder())
+        val float = c.encoding == androidx.media3.common.C.ENCODING_PCM_FLOAT
+        val data = if (!float) c.room.array().copyOf(c.room.position()) else ByteArray(raw.remaining() / 4 * 3).also { out ->
+            for (i in 0 until out.size / 3) {
+                val v = Math.round(raw.getFloat(i * 4).toDouble() * 8_388_608.0).coerceIn(-8_388_608L, 8_388_607L).toInt()
+                out[i * 3] = v.toByte(); out[i * 3 + 1] = (v shr 8).toByte(); out[i * 3 + 2] = (v shr 16).toByte()
+            }
+        }
+        val dir = File(app.filesDir, "lab").apply { mkdirs() }
+        File(dir, "cap_$tag.bin").writeBytes(data)
+        val meta = JSONObject().put("mixer", true).put("output", c.output).put("encoding", c.encoding)
+            .put("wireBits", if (float) 24 else 16).put("rateHz", c.rate).put("capturedBytes", data.size)
+        if (intent.getBooleanExtra("withStatus", false)) meta.put("page", status(app, Handler(Looper.getMainLooper())))
+        File(dir, "cap_$tag.json").writeText(meta.toString())
+        return meta.put("file", File(dir, "cap_$tag.bin").absolutePath)
+    }
+
     private fun take(app: Context, intent: Intent): JSONObject {
-        val usb = ExclusiveUsbOutput.debugInstance ?: return JSONObject().put("error", "no USB output")
         val tag = intent.getStringExtra("tag") ?: "take"
+        if (OutputMeter.capture != null) return mixerTake(app, intent, tag)
+        val usb = ExclusiveUsbOutput.debugInstance ?: return JSONObject().put("error", "no USB output")
         ExclusiveUsbOutput.debugArmCapture = 0L
         val data = usb.debugTakeCapture()
         val dir = File(app.filesDir, "lab").apply { mkdirs() }
