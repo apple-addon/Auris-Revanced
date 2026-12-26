@@ -2338,6 +2338,7 @@ class PlaybackService : MediaLibraryService() {
         crossfade,
         onUserIntent = { partySync?.onLocalIntent() },
         onPressedPlay = ::turnPressed,
+        stoppedByOthers = { com.music.bitchord.data.account.Turn.isStopped },
         onRemote = { reportTurn() },
         deferPlayToParty = { partySync?.shouldDeferPlay() == true },
         lockedTransport = { playing -> partySync?.onLockedTransport(playing) == true },
@@ -10610,6 +10611,8 @@ class PlaybackService : MediaLibraryService() {
         private val lockedTransport: (Boolean) -> Boolean,
         /** Somebody pressed play, in the app, on the notification, the headphones, the watch or the car. */
         private val onPressedPlay: (MediaItem?) -> Unit,
+        /** Quiet because of the account's other devices, not by a press of pause here. */
+        private val stoppedByOthers: () -> Boolean,
         /** The receiver began or stopped to play. */
         private val onRemote: () -> Unit,
         /** What plays on a Cast receiver, whose clock this reports while it is the speaker. */
@@ -10867,11 +10870,22 @@ class PlaybackService : MediaLibraryService() {
         private fun locked(): Boolean = ListenTogether.state.value.controlsLocked
 
         /**
+         * Stopped from another device, or refused beside three that play, next and back want to hear
+         * the other song (the owner's words, 2026-12-26: "that user can play next song … it should show
+         * the same prompt"). So they play, and the server's answer brings the question. A phone somebody
+         * paused stays paused.
+         */
+        private fun playAfterSkip() {
+            if (!getPlayWhenReady() && stoppedByOthers()) play()
+        }
+
+        /**
          * Next, back and a tapped row are a person's press like play itself (Apple's USER_TAP_SKIP and
          * USER_TAP_ITEM); the next song by itself is none. While paused nobody listens to the skip.
          */
         private fun skipPressed(index: Int) {
             if (!getPlayWhenReady()) return
+            // Told before the skip: the song that comes is asked for at once.
             onPressedPlay(if (index in 0 until wrappedPlayer.mediaItemCount) wrappedPlayer.getMediaItemAt(index) else wrappedPlayer.currentMediaItem)
         }
 
@@ -10980,13 +10994,17 @@ class PlaybackService : MediaLibraryService() {
         override fun seekToPrevious() {
             if (locked()) return
             skipPressed(wrappedPlayer.previousMediaItemIndex)
-            onUserIntent()
-            if (cast.active) {
-                castPrevious()
-                return
+            try {
+                onUserIntent()
+                if (cast.active) {
+                    castPrevious()
+                    return
+                }
+                if (stepEpisode(-1)) return
+                super.seekToPrevious()
+            } finally {
+                playAfterSkip()
             }
-            if (stepEpisode(-1)) return
-            super.seekToPrevious()
         }
 
         /**
@@ -11129,7 +11147,16 @@ class PlaybackService : MediaLibraryService() {
 
         override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
             if (locked()) return
-            if (mediaItemIndex != wrappedPlayer.currentMediaItemIndex) skipPressed(mediaItemIndex)
+            if (mediaItemIndex == wrappedPlayer.currentMediaItemIndex) {
+                seekToRow(mediaItemIndex, positionMs)
+                return
+            }
+            skipPressed(mediaItemIndex)
+            seekToRow(mediaItemIndex, positionMs)
+            playAfterSkip()
+        }
+
+        private fun seekToRow(mediaItemIndex: Int, positionMs: Long) {
             onUserIntent()
             crossfade.onSkipRequested()
             if (mediaItemIndex !in 0 until wrappedPlayer.mediaItemCount) return
@@ -11187,30 +11214,42 @@ class PlaybackService : MediaLibraryService() {
         override fun seekToPreviousMediaItem() {
             if (locked()) return
             skipPressed(wrappedPlayer.previousMediaItemIndex)
-            onUserIntent()
-            crossfade.onSkipRequested()
-            if (cast.active) {
-                castPrevious()
-                return
+            try {
+                onUserIntent()
+                crossfade.onSkipRequested()
+                if (cast.active) {
+                    castPrevious()
+                    return
+                }
+                fades.manualChange(wrappedPlayer) { wrappedPlayer.seekToPrevious() }
+            } finally {
+                playAfterSkip()
             }
-            fades.manualChange(wrappedPlayer) { wrappedPlayer.seekToPrevious() }
         }
 
         override fun seekToNextMediaItem() {
             if (locked()) return
             skipPressed(wrappedPlayer.nextMediaItemIndex)
-            onUserIntent()
-            crossfade.onSkipRequested()
-            fades.manualChange(wrappedPlayer) { wrappedPlayer.seekToNextMediaItem() }
+            try {
+                onUserIntent()
+                crossfade.onSkipRequested()
+                fades.manualChange(wrappedPlayer) { wrappedPlayer.seekToNextMediaItem() }
+            } finally {
+                playAfterSkip()
+            }
         }
 
         override fun seekToNext() {
             if (locked()) return
             skipPressed(wrappedPlayer.nextMediaItemIndex)
-            onUserIntent()
-            if (!cast.active && stepEpisode(1)) return
-            crossfade.onSkipRequested()
-            fades.manualChange(wrappedPlayer) { wrappedPlayer.seekToNext() }
+            try {
+                onUserIntent()
+                if (!cast.active && stepEpisode(1)) return
+                crossfade.onSkipRequested()
+                fades.manualChange(wrappedPlayer) { wrappedPlayer.seekToNext() }
+            } finally {
+                playAfterSkip()
+            }
         }
     }
 

@@ -59,6 +59,9 @@ internal object Turn {
     val here: Boolean get() = keeper.here
     val last: TurnKeeper.Source get() = keeper.last
 
+    /** Quiet because others play, and nobody has pressed play here since. */
+    val isStopped: Boolean get() = keeper.isLost
+
     /** Whether this phone may stop others: not with a link alone. */
     val isKnown: Boolean get() = keeper.isKnown
 
