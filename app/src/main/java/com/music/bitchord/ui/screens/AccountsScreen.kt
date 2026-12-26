@@ -383,8 +383,9 @@ private fun GoogleAccountRows(
         title = account.name.ifBlank { primary?.name.orEmpty() }
             .ifBlank { account.email.ifBlank { stringResource(R.string.accounts) } },
         subtitle = listOf(stringResource(R.string.provider_youtube_name), account.email.ifBlank { primary?.handle.orEmpty() })
+            // A line each: beside the tick and Sign out they broke in the middle.
             .filter { it.isNotBlank() }
-            .joinToString(" · "),
+            .joinToString("\n"),
         onClick = { primary?.let { onSelect(it.profileId) } },
         trailing = {
             if (active) {

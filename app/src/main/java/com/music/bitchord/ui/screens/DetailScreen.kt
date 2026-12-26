@@ -30,6 +30,7 @@ import com.music.bitchord.ui.motion.rememberDrawerScroll
 import com.music.bitchord.ui.components.recordHeaderPicture
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.music.bitchord.data.apple.ESSENTIAL_ALBUMS_VIEW
 import com.music.bitchord.data.apple.LATEST_RELEASE_VIEW
 import com.music.bitchord.ui.theme.AppleCollectionScheme
 import androidx.compose.ui.graphics.toArgb
@@ -288,7 +289,7 @@ private val ARTIST_CONTENT_GUTTER: Dp get() = PAGE_GUTTER
 private val HEADER_DROP = 44.dp
 
 /** How far the artist name/logo and everything under it sit above the usual [HEADER_DROP]. */
-private val ARTIST_HEADER_LIFT = 64.dp
+private val ARTIST_HEADER_LIFT = 54.dp
 
 /** The artist action row: a large Play flanked by two smaller glass circles. */
 private val ARTIST_PLAY_BUTTON = 70.dp
@@ -1268,7 +1269,7 @@ fun DetailScreen(
                         onShuffle = { if (playableSongs.isNotEmpty()) onShuffle(playableSongs) },
                         subscription = page.subscription?.takeIf { onToggleSubscription != null },
                         onToggleSubscription = onToggleSubscription,
-                        bottomSpace = 22.dp,
+                        bottomSpace = if (appleArtist) 26.dp else 22.dp,
                         playColor = appleArt?.keyColor?.let { Color(it) },
                         // Apple's "i": who they are, in its own words.
                         about = page.description?.takeIf { appleArtist && it.isNotBlank() }?.let { page.title to it },
@@ -3339,7 +3340,7 @@ private fun AppleTopSongs(
             titleStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp),
             subtitleStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
             artSize = 48.dp,
-            rowVerticalPadding = 4.dp,
+            rowVerticalPadding = 4.75.dp,
             showDuration = false,
             artGap = 12.dp,
             artCorner = 5.dp,
@@ -3361,8 +3362,6 @@ private val InfoLetter: ImageVector by lazy {
 
 /** How many of them Apple shows under the name; the heading opens the rest. */
 private const val APPLE_TOP_SONGS = 5
-
-private const val ESSENTIAL_ALBUMS_VIEW = "featured-albums"
 
 /** "Essential Albums" as Apple has them: one under the other, each with what makes it one. */
 @Composable
@@ -4153,14 +4152,24 @@ private fun UberReleaseBackdrop(
             // not the whole page: see
             // epoxy_layout_collection_page_uber_header.
             motion?.let { clip ->
+                var held by remember(clip) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
                 CanvasArtworkPlayer(
                     canvas = clip,
-                    isPlaying = playing,
+                    isPlaying = playing && held == null,
+                    onHeldForMenu = { held = it },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
                         .aspectRatio(3f / 4f),
                 )
+                held?.let { frame ->
+                    androidx.compose.foundation.Image(
+                        bitmap = frame,
+                        contentDescription = null,
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().aspectRatio(3f / 4f),
+                    )
+                }
             }
             // No toolbar shade: Apple's page shows the editorial frame at full
             // brightness to the top edge (2026-12-13, user, Viral Pop side by

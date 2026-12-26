@@ -393,6 +393,12 @@ internal fun AndroidCanvasArtworkPlayer(
     pausedForTransition: Boolean = false,
     playbackSpeed: Float = 1f,
     maxVideoPx: Int? = null,
+    /**
+     * The frame on screen as a glass menu opens over the page, and null once it has gone. The glass cannot see
+     * a video: it showed the still underneath, and where that is another picture, another colour. The menu
+     * over the golden Today's Hits was teal (2026-12-26). The caller draws this over the clip.
+     */
+    onHeldForMenu: ((ImageBitmap?) -> Unit)? = null,
 ) {
     val context = LocalContext.current
 
@@ -487,6 +493,19 @@ internal fun AndroidCanvasArtworkPlayer(
                     }
                     .build()
             }
+    }
+
+    val menuOver = onHeldForMenu != null && com.music.bitchord.ui.MotionCovers.covered
+    LaunchedEffect(menuOver) {
+        val view = textureView
+        // Before the menu is drawn: it waits a few frames for just this.
+        onHeldForMenu?.invoke(
+            if (menuOver && rendered && view != null) {
+                view.captureAt(maxOf(view.width, view.height), clipAspect, contentMode, alignPortraitTop)?.asImageBitmap()
+            } else {
+                null
+            },
+        )
     }
 
     LaunchedEffect(playbackSpeed) {
@@ -1431,6 +1450,7 @@ internal fun AndroidCanvasVideo(spec: CanvasVideoSpec, modifier: Modifier) {
             pausedForTransition = spec.pausedForTransition,
             playbackSpeed = spec.playbackSpeed,
             maxVideoPx = spec.maxVideoPx,
+            onHeldForMenu = spec.onHeldForMenu,
         )
     }
 }

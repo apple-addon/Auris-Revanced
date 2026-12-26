@@ -1168,7 +1168,7 @@ internal fun AppleShelf.pageShelf(configId: String): HomeShelf? {
     return HomeShelf(
         title = title,
         subtitle = subtitle,
-        layout = layout.ifBlank { view.takeIf { it == LATEST_RELEASE_VIEW }.orEmpty() },
+        layout = layout.ifBlank { view.takeIf { it == LATEST_RELEASE_VIEW || it == ESSENTIAL_ALBUMS_VIEW }.orEmpty() },
         items = cards,
         roomId = roomId,
     )
@@ -1176,6 +1176,9 @@ internal fun AppleShelf.pageShelf(configId: String): HomeShelf? {
 
 /** Apple's newest release of an artist, which the page shows as a card of its own. */
 internal const val LATEST_RELEASE_VIEW = "latest-release"
+
+/** An artist's Essential Albums, which Apple lists with a line about each. */
+internal const val ESSENTIAL_ALBUMS_VIEW = "featured-albums"
 
 /**
  * Catalogue ids are the Adam ids Apple's uploaded-video endpoint accepts.

@@ -403,7 +403,8 @@ fun AppleRadioEditorialElement(
     // As on Home and New; Radio's groups used to sit right under each other.
     Column(Modifier.fillMaxWidth()) {
         AppleRadioEditorialElementBody(element, onItemClick, onLinkClick, onSeeAll, onItemLongPress)
-        Spacer(Modifier.height(AppleTokens.CarouselBottom))
+        // The six stations have no words under them: the next heading stands closer.
+        Spacer(Modifier.height(if (element.kind == "316") 9.dp else AppleTokens.CarouselBottom))
     }
 }
 
