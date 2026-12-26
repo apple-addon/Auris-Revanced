@@ -7520,7 +7520,7 @@ val appleWall = viewModel.appleGenres.collectAsStateWithLifecycle().value.map {
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun pageListState() = LazyListState(
-    cacheWindow = androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow(aheadFraction = 0.75f, behindFraction = 0.5f),
+    cacheWindow = androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow(aheadFraction = 1.5f, behindFraction = 0.5f),
 )
 
 /**
