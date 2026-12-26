@@ -56,7 +56,7 @@ internal fun AccountQuestions(hazeState: HazeState, onPlay: () -> Unit, onSuppor
             Turn.playInstead(TurnKeeper.Instead.Device(device.id))
             goOn()
         }
-        quiet is TurnQuestion.Elsewhere -> ElsewhereAlert(hazeState) {
+        quiet is TurnQuestion.Elsewhere -> ElsewhereAlert(hazeState, maySwitch = Turn.isKnown) {
             Turn.playInstead(TurnKeeper.Instead.OtherPlace)
             goOn()
         }
@@ -187,15 +187,17 @@ internal fun StoppedForAlert(hazeState: HazeState, why: TurnQuestion) = Question
 
 /** The account plays on another network, where nothing may play beside this. [onSwitch] stops it there and goes on here. */
 @Composable
-internal fun ElsewhereAlert(hazeState: HazeState, onSwitch: () -> Unit) = Question(
+internal fun ElsewhereAlert(hazeState: HazeState, maySwitch: Boolean = true, onSwitch: () -> Unit) = Question(
     hazeState = hazeState,
     title = uiText("Another device is playing"),
     body = "",
     onDismiss = Turn::putAway,
-    actions = listOf(
-        Choice(uiText("Switch"), onClick = onSwitch),
-        Choice(uiText("Not now"), onClick = Turn::putAway),
-    ),
+    // With a link alone, signed in to another account, the server lets nobody be stopped from here.
+    actions = if (maySwitch) {
+        listOf(Choice(uiText("Switch"), onClick = onSwitch), Choice(uiText("Not now"), onClick = Turn::putAway))
+    } else {
+        listOf(Choice(uiText("OK"), onClick = Turn::putAway))
+    },
 )
 
 @Composable

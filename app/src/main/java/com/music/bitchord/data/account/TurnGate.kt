@@ -34,7 +34,7 @@ internal class TurnGate(private val turn: TurnKeeper) : Interceptor {
             response.close()
             when {
                 !here -> hold(chain)
-                !turn.claimedBlocking() -> turn.refused(why)
+                !turn.claimedBlocking() -> turn.refused(why, sure = true)
             }
         }
     }

@@ -8543,8 +8543,10 @@ class PlaybackService : MediaLibraryService() {
             ?: StreamChoice.of(id)?.sourceConfigId
             ?: uri?.takeIf { it.authority == "source" }?.getQueryParameter("s")
             ?: return null
-        return SourceRegistry.config(source)?.baseUrl
-            ?.takeIf(com.music.bitchord.data.apple.AppleManifestLocator::isOwnHost)
+        // A song from a source that was removed since plays through the one that is there now; its press
+        // was told to nobody (2026-12-26).
+        val link = SourceRegistry.config(source)?.baseUrl ?: com.music.bitchord.data.apple.AppleManifestLocator.ownBase()
+        return link?.takeIf(com.music.bitchord.data.apple.AppleManifestLocator::isOwnHost)
     }
 
     /** Quiet wherever the music plays, on the phone or on a receiver. */

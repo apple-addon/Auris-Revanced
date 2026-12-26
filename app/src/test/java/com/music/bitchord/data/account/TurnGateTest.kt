@@ -189,7 +189,8 @@ class TurnGateTest {
         assertEquals("switched away from", Answer.Theirs(TurnQuestion.Moved), TurnAnswers.answer(200, """{"mine":false,"by":"POCO","code":"other_place"}"""))
         assertNull(TurnAnswers.question("""{"account":true,"error":"Your plan has ended"}"""))
         assertEquals("a pasted link gets no list", TurnQuestion.Full(emptyList()), TurnAnswers.question("""{"code":"three_playing"}"""))
-        assertEquals("and no word on a press", Taken.Failed, TurnAnswers.taken(403, """{"detail":"no"}"""))
+        assertEquals("and no word on a press", Taken.Stranger, TurnAnswers.taken(403, """{"error":"only for a signed-in phone"}"""))
+        assertEquals(Answer.Stranger, TurnAnswers.answer(403, """{"error":"only for a signed-in phone"}"""))
         assertNull(TurnAnswers.question("<html>"))
 
         assertEquals(Answer.Mine, TurnAnswers.answer(200, """{"mine":true}"""))

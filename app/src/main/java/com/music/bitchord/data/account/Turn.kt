@@ -59,6 +59,9 @@ internal object Turn {
     val here: Boolean get() = keeper.here
     val last: TurnKeeper.Source get() = keeper.last
 
+    /** Whether this phone may stop others: not with a link alone. */
+    val isKnown: Boolean get() = keeper.isKnown
+
     /** [client] for the player: what it asks for sound follows the turn. */
     fun over(client: OkHttpClient): OkHttpClient =
         client.newBuilder().apply { interceptors().add(0, TurnGate(keeper)) }.build()

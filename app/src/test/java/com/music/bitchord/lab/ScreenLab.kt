@@ -281,6 +281,7 @@ class ScreenLab {
         "ask_three_nolist" to { com.music.bitchord.ui.components.ThreePlayingAlert(remember { dev.chrisbanes.haze.HazeState() }, emptyList()) {} },
         "ask_over" to { com.music.bitchord.ui.components.StoppedForAlert(remember { dev.chrisbanes.haze.HazeState() }, com.music.bitchord.data.account.TurnQuestion.Over("Galaxy S24 FE")) },
         "ask_place" to { com.music.bitchord.ui.components.ElsewhereAlert(remember { dev.chrisbanes.haze.HazeState() }) {} },
+        "ask_place_link" to { com.music.bitchord.ui.components.ElsewhereAlert(remember { dev.chrisbanes.haze.HazeState() }, maySwitch = false) {} },
         "ask_moved" to { com.music.bitchord.ui.components.StoppedForAlert(remember { dev.chrisbanes.haze.HazeState() }, com.music.bitchord.data.account.TurnQuestion.Moved) },
         "ask_devices" to { com.music.bitchord.ui.components.TooManyDevicesAlert(remember { dev.chrisbanes.haze.HazeState() }, devices) },
         "ask_stopped" to { com.music.bitchord.ui.components.StoppedAlert(remember { dev.chrisbanes.haze.HazeState() }) {} },

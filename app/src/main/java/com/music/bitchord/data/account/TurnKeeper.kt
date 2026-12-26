@@ -64,6 +64,8 @@ internal class TurnKeeper(
     sealed interface Answer {
         data object Mine : Answer
         data class Theirs(val why: TurnQuestion) : Answer
+        /** The server does not know this phone: it has a link, but is signed in to another account or to none. */
+        data object Stranger : Answer
         data object Failed : Answer
     }
 
@@ -76,6 +78,8 @@ internal class TurnKeeper(
     sealed interface Taken {
         data object Done : Taken
         data class Refused(val why: TurnQuestion) : Taken
+        /** See [Answer.Stranger]. */
+        data object Stranger : Taken
         /** Not again before [seconds] have gone. */
         data class Wait(val seconds: Int) : Taken
         data object Failed : Taken
@@ -93,6 +97,14 @@ internal class TurnKeeper(
     /** Stopped or refused, and nobody has pressed play here since. */
     @Volatile
     var isLost = false
+        private set
+
+    /**
+     * The server takes this phone's word: it may stop others and play in their place. A phone that only
+     * has the link is counted by what it fetches, and is told no more than yes or no.
+     */
+    @Volatile
+    var isKnown = true
         private set
 
     /** What sounded here last, and goes on with [Source] when the listener switches back. */
@@ -133,8 +145,16 @@ internal class TurnKeeper(
     private suspend fun claimIt(instead: Instead?): Boolean {
         repeat(CLAIM_TRIES) { round ->
             when (val taken = take(instead)) {
-                Taken.Done -> return true
+                Taken.Done -> {
+                    isKnown = true
+                    return true
+                }
+                Taken.Stranger -> {
+                    isKnown = false
+                    return false
+                }
                 is Taken.Refused -> {
+                    isKnown = true
                     // Another one was chosen meanwhile: this answer is about the press before.
                     currentCoroutineContext().ensureActive()
                     // Pressed for, so it is asked about even if the player had not begun yet.
@@ -170,7 +190,7 @@ internal class TurnKeeper(
         // What waits for somebody to listen need not wait for the next look.
         if (playing.add(source)) lock.notifyAll()
         last = source
-        if (watch?.isActive != true) watch = scope.launch { keepAsking() }
+        if (watch?.isActive != true && isKnown) watch = scope.launch { keepAsking() }
     }
 
     /** Another way to the internet: the question under way hangs on the old one. */
@@ -200,6 +220,10 @@ internal class TurnKeeper(
                     val took = now() - began
                     if (took < SOON_MS) delay(CALM_MS - took)
                 }
+                Answer.Stranger -> {
+                    isKnown = false
+                    return
+                }
                 Answer.Failed -> {
                     delay((FAILED_MS shl failures).coerceAtMost(CALM_MS))
                     if (failures < 4) failures++
@@ -208,10 +232,13 @@ internal class TurnKeeper(
         }
     }
 
-    /** The server refused a song that is to be heard now, for this reason. */
-    fun refused(why: TurnQuestion) {
+    /**
+     * The server refused a song that is to be heard now, for this reason. [sure]: the last press is
+     * through and has not helped, so this is no refusal from before it.
+     */
+    fun refused(why: TurnQuestion, sure: Boolean = false) {
         val settling = synchronized(lock) { claim?.isActive == true || now() - pressedAt < SETTLING_MS }
-        if (!settling) lose(why)
+        if (sure || !settling) lose(why)
     }
 
     private fun lose(why: TurnQuestion, always: Boolean = false) {

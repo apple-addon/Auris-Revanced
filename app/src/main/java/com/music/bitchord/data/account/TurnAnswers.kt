@@ -11,6 +11,7 @@ internal object TurnAnswers {
     /** "May this device go on?" */
     fun answer(code: Int, body: String): Answer {
         if (code == 402) return question(body)?.let(Answer::Theirs) ?: Answer.Failed
+        if (code == 403) return Answer.Stranger
         if (code != 200) return Answer.Failed
         val said = parsed(body) ?: return Answer.Mine
         if (said.optBoolean("mine", true)) return Answer.Mine
@@ -28,6 +29,7 @@ internal object TurnAnswers {
         // 409: the one to be stopped had stopped by itself, and somebody else is there now.
         409 -> playing(body)?.let { Taken.Refused(TurnQuestion.Full(it, again = true)) } ?: Taken.Failed
         402 -> question(body)?.let(Taken::Refused) ?: Taken.Failed
+        403 -> Taken.Stranger
         else -> Taken.Failed
     }
 

@@ -222,6 +222,25 @@ class TurnKeeperTest {
     }
 
     @Test
+    fun `a phone with the link alone is not asked again and again, and a refusal counts at once`() = runTest {
+        var asks = 0; var presses = 0; var stopped = 0
+        val turn = TurnKeeper(
+            scope = backgroundScope,
+            ask = { asks++; delay(50); Answer.Stranger },
+            take = { presses++; delay(50); Taken.Stranger },
+            stop = { _, _ -> stopped++ },
+            now = { currentTime },
+        )
+        turn.pressed(Source.MUSIC); turn.playing(Source.MUSIC, true)
+        repeat(100) { wait(6_000); turn.playing(Source.MUSIC, true) }
+        assertEquals("one press, not four tries", 1, presses); assertTrue("$asks", asks <= 1)
+        assertFalse(turn.isKnown); assertNull(turn.question.value); assertEquals("it plays on", 0, stopped)
+        turn.pressed(Source.MUSIC); wait(200)
+        turn.refused(TurnQuestion.Elsewhere, sure = true)
+        assertEquals(TurnQuestion.Elsewhere, turn.question.value); assertEquals(1, stopped)
+    }
+
+    @Test
     fun `another way to the internet asks anew`() = runTest {
         val (server, phones) = home(1); val a = phones[0]
         a.press(); wait(5_000)
