@@ -1,5 +1,10 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absolutePadding
 import com.music.bitchord.ui.player.PlaybackDirection
 import androidx.compose.ui.res.stringResource
 import com.music.bitchord.R
@@ -126,6 +131,23 @@ fun VideoSessionPlayer() {
     }
 }
 
+private fun videoShape(aspect: Float) = aspect.coerceIn(0.5f, 2.4f)
+
+/** Where the picture and the words go when the phone lies on its side, in dp from the left and right edge. */
+internal class VideoBeside(val pictureLeft: Float, val pictureWidth: Float, val panelLeft: Float, val panelRight: Float)
+
+/**
+ * The page is measured in parts of the height, which suits an upright phone. On its side the
+ * picture took three quarters of the width, was as high as the screen and lay over the title,
+ * the scrubber and the buttons. Null when upright.
+ */
+internal fun videoBeside(width: Float, height: Float, aspect: Float, cutoutLeft: Float, cutoutRight: Float): VideoBeside? {
+    if (width <= height) return null
+    val left = maxOf(24f, cutoutLeft + 8f)
+    val picture = minOf(width * 0.48f, height * 0.72f * videoShape(aspect))
+    return VideoBeside(left, picture, left + picture + 28f, maxOf(24f, cutoutRight + 8f))
+}
+
 @Composable
 private fun VideoPlayerPage(session: VideoSession.Active) {
     val player = session.player
@@ -193,6 +215,12 @@ private fun VideoPlayerPage(session: VideoSession.Active) {
     ) {
         val h = maxHeight
         val side = maxWidth * 0.084f
+        val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val cutout = WindowInsets.displayCutout.asPaddingValues()
+        val beside = videoBeside(maxWidth.value, h.value, aspect, cutout.calculateLeftPadding(direction).value, cutout.calculateRightPadding(direction).value)
+        // On its side the words and buttons stand right of the picture, in every language, as in the music player.
+        val panel = if (beside == null) Modifier.fillMaxWidth().padding(horizontal = side)
+            else Modifier.fillMaxWidth().absolutePadding(left = beside.panelLeft.dp, right = beside.panelRight.dp)
         Box(
             Modifier
                 .align(Alignment.TopCenter)
@@ -207,10 +235,11 @@ private fun VideoPlayerPage(session: VideoSession.Active) {
         // transport 81 %.
         Box(
             Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = h * 0.211f)
-                .fillMaxWidth(0.744f)
-                .aspectRatio(aspect.coerceIn(0.5f, 2.4f))
+                .then(
+                    if (beside == null) Modifier.align(Alignment.TopCenter).offset(y = h * 0.211f).fillMaxWidth(0.744f)
+                    else Modifier.align(AbsoluteAlignment.CenterLeft).absolutePadding(left = beside.pictureLeft.dp).width(beside.pictureWidth.dp),
+                )
+                .aspectRatio(videoShape(aspect))
                 .clip(RoundedCornerShape(10.dp))
                 .border(0.5.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(10.dp))
                 .clickable(onClick = VideoSession::toFull),
@@ -231,9 +260,8 @@ private fun VideoPlayerPage(session: VideoSession.Active) {
         Column(
             Modifier
                 .align(Alignment.TopStart)
-                .offset(y = h * 0.585f)
-                .fillMaxWidth()
-                .padding(horizontal = side),
+                .offset(y = h * if (beside == null) 0.585f else 0.2f)
+                .then(panel),
         ) {
             Text(
                 session.title,
@@ -259,18 +287,16 @@ private fun VideoPlayerPage(session: VideoSession.Active) {
                 clock = clock,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .offset(y = h * 0.672f)
-                    .fillMaxWidth()
-                    .padding(horizontal = side),
+                    .offset(y = h * if (beside == null) 0.672f else 0.48f)
+                    .then(panel),
             )
         }
         PlaybackDirection {
             Row(
                 Modifier
                     .align(Alignment.TopCenter)
-                    .offset(y = h * 0.81f - 36.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = side),
+                    .offset(y = h * (if (beside == null) 0.81f else 0.78f) - 36.dp)
+                    .then(panel),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {

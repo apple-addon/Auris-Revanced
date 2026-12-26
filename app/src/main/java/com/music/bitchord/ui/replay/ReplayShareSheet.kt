@@ -1,5 +1,9 @@
 package com.music.bitchord.ui.replay
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.music.bitchord.R
 
 import android.content.ContentValues
@@ -99,6 +103,7 @@ fun ReplayShareSheet(
     Column(
         Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
             .padding(horizontal = 20.dp)
             .padding(bottom = 20.dp),
@@ -124,30 +129,32 @@ fun ReplayShareSheet(
         // Small enough that the row of apps under it is on screen with it. A
         // preview that pushes the share targets below the fold is a preview
         // nobody scrolls past, and the targets are the point of the sheet.
-        Box(
-            Modifier
-                .fillMaxWidth(0.42f)
-                .align(Alignment.CenterHorizontally)
-                .aspectRatio(9f / 16f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            val image = poster
-            when {
-                image != null -> Image(
-                    bitmap = image.asImageBitmap(),
-                    contentDescription = stringResource(R.string.your_replay),
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                failed -> Text(
-                    text = stringResource(R.string.couldnt_draw_picture),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                else -> CircularProgressIndicator()
+        val screenHeight = LocalConfiguration.current.screenHeightDp
+        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .width(sharePreviewWidth(maxWidth.value, 0.42f, 9f / 16f, screenHeight).dp)
+                    .aspectRatio(9f / 16f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                val image = poster
+                when {
+                    image != null -> Image(
+                        bitmap = image.asImageBitmap(),
+                        contentDescription = stringResource(R.string.your_replay),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    failed -> Text(
+                        text = stringResource(R.string.couldnt_draw_picture),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    else -> CircularProgressIndicator()
+                }
             }
         }
 
@@ -197,6 +204,13 @@ fun ReplayShareSheet(
         }
     }
 }
+
+/**
+ * How wide the tall preview may be: on its side a phone is wider than high, and a share of
+ * the width alone made a picture that covered the heading and pushed the buttons away.
+ */
+internal fun sharePreviewWidth(available: Float, share: Float, ratio: Float, screenHeight: Int): Float =
+    minOf(available * share, screenHeight * 0.45f * ratio)
 
 @Composable
 internal fun ShareAction(

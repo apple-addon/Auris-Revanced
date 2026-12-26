@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.ui.replay.sharePreviewWidth
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.width
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
@@ -119,8 +122,12 @@ private fun LyricsShareDrawer(
             // a strip comes out wide, a full verse narrow, both about the same
             // height on screen rather than a fixed box with bands to spare.
             val ratio = bitmap?.let { it.width.toFloat() / it.height } ?: (9f / 16f)
-            val preview = Modifier
-                .fillMaxWidth((0.72f * ratio).coerceIn(0.36f, 0.92f))
+            val screen = LocalConfiguration.current
+            // On its side the drawer is as wide as ever and the screen half as high: the
+            // buttons under the card stay in sight.
+            val share = (0.72f * ratio).coerceIn(0.36f, 0.92f)
+            val upright = screen.screenHeightDp > screen.screenWidthDp
+            val preview = (if (upright) Modifier.fillMaxWidth(share) else Modifier.width(sharePreviewWidth(screen.screenWidthDp.toFloat(), share, ratio, screen.screenHeightDp).dp))
                 .aspectRatio(ratio)
                 .clip(RoundedCornerShape(18.dp))
             if (bitmap == null) {
