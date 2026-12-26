@@ -131,6 +131,7 @@ fun ReplayStories(
      */
     paused: Boolean = false,
 ) {
+    com.music.bitchord.ui.components.HoldPortrait()
     // A category with nothing in it has no card: an empty page in the middle of
     // a story reads as the app having lost something.
     val pages = remember(summary) {

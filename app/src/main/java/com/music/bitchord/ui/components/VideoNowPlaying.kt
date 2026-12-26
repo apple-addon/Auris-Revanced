@@ -427,11 +427,6 @@ fun VideoMiniPlayer(
     )
 }
 
-private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
-    is android.app.Activity -> this
-    is android.content.ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 /**
  * A folded-down video as the liquid glass bar's player shows it: the glass

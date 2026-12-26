@@ -18,6 +18,7 @@ import com.music.bitchord.ui.motion.pageStack
 import com.music.bitchord.ui.motion.pageZoom
 import com.music.bitchord.ui.motion.rememberPagePlace
 import com.music.bitchord.ui.motion.resolvePageTier
+import com.music.bitchord.ui.components.findActivity
 import com.music.bitchord.ui.components.PageHold
 import com.music.bitchord.ui.components.held
 import com.music.bitchord.ui.components.holdOnTouch
@@ -397,11 +398,6 @@ private const val FROST_GLASS_BLUR_DP = 16f
  * themed wrapper around it — and the window this app hides its status bar on
  * is the activity's, not the wrapper's.
  */
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 internal fun shouldSkipAfterDislike(
     previousStatus: LikeStatus,
