@@ -529,10 +529,14 @@ fun SongActionsSheet(
             LocalActionRowStyle provides ActionRowStyle.Glass,
             LocalGlassMenuInk provides palette.onBackground,
         ) {
+            // One scroll each: the timer's page used to open as far down as the list had
+            // been scrolled to reach it, without its heading and its way back.
+            val listScroll = rememberScrollState()
+            val timerScroll = rememberScrollState()
             Column(
                 modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(if (pickingSleepTimer) timerScroll else listScroll),
             ) {
                 if (pickingSleepTimer) {
                     SleepTimerPicker(
