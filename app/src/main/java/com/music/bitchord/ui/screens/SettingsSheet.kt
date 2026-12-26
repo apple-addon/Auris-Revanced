@@ -609,7 +609,7 @@ internal fun searchScrollFor(previous: String?, current: String): SearchScroll =
 }
 
 
-/** "Auris 3.0  Discord  Website": the version line under the index. */
+/** The version line under the index; a tap opens what Appix is, and who makes it, right below. */
 @Composable
 private fun SettingsColophon() {
     // Asked here rather than by the screen, so the package manager is only
@@ -620,17 +620,42 @@ private fun SettingsColophon() {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull() ?: "1.0"
     }
-    Text(
-        text = buildAnnotatedString {
-            append("Appix $version")
-        },
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 24.dp, bottom = 8.dp),
-    )
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    AboutAppix(version, open) { open = !open }
+}
+
+@Composable
+internal fun AboutAppix(version: String, open: Boolean, onToggle: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
+    ) {
+        Text(
+            text = "Appix $version  ·  " + stringResource(R.string.about_appix),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .clip(GroupShape)
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        )
+        androidx.compose.animation.AnimatedVisibility(open) {
+            // The owner's own words, the same everywhere (2026-12-26).
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(horizontal = GROUP_INSET + 4.dp, vertical = 4.dp),
+            ) {
+                for (part in listOf(R.string.about_appix_what, R.string.about_appix_who, R.string.about_appix_account)) {
+                    Text(
+                        text = stringResource(part),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
 }
 
 

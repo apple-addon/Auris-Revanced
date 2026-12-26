@@ -1151,6 +1151,10 @@
     <string name="addon_renew">Renew</string>
     <string name="addon_see_plans">See plans</string>
     <string name="addon_connected">Apple Music is connected. Your addon link is ready.</string>
+    <string name="about_appix">About</string>
+    <string name="about_appix_what">Appix is an addon service for playing Apple Music in bit-perfect lossless, Hi-Res studio quality on Android across supported client apps. Works best in Appix, our Android app, with lyrics, live radio, videos, your own playlists, and Bit Perfect.</string>
+    <string name="about_appix_who">We are an addon utility provider and do not sell music, audio files, or streaming subscriptions. We are not affiliated with, endorsed by, or sponsored by Apple Inc.</string>
+    <string name="about_appix_account">Users must maintain their own valid Apple Music account, or choose our \"Everything included\" plan.</string>
     <string name="addon_any_player">Works in any player that supports addons, best in Appix</string>
     <string name="addon_card_title">Appix addon</string>
     <string name="addon_link_and_make">Link Apple Music to get your addon link.</string>

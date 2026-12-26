@@ -1298,6 +1298,10 @@
     <string name="addon_renew">रिन्यू करें</string>
     <string name="addon_see_plans">प्लान देखें</string>
     <string name="addon_connected">Apple Music जुड़ा है। आपका ऐडऑन लिंक तैयार है।</string>
+    <string name="about_appix">परिचय</string>
+    <string name="about_appix_what">Appix एक ऐडऑन सेवा है, जिससे Android पर सपोर्ट करने वाले ऐप्स में Apple Music को बिट-परफ़ेक्ट लॉसलेस और Hi-Res स्टूडियो क्वालिटी में चलाया जाता है। यह हमारे Android ऐप Appix में सबसे अच्छा चलता है: बोल, लाइव रेडियो, वीडियो, आपकी अपनी प्लेलिस्ट और Bit Perfect के साथ।</string>
+    <string name="about_appix_who">हम ऐडऑन की सुविधा देते हैं और संगीत, ऑडियो फ़ाइलें या स्ट्रीमिंग सब्सक्रिप्शन नहीं बेचते। हम Apple Inc. से जुड़े नहीं हैं, और न उसकी ओर से समर्थित या प्रायोजित हैं।</string>
+    <string name="about_appix_account">उपयोगकर्ताओं के पास अपना मान्य Apple Music खाता होना चाहिए, या वे हमारा \"Everything included\" प्लान चुनें।</string>
     <string name="addon_any_player">ऐडऑन सपोर्ट करने वाले हर प्लेयर में चलता है, Appix में सबसे अच्छा</string>
     <string name="addon_card_title">Appix ऐडऑन</string>
     <string name="addon_link_and_make">अपना ऐडऑन लिंक पाने के लिए Apple Music जोड़ें।</string>
