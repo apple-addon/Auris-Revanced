@@ -3433,7 +3433,9 @@ private fun AppleCollectionFooter(page: DetailPage, songs: List<Song>, palette: 
     if (!page.appleCatalogue) return
     val context = LocalContext.current
     val count = page.trackCount ?: songs.size
-    val minutes = ((page.durationMs ?: songs.sumOf { it.durationMillis() }) / 60_000L).toInt()
+    // Each song's time comes without its last part of a second: half of one a song makes up for it, and
+    // the White Album has its 1 hour 39 minutes as at Apple, not 38.
+    val minutes = ((page.durationMs ?: songs.sumOf { song -> song.durationMillis().let { if (it > 0) it + 500 else 0 } }) / 60_000L).toInt()
     val rows = listOfNotNull(
         page.releaseDate?.takeIf { it.isNotBlank() }?.let { writtenOut(it) },
         if (count > 0) com.music.bitchord.ui.songsAndTime(context, count, minutes) else null,
@@ -4152,24 +4154,14 @@ private fun UberReleaseBackdrop(
             // not the whole page: see
             // epoxy_layout_collection_page_uber_header.
             motion?.let { clip ->
-                var held by remember(clip) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
                 CanvasArtworkPlayer(
                     canvas = clip,
-                    isPlaying = playing && held == null,
-                    onHeldForMenu = { held = it },
+                    isPlaying = playing,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
                         .aspectRatio(3f / 4f),
                 )
-                held?.let { frame ->
-                    androidx.compose.foundation.Image(
-                        bitmap = frame,
-                        contentDescription = null,
-                        contentScale = ContentScale.FillBounds,
-                        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().aspectRatio(3f / 4f),
-                    )
-                }
             }
             // No toolbar shade: Apple's page shows the editorial frame at full
             // brightness to the top edge (2026-12-13, user, Viral Pop side by

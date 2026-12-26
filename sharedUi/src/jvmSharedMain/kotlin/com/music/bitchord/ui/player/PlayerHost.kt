@@ -468,8 +468,6 @@ class CanvasVideoSpec(
      * the window (the mini player's thumbnail).
      */
     val inLayers: Boolean = false,
-    /** Given the frame on screen while a glass menu lies over the page, to draw over the clip; null once it has gone. */
-    val onHeldForMenu: ((ImageBitmap?) -> Unit)? = null,
 )
 
 /**
@@ -496,7 +494,6 @@ fun CanvasArtworkPlayer(
     pausedForTransition: Boolean = false,
     maxVideoPx: Int? = null,
     inLayers: Boolean = false,
-    onHeldForMenu: ((ImageBitmap?) -> Unit)? = null,
 ) {
     val reduceMotion by PlayerPlatform.host.settings.reducePlayerMotion.collectAsStateWithLifecycle()
     PlayerPlatform.host.CanvasVideo(
@@ -518,7 +515,6 @@ fun CanvasArtworkPlayer(
             pausedForTransition = pausedForTransition,
             maxVideoPx = maxVideoPx,
             inLayers = inLayers,
-            onHeldForMenu = onHeldForMenu,
         ),
         modifier,
     )

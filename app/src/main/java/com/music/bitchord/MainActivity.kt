@@ -119,6 +119,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.snapshotFlow
@@ -3847,6 +3848,11 @@ private fun BitChordApp(
             }
         }
         val bottomBarFill = com.music.bitchord.ui.components.rememberBottomBarFill(barPageFill)
+        // Followed on the side, so that a page finding its colour recomposes its menus and nothing here.
+        val menuPageFill by rememberUpdatedState(barPageFill)
+        LaunchedEffect(Unit) {
+            snapshotFlow { menuPageFill() }.collect { com.music.bitchord.ui.components.PagePalettes.underMenus = it }
+        }
 
         val songSort = detail?.browseId?.let { detailSongSorts[it] } ?: SongSort.DEFAULT
 
@@ -7802,18 +7808,18 @@ private fun RootOverlays(
     // button, in the sheet's window, so it is drawn with the player.
     sheets.songMenu.song?.takeIf { sheets.songMenu.origin == null && !sheets.songMenu.fromPlayer }?.let { song ->
         // No row to lift: the menu hangs from the button that was tapped.
-        com.music.bitchord.ui.components.GlassActionMenu(
+        com.music.bitchord.ui.components.PageShadedMenu { com.music.bitchord.ui.components.GlassActionMenu(
             anchor = com.music.bitchord.ui.components.rememberTouchAnchor(song.videoId),
             onDismiss = { sheets.songMenu.song = null },
             overPage = true,
             coverUrl = song.thumbnailUrl,
         ) {
             songMenuBody(song, SongActionsPresentation.Menu)
-        }
+        } }
     }
     // Drawn over everything, tab bar and mini player included, and kept
     // composed through its own exit — so it is not gated on songMenu.song.
-    HeldContextMenu(
+    com.music.bitchord.ui.components.PageShadedMenu { HeldContextMenu(
         item = sheets.songMenu.song,
         held = sheets.songMenu.origin,
         onDismiss = { sheets.songMenu.song = null },
@@ -7827,7 +7833,7 @@ private fun RootOverlays(
         coverUrl = { it.thumbnailUrl },
     ) { song ->
         songMenuBody(song, SongActionsPresentation.Menu)
-    }
+    } }
     if (showListenTogetherMembers) {
         ListenTogetherMembersSheet(
             hazeState = hazeState,
@@ -8770,17 +8776,17 @@ private fun RootOverlays(
                 browseMenuBody(target, SongActionsPresentation.Menu)
             }
         } else {
-            com.music.bitchord.ui.components.GlassActionMenu(
+            com.music.bitchord.ui.components.PageShadedMenu { com.music.bitchord.ui.components.GlassActionMenu(
                 anchor = com.music.bitchord.ui.components.rememberTouchAnchor(target.browseId ?: target.title),
                 onDismiss = close,
                 overPage = true,
                 coverUrl = cover,
             ) {
                 browseMenuBody(target, SongActionsPresentation.Menu)
-            }
+            } }
         }
     }
-    HeldContextMenu(
+    com.music.bitchord.ui.components.PageShadedMenu { HeldContextMenu(
         item = sheets.browseMenu.target,
         held = sheets.browseMenu.origin,
         onDismiss = { sheets.browseMenu.target = null },
@@ -8801,7 +8807,7 @@ private fun RootOverlays(
         coverUrl = { it.mosaicArtworkUrls.firstOrNull() ?: it.thumbnailUrl },
     ) { target ->
         browseMenuBody(target, SongActionsPresentation.Menu)
-    }
+    } }
     LaunchedEffect(sheets.browseMenu.target == null) {
         if (sheets.browseMenu.target == null) {
             sheets.browseMenu.origin = null

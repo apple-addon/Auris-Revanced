@@ -1,5 +1,7 @@
 package com.music.bitchord.ui.components
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.content.Context
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.Color
@@ -24,6 +26,9 @@ object PagePalettes {
      * bars in the app's colours for the frame before the page said its own.
      */
     val barFill = mutableStateMapOf<String, Color>()
+
+    /** The fill of the page on screen, for the menus over it; null over one in the app's own colours. */
+    var underMenus by androidx.compose.runtime.mutableStateOf<Color?>(null)
 
     fun colourKey(browseId: String, darkTheme: Boolean) = if (darkTheme) browseId else "light:$browseId"
 

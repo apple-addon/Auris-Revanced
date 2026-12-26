@@ -343,6 +343,8 @@ object AppleCatalogue {
             val copy = first.version?.let { version ->
                 name?.let { kept(baseUrl, it, AppleLibraryPage.serializer(), KEPT_PAGE_MAX_AGE_MS) }
                     ?.takeIf { it.version == version }
+                    // Kept before the server said which songs are the best loved: read once more.
+                    ?.takeIf { copy -> first.tracks.none { it.popularity != null } || copy.tracks.any { it.popularity != null } }
             }
             if (copy != null) return Result.success(copy.tracks)
             onFirst(first.tracks)

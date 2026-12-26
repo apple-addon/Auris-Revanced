@@ -76,6 +76,18 @@ fun PageShadedBars(fill: () -> Color?, content: @Composable () -> Unit) {
 }
 
 /**
+ * A menu over a page wears a shade of that page, as the bars do. Its glass was tinted with the loudest colour of
+ * the cover instead: teal over the golden Today's Hits, dark red over the blue Starboy (2026-12-26). Without
+ * glass the menu stands on a plate of the app's own colours, and keeps them.
+ */
+@Composable
+internal fun PageShadedMenu(content: @Composable () -> Unit) {
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val glass = heldMenuUsesGlass(reduceDynamicBlur)
+    PageShadedBars(fill = { if (glass) PagePalettes.underMenus else null }, content = content)
+}
+
+/**
  * The page the bottom bars take their shade from: black if the listener chose a colour (Appearance > Bar colour), so
  * every look of the bar, the mini player and the solid bars follow it the way they follow a page; else [page].
  */
