@@ -742,7 +742,7 @@
     <string name="listen_together_join_action">شامل ہوں</string>
     <string name="listen_together_code_hint">چھ حروف یا اعداد</string>
     <string name="listen_together_code">پارٹی کوڈ</string>
-    <string name="listen_together_code_footer">اسے پڑھ کر سنائیں یا بھیج دیں۔ O اور I استعمال نہیں ہوتے، اس لیے “او” ہمیشہ صفر ہوتا ہے۔</string>
+    <string name="listen_together_code_footer">اسے پڑھ کر سنائیں یا بھیج دیں۔ O اور I استعمال نہیں ہوتے، اس لیے “او” ہمیشہ صفر ہوتا ہے۔ BitChord ایپ والے دوست شیئر کیے گئے لنک سے شامل ہوتے ہیں۔</string>
     <string name="copy_code">کوڈ کاپی کریں</string>
     <string name="listen_together_share_text">Appix پر میرے ساتھ سنیں — پارٹی کوڈ %1$s</string>
     <string name="listen_together_now_playing">ابھی چل رہا ہے</string>

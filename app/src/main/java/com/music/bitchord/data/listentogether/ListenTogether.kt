@@ -694,9 +694,10 @@ object ListenTogether {
 
         val code = prefs.getString(KEY_CODE, null)
         val saved = prefs.getString(KEY_TOKEN, null)
-        prefs.edit().remove(KEY_CODE).remove(KEY_TOKEN).apply()
+        val heldBy = prefs.getString(KEY_PARTY_SERVER, null)
+        prefs.edit().remove(KEY_CODE).remove(KEY_TOKEN).remove(KEY_PARTY_SERVER).apply()
         if (!code.isNullOrBlank() && !saved.isNullOrBlank()) {
-            releaseStaleSlot(code, saved)
+            releaseStaleSlotOnServer(heldBy ?: resolveHttpBase(effectiveIdleServerBase()), code, saved)
         }
 
         connectivityManager = context.getSystemService(ConnectivityManager::class.java)
@@ -727,11 +728,6 @@ object ListenTogether {
                 Log.i(TAG, "stale party slot left to the server's grace: ${redact(failure.message)}")
             }
         }
-    }
-
-    private fun releaseStaleSlot(code: String, held: String) {
-        val server = activePartyServerBase ?: resolveHttpBase(effectiveIdleServerBase())
-        releaseStaleSlotOnServer(server, code, held)
     }
 
     /** Points this install at another server, or back at the default one if blank. */
@@ -821,6 +817,7 @@ object ListenTogether {
             prefs.edit()
                 .putString(KEY_CODE, membership.code)
                 .putString(KEY_TOKEN, membership.token)
+                .putString(KEY_PARTY_SERVER, serverBase)
                 .apply()
             clock.reset()
             _state.value = State(
@@ -870,7 +867,7 @@ object ListenTogether {
         val membership = post(
             "$serverBase/api/parties/$cleaned/join",
             who.joining(serverBase),
-            storedTokenFor(cleaned),
+            storedTokenFor(cleaned, serverBase),
         )
 
         withContext(NonCancellable) {
@@ -879,6 +876,7 @@ object ListenTogether {
             prefs.edit()
                 .putString(KEY_CODE, membership.code)
                 .putString(KEY_TOKEN, membership.token)
+                .putString(KEY_PARTY_SERVER, serverBase)
                 .apply()
             clock.reset()
             _state.value = State(
@@ -977,7 +975,7 @@ object ListenTogether {
                 post(
                     "$targetBase/api/parties/$cleanedTargetCode/join",
                     who.joining(targetBase),
-                    storedTokenFor(cleanedTargetCode),
+                    storedTokenFor(cleanedTargetCode, targetBase),
                 )
             }
 
@@ -1042,13 +1040,15 @@ object ListenTogether {
                     is ServerUrlValidationResult.Valid -> res.normalizedUrl
                     is ServerUrlValidationResult.Invalid -> normTarget
                 }
-                setCustomServerUrl(joinedNorm)
+                // A visit to BitChord's is one: the next party made here is on our own again.
+                if (!isBitChord(joinedNorm)) setCustomServerUrl(joinedNorm)
 
                 // Commit new party session
                 token = membership.token
                 prefs.edit()
                     .putString(KEY_CODE, membership.code)
                     .putString(KEY_TOKEN, membership.token)
+                    .putString(KEY_PARTY_SERVER, joinedBase)
                     .apply()
                 clock.reset()
                 _state.value = State(
@@ -1106,7 +1106,7 @@ object ListenTogether {
             clock.reset()
             token = null
             activePartyServerBase = null
-            prefs.edit().remove(KEY_CODE).remove(KEY_TOKEN).apply()
+            prefs.edit().remove(KEY_CODE).remove(KEY_TOKEN).remove(KEY_PARTY_SERVER).apply()
             _state.value = State()
             if (code != null && held != null) {
                 releaseStaleSlotOnServer(currentServer, code, held)
@@ -1710,8 +1710,10 @@ object ListenTogether {
      * The token this device was issued for [code], while it is still the party it is in. A server
      * gives a place back only to whoever holds it; BitChord's asks for it since its version 1.12.
      */
-    private fun storedTokenFor(code: String): String? {
+    private fun storedTokenFor(code: String, server: String): String? {
         if (prefs.getString(KEY_CODE, null) != code) return null
+        // Shown to the server that gave it and to no other.
+        if (activePartyServerBase.let { it != null && it != server }) return null
         return token?.takeIf { it.isNotBlank() }
             ?: prefs.getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() }
     }
@@ -1728,7 +1730,12 @@ object ListenTogether {
             if (rejoinToken != null) header("Authorization", "Bearer $rejoinToken")
             setBody(body)
         }
-        if (!response.status.isSuccess()) throw response.toPartyException()
+        if (!response.status.isSuccess()) {
+            val problem = response.toPartyException()
+            // A token from an earlier life of this party: come in as anybody else does.
+            if (rejoinToken != null && problem.code == "rejoin_denied") return post(url, body)
+            throw problem
+        }
         return response.body()
     }
 
@@ -1815,6 +1822,7 @@ object ListenTogether {
     private val ABSOLUTE_URL = Regex("""(?:https?|wss?)://[^\s,;)\]}'\"]+""", RegexOption.IGNORE_CASE)
     private const val KEY_CODE = "party_code"
     private const val KEY_TOKEN = "party_token"
+    private const val KEY_PARTY_SERVER = "party_server"
     private const val KEY_DEVICE = "device_id"
     private const val KEY_NICKNAME = "party_nickname"
     private const val KEY_KICKED = "party_kicked_until"

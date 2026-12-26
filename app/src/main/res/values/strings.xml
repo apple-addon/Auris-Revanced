@@ -751,7 +751,7 @@
     <string name="listen_together_join_action">Join</string>
     <string name="listen_together_code_hint">Six letters or digits</string>
     <string name="listen_together_code">Party code</string>
-    <string name="listen_together_code_footer">Read it out or send it. O and I aren’t used, so an “oh” is always a zero.</string>
+    <string name="listen_together_code_footer">Read it out or send it. O and I aren’t used, so an “oh” is always a zero. Friends with the BitChord app come in through the shared link.</string>
     <string name="copy_code">Copy code</string>
     <string name="listen_together_share_text">Listen with me on Appix — party code %1$s</string>
     <string name="listen_together_now_playing">Now playing</string>
