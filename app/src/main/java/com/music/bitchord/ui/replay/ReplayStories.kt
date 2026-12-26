@@ -150,6 +150,8 @@ fun ReplayStories(
     var held by remember { mutableStateOf(false) }
     val progress = remember { Animatable(0f) }
     val current by remember { derivedStateOf { pagerState.settledPage } }
+    // On while the cards turn by themselves; the last one waits, and the phone may rest.
+    com.music.bitchord.ui.components.KeepScreenOn(running = !paused && current < pages.lastIndex)
 
     /**
      * Where a tap sends the story.

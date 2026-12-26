@@ -1542,7 +1542,9 @@ fun NowPlayingScreen(
     }
 
     // Lyrics are meant to be read continuously, so hold off the device's normal
-    // screen timeout — but only while the panel is actually up. Closing it hands
+    // screen timeout — but only while the panel is actually up and the song is
+    // moving, as Apple Music does (`PlayerLyricsViewFragment.v2`): paused with
+    // the lyrics open, the screen stayed on all night. Closing it hands
     // the screen back, and the system starts its own timeout from that moment
     // rather than from whenever the panel was opened.
     //
@@ -1550,7 +1552,7 @@ fun NowPlayingScreen(
     // recomposition: this is a piece of state on the window, not a per-frame
     // value, and the panel now outlives a track change (see above), so there is
     // no longer a whole-player recomposition standing behind it as a backstop.
-    KeepScreenOn(enabled = panels.lyricsOpen)
+    KeepScreenOn(enabled = panels.lyricsOpen && isPlaying)
 
     // Back closes whatever is on top first — see [PlayerBackHandlers] for the
     // order, which is the order back reads them in.
