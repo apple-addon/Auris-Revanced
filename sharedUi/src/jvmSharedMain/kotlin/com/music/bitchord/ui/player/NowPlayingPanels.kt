@@ -1,5 +1,8 @@
 package com.music.bitchord.ui.player
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import com.music.bitchord.data.lyrics.inAnotherScript
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -300,24 +303,22 @@ internal fun BoxScope.PortraitLyricsPane(
     // the controls fade every time they stand down or come back. The alpha is
     // read in the layers below, in draw.
     val translateDrawn by remember { derivedStateOf { translateFade > 0.01f } }
+    // Both at the end of the lines, where there are the fewest words: the one at the start lay on
+    // top of them. And romanising only for words that are not in Latin letters already.
+    val romanizable = remember(lyrics) { lyrics?.inAnotherScript() == true }
     if (translateDrawn && !lyricPicker.picking) {
-        Box(
+        Row(
             modifier = Modifier
-                .align(Alignment.BottomStart)
+                .align(Alignment.BottomEnd)
                 .graphicsLayer { alpha = translateFade },
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            RomanizationToggleButton(
+            if (romanizable) RomanizationToggleButton(
                 state = lyricsTranslation.romanizationState,
                 showingRomanization = lyricsTranslation.showingRomanization,
                 enabled = translateShown && !lyrics.isNullOrEmpty(),
                 onClick = lyricsTranslation.toggleRomanization,
             )
-        }
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .graphicsLayer { alpha = translateFade },
-        ) {
             TranslationToggleButton(
                 state = lyricsTranslation.translationState,
                 showingTranslation = lyricsTranslation.showingTranslation,

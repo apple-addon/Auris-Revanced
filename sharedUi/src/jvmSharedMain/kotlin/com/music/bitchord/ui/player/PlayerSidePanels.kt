@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.data.lyrics.inAnotherScript
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -81,7 +82,7 @@ fun LyricsSidePanel(
                 status = lyricsTranslation.status,
                 onStatusClick = { showLyricsProviders = true },
                 romanizationToggle = {
-                    if (!lyrics.isNullOrEmpty()) {
+                    if (lyrics?.inAnotherScript() == true) {
                         RomanizationToggleButton(
                             state = lyricsTranslation.romanizationState,
                             showingRomanization = lyricsTranslation.showingRomanization,

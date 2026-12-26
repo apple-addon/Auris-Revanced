@@ -412,7 +412,7 @@ class PartySync(
             ListenTogether.partyPositionMs()
                 ?.takeIf { party.clockSynced }
                 ?.let(exo::seekTo)
-            exo.play()
+            exo.startLoaded()
         } else {
             locallyPaused = true
             exo.pause()
@@ -498,7 +498,7 @@ class PartySync(
             val exo = player() ?: return@launch
             if (!exo.playWhenReady) {
                 Log.w(TAG, "party never acknowledged the resume; starting locally")
-                exo.play()
+                exo.startLoaded()
             }
         }
     }
@@ -613,7 +613,7 @@ class PartySync(
             if (want != null) exo.seekTo(want)
             deferredPlayPending = false
             startJob?.cancel()
-            exo.play()
+            exo.startLoaded()
             alignedSeq = target.seq
             return
         }
@@ -632,6 +632,8 @@ class PartySync(
         // the party runs on and this reads as drift that is not there.
         if (exo.playbackState != Player.STATE_READY) {
             driftStrikes = 0
+            // Wants to play and is not even loading: nothing else would ever wake it.
+            if (exo.playbackState == Player.STATE_IDLE && exo.playerError == null && exo.mediaItemCount > 0) exo.prepare()
             return
         }
 
@@ -1141,6 +1143,16 @@ class PartySync(
  * whose whole identity is a `content://` or `file://` URI is unshareable — that
  * URI names a row in this device's media store and nothing at all anywhere else.
  */
+/**
+ * Plays, loading first what is only shown. A song put back as the app opens is not loaded until it
+ * is played, and `play()` alone leaves such a player waiting for ever: a guest pressed play and the
+ * host's phone stayed silent (2026-12-26).
+ */
+internal fun Player.startLoaded() {
+    if (playbackState == Player.STATE_IDLE) prepare()
+    play()
+}
+
 private fun Song.isDeviceFile(): Boolean =
     videoId.startsWith("content://") || videoId.startsWith("file://")
 

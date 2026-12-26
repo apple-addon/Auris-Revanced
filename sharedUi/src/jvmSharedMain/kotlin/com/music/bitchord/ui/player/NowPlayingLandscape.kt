@@ -1,5 +1,6 @@
 package com.music.bitchord.ui.player
 
+import com.music.bitchord.data.lyrics.inAnotherScript
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.core.CubicBezierEasing
@@ -410,7 +411,7 @@ internal fun LandscapeNowPlaying(
                         )
                     },
                     romanizationToggle = {
-                        if (!lyrics.isNullOrEmpty()) {
+                        if (lyrics?.inAnotherScript() == true) {
                             RomanizationToggleButton(
                                 state = lyricsTranslation.romanizationState,
                                 showingRomanization = lyricsTranslation.showingRomanization,

@@ -616,3 +616,8 @@ object LyricsTranslation {
         }
     }
 }
+
+/** Whether any of it is in a script other than Latin: only then is there anything to romanise. */
+fun List<LyricLine>.inAnotherScript(): Boolean = any { line ->
+    line.text.codePoints().anyMatch { Character.isLetter(it) && Character.UnicodeScript.of(it) != Character.UnicodeScript.LATIN }
+}
