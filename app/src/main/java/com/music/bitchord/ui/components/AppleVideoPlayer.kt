@@ -191,7 +191,6 @@ fun AppleHlsVideoPlayer(
     val appContext = context.applicationContext
     val player = remember(playback.manifestURL, playback.licenseURL, playback.type, title) {
         VideoSession.obtain(
-            context = appContext,
             key = listOf(playback.manifestURL, playback.licenseURL, playback.type, title).joinToString("|"),
             title = title,
             artist = artist,

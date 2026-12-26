@@ -1,6 +1,7 @@
 package com.music.bitchord.ui.components
 
 import android.app.Application
+import android.view.KeyEvent
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -15,17 +16,16 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** What the button on the headphones does to a video, with a real player and a real session. */
+/** What the button on the headphones does to a video, with a real player. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class VideoButtonsTest {
-    private val app = RuntimeEnvironment.getApplication()
-    private val player = ExoPlayer.Builder(app).build()
+    private val player = ExoPlayer.Builder(RuntimeEnvironment.getApplication()).build()
     private val screen = object : LifecycleOwner {
         val registry = LifecycleRegistry(this)
         override val lifecycle: Lifecycle get() = registry
     }
-    private val buttons = VideoButtons(app, player, screen.registry.apply { currentState = Lifecycle.State.RESUMED })
+    private val buttons = VideoButtons(player, screen.registry.apply { currentState = Lifecycle.State.RESUMED })
 
     @After
     fun end() {
@@ -36,10 +36,17 @@ class VideoButtonsTest {
     @Test
     fun `the button stops and starts the video that is on screen`() {
         player.playWhenReady = true
-        buttons.reached.pause()
-        assertFalse(player.playWhenReady)
-        buttons.reached.play()
-        assertTrue(player.playWhenReady)
+        assertTrue(buttons.pressed(KeyEvent.KEYCODE_MEDIA_PAUSE)); assertFalse(player.playWhenReady)
+        assertTrue(buttons.pressed(KeyEvent.KEYCODE_MEDIA_PLAY)); assertTrue(player.playWhenReady)
+        assertTrue("one button for both", buttons.pressed(KeyEvent.KEYCODE_HEADSETHOOK)); assertFalse(player.playWhenReady)
+        assertTrue(buttons.pressed(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)); assertTrue(player.playWhenReady)
+    }
+
+    @Test
+    fun `next is kept from the music, and other keys are left to whom they belong`() {
+        player.playWhenReady = true
+        assertTrue(buttons.pressed(KeyEvent.KEYCODE_MEDIA_NEXT)); assertTrue(player.playWhenReady)
+        assertFalse(buttons.pressed(KeyEvent.KEYCODE_VOLUME_UP))
     }
 
     @Test
@@ -47,19 +54,17 @@ class VideoButtonsTest {
         player.playWhenReady = true
         screen.registry.currentState = Lifecycle.State.CREATED
         assertFalse(player.playWhenReady)
-        buttons.reached.play()
+        buttons.pressed(KeyEvent.KEYCODE_MEDIA_PLAY)
         assertFalse(player.playWhenReady)
         screen.registry.currentState = Lifecycle.State.RESUMED
         assertFalse("coming back does not start it either", player.playWhenReady)
-        buttons.reached.play()
+        buttons.pressed(KeyEvent.KEYCODE_MEDIA_PLAY)
         assertTrue(player.playWhenReady)
     }
 
     @Test
-    fun `a second video after the first one is let go`() {
+    fun `let go, nothing listens any more`() {
         buttons.release()
-        val next = VideoButtons(app, player, screen.registry)
-        next.release()
-        assertEquals("nothing listens any more", 0, screen.registry.observerCount)
+        assertEquals(0, screen.registry.observerCount)
     }
 }

@@ -56,6 +56,9 @@ object VideoSession {
 
     private var buttons: VideoButtons? = null
 
+    /** A key of the headphones, a watch or the car; false when no video is open or it is none of a player's. */
+    fun pressed(key: Int): Boolean = buttons?.pressed(key) == true
+
     private fun letGo() {
         buttons?.release()
         buttons = null
@@ -64,7 +67,6 @@ object VideoSession {
 
     /** The player for [key], built by [build] the first time it is asked for. */
     fun obtain(
-        context: android.content.Context,
         key: String,
         title: String,
         artist: String,
@@ -75,8 +77,7 @@ object VideoSession {
         _active.value?.let { if (it.key == key) return it.player }
         letGo()
         val player = build()
-        // A phone that will not have a second session still shows the video.
-        buttons = runCatching { VideoButtons(context, player) }.getOrNull()
+        buttons = VideoButtons(player)
         player.addListener(turns)
         Turn.stopWith(TurnKeeper.Source.VIDEO) { _ -> Handler(Looper.getMainLooper()).post(::fallAsleep) }
         _active.value = Active(key, player, title, artist, artworkUrl, durationMs)

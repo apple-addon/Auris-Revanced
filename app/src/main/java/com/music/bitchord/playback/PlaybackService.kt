@@ -11671,6 +11671,16 @@ class PlaybackService : MediaLibraryService() {
             LibraryResult.ofItem(item, null)
         }
 
+        /** While a video is open the buttons are its own; see [com.music.bitchord.ui.components.VideoButtons]. */
+        override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent): Boolean {
+            val event = androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, android.view.KeyEvent::class.java)
+                ?: return false
+            if (com.music.bitchord.ui.components.VideoSession.active.value == null) return false
+            // Down does it; the way up of the same press is not to reach the music either.
+            if (event.action != android.view.KeyEvent.ACTION_DOWN || event.repeatCount > 0) return true
+            return com.music.bitchord.ui.components.VideoSession.pressed(event.keyCode)
+        }
+
         override fun onPlaybackResumption(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
