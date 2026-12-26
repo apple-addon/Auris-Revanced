@@ -34,7 +34,7 @@ object AppleLyricsProvider {
     }
 
     suspend fun lyrics(videoId: String, title: String = "", artist: String = ""): List<LyricLine>? {
-        val handle = AppleSources.handle() ?: return null
+        val handle = AppleSources.handle() ?: throw java.io.IOException("the Apple addon is not there yet")
         // A song from another catalogue that played from the Apple addon
         // shows the lyrics of the Apple copy that played (2026-12-15, user).
         val key = SourceRegistry.parseTrackKey(videoId)
@@ -49,10 +49,15 @@ object AppleLyricsProvider {
         val first = AppleCatalogue.lyrics(handle.baseUrl, songId)
         val response = if (first.exceptionOrNull() is java.io.IOException) {
             kotlinx.coroutines.delay(700)
-            AppleCatalogue.lyrics(handle.baseUrl, songId).getOrNull()
+            AppleCatalogue.lyrics(handle.baseUrl, songId)
         } else {
-            first.getOrNull()
-        } ?: return null
+            first
+        }.getOrElse { failure ->
+            // Apple has no such page: an answer. Anything else is a question still open, and
+            // calling it "no lyrics" kept a song without them for as long as it played.
+            if (failure is AppleMissingException || failure is AppleTooLargeException) return null
+            throw failure
+        }
         if (response.ttml.isBlank()) return null
         return TtmlLyrics.parse(response.ttml, untimedToo = true).takeIf { it.isNotEmpty() }
     }

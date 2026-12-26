@@ -59,11 +59,13 @@ object LyricsRepository {
         onSourceResult: ((LyricsSource, Result?) -> Unit)? = null,
         /** Lets callers turn a cancelled race loser back into "not fetched". */
         onSourceCancelled: ((LyricsSource) -> Unit)? = null,
+        /** Null came back because nobody answered, not because there are no lyrics: worth asking again. */
+        onUnanswered: (() -> Unit)? = null,
     ): Result? = coroutineScope {
         // An Apple Music song has Apple's lyrics or none: nobody else is asked.
         if (isAppleSong?.invoke(videoId) == true) {
             return@coroutineScope if (LyricsSource.APPLE_MUSIC in sources) {
-                appleOnly(videoId, title, artist, onSourceStarted, onSourceResult, onSourceCancelled)
+                appleOnly(videoId, title, artist, onSourceStarted, onSourceResult, onSourceCancelled, onUnanswered)
             } else {
                 null
             }
@@ -170,22 +172,32 @@ object LyricsRepository {
         onStarted: ((LyricsSource) -> Unit)?,
         onResult: ((LyricsSource, Result?) -> Unit)?,
         onCancelled: ((LyricsSource) -> Unit)?,
+        onUnanswered: (() -> Unit)?,
     ): Result? = try {
         onStarted?.invoke(LyricsSource.APPLE_MUSIC)
         val key = trackKey(videoId)
         val kept = cachedLyrics(key, setOf(LyricsSource.APPLE_MUSIC), false)
-        val found = kept ?: withTimeoutOrNull(APPLE_ONLY_TIMEOUT_MS) { appleProvider?.invoke(videoId, title, artist) }
+        var answered = kept != null
+        val found = kept ?: withTimeoutOrNull(APPLE_ONLY_TIMEOUT_MS) {
+            appleProvider?.invoke(videoId, title, artist).also { answered = true }
+        }
             ?.takeIf { it.isNotEmpty() }
             ?.let { result(LyricsSource.APPLE_MUSIC, it) }
             ?.also { rememberLyrics(key, it) }
-        onResult?.invoke(LyricsSource.APPLE_MUSIC, found)
+        if (answered) onResult?.invoke(LyricsSource.APPLE_MUSIC, found) else unanswered(onCancelled, onUnanswered)
         found
     } catch (cancelled: CancellationException) {
         onCancelled?.invoke(LyricsSource.APPLE_MUSIC)
         throw cancelled
     } catch (_: Exception) {
-        onResult?.invoke(LyricsSource.APPLE_MUSIC, null)
+        unanswered(onCancelled, onUnanswered)
         null
+    }
+
+    /** Not "none": the source stands as not asked yet, so that it can be asked again. */
+    private fun unanswered(onCancelled: ((LyricsSource) -> Unit)?, onUnanswered: (() -> Unit)?) {
+        onCancelled?.invoke(LyricsSource.APPLE_MUSIC)
+        onUnanswered?.invoke()
     }
 
     /** Longer than [SOURCE_TIMEOUT_MS]: with nobody else to ask, a slow connection is waited for. */

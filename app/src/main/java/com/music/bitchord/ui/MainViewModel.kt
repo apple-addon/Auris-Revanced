@@ -2456,7 +2456,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 lyricsFor = null
                 return@launch
             }
-            val found = LyricsRepository.lyrics(
+            var unanswered = false
+            suspend fun ask() = LyricsRepository.lyrics(
                 videoId, title, artist, durationMs, album, sources,
                 AppSettings.lyricsSourceOrder.value, AppSettings.prioritizeSyllableSync.value,
                 onSourceStarted = { source -> providerStarted(generation, source) },
@@ -2464,7 +2465,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     providerFinished(generation, source, result)
                 },
                 onSourceCancelled = { source -> providerCancelled(generation, source) },
+                onUnanswered = { unanswered = true },
             )
+            var found = ask()
+            // A line that dropped is not a song without lyrics: asked again, less and less often,
+            // for as long as the song is this one. The page says "none" only after a while.
+            var tries = 0
+            while (found == null && unanswered && tries < LYRICS_ASKED_AGAIN_MAX) {
+                if (tries == LYRICS_TRIES_WAITED_FOR) _lyricsChecked.value = true
+                delay(lyricsAskedAgainAfterMs(tries++))
+                unanswered = false
+                found = ask()
+            }
             val selected = selectedLyricsSource?.let(lyricsProviderResults::get) ?: found
             _lyrics.value = selected?.lines
             _lyricsSource.value = selected?.source
