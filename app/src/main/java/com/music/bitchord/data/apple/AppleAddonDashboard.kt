@@ -142,7 +142,7 @@ object AppleAddonDashboard {
         json.remove("server_time")
         if (AppAuth.keepDashboard(sessionToken, json.toString())) PlanGate.show(json)
         PlanReminder.offer(json)
-        return parseState(json)
+        return parseState(json).also { AppAuth.accountSeen(it.manifestUrl, it.active) }
     }
 
     /** The last answer for this sign-in, also after a restart; null before the first. */

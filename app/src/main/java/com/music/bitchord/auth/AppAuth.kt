@@ -88,6 +88,12 @@ object AppAuth {
     private const val EXCHANGE_PATH = "/portal/auth/exchange"
     private const val REFRESH_PATH = "/portal/auth/refresh"
     private const val LOGIN_WINDOW_MS = 15 * 60_000L
+    /** So long a request that met a dead link waits for the new one. */
+    private const val LINK_WAIT_MS = 8_000L
+
+    /** Coming to the front asks for the account's state again after this long. */
+    private const val LOOK_AGAIN_MS = 10 * 60_000L
+
     private const val RECHECK_MS = 24 * 60 * 60_000L
 
     private lateinit var appContext: Context
@@ -113,6 +119,7 @@ object AppAuth {
     fun init(context: Context, authStore: AuthStore) {
         appContext = context.applicationContext
         store = authStore
+        com.music.bitchord.data.OwnLinks.successor = ::successorOf
         val saved = decodeSession(store.appLoginJson)
         _session.value = saved
         // Signed in before this was kept: those versions put the addon in at
@@ -136,6 +143,7 @@ object AppAuth {
             .distinctUntilChanged()
             .collectLatest { token ->
                 if (token.isNullOrBlank()) return@collectLatest
+                accountAskedAt = System.currentTimeMillis()
                 runCatching { com.music.bitchord.data.apple.AppleAddonDashboard.fetchState(token) }
                     .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             }
@@ -286,6 +294,54 @@ object AppAuth {
             if (e is kotlinx.coroutines.CancellationException) throw e
             if (!quiet) _error.value = AddonOffline.explain(appContext, e, R.string.ui_s_account_refresh_failed)
         }
+    }
+
+    private val links = LinkFollower(
+        has = { _session.value?.let(::addonBase) },
+        ask = {
+            // Sources belong to the main thread, and a site that hangs must not hold the song for longer than this.
+            val asking = kotlinx.coroutines.MainScope().launch { refresh(appContext, quiet = true) }
+            kotlinx.coroutines.runBlocking { withTimeoutOrNull(LINK_WAIT_MS) { asking.join() } }
+        },
+    )
+
+    /** For [com.music.bitchord.data.OwnLinks]; nothing on the main thread, which must not wait for the network. */
+    private fun successorOf(dead: String): String? =
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) null else links.successorOf(dead)
+
+    /**
+     * What the account's page says now. Another link, or a plan that began or ended, was changed on
+     * another phone or the website: this phone fetches it properly at once, not tomorrow.
+     */
+    fun accountSeen(manifestUrl: String, active: Boolean) {
+        val session = _session.value ?: return
+        if (!changedElsewhere(session.active, addonBase(session), active, manifestUrl)) return
+        // Should the two answers ever differ for good, they must not go on asking each other.
+        val said = "$active $manifestUrl"
+        val now = System.currentTimeMillis()
+        if (said == accountSaid && now - accountSaidAt in 0..LOOK_AGAIN_MS) return
+        accountSaid = said
+        accountSaidAt = now
+        kotlinx.coroutines.MainScope().launch { refresh(appContext, quiet = true) }
+    }
+
+    @Volatile
+    private var accountAskedAt = 0L
+
+    @Volatile
+    private var accountSaid: String? = null
+
+    @Volatile
+    private var accountSaidAt = 0L
+
+    /** The app comes to the front: the account is looked at again when the last look is a while ago. */
+    suspend fun lookAgain() {
+        val token = _session.value?.sessionToken?.takeIf { it.isNotBlank() } ?: return
+        val now = System.currentTimeMillis()
+        if (now - accountAskedAt in 0..LOOK_AGAIN_MS || com.music.bitchord.data.settings.AppSettings.effectiveOffline.value) return
+        accountAskedAt = now
+        runCatching { com.music.bitchord.data.apple.AppleAddonDashboard.fetchState(token) }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
     }
 
     /** Clears the app login and returns to the login gate, which shows [reason] when there is one. */
@@ -543,6 +599,13 @@ internal enum class AccountAddonState {
 
     /** Done. Sources is the listener's; only a new link for the account's own row is followed. */
     APPLIED,
+}
+
+/** Whether the account's page ([active], [manifestUrl]) says something else than this phone has kept. */
+internal fun changedElsewhere(hadActive: Boolean, hadBase: String?, active: Boolean, manifestUrl: String): Boolean {
+    if (hadActive != active) return true
+    val seen = manifestUrl.trim().removeSuffix("/manifest.json").trimEnd('/').takeIf { it.startsWith("https://") } ?: return false
+    return hadBase == null || plainLink(hadBase) != plainLink(seen)
 }
 
 /** What to do with the signed-in account's addon among the sources. */

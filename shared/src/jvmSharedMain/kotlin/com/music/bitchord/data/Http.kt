@@ -138,11 +138,12 @@ object Http {
         val named = request.newBuilder()
         if (!agent.contains("AppixListener/")) named.header("User-Agent", "$agent AppixListener/$listenerId")
         deviceNumber?.let { named.header("X-Appix-Device", it) }
-        val response = chain.proceed(named.build())
+        val response = OwnLinks.follow(chain, named.build())
         // The plan runs, but not here or not on this phone: whoever asked gets
         // the refusal as it is, and the listener one question about it.
         if (response.code == 402) {
-            runCatching { REFUSAL_CODE.find(response.peekBody(4_096).string())?.groupValues?.get(1) }.getOrNull()?.let { onRefused?.invoke(it) }
+            val code = runCatching { REFUSAL_CODE.find(response.peekBody(4_096).string())?.groupValues?.get(1) }.getOrNull()
+            if (code != null && asksTheListener(code, response.request.header("X-Appix-Read-Ahead") == "1")) onRefused?.invoke(code)
         }
         response
     }
@@ -161,6 +162,13 @@ object Http {
         val address = url.toHttpUrlOrNull()?.takeIf { OwnNames.has(it.host) } ?: return url
         return address.newBuilder().setQueryParameter("device", number).build().toString()
     }
+
+    /**
+     * Whether a refusal is worth a question. A song read ahead that is not allowed here says nothing
+     * about the one being heard: the question came up over a song that played, and stopped it
+     * (2026-12-26). When its turn comes it is asked for again, and then the question is a fair one.
+     */
+    internal fun asksTheListener(code: String, readAhead: Boolean): Boolean = !(readAhead && code == "other_place")
 
     /** Told the code of every refusal of ours that has one. */
     @Volatile

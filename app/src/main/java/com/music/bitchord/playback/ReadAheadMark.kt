@@ -19,7 +19,8 @@ internal object ReadAheadMark : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val path = request.url.pathSegments
+        // Links from the days of the old name have one part more, "legacy", in front.
+        val path = request.url.pathSegments.let { if (it.firstOrNull() == "legacy") it.drop(1) else it }
         if (path.size < 4 || path[0] != "a" || path[2] != "media") return chain.proceed(request)
         return chain.proceed(request.newBuilder().header(HEADER, "1").build())
     }

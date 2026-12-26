@@ -32,6 +32,7 @@ class ReadAheadMarkTest {
     @Test
     fun `an addon song read ahead is marked`() {
         assertEquals("1", markOn("/a/token/media/1831237608?q=lossless&v=2"))
+        assertEquals("1", markOn("/legacy/a/token/media/1831237608?q=lossless&v=2"))
     }
 
     @Test

@@ -290,6 +290,14 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory {
             // On its own: a slow server must not hold up the addon check below.
             launch { com.music.bitchord.auth.AppAuth.recheckIfStale(this@BitChordApplication) }
             launch { com.music.bitchord.auth.AppAuth.followPlan() }
+            // Changed on another phone or the website while this one lay there: seen when it is taken up.
+            androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(
+                object : androidx.lifecycle.DefaultLifecycleObserver {
+                    override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {
+                        kotlinx.coroutines.MainScope().launch { com.music.bitchord.auth.AppAuth.lookAgain() }
+                    }
+                },
+            )
             launch { com.music.bitchord.data.account.Devices.follow() }
             com.music.bitchord.data.account.SavedThings.start(this@BitChordApplication)
             val locator = com.music.bitchord.data.apple.AppleManifestLocator
